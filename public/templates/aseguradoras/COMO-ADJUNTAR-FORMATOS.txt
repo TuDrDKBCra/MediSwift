@@ -1,0 +1,25 @@
+CÓMO COMPARTIR FORMATOS OFICIALES DE ASEGURADORAS
+=================================================
+
+Opción 1 — Carpeta del proyecto (recomendada)
+  Copia tus archivos PDF o Word aquí:
+
+  MedicaCiudad/public/templates/aseguradoras/
+    qualitas/informe-medico.pdf
+    qualitas/solicitud-autorizacion.docx
+    chubb/reporte-siniestro.pdf
+    aig/claim-form.pdf
+    qualitas-salud/informe-accidentes.docx
+
+  Luego ejecuta: npm run dev
+  El sistema detectará los archivos y permitirá llenarlos con datos del paciente.
+
+Opción 2 — En el chat de Cursor/Grok
+  Arrastra el archivo directamente al chat o usa @ para referenciar:
+  @C:\Users\jf\OneDrive\...\formato-chubb.pdf
+
+Opción 3 — OneDrive / Escritorio
+  Indica la ruta completa, por ejemplo:
+  C:\Users\jf\OneDrive\HMC DrJFSF\CHUBB\formato.docx
+
+Formatos soportados: .pdf, .docx, .xlsx

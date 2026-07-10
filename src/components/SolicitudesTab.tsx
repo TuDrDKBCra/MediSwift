@@ -1,50 +1,265 @@
-import { useState, useEffect } from 'react';
-
+import { useState, useEffect, useMemo } from 'react';
 import type { Patient, Theme, Solicitudes } from '../types';
-import { TextArea } from './forms';
+import { TextArea, Select } from './forms';
+import { HisPanel } from './ui/HisPanel';
+import { ESTUDIOS_LAB, ESTUDIOS_IMAGEN, ESPECIALIDADES } from '../constants/catalogs';
+import { printClinicalDocument } from '../utils/print';
+import { logoUrl } from '../assets/brand';
+import { Printer } from '../constants/icons';
 
 interface Props {
-    patient: Patient;
-    onSave: (patient: Partial<Patient> & { id: string }) => void;
-    theme: Theme;
+  patient: Patient;
+  onSave: (patient: Partial<Patient> & { id: string }) => void;
+  theme: Theme;
+  readOnly?: boolean;
 }
 
-export const SolicitudesTab = ({ patient, onSave, theme }: Props) => {
-    const [solicitudes, setSolicitudes] = useState<Solicitudes>(patient.solicitudes || { lab: '', imaging: '' });
+function parseStudies(text?: string): string[] {
+  if (!text) return [];
+  return text
+    .split('\n')
+    .map((l) => l.replace(/^[•\-\d.)\s]+/, '').trim())
+    .filter(Boolean);
+}
 
-    useEffect(() => {
-        setSolicitudes(patient.solicitudes || { lab: '', imaging: '' });
-    }, [patient.solicitudes]);
+function studiesToText(studies: string[]): string {
+  return studies.map((s) => `• ${s}`).join('\n');
+}
 
-    const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        const { name, value } = e.target;
-        setSolicitudes((prev: Solicitudes) => ({ ...prev, [name]: value }));
-    };
+function buildPatientFields(patient: Patient) {
+  return `
+    <div class="section">
+      <div class="section-title">Datos del paciente</div>
+      <div class="grid">
+        <div class="field"><span class="label">Nombre:</span><span class="value">${patient.nombre}</span></div>
+        <div class="field"><span class="label">Folio:</span><span class="value folio">${patient.id}</span></div>
+        <div class="field"><span class="label">Edad:</span><span class="value">${patient.edad} años</span></div>
+        <div class="field"><span class="label">Aseguradora:</span><span class="value">${patient.aseguradora}</span></div>
+        <div class="field"><span class="label">Póliza:</span><span class="value">${patient.poliza || '—'}</span></div>
+        <div class="field"><span class="label">Siniestro:</span><span class="value">${patient.siniestro || '—'}</span></div>
+      </div>
+    </div>`;
+}
 
-    const handleSave = () => {
-        onSave({ id: patient.id, solicitudes });
-    };
+function buildStudiesSection(title: string, studies: string[], notes?: string) {
+  const list = studies.length
+    ? `<ul class="studies">${studies.map((s) => `<li>${s}</li>`).join('')}</ul>`
+    : '<p style="color:#94a3b8;">Sin estudios seleccionados</p>';
+  const notesBlock = notes?.trim()
+    ? `<div class="section"><div class="section-title">Indicaciones / Notas</div><div class="notes">${notes}</div></div>`
+    : '';
+  return `
+    <div class="section">
+      <div class="section-title">${title}</div>
+      ${list}
+    </div>
+    ${notesBlock}`;
+}
 
-    return (
-        <div className="space-y-4">
-            <h2 className="text-xl font-bold">Solicitudes Médicas</h2>
-            <TextArea
-                label="Laboratorio"
-                name="lab"
-                value={solicitudes.lab || ''}
-                onChange={handleChange}
-                theme={theme}
-            />
-            <TextArea
-                label="Imagenología"
-                name="imaging"
-                value={solicitudes.imaging || ''}
-                onChange={handleChange}
-                theme={theme}
-            />
-            <button onClick={handleSave} className={`${theme.accent} px-4 py-2 rounded-lg text-sm font-bold text-white`}>
-                Guardar Solicitudes
-            </button>
-        </div>
+export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
+  const [solicitudes, setSolicitudes] = useState<Solicitudes>(
+    patient.solicitudes || { lab: '', imaging: '', especialidad: '', labNotas: '', imagingNotas: '' }
+  );
+  const [labSelected, setLabSelected] = useState<string[]>([]);
+  const [imgSelected, setImgSelected] = useState<string[]>([]);
+
+  useEffect(() => {
+    const s = patient.solicitudes || { lab: '', imaging: '', especialidad: '' };
+    setSolicitudes(s);
+    setLabSelected(parseStudies(s.lab));
+    setImgSelected(parseStudies(s.imaging));
+  }, [patient.solicitudes, patient.id]);
+
+  const labList = useMemo(() => {
+    const merged = new Set([...labSelected, ...parseStudies(solicitudes.lab)]);
+    return Array.from(merged);
+  }, [labSelected, solicitudes.lab]);
+
+  const imgList = useMemo(() => {
+    const merged = new Set([...imgSelected, ...parseStudies(solicitudes.imaging)]);
+    return Array.from(merged);
+  }, [imgSelected, solicitudes.imaging]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setSolicitudes((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const toggleStudy = (field: 'lab' | 'imaging', study: string) => {
+    if (readOnly) return;
+    const setter = field === 'lab' ? setLabSelected : setImgSelected;
+    setter((prev) =>
+      prev.includes(study) ? prev.filter((s) => s !== study) : [...prev, study]
     );
+  };
+
+  const syncAndSave = () => {
+    const updated: Solicitudes = {
+      ...solicitudes,
+      lab: studiesToText(labList),
+      imaging: studiesToText(imgList),
+    };
+    setSolicitudes(updated);
+    onSave({ id: patient.id, solicitudes: updated });
+    return updated;
+  };
+
+  const handleSave = () => syncAndSave();
+
+  const printLab = () => {
+    const s = syncAndSave();
+    printClinicalDocument(
+      'Solicitud de Laboratorio',
+      buildPatientFields(patient) + buildStudiesSection('Estudios de laboratorio solicitados', labList, s.labNotas),
+      logoUrl
+    );
+  };
+
+  const printImaging = () => {
+    const s = syncAndSave();
+    printClinicalDocument(
+      'Solicitud de Imagenología / Radiología',
+      buildPatientFields(patient) + buildStudiesSection('Estudios de imagen solicitados', imgList, s.imagingNotas),
+      logoUrl
+    );
+  };
+
+  const printAll = () => {
+    const s = syncAndSave();
+    printClinicalDocument(
+      'Solicitudes Médicas — Laboratorio e Imagenología',
+      buildPatientFields(patient) +
+        (s.especialidad ? `<div class="section"><div class="section-title">Interconsulta</div><p><strong>${s.especialidad}</strong></p></div>` : '') +
+        buildStudiesSection('Laboratorio', labList, s.labNotas) +
+        buildStudiesSection('Imagenología / Radiología', imgList, s.imagingNotas),
+      logoUrl
+    );
+  };
+
+  return (
+    <div className="max-w-5xl space-y-4">
+      <HisPanel
+        title="Órdenes médicas"
+        subtitle="Laboratorio, radiología e interconsultas — NOM-004"
+        actions={
+          <>
+            <button type="button" onClick={printLab} className="his-btn-print">
+              <Printer className="w-4 h-4" strokeWidth={1.75} /> Lab
+            </button>
+            <button type="button" onClick={printImaging} className="his-btn-print">
+              <Printer className="w-4 h-4" strokeWidth={1.75} /> Imagen
+            </button>
+            <button type="button" onClick={printAll} className="his-btn-print">
+              <Printer className="w-4 h-4" strokeWidth={1.75} /> Todo
+            </button>
+            {!readOnly && (
+              <button type="button" onClick={handleSave} className="his-btn-primary">
+                Guardar
+              </button>
+            )}
+          </>
+        }
+      >
+        <div className="mb-5">
+          <Select
+            label="Interconsulta / Especialidad"
+            name="especialidad"
+            value={solicitudes.especialidad || ''}
+            onChange={handleChange}
+            theme={theme}
+            options={['', ...ESPECIALIDADES]}
+            readOnly={readOnly}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Laboratorio */}
+          <div className="border border-slate-200 rounded">
+            <div className="px-4 py-2.5 bg-mdc-blue text-white text-sm font-bold uppercase tracking-wide flex justify-between items-center">
+              <span>Laboratorio</span>
+              <button type="button" onClick={printLab} className="text-xs bg-white/20 hover:bg-white/30 px-2 py-1 rounded">
+                Imprimir
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <p className="text-xs text-slate-500 font-semibold uppercase">Catálogo de estudios</p>
+              <div className="his-study-grid" role="group" aria-label="Estudios de laboratorio">
+                {ESTUDIOS_LAB.map((study) => (
+                  <label key={study} className="his-study-item">
+                    <input
+                      type="checkbox"
+                      checked={labSelected.includes(study)}
+                      onChange={() => toggleStudy('lab', study)}
+                      disabled={readOnly}
+                      className="rounded border-slate-300 text-mdc-blue focus:ring-mdc-blue"
+                    />
+                    <span>{study}</span>
+                  </label>
+                ))}
+              </div>
+              <TextArea
+                label="Notas / Indicaciones clínicas"
+                name="labNotas"
+                value={solicitudes.labNotas || ''}
+                onChange={handleChange}
+                theme={theme}
+                rows={3}
+                placeholder="Diagnóstico presuntivo, ayuno, prioridad…"
+                readOnly={readOnly}
+              />
+              {labList.length > 0 && (
+                <div className="text-xs bg-blue-50 border border-blue-100 rounded p-3">
+                  <span className="font-bold text-mdc-blue">{labList.length} estudio(s) seleccionado(s)</span>
+                  <pre className="mt-1 text-slate-600 whitespace-pre-wrap font-sans">{studiesToText(labList)}</pre>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Imagenología */}
+          <div className="border border-slate-200 rounded">
+            <div className="px-4 py-2.5 bg-mdc-navy text-white text-sm font-bold uppercase tracking-wide flex justify-between items-center">
+              <span>Imagenología</span>
+              <button type="button" onClick={printImaging} className="text-xs bg-white/20 hover:bg-white/30 px-2 py-1 rounded">
+                Imprimir
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <p className="text-xs text-slate-500 font-semibold uppercase">Catálogo de estudios</p>
+              <div className="his-study-grid" role="group" aria-label="Estudios de imagenología">
+                {ESTUDIOS_IMAGEN.map((study) => (
+                  <label key={study} className="his-study-item">
+                    <input
+                      type="checkbox"
+                      checked={imgSelected.includes(study)}
+                      onChange={() => toggleStudy('imaging', study)}
+                      disabled={readOnly}
+                      className="rounded border-slate-300 text-mdc-blue focus:ring-mdc-blue"
+                    />
+                    <span>{study}</span>
+                  </label>
+                ))}
+              </div>
+              <TextArea
+                label="Notas / Proyecciones / Contraste"
+                name="imagingNotas"
+                value={solicitudes.imagingNotas || ''}
+                onChange={handleChange}
+                theme={theme}
+                rows={3}
+                placeholder="Proyecciones, portátil, con contraste…"
+                readOnly={readOnly}
+              />
+              {imgList.length > 0 && (
+                <div className="text-xs bg-slate-50 border border-slate-200 rounded p-3">
+                  <span className="font-bold text-mdc-navy">{imgList.length} estudio(s) seleccionado(s)</span>
+                  <pre className="mt-1 text-slate-600 whitespace-pre-wrap font-sans">{studiesToText(imgList)}</pre>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </HisPanel>
+    </div>
+  );
 };

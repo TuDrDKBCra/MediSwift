@@ -8,12 +8,16 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "build:css": "tailwindcss -i ./src/index.css -o ./src/output.css --watch"
+    "build:css": "tailwindcss -i ./src/index.css -o ./src/output.css --watch",
+    "import:farmacia": "node scripts/import-farmacia.mjs",
+    "farmacia": "npm run import:farmacia && npm run dev"
   },
   "dependencies": {
     "firebase": "^12.15.0",
+    "lucide-react": "^0.511.0",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

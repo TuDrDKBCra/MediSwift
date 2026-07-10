@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { Patient, Theme } from '../types';
+import { HisPanel } from './ui/HisPanel';
 
 interface Props {
     patient: Patient;
@@ -8,8 +9,8 @@ interface Props {
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
     <div className="mb-4">
-        <h3 className="font-bold text-emerald-400 border-b border-slate-600 pb-1 mb-2">{title}</h3>
-        <div className="text-slate-300 whitespace-pre-wrap">{children}</div>
+        <h3 className="font-bold text-mdc-teal border-b border-slate-200 pb-1 mb-2">{title}</h3>
+        <div className="text-slate-700 whitespace-pre-wrap">{children}</div>
     </div>
 );
 
@@ -20,7 +21,7 @@ const DataPoint: React.FC<{ label: string; value?: string | number | null }> = (
     </div>
 );
 
-export const Nom004Tab = ({ patient, theme }: Props) => {
+export const Nom004Tab = ({ patient }: Props) => {
     const printRef = useRef<HTMLDivElement>(null);
     const {
         nombre,
@@ -64,15 +65,14 @@ export const Nom004Tab = ({ patient, theme }: Props) => {
     };
 
     return (
-        <div className={`p-6 rounded-xl border max-w-4xl ${theme.panel} font-mono text-sm`}>
-            <div className="flex justify-between items-center mb-6">
-                <h2 className="font-sans font-black text-2xl text-slate-200">Expediente Clínico (Resumen NOM-004)</h2>
-                <button onClick={handlePrint} className={`${theme.accent} px-5 py-2 rounded-lg text-sm font-bold text-white flex items-center gap-2`}>
-                    🖨️ Imprimir Resumen
-                </button>
-            </div>
-
-            <div ref={printRef}>
+        <HisPanel
+            title="Expediente clínico"
+            subtitle="Resumen NOM-004-SSA3-2012"
+            actions={
+                <button onClick={handlePrint} className="his-btn-print">🖨️ Imprimir</button>
+            }
+        >
+            <div ref={printRef} className="font-mono text-sm">
                 {/* A hidden title for the print view */}
                 <div className="hidden print:block">
                     <h2>Expediente Clínico: {nombre}</h2>
@@ -107,8 +107,10 @@ export const Nom004Tab = ({ patient, theme }: Props) => {
                     <DataPoint label="Imagenología" value={solicitudes?.imaging || 'Sin registrar.'} />
                 </Section>
 
-                <Section title="RECETA MÉDICA">{receta || 'Sin registrar.'}</Section>
+                <Section title="RECETA MÉDICA">
+                    {typeof receta === 'string' ? receta : Array.isArray(receta) ? receta.map((r, i) => `${i + 1}. ${r.medicamento} — ${r.indicacion}`).join('\n') : 'Sin registrar.'}
+                </Section>
             </div>
-        </div>
+        </HisPanel>
     );
 };

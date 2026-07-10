@@ -1,0 +1,76 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && userExists() && userDoc().data.activo == true;
+    }
+
+    function userRole() {
+      return userDoc().data.role;
+    }
+
+    function hasRole(roles) {
+      return isActiveUser() && userRole() in roles;
+    }
+
+    function canReadPatients() {
+      return hasRole([
+        'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
+        'farmacia', 'coordinadora_seguros', 'administradora', 'director'
+      ]);
+    }
+
+    function canWritePatients() {
+      return hasRole([
+        'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
+        'coordinadora_seguros', 'administradora'
+      ]);
+    }
+
+    function canDeletePatients() {
+      return hasRole(['administradora']);
+    }
+
+    function canManageMeds() {
+      return hasRole(['farmacia', 'administradora']);
+    }
+
+    function canManageUsers() {
+      return hasRole(['administradora']);
+    }
+
+    match /users/{userId} {
+      // Cada usuario puede leer/crear su propio perfil (primer ingreso)
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      // Administradora gestiona todos los perfiles
+      allow read, update, delete: if canManageUsers();
+      allow create: if canManageUsers();
+    }
+
+    match /patients/{patientId} {
+      allow read: if canReadPatients();
+      allow create: if canWritePatients();
+      allow update: if canWritePatients();
+      allow delete: if canDeletePatients();
+    }
+
+    match /meds/{medId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if canManageMeds();
+    }
+  }
+}

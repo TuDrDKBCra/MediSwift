@@ -1,4 +1,3 @@
-
 import type { FC } from 'react';
 import type { Theme } from '../types';
 
@@ -10,21 +9,30 @@ interface Props {
   theme: Theme;
 }
 
-export const ConfirmationModal: FC<Props> = ({ title, message, onConfirm, onCancel, theme }) => {
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-      <div className={`p-6 rounded-lg border max-w-lg w-full ${theme.panel}`}>
-        <h2 className="text-xl font-bold mb-4">{title}</h2>
-        <p>{message}</p>
-        <div className="flex justify-end gap-4 mt-4">
-          <button onClick={onCancel} className={`px-4 py-2 rounded-lg text-sm font-bold text-white`}>
-            Cancelar
-          </button>
-          <button onClick={onConfirm} className={`${theme.accent} px-4 py-2 rounded-lg text-sm font-bold text-white`}>
-            Confirmar
-          </button>
-        </div>
+export const ConfirmationModal: FC<Props> = ({ title, message, onConfirm, onCancel, theme }) => (
+  <div
+    className="fixed inset-0 bg-mdc-navy/50 flex items-center justify-center z-50 p-4"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="confirm-title"
+  >
+    <div className={`p-6 rounded-2xl border max-w-md w-full ${theme.panel}`}>
+      <h2 id="confirm-title" className="text-xl font-black text-mdc-navy mb-3">{title}</h2>
+      <p className="text-slate-600 leading-relaxed">{message}</p>
+      <div className="flex justify-end gap-3 mt-6">
+        <button
+          onClick={onCancel}
+          className="px-5 py-2.5 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 min-h-[44px]"
+        >
+          Cancelar
+        </button>
+        <button
+          onClick={onConfirm}
+          className="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg text-sm font-bold min-h-[44px]"
+        >
+          Confirmar
+        </button>
       </div>
     </div>
-  );
-};
+  </div>
+);
