@@ -1,13 +1,15 @@
 import type { Patient, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
+import { PatientHistoryView } from './PatientHistoryView';
 import { BarChart3 } from '../constants/icons';
 
 interface Props {
   patients: Patient[];
   theme: Theme;
+  onSelectPatient: (id: string) => void;
 }
 
-export function ReportsView({ patients, theme }: Props) {
+export function ReportsView({ patients, theme, onSelectPatient }: Props) {
   const byEstado = patients.reduce<Record<string, number>>((acc, p) => {
     acc[p.estado] = (acc[p.estado] ?? 0) + 1;
     return acc;
@@ -19,7 +21,9 @@ export function ReportsView({ patients, theme }: Props) {
   }, {});
 
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="max-w-5xl space-y-6">
+      <PatientHistoryView patients={patients} theme={theme} onSelect={onSelectPatient} />
+
       <HisPanel title="Reportes operativos" subtitle="Indicadores de urgencias — tiempo real">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>

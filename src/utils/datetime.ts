@@ -15,6 +15,32 @@ export function formatReceptionDateTime(fechaIngreso: string, horaRecepcion?: st
   }
 }
 
+export function ageFromBirthDate(isoDate: string): number | null {
+  if (!isoDate?.trim()) return null;
+  const birth = new Date(`${isoDate}T12:00:00`);
+  if (Number.isNaN(birth.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const monthDiff = today.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age -= 1;
+  }
+  return Math.max(0, age);
+}
+
+export function formatBirthDate(isoDate?: string): string {
+  if (!isoDate?.trim()) return '—';
+  try {
+    return new Date(`${isoDate}T12:00:00`).toLocaleDateString('es-MX', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return isoDate;
+  }
+}
+
 export function getReceptionTimeNow(): string {
   return new Date().toLocaleTimeString('es-MX', {
     hour: '2-digit',

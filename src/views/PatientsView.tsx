@@ -1,6 +1,7 @@
 import type { Patient, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
-import { formatReceptionDateTime } from '../utils/datetime';
+import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
+import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
 import { Users } from '../constants/icons';
 
@@ -19,6 +20,8 @@ export function PatientsView({ patients, theme, onSelect }: Props) {
             <tr className={`text-left text-[10px] uppercase ${theme.muted} border-b ${theme.border}`}>
               <th className="py-2">Folio</th>
               <th className="py-2">Nombre</th>
+              <th className="py-2">Edad</th>
+              <th className="py-2">Nacimiento</th>
               <th className="py-2">Hora recepción</th>
               <th className="py-2">Triage</th>
               <th className="py-2">Estado</th>
@@ -36,6 +39,8 @@ export function PatientsView({ patients, theme, onSelect }: Props) {
                 >
                   <td className="py-2.5 font-mono text-mdc-blue text-xs">{p.id}</td>
                   <td className="py-2.5 font-semibold">{p.nombre}</td>
+                  <td className="py-2.5">{ageLabel(p)}</td>
+                  <td className="py-2.5 text-xs">{formatBirthDate(p.fechaNacimiento)}</td>
                   <td className="py-2.5">
                     <span className="font-bold text-mdc-gold">{hora}</span>
                     <span className={`text-xs block ${theme.muted}`}>{fecha}</span>

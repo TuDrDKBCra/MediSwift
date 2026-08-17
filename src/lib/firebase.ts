@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, setPersistence, browserLocalPersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyDXdYJitkWce4HGzw-o0Pw9dZuuyoKTVuA',
@@ -14,4 +15,10 @@ export const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+
+/** La sesión Firebase se mantiene en el navegador. */
+void setPersistence(auth, browserLocalPersistence).catch((err) => {
+  console.warn('No se pudo aplicar persistencia de sesión:', err);
+});
 export const db = getFirestore(app);
+export const storage = getStorage(app);

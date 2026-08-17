@@ -1,26 +1,36 @@
 {
-  "name": "medicaciudad",
+  "name": "mediswift-hospital",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run build:cie10 && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "build:css": "tailwindcss -i ./src/index.css -o ./src/output.css --watch",
     "import:farmacia": "node scripts/import-farmacia.mjs",
+    "create:demo": "node scripts/create-demo-user.mjs",
+    "build:cie10": "node scripts/build-cie10-catalog.mjs",
+    "build:farmacia-template": "node scripts/create-farmacia-template.mjs",
     "farmacia": "npm run import:farmacia && npm run dev"
   },
   "dependencies": {
+    "docx": "^9.7.1",
+    "docxtemplater": "^3.69.0",
+    "file-saver": "^2.0.5",
     "firebase": "^12.15.0",
+    "firebase-admin": "^14.1.0",
     "lucide-react": "^0.511.0",
+    "pdf-lib": "^1.17.1",
+    "pizzip": "^3.2.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/file-saver": "^2.0.7",
     "@types/node": "^24.12.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",

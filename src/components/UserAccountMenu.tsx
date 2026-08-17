@@ -1,0 +1,140 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ThemeMode } from '../hooks/useThemeMode';
+import type { UserProfile } from '../types/auth';
+import type { SessionIdentity } from '../types/comms';
+import { ROLE_LABELS } from '../constants/permissions';
+import { Sun, Moon, LogOut, KeyRound, Settings, User, Eye, Palette } from '../constants/icons';
+
+interface Props {
+  profile: UserProfile;
+  identity: SessionIdentity | null;
+  themeMode: ThemeMode;
+  canOpenAppearance?: boolean;
+  canOpenGeneralSettings?: boolean;
+  onToggleTheme: () => void;
+  onAccountSettings: () => void;
+  onChangePassword: () => void;
+  onLogout: () => void;
+  onRolePreview?: () => void;
+  onOpenAppearance?: () => void;
+  onOpenGeneralSettings?: () => void;
+}
+
+export function UserAccountMenu({
+  profile,
+  identity,
+  themeMode,
+  canOpenAppearance,
+  canOpenGeneralSettings,
+  onToggleTheme,
+  onAccountSettings,
+  onChangePassword,
+  onLogout,
+  onRolePreview,
+  onOpenAppearance,
+  onOpenGeneralSettings,
+}: Props) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const displayName = identity?.staffNombre ?? profile.nombre;
+
+  const close = () => setOpen(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <div className="relative" ref={menuRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-700/80 min-h-[44px] border border-slate-500"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="Menú de cuenta y configuración"
+      >
+        <Settings className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
+        <div className="hidden lg:flex flex-col items-end text-[10px] leading-tight max-w-[150px]">
+          <span className="font-semibold truncate w-full text-right text-white">{displayName}</span>
+          <span className="text-mdc-teal truncate w-full text-right">{ROLE_LABELS[profile.role]}</span>
+        </div>
+      </button>
+
+      {open && (
+        <>
+          <button type="button" className="fixed inset-0 z-40" aria-label="Cerrar menú" onClick={close} />
+          <div className="absolute right-0 top-full mt-1 z-50 w-64 rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100">
+            <div className="px-3 py-2.5 border-b border-slate-600">
+              <p className="font-semibold truncate">{displayName}</p>
+              <p className="text-[10px] text-mdc-teal">{ROLE_LABELS[profile.role]}</p>
+              {identity?.area && <p className="text-[10px] text-slate-300 mt-0.5">{identity.area}</p>}
+            </div>
+
+            {onRolePreview && (
+              <button type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">
+                <Eye className="w-4 h-4" strokeWidth={1.75} />
+                Vista previa de rol / usuario
+              </button>
+            )}
+
+            <button type="button" onClick={() => { close(); onAccountSettings(); }} className="menu-item">
+              <User className="w-4 h-4" strokeWidth={1.75} />
+              Configuración de cuenta
+            </button>
+
+            {canOpenAppearance && onOpenAppearance && (
+              <button type="button" onClick={() => { close(); onOpenAppearance(); }} className="menu-item">
+                <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                Apariencia
+              </button>
+            )}
+
+            {canOpenGeneralSettings && onOpenGeneralSettings && (
+              <button type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
+                <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
+                Configuración general
+              </button>
+            )}
+
+            <button type="button" onClick={() => { close(); onToggleTheme(); }} className="menu-item">
+              {themeMode === 'dark' ? <Sun className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} /> : <Moon className="w-4 h-4" strokeWidth={1.75} />}
+              {themeMode === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+            </button>
+
+            {!profile.isDemoAccount && (
+              <button type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">
+                <KeyRound className="w-4 h-4" strokeWidth={1.75} />
+                Cambiar contraseña
+              </button>
+            )}
+
+            <div className="border-t border-slate-600 mt-1 pt-1">
+              <button type="button" onClick={() => { close(); onLogout(); }} className="menu-item text-red-300 hover:bg-red-950/40">
+                <LogOut className="w-4 h-4" strokeWidth={1.75} />
+                Cerrar sesión
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      <style>{`
+        .menu-item {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.625rem 0.75rem;
+          text-align: left;
+        }
+        .menu-item:hover { background: rgb(51 65 85); }
+      `}</style>
+    </div>
+  );
+}

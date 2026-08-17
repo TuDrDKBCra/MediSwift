@@ -1,13 +1,54 @@
+/** Catálogo de aseguradoras/convenios con formatos esperados. */
 export const ASEGURADORAS_CON_FORMATOS = [
-  { id: 'qualitas', nombre: 'Quálitas', formatos: ['Informe médico', 'Solicitud autorización', 'Historial clínico'] },
-  { id: 'qualitas-salud', nombre: 'Quálitas Salud', formatos: ['Informe de accidentes', 'Formato de alta'] },
-  { id: 'chubb', nombre: 'CHUBB', formatos: ['Reporte de siniestro', 'Informe médico CHUBB'] },
-  { id: 'aig', nombre: 'AIG', formatos: ['Claim form', 'Medical report'] },
-  { id: 'mapfre', nombre: 'MAPFRE', formatos: ['Informe médico', 'Autorización'] },
-  { id: 'gnp', nombre: 'GNP', formatos: ['Formato GNP urgencias'] },
-  { id: 'axa', nombre: 'AXA', formatos: ['Informe AXA'] },
-  { id: 'hdi', nombre: 'HDI', formatos: ['Reporte HDI'] },
+  {
+    id: 'qualitas',
+    nombre: 'Quálitas',
+    formatos: ['Informe médico', 'Solicitud autorización', 'Historial clínico'],
+    autoFill: true as const,
+  },
+  {
+    id: 'qualitas-salud',
+    nombre: 'Quálitas Salud',
+    formatos: ['Informe de accidentes', 'Formato de alta', 'Historial clínico'],
+    autoFill: true as const,
+  },
+  {
+    id: 'general-seguros',
+    nombre: 'General de Seguros',
+    formatos: ['Informe médico', 'Historial clínico'],
+    autoFill: false as const,
+  },
+  {
+    id: 'convenio-laser',
+    nombre: 'Convenio Láser',
+    formatos: ['Historial clínico'],
+    autoFill: false as const,
+  },
+  {
+    id: 'convenio-farms',
+    nombre: 'Convenio Farms LLC',
+    formatos: ['Historial clínico'],
+    autoFill: false as const,
+  },
+  {
+    id: 'mapfre',
+    nombre: 'MAPFRE',
+    formatos: ['Informe médico', 'Autorización', 'Historial clínico'],
+    autoFill: true as const,
+  },
+  {
+    id: 'consultas-privadas',
+    nombre: 'Consultas privadas',
+    formatos: ['Historia clínica'],
+    /** Solo se llena el formato de historia clínica. */
+    onlyHistoriaClinica: true as const,
+  },
 ] as const;
 
-/** Ruta donde colocar plantillas oficiales: public/templates/aseguradoras/{id}/archivo.pdf|.docx */
+/** Ruta de plantillas: public/templates/aseguradoras/{id}/archivo.pdf|.docx */
 export const TEMPLATES_FOLDER = 'templates/aseguradoras';
+
+export function isOnlyHistoriaClinicaInsurer(nombre: string): boolean {
+  const n = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return n.includes('consultas privadas') || n.includes('particular') || n.includes('privada');
+}

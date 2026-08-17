@@ -1,0 +1,251 @@
+import { useRef, useState } from 'react';
+import type { Theme } from '../types';
+import { HisPanel } from '../components/ui/HisPanel';
+import { useInsurerFormats } from '../hooks/useInsurerFormats';
+import { Shield, Plus, Upload, Download, Trash2, Pencil, FileText } from '../constants/icons';
+
+interface Props {
+  theme: Theme;
+  onNotify: (text: string, type?: 'success' | 'error') => void;
+}
+
+export function AseguradorasAdminView({ theme, onNotify }: Props) {
+  const { insurers, loading, updateFormatName, addFormat, removeFormat, uploadTemplate } = useInsurerFormats(true);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [newFormatName, setNewFormatName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [uploading, setUploading] = useState<string | null>(null);
+  const pdfRef = useRef<HTMLInputElement>(null);
+  const docxRef = useRef<HTMLInputElement>(null);
+  const [uploadTarget, setUploadTarget] = useState<{ insurerId: string; formatId: string; kind: 'pdf' | 'docx' } | null>(null);
+
+  const selected = insurers.find((i) => i.id === (selectedId || insurers[0]?.id)) ?? insurers[0];
+
+  const handleUpload = async (file: File | undefined) => {
+    if (!file || !uploadTarget || !selected) return;
+    const ext = uploadTarget.kind === 'pdf' ? '.pdf' : '.docx';
+    if (!file.name.toLowerCase().endsWith(ext)) {
+      onNotify(`Seleccione un archivo ${uploadTarget.kind === 'pdf' ? 'PDF' : 'Word (.docx)'}`, 'error');
+      return;
+    }
+    const key = `${uploadTarget.formatId}-${uploadTarget.kind}`;
+    setUploading(key);
+    try {
+      await uploadTemplate(selected.id, uploadTarget.formatId, file, uploadTarget.kind);
+      onNotify(`Plantilla ${uploadTarget.kind.toUpperCase()} cargada`);
+    } catch {
+      onNotify('Error al subir el archivo. Verifique Firebase Storage.', 'error');
+    } finally {
+      setUploading(null);
+      setUploadTarget(null);
+      if (pdfRef.current) pdfRef.current.value = '';
+      if (docxRef.current) docxRef.current.value = '';
+    }
+  };
+
+  const triggerUpload = (formatId: string, kind: 'pdf' | 'docx') => {
+    if (!selected) return;
+    setUploadTarget({ insurerId: selected.id, formatId, kind });
+    if (kind === 'pdf') pdfRef.current?.click();
+    else docxRef.current?.click();
+  };
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      <input
+        ref={pdfRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        className="hidden"
+        onChange={(e) => handleUpload(e.target.files?.[0])}
+      />
+      <input
+        ref={docxRef}
+        type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        className="hidden"
+        onChange={(e) => handleUpload(e.target.files?.[0])}
+      />
+
+      <HisPanel
+        title="Administración de plantillas (Seguros)"
+        subtitle="Catálogo de formatos en blanco por compañía. No es la captura clínica ni la cobranza del paciente."
+      >
+        {loading ? (
+          <p className={theme.muted}>Cargando configuración…</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5">
+              {insurers.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setSelectedId(a.id)}
+                  className={`p-3 rounded-lg border text-left text-sm transition ${
+                    selected?.id === a.id ? 'border-mdc-blue bg-blue-50 dark:bg-slate-700' : `${theme.panel} hover:border-mdc-teal`
+                  }`}
+                >
+                  <Shield className="w-4 h-4 text-mdc-blue mb-1" strokeWidth={1.75} />
+                  <div className="font-bold">{a.nombre}</div>
+                  <div className={`text-[10px] ${theme.muted}`}>{a.formatos.length} formatos</div>
+                </button>
+              ))}
+            </div>
+
+            {selected && (
+              <>
+                <h3 className={`font-bold mb-3 ${theme.text}`}>Formatos — {selected.nombre}</h3>
+
+                <div className="flex gap-2 mb-4">
+                  <input
+                    placeholder="Nombre del nuevo formato"
+                    value={newFormatName}
+                    onChange={(e) => setNewFormatName(e.target.value)}
+                    className={`flex-1 px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
+                  />
+                  <button
+                    type="button"
+                    disabled={!newFormatName.trim()}
+                    onClick={async () => {
+                      try {
+                        await addFormat(selected.id, newFormatName);
+                        setNewFormatName('');
+                        onNotify('Formato agregado');
+                      } catch {
+                        onNotify('No se pudo agregar el formato', 'error');
+                      }
+                    }}
+                    className="his-btn-secondary shrink-0"
+                  >
+                    <Plus className="w-4 h-4" strokeWidth={2} />
+                    Agregar
+                  </button>
+                </div>
+
+                <ul className="space-y-3">
+                  {selected.formatos.map((f) => (
+                    <li key={f.id} className={`p-4 rounded-lg border ${theme.border}`}>
+                      <div className="flex flex-wrap items-center gap-2 mb-3">
+                        <FileText className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
+                        {editingId === f.id ? (
+                          <>
+                            <input
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              className={`flex-1 min-w-[180px] px-2 py-1 border rounded text-sm ${theme.input}`}
+                            />
+                            <button
+                              type="button"
+                              className="text-xs font-bold text-mdc-blue"
+                              onClick={async () => {
+                                try {
+                                  await updateFormatName(selected.id, f.id, editName);
+                                  setEditingId(null);
+                                  onNotify('Nombre actualizado');
+                                } catch {
+                                  onNotify('Error al guardar', 'error');
+                                }
+                              }}
+                            >
+                              Guardar
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold flex-1">{f.nombre}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(f.id);
+                                setEditName(f.nombre);
+                              }}
+                              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700"
+                              title="Editar nombre"
+                            >
+                              <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!confirm(`¿Eliminar el formato "${f.nombre}"?`)) return;
+                                try {
+                                  await removeFormat(selected.id, f.id);
+                                  onNotify('Formato eliminado');
+                                } catch {
+                                  onNotify('No se pudo eliminar', 'error');
+                                }
+                              }}
+                              className="p-1 rounded text-red-500 hover:bg-red-50"
+                              title="Eliminar formato"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            </button>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div className={`p-3 rounded border ${theme.panelAlt}`}>
+                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Plantilla PDF (en blanco)</p>
+                          {f.pdfUrl ? (
+                            <a
+                              href={f.pdfUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-mdc-blue flex items-center gap-1 mb-2"
+                            >
+                              <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              {f.pdfFileName ?? 'plantilla.pdf'}
+                            </a>
+                          ) : (
+                            <p className={`text-xs mb-2 ${theme.muted}`}>Sin archivo PDF</p>
+                          )}
+                          <button
+                            type="button"
+                            disabled={uploading === `${f.id}-pdf`}
+                            onClick={() => triggerUpload(f.id, 'pdf')}
+                            className="his-btn-secondary text-xs"
+                          >
+                            <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            {uploading === `${f.id}-pdf` ? 'Subiendo…' : f.pdfUrl ? 'Reemplazar PDF' : 'Adjuntar PDF'}
+                          </button>
+                        </div>
+
+                        <div className={`p-3 rounded border ${theme.panelAlt}`}>
+                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Plantilla Word (en blanco)</p>
+                          {f.docxUrl ? (
+                            <a
+                              href={f.docxUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-mdc-blue flex items-center gap-1 mb-2"
+                            >
+                              <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              {f.docxFileName ?? 'plantilla.docx'}
+                            </a>
+                          ) : (
+                            <p className={`text-xs mb-2 ${theme.muted}`}>Sin archivo Word</p>
+                          )}
+                          <button
+                            type="button"
+                            disabled={uploading === `${f.id}-docx`}
+                            onClick={() => triggerUpload(f.id, 'docx')}
+                            className="his-btn-secondary text-xs"
+                          >
+                            <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            {uploading === `${f.id}-docx` ? 'Subiendo…' : f.docxUrl ? 'Reemplazar Word' : 'Adjuntar Word'}
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+      </HisPanel>
+    </div>
+  );
+}

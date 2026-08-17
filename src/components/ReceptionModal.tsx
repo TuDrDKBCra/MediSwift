@@ -3,12 +3,20 @@ import type { FC, FormEvent } from 'react';
 import type { Theme, Patient } from '../types';
 import { Input, Select } from './forms';
 import { ASEGURADORAS } from '../constants/catalogs';
-import { logoUrl } from '../assets/brand';
-import { getReceptionTimeNow } from '../utils/datetime';
+import { BrandLogo } from './BrandLogo';
+import { PatientDocumentPicker } from './PatientDocumentPicker';
+import { getReceptionTimeNow, ageFromBirthDate } from '../utils/datetime';
+import { ageLabel } from '../utils/patientAge';
+
+export interface ReceptionSubmitPayload {
+  patient: Patient;
+  identificacionFile: File | null;
+  paseMedicoFile: File | null;
+}
 
 interface Props {
   onClose: () => void;
-  onAddPatient: (patient: Patient) => void;
+  onAddPatient: (payload: ReceptionSubmitPayload) => Promise<void>;
   theme: Theme;
 }
 
@@ -22,19 +30,36 @@ const generatePatientId = () => {
 
 export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
   const [nombre, setNombre] = useState('');
+  const [fechaNacimiento, setFechaNacimiento] = useState('');
   const [edad, setEdad] = useState('');
   const [aseguradora, setAseguradora] = useState('Particular');
   const [prioridad, setPrioridad] = useState<Patient['prioridad']>('Verde');
   const [poliza, setPoliza] = useState('');
   const [siniestro, setSiniestro] = useState('');
   const [mecanismo, setMecanismo] = useState('');
+  const [sexo, setSexo] = useState<'M' | 'F' | ''>('');
+  const [esAmbulatorio, setEsAmbulatorio] = useState(false);
+  const [identificacionFile, setIdentificacionFile] = useState<File | null>(null);
+  const [paseMedicoFile, setPaseMedicoFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleBirthDateChange = (value: string) => {
+    setFechaNacimiento(value);
+    const calculated = value ? ageFromBirthDate(value) : null;
+    if (calculated !== null) setEdad(String(calculated));
+    else if (!value) setEdad('');
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!nombre.trim()) return;
+    if (!nombre.trim() || submitting) return;
+
+    setSubmitting(true);
+    setSubmitError(null);
 
     const horaRecepcion = getReceptionTimeNow();
-    onAddPatient({
+    const patient: Patient = {
       id: generatePatientId(),
       nombre: nombre.trim(),
       fechaIngreso: new Date().toISOString(),
@@ -42,12 +67,31 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
       prioridad,
       estado: 'Espera Triage',
       aseguradora,
-      edad: parseInt(edad, 10) || 0,
+      edad: fechaNacimiento
+        ? (ageFromBirthDate(fechaNacimiento) ?? 0)
+        : (parseInt(edad, 10) || 0),
+      fechaNacimiento: fechaNacimiento || undefined,
+      sexo: sexo || undefined,
       poliza: poliza.trim() || undefined,
       siniestro: siniestro.trim() || undefined,
       mecanismo: mecanismo.trim() || undefined,
-    });
-    onClose();
+      esAmbulatorio: esAmbulatorio || undefined,
+      historiaClinicaCompleta: false,
+      eventosClinicos: [],
+    };
+
+    try {
+      await onAddPatient({
+        patient,
+        identificacionFile,
+        paseMedicoFile,
+      });
+      onClose();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'No se pudo registrar al paciente.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -63,7 +107,7 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-4 mb-6">
-          <img src={logoUrl} alt="" className="h-12" aria-hidden />
+          <BrandLogo className="h-12" alt="" />
           <div>
             <h2 id="reception-title" className={`text-xl font-black ${theme.text}`}>Recepción — Nuevo Ingreso</h2>
             <p className={`text-sm ${theme.muted}`}>Registro de paciente en urgencias</p>
@@ -92,15 +136,56 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label="Edad"
-              name="edad"
-              type="number"
-              value={edad}
-              onChange={(e) => setEdad(e.target.value)}
-              theme={theme}
-              placeholder="Años"
-            />
+            <div>
+              <label htmlFor="fechaNacimiento" className={`block text-sm font-semibold ${theme.muted}`}>
+                Fecha de nacimiento
+              </label>
+              <input
+                id="fechaNacimiento"
+                name="fechaNacimiento"
+                type="date"
+                value={fechaNacimiento}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(e) => handleBirthDateChange(e.target.value)}
+                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+              />
+            </div>
+            {fechaNacimiento ? (
+              <div>
+                <label className={`block text-sm font-semibold ${theme.muted}`}>Edad (calculada hoy)</label>
+                <div className={`mt-1.5 min-h-[44px] px-3 py-2.5 rounded-lg border font-bold text-mdc-blue ${theme.panelAlt} ${theme.border}`}>
+                  {ageLabel({ fechaNacimiento, edad: parseInt(edad, 10) || 0 })}
+                </div>
+              </div>
+            ) : (
+              <Input
+                label="Edad (años)"
+                name="edad"
+                type="number"
+                value={edad}
+                onChange={(e) => setEdad(e.target.value)}
+                theme={theme}
+                placeholder="Años (si no hay fecha de nacimiento)"
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="sexo" className={`block text-sm font-semibold ${theme.muted}`}>
+                Sexo
+              </label>
+              <select
+                id="sexo"
+                value={sexo}
+                onChange={(e) => setSexo(e.target.value as 'M' | 'F' | '')}
+                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+              >
+                <option value="">—</option>
+                <option value="M">Masculino</option>
+                <option value="F">Femenino</option>
+              </select>
+            </div>
             <div>
               <label htmlFor="prioridad" className={`block text-sm font-semibold ${theme.muted}`}>
                 Prioridad Triage
@@ -141,20 +226,63 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
             placeholder="Ej. Colisión frontal, caída…"
           />
 
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-1 accent-[var(--mdc-teal)]"
+              checked={esAmbulatorio}
+              onChange={(e) => setEsAmbulatorio(e.target.checked)}
+            />
+            <span>
+              <span className={`block text-sm font-semibold ${theme.text}`}>Atención ambulatoria</span>
+              <span className={`block text-xs ${theme.muted}`}>
+                No exige nota de alta hospitalaria al egresar. Tras registrar puede iniciar la historia clínica o
+                omitirla (quedará marcada como pendiente).
+              </span>
+            </span>
+          </label>
+
+          <div className="space-y-3">
+            <p className={`text-xs font-bold uppercase ${theme.muted}`}>
+              Documentos escaneados (opcionales)
+            </p>
+            <PatientDocumentPicker
+              label="Identificación oficial"
+              hint="INE, pasaporte u otra ID (foto o PDF)"
+              theme={theme}
+              file={identificacionFile}
+              onChange={setIdentificacionFile}
+            />
+            <PatientDocumentPicker
+              label="Pase médico"
+              hint="Tarjeta o documento de la aseguradora (foto o PDF)"
+              theme={theme}
+              file={paseMedicoFile}
+              onChange={setPaseMedicoFile}
+            />
+          </div>
+
+          {submitError && (
+            <p className="text-sm text-red-600 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
+              {submitError}
+            </p>
+          )}
+
           <div className={`flex justify-end gap-3 pt-4 border-t ${theme.border}`}>
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 min-h-[44px]"
+              disabled={submitting}
+              className="px-5 py-2.5 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 min-h-[44px] disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              disabled={!nombre.trim()}
+              disabled={!nombre.trim() || submitting}
               className={`${theme.accent} px-6 py-2.5 rounded-lg text-sm font-bold disabled:opacity-50 min-h-[44px]`}
             >
-              Registrar Paciente
+              {submitting ? 'Registrando…' : 'Registrar Paciente'}
             </button>
           </div>
         </form>

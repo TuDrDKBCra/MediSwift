@@ -14,6 +14,29 @@ dist-ssr
 .tmp.driveupload/
 desktop.ini
 
+# Secretos y caché de Firebase
+serviceAccountKey.json
+.env
+.firebase/
+
+# Artefactos temporales de desarrollo
+tmp_*
+tmp_*/
+test_qualitas.pdf
+app_tsx_backup.txt
+app_tsx_diffs.txt
+full_app_tsx.txt
+dedup.mjs
+extract_*.mjs
+extract_*.cjs
+find_app_tsx.*
+fix_*.mjs
+inspect_pdf.mjs
+modifyApp.js
+patch.cjs
+restore_app_tsx.cjs
+update_*.mjs
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

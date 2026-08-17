@@ -9,14 +9,19 @@ export type UserRole =
   | 'cirujano'
   | 'especialista';
 
+/** Pestañas del expediente del paciente en Urgencias. */
 export type ClinicalTabId =
   | 'signos'
   | 'nota'
   | 'solicitudes'
   | 'receta'
-  | 'finanzas'
   | 'nom004'
-  | 'aseguradoras';
+  | 'finanzas'
+  | 'informe';
+
+/** @deprecated Use `informe` (informe médico de aseguradora). */
+export type LegacyClinicalTabId = ClinicalTabId | 'aseguradoras';
+
 
 export type AppAction =
   | 'createPatient'
@@ -24,6 +29,11 @@ export type AppAction =
   | 'changeStatus'
   | 'managePharmacy'
   | 'manageUsers'
+  | 'manageFormats'
+  | 'manageServicePrices'
+  | 'manageStaff'
+  | 'broadcastAnnouncements'
+  | 'manageSystemControl'
   | 'saveClinical';
 
 export interface UserProfile {
@@ -32,7 +42,21 @@ export interface UserProfile {
   nombre: string;
   role: UserRole;
   especialidad?: string;
+  cedulaProfesional?: string;
+  telefono?: string;
+  area?: string;
   activo: boolean;
+  isDemoAccount?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface UserProfileInput {
+  nombre: string;
+  role: UserRole;
+  especialidad?: string;
+  cedulaProfesional?: string;
+  telefono?: string;
+  area?: string;
+  activo: boolean;
 }

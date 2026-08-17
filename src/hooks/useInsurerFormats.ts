@@ -1,0 +1,156 @@
+import { useCallback, useEffect, useState } from 'react';
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { db, storage } from '../lib/firebase';
+import { ASEGURADORAS_CON_FORMATOS } from '../constants/aseguradoras';
+import type { InsurerConfig } from '../types/settings';
+
+const REF = doc(db, 'settings', 'aseguradoras');
+
+function seedInsurers(): InsurerConfig[] {
+  return ASEGURADORAS_CON_FORMATOS.map((a) => ({
+    id: a.id,
+    nombre: a.nombre,
+    formatos: a.formatos.map((nombre) => ({
+      id: crypto.randomUUID(),
+      nombre,
+    })),
+  }));
+}
+
+export function useInsurerFormats(enabled: boolean) {
+  const [insurers, setInsurers] = useState<InsurerConfig[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!enabled) {
+      setInsurers([]);
+      setLoading(false);
+      return;
+    }
+
+    const unsub = onSnapshot(
+      REF,
+      (snap) => {
+        if (snap.exists()) {
+          setInsurers((snap.data().insurers as InsurerConfig[]) ?? []);
+        } else {
+          setInsurers(seedInsurers());
+        }
+        setLoading(false);
+      },
+      () => setLoading(false),
+    );
+
+    return unsub;
+  }, [enabled]);
+
+  const saveInsurers = useCallback(async (list: InsurerConfig[]) => {
+    await setDoc(REF, { insurers: list, updatedAt: serverTimestamp() }, { merge: true });
+  }, []);
+
+  const updateFormatName = useCallback(
+    async (insurerId: string, formatId: string, nombre: string) => {
+      const next = insurers.map((ins) =>
+        ins.id !== insurerId
+          ? ins
+          : {
+              ...ins,
+              formatos: ins.formatos.map((f) => (f.id === formatId ? { ...f, nombre: nombre.trim() } : f)),
+            },
+      );
+      await saveInsurers(next);
+    },
+    [insurers, saveInsurers],
+  );
+
+  const addFormat = useCallback(
+    async (insurerId: string, nombre: string) => {
+      const next = insurers.map((ins) =>
+        ins.id !== insurerId
+          ? ins
+          : {
+              ...ins,
+              formatos: [...ins.formatos, { id: crypto.randomUUID(), nombre: nombre.trim() }],
+            },
+      );
+      await saveInsurers(next);
+    },
+    [insurers, saveInsurers],
+  );
+
+  const removeFormat = useCallback(
+    async (insurerId: string, formatId: string) => {
+      const insurer = insurers.find((i) => i.id === insurerId);
+      const format = insurer?.formatos.find((f) => f.id === formatId);
+      if (format?.pdfStoragePath) {
+        try {
+          await deleteObject(ref(storage, format.pdfStoragePath));
+        } catch {
+          /* archivo ya eliminado */
+        }
+      }
+      if (format?.docxStoragePath) {
+        try {
+          await deleteObject(ref(storage, format.docxStoragePath));
+        } catch {
+          /* archivo ya eliminado */
+        }
+      }
+      const next = insurers.map((ins) =>
+        ins.id !== insurerId
+          ? ins
+          : { ...ins, formatos: ins.formatos.filter((f) => f.id !== formatId) },
+      );
+      await saveInsurers(next);
+    },
+    [insurers, saveInsurers],
+  );
+
+  const uploadTemplate = useCallback(
+    async (insurerId: string, formatId: string, file: File, kind: 'pdf' | 'docx') => {
+      const ext = kind === 'pdf' ? 'pdf' : 'docx';
+      const storagePath = `aseguradoras/${insurerId}/${formatId}/plantilla.${ext}`;
+      const storageRef = ref(storage, storagePath);
+      await uploadBytes(storageRef, file, { contentType: file.type });
+      const url = await getDownloadURL(storageRef);
+
+      const next = insurers.map((ins) =>
+        ins.id !== insurerId
+          ? ins
+          : {
+              ...ins,
+              formatos: ins.formatos.map((f) => {
+                if (f.id !== formatId) return f;
+                if (kind === 'pdf') {
+                  return {
+                    ...f,
+                    pdfUrl: url,
+                    pdfFileName: file.name,
+                    pdfStoragePath: storagePath,
+                  };
+                }
+                return {
+                  ...f,
+                  docxUrl: url,
+                  docxFileName: file.name,
+                  docxStoragePath: storagePath,
+                };
+              }),
+            },
+      );
+      await saveInsurers(next);
+    },
+    [insurers, saveInsurers],
+  );
+
+  return {
+    insurers,
+    loading,
+    saveInsurers,
+    updateFormatName,
+    addFormat,
+    removeFormat,
+    uploadTemplate,
+  };
+}

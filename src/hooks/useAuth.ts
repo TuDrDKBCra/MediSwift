@@ -3,20 +3,34 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import type { UserProfile, UserRole } from '../types/auth';
+import {
+  DEFAULT_BOOTSTRAP_ADMIN_EMAIL,
+  assertInstitutionalEmail,
+  isInstitutionalEmail,
+} from '../constants/institution';
+import { isDemoEmail } from '../constants/demo';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'error';
 
-const BOOTSTRAP_EMAIL = (import.meta.env.VITE_BOOTSTRAP_ADMIN_EMAIL as string | undefined)?.trim().toLowerCase();
+const rawBootstrap =
+  (import.meta.env.VITE_BOOTSTRAP_ADMIN_EMAIL as string | undefined)?.trim() || DEFAULT_BOOTSTRAP_ADMIN_EMAIL;
+const BOOTSTRAP_EMAIL = isInstitutionalEmail(rawBootstrap)
+  ? rawBootstrap.toLowerCase()
+  : DEFAULT_BOOTSTRAP_ADMIN_EMAIL;
 
 async function createProfile(
   firebaseUser: User,
   role: UserRole = 'administradora',
   nombre?: string,
+  isDemoAccount = false,
 ): Promise<UserProfile> {
   const ref = doc(db, 'users', firebaseUser.uid);
   const email = (firebaseUser.email ?? '').toLowerCase();
@@ -26,6 +40,7 @@ async function createProfile(
     nombre: nombre ?? firebaseUser.displayName ?? email.split('@')[0] ?? 'Usuario',
     role,
     activo: true,
+    isDemoAccount: isDemoAccount || undefined,
     createdAt: new Date().toISOString(),
   };
   await setDoc(ref, { ...profile, updatedAt: serverTimestamp() });
@@ -48,6 +63,10 @@ async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | nu
   const isBootstrapAccount = !BOOTSTRAP_EMAIL || email === BOOTSTRAP_EMAIL;
   if (isBootstrapAccount) {
     return createProfile(firebaseUser, 'administradora', 'Administradora del sistema');
+  }
+
+  if (isDemoEmail(email)) {
+    return createProfile(firebaseUser, 'administradora', 'Exploración — Demostración', true);
   }
 
   return null;
@@ -117,8 +136,9 @@ export function useAuth() {
   const login = useCallback(async (email: string, password: string) => {
     setError(null);
     setProfileError(null);
+    const institutionalEmail = assertInstitutionalEmail(email);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      await signInWithEmailAndPassword(auth, institutionalEmail, password);
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
       let message = 'Error al iniciar sesión';
@@ -142,6 +162,36 @@ export function useAuth() {
     setUser(null);
   }, []);
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser?.email) {
+        throw new Error('No hay sesión activa.');
+      }
+      if (newPassword.length < 6) {
+        throw new Error('La nueva contraseña debe tener al menos 6 caracteres.');
+      }
+      const credential = EmailAuthProvider.credential(firebaseUser.email, currentPassword);
+      await reauthenticateWithCredential(firebaseUser, credential);
+      await updatePassword(firebaseUser, newPassword);
+    },
+    [],
+  );
+
+  const updateOwnProfile = useCallback(
+    async (patch: { nombre?: string; telefono?: string; area?: string }) => {
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser) throw new Error('Sin sesión activa');
+      const clean: Record<string, string | null> = {};
+      if (patch.nombre !== undefined) clean.nombre = patch.nombre.trim();
+      if (patch.telefono !== undefined) clean.telefono = patch.telefono.trim() || null;
+      if (patch.area !== undefined) clean.area = patch.area.trim() || null;
+      await updateDoc(doc(db, 'users', firebaseUser.uid), { ...clean, updatedAt: serverTimestamp() });
+      setProfile((prev) => (prev ? { ...prev, ...clean } : prev));
+    },
+    [],
+  );
+
   const isLoadingSession = !authReady || (status === 'connecting' && !!user);
 
   return {
@@ -153,6 +203,8 @@ export function useAuth() {
     profileError,
     login,
     logout,
+    changePassword,
+    updateOwnProfile,
     authReady,
     isLoadingSession,
     isAuthenticated: !!user && !!profile,

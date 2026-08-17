@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function userProfile() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function isActiveUser() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && userProfile().data.activo == true;
+    }
+
+    function isActiveAdmin() {
+      return isActiveUser() && userProfile().data.role == 'administradora';
+    }
+
+    match /aseguradoras/{allPaths=**} {
+      allow read: if isActiveUser();
+      allow write: if isActiveAdmin();
+    }
+
+    function canWritePatientDocs() {
+      return isActiveUser()
+        && userProfile().data.role in [
+          'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
+          'coordinadora_seguros', 'administradora', 'director'
+        ];
+    }
+
+    match /pacientes/{patientId}/{docType}/{fileName} {
+      allow read: if isActiveUser();
+      allow write: if canWritePatientDocs()
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+  }
+}

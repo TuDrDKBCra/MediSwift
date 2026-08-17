@@ -1,0 +1,284 @@
+import { useMemo, useState } from 'react';
+import type { Patient, Theme } from '../types';
+import { HisPanel } from './ui/HisPanel';
+import { useInsurerFormats } from '../hooks/useInsurerFormats';
+import { PdfViewer } from './PdfViewer';
+import { findInsurerForPatient, formatsWithPdf } from '../utils/insurerMatch';
+import { Shield, FileText, Download, AlertTriangle } from '../constants/icons';
+import type { UserProfile } from '../types/auth';
+import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
+import { fillChubbPdf } from '../utils/chubbFill';
+import { isOnlyHistoriaClinicaInsurer } from '../constants/aseguradoras';
+import { openFilePreview, openUrlPreview } from '../utils/filePreview';
+
+interface Props {
+  patient: Patient;
+  theme: Theme;
+  readOnly?: boolean;
+  profile?: UserProfile | null;
+  /** Abre la pestaña de nota / expediente clínico (HC del hospital). */
+  onOpenClinical?: (tab: 'nota' | 'nom004') => void;
+}
+
+function normalizeName(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+/**
+ * Solo: llenado de informe médico de aseguradora (PDF siniestro).
+ * No incluye finanzas ni historia clínica hospitalaria.
+ */
+export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpenClinical }: Props) {
+  const { insurers, loading } = useInsurerFormats(true);
+  const patientInsurer = useMemo(
+    () => findInsurerForPatient(patient.aseguradora, insurers),
+    [patient.aseguradora, insurers],
+  );
+  const [selected, setSelected] = useState('');
+  const [formatId, setFormatId] = useState('');
+  const [generating, setGenerating] = useState(false);
+
+  const insurer =
+    insurers.find((a) => a.id === (selected || patientInsurer?.id || insurers[0]?.id)) ?? insurers[0];
+  const pdfFormats = insurer ? formatsWithPdf(insurer.formatos) : [];
+
+  const n = normalizeName(insurer?.nombre ?? patient.aseguradora ?? '');
+  const isQualitasSalud = n.includes('qualitas salud') || n.includes('quálitas salud');
+  const isQualitas = (n.includes('qualitas') || n.includes('quálitas')) || isQualitasSalud;
+  const isChubb = n.includes('chubb');
+  const onlyHc = isOnlyHistoriaClinicaInsurer(insurer?.nombre ?? patient.aseguradora ?? '');
+  const isAutoFillable = isQualitas || isChubb;
+  const activeFormat = pdfFormats.find((f) => f.id === formatId);
+
+  const hasClinical =
+    !!patient.historiaClinicaNom004 &&
+    Object.values(patient.historiaClinicaNom004).some((v) => String(v ?? '').trim());
+
+  const generatePdfAuto = async () => {
+    if (!insurer || !isAutoFillable || readOnly) return;
+    setGenerating(true);
+    try {
+      let pdfUrl = QUALITAS_TEMPLATE_URL;
+      if (isChubb) pdfUrl = '/pdfs/chubb_informe.pdf';
+      else if (isQualitas) pdfUrl = QUALITAS_TEMPLATE_URL;
+
+      const res = await fetch(pdfUrl);
+      if (!res.ok) throw new Error(`No se encontró la plantilla (${res.status})`);
+      const arrayBuffer = await res.arrayBuffer();
+
+      let filledPdfBytes: Uint8Array;
+      if (isQualitas) {
+        filledPdfBytes = await fillQualitasPdf(arrayBuffer, patient, profile);
+      } else if (isChubb) {
+        filledPdfBytes = await fillChubbPdf(arrayBuffer, patient, profile);
+      } else {
+        alert('El autollenado aún no está soportado para esta aseguradora.');
+        return;
+      }
+
+      const blob = new Blob([filledPdfBytes as BlobPart], { type: 'application/pdf' });
+      openFilePreview({
+        blob,
+        filename: `${patient.nombre} - Informe_${insurer.nombre.replace(/\s+/g, '_')}.pdf`,
+        title: `Informe aseguradora ${insurer.nombre} — ${patient.nombre}`,
+      });
+    } catch (e) {
+      console.error(e);
+      alert(
+        e instanceof Error
+          ? e.message
+          : 'Hubo un error al generar el PDF. Verifique la plantilla en public/pdfs/.',
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  return (
+    <div className="max-w-4xl space-y-4">
+      <div
+        className={`rounded-xl border-2 border-sky-500/40 bg-sky-500/5 px-4 py-3 ${theme.border}`}
+        role="note"
+      >
+        <p className={`text-sm font-bold ${theme.text}`}>Informe médico de aseguradora (PDF)</p>
+        <p className={`text-xs mt-1 ${theme.muted}`}>
+          Esta área es solo para el <strong>informe de siniestro / aseguradora</strong> (p. ej. CHUBB o
+          Quálitas). No es la historia clínica del hospital ni la cobranza.
+        </p>
+        <div className="flex flex-wrap gap-2 mt-2">
+          <button
+            type="button"
+            className="his-btn-secondary text-xs"
+            onClick={() => onOpenClinical?.('nota')}
+          >
+            Ir a nota médica (clínica)
+          </button>
+          <button
+            type="button"
+            className="his-btn-secondary text-xs"
+            onClick={() => onOpenClinical?.('nom004')}
+          >
+            Ir a expediente / HC hospitalaria
+          </button>
+        </div>
+      </div>
+
+      <HisPanel
+        title={`Informe — ${patient.aseguradora || 'Sin aseguradora'}`}
+        subtitle={`Paciente: ${patient.nombre} · Use la nota médica ya capturada para autollenar el PDF`}
+      >
+        {onlyHc && (
+          <div className="flex gap-2 p-3 mb-4 rounded-lg border border-amber-400 bg-amber-50 dark:bg-amber-900/20">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.75} />
+            <p className={`text-sm ${theme.text}`}>
+              <strong>Consultas privadas / convenio sin informe de siniestro:</strong> no aplica PDF de
+              aseguradora. Genere la <strong>historia clínica hospitalaria (Word)</strong> desde Nota
+              médica o Expediente / HC.
+            </p>
+          </div>
+        )}
+
+        {!hasClinical && !onlyHc && (
+          <div className="flex gap-2 p-3 mb-4 rounded-lg border border-amber-400 bg-amber-50 dark:bg-amber-900/20">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.75} />
+            <div className={`text-sm ${theme.text}`}>
+              <p>
+                Aún no hay nota médica capturada. El informe saldrá incompleto. Capture primero la
+                atención clínica.
+              </p>
+              <button
+                type="button"
+                className="his-btn-primary text-xs mt-2"
+                onClick={() => onOpenClinical?.('nota')}
+              >
+                Completar nota médica
+              </button>
+            </div>
+          </div>
+        )}
+
+        <p className={`text-xs font-semibold uppercase tracking-wide mb-2 ${theme.muted}`}>
+          Compañía del informe
+        </p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-5">
+          {insurers.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => {
+                setSelected(a.id);
+                setFormatId('');
+              }}
+              className={`p-3 rounded-lg border text-left text-sm transition min-h-[64px] ${
+                (selected || patientInsurer?.id || insurers[0]?.id) === a.id
+                  ? 'border-sky-500 bg-sky-50 dark:bg-slate-700 ring-1 ring-sky-400/50'
+                  : `${theme.panel} hover:border-mdc-teal`
+              }`}
+            >
+              <Shield className="w-4 h-4 text-sky-600 mb-1" strokeWidth={1.75} />
+              <div className="font-bold">{a.nombre}</div>
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <div className="p-4 text-center text-sm text-slate-500">Cargando formatos…</div>
+        ) : (
+          <>
+            {isAutoFillable && !onlyHc && (
+              <div className="p-4 rounded-lg border border-sky-500/40 bg-sky-500/10 mb-4">
+                <p className={`text-xs mb-3 ${theme.muted}`}>
+                  Se llenará el <strong>PDF oficial de {insurer?.nombre}</strong> con los datos clínicos
+                  ya guardados de <strong>{patient.nombre}</strong> (no genera Word de HC).
+                </p>
+                <button
+                  type="button"
+                  onClick={generatePdfAuto}
+                  disabled={generating || readOnly}
+                  className="his-btn-primary w-full text-center justify-center disabled:opacity-50"
+                >
+                  <FileText className="w-4 h-4 mr-2" strokeWidth={1.75} />
+                  {generating
+                    ? 'Generando informe…'
+                    : `Autollenar informe PDF (${insurer?.nombre})`}
+                </button>
+              </div>
+            )}
+
+            <h3 className={`font-bold mb-2 ${theme.text}`}>
+              Plantillas en blanco — {insurer?.nombre ?? patient.aseguradora}
+            </h3>
+            <ul className="space-y-3 mb-5">
+              {insurer?.formatos.map((f) => (
+                <li key={f.id} className={`p-3 rounded border ${theme.border}`}>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-sky-600 shrink-0" strokeWidth={1.75} />
+                      <span className="font-semibold text-sm">{f.nombre}</span>
+                    </div>
+                    {f.pdfUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setFormatId(f.id)}
+                        className={`text-xs font-bold px-2 py-1 rounded ${
+                          activeFormat?.id === f.id
+                            ? 'bg-sky-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-700 text-sky-700 dark:text-sky-300'
+                        }`}
+                      >
+                        Ver PDF
+                      </button>
+                    )}
+                  </div>
+                  {f.pdfUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const name =
+                          f.pdfUrl!.split('/').pop()?.split('?')[0] || `${f.nombre}.pdf`;
+                        openUrlPreview(f.pdfUrl!, name, f.nombre).catch((e) => {
+                          console.error(e);
+                          alert('No se pudo abrir la vista previa de la plantilla.');
+                        });
+                      }}
+                      className={`flex items-center gap-1 text-xs px-2 py-1 rounded border ${theme.border}`}
+                    >
+                      <Download className="w-3 h-3" />
+                      Vista previa en blanco
+                    </button>
+                  ) : (
+                    <span className="text-[10px] text-amber-600 font-bold">
+                      Plantilla no subida (admin en módulo Seguros)
+                    </span>
+                  )}
+                </li>
+              ))}
+              {!insurer?.formatos?.length && (
+                <li className={`text-sm ${theme.muted}`}>No hay formatos cargados para esta compañía.</li>
+              )}
+            </ul>
+
+            {activeFormat?.pdfUrl && (
+              <div className="mb-5 border rounded overflow-hidden">
+                <div className="bg-slate-100 dark:bg-slate-800 p-2 text-xs font-bold flex justify-between items-center border-b">
+                  <span>Vista previa: {activeFormat.nombre}</span>
+                  <button type="button" onClick={() => setFormatId('')} className="text-slate-500">
+                    Cerrar
+                  </button>
+                </div>
+                <PdfViewer url={activeFormat.pdfUrl} theme={theme} />
+              </div>
+            )}
+          </>
+        )}
+      </HisPanel>
+    </div>
+  );
+}
+
+/** Alias: el antiguo nombre mezclaba HC + finanzas + informe. */
+export { InformeAseguradoraTab as AseguradorasTab };

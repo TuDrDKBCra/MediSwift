@@ -1,9 +1,18 @@
 import type { Patient, RecetaItem, SignosVitales, Solicitudes } from '../types';
+import type { NotaMedicaNom004 } from '../types/nom004';
+import { BRAND_NAME } from '../constants/brandMeta';
 import { formatReceptionDateTime } from './datetime';
+import { ageLabel } from './patientAge';
 
 export function formatFechaAtencion(patient: Patient): string {
   const { full, fecha } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
   return full || fecha;
+}
+
+function endsWithPeriod(s: string): string {
+  const t = s.trim().replace(/\s+/g, ' ');
+  if (!t) return '';
+  return /[.!?…]$/.test(t) ? t : `${t}.`;
 }
 
 function vitalsToProse(sv?: SignosVitales): string {
@@ -25,7 +34,7 @@ function recetaToProse(receta?: string | RecetaItem[]): string {
   if (!receta) return '';
   if (typeof receta === 'string') {
     const text = receta.trim();
-    return text ? `Se prescribe: ${text.replace(/\.$/, '')}.` : '';
+    return text ? `Se prescribe ${text.replace(/\.$/, '')}.` : '';
   }
   if (!receta.length) return '';
   const items = receta
@@ -45,89 +54,114 @@ function parseStudyList(text?: string): string[] {
 function solicitudesToProse(sol?: Solicitudes): string {
   if (!sol) return '';
   const parts: string[] = [];
-
   const lab = parseStudyList(sol.lab);
-  if (lab.length) {
-    parts.push(`estudios de laboratorio (${lab.join(', ')})`);
-  }
+  if (lab.length) parts.push(`estudios de laboratorio (${lab.join(', ')})`);
   const imaging = parseStudyList(sol.imaging);
-  if (imaging.length) {
-    parts.push(`estudios de imagen (${imaging.join(', ')})`);
-  }
-  if (sol.especialidad?.trim()) {
-    parts.push(`interconsulta con ${sol.especialidad.trim()}`);
-  }
-
+  if (imaging.length) parts.push(`estudios de imagen (${imaging.join(', ')})`);
+  if (sol.especialidad?.trim()) parts.push(`interconsulta con ${sol.especialidad.trim()}`);
   if (!parts.length) return '';
-
   const list =
     parts.length === 1
       ? parts[0]
       : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
-
-  const notas = [sol.labNotas, sol.imagingNotas].filter((n) => n?.trim()).join(' ');
-  let prose = `Asimismo, se solicitan ${list}.`;
-  if (notas.trim()) {
-    prose += ` ${notas.trim().replace(/\.$/, '')}.`;
-  }
-  return prose;
+  return `Asimismo se solicitan ${list}.`;
 }
 
-/** Genera párrafos en prosa con estructura SOAP, sin encabezados de sección. */
-export function generateSoapSummary(patient: Patient): string[] {
+/**
+ * Resumen en prosa para la unidad de derechohabiencia.
+ * Sin subtítulos: solo lo relevante al siniestro / padecimiento actual.
+ */
+export function generateSoapSummary(
+  patient: Patient,
+  notaOverride?: NotaMedicaNom004 | null,
+): string[] {
+  const hc = notaOverride ?? patient.historiaClinicaNom004;
   const paragraphs: string[] = [];
-  const nota = (typeof patient.notaMedica === 'string' ? patient.notaMedica : '').trim();
   const fecha = formatFechaAtencion(patient);
+  const edad =
+    ageLabel(patient).replace(/\s*años?/i, '').trim() || String(patient.edad ?? '');
 
-  let subj = `${patient.nombre}, de ${patient.edad} años de edad, acudió al servicio de urgencias de Médica de la Ciudad el ${fecha}`;
-  const motivo = patient.mecanismo?.trim();
-  const triage = patient.signosVitales?.notasTriage?.trim();
-  if (motivo) {
-    subj += ` en contexto de ${motivo.replace(/\.$/, '')}`;
-  } else if (triage) {
-    subj += `; al ingreso refirió ${triage.replace(/\.$/, '')}`;
+  // 1) Identificación + motivo de atención (siniestro / mecanismo / motivo)
+  const contexto =
+    hc?.motivoConsulta?.trim() ||
+    patient.mecanismo?.trim() ||
+    patient.signosVitales?.notasTriage?.trim() ||
+    '';
+
+  let intro = `${patient.nombre}, de ${edad} años de edad, acudió al servicio de urgencias de ${BRAND_NAME} el ${fecha}`;
+  if (contexto) {
+    intro += ` por ${contexto.replace(/\.$/, '')}`;
   }
-  subj += '.';
-  paragraphs.push(subj);
+  intro += '.';
+  paragraphs.push(intro);
 
+  // 2) Evolución del padecimiento / hechos del siniestro
+  const padecimiento = hc?.padecimientoActual?.trim();
+  if (padecimiento) {
+    paragraphs.push(endsWithPeriod(padecimiento));
+  } else if (patient.mecanismo?.trim() && patient.mecanismo.trim() !== contexto) {
+    paragraphs.push(
+      endsWithPeriod(
+        `El padecimiento se relaciona con ${patient.mecanismo.trim().replace(/\.$/, '')}`,
+      ),
+    );
+  }
+
+  // 3) Hallazgos relevantes (signos + exploración breve, solo si aportan)
   const vitals = vitalsToProse(patient.signosVitales);
-  if (vitals) {
+  const exploracion = hc?.exploracionFisica?.trim();
+  if (vitals && exploracion) {
     paragraphs.push(
-      `Durante la valoración se documentaron los siguientes signos vitales: ${vitals}.`,
+      endsWithPeriod(
+        `En la valoración se documentaron los siguientes signos vitales: ${vitals}. A la exploración: ${exploracion.replace(/\.$/, '')}`,
+      ),
     );
-  } else {
+  } else if (vitals) {
     paragraphs.push(
-      'Se realizó interrogatorio dirigido y exploración física acorde al cuadro clínico referido.',
+      endsWithPeriod(`En la valoración se documentaron los siguientes signos vitales: ${vitals}`),
+    );
+  } else if (exploracion) {
+    paragraphs.push(endsWithPeriod(`A la exploración física: ${exploracion.replace(/\.$/, '')}`));
+  }
+
+  // 4) Impresión diagnóstica (si existe)
+  const dxParts = [
+    hc?.diagnostico?.trim(),
+    hc?.codigoCie10?.trim() ? `código CIE-10 ${hc.codigoCie10.trim()}` : '',
+  ].filter(Boolean);
+  if (dxParts.length) {
+    paragraphs.push(
+      endsWithPeriod(`Como impresión diagnóstica se establece ${dxParts.join(', ')}`),
     );
   }
 
-  if (nota) {
-    paragraphs.push(nota.endsWith('.') ? nota : `${nota}.`);
-  } else {
+  // 5) Plan terapéutico / receta / estudios relacionados al evento
+  const planParts: string[] = [];
+  if (hc?.tratamientoPlan?.trim()) {
+    planParts.push(hc.tratamientoPlan.trim().replace(/\.$/, ''));
+  }
+  const rx = recetaToProse(patient.receta);
+  if (rx) planParts.push(rx.replace(/\.$/, ''));
+  const sol = solicitudesToProse(patient.solicitudes);
+  if (sol) planParts.push(sol.replace(/\.$/, ''));
+
+  if (planParts.length) {
+    paragraphs.push(endsWithPeriod(`Se indica ${planParts.join('. ')}`));
+  } else if (!padecimiento && !dxParts.length) {
+    // Solo si no hay casi nada capturado
     paragraphs.push(
-      'Con base en los hallazgos clínicos obtenidos, se estableció impresión diagnóstica y se definió conducta terapéutica acorde a protocolos de urgencias.',
+      'Se realizó valoración clínica en urgencias y se definieron indicaciones de manejo y seguimiento según evolución.',
     );
   }
 
-  const plan = [recetaToProse(patient.receta), solicitudesToProse(patient.solicitudes)]
-    .filter(Boolean)
-    .join(' ');
+  // No incluir antecedentes extensos, gineco, ni listados NOM-004 completos:
+  // el resumen es para derechohabiencia / siniestro, no una HC completa.
 
-  if (plan) {
-    paragraphs.push(plan);
-  } else if (!nota) {
-    paragraphs.push(
-      'Se indicó manejo de soporte, vigilancia clínica estrecha y recomendaciones de seguimiento ambulatorio según evolución.',
-    );
-  }
-
-  return paragraphs;
+  return paragraphs.filter(Boolean);
 }
 
 export function soapSummaryToHtml(paragraphs: string[]): string {
-  return paragraphs
-    .map((p) => `<p class="prose">${escapeHtml(p)}</p>`)
-    .join('\n');
+  return paragraphs.map((p) => `<p class="prose">${escapeHtml(p)}</p>`).join('\n');
 }
 
 function escapeHtml(text: string): string {

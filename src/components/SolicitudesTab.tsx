@@ -1,9 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
+import { SectionLockActions } from './SectionLockActions';
+import { useSectionLock } from '../hooks/useSectionLock';
+import { hasSolicitudesData } from '../utils/sectionData';
 import type { Patient, Theme, Solicitudes } from '../types';
 import { TextArea, Select } from './forms';
 import { HisPanel } from './ui/HisPanel';
 import { ESTUDIOS_LAB, ESTUDIOS_IMAGEN, ESPECIALIDADES } from '../constants/catalogs';
-import { printClinicalDocument } from '../utils/print';
+import { printClinicalDocument, physicianFromProfile } from '../utils/print';
+import type { UserProfile } from '../types/auth';
 import { logoUrl } from '../assets/brand';
 import { Printer } from '../constants/icons';
 
@@ -12,6 +16,7 @@ interface Props {
   onSave: (patient: Partial<Patient> & { id: string }) => void;
   theme: Theme;
   readOnly?: boolean;
+  profile?: UserProfile | null;
 }
 
 function parseStudies(text?: string): string[] {
@@ -56,12 +61,16 @@ function buildStudiesSection(title: string, studies: string[], notes?: string) {
     ${notesBlock}`;
 }
 
-export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
+export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Props) => {
+  const physician = physicianFromProfile(profile);
   const [solicitudes, setSolicitudes] = useState<Solicitudes>(
     patient.solicitudes || { lab: '', imaging: '', especialidad: '', labNotas: '', imagingNotas: '' }
   );
   const [labSelected, setLabSelected] = useState<string[]>([]);
   const [imgSelected, setImgSelected] = useState<string[]>([]);
+  const hasData = useMemo(() => hasSolicitudesData(patient.solicitudes), [patient.solicitudes]);
+  const lock = useSectionLock(hasData, readOnly, patient.id);
+  const fieldsLocked = lock.isLocked;
 
   useEffect(() => {
     const s = patient.solicitudes || { lab: '', imaging: '', especialidad: '' };
@@ -86,7 +95,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
   };
 
   const toggleStudy = (field: 'lab' | 'imaging', study: string) => {
-    if (readOnly) return;
+    if (fieldsLocked) return;
     const setter = field === 'lab' ? setLabSelected : setImgSelected;
     setter((prev) =>
       prev.includes(study) ? prev.filter((s) => s !== study) : [...prev, study]
@@ -104,14 +113,26 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
     return updated;
   };
 
-  const handleSave = () => syncAndSave();
+  const handleSave = () => {
+    syncAndSave();
+    lock.lock();
+  };
+
+  const handleCancel = () => {
+    const s = patient.solicitudes || { lab: '', imaging: '', especialidad: '', labNotas: '', imagingNotas: '' };
+    setSolicitudes(s);
+    setLabSelected(parseStudies(s.lab));
+    setImgSelected(parseStudies(s.imaging));
+    lock.cancelEdit();
+  };
 
   const printLab = () => {
     const s = syncAndSave();
     printClinicalDocument(
       'Solicitud de Laboratorio',
       buildPatientFields(patient) + buildStudiesSection('Estudios de laboratorio solicitados', labList, s.labNotas),
-      logoUrl
+      logoUrl,
+      physician,
     );
   };
 
@@ -120,7 +141,8 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
     printClinicalDocument(
       'Solicitud de Imagenología / Radiología',
       buildPatientFields(patient) + buildStudiesSection('Estudios de imagen solicitados', imgList, s.imagingNotas),
-      logoUrl
+      logoUrl,
+      physician,
     );
   };
 
@@ -132,7 +154,8 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
         (s.especialidad ? `<div class="section"><div class="section-title">Interconsulta</div><p><strong>${s.especialidad}</strong></p></div>` : '') +
         buildStudiesSection('Laboratorio', labList, s.labNotas) +
         buildStudiesSection('Imagenología / Radiología', imgList, s.imagingNotas),
-      logoUrl
+      logoUrl,
+      physician,
     );
   };
 
@@ -142,22 +165,27 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
         title="Órdenes médicas"
         subtitle="Laboratorio, radiología e interconsultas — NOM-004"
         actions={
-          <>
-            <button type="button" onClick={printLab} className="his-btn-print">
-              <Printer className="w-4 h-4" strokeWidth={1.75} /> Lab
-            </button>
-            <button type="button" onClick={printImaging} className="his-btn-print">
-              <Printer className="w-4 h-4" strokeWidth={1.75} /> Imagen
-            </button>
-            <button type="button" onClick={printAll} className="his-btn-print">
-              <Printer className="w-4 h-4" strokeWidth={1.75} /> Todo
-            </button>
-            {!readOnly && (
-              <button type="button" onClick={handleSave} className="his-btn-primary">
-                Guardar
-              </button>
-            )}
-          </>
+          <SectionLockActions
+            isLocked={lock.isLocked}
+            canEdit={lock.canEdit}
+            editing={lock.editing}
+            onEdit={lock.startEdit}
+            onCancel={handleCancel}
+            onSave={handleSave}
+            extra={
+              <>
+                <button type="button" onClick={printLab} className="his-btn-print">
+                  <Printer className="w-4 h-4" strokeWidth={1.75} /> Lab
+                </button>
+                <button type="button" onClick={printImaging} className="his-btn-print">
+                  <Printer className="w-4 h-4" strokeWidth={1.75} /> Imagen
+                </button>
+                <button type="button" onClick={printAll} className="his-btn-print">
+                  <Printer className="w-4 h-4" strokeWidth={1.75} /> Todo
+                </button>
+              </>
+            }
+          />
         }
       >
         <div className="mb-5">
@@ -168,7 +196,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
             onChange={handleChange}
             theme={theme}
             options={['', ...ESPECIALIDADES]}
-            readOnly={readOnly}
+            readOnly={fieldsLocked}
           />
         </div>
 
@@ -182,7 +210,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
               </button>
             </div>
             <div className="p-4 space-y-3">
-              <p className="text-xs text-slate-500 font-semibold uppercase">Catálogo de estudios</p>
+              <p className={`text-xs font-semibold uppercase ${theme.muted}`}>Catálogo de estudios</p>
               <div className="his-study-grid" role="group" aria-label="Estudios de laboratorio">
                 {ESTUDIOS_LAB.map((study) => (
                   <label key={study} className="his-study-item">
@@ -190,7 +218,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
                       type="checkbox"
                       checked={labSelected.includes(study)}
                       onChange={() => toggleStudy('lab', study)}
-                      disabled={readOnly}
+                      disabled={fieldsLocked}
                       className="rounded border-slate-300 text-mdc-blue focus:ring-mdc-blue"
                     />
                     <span>{study}</span>
@@ -205,7 +233,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
                 theme={theme}
                 rows={3}
                 placeholder="Diagnóstico presuntivo, ayuno, prioridad…"
-                readOnly={readOnly}
+                readOnly={fieldsLocked}
               />
               {labList.length > 0 && (
                 <div className="text-xs bg-blue-50 border border-blue-100 rounded p-3">
@@ -225,7 +253,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
               </button>
             </div>
             <div className="p-4 space-y-3">
-              <p className="text-xs text-slate-500 font-semibold uppercase">Catálogo de estudios</p>
+              <p className={`text-xs font-semibold uppercase ${theme.muted}`}>Catálogo de estudios</p>
               <div className="his-study-grid" role="group" aria-label="Estudios de imagenología">
                 {ESTUDIOS_IMAGEN.map((study) => (
                   <label key={study} className="his-study-item">
@@ -233,7 +261,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
                       type="checkbox"
                       checked={imgSelected.includes(study)}
                       onChange={() => toggleStudy('imaging', study)}
-                      disabled={readOnly}
+                      disabled={fieldsLocked}
                       className="rounded border-slate-300 text-mdc-blue focus:ring-mdc-blue"
                     />
                     <span>{study}</span>
@@ -248,12 +276,12 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly }: Props) => {
                 theme={theme}
                 rows={3}
                 placeholder="Proyecciones, portátil, con contraste…"
-                readOnly={readOnly}
+                readOnly={fieldsLocked}
               />
               {imgList.length > 0 && (
                 <div className="text-xs bg-slate-50 border border-slate-200 rounded p-3">
-                  <span className="font-bold text-mdc-navy">{imgList.length} estudio(s) seleccionado(s)</span>
-                  <pre className="mt-1 text-slate-600 whitespace-pre-wrap font-sans">{studiesToText(imgList)}</pre>
+                  <span className={`font-bold ${theme.text}`}>{imgList.length} estudio(s) seleccionado(s)</span>
+                  <pre className={`mt-1 whitespace-pre-wrap font-sans ${theme.muted}`}>{studiesToText(imgList)}</pre>
                 </div>
               )}
             </div>

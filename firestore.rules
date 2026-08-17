@@ -14,8 +14,11 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    // activo ausente o true = usuario habilitado (perfiles antiguos sin el campo)
     function isActiveUser() {
-      return isSignedIn() && userExists() && userDoc().data.activo == true;
+      return isSignedIn()
+        && userExists()
+        && (!('activo' in userDoc().data) || userDoc().data.activo == true);
     }
 
     function userRole() {
@@ -36,27 +39,56 @@ service cloud.firestore {
     function canWritePatients() {
       return hasRole([
         'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
-        'coordinadora_seguros', 'administradora'
+        'coordinadora_seguros', 'administradora', 'director'
       ]);
     }
 
     function canDeletePatients() {
-      return hasRole(['administradora']);
+      return hasRole(['administradora', 'director']);
     }
 
     function canManageMeds() {
-      return hasRole(['farmacia', 'administradora']);
+      return hasRole(['farmacia', 'administradora', 'director']);
     }
 
     function canManageUsers() {
       return hasRole(['administradora']);
     }
 
+    function canManageStaff() {
+      return hasRole(['administradora', 'director']);
+    }
+
+    function canBroadcast() {
+      return hasRole(['administradora', 'director']);
+    }
+
+    function canManageSystem() {
+      return hasRole(['administradora']);
+    }
+
+    function canManageSettings() {
+      return hasRole(['administradora', 'director']);
+    }
+
+    function canRequestPharmacy() {
+      return hasRole([
+        'medico', 'enfermeria', 'cirujano', 'especialista', 'administradora', 'director'
+      ]);
+    }
+
+    match /settings/{docId} {
+      allow read: if docId == 'hospital' || isActiveUser();
+      allow create, update: if docId == 'system' ? canManageSystem() : canManageSettings();
+    }
+
     match /users/{userId} {
-      // Cada usuario puede leer/crear su propio perfil (primer ingreso)
       allow read: if isSignedIn() && request.auth.uid == userId;
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Administradora gestiona todos los perfiles
+      allow update: if isSignedIn() && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.activo == resource.data.activo
+        && request.resource.data.email == resource.data.email;
       allow read, update, delete: if canManageUsers();
       allow create: if canManageUsers();
     }
@@ -71,6 +103,42 @@ service cloud.firestore {
     match /meds/{medId} {
       allow read: if isActiveUser();
       allow create, update, delete: if canManageMeds();
+    }
+
+    match /presence/{uid} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveUser() && request.auth.uid == uid;
+      allow delete: if isActiveUser() && request.auth.uid == uid;
+    }
+
+    match /staff/{staffId} {
+      allow read: if isActiveUser();
+      allow create, delete: if canManageStaff();
+      allow update: if canManageStaff()
+        || (isActiveUser()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinHash', 'updatedAt'])
+          && request.resource.data.pinHash is string
+          && request.resource.data.pinHash.size() == 64);
+    }
+
+    match /chat_messages/{msgId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveUser()
+        && request.resource.data.fromUid == request.auth.uid;
+      allow update: if isActiveUser()
+        && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
+    }
+
+    match /announcements/{annId} {
+      allow read: if isActiveUser();
+      allow create: if canBroadcast();
+      allow update, delete: if canBroadcast();
+    }
+
+    match /pharmacy_requests/{requestId} {
+      allow read: if isActiveUser();
+      allow create: if canRequestPharmacy();
+      allow update: if canManageMeds();
     }
   }
 }

@@ -17,7 +17,7 @@ export function getStockLevel(stock: number): StockStyle {
       badge: 'bg-slate-700 text-slate-300 border-slate-600',
       border: 'border-slate-600',
       dot: 'bg-slate-500',
-      text: 'text-slate-400',
+      text: 'text-slate-600 dark:text-slate-300',
     };
   }
   if (stock <= 5) {
@@ -44,7 +44,7 @@ export function getStockLevel(stock: number): StockStyle {
     return {
       level: 'medio',
       label: 'Medio',
-      badge: 'bg-mdc-gold text-mdc-navy border-amber-500',
+      badge: 'bg-mdc-gold text-[#0a1525] border-amber-600',
       border: 'border-amber-400',
       dot: 'bg-mdc-gold',
       text: 'text-amber-600',

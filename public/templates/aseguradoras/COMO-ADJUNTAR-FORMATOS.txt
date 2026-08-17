@@ -4,7 +4,7 @@ CÓMO COMPARTIR FORMATOS OFICIALES DE ASEGURADORAS
 Opción 1 — Carpeta del proyecto (recomendada)
   Copia tus archivos PDF o Word aquí:
 
-  MedicaCiudad/public/templates/aseguradoras/
+  mediswift-hospital/public/templates/aseguradoras/
     qualitas/informe-medico.pdf
     qualitas/solicitud-autorizacion.docx
     chubb/reporte-siniestro.pdf

@@ -1,10 +1,13 @@
-import { useRef, useState, useMemo } from 'react';
+import { useRef, useState, useMemo, useCallback } from 'react';
 import type { Med, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
-import { MedThumbnail } from '../components/pharmacy/MedThumbnail';
 import { getStockLevel } from '../utils/stockLevel';
 import { parsePharmacyExcel } from '../utils/pharmacyImport';
 import { Upload, Search, AlertTriangle, Package } from '../constants/icons';
+import { PharmacyRequestsPanel } from '../components/pharmacy/PharmacyRequestsPanel';
+import type { PharmacyRequest } from '../types/pharmacy';
+import { INVENTORY_DOC_ID } from '../constants/brandMeta';
+import { openUrlPreview } from '../utils/filePreview';
 
 interface Props {
   theme: Theme;
@@ -13,30 +16,64 @@ interface Props {
   onUpdateMed: (med: Med) => Promise<void>;
   onImportMeds: (meds: Omit<Med, 'id'>[]) => Promise<void>;
   readOnly?: boolean;
+  pharmacyRequests?: PharmacyRequest[];
+  requestsLoading?: boolean;
+  onAcceptRequest?: (request: PharmacyRequest) => Promise<void>;
+  onDispatchRequest?: (request: PharmacyRequest) => Promise<void>;
+  onNotify?: (text: string, type?: 'success' | 'error' | 'warning') => void;
 }
 
-export function PharmacyView({ theme, medStock, loading, onUpdateMed, onImportMeds, readOnly }: Props) {
+/** Código internacional / ATC (usa codigo del inventario). */
+function medInternationalCode(med: Med): string {
+  const atc = (med as { codigoAtc?: string }).codigoAtc;
+  return (atc || med.codigo || '—').toString();
+}
+
+export function PharmacyView({
+  theme,
+  medStock,
+  loading,
+  onUpdateMed,
+  onImportMeds,
+  readOnly,
+  pharmacyRequests = [],
+  requestsLoading,
+  onAcceptRequest,
+  onDispatchRequest,
+  onNotify,
+}: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
   const [importing, setImporting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editStock, setEditStock] = useState('');
+  const [savingStockId, setSavingStockId] = useState<string | null>(null);
 
-  const stats = useMemo(() => ({
-    total: medStock.length,
-    bajo: medStock.filter((m) => getStockLevel(m.stock).level === 'bajo' || getStockLevel(m.stock).level === 'critico').length,
-    agotado: medStock.filter((m) => m.stock <= 0).length,
-    controlados: medStock.filter((m) => m.esControlado).length,
-  }), [medStock]);
+  const stats = useMemo(
+    () => ({
+      total: medStock.length,
+      bajo: medStock.filter(
+        (m) => getStockLevel(m.stock).level === 'bajo' || getStockLevel(m.stock).level === 'critico',
+      ).length,
+      agotado: medStock.filter((m) => m.stock <= 0).length,
+      controlados: medStock.filter((m) => m.esControlado).length,
+    }),
+    [medStock],
+  );
 
   const filtered = useMemo(() => {
-    const q = search.toLowerCase();
-    return medStock.filter(
-      (m) =>
+    const q = search.toLowerCase().trim();
+    if (!q) return medStock;
+    return medStock.filter((m) => {
+      const code = medInternationalCode(m).toLowerCase();
+      return (
         m.nombre.toLowerCase().includes(q) ||
+        code.includes(q) ||
         m.codigo.toLowerCase().includes(q) ||
-        m.categoria.toLowerCase().includes(q)
-    );
+        (m.categoria ?? '').toLowerCase().includes(q) ||
+        (m.presentacion ?? '').toLowerCase().includes(q)
+      );
+    });
   }, [medStock, search]);
 
   const handleImport = async (file: File) => {
@@ -45,23 +82,48 @@ export function PharmacyView({ theme, medStock, loading, onUpdateMed, onImportMe
       const buffer = await file.arrayBuffer();
       const parsed = parsePharmacyExcel(buffer);
       await onImportMeds(parsed);
-      alert(`Importados ${parsed.length} medicamentos. Sincronización en tiempo real activa.`);
+      onNotify?.(`Importados ${parsed.length} medicamentos. Sincronización en tiempo real activa.`, 'success');
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Error al importar Excel');
+      onNotify?.(e instanceof Error ? e.message : 'Error al importar Excel', 'error');
     } finally {
       setImporting(false);
     }
   };
 
-  const saveStock = async (med: Med) => {
-    const n = parseInt(editStock, 10);
-    if (isNaN(n) || n < 0) return;
-    await onUpdateMed({ ...med, stock: n });
-    setEditingId(null);
-  };
+  const saveStock = useCallback(
+    async (med: Med) => {
+      const n = Number(editStock);
+      if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
+        onNotify?.('Ingrese una cantidad válida (número entero ≥ 0)', 'error');
+        return;
+      }
+      setSavingStockId(med.id);
+      try {
+        await onUpdateMed({ ...med, stock: n });
+        setEditingId(null);
+        onNotify?.(`Stock actualizado: ${med.nombre} → ${n} ${med.unidad}`);
+      } catch (e) {
+        console.error(e);
+        onNotify?.(e instanceof Error ? e.message : 'No se pudo guardar el stock', 'error');
+      } finally {
+        setSavingStockId(null);
+      }
+    },
+    [editStock, onUpdateMed, onNotify],
+  );
 
   return (
     <div className="space-y-4 max-w-7xl mx-auto">
+      <PharmacyRequestsPanel
+        theme={theme}
+        requests={pharmacyRequests}
+        loading={requestsLoading}
+        medStock={medStock}
+        readOnly={readOnly || (!onAcceptRequest && !onDispatchRequest)}
+        onAccept={onAcceptRequest ?? (async () => {})}
+        onDispatch={onDispatchRequest ?? (async () => {})}
+      />
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { label: 'Productos', value: stats.total, icon: Package, color: 'text-mdc-blue' },
@@ -81,7 +143,7 @@ export function PharmacyView({ theme, medStock, loading, onUpdateMed, onImportMe
 
       <HisPanel
         title="Inventario farmacia hospitalaria"
-        subtitle="Tiempo real vía Firebase — MDC-MXLI-FH-INV-001"
+        subtitle={`Lista con código internacional / ATC — ${INVENTORY_DOC_ID}`}
         actions={
           !readOnly && (
             <>
@@ -92,6 +154,22 @@ export function PharmacyView({ theme, medStock, loading, onUpdateMed, onImportMe
                 className="hidden"
                 onChange={(e) => e.target.files?.[0] && handleImport(e.target.files[0])}
               />
+              <button
+                type="button"
+                className="his-btn-secondary"
+                onClick={() => {
+                  openUrlPreview(
+                    '/data/Plantilla_Inventario_Farmacia_MediSwift.xlsx',
+                    'Plantilla_Inventario_Farmacia_MediSwift.xlsx',
+                    'Plantilla inventario farmacia',
+                  ).catch((e) => {
+                    console.error(e);
+                    onNotify?.('No se pudo abrir la vista previa de la plantilla.', 'error');
+                  });
+                }}
+              >
+                Vista previa plantilla
+              </button>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
@@ -105,26 +183,29 @@ export function PharmacyView({ theme, medStock, loading, onUpdateMed, onImportMe
           )
         }
       >
-        <div className="flex gap-2 mb-4">
-          <div className="relative flex-1">
-            <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.muted}`} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar código, nombre, categoría…"
-              className={`w-full pl-10 pr-4 py-2.5 text-sm border rounded-lg ${theme.input}`}
-            />
-          </div>
+        <div className="relative mb-4">
+          <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.muted}`} />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por código ATC/internacional, nombre, presentación o categoría…"
+            className={`w-full pl-10 pr-4 py-2.5 text-sm border rounded-lg ${theme.input}`}
+          />
+          <p className={`text-[11px] mt-1.5 ${theme.muted}`}>
+            {filtered.length} de {medStock.length} medicamentos
+            {search.trim() ? ` · filtro: “${search.trim()}”` : ''}
+          </p>
         </div>
 
         {loading ? (
           <p className={theme.muted}>Cargando inventario…</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="his-table-wrap">
+            <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className={`text-left text-[10px] uppercase tracking-wide ${theme.muted} border-b ${theme.border}`}>
-                  <th className="py-2 pr-3">Producto</th>
+                  <th className="py-2 pr-3">Código ATC / int.</th>
+                  <th className="py-2 pr-3">Medicamento</th>
                   <th className="py-2 pr-3">Presentación</th>
                   <th className="py-2 pr-3">Lote / Caducidad</th>
                   <th className="py-2 pr-3 text-center">Existencia</th>
@@ -135,25 +216,26 @@ export function PharmacyView({ theme, medStock, loading, onUpdateMed, onImportMe
               <tbody>
                 {filtered.map((med) => {
                   const stock = getStockLevel(med.stock);
+                  const code = medInternationalCode(med);
                   return (
-                    <tr key={med.id} className={`border-b ${theme.border} hover:opacity-90`}>
-                      <td className="py-3 pr-3">
-                        <div className="flex items-center gap-3">
-                          <MedThumbnail med={med} size="sm" />
-                          <div>
-                            <div className="font-semibold">{med.nombre}</div>
-                            <div className="text-xs font-mono text-mdc-blue">{med.codigo}</div>
-                            <div className={`text-[10px] ${theme.muted}`}>{med.categoria}</div>
-                          </div>
-                        </div>
+                    <tr key={med.id} className={`border-b ${theme.border} hover:bg-slate-50/80 dark:hover:bg-slate-800/40`}>
+                      <td className="py-2.5 pr-3">
+                        <span className="font-mono text-xs font-bold text-mdc-blue">{code}</span>
                       </td>
-                      <td className="py-3 pr-3">{med.presentacion}</td>
-                      <td className="py-3 pr-3 text-xs">
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold">{med.nombre}</div>
+                        <div className={`text-[10px] ${theme.muted}`}>{med.categoria || '—'}</div>
+                        {med.esControlado && (
+                          <span className="text-[10px] font-bold text-purple-600">Controlado</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs">{med.presentacion}</td>
+                      <td className="py-2.5 pr-3 text-xs">
                         {med.lote && <div>Lote: {med.lote}</div>}
                         {med.fechaCaducidad && <div>Cad: {med.fechaCaducidad}</div>}
                         {med.estadoSemaforo && <div className="text-mdc-teal">{med.estadoSemaforo}</div>}
                       </td>
-                      <td className="py-3 pr-3 text-center">
+                      <td className="py-2.5 pr-3 text-center">
                         {editingId === med.id ? (
                           <input
                             type="number"
@@ -163,36 +245,57 @@ export function PharmacyView({ theme, medStock, loading, onUpdateMed, onImportMe
                             autoFocus
                           />
                         ) : (
-                          <span className={`inline-flex flex-col items-center px-2 py-1 rounded border text-xs font-bold ${stock.badge}`}>
+                          <span
+                            className={`inline-flex flex-col items-center px-2 py-1 rounded border text-xs font-bold ${stock.badge}`}
+                          >
                             {med.stock} {med.unidad}
                             <span className="text-[10px] font-normal">{stock.label}</span>
                           </span>
                         )}
                       </td>
-                      <td className="py-3 pr-3 text-xs">{med.ubicacion ?? '—'}</td>
+                      <td className="py-2.5 pr-3 text-xs">{med.ubicacion ?? '—'}</td>
                       {!readOnly && (
-                      <td className="py-3">
-                        {editingId === med.id ? (
-                          <div className="flex gap-1">
-                            <button type="button" onClick={() => saveStock(med)} className="his-btn-primary text-xs px-2 py-1 min-h-0">OK</button>
-                            <button type="button" onClick={() => setEditingId(null)} className="his-btn-secondary text-xs px-2 py-1 min-h-0">✕</button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => { setEditingId(med.id); setEditStock(String(med.stock)); }}
-                            className="his-btn-secondary text-xs px-2 py-1 min-h-0"
-                          >
-                            Ajustar
-                          </button>
-                        )}
-                      </td>
+                        <td className="py-2.5">
+                          {editingId === med.id ? (
+                            <div className="flex gap-1">
+                              <button
+                                type="button"
+                                onClick={() => saveStock(med)}
+                                disabled={savingStockId === med.id}
+                                className="his-btn-primary text-xs px-2 py-1 min-h-0 disabled:opacity-50"
+                              >
+                                {savingStockId === med.id ? '…' : 'OK'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingId(null)}
+                                className="his-btn-secondary text-xs px-2 py-1 min-h-0"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(med.id);
+                                setEditStock(String(med.stock));
+                              }}
+                              className="his-btn-secondary text-xs px-2 py-1 min-h-0"
+                            >
+                              Ajustar
+                            </button>
+                          )}
+                        </td>
                       )}
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            {filtered.length === 0 && (
+              <p className={`text-center py-8 text-sm ${theme.muted}`}>Sin coincidencias en el inventario.</p>
+            )}
           </div>
         )}
       </HisPanel>

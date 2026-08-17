@@ -1,4 +1,4 @@
-CONFIGURACIÓN DE USUARIOS — HIS Médica de la Ciudad
+CONFIGURACIÓN DE USUARIOS — MediSwift Hospital HIS
 ====================================================
 
 1. FIREBASE AUTHENTICATION
@@ -8,7 +8,8 @@ CONFIGURACIÓN DE USUARIOS — HIS Médica de la Ciudad
 
 2. PRIMER ADMINISTRADOR (bootstrap)
    - Crear usuario en Authentication → Users → Add user
-   - Usar el mismo correo que VITE_BOOTSTRAP_ADMIN_EMAIL en .env.local
+   - Usar correo @mediswift.com (ej. admin@mediswift.com)
+   - Debe coincidir con VITE_BOOTSTRAP_ADMIN_EMAIL en .env.local
    - Al primer inicio de sesión, el sistema crea el perfil con rol "administradora"
 
 3. CREAR MÁS USUARIOS
@@ -30,7 +31,13 @@ CONFIGURACIÓN DE USUARIOS — HIS Médica de la Ciudad
    - Ejecutar: desplegar-firebase.bat
    - O: firebase deploy --only firestore:rules
 
-6. ACCESO DESDE TABLET / MÓVIL
+6. CUENTA DE DEMOSTRACIÓN
+   - Ejecutar: npm run create:demo
+   - Correo: demo@mediswift.com (rol administradora, acceso completo)
+   - Activar en .env.local: VITE_ENABLE_DEMO_LOGIN=true y VITE_DEMO_PASSWORD
+   - En login aparece el botón "Entrar en modo demostración"
+
+7. ACCESO DESDE TABLET / MÓVIL
    - Abrir la URL del HIS en el navegador del dispositivo
    - Cada usuario inicia sesión con su correo institucional
    - La barra inferior muestra solo los módulos permitidos para su rol

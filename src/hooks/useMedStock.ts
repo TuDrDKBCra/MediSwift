@@ -5,6 +5,7 @@ import { db } from '../lib/firebase';
 import type { Med } from '../types';
 import pharmacyData from '../data/pharmacy-inventory.json';
 import { medDocId } from '../utils/pharmacyImport';
+import { stripUndefined } from '../utils/firestore';
 
 function mapDoc(id: string, data: Record<string, unknown>): Med {
   return {
@@ -69,14 +70,19 @@ export function useMedStock(user: User | null) {
   }, [user]);
 
   const updateMed = useCallback(async (med: Med) => {
-    await setDoc(doc(db, 'meds', med.id), { ...med, updatedAt: new Date().toISOString() }, { merge: true });
+    const payload = stripUndefined({ ...med, updatedAt: new Date().toISOString() } as Record<string, unknown>);
+    await setDoc(doc(db, 'meds', med.id), payload, { merge: true });
   }, []);
 
   const importMeds = useCallback(async (meds: Omit<Med, 'id'>[]) => {
     const batch = writeBatch(db);
     for (const m of meds) {
       const id = medDocId(m);
-      batch.set(doc(db, 'meds', id), { ...m, id, updatedAt: new Date().toISOString() }, { merge: true });
+      batch.set(
+        doc(db, 'meds', id),
+        stripUndefined({ ...m, id, updatedAt: new Date().toISOString() } as Record<string, unknown>),
+        { merge: true },
+      );
     }
     await batch.commit();
   }, []);

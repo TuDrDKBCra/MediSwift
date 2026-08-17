@@ -1,18 +1,19 @@
-# MedicaCiudad — Contexto del proyecto e instrucciones
+# MediSwift Hospital — Contexto del proyecto e instrucciones
 
 Documento de continuidad para retomar el desarrollo en otro dispositivo o en una nueva sesión con el agente de IA.
 
 **Última actualización:** julio 2026  
-**Hospital:** Médica de la Ciudad — Mexicali, B.C.  
+**Hospital:** MediSwift Hospital — Mexicali, B.C.  
 **Proyecto Firebase:** `mediswift-hospital`  
-**Repositorio:** https://github.com/TuDrDKBCra/MedicaCiudad
+**URL producción:** https://mediswift-hospital.web.app  
+**Dominio institucional:** `@mediswift.com`
 
 ---
 
 ## Resumen de la plática (qué construimos)
 
 ### Objetivo general
-Sistema HIS (Hospital Information System) para **Urgencias** de Médica de la Ciudad: registro de pacientes, nota médica, solicitudes de laboratorio/imagen, recetas ligadas a inventario de farmacia, formatos de aseguradoras, reportes y acceso por roles.
+Sistema HIS (Hospital Information System) para **Urgencias** de MediSwift Hospital: registro de pacientes, nota médica, solicitudes de laboratorio/imagen, recetas ligadas a inventario de farmacia, formatos de aseguradoras, reportes y acceso por roles. Panel de inicio con acceso rápido a módulos y alerta de pacientes en espera.
 
 ### Funcionalidades implementadas
 
@@ -42,7 +43,7 @@ Sistema HIS (Hospital Information System) para **Urgencias** de Médica de la Ci
 ### Archivos clave
 
 ```
-MedicaCiudad/
+mediswift-hospital/
 ├── src/App.tsx                      # Orquestador principal
 ├── src/hooks/useAuth.ts             # Login y perfiles
 ├── src/constants/permissions.ts     # Matriz de roles
@@ -53,12 +54,13 @@ MedicaCiudad/
 ├── firestore.rules
 ├── .env.local                       # NO subir a Git (secretos)
 ├── public/CONFIGURAR-USUARIOS.txt
+├── abrir-mediswift.bat              # Abre en modo app (sin barra de URL)
 └── iniciar.bat / desplegar-firebase.bat
 ```
 
 ### Problemas resueltos en la plática
 
-- Workspace apuntaba a `C:\WINDOWS\system32` → abrir siempre `C:\Users\jf\MedicaCiudad`
+- Workspace apuntaba a `C:\WINDOWS\system32` → abrir siempre la carpeta del proyecto
 - Node/npm no en PATH → usar `C:\Program Files\nodejs\npm.cmd` o `iniciar.bat`
 - Logo Vite EBUSY → logo en `src/assets/`, no en `public/`
 - Login no abría → reglas Firestore corregidas (usuario puede leer/crear su propio perfil)
@@ -75,7 +77,7 @@ MedicaCiudad/
 ### Primera vez en un dispositivo
 
 ```bat
-cd C:\Users\jf\MedicaCiudad
+cd C:\Users\Jose\Desktop\app\emr\MedicaCiudad
 npm install
 ```
 
@@ -90,7 +92,7 @@ iniciar.bat
 O manualmente:
 
 ```bat
-cd C:\Users\jf\MedicaCiudad
+cd C:\Users\Jose\Desktop\app\emr\MedicaCiudad
 npm run dev
 ```
 
@@ -108,7 +110,7 @@ Abrir en el dispositivo la URL que muestra Vite (ej. `http://192.168.x.x:5173`).
 npm run import:farmacia
 ```
 
-Excel de referencia: `Inventario_Farmacia_MedicaDeLaCiudad_v001.xlsx`
+Excel de referencia: `Inventario_Farmacia_MediSwift_v001.xlsx` (o ruta personalizada)
 
 ---
 
@@ -131,7 +133,7 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=...
 VITE_FIREBASE_APP_ID=...
 
 # Primer administrador (opcional)
-VITE_BOOTSTRAP_ADMIN_EMAIL=admin@medicadelaciudad.com
+VITE_BOOTSTRAP_ADMIN_EMAIL=admin@mediswift.com
 ```
 
 Si `VITE_BOOTSTRAP_ADMIN_EMAIL` coincide con el correo del primer usuario en Firebase Auth, al primer login se crea perfil **administradora** automáticamente.
@@ -166,7 +168,7 @@ firebase login
 **En este PC (antes de cambiar):**
 
 ```bat
-cd C:\Users\jf\MedicaCiudad
+cd C:\Users\Jose\Desktop\app\emr\MedicaCiudad
 git add .
 git commit -m "Descripción del cambio"
 git push
@@ -175,15 +177,14 @@ git push
 **En el otro dispositivo:**
 
 ```bat
-git clone https://github.com/TuDrDKBCra/MedicaCiudad.git
-cd MedicaCiudad
+git clone <url-del-repo>
+cd mediswift-hospital
 npm install
 ```
 
 Copiar `.env.local` manualmente (USB, OneDrive, etc.).
 
-Abrir en Cursor: **File → Open Folder** → carpeta `MedicaCiudad`  
-(o archivo `MedicaCiudad.code-workspace`).
+Abrir en Cursor: **File → Open Folder** → carpeta del proyecto.
 
 ### La plática con el agente de IA
 
@@ -194,7 +195,7 @@ Las conversaciones **no se sincronizan solas** entre dispositivos. Para continua
 3. Inicia un chat nuevo en Cursor/Grok y escribe:
 
 ```
-Continúa el proyecto MedicaCiudad según CONTEXTO-Y-INSTRUCCIONES.md en el repo.
+Continúa el proyecto MediSwift Hospital según CONTEXTO-Y-INSTRUCCIONES.md en el repo.
 [Pega aquí lo que quieras hacer a continuación]
 ```
 
@@ -207,7 +208,7 @@ Este archivo es el puente de contexto entre equipos y sesiones.
 - Desplegar en Firebase Hosting o Vercel para acceso fuera de la red local
 - Verificar que `desplegar-firebase.bat` se ejecutó tras los últimos cambios de reglas
 - Adjuntar formatos PDF de aseguradoras en `public/templates/aseguradoras/`
-- PWA / instalable en tablet (opcional)
+- PWA instalable: `abrir-mediswift.bat` abre en modo app sin barra de URL
 - Auditoría de quién modificó qué (audit log en Firestore)
 
 ---
@@ -221,15 +222,16 @@ Este archivo es el puente de contexto entre equipos y sesiones.
 | `npm run import:farmacia` | Actualizar JSON de inventario |
 | `desplegar-firebase.bat` | Subir reglas Firestore |
 | `iniciar.bat` | Atajo para dev con Node en PATH |
+| `abrir-mediswift.bat` | Abrir producción en ventana tipo app |
 
 ---
 
 ## Mensaje para el agente (copiar/pegar)
 
 ```
-Proyecto: MedicaCiudad — HIS Urgencias Médica de la Ciudad, Mexicali.
+Proyecto: MediSwift Hospital — HIS Urgencias, Mexicali.
 Stack: React 19 + TypeScript + Vite + Tailwind + Firebase 12.
-Repo: https://github.com/TuDrDKBCra/MedicaCiudad
+URL: https://mediswift-hospital.web.app
 Lee CONTEXTO-Y-INSTRUCCIONES.md antes de editar.
 Firebase: mediswift-hospital. Auth por email. Colecciones: patients, meds, users.
 No abrir workspace en system32; usar la carpeta del proyecto.

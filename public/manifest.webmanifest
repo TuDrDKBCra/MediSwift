@@ -1,0 +1,25 @@
+{
+  "name": "MediSwift Hospital HIS",
+  "short_name": "MediSwift",
+  "description": "Sistema de información hospitalaria — Urgencias",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2EC4B6",
+  "theme_color": "#2EC4B6",
+  "icons": [
+    {
+      "src": "/mediswift-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/mediswift-icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

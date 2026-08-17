@@ -1,0 +1,121 @@
+import { PDFDocument } from 'pdf-lib';
+import type { Patient } from '../types';
+import type { UserProfile } from '../types/auth';
+import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
+import { fillChubbPdf } from '../utils/chubbFill';
+import { detectInsurerTemplate } from '../utils/pdfFormHelpers';
+import { openFilePreview } from '../utils/filePreview';
+
+export type PdfTemplateType = 'hospital' | 'qualitas' | 'chubb';
+
+export class PdfExportService {
+  /**
+   * Genera PDF lleno y abre vista previa en pestaña nueva (descarga manual).
+   * Quálitas / Quálitas Salud usan siempre public/pdfs/qualitas_informe.pdf (plantilla oficial).
+   */
+  static async generateAndOpenPdf(
+    patient: Patient,
+    template: PdfTemplateType,
+    profile?: UserProfile | null,
+  ): Promise<void> {
+    const url =
+      template === 'hospital'
+        ? '/pdfs/historia_clinica.pdf'
+        : template === 'chubb'
+          ? '/pdfs/chubb_informe.pdf'
+          : QUALITAS_TEMPLATE_URL;
+
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`No se pudo cargar la plantilla PDF (${response.status})`);
+      }
+      const pdfBytes = await response.arrayBuffer();
+
+      let pdfBytesFilled: Uint8Array;
+
+      if (template === 'qualitas') {
+        pdfBytesFilled = await fillQualitasPdf(pdfBytes, patient, profile);
+      } else if (template === 'chubb') {
+        pdfBytesFilled = await fillChubbPdf(pdfBytes, patient, profile);
+      } else {
+        const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+        const form = pdfDoc.getForm();
+        this.fillHospitalFormat(form, patient);
+        pdfBytesFilled = await pdfDoc.save();
+      }
+
+      const blob = new Blob([pdfBytesFilled as BlobPart], { type: 'application/pdf' });
+      const label =
+        template === 'qualitas'
+          ? 'Informe_Qualitas'
+          : template === 'chubb'
+            ? 'Informe_CHUBB'
+            : 'Historia_clinica';
+      openFilePreview({
+        blob,
+        filename: `${patient.nombre} - ${label}.pdf`,
+        title: `Informe — ${patient.nombre}`,
+      });
+    } catch (err) {
+      console.error('Error generating PDF:', err);
+      alert(
+        err instanceof Error
+          ? err.message
+          : 'Hubo un error al generar el PDF. Verifica que la plantilla exista en la ruta correcta.',
+      );
+    }
+  }
+
+  static async generateInsurerPdf(patient: Patient, profile?: UserProfile | null): Promise<boolean> {
+    const detected = detectInsurerTemplate(patient.aseguradora ?? '');
+    if (!detected) return false;
+    const template: PdfTemplateType =
+      detected === 'qualitas' || detected === 'chubb'
+        ? detected
+        : detected === 'mapfre'
+          ? 'hospital'
+          : 'hospital';
+    await this.generateAndOpenPdf(patient, template, profile);
+    return true;
+  }
+
+  private static fillHospitalFormat(form: any, patient: Patient) {
+    const hc = patient.historiaClinicaNom004;
+    const sv = patient.signosVitales;
+    
+    const setField = (name: string, value: string | undefined) => {
+      try {
+        const field = form.getTextField(name);
+        if (field && value) {
+          field.setText(value);
+        }
+      } catch (e) {
+        console.warn(`Field ${name} not found or error setting it.`);
+      }
+    };
+
+    setField('nombre_paciente', patient.nombre);
+    setField('edad', patient.edad?.toString() || '');
+    setField('fecha', new Date().toLocaleDateString('es-MX'));
+
+    setField('motivo', hc?.motivoConsulta || patient.notaMedica || '');
+    setField('ta', sv?.ta || '');
+    setField('fc', sv?.fc || '');
+    setField('temp', sv?.temp || '');
+    // We don't have peso and talla strictly in model but we can put it blank 
+    setField('peso', ''); 
+    setField('talla', ''); 
+    
+    const exploracion = hc?.exploracionFisica || '';
+    setField('exploracion', exploracion);
+    
+    const medicamentosText = Array.isArray(patient.receta) 
+      ? patient.receta.map(r => `${r.medicamento} - ${r.indicacion}`).join('\n')
+      : (typeof patient.receta === 'string' ? patient.receta : '');
+    
+    // Tratamiento + receta
+    const treatmentPlan = hc?.tratamientoPlan ? `${hc.tratamientoPlan}\n\n${medicamentosText}` : medicamentosText;
+    setField('notas', treatmentPlan);
+  }
+}

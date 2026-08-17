@@ -10,7 +10,23 @@ import {
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { db, firebaseConfig } from '../lib/firebase';
-import type { UserProfile, UserRole } from '../types/auth';
+import type { UserProfile, UserProfileInput } from '../types/auth';
+import { requiresCedulaProfesional } from '../constants/permissions';
+import { assertInstitutionalEmail } from '../constants/institution';
+
+function toFirestoreProfile(data: UserProfileInput) {
+  const medical = requiresCedulaProfesional(data.role);
+  const specialist = data.role === 'especialista' || data.role === 'cirujano';
+  return {
+    nombre: data.nombre.trim(),
+    role: data.role,
+    especialidad: specialist ? data.especialidad?.trim() || null : null,
+    cedulaProfesional: medical ? data.cedulaProfesional?.trim() || null : null,
+    telefono: data.telefono?.trim() || null,
+    area: data.area?.trim() || null,
+    activo: data.activo,
+  };
+}
 
 export function useUsers(enabled: boolean) {
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -39,19 +55,21 @@ export function useUsers(enabled: boolean) {
   }, [enabled]);
 
   const createUser = useCallback(
-    async (data: { email: string; password: string; nombre: string; role: UserRole; especialidad?: string }) => {
+    async (data: {
+      email: string;
+      password: string;
+    } & UserProfileInput) => {
       const secondary = initializeApp(firebaseConfig, `Secondary-${Date.now()}`);
       const secondaryAuth = getAuth(secondary);
 
+      const email = assertInstitutionalEmail(data.email);
+
       try {
-        const cred = await createUserWithEmailAndPassword(secondaryAuth, data.email.trim(), data.password);
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, data.password);
         await setDoc(doc(db, 'users', cred.user.uid), {
           uid: cred.user.uid,
-          email: data.email.trim().toLowerCase(),
-          nombre: data.nombre.trim(),
-          role: data.role,
-          especialidad: data.especialidad?.trim() || null,
-          activo: true,
+          email,
+          ...toFirestoreProfile({ ...data, activo: true }),
           createdAt: new Date().toISOString(),
           updatedAt: serverTimestamp(),
         });
@@ -67,5 +85,12 @@ export function useUsers(enabled: boolean) {
     await updateDoc(doc(db, 'users', uid), { ...patch, updatedAt: serverTimestamp() });
   }, []);
 
-  return { users, loading, createUser, updateUser };
+  const editUserProfile = useCallback(async (uid: string, data: UserProfileInput) => {
+    await updateDoc(doc(db, 'users', uid), {
+      ...toFirestoreProfile(data),
+      updatedAt: serverTimestamp(),
+    });
+  }, []);
+
+  return { users, loading, createUser, updateUser, editUserProfile };
 }

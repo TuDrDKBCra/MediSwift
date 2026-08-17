@@ -7,15 +7,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        'mdc-navy': '#1A2E4A',
-        'mdc-teal': '#2EC4B6',
-        'mdc-gold': '#F4B400',
-        'mdc-blue': '#0077B6',
-        'mdc-blue-dark': '#005F8F',
-        'mdc-light': '#F4F8FB',
+        // Variables CSS para que los presets de Apariencia cambien la UI real
+        'mdc-navy': 'var(--mdc-navy)',
+        'mdc-teal': 'var(--mdc-teal)',
+        'mdc-gold': 'var(--mdc-gold)',
+        'mdc-blue': 'var(--mdc-blue)',
+        'mdc-blue-dark': 'var(--mdc-blue-dark)',
+        'mdc-light': 'var(--mdc-light)',
       },
       fontFamily: {
-        sans: ['"Segoe UI"', 'system-ui', 'Roboto', 'sans-serif'],
+        sans: ['var(--app-font)', '"Segoe UI"', 'system-ui', 'Roboto', 'sans-serif'],
       },
     },
   },

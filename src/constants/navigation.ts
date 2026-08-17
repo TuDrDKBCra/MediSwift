@@ -2,18 +2,30 @@ import type { LucideIcon } from 'lucide-react';
 import { NAV_ICONS } from './icons';
 
 export type AppSection =
+  | 'inicio'
   | 'urgencias'
   | 'pacientes'
   | 'farmacia'
   | 'reportes'
   | 'aseguradoras'
-  | 'usuarios';
+  | 'comunicacion'
+  | 'usuarios'
+  | 'apariencia'
+  | 'configuracion';
 
+/** Módulos del menú principal (Apariencia y Configuración se abren desde el menú de usuario). */
 export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; shortLabel?: string }[] = [
+  { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', icon: NAV_ICONS.inicio },
   { id: 'urgencias', label: 'Urgencias', shortLabel: 'Urg.', icon: NAV_ICONS.urgencias },
   { id: 'pacientes', label: 'Pacientes', shortLabel: 'Pac.', icon: NAV_ICONS.pacientes },
   { id: 'farmacia', label: 'Farmacia', shortLabel: 'Farm.', icon: NAV_ICONS.farmacia },
-  { id: 'aseguradoras', label: 'Aseguradoras', shortLabel: 'Seg.', icon: NAV_ICONS.aseguradoras },
+  { id: 'aseguradoras', label: 'Seguros', shortLabel: 'Seg.', icon: NAV_ICONS.aseguradoras },
   { id: 'reportes', label: 'Reportes', shortLabel: 'Rep.', icon: NAV_ICONS.reportes },
+  { id: 'comunicacion', label: 'Comunicación', shortLabel: 'Chat', icon: NAV_ICONS.comunicacion },
   { id: 'usuarios', label: 'Usuarios', shortLabel: 'Usr.', icon: NAV_ICONS.usuarios },
+];
+
+export const ACCOUNT_SECTIONS: { id: AppSection; label: string; icon: LucideIcon }[] = [
+  { id: 'apariencia', label: 'Apariencia', icon: NAV_ICONS.apariencia },
+  { id: 'configuracion', label: 'Configuración general', icon: NAV_ICONS.configuracion },
 ];

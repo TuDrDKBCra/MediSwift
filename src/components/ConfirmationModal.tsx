@@ -17,12 +17,12 @@ export const ConfirmationModal: FC<Props> = ({ title, message, onConfirm, onCanc
     aria-labelledby="confirm-title"
   >
     <div className={`p-6 rounded-2xl border max-w-md w-full ${theme.panel}`}>
-      <h2 id="confirm-title" className="text-xl font-black text-mdc-navy mb-3">{title}</h2>
-      <p className="text-slate-600 leading-relaxed">{message}</p>
+      <h2 id="confirm-title" className={`text-xl font-black mb-3 ${theme.text}`}>{title}</h2>
+      <p className={`leading-relaxed ${theme.muted}`}>{message}</p>
       <div className="flex justify-end gap-3 mt-6">
         <button
           onClick={onCancel}
-          className="px-5 py-2.5 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 min-h-[44px]"
+          className={`px-5 py-2.5 rounded-lg text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-700 min-h-[44px] ${theme.muted}`}
         >
           Cancelar
         </button>

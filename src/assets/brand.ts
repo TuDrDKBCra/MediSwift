@@ -1,3 +1,3 @@
-import logoUrl from './logo-medicaciudad.png';
+import logoUrl from './logo-mediswift.png';
 
 export { logoUrl };

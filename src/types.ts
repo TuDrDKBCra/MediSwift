@@ -1,12 +1,39 @@
+import type { NotaMedicaNom004 } from './types/nom004';
+import type { ClinicalEvent, Hospitalizacion } from './types/clinical';
+import type { AltaMotivo } from './constants/clinicalWorkflow';
+
+export type { NotaMedicaNom004 };
+export type { ClinicalEvent, Hospitalizacion };
+
+export type PatientEstado =
+  | 'Espera Triage'
+  | 'En Consulta'
+  | 'Espera Aseguradora'
+  | 'Hospitalizado'
+  | 'Ambulatorio'
+  | 'Alta';
+
+export interface PatientDocumentScan {
+  url: string;
+  storagePath: string;
+  fileName: string;
+  contentType: string;
+  uploadedAt: string;
+}
+
 export interface Patient {
   id: string;
   nombre: string;
   fechaIngreso: string;
   horaRecepcion?: string;
   prioridad: 'Rojo' | 'Amarillo' | 'Verde';
-  estado: 'Espera Triage' | 'En Consulta' | 'Espera Aseguradora' | 'Alta';
+  estado: PatientEstado;
   aseguradora: string;
   edad: number;
+  fechaNacimiento?: string;
+  sexo?: 'M' | 'F' | '';
+  identificacionScan?: PatientDocumentScan;
+  paseMedicoScan?: PatientDocumentScan;
   poliza?: string;
   siniestro?: string;
   mecanismo?: string;
@@ -14,6 +41,16 @@ export interface Patient {
   signosVitales?: SignosVitales;
   solicitudes?: Solicitudes;
   notaMedica?: string;
+  historiaClinicaNom004?: NotaMedicaNom004;
+  /** true cuando se capturó nota médica inicial / HC NOM-004. */
+  historiaClinicaCompleta?: boolean;
+  /** Atención ambulatoria: no exige nota de alta al egresar. */
+  esAmbulatorio?: boolean;
+  hospitalizado?: boolean;
+  altaMotivo?: AltaMotivo;
+  /** Eventos del expediente digital (notas, solicitudes, altas). */
+  eventosClinicos?: ClinicalEvent[];
+  hospitalizaciones?: Hospitalizacion[];
   receta?: string | RecetaItem[];
   finanzas?: Finanzas;
   [key: string]: unknown;
@@ -22,11 +59,16 @@ export interface Patient {
 export interface RecetaItem {
   medicamento: string;
   indicacion: string;
+  medId?: string;
+  cantidad?: number;
 }
 
 export interface Med {
   id: string;
+  /** Código interno o ATC / internacional del medicamento. */
   codigo: string;
+  /** Código ATC opcional si se distingue del código de inventario. */
+  codigoAtc?: string;
   nombre: string;
   presentacion: string;
   stock: number;

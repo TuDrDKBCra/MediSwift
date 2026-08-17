@@ -1,6 +1,12 @@
 import type { AppSection } from './navigation';
 import type { AppAction, ClinicalTabId, UserRole } from '../types/auth';
 
+export const MEDICAL_ROLES: UserRole[] = ['medico', 'cirujano', 'especialista'];
+
+export function requiresCedulaProfesional(role: UserRole): boolean {
+  return MEDICAL_ROLES.includes(role);
+}
+
 export const ROLE_LABELS: Record<UserRole, string> = {
   recepcionista: 'Recepcionista',
   coordinadora_seguros: 'Coordinadora de seguros',
@@ -21,90 +27,154 @@ interface RoleConfig {
   actions: AppAction[];
 }
 
-const ALL_SECTIONS: AppSection[] = ['urgencias', 'pacientes', 'farmacia', 'aseguradoras', 'reportes', 'usuarios'];
+const ALL_SECTIONS: AppSection[] = [
+  'inicio',
+  'urgencias',
+  'pacientes',
+  'farmacia',
+  'aseguradoras',
+  'reportes',
+  'comunicacion',
+  'usuarios',
+  'apariencia',
+  'configuracion',
+];
+
+function withHome(sections: AppSection[]): AppSection[] {
+  return sections.includes('inicio') ? sections : (['inicio', ...sections] as AppSection[]);
+}
+
+const DIRECTOR_ACTIONS: AppAction[] = [
+  'createPatient',
+  'deletePatient',
+  'changeStatus',
+  'managePharmacy',
+  'manageFormats',
+  'manageServicePrices',
+  'manageStaff',
+  'broadcastAnnouncements',
+  'saveClinical',
+];
 
 const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   recepcionista: {
-    sections: ['urgencias', 'pacientes'],
+    sections: ['urgencias', 'pacientes', 'comunicacion'],
     tabs: {},
     actions: ['createPatient', 'changeStatus'],
   },
   enfermeria: {
-    sections: ['urgencias', 'pacientes'],
-    tabs: { signos: 'write', solicitudes: 'write' },
+    sections: ['urgencias', 'pacientes', 'comunicacion'],
+    tabs: { signos: 'write', solicitudes: 'write', receta: 'write' },
     actions: ['changeStatus', 'saveClinical'],
   },
   medico: {
-    sections: ['urgencias', 'pacientes', 'reportes'],
+    sections: ['urgencias', 'pacientes', 'reportes', 'comunicacion'],
     tabs: {
       signos: 'write',
       nota: 'write',
       solicitudes: 'write',
       receta: 'write',
-      nom004: 'read',
+      nom004: 'write',
+      informe: 'read',
     },
     actions: ['changeStatus', 'saveClinical'],
   },
   cirujano: {
-    sections: ['urgencias', 'pacientes'],
+    sections: ['urgencias', 'pacientes', 'comunicacion'],
     tabs: {
       signos: 'read',
       nota: 'write',
       solicitudes: 'write',
       nom004: 'read',
+      informe: 'read',
     },
     actions: ['saveClinical'],
   },
   especialista: {
-    sections: ['urgencias', 'pacientes'],
+    sections: ['urgencias', 'pacientes', 'comunicacion'],
     tabs: {
       signos: 'read',
       nota: 'write',
       solicitudes: 'write',
       nom004: 'read',
+      informe: 'read',
     },
     actions: ['saveClinical'],
   },
   farmacia: {
-    sections: ['farmacia', 'urgencias'],
+    sections: ['farmacia', 'urgencias', 'comunicacion'],
     tabs: { receta: 'read' },
     actions: ['managePharmacy'],
   },
   coordinadora_seguros: {
-    sections: ['aseguradoras', 'pacientes', 'urgencias'],
-    tabs: { finanzas: 'write', aseguradoras: 'write', nom004: 'read' },
+    sections: ['aseguradoras', 'pacientes', 'urgencias', 'comunicacion'],
+    tabs: {
+      finanzas: 'write',
+      informe: 'write',
+      nom004: 'read',
+      signos: 'read',
+      nota: 'read',
+    },
     actions: ['changeStatus', 'saveClinical'],
   },
   administradora: {
     sections: ALL_SECTIONS,
     tabs: {
-      signos: 'read',
-      nota: 'read',
-      solicitudes: 'read',
-      receta: 'read',
+      signos: 'write',
+      nota: 'write',
+      solicitudes: 'write',
+      receta: 'write',
+      nom004: 'write',
       finanzas: 'write',
-      nom004: 'read',
-      aseguradoras: 'read',
+      informe: 'write',
     },
-    actions: ['createPatient', 'deletePatient', 'changeStatus', 'managePharmacy', 'manageUsers'],
+    actions: [
+      'createPatient',
+      'deletePatient',
+      'changeStatus',
+      'managePharmacy',
+      'manageUsers',
+      'manageFormats',
+      'manageServicePrices',
+      'manageStaff',
+      'broadcastAnnouncements',
+      'manageSystemControl',
+      'saveClinical',
+    ],
   },
   director: {
     sections: ALL_SECTIONS.filter((s) => s !== 'usuarios'),
     tabs: {
-      signos: 'read',
-      nota: 'read',
-      solicitudes: 'read',
-      receta: 'read',
-      finanzas: 'read',
-      nom004: 'read',
-      aseguradoras: 'read',
+      signos: 'write',
+      nota: 'write',
+      solicitudes: 'write',
+      receta: 'write',
+      nom004: 'write',
+      finanzas: 'write',
+      informe: 'write',
     },
-    actions: [],
+    actions: DIRECTOR_ACTIONS,
   },
 };
 
+/** Normaliza pestañas legadas (aseguradoras → informe). */
+export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTabId | null {
+  if (!tab) return null;
+  if (tab === 'aseguradoras') return 'informe';
+  const known: ClinicalTabId[] = [
+    'signos',
+    'nota',
+    'solicitudes',
+    'receta',
+    'nom004',
+    'finanzas',
+    'informe',
+  ];
+  return known.includes(tab as ClinicalTabId) ? (tab as ClinicalTabId) : null;
+}
+
 export function getAllowedSections(role: UserRole): AppSection[] {
-  return ROLE_CONFIG[role].sections;
+  return withHome(ROLE_CONFIG[role].sections);
 }
 
 export function getAllowedTabs(role: UserRole): ClinicalTabId[] {
@@ -127,8 +197,8 @@ export function canPerform(role: UserRole, action: AppAction): boolean {
   return ROLE_CONFIG[role].actions.includes(action);
 }
 
-export function getDefaultSection(role: UserRole): AppSection {
-  return ROLE_CONFIG[role].sections[0] ?? 'urgencias';
+export function getDefaultSection(_role: UserRole): AppSection {
+  return 'inicio';
 }
 
 export function getDefaultTab(role: UserRole): ClinicalTabId | null {
@@ -136,6 +206,11 @@ export function getDefaultTab(role: UserRole): ClinicalTabId | null {
   return tabs[0] ?? null;
 }
 
-export function isReadOnlyRole(role: UserRole): boolean {
-  return role === 'director';
+export function isReadOnlyRole(_role: UserRole): boolean {
+  return false;
+}
+
+/** Desactivado: basta con login correo/contraseña (sin identidad de empleado ni PIN). */
+export function requiresStaffIdentity(_role: UserRole): boolean {
+  return false;
 }

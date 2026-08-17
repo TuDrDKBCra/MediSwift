@@ -23,7 +23,7 @@ export function HisDashboard({ patients, isDark }: Props) {
             isDark ? 'border-slate-700' : 'border-slate-300'
           }`}
         >
-          <div className={`text-[10px] uppercase tracking-wider font-bold ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+          <div className={`text-[10px] uppercase tracking-wider font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
             {s.label}
           </div>
           <div className={`text-xl font-black leading-tight ${s.accent}`}>{s.value}</div>

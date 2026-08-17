@@ -1,25 +1,35 @@
 import { useState, useMemo } from 'react';
 import type { Med, Theme } from '../../types';
-import { MedThumbnail } from './MedThumbnail';
 import { getStockLevel } from '../../utils/stockLevel';
+import { Search } from '../../constants/icons';
 
 interface Props {
   medStock: Med[];
   loading?: boolean;
   theme: Theme;
   onSelect: (med: Med) => void;
+  selectedMedId?: string | null;
 }
 
-export function PharmacyInventory({ medStock, loading, theme, onSelect }: Props) {
+function codeOf(med: Med): string {
+  const atc = (med as { codigoAtc?: string }).codigoAtc;
+  return (atc || med.codigo || '—').toString();
+}
+
+export function PharmacyInventory({ medStock, loading, theme, onSelect, selectedMedId }: Props) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'todos' | 'disponible' | 'bajo' | 'agotado'>('todos');
 
   const filtered = useMemo(() => {
     return medStock.filter((m) => {
-      const q = search.toLowerCase();
+      const q = search.toLowerCase().trim();
+      const code = codeOf(m).toLowerCase();
       const match =
+        !q ||
         m.nombre.toLowerCase().includes(q) ||
         m.presentacion.toLowerCase().includes(q) ||
+        code.includes(q) ||
+        m.codigo.toLowerCase().includes(q) ||
         (m.categoria ?? '').toLowerCase().includes(q);
       if (!match) return false;
       const level = getStockLevel(m.stock).level;
@@ -37,20 +47,25 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect }: Props)
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 items-center">
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar medicamento…"
-          className={`flex-1 min-w-[200px] px-3 py-2 text-sm border rounded-lg ${theme.input}`}
-        />
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.muted}`} />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Código ATC/internacional, nombre…"
+            className={`w-full pl-10 pr-3 py-2 text-sm border rounded-lg ${theme.input}`}
+          />
+        </div>
         <div className="flex gap-1 flex-wrap">
-          {([
-            ['todos', 'Todos'],
-            ['disponible', 'Disponible'],
-            ['bajo', 'Stock bajo'],
-            ['agotado', 'Agotado'],
-          ] as const).map(([key, label]) => (
+          {(
+            [
+              ['todos', 'Todos'],
+              ['disponible', 'Disponible'],
+              ['bajo', 'Stock bajo'],
+              ['agotado', 'Agotado'],
+            ] as const
+          ).map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -65,47 +80,49 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect }: Props)
         </div>
       </div>
 
-      <div className="flex gap-3 text-[10px] uppercase font-bold text-slate-500 flex-wrap">
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Alto</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-mdc-gold" /> Medio</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500" /> Bajo</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" /> Crítico</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-500" /> Agotado</span>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[420px] overflow-y-auto pr-1">
-        {filtered.map((med) => {
-          const stock = getStockLevel(med.stock);
-          const disabled = med.stock <= 0;
-          return (
-            <button
-              key={med.id}
-              type="button"
-              disabled={disabled}
-              onClick={() => onSelect(med)}
-              className={`flex gap-3 p-3 rounded-lg border text-left transition ${
-                disabled
-                  ? 'opacity-50 cursor-not-allowed border-slate-300'
-                  : `hover:border-mdc-blue hover:shadow-md ${theme.panel} hover:scale-[1.01]`
-              }`}
-            >
-              <MedThumbnail med={med} />
-              <div className="min-w-0 flex-1">
-                <div className="font-bold text-sm leading-tight truncate">{med.nombre}</div>
-                <div className={`text-xs mt-0.5 ${theme.muted} line-clamp-2`}>{med.presentacion}</div>
-                {med.categoria && (
-                  <div className="text-[10px] text-mdc-blue font-semibold mt-1">{med.categoria}</div>
-                )}
-                <div className="flex items-center gap-2 mt-2">
-                  <span className={`text-xs font-black px-2 py-0.5 rounded border ${stock.badge}`}>
-                    {med.stock} {med.unidad ?? 'uds'}
-                  </span>
-                  <span className={`text-[10px] font-bold ${stock.text}`}>{stock.label}</span>
-                </div>
-              </div>
-            </button>
-          );
-        })}
+      <div className={`overflow-x-auto max-h-[420px] overflow-y-auto rounded-lg border ${theme.border}`}>
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+            <tr className={`text-left text-[10px] uppercase ${theme.muted}`}>
+              <th className="py-2 px-3">Código</th>
+              <th className="py-2 px-3">Medicamento</th>
+              <th className="py-2 px-3">Stock</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((med) => {
+              const stock = getStockLevel(med.stock);
+              const disabled = med.stock <= 0;
+              return (
+                <tr key={med.id}>
+                  <td colSpan={3} className="p-0">
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => onSelect(med)}
+                      className={`w-full grid grid-cols-[7rem_1fr_auto] gap-2 items-center text-left px-3 py-2.5 border-b transition ${
+                        disabled
+                          ? 'opacity-50 cursor-not-allowed'
+                          : selectedMedId === med.id
+                            ? 'bg-mdc-blue/10 border-mdc-blue'
+                            : `hover:bg-slate-50 dark:hover:bg-slate-700/40 ${theme.border}`
+                      }`}
+                    >
+                      <span className="font-mono text-xs font-bold text-mdc-blue">{codeOf(med)}</span>
+                      <span className="min-w-0">
+                        <span className={`block font-semibold text-sm truncate ${theme.text}`}>{med.nombre}</span>
+                        <span className={`block text-[11px] truncate ${theme.muted}`}>{med.presentacion}</span>
+                      </span>
+                      <span className={`text-xs font-black px-2 py-0.5 rounded border shrink-0 ${stock.badge}`}>
+                        {med.stock} {med.unidad ?? 'uds'}
+                      </span>
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
       {filtered.length === 0 && (

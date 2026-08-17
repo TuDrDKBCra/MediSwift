@@ -29,20 +29,15 @@ export const ESPECIALIDADES = [
   'Anestesiología',
 ] as const;
 
+/** Aseguradoras / convenios activos en el hospital. */
 export const ASEGURADORAS = [
-  'Particular',
-  'IMSS',
-  'ISSSTE',
-  'Seguro Popular',
-  'GNP',
-  'AXA',
-  'MAPFRE',
-  'CHUBB',
   'Quálitas',
   'Quálitas Salud',
-  'AIG',
-  'HDI',
-  'Otra',
+  'General de Seguros',
+  'Convenio Láser',
+  'Convenio Farms LLC',
+  'MAPFRE',
+  'Consultas privadas',
 ] as const;
 
 export const ESTADOS_PACIENTE = [
@@ -50,15 +45,42 @@ export const ESTADOS_PACIENTE = [
   'Espera Triage',
   'En Consulta',
   'Espera Aseguradora',
+  'Hospitalizado',
+  'Ambulatorio',
   'Alta',
 ] as const;
 
+/** Grupo visual del menú lateral del paciente (evita mezclar clínica con cobranza/seguros). */
+export type HisModuleGroup = 'clinica' | 'cobranza' | 'seguros';
+
+export const HIS_MODULE_GROUPS: {
+  id: HisModuleGroup;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: 'clinica',
+    label: 'Atención médica',
+    hint: 'Signos, nota, estudios, receta e historia clínica',
+  },
+  {
+    id: 'cobranza',
+    label: 'Cobranza',
+    hint: 'Montos, autorizaciones económicas y cargos',
+  },
+  {
+    id: 'seguros',
+    label: 'Informe de aseguradora',
+    hint: 'PDF de siniestro (CHUBB / Quálitas). No es la HC del hospital',
+  },
+];
+
 export const MODULOS_HIS = [
-  { id: 'signos', label: 'Signos Vitales', iconKey: 'signos', shortcut: '1' },
-  { id: 'nota', label: 'Nota Médica', iconKey: 'nota', shortcut: '2' },
-  { id: 'solicitudes', label: 'Solicitudes', iconKey: 'solicitudes', shortcut: '3' },
-  { id: 'receta', label: 'Recetas', iconKey: 'receta', shortcut: '4' },
-  { id: 'finanzas', label: 'Finanzas', iconKey: 'finanzas', shortcut: '5' },
-  { id: 'nom004', label: 'Expediente', iconKey: 'nom004', shortcut: '6' },
-  { id: 'aseguradoras', label: 'Aseguradoras', iconKey: 'aseguradoras', shortcut: '7' },
+  { id: 'signos', label: 'Signos vitales', iconKey: 'signos', group: 'clinica' as const, shortcut: '1' },
+  { id: 'nota', label: 'Nota médica', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
+  { id: 'solicitudes', label: 'Solicitudes', iconKey: 'solicitudes', group: 'clinica' as const, shortcut: '3' },
+  { id: 'receta', label: 'Receta', iconKey: 'receta', group: 'clinica' as const, shortcut: '4' },
+  { id: 'nom004', label: 'Expediente / HC', iconKey: 'nom004', group: 'clinica' as const, shortcut: '5' },
+  { id: 'finanzas', label: 'Finanzas y cobranza', iconKey: 'finanzas', group: 'cobranza' as const, shortcut: '6' },
+  { id: 'informe', label: 'Informe aseguradora', iconKey: 'informe', group: 'seguros' as const, shortcut: '7' },
 ] as const;

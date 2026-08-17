@@ -33,13 +33,13 @@ export function PatientSidebar({
   return (
     <aside
       className={`transition-all duration-200 border-r flex flex-col shrink-0 his-sidebar z-40
-        fixed lg:relative inset-y-0 left-0 top-12 lg:top-auto h-[calc(100%-3rem)] lg:h-auto w-72 lg:w-80
-        ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+        fixed lg:relative inset-y-0 left-0 top-12 lg:top-auto h-[calc(100%-3rem)] lg:h-auto
+        ${isOpen ? 'translate-x-0 w-72 lg:w-80' : '-translate-x-full w-72 lg:w-0 lg:overflow-hidden lg:border-none opacity-0 lg:opacity-100 lg:invisible lg:opacity-0'}`}
       role="navigation"
       aria-label="Cola de pacientes"
     >
       <div className={`px-3 py-2 border-b ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-200 border-slate-300'}`}>
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Cola de urgencias</span>
+        <span className={`text-[10px] font-bold uppercase tracking-widest ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Cola de urgencias</span>
       </div>
 
       <div className={`p-3 border-b ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
@@ -47,13 +47,13 @@ export function PatientSidebar({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Buscar folio, nombre…"
-          className={`w-full px-3 py-2 text-sm border rounded focus:ring-1 focus:ring-mdc-blue ${theme.input}`}
-          aria-label="Buscar paciente"
+          className={`w-full px-3 py-2.5 text-sm border rounded-lg focus:ring-2 focus:ring-mdc-teal min-h-[44px] ${theme.input}`}
+          aria-label="Buscar paciente por folio o nombre"
         />
         <select
           value={statusFilter}
           onChange={(e) => onStatusFilter(e.target.value)}
-          className={`w-full mt-2 px-3 py-2 text-sm border rounded ${theme.input}`}
+          className={`w-full mt-2 px-3 py-2.5 text-sm border rounded-lg min-h-[44px] ${theme.input}`}
           aria-label="Filtrar por estado"
         >
           {ESTADOS_PACIENTE.map((f) => (
@@ -68,7 +68,7 @@ export function PatientSidebar({
           <p className={`text-xs text-center py-6 ${theme.muted}`}>Sin pacientes</p>
         )}
         <table className="w-full text-sm">
-          <thead className={`sticky top-0 text-[10px] uppercase tracking-wide ${isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'}`}>
+          <thead className={`sticky top-0 text-[10px] uppercase tracking-wide ${isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'}`}>
             <tr>
               <th className="text-left px-3 py-2 font-bold">Paciente</th>
               <th className="text-center px-1 py-2 font-bold w-12">Hora</th>
