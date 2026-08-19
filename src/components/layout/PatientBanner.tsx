@@ -1,9 +1,11 @@
 import type { Patient } from '../../types';
+import type { UserProfile } from '../../types/auth';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatBirthDate, formatReceptionDateTime } from '../../utils/datetime';
 import { ageLabel } from '../../utils/patientAge';
 import { PatientScanLinks } from '../PatientScanLinks';
 import { Pencil } from '../../constants/icons';
+import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
 
 interface Props {
   patient: Patient;
@@ -11,9 +13,11 @@ interface Props {
   canChangeStatus: boolean;
   canDelete: boolean;
   canEditDemographics?: boolean;
+  profile?: UserProfile | null;
   onStatusChange: (estado: Patient['estado']) => void;
   onDelete: () => void;
   onEditDemographics?: () => void;
+  onOpenHistoriaClinica?: () => void;
 }
 
 export function PatientBanner({
@@ -22,9 +26,11 @@ export function PatientBanner({
   canChangeStatus,
   canDelete,
   canEditDemographics,
+  profile,
   onStatusChange,
   onDelete,
   onEditDemographics,
+  onOpenHistoriaClinica,
 }: Props) {
   const { fecha, hora } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
 
@@ -51,6 +57,12 @@ export function PatientBanner({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <AcheSwiftLauncher
+            patient={patient}
+            profile={profile}
+            onOpenIntegrated={onOpenHistoriaClinica}
+          />
+
           {canEditDemographics && onEditDemographics && (
             <button
               type="button"

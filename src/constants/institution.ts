@@ -20,6 +20,48 @@ export function isInstitutionalEmail(email: string): boolean {
   return INSTITUTIONAL_EMAIL_PATTERN.test(normalizeInstitutionalEmail(email));
 }
 
+/**
+ * Convierte un nombre de usuario (ej. "dr.sanchez" o "admin") a su correo institucional.
+ * Si el usuario ya incluye "@", se respeta el correo institucional.
+ */
+export function usernameToInstitutionalEmail(identifier: string): string {
+  const clean = identifier.trim().toLowerCase();
+  if (clean.includes('@')) {
+    return clean;
+  }
+  // Sanitiza caracteres para formar el correo institucional
+  const safeUsername = clean.replace(/[^a-z0-9._-]/g, '');
+  return `${safeUsername || 'usuario'}@${INSTITUTIONAL_EMAIL_DOMAIN}`;
+}
+
+/**
+ * Extrae el nombre de usuario limpio a partir de un correo o username.
+ */
+export function emailToUsername(emailOrUsername?: string): string {
+  if (!emailOrUsername) return '';
+  const clean = emailOrUsername.trim();
+  if (clean.includes('@')) {
+    return clean.split('@')[0];
+  }
+  return clean;
+}
+
+/**
+ * Valida que el nombre de usuario cumpla con los estándares institucionales.
+ */
+export function validateUsername(username: string): string | null {
+  const clean = username.trim();
+  if (!clean) return 'Ingrese un nombre de usuario';
+  if (clean.length < 3) return 'El nombre de usuario debe tener al menos 3 caracteres';
+  if (clean.includes('@') && !clean.endsWith(`@${INSTITUTIONAL_EMAIL_DOMAIN}`)) {
+    return `Solo se permiten usuarios o cuentas @${INSTITUTIONAL_EMAIL_DOMAIN}`;
+  }
+  if (!clean.includes('@') && !/^[a-zA-Z0-9._-]+$/.test(clean)) {
+    return 'El nombre de usuario solo puede contener letras, números, puntos (.), guiones (-) o guiones bajos (_)';
+  }
+  return null;
+}
+
 export function institutionalEmailError(email: string): string | null {
   const normalized = normalizeInstitutionalEmail(email);
   if (!normalized.includes('@')) {

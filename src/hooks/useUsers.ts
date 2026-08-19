@@ -12,12 +12,17 @@ import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { db, firebaseConfig } from '../lib/firebase';
 import type { UserProfile, UserProfileInput } from '../types/auth';
 import { requiresCedulaProfesional } from '../constants/permissions';
-import { assertInstitutionalEmail } from '../constants/institution';
+import {
+  assertInstitutionalEmail,
+  usernameToInstitutionalEmail,
+  emailToUsername,
+} from '../constants/institution';
 
 function toFirestoreProfile(data: UserProfileInput) {
   const medical = requiresCedulaProfesional(data.role);
   const specialist = data.role === 'especialista' || data.role === 'cirujano';
   return {
+    username: data.username ? data.username.trim().toLowerCase() : undefined,
     nombre: data.nombre.trim(),
     role: data.role,
     especialidad: specialist ? data.especialidad?.trim() || null : null,
@@ -43,7 +48,14 @@ export function useUsers(enabled: boolean) {
       collection(db, 'users'),
       (snap) => {
         const list: UserProfile[] = [];
-        snap.forEach((d) => list.push({ uid: d.id, ...d.data() } as UserProfile));
+        snap.forEach((d) => {
+          const data = d.data() as UserProfile;
+          list.push({
+            ...data,
+            uid: d.id,
+            username: data.username || emailToUsername(data.email || ''),
+          });
+        });
         list.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
         setUsers(list);
         setLoading(false);
@@ -56,20 +68,24 @@ export function useUsers(enabled: boolean) {
 
   const createUser = useCallback(
     async (data: {
-      email: string;
+      username?: string;
+      email?: string;
       password: string;
     } & UserProfileInput) => {
       const secondary = initializeApp(firebaseConfig, `Secondary-${Date.now()}`);
       const secondaryAuth = getAuth(secondary);
 
-      const email = assertInstitutionalEmail(data.email);
+      const rawIdentifier = data.username || data.email || '';
+      const email = assertInstitutionalEmail(usernameToInstitutionalEmail(rawIdentifier));
+      const username = data.username?.trim().toLowerCase() || emailToUsername(email);
 
       try {
         const cred = await createUserWithEmailAndPassword(secondaryAuth, email, data.password);
         await setDoc(doc(db, 'users', cred.user.uid), {
+          ...toFirestoreProfile({ ...data, username, activo: true }),
           uid: cred.user.uid,
           email,
-          ...toFirestoreProfile({ ...data, activo: true }),
+          username,
           createdAt: new Date().toISOString(),
           updatedAt: serverTimestamp(),
         });

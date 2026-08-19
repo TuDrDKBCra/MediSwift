@@ -77,7 +77,7 @@ export const HIS_MODULE_GROUPS: {
 
 export const MODULOS_HIS = [
   { id: 'signos', label: 'Signos vitales', iconKey: 'signos', group: 'clinica' as const, shortcut: '1' },
-  { id: 'nota', label: 'Nota médica', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
+  { id: 'nota', label: 'Historia clínica (Ache-Swift)', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
   { id: 'solicitudes', label: 'Solicitudes', iconKey: 'solicitudes', group: 'clinica' as const, shortcut: '3' },
   { id: 'receta', label: 'Receta', iconKey: 'receta', group: 'clinica' as const, shortcut: '4' },
   { id: 'nom004', label: 'Expediente / HC', iconKey: 'nom004', group: 'clinica' as const, shortcut: '5' },

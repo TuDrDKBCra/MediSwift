@@ -6,7 +6,7 @@ import type { Patient, Theme, Solicitudes } from '../types';
 import { TextArea, Select } from './forms';
 import { HisPanel } from './ui/HisPanel';
 import { ESTUDIOS_LAB, ESTUDIOS_IMAGEN, ESPECIALIDADES } from '../constants/catalogs';
-import { printClinicalDocument, physicianFromProfile } from '../utils/print';
+import { printClinicalDocument, physicianFromProfile, escapeHtml } from '../utils/print';
 import type { UserProfile } from '../types/auth';
 import { logoUrl } from '../assets/brand';
 import { Printer } from '../constants/icons';
@@ -36,26 +36,26 @@ function buildPatientFields(patient: Patient) {
     <div class="section">
       <div class="section-title">Datos del paciente</div>
       <div class="grid">
-        <div class="field"><span class="label">Nombre:</span><span class="value">${patient.nombre}</span></div>
-        <div class="field"><span class="label">Folio:</span><span class="value folio">${patient.id}</span></div>
-        <div class="field"><span class="label">Edad:</span><span class="value">${patient.edad} años</span></div>
-        <div class="field"><span class="label">Aseguradora:</span><span class="value">${patient.aseguradora}</span></div>
-        <div class="field"><span class="label">Póliza:</span><span class="value">${patient.poliza || '—'}</span></div>
-        <div class="field"><span class="label">Siniestro:</span><span class="value">${patient.siniestro || '—'}</span></div>
+        <div class="field"><span class="label">Nombre:</span><span class="value">${escapeHtml(patient.nombre)}</span></div>
+        <div class="field"><span class="label">Folio:</span><span class="value folio">${escapeHtml(patient.id)}</span></div>
+        <div class="field"><span class="label">Edad:</span><span class="value">${escapeHtml(String(patient.edad))} años</span></div>
+        <div class="field"><span class="label">Aseguradora:</span><span class="value">${escapeHtml(patient.aseguradora)}</span></div>
+        <div class="field"><span class="label">Póliza:</span><span class="value">${escapeHtml(patient.poliza || '—')}</span></div>
+        <div class="field"><span class="label">Siniestro:</span><span class="value">${escapeHtml(patient.siniestro || '—')}</span></div>
       </div>
     </div>`;
 }
 
 function buildStudiesSection(title: string, studies: string[], notes?: string) {
   const list = studies.length
-    ? `<ul class="studies">${studies.map((s) => `<li>${s}</li>`).join('')}</ul>`
+    ? `<ul class="studies">${studies.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>`
     : '<p style="color:#94a3b8;">Sin estudios seleccionados</p>';
   const notesBlock = notes?.trim()
-    ? `<div class="section"><div class="section-title">Indicaciones / Notas</div><div class="notes">${notes}</div></div>`
+    ? `<div class="section"><div class="section-title">Indicaciones / Notas</div><div class="notes">${escapeHtml(notes)}</div></div>`
     : '';
   return `
     <div class="section">
-      <div class="section-title">${title}</div>
+      <div class="section-title">${escapeHtml(title)}</div>
       ${list}
     </div>
     ${notesBlock}`;
@@ -151,9 +151,9 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Pr
     printClinicalDocument(
       'Solicitudes Médicas — Laboratorio e Imagenología',
       buildPatientFields(patient) +
-        (s.especialidad ? `<div class="section"><div class="section-title">Interconsulta</div><p><strong>${s.especialidad}</strong></p></div>` : '') +
-        buildStudiesSection('Laboratorio', labList, s.labNotas) +
-        buildStudiesSection('Imagenología / Radiología', imgList, s.imagingNotas),
+        (s.especialidad ? `<div class="section"><div class="section-title">Interconsulta</div><p><strong>${escapeHtml(s.especialidad)}</strong></p></div>` : '') +
+      buildStudiesSection('Laboratorio', labList, s.labNotas) +
+      buildStudiesSection('Imagenología / Radiología', imgList, s.imagingNotas),
       logoUrl,
       physician,
     );

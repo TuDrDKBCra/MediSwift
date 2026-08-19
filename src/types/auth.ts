@@ -22,7 +22,6 @@ export type ClinicalTabId =
 /** @deprecated Use `informe` (informe médico de aseguradora). */
 export type LegacyClinicalTabId = ClinicalTabId | 'aseguradoras';
 
-
 export type AppAction =
   | 'createPatient'
   | 'deletePatient'
@@ -39,6 +38,7 @@ export type AppAction =
 export interface UserProfile {
   uid: string;
   email: string;
+  username?: string;
   nombre: string;
   role: UserRole;
   especialidad?: string;
@@ -52,6 +52,7 @@ export interface UserProfile {
 }
 
 export interface UserProfileInput {
+  username?: string;
   nombre: string;
   role: UserRole;
   especialidad?: string;

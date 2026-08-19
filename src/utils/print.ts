@@ -13,12 +13,14 @@ export interface PrintPhysician {
   especialidad?: string;
 }
 
-function escapeHtml(value: string): string {
-  return value
+export function escapeHtml(value: string): string {
+  if (!value) return '';
+  return String(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 export function physicianFromProfile(profile?: UserProfile | null): PrintPhysician | undefined {
@@ -88,7 +90,7 @@ export function printClinicalDocument(
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
   <style>
     @page { margin: 1.2cm; size: letter; }
     * { box-sizing: border-box; }
@@ -122,7 +124,7 @@ export function printClinicalDocument(
   <div class="header">
     ${logoBlock}
     <div class="hospital">${BRAND_NAME} — ${BRAND_LOCATION}</div>
-    <div class="doc-title">${title}</div>
+    <div class="doc-title">${escapeHtml(title)}</div>
     <div class="meta">Documento generado por HIS Urgencias • ${new Date().toLocaleString('es-MX')}</div>
   </div>
   ${contentHtml}
@@ -159,7 +161,7 @@ export function printResumenDerechohabiencia(
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Resumen médico — ${patient.nombre}</title>
+  <title>Resumen médico — ${escapeHtml(patient.nombre)}</title>
   <style>
     @page { margin: 1.4cm; size: letter; }
     * { box-sizing: border-box; }
@@ -531,6 +533,238 @@ export function printRecetaMedica(
     <div class="rx-cut-line"><span>✂ Recortar por aquí — media carta (2 por hoja)</span></div>
     ${slipHospital}
   </div>
+  <script>window.onload = () => { window.print(); }</script>
+</body>
+</html>`);
+  win.document.close();
+}
+
+/**
+ * Imprime la Hoja de Triage y Signos Vitales con formato oficial.
+ */
+export function printTriageSheet(
+  patient: Patient,
+  logoUrl?: string,
+  physician?: PrintPhysician,
+) {
+  const win = window.open('', '_blank');
+  if (!win) return;
+
+  const signos = patient.signosVitales || {};
+  const logo = logoUrl ? `<img src="${logoUrl}" alt="${BRAND_NAME}" style="height:36px;margin-bottom:4px;" />` : '';
+
+  // PAM & Shock index
+  let pam = '—';
+  let shockIndex = '—';
+  if (signos.ta && signos.ta.includes('/')) {
+    const [pas, pad] = signos.ta.split('/').map(Number);
+    if (!isNaN(pas) && !isNaN(pad) && pas > 0 && pad > 0) {
+      pam = `${Math.round((2 * pad + pas) / 3)} mmHg`;
+      if (signos.fc && !isNaN(Number(signos.fc))) {
+        shockIndex = (Number(signos.fc) / pas).toFixed(2);
+      }
+    }
+  }
+
+  win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hoja de Triage — ${escapeHtml(patient.nombre)}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #0f172a; }
+    .header { text-align: center; border-bottom: 2px solid #0077b6; padding-bottom: 12px; margin-bottom: 16px; }
+    .title { font-size: 16pt; font-weight: 800; color: #0077b6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; }
+    .box-title { font-size: 9pt; font-weight: 700; color: #0077b6; text-transform: uppercase; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .field { font-size: 9.5pt; margin-bottom: 4px; }
+    .lbl { color: #64748b; font-weight: 600; }
+    .vitals-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; margin-top: 8px; }
+    .vital-cell { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; }
+    .vital-val { font-size: 13pt; font-weight: 800; color: #0077b6; }
+    .vital-lbl { font-size: 7.5pt; color: #64748b; text-transform: uppercase; }
+    .triage-tag { display: inline-block; padding: 4px 12px; border-radius: 12px; font-weight: 800; font-size: 10pt; }
+    .tag-Rojo { background: #dc2626; color: white; }
+    .tag-Amarillo { background: #f59e0b; color: #000; }
+    .tag-Verde { background: #2ec4b6; color: #000; }
+    .sign-box { margin-top: 40px; text-align: center; }
+    .sign-line { width: 220px; border-top: 1px solid #0f172a; margin: 0 auto 4px auto; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    ${logo}
+    <div style="font-size:8pt;color:#2ec4b6;font-weight:700;text-transform:uppercase;">${BRAND_NAME} · ${BRAND_LOCATION}</div>
+    <div class="title">Evaluación Inicial de Triage y Signos Vitales</div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <div class="box-title">Datos del Paciente</div>
+      <div class="field"><span class="lbl">Nombre:</span> <strong>${escapeHtml(patient.nombre)}</strong></div>
+      <div class="field"><span class="lbl">Folio:</span> <span style="font-family:monospace;font-weight:bold;">${escapeHtml(patient.id)}</span></div>
+      <div class="field"><span class="lbl">Edad / Sexo:</span> ${patient.edad || '—'} años · ${patient.sexo || '—'}</div>
+      <div class="field"><span class="lbl">Aseguradora:</span> ${escapeHtml(patient.aseguradora || 'Particular')}</div>
+    </div>
+    <div class="box">
+      <div class="box-title">Clasificación Triage Manchester</div>
+      <div class="field"><span class="lbl">Prioridad:</span> <span class="triage-tag tag-${patient.prioridad}">${patient.prioridad}</span></div>
+      <div class="field"><span class="lbl">Fecha y hora:</span> ${escapeHtml(patient.fechaIngreso || '')} ${escapeHtml(patient.horaRecepcion || '')}</div>
+      <div class="field"><span class="lbl">PAM Calculada:</span> <strong>${pam}</strong></div>
+      <div class="field"><span class="lbl">Índice de Choque:</span> <strong>${shockIndex}</strong></div>
+    </div>
+  </div>
+
+  <div class="box" style="margin-bottom:16px;">
+    <div class="box-title">Signos Vitales Registrados</div>
+    <div class="vitals-grid">
+      <div class="vital-cell"><div class="vital-val">${escapeHtml(signos.ta || '—')}</div><div class="vital-lbl">T/A (mmHg)</div></div>
+      <div class="vital-cell"><div class="vital-val">${escapeHtml(signos.fc || '—')}</div><div class="vital-lbl">FC (lpm)</div></div>
+      <div class="vital-cell"><div class="vital-val">${escapeHtml(signos.fr || '—')}</div><div class="vital-lbl">FR (rpm)</div></div>
+      <div class="vital-cell"><div class="vital-val">${escapeHtml(signos.temp || '—')} °C</div><div class="vital-lbl">Temperatura</div></div>
+      <div class="vital-cell"><div class="vital-val">${escapeHtml(signos.satO2 || '—')} %</div><div class="vital-lbl">Sat. O₂</div></div>
+      <div class="vital-cell"><div class="vital-val">${escapeHtml(signos.glucosa || '—')}</div><div class="vital-lbl">Glucemia (mg/dL)</div></div>
+      <div class="vital-cell"><div class="vital-val">${pam}</div><div class="vital-lbl">Presión Media (PAM)</div></div>
+      <div class="vital-cell"><div class="vital-val">${shockIndex}</div><div class="vital-lbl">Índice de Choque</div></div>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="box-title">Notas de Triage y Sintomatología</div>
+    <p style="font-size:9.5pt;white-space:pre-wrap;margin:0;">${escapeHtml(signos.notasTriage || 'Sin observaciones adicionales registradas.')}</p>
+  </div>
+
+  <div class="sign-box">
+    <div class="sign-line"></div>
+    <div style="font-size:9pt;font-weight:bold;">${escapeHtml(physician?.nombre || 'Personal Médico / Enfermería Evaluador')}</div>
+    ${physician?.cedulaProfesional ? `<div style="font-size:8pt;color:#64748b;">Cédula Profesional: ${escapeHtml(physician.cedulaProfesional)}</div>` : ''}
+  </div>
+
+  <script>window.onload = () => { window.print(); }<\/script>
+</body>
+</html>`);
+  win.document.close();
+}
+
+/**
+ * Imprime el Estado de Cuenta Membretado y Desglose Financiero del Paciente.
+ */
+export function printAccountStatement(
+  patient: Patient,
+  logoUrl?: string,
+) {
+  const win = window.open('', '_blank');
+  if (!win) return;
+
+  const finanzas = patient.finanzas || { montoInicial: 0, numeroAutorizacion: '', estadoTramite: 'En revisión', cargos: [], abonos: [] };
+  const totalCargos = (finanzas.cargos || []).reduce((s, c) => s + Number(c.monto || 0), 0);
+  const totalAbonos = (finanzas.abonos || []).reduce((s, a) => s + Number(a.monto || 0), 0);
+  const saldoRestante = finanzas.montoInicial - totalCargos + totalAbonos;
+  const logo = logoUrl ? `<img src="${logoUrl}" alt="${BRAND_NAME}" style="height:36px;margin-bottom:4px;" />` : '';
+
+  win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Estado de Cuenta — ${escapeHtml(patient.nombre)}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #0f172a; }
+    .header { text-align: center; border-bottom: 2px solid #0077b6; padding-bottom: 12px; margin-bottom: 16px; }
+    .title { font-size: 16pt; font-weight: 800; color: #0077b6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; }
+    .box-title { font-size: 9pt; font-weight: 700; color: #0077b6; text-transform: uppercase; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .field { font-size: 9.5pt; margin-bottom: 4px; }
+    .lbl { color: #64748b; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 9pt; }
+    th { text-align: left; background: #f1f5f9; padding: 6px 8px; border-bottom: 2px solid #cbd5e1; font-size: 8pt; text-transform: uppercase; }
+    td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
+    .amount { text-align: right; font-family: monospace; font-weight: bold; }
+    .total-box { margin-top: 16px; background: #f8fafc; border: 2px solid #0077b6; border-radius: 8px; padding: 12px; }
+    .total-row { display: flex; justify-content: space-between; font-size: 11pt; font-weight: bold; margin-bottom: 4px; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    ${logo}
+    <div style="font-size:8pt;color:#2ec4b6;font-weight:700;text-transform:uppercase;">${BRAND_NAME} · ${BRAND_LOCATION}</div>
+    <div class="title">Estado de Cuenta Hospitalario y Detalle de Cobranza</div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <div class="box-title">Datos del Paciente</div>
+      <div class="field"><span class="lbl">Nombre:</span> <strong>${escapeHtml(patient.nombre)}</strong></div>
+      <div class="field"><span class="lbl">Folio:</span> <span style="font-family:monospace;font-weight:bold;">${escapeHtml(patient.id)}</span></div>
+      <div class="field"><span class="lbl">Fecha Ingreso:</span> ${escapeHtml(patient.fechaIngreso || '—')}</div>
+    </div>
+    <div class="box">
+      <div class="box-title">Convenio / Aseguradora</div>
+      <div class="field"><span class="lbl">Aseguradora:</span> <strong>${escapeHtml(patient.aseguradora || 'Particular')}</strong></div>
+      <div class="field"><span class="lbl">No. Póliza / Siniestro:</span> ${escapeHtml(patient.poliza || '—')} / ${escapeHtml(patient.siniestro || '—')}</div>
+      <div class="field"><span class="lbl">No. Autorización:</span> <span style="font-family:monospace;font-weight:bold;">${escapeHtml(finanzas.numeroAutorizacion || '—')}</span></div>
+      <div class="field"><span class="lbl">Estatus de Trámite:</span> <strong>${escapeHtml(finanzas.estadoTramite || '—')}</strong></div>
+    </div>
+  </div>
+
+  <div class="box" style="margin-bottom:16px;">
+    <div class="box-title">Desglose de Cargos y Servicios Aplicados</div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Concepto / Procedimiento / Insumo</th>
+          <th style="text-align:right;">Monto (MXN)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${(finanzas.cargos || []).map((c, idx) => `
+          <tr>
+            <td style="width:30px;color:#64748b;">${idx + 1}</td>
+            <td>${escapeHtml(c.concepto)}</td>
+            <td class="amount">$${Number(c.monto).toFixed(2)}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="3" style="text-align:center;color:#64748b;">Sin cargos registrados</td></tr>'}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box" style="margin-bottom:16px;">
+    <div class="box-title">Historial de Abonos y Pagos</div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Fecha / Referencia</th>
+          <th style="text-align:right;">Monto Abonado (MXN)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${(finanzas.abonos || []).map((a, idx) => `
+          <tr>
+            <td style="width:30px;color:#64748b;">${idx + 1}</td>
+            <td>${escapeHtml(a.fecha || 'Pago en caja')}</td>
+            <td class="amount" style="color:#059669;">-$${Number(a.monto).toFixed(2)}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="3" style="text-align:center;color:#64748b;">Sin abonos registrados</td></tr>'}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="total-box">
+    <div class="total-row"><span style="color:#475569;">Monto Autorizado Inicial:</span> <span>$${finanzas.montoInicial.toFixed(2)}</span></div>
+    <div class="total-row"><span style="color:#475569;">Total Cargos Hospitalarios:</span> <span>$${totalCargos.toFixed(2)}</span></div>
+    <div class="total-row"><span style="color:#059669;">Total Pagos / Abonos:</span> <span style="color:#059669;">-$${totalAbonos.toFixed(2)}</span></div>
+    <hr style="border:none;border-top:1px solid #cbd5e1;margin:8px 0;" />
+    <div class="total-row" style="font-size:13pt;color:#0077b6;">
+      <span>Saldo Restante / Por Liquidar:</span>
+      <span style="font-family:monospace;">$${saldoRestante.toFixed(2)} MXN</span>
+    </div>
+  </div>
+
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`);

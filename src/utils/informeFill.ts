@@ -117,6 +117,7 @@ export async function generateInformeMedicoPdf(
   patient: Patient,
   nota: NotaMedicaNom004,
   profile?: UserProfile | null,
+  customParagraphs?: string[],
 ): Promise<void> {
   try {
     const pdfDoc = await PDFDocument.create();
@@ -202,7 +203,7 @@ export async function generateInformeMedicoPdf(
     drawParagraph(ctx, `Fecha de atención:  ${fecha}`, { size: 11, bold: true, gapAfter: 14 });
 
     // Prosa sin subtítulos
-    const paragraphs = generateSoapSummary(patient, nota);
+    const paragraphs = customParagraphs?.length ? customParagraphs : generateSoapSummary(patient, nota);
     for (const p of paragraphs) {
       drawParagraph(ctx, p, { size: 11, gapAfter: 12, indent: 18 });
     }

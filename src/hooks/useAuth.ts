@@ -8,13 +8,14 @@ import {
   EmailAuthProvider,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import type { UserProfile, UserRole } from '../types/auth';
 import {
   DEFAULT_BOOTSTRAP_ADMIN_EMAIL,
-  assertInstitutionalEmail,
   isInstitutionalEmail,
+  usernameToInstitutionalEmail,
+  emailToUsername,
 } from '../constants/institution';
 import { isDemoEmail } from '../constants/demo';
 
@@ -37,6 +38,7 @@ async function createProfile(
   const profile: UserProfile = {
     uid: firebaseUser.uid,
     email: firebaseUser.email ?? email,
+    username: emailToUsername(email),
     nombre: nombre ?? firebaseUser.displayName ?? email.split('@')[0] ?? 'Usuario',
     role,
     activo: true,
@@ -56,7 +58,11 @@ async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | nu
   if (snap.exists()) {
     const data = snap.data() as UserProfile;
     if (data.activo === false) return null;
-    return { ...data, uid: firebaseUser.uid };
+    return {
+      ...data,
+      uid: firebaseUser.uid,
+      username: data.username || emailToUsername(data.email || email),
+    };
   }
 
   // Primer ingreso: crear perfil automáticamente
@@ -133,19 +139,24 @@ export function useAuth() {
     return unsub;
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (identifier: string, password: string) => {
     setError(null);
     setProfileError(null);
-    const institutionalEmail = assertInstitutionalEmail(email);
+    const targetEmail = usernameToInstitutionalEmail(identifier);
     try {
-      await signInWithEmailAndPassword(auth, institutionalEmail, password);
+      await signInWithEmailAndPassword(auth, targetEmail, password);
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
       let message = 'Error al iniciar sesión';
-      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        message = 'Correo o contraseña incorrectos.';
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found' ||
+        code === 'auth/invalid-email'
+      ) {
+        message = 'Nombre de usuario o contraseña incorrectos.';
       } else if (code === 'auth/too-many-requests') {
-        message = 'Demasiados intentos. Espere unos minutos e intente de nuevo.';
+        message = 'Demasiados intentos fallidos. Espere unos minutos e intente de nuevo.';
       } else if (code === 'auth/operation-not-allowed') {
         message = 'Habilite "Correo/Contraseña" en Firebase Console → Authentication.';
       } else {
@@ -179,20 +190,28 @@ export function useAuth() {
   );
 
   const updateOwnProfile = useCallback(
-    async (patch: { nombre?: string; telefono?: string; area?: string }) => {
+    async (data: {
+      nombre?: string;
+      telefono?: string;
+      cedulaProfesional?: string;
+      especialidad?: string;
+    }) => {
       const firebaseUser = auth.currentUser;
-      if (!firebaseUser) throw new Error('Sin sesión activa');
-      const clean: Record<string, string | null> = {};
-      if (patch.nombre !== undefined) clean.nombre = patch.nombre.trim();
-      if (patch.telefono !== undefined) clean.telefono = patch.telefono.trim() || null;
-      if (patch.area !== undefined) clean.area = patch.area.trim() || null;
-      await updateDoc(doc(db, 'users', firebaseUser.uid), { ...clean, updatedAt: serverTimestamp() });
-      setProfile((prev) => (prev ? { ...prev, ...clean } : prev));
+      if (!firebaseUser) throw new Error('No hay sesión activa.');
+      const ref = doc(db, 'users', firebaseUser.uid);
+      const patch: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      if (data.nombre !== undefined) patch.nombre = data.nombre.trim();
+      if (data.telefono !== undefined) patch.telefono = data.telefono.trim() || null;
+      if (data.cedulaProfesional !== undefined)
+        patch.cedulaProfesional = data.cedulaProfesional.trim() || null;
+      if (data.especialidad !== undefined) patch.especialidad = data.especialidad.trim() || null;
+      await setDoc(ref, patch, { merge: true });
+      setProfile((prev) => (prev ? { ...prev, ...data } : null));
     },
     [],
   );
-
-  const isLoadingSession = !authReady || (status === 'connecting' && !!user);
 
   return {
     user,
@@ -205,10 +224,7 @@ export function useAuth() {
     logout,
     changePassword,
     updateOwnProfile,
-    authReady,
-    isLoadingSession,
     isAuthenticated: !!user && !!profile,
+    isLoadingSession: status === 'connecting' || !authReady,
   };
 }
-
-export type { UserRole };

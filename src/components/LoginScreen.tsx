@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { BrandLogo } from './BrandLogo';
-import { Stethoscope } from '../constants/icons';
 import {
-  INSTITUTIONAL_EMAIL_DOMAIN,
-  INSTITUTIONAL_EMAIL_PATTERN_ATTR,
-  institutionalEmailPlaceholder,
-} from '../constants/institution';
+  Stethoscope,
+  User,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Shield,
+  Loader2,
+  Lock,
+} from '../constants/icons';
 import { getDemoLoginConfig } from '../constants/demo';
 import { BRAND_NAME, BRAND_LOCATION, BRAND_TAGLINE } from '../constants/brandMeta';
 
 interface Props {
-  onLogin: (email: string, password: string) => Promise<void>;
+  onLogin: (username: string, password: string) => Promise<void>;
   onDemoLogin?: () => Promise<void>;
   error: string | null;
   loading: boolean;
@@ -18,110 +22,154 @@ interface Props {
 
 export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   const demo = getDemoLoginConfig();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    await onLogin(email, password);
+    if (!username.trim() || !password.trim()) return;
+    await onLogin(username.trim(), password);
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-[#0f1f33] via-[#1a2e4a] to-[#0d2847] flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <BrandLogo className="h-20 mx-auto mb-5" onDark />
-          <div className="flex items-center justify-center gap-2 text-mdc-teal mb-2">
-            <Stethoscope className="w-5 h-5" strokeWidth={1.75} />
-            <span className="text-xs font-bold uppercase tracking-widest text-teal-300">{BRAND_TAGLINE}</span>
-          </div>
-          <h1 className="text-2xl font-bold text-white">{BRAND_NAME}</h1>
-          <p className="text-sm text-slate-300 mt-1">{BRAND_LOCATION}</p>
+    <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-[#0a1829] via-[#0f2847] to-[#081524] flex flex-col justify-between items-center p-4 sm:p-6 text-slate-100 selection:bg-mdc-teal selection:text-slate-900">
+      {/* Top Banner / Hospital Header */}
+      <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
+        <BrandLogo className="h-20 sm:h-24 mx-auto mb-3 drop-shadow-md" onDark />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/10 border border-teal-400/20 text-teal-300 text-xs font-bold uppercase tracking-widest mb-1.5 shadow-xs">
+          <Stethoscope className="w-3.5 h-3.5" strokeWidth={2} />
+          <span>{BRAND_TAGLINE}</span>
         </div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">{BRAND_NAME}</h1>
+        <p className="text-xs sm:text-sm text-slate-300 mt-0.5">{BRAND_LOCATION}</p>
+      </header>
 
-        <form
-          onSubmit={handleSubmit}
-          className="bg-slate-900/90 backdrop-blur border border-slate-600 rounded-2xl shadow-2xl p-6 sm:p-8 space-y-5"
-        >
-          <div>
-            <h2 className="text-lg font-bold text-white">Iniciar sesión</h2>
-            <p className="text-sm text-slate-300 mt-1">
-              Acceso personalizado según su rol en el hospital
+      {/* Main Login Card */}
+      <main className="w-full max-w-md my-4 animate-in fade-in zoom-in-95 duration-200">
+        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
+          <div className="border-b border-slate-800 pb-4">
+            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <Lock className="w-4 h-4 text-mdc-teal" />
+              Acceso al Sistema Hospitalario
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              Ingrese con su nombre de usuario asignado por administración
             </p>
           </div>
 
           {error && (
-            <div className="bg-red-950/80 border border-red-500 text-red-100 text-sm px-4 py-3 rounded-lg" role="alert">
-              {error}
+            <div
+              className="bg-red-950/80 border border-red-500/80 text-red-200 text-xs sm:text-sm p-3.5 rounded-xl flex items-start gap-2.5 shadow-sm animate-in fade-in"
+              role="alert"
+            >
+              <div className="p-1 rounded-md bg-red-900/50 text-red-300 shrink-0">⚠️</div>
+              <div className="leading-relaxed">{error}</div>
             </div>
           )}
 
-          <div>
-            <label htmlFor="login-email" className="block text-sm font-semibold text-slate-100 mb-1.5">
-              Correo institucional
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 text-base bg-slate-800 border border-slate-500 text-white placeholder:text-slate-400 rounded-lg focus:ring-2 focus:ring-mdc-teal focus:border-mdc-teal min-h-[48px]"
-              placeholder={institutionalEmailPlaceholder()}
-              pattern={INSTITUTIONAL_EMAIL_PATTERN_ATTR}
-              title={`Solo correos @${INSTITUTIONAL_EMAIL_DOMAIN}`}
-            />
-            <p className="text-[11px] text-slate-400 mt-1">
-              Use su cuenta institucional @{INSTITUTIONAL_EMAIL_DOMAIN}
-            </p>
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Campo: Nombre de Usuario */}
+            <div>
+              <label htmlFor="login-username" className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+                Nombre de usuario
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <User className="w-4 h-4" />
+                </div>
+                <input
+                  id="login-username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-mdc-teal focus:border-mdc-teal transition min-h-[46px]"
+                  placeholder="ej. dr.sanchez, recepcion, admin"
+                />
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                No requiere ingresar correo electrónico ni dominio (@)
+              </p>
+            </div>
 
-          <div>
-            <label htmlFor="login-password" className="block text-sm font-semibold text-slate-100 mb-1.5">
-              Contraseña
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 text-base bg-slate-800 border border-slate-500 text-white rounded-lg focus:ring-2 focus:ring-mdc-teal focus:border-mdc-teal min-h-[48px]"
-            />
-          </div>
+            {/* Campo: Contraseña */}
+            <div>
+              <label htmlFor="login-password" className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+                Contraseña
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pl-10 pr-12 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-mdc-teal focus:border-mdc-teal transition min-h-[46px]"
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 transition"
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-mdc-teal hover:bg-teal-500 disabled:opacity-60 text-mdc-navy font-bold py-3.5 rounded-lg transition min-h-[48px] text-base"
-          >
-            {loading ? 'Verificando…' : 'Entrar al sistema'}
-          </button>
-
-          <p className="text-xs text-slate-400 text-center leading-relaxed">
-            Compatible con computadora, tablet y móvil. Cada usuario ve solo los módulos de su área.
-          </p>
-        </form>
-
-        {demo.enabled && onDemoLogin && (
-          <div className="mt-4 bg-slate-900/70 border border-mdc-teal/40 rounded-2xl p-5 text-center">
-            <p className="text-sm text-slate-200 font-semibold mb-1">Explorar sin registro previo</p>
-            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-              Acceso de demostración con permisos completos para recorrer todos los módulos del HIS.
-            </p>
+            {/* Botón de Ingreso */}
             <button
-              type="button"
-              disabled={loading}
-              onClick={() => onDemoLogin()}
-              className="w-full border-2 border-mdc-teal text-mdc-teal hover:bg-mdc-teal hover:text-mdc-navy font-bold py-3 rounded-lg transition min-h-[48px] disabled:opacity-50"
+              type="submit"
+              disabled={loading || !username.trim() || !password.trim()}
+              className="w-full mt-2 bg-gradient-to-r from-mdc-teal to-teal-400 hover:from-teal-400 hover:to-teal-300 disabled:opacity-50 text-slate-950 font-extrabold py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 min-h-[48px] text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
             >
-              {loading ? 'Entrando…' : 'Entrar en modo demostración'}
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Validando credenciales…</span>
+                </>
+              ) : (
+                <span>Entrar al sistema</span>
+              )}
             </button>
-          </div>
-        )}
-      </div>
+          </form>
+
+          {/* Modo Demostración */}
+          {demo.enabled && onDemoLogin && (
+            <div className="pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => onDemoLogin()}
+                className="w-full border border-teal-500/40 hover:border-teal-400 bg-teal-500/5 hover:bg-teal-500/10 text-teal-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] disabled:opacity-50 cursor-pointer"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>Explorar en modo demostración (Demo)</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="w-full max-w-md pb-2 text-center text-[11px] text-slate-400 space-y-1">
+        <p className="flex items-center justify-center gap-1.5 font-medium">
+          <Shield className="w-3.5 h-3.5 text-mdc-teal" />
+          Sistema seguro para Urgencias y Hospitalización · NOM-004 / NOM-024
+        </p>
+        <p className="text-slate-500">
+          En caso de extravío de contraseña, solicite asistencia al administrador del hospital.
+        </p>
+      </footer>
     </div>
   );
 }

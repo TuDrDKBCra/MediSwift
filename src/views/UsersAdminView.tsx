@@ -5,13 +5,8 @@ import { ROLE_LABELS, requiresCedulaProfesional } from '../constants/permissions
 import { HisPanel } from '../components/ui/HisPanel';
 import { EditUserModal } from '../components/EditUserModal';
 import { useUsers } from '../hooks/useUsers';
-import { Plus, Pencil } from '../constants/icons';
-import {
-  INSTITUTIONAL_EMAIL_DOMAIN,
-  INSTITUTIONAL_EMAIL_PATTERN_ATTR,
-  institutionalEmailPlaceholder,
-  institutionalEmailError,
-} from '../constants/institution';
+import { Plus, Pencil, User } from '../constants/icons';
+import { validateUsername, emailToUsername } from '../constants/institution';
 
 interface Props {
   theme: Theme;
@@ -21,7 +16,7 @@ interface Props {
 const ROLES = Object.keys(ROLE_LABELS) as UserRole[];
 
 const EMPTY_FORM = {
-  email: '',
+  username: '',
   password: '',
   nombre: '',
   role: 'recepcionista' as UserRole,
@@ -42,28 +37,31 @@ export function UsersAdminView({ theme, onNotify }: Props) {
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
+    const userError = validateUsername(form.username);
+    if (userError) {
+      onNotify(userError, 'error');
+      return;
+    }
     if (needsCedula && !form.cedulaProfesional.trim()) {
       onNotify('La cédula profesional es obligatoria para usuarios médicos', 'error');
       return;
     }
-    const emailError = institutionalEmailError(form.email);
-    if (emailError) {
-      onNotify(emailError, 'error');
+    if (form.password.length < 6) {
+      onNotify('La contraseña debe tener al menos 6 caracteres', 'error');
       return;
     }
+
     setSaving(true);
     try {
       await createUser({ ...form, activo: true });
-      onNotify(`Usuario creado: ${form.nombre}`);
+      onNotify(`Usuario creado con éxito: ${form.username}`);
       setForm(EMPTY_FORM);
       setShowForm(false);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : '';
       const code = (err as { code?: string }).code;
-      if (message.includes('@mediswift.com') || message.includes('institucional')) {
-        onNotify(message, 'error');
-      } else if (code === 'auth/email-already-in-use') {
-        onNotify('Ese correo ya está registrado', 'error');
+      if (code === 'auth/email-already-in-use') {
+        onNotify('Ese nombre de usuario ya está en uso. Elija otro.', 'error');
       } else {
         onNotify(message || 'No se pudo crear el usuario', 'error');
       }
@@ -81,7 +79,7 @@ export function UsersAdminView({ theme, onNotify }: Props) {
   return (
     <HisPanel
       title="Usuarios del hospital"
-      subtitle="Alta, edición y gestión de cuentas del personal"
+      subtitle="Alta, edición y gestión de cuentas del personal hospitalario"
       actions={
         <button type="button" onClick={() => setShowForm((v) => !v)} className="his-btn-primary">
           <Plus className="w-4 h-4" strokeWidth={2} />
@@ -90,88 +88,149 @@ export function UsersAdminView({ theme, onNotify }: Props) {
       }
     >
       {showForm && (
-        <form onSubmit={handleCreate} className={`mb-6 p-4 border rounded-lg grid gap-3 sm:grid-cols-2 ${theme.panel}`}>
-          <input
-            required
-            placeholder="Nombre completo"
-            value={form.nombre}
-            onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))}
-            className={`px-3 py-2 border rounded min-h-[44px] sm:col-span-2 ${theme.input}`}
-          />
-          <div className="sm:col-span-2">
+        <form onSubmit={handleCreate} className={`mb-6 p-5 border rounded-2xl shadow-sm grid gap-4 sm:grid-cols-2 ${theme.panel}`}>
+          <div className="sm:col-span-2 border-b border-slate-200 dark:border-slate-700 pb-3 flex items-center justify-between">
+            <h3 className="text-sm font-bold text-mdc-blue dark:text-mdc-teal flex items-center gap-2">
+              <User className="w-4 h-4" />
+              Alta de Personal — Asignación de Usuario y Contraseña
+            </h3>
+            <span className="text-xs text-slate-500">Acceso simplificado sin correos</span>
+          </div>
+
+          <div className="sm:col-span-1">
+            <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
+              Nombre de usuario (Login)
+            </label>
             <input
               required
-              type="email"
-              placeholder={institutionalEmailPlaceholder()}
-              pattern={INSTITUTIONAL_EMAIL_PATTERN_ATTR}
-              title={`Solo correos @${INSTITUTIONAL_EMAIL_DOMAIN}`}
-              value={form.email}
-              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-              className={`w-full px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
+              placeholder="ej. dr.sanchez, recepcion1, enfermeria"
+              value={form.username}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''),
+                }))
+              }
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] font-mono text-sm font-semibold ${theme.input}`}
             />
             <p className={`text-[11px] mt-1 ${theme.muted}`}>
-              Todos los usuarios nuevos deben usar correo @{INSTITUTIONAL_EMAIL_DOMAIN}
+              Identificador único que usará para ingresar a Medi-Swift.
             </p>
           </div>
-          <input
-            required
-            type="password"
-            minLength={6}
-            placeholder="Contraseña temporal"
-            value={form.password}
-            onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-            className={`px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
-          />
-          <select
-            value={form.role}
-            onChange={(e) => {
-              const role = e.target.value as UserRole;
-              setForm((f) => ({
-                ...f,
-                role,
-                especialidad: role === 'especialista' || role === 'cirujano' ? f.especialidad : '',
-                cedulaProfesional: requiresCedulaProfesional(role) ? f.cedulaProfesional : '',
-              }));
-            }}
-            className={`px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
-          >
-            {ROLES.map((r) => (
-              <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-            ))}
-          </select>
-          <input
-            type="tel"
-            placeholder="Teléfono / extensión"
-            value={form.telefono}
-            onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
-            className={`px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
-          />
-          <input
-            placeholder="Área o departamento"
-            value={form.area}
-            onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
-            className={`px-3 py-2 border rounded min-h-[44px] sm:col-span-2 ${theme.input}`}
-          />
-          {needsCedula && (
+
+          <div className="sm:col-span-1">
+            <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
+              Contraseña de acceso
+            </label>
             <input
               required
-              placeholder="Cédula profesional (requerida)"
-              value={form.cedulaProfesional}
-              onChange={(e) => setForm((f) => ({ ...f, cedulaProfesional: e.target.value }))}
-              className={`px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
+              type="password"
+              minLength={6}
+              placeholder="Mínimo 6 caracteres"
+              value={form.password}
+              onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] text-sm ${theme.input}`}
             />
-          )}
-          {(form.role === 'especialista' || form.role === 'cirujano') && (
+            <p className={`text-[11px] mt-1 ${theme.muted}`}>
+              Proporcione esta contraseña al personal para su primer ingreso.
+            </p>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
+              Nombre completo del empleado
+            </label>
             <input
-              placeholder="Especialidad (ej. Traumatología)"
-              value={form.especialidad}
-              onChange={(e) => setForm((f) => ({ ...f, especialidad: e.target.value }))}
-              className={`px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
+              required
+              placeholder="Nombre y Apellidos del profesional o empleado"
+              value={form.nombre}
+              onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))}
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
             />
+          </div>
+
+          <div>
+            <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
+              Rol hospitalario y permisos
+            </label>
+            <select
+              value={form.role}
+              onChange={(e) => {
+                const role = e.target.value as UserRole;
+                setForm((f) => ({
+                  ...f,
+                  role,
+                  especialidad: role === 'especialista' || role === 'cirujano' ? f.especialidad : '',
+                  cedulaProfesional: requiresCedulaProfesional(role) ? f.cedulaProfesional : '',
+                }));
+              }}
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
+            >
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
+              Teléfono o extensión
+            </label>
+            <input
+              type="tel"
+              placeholder="Extensión o teléfono de contacto"
+              value={form.telefono}
+              onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
+              Área o departamento asignado
+            </label>
+            <input
+              placeholder="ej. Urgencias, Triage, Hospitalización, Consulta Externa"
+              value={form.area}
+              onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
+            />
+          </div>
+
+          {needsCedula && (
+            <div className="sm:col-span-1">
+              <label className={`block text-xs font-bold uppercase tracking-wider mb-1 text-amber-600 dark:text-amber-400`}>
+                Cédula profesional (Obligatoria)
+              </label>
+              <input
+                required
+                placeholder="Número de cédula profesional"
+                value={form.cedulaProfesional}
+                onChange={(e) => setForm((f) => ({ ...f, cedulaProfesional: e.target.value }))}
+                className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] font-mono ${theme.input}`}
+              />
+            </div>
           )}
-          <div className="sm:col-span-2 flex gap-2">
+
+          {(form.role === 'especialista' || form.role === 'cirujano') && (
+            <div className="sm:col-span-1">
+              <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
+                Especialidad médica
+              </label>
+              <input
+                placeholder="ej. Traumatología y Ortopedia, Pediatría"
+                value={form.especialidad}
+                onChange={(e) => setForm((f) => ({ ...f, especialidad: e.target.value }))}
+                className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
+              />
+            </div>
+          )}
+
+          <div className="sm:col-span-2 flex gap-3 pt-2">
             <button type="submit" disabled={saving} className="his-btn-primary">
-              {saving ? 'Creando…' : 'Crear cuenta'}
+              {saving ? 'Creando cuenta…' : 'Crear usuario'}
             </button>
             <button type="button" onClick={() => setShowForm(false)} className="his-btn-secondary">
               Cancelar
@@ -181,60 +240,80 @@ export function UsersAdminView({ theme, onNotify }: Props) {
       )}
 
       {loading ? (
-        <p className={theme.muted}>Cargando usuarios…</p>
+        <p className={theme.muted}>Cargando catálogo de usuarios…</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm his-data-table">
             <thead>
               <tr className={`text-left text-xs uppercase tracking-wide ${theme.muted} border-b`}>
-                <th className="py-2 pr-4">Nombre</th>
-                <th className="py-2 pr-4 hidden sm:table-cell">Correo</th>
-                <th className="py-2 pr-4">Rol</th>
-                <th className="py-2 pr-4 hidden md:table-cell">Área</th>
-                <th className="py-2 pr-4 hidden md:table-cell">Teléfono</th>
-                <th className="py-2 pr-4 hidden lg:table-cell">Cédula</th>
-                <th className="py-2 pr-4">Estado</th>
-                <th className="py-2">Acciones</th>
+                <th className="py-2.5 pr-4">Usuario (Login)</th>
+                <th className="py-2.5 pr-4">Nombre de personal</th>
+                <th className="py-2.5 pr-4">Rol en hospital</th>
+                <th className="py-2.5 pr-4 hidden md:table-cell">Área</th>
+                <th className="py-2.5 pr-4 hidden md:table-cell">Teléfono</th>
+                <th className="py-2.5 pr-4 hidden lg:table-cell">Cédula</th>
+                <th className="py-2.5 pr-4">Estado</th>
+                <th className="py-2.5">Acciones</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
-                <tr key={u.uid} className="border-b border-slate-100 dark:border-slate-700">
-                  <td className="py-3 pr-4">
-                    <div className="font-semibold">{u.nombre}</div>
-                    {u.especialidad && (
-                      <div className={`text-[10px] ${theme.muted}`}>{u.especialidad}</div>
-                    )}
-                  </td>
-                  <td className={`py-3 pr-4 hidden sm:table-cell ${theme.muted}`}>{u.email}</td>
-                  <td className="py-3 pr-4">
-                    <span className="inline-block px-2 py-0.5 rounded bg-mdc-blue/10 text-mdc-blue text-xs font-bold">
-                      {ROLE_LABELS[u.role]}
-                    </span>
-                  </td>
-                  <td className={`py-3 pr-4 hidden md:table-cell ${theme.muted}`}>{u.area || '—'}</td>
-                  <td className={`py-3 pr-4 hidden md:table-cell ${theme.muted}`}>{u.telefono || '—'}</td>
-                  <td className={`py-3 pr-4 hidden lg:table-cell font-mono text-xs ${theme.muted}`}>
-                    {u.cedulaProfesional || '—'}
-                  </td>
-                  <td className="py-3 pr-4">
-                    <span className={`text-xs font-bold ${u.activo ? 'text-emerald-600' : 'text-red-500'}`}>
-                      {u.activo ? 'Activo' : 'Inactivo'}
-                    </span>
-                  </td>
-                  <td className="py-3">
-                    <button
-                      type="button"
-                      onClick={() => setEditingUser(u)}
-                      className="his-btn-secondary text-xs py-1 px-2"
-                      title="Editar datos del empleado"
-                    >
-                      <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      Editar
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {users.map((u) => {
+                const userTag = u.username || emailToUsername(u.email);
+                return (
+                  <tr key={u.uid} className="border-b border-slate-100 dark:border-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td className="py-3 pr-4">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700">
+                          {userTag}
+                        </span>
+                        {u.isDemoAccount && (
+                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-semibold">
+                            Demo
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 pr-4">
+                      <div className="font-bold text-slate-900 dark:text-slate-100">{u.nombre}</div>
+                      {u.especialidad && (
+                        <div className={`text-[11px] ${theme.muted}`}>{u.especialidad}</div>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:bg-teal-950/40 dark:text-teal-300 text-xs font-bold border border-mdc-blue/20 dark:border-teal-700/40">
+                        {ROLE_LABELS[u.role]}
+                      </span>
+                    </td>
+                    <td className={`py-3 pr-4 hidden md:table-cell ${theme.muted}`}>{u.area || '—'}</td>
+                    <td className={`py-3 pr-4 hidden md:table-cell ${theme.muted}`}>{u.telefono || '—'}</td>
+                    <td className={`py-3 pr-4 hidden lg:table-cell font-mono text-xs ${theme.muted}`}>
+                      {u.cedulaProfesional || '—'}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <span
+                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                          u.activo
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                        }`}
+                      >
+                        {u.activo ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </td>
+                    <td className="py-3">
+                      <button
+                        type="button"
+                        onClick={() => setEditingUser(u)}
+                        className="his-btn-secondary text-xs py-1 px-2.5 flex items-center gap-1 cursor-pointer"
+                        title="Editar datos del empleado"
+                      >
+                        <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        Editar
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

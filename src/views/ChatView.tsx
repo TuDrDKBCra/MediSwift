@@ -2,7 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import type { Theme } from '../types';
 import type { PresenceRecord, ChatMessage, Announcement } from '../types/comms';
 import { ROLE_LABELS } from '../constants/permissions';
-import { MessageCircle, Megaphone, Send, Trash2, Reply, X } from '../constants/icons';
+import { MessageCircle, Megaphone, Send, Trash2, Reply, X, User, Info } from '../constants/icons';
+import { UserProfileModal } from '../components/comms/UserProfileModal';
 
 interface Props {
   theme: Theme;
@@ -51,6 +52,7 @@ export function ChatView({
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
   const [broadcasting, setBroadcasting] = useState(false);
+  const [inspectingPeer, setInspectingPeer] = useState<PresenceRecord | null>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
 
   const others = presenceList.filter((p) => p.uid !== currentUid);
@@ -99,7 +101,7 @@ export function ChatView({
     if (!annTitle.trim() || !annBody.trim()) return;
     setBroadcasting(true);
     try {
-      await onBroadcast(annTitle, annBody);
+      await onBroadcast(annTitle.trim(), annBody.trim());
       setAnnTitle('');
       setAnnBody('');
       setShowAnnounce(false);
@@ -115,6 +117,12 @@ export function ChatView({
 
   return (
     <div className="flex flex-col lg:flex-row gap-4 h-full min-h-[60vh]">
+      <UserProfileModal
+        peer={inspectingPeer}
+        theme={theme}
+        onClose={() => setInspectingPeer(null)}
+      />
+
       <aside className={`lg:w-72 shrink-0 rounded-xl border flex flex-col overflow-hidden ${theme.panel}`}>
         <div className={`px-4 py-3 border-b ${theme.border} flex items-center justify-between`}>
           <div className="flex items-center gap-2">
@@ -155,7 +163,7 @@ export function ChatView({
                       </p>
                     </div>
                     {unread > 0 && (
-                      <span className="shrink-0 min-w-[18px] h-[18px] rounded-full bg-mdc-teal text-white text-[10px] font-bold flex items-center justify-center">
+                      <span className="shrink-0 min-w-[18px] h-[18px] rounded-full bg-mdc-teal text-slate-950 text-[10px] font-bold flex items-center justify-center">
                         {unread}
                       </span>
                     )}
@@ -170,12 +178,49 @@ export function ChatView({
       <div className={`flex-1 rounded-xl border flex flex-col overflow-hidden min-h-[400px] ${theme.panel}`}>
         {selected ? (
           <>
-            <div className={`px-4 py-3 border-b ${theme.border} flex items-center gap-2`}>
-              <span className={`w-2 h-2 rounded-full ${isOnline(selected) ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-              <div>
-                <p className={`text-sm font-bold ${theme.text}`}>{selected.staffNombre ?? selected.accountNombre}</p>
-                <p className={`text-[10px] ${theme.muted}`}>{ROLE_LABELS[selected.role]}</p>
+            <div className={`px-4 py-3 border-b ${theme.border} flex items-center justify-between gap-2`}>
+              <div
+                onClick={() => setInspectingPeer(selected)}
+                className="flex items-center gap-2.5 cursor-pointer group"
+                title="Ver perfil completo del personal"
+              >
+                <div className="relative">
+                  <div className="w-8 h-8 rounded-full bg-mdc-blue text-white flex items-center justify-center font-bold text-xs">
+                    {(selected.staffNombre ?? selected.accountNombre).charAt(0).toUpperCase()}
+                  </div>
+                  <span
+                    className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-slate-900 ${
+                      isOnline(selected) ? 'bg-emerald-500' : 'bg-slate-400'
+                    }`}
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <p className={`text-sm font-bold group-hover:text-mdc-blue dark:group-hover:text-mdc-teal transition ${theme.text}`}>
+                      {selected.staffNombre ?? selected.accountNombre}
+                    </p>
+                    <Info className="w-3.5 h-3.5 opacity-50 group-hover:opacity-100" />
+                  </div>
+                  <p className={`text-[10px] flex items-center gap-1.5 ${theme.muted}`}>
+                    <span>{ROLE_LABELS[selected.role]}</span>
+                    <span>·</span>
+                    <span className={isOnline(selected) ? 'text-emerald-500 font-bold' : 'text-slate-400'}>
+                      {isOnline(selected)
+                        ? 'En línea'
+                        : `Visto ${new Date(selected.lastSeen).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`}
+                    </span>
+                  </p>
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setInspectingPeer(selected)}
+                className="his-btn-secondary text-xs px-2.5 py-1.5 flex items-center gap-1"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Perfil</span>
+              </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {thread.length === 0 ? (
@@ -190,30 +235,34 @@ export function ChatView({
                         <div
                           className={`rounded-xl px-3 py-2 text-sm ${
                             mine
-                              ? 'bg-mdc-blue text-white rounded-br-sm'
-                              : 'bg-slate-100 text-mdc-navy dark:bg-slate-700 dark:text-slate-100 rounded-bl-sm'
+                              ? 'bg-mdc-blue text-white rounded-br-sm shadow-sm'
+                              : 'bg-slate-100 text-mdc-navy dark:bg-slate-700 dark:text-slate-100 rounded-bl-sm border border-slate-200 dark:border-slate-600'
                           }`}
                         >
                           {!mine && <p className="text-[10px] font-semibold opacity-70 mb-0.5">{m.fromName}</p>}
                           {quoted && (
-                            <p className={`text-[10px] mb-1 pl-2 border-l-2 opacity-70 ${mine ? 'border-blue-200' : 'border-slate-400'}`}>
+                            <p className={`text-[10px] mb-1 pl-2 border-l-2 opacity-80 ${mine ? 'border-blue-200 bg-blue-800/30 p-1 rounded' : 'border-slate-400 bg-slate-200/50 dark:bg-slate-800/40 p-1 rounded'}`}>
                               {quoted.text.slice(0, 60)}{quoted.text.length > 60 ? '…' : ''}
                             </p>
                           )}
                           <p className="whitespace-pre-wrap break-words">{m.text}</p>
-                          <p className={`text-[9px] mt-1 ${mine ? 'text-blue-100' : theme.muted}`}>
-                            {new Date(m.createdAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}
-                            {mine && m.read && ' · ✓'}
-                          </p>
+                          <div className={`text-[9px] mt-1 flex items-center justify-end gap-1 ${mine ? 'text-blue-100' : theme.muted}`}>
+                            <span>{new Date(m.createdAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</span>
+                            {mine && (
+                              <span className="font-bold inline-flex items-center" title={m.read ? 'Leído por el destinatario' : 'Entregado'}>
+                                {m.read ? '✓✓' : '✓'}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         {!mine && (
                           <button
                             type="button"
                             onClick={() => handleReply(m)}
-                            className={`mt-0.5 text-[10px] flex items-center gap-1 opacity-0 group-hover:opacity-100 ${theme.muted} hover:text-mdc-blue`}
+                            className={`mt-1 text-[11px] font-semibold flex items-center gap-1 ${theme.muted} hover:text-mdc-blue transition`}
                           >
-                            <Reply className="w-3 h-3" strokeWidth={1.75} />
-                            Responder
+                            <Reply className="w-3 h-3" strokeWidth={2} />
+                            <span>Responder</span>
                           </button>
                         )}
                       </div>

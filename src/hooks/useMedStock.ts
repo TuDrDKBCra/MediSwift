@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { collection, doc, onSnapshot, setDoc, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, getDocs, writeBatch, updateDoc, increment, addDoc } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import type { Med } from '../types';
@@ -74,6 +74,37 @@ export function useMedStock(user: User | null) {
     await setDoc(doc(db, 'meds', med.id), payload, { merge: true });
   }, []);
 
+  const decrementMedStock = useCallback(
+    async (
+      medId: string,
+      cantidad: number,
+      details?: { patientId?: string; patientNombre?: string; requestedBy?: string; dispatchedBy?: string },
+    ) => {
+      if (cantidad <= 0) return;
+      const medRef = doc(db, 'meds', medId);
+      await updateDoc(medRef, {
+        stock: increment(-cantidad),
+        updatedAt: new Date().toISOString(),
+      });
+
+      try {
+        await addDoc(collection(db, 'med_stock_movements'), {
+          medId,
+          tipo: 'despacho_receta',
+          cantidad: -cantidad,
+          timestamp: new Date().toISOString(),
+          patientId: details?.patientId ?? null,
+          patientNombre: details?.patientNombre ?? null,
+          requestedBy: details?.requestedBy ?? null,
+          dispatchedBy: details?.dispatchedBy ?? null,
+        });
+      } catch (err) {
+        console.warn('No se pudo registrar movimiento en med_stock_movements:', err);
+      }
+    },
+    [],
+  );
+
   const importMeds = useCallback(async (meds: Omit<Med, 'id'>[]) => {
     const batch = writeBatch(db);
     for (const m of meds) {
@@ -87,5 +118,5 @@ export function useMedStock(user: User | null) {
     await batch.commit();
   }, []);
 
-  return { medStock, loading, updateMed, importMeds };
+  return { medStock, loading, updateMed, decrementMedStock, importMeds };
 }

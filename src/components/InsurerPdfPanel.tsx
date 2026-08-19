@@ -123,7 +123,8 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
             )}
             {NOM004_SECTIONS.filter((s) => PREVIEW_KEYS.includes(s.key as typeof PREVIEW_KEYS[number]))
               .map((s) => {
-                const val = hc[s.key]?.trim();
+                const raw = hc[s.key];
+                const val = typeof raw === 'string' ? raw.trim() : '';
                 if (!val) return null;
                 return (
                   <div key={s.key} className={`rounded-lg border px-2 py-1.5 ${theme.border}`}>

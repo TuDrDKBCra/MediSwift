@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ache-Swift · Galería de íconos (A–R)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    p { color: #94a3b8; max-width: 820px; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-top: 20px; }
+    .card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px; align-items: center;
+    }
+    .card img {
+      width: 112px; height: 112px; border-radius: 20px; object-fit: cover; background: #0f172a;
+      box-shadow: 0 8px 20px rgba(0,0,0,.35);
+    }
+    .card h2 { font-size: .95rem; margin: 0; text-align: center; }
+    .card .desc { font-size: 11px; color: #94a3b8; text-align: center; min-height: 40px; }
+    code { background: #0f172a; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+    .badge { font-size: 9px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 999px; }
+    .badge.ai { background: #1e3a5f; color: #93c5fd; }
+    .badge.vec { background: #134e4a; color: #5eead4; }
+    .badge.cur { background: #713f12; color: #fde68a; }
+    a.back { color: #5eead4; }
+    .cmd { background:#1e293b; border:1px solid #334155; border-radius:10px; padding:12px 14px; margin-top:14px; font-size:13px; }
+  </style>
+</head>
+<body>
+  <a class="back" href="../index.html">← Volver a Ache-Swift</a>
+  <h1>18 opciones de ícono — Ache-Swift</h1>
+  <p>Se usa en pestaña, barra de tareas (app instalada) y pantalla de inicio. Vectores (F–H, O–R) se ven más nítidos a tamaño pequeño.</p>
+  <div class="cmd">
+    Aplicar: <code>cd C:\Users\Jose\OneDrive\Desktop\ache-swift</code><br>
+    Luego: <code>.\aplicar-icono.ps1 -Opcion H</code> (cambia la letra) y redeploy si quieres producción.
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <script>
+    const items = [
+      { id:'A', badge:'ai', file:'opcion-A-hc-azul.jpg', title:'HC azul clínico', desc:'Azul hospital, monograma/cruz. Formal.' },
+      { id:'B', badge:'ai', file:'opcion-B-cruz-esmeralda.jpg', title:'Cruz esmeralda', desc:'Cruz en círculo sobre navy. Alto contraste.' },
+      { id:'C', badge:'ai', file:'opcion-C-escudo-estetoscopio.jpg', title:'Escudo clínico', desc:'Escudo médico. Confianza/seguridad.' },
+      { id:'D', badge:'ai', file:'opcion-D-monograma-AS.jpg', title:'Monograma AS', desc:'Marca Ache-Swift, estilo SaaS.' },
+      { id:'E', badge:'ai', file:'opcion-E-clipboard.jpg', title:'Clipboard', desc:'Expediente / checklist NOM-004.' },
+      { id:'F', badge:'vec', file:'opcion-F-cruz-vector-256.png', title:'Cruz navy + AS', desc:'Vector nítido. Ideal taskbar.' },
+      { id:'G', badge:'vec', file:'opcion-G-expediente-pulso-256.png', title:'Expediente + pulso', desc:'Documento con signos vitales.' },
+      { id:'H', badge:'cur', file:'opcion-H-cruz-teal-256.png', title:'Cruz teal (actual)', desc:'Por defecto en producción.' },
+      { id:'I', badge:'ai', file:'opcion-I-sello-expediente.jpg', title:'Sello expediente', desc:'Sello/badge de registros clínicos.' },
+      { id:'J', badge:'ai', file:'opcion-J-caduceo.jpg', title:'Caduceo moderno', desc:'Símbolo médico estilizado.' },
+      { id:'K', badge:'ai', file:'opcion-K-cruz-coral.jpg', title:'Cruz coral', desc:'Acento cálido, look clínica fresca.' },
+      { id:'L', badge:'ai', file:'opcion-L-carpeta-clinica.jpg', title:'Carpeta clínica', desc:'Carpeta/expediente minimal.' },
+      { id:'M', badge:'ai', file:'opcion-M-cruz-blanca.jpg', title:'Cruz en blanco', desc:'Estilo app store limpio.' },
+      { id:'N', badge:'ai', file:'opcion-N-ecg-corazon.jpg', title:'ECG / corazón', desc:'Pulso formando corazón. Health tech.' },
+      { id:'O', badge:'vec', file:'opcion-O-carpeta-cruz-256.png', title:'Carpeta + cruz', desc:'Expediente con badge teal. Vector.' },
+      { id:'P', badge:'vec', file:'opcion-P-cruz-azul-punto-256.png', title:'Cruz azul + punto', desc:'Fondo claro, punto verde. Vector.' },
+      { id:'Q', badge:'vec', file:'opcion-Q-pulso-oscuro-256.png', title:'Pulso oscuro', desc:'ECG teal sobre negro. Vector.' },
+      { id:'R', badge:'vec', file:'opcion-R-letras-HC-256.png', title:'Letras HC', desc:'Monograma Historia Clínica. Vector.' }
+    ];
+    const g = document.getElementById('grid');
+    items.forEach(it => {
+      const d = document.createElement('div');
+      d.className = 'card';
+      d.innerHTML = `
+        <span class="badge ${it.badge}">${it.badge === 'ai' ? 'IA' : it.badge === 'cur' ? 'Actual' : 'Vector'}</span>
+        <img src="${it.file}" alt="Opción ${it.id}" loading="lazy">
+        <h2>${it.id} · ${it.title}</h2>
+        <div class="desc">${it.desc}</div>
+        <code>-Opcion ${it.id}</code>`;
+      g.appendChild(d);
+    });
+  </script>
+</body>
+</html>

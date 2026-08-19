@@ -3,6 +3,7 @@ import type { Theme } from '../types';
 import type { UserProfile, UserRole } from '../types/auth';
 import { ROLE_LABELS, requiresCedulaProfesional } from '../constants/permissions';
 import { Pencil } from '../constants/icons';
+import { emailToUsername } from '../constants/institution';
 
 interface Props {
   user: UserProfile;
@@ -72,7 +73,9 @@ export function EditUserModal({ user, theme, onClose, onSave }: Props) {
           <Pencil className="w-5 h-5 text-mdc-blue" strokeWidth={1.75} />
           <div>
             <h2 className={`text-lg font-bold ${theme.text}`}>Editar empleado</h2>
-            <p className={`text-xs ${theme.muted}`}>{user.email}</p>
+            <p className={`text-xs font-mono font-bold text-mdc-blue dark:text-mdc-teal`}>
+              Usuario: @{user.username || emailToUsername(user.email)}
+            </p>
           </div>
         </div>
 

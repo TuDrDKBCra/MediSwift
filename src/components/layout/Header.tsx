@@ -34,6 +34,7 @@ interface Props {
   canOpenGeneralSettings?: boolean;
   onOpenAppearance?: () => void;
   onOpenGeneralSettings?: () => void;
+  onOpenShortcuts?: () => void;
   showPatientCount?: boolean;
 }
 
@@ -62,6 +63,7 @@ export function Header({
   canOpenGeneralSettings,
   onOpenAppearance,
   onOpenGeneralSettings,
+  onOpenShortcuts,
   showPatientCount = true,
 }: Props) {
   const statusLabel =
@@ -185,6 +187,7 @@ export function Header({
           canOpenGeneralSettings={canOpenGeneralSettings}
           onOpenAppearance={onOpenAppearance}
           onOpenGeneralSettings={onOpenGeneralSettings}
+          onOpenShortcuts={onOpenShortcuts}
         />
       </div>
     </header>

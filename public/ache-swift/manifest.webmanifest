@@ -1,0 +1,112 @@
+{
+  "id": "/",
+  "name": "Ache-Swift · Historia Clínica",
+  "short_name": "Ache-Swift",
+  "description": "Historia Clínica Interactiva — Hospital Médica de la Ciudad. Expedientes NOM-004, cola de recepción y plantillas.",
+  "lang": "es-MX",
+  "dir": "ltr",
+  "start_url": "./index.html?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0B1F3A",
+  "theme_color": "#0B1F3A",
+  "categories": ["medical", "productivity", "business"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icons/icon.svg?v=20260814",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-72.png?v=20260814",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-96.png?v=20260814",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-128.png?v=20260814",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-144.png?v=20260814",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-152.png?v=20260814",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-180.png?v=20260814",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-192.png?v=20260814",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-192-maskable.png?v=20260814",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-256.png?v=20260814",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-384.png?v=20260814",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png?v=20260814",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512-maskable.png?v=20260814",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nuevo documento",
+      "short_name": "Nuevo",
+      "description": "Abrir y crear historia clínica o nota",
+      "url": "./index.html#nuevo",
+      "icons": [{ "src": "icons/icon-96.png?v=20260814", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Cola de recepción",
+      "short_name": "Recepción",
+      "url": "./index.html#recepcion",
+      "icons": [{ "src": "icons/icon-96.png?v=20260814", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}

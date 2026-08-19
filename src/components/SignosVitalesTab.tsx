@@ -1,23 +1,37 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { FC } from 'react';
 import type { Patient, Theme, SignosVitales } from '../types';
+import type { UserProfile } from '../types/auth';
 import { Input, TextArea } from './forms';
 import { HisPanel } from './ui/HisPanel';
 import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasSignosData } from '../utils/sectionData';
+import { printTriageSheet, physicianFromProfile } from '../utils/print';
+import { logoUrl } from '../assets/brand';
+import { Printer, Activity, Heart, Sparkles } from '../constants/icons';
 
 interface Props {
   patient: Patient;
   onSave: (patient: Partial<Patient> & { id: string }) => void;
   theme: Theme;
   readOnly?: boolean;
+  profile?: UserProfile | null;
 }
 
-export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly }) => {
+export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, profile }) => {
   const [signos, setSignos] = useState<SignosVitales>(patient.signosVitales || {});
   const hasData = useMemo(() => hasSignosData(patient.signosVitales), [patient.signosVitales]);
   const lock = useSectionLock(hasData, readOnly, patient.id);
+  const physician = physicianFromProfile(profile);
+
+  // Escala Glasgow
+  const [gcsEye, setGcsEye] = useState<number>(4);
+  const [gcsVerbal, setGcsVerbal] = useState<number>(5);
+  const [gcsMotor, setGcsMotor] = useState<number>(6);
+
+  // Escala EVA de dolor
+  const [evaDolor, setEvaDolor] = useState<number>(0);
 
   useEffect(() => {
     setSignos(patient.signosVitales || {});
@@ -40,32 +54,353 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly }
 
   const fieldsLocked = lock.isLocked;
 
-  return (
-    <HisPanel
-      title="Signos vitales y triage"
-      subtitle={fieldsLocked && hasData ? 'Datos guardados — pulse Editar para modificar' : 'Evaluación inicial — Escala Manchester'}
-      actions={
-        <SectionLockActions
-          isLocked={lock.isLocked}
-          canEdit={lock.canEdit}
-          editing={lock.editing}
-          onEdit={lock.startEdit}
-          onCancel={handleCancel}
-          onSave={handleSave}
-        />
+  // Calculadoras hemodinámicas en tiempo real
+  const clinicalCalculations = useMemo(() => {
+    let pam: number | null = null;
+    let shockIndex: number | null = null;
+    let pas: number | null = null;
+    let pad: number | null = null;
+
+    if (signos.ta && signos.ta.includes('/')) {
+      const parts = signos.ta.split('/').map((s) => Number(s.trim()));
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && parts[0] > 0 && parts[1] > 0) {
+        pas = parts[0];
+        pad = parts[1];
+        pam = Math.round((2 * pad + pas) / 3);
+
+        const fcNum = Number(signos.fc);
+        if (!isNaN(fcNum) && fcNum > 0) {
+          shockIndex = Number((fcNum / pas).toFixed(2));
+        }
       }
-    >
-      <div className={`grid grid-cols-2 lg:grid-cols-3 gap-4 ${fieldsLocked ? 'opacity-95' : ''}`}>
-        <Input label="T/A (mmHg)" name="ta" value={signos.ta || ''} onChange={handleChange} theme={theme} placeholder="120/80" readOnly={fieldsLocked} />
-        <Input label="FC (lpm)" name="fc" value={signos.fc || ''} onChange={handleChange} theme={theme} readOnly={fieldsLocked} />
-        <Input label="FR (rpm)" name="fr" value={signos.fr || ''} onChange={handleChange} theme={theme} readOnly={fieldsLocked} />
-        <Input label="Temp (°C)" name="temp" value={signos.temp || ''} onChange={handleChange} theme={theme} readOnly={fieldsLocked} />
-        <Input label="Glucosa" name="glucosa" value={signos.glucosa || ''} onChange={handleChange} theme={theme} readOnly={fieldsLocked} />
-        <Input label="Sat O₂ (%)" name="satO2" value={signos.satO2 || ''} onChange={handleChange} theme={theme} readOnly={fieldsLocked} />
-      </div>
-      <div className="mt-4">
-        <TextArea label="Notas de triage" name="notasTriage" value={signos.notasTriage || ''} onChange={handleChange} theme={theme} rows={4} readOnly={fieldsLocked} />
-      </div>
-    </HisPanel>
+    }
+
+    // SatO2
+    const sat = Number(signos.satO2);
+    let satStatus: { label: string; color: string } | null = null;
+    if (!isNaN(sat) && sat > 0) {
+      if (sat >= 95) satStatus = { label: 'Normal (≥95%)', color: 'text-emerald-500 bg-emerald-500/10' };
+      else if (sat >= 90) satStatus = { label: 'Hipoxemia leve (90-94%)', color: 'text-amber-500 bg-amber-500/10' };
+      else satStatus = { label: 'Hipoxemia severa (<90%)', color: 'text-red-600 bg-red-500/10 font-bold' };
+    }
+
+    // Temp
+    const temp = Number(signos.temp);
+    let tempStatus: { label: string; color: string } | null = null;
+    if (!isNaN(temp) && temp > 0) {
+      if (temp < 35.5) tempStatus = { label: 'Hipotermia (<35.5°C)', color: 'text-blue-400 bg-blue-500/10' };
+      else if (temp <= 37.4) tempStatus = { label: 'Normotermia', color: 'text-emerald-500 bg-emerald-500/10' };
+      else if (temp <= 37.9) tempStatus = { label: 'Febrícula (37.5-37.9°C)', color: 'text-amber-500 bg-amber-500/10' };
+      else tempStatus = { label: 'Fiebre (≥38.0°C)', color: 'text-red-600 bg-red-500/10 font-bold' };
+    }
+
+    // Glucosa
+    const gluc = Number(signos.glucosa);
+    let glucStatus: { label: string; color: string } | null = null;
+    if (!isNaN(gluc) && gluc > 0) {
+      if (gluc < 70) glucStatus = { label: 'Hipoglucemia (<70 mg/dL)', color: 'text-red-600 bg-red-500/10 font-bold' };
+      else if (gluc <= 140) glucStatus = { label: 'Normoglucemia (70-140)', color: 'text-emerald-500 bg-emerald-500/10' };
+      else if (gluc <= 200) glucStatus = { label: 'Hiperglucemia leve (141-200)', color: 'text-amber-500 bg-amber-500/10' };
+      else glucStatus = { label: 'Hiperglucemia severa (>200 mg/dL)', color: 'text-red-600 bg-red-500/10 font-bold' };
+    }
+
+    return { pam, pas, pad, shockIndex, satStatus, tempStatus, glucStatus };
+  }, [signos]);
+
+  // Glasgow total
+  const gcsTotal = gcsEye + gcsVerbal + gcsMotor;
+  const gcsSeverity =
+    gcsTotal >= 13 ? 'Trauma Leve / Alerta' : gcsTotal >= 9 ? 'Trauma Moderado' : 'Trauma Severo / Coma';
+
+  const applyGcsToNotes = () => {
+    if (fieldsLocked) return;
+    const text = `Glasgow: ${gcsTotal}/15 (Ocular:${gcsEye}, Verbal:${gcsVerbal}, Motor:${gcsMotor}) · ${gcsSeverity}`;
+    setSignos((prev) => {
+      const cur = prev.notasTriage || '';
+      return { ...prev, notasTriage: cur ? `${cur.trim()}; ${text}.` : `${text}.` };
+    });
+  };
+
+  const applyEvaToNotes = (val: number) => {
+    setEvaDolor(val);
+    if (fieldsLocked) return;
+    const text = `Escala de Dolor EVA: ${val}/10 (${val === 0 ? 'Sin dolor' : val <= 3 ? 'Dolor leve' : val <= 6 ? 'Dolor moderado' : 'Dolor severo'})`;
+    setSignos((prev) => {
+      const cur = prev.notasTriage || '';
+      return { ...prev, notasTriage: cur ? `${cur.trim()}; ${text}.` : `${text}.` };
+    });
+  };
+
+  return (
+    <div className="space-y-4 max-w-5xl">
+      <HisPanel
+        title="Signos vitales y triage de urgencias"
+        subtitle={
+          fieldsLocked && hasData
+            ? 'Datos guardados — pulse Editar para modificar'
+            : 'Evaluación fisiológica inicial y cálculo hemodinámico automatizado'
+        }
+        actions={
+          <SectionLockActions
+            isLocked={lock.isLocked}
+            canEdit={lock.canEdit}
+            editing={lock.editing}
+            onEdit={lock.startEdit}
+            onCancel={handleCancel}
+            onSave={handleSave}
+            saveLabel="Guardar signos"
+            extra={
+              <button
+                type="button"
+                onClick={() => printTriageSheet(patient, logoUrl, physician)}
+                className="his-btn-print flex items-center gap-1.5"
+                title="Imprimir hoja oficial de triage y signos vitales"
+              >
+                <Printer className="w-4 h-4" strokeWidth={1.75} />
+                <span>Imprimir Triage</span>
+              </button>
+            }
+          />
+        }
+      >
+        {/* Captura de signos vitales numéricos */}
+        <div className={`grid grid-cols-2 lg:grid-cols-3 gap-4 ${fieldsLocked ? 'opacity-95' : ''}`}>
+          <div>
+            <Input
+              label="T/A (mmHg)"
+              name="ta"
+              value={signos.ta || ''}
+              onChange={handleChange}
+              theme={theme}
+              placeholder="120/80"
+              readOnly={fieldsLocked}
+            />
+            {clinicalCalculations.pam && (
+              <p className="text-[11px] font-bold text-mdc-blue dark:text-mdc-teal mt-1">
+                PAM: {clinicalCalculations.pam} mmHg
+              </p>
+            )}
+          </div>
+
+          <div>
+            <Input
+              label="FC (lpm)"
+              name="fc"
+              value={signos.fc || ''}
+              onChange={handleChange}
+              theme={theme}
+              placeholder="75"
+              readOnly={fieldsLocked}
+            />
+            {clinicalCalculations.shockIndex && (
+              <p
+                className={`text-[11px] font-bold mt-1 ${
+                  clinicalCalculations.shockIndex > 0.9 ? 'text-red-500 animate-pulse' : 'text-emerald-500'
+                }`}
+              >
+                Índice Choque: {clinicalCalculations.shockIndex}{' '}
+                {clinicalCalculations.shockIndex > 0.9 ? '⚠️ ALERTA' : ''}
+              </p>
+            )}
+          </div>
+
+          <Input
+            label="FR (rpm)"
+            name="fr"
+            value={signos.fr || ''}
+            onChange={handleChange}
+            theme={theme}
+            placeholder="16"
+            readOnly={fieldsLocked}
+          />
+
+          <div>
+            <Input
+              label="Temp (°C)"
+              name="temp"
+              value={signos.temp || ''}
+              onChange={handleChange}
+              theme={theme}
+              placeholder="36.5"
+              readOnly={fieldsLocked}
+            />
+            {clinicalCalculations.tempStatus && (
+              <span className={`inline-block text-[10px] px-2 py-0.5 rounded mt-1 ${clinicalCalculations.tempStatus.color}`}>
+                {clinicalCalculations.tempStatus.label}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <Input
+              label="Sat O₂ (%)"
+              name="satO2"
+              value={signos.satO2 || ''}
+              onChange={handleChange}
+              theme={theme}
+              placeholder="98"
+              readOnly={fieldsLocked}
+            />
+            {clinicalCalculations.satStatus && (
+              <span className={`inline-block text-[10px] px-2 py-0.5 rounded mt-1 ${clinicalCalculations.satStatus.color}`}>
+                {clinicalCalculations.satStatus.label}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <Input
+              label="Glucemia (mg/dL)"
+              name="glucosa"
+              value={signos.glucosa || ''}
+              onChange={handleChange}
+              theme={theme}
+              placeholder="100"
+              readOnly={fieldsLocked}
+            />
+            {clinicalCalculations.glucStatus && (
+              <span className={`inline-block text-[10px] px-2 py-0.5 rounded mt-1 ${clinicalCalculations.glucStatus.color}`}>
+                {clinicalCalculations.glucStatus.label}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Panel de calculadoras clínicas: Glasgow y EVA */}
+        {!fieldsLocked && (
+          <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Calculadora Glasgow */}
+            <div className={`p-3.5 rounded-xl border ${theme.panelAlt} ${theme.border}`}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-1.5">
+                  <Activity className="w-3.5 h-3.5" />
+                  Escala de Coma de Glasgow (GCS)
+                </span>
+                <span className="text-xs font-black px-2 py-0.5 rounded bg-mdc-blue text-white">
+                  {gcsTotal}/15
+                </span>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className={theme.muted}>Ocular (1-4):</span>
+                  <select
+                    value={gcsEye}
+                    onChange={(e) => setGcsEye(Number(e.target.value))}
+                    className={`p-1 text-xs border rounded ${theme.input}`}
+                  >
+                    <option value={4}>4 - Espontánea</option>
+                    <option value={3}>3 - A la orden verbal</option>
+                    <option value={2}>2 - Al estímulo doloroso</option>
+                    <option value={1}>1 - Sin respuesta</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className={theme.muted}>Verbal (1-5):</span>
+                  <select
+                    value={gcsVerbal}
+                    onChange={(e) => setGcsVerbal(Number(e.target.value))}
+                    className={`p-1 text-xs border rounded ${theme.input}`}
+                  >
+                    <option value={5}>5 - Orientado y conversando</option>
+                    <option value={4}>4 - Desorientado / confuso</option>
+                    <option value={3}>3 - Palabras inapropiadas</option>
+                    <option value={2}>2 - Sonidos incomprensibles</option>
+                    <option value={1}>1 - Sin respuesta</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className={theme.muted}>Motora (1-6):</span>
+                  <select
+                    value={gcsMotor}
+                    onChange={(e) => setGcsMotor(Number(e.target.value))}
+                    className={`p-1 text-xs border rounded ${theme.input}`}
+                  >
+                    <option value={6}>6 - Obedece órdenes</option>
+                    <option value={5}>5 - Localiza el dolor</option>
+                    <option value={4}>4 - Retirada al dolor</option>
+                    <option value={3}>3 - Flexión anormal (decorticación)</option>
+                    <option value={2}>2 - Extensión anormal (descerebración)</option>
+                    <option value={1}>1 - Sin respuesta</option>
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={applyGcsToNotes}
+                className="mt-3 w-full his-btn-secondary text-[11px] py-1.5 flex items-center justify-center gap-1 font-bold"
+              >
+                <Sparkles className="w-3 h-3 text-mdc-teal" />
+                <span>Insertar Glasgow ({gcsTotal}/15) en Notas</span>
+              </button>
+            </div>
+
+            {/* Escala Visual Análoga del Dolor (EVA) */}
+            <div className={`p-3.5 rounded-xl border ${theme.panelAlt} ${theme.border}`}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
+                  <Heart className="w-3.5 h-3.5" />
+                  Escala de Dolor (EVA 0-10)
+                </span>
+                <span className="text-xs font-black px-2 py-0.5 rounded bg-amber-500 text-slate-950">
+                  {evaDolor}/10
+                </span>
+              </div>
+
+              <p className={`text-[11px] mb-2 ${theme.muted}`}>
+                Seleccione el nivel de dolor referido por el paciente:
+              </p>
+
+              <div className="grid grid-cols-11 gap-1">
+                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
+                  const isSelected = evaDolor === num;
+                  const bg =
+                    num === 0
+                      ? 'bg-emerald-600 text-white'
+                      : num <= 3
+                      ? 'bg-teal-600 text-white'
+                      : num <= 6
+                      ? 'bg-amber-500 text-slate-950 font-bold'
+                      : 'bg-red-600 text-white font-bold';
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => applyEvaToNotes(num)}
+                      className={`h-8 rounded text-xs font-bold transition ${
+                        isSelected ? `${bg} ring-2 ring-white shadow-md scale-110` : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-between text-[9px] uppercase font-bold mt-2 text-slate-400">
+                <span>0: Sin dolor</span>
+                <span>5: Moderado</span>
+                <span>10: Insoportable</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Notas de Triage */}
+        <div className="mt-4">
+          <TextArea
+            label="Notas de triage y observaciones de ingreso"
+            name="notasTriage"
+            value={signos.notasTriage || ''}
+            onChange={handleChange}
+            theme={theme}
+            rows={4}
+            placeholder="Sintomatología de ingreso, estado neurológico, factores de riesgo, mecanismo de lesión..."
+            readOnly={fieldsLocked}
+          />
+        </div>
+      </HisPanel>
+    </div>
   );
 };

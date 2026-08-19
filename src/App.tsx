@@ -54,6 +54,8 @@ import { GeneralSettingsView } from './views/GeneralSettingsView';
 import { useAppConfig } from './hooks/useAppConfig';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { AccountSettingsModal } from './components/AccountSettingsModal';
+import { ShortcutsConfigModal } from './components/ShortcutsConfigModal';
+import { useCustomShortcuts } from './hooks/useCustomShortcuts';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
 import { ServiceNoticeBanner, SuspensionScreen } from './components/ServiceNoticeBanner';
 import { ChatView } from './views/ChatView';
@@ -68,7 +70,6 @@ import { LOCKED_IDENTITY_KEY } from './constants/session';
 import { canCreatePharmacyRequest, requestAreaForRole } from './types/pharmacy';
 import type { PharmacyRequest, PharmacyRequestItem } from './types/pharmacy';
 import type { UserRole } from './types/auth';
-import { institutionalEmailError } from './constants/institution';
 import { getDemoLoginConfig } from './constants/demo';
 import { withSyncedAge } from './utils/patientAge';
 import { uploadPatientDocument } from './utils/patientDocuments';
@@ -112,7 +113,7 @@ export default function App() {
 
   const { activePrices } = useServicePrices(!!user);
   const { patients, loading, syncError, savePatient, deletePatient } = usePatients(user);
-  const { medStock, loading: medStockLoading, updateMed, importMeds } = useMedStock(user);
+  const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(user);
 
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -242,17 +243,16 @@ export default function App() {
   }, [triggerNotification]);
 
   const handleLogin = useCallback(
-    async (email: string, password: string) => {
+    async (identifier: string, password: string) => {
       setLoginLoading(true);
       setLoginError(null);
-      const emailError = institutionalEmailError(email);
-      if (emailError) {
-        setLoginError(emailError);
+      if (!identifier.trim() || !password.trim()) {
+        setLoginError('Ingrese su nombre de usuario y contraseña');
         setLoginLoading(false);
         return;
       }
       try {
-        await login(email, password);
+        await login(identifier.trim(), password);
       } catch (err) {
         setLoginError(err instanceof Error ? err.message : 'No se pudo iniciar sesión');
       } finally {
@@ -425,6 +425,44 @@ export default function App() {
     effectiveRole && resolvedTab ? !canWriteTab(effectiveRole, resolvedTab) : true;
   const canRequestPharmacy = effectiveRole ? canCreatePharmacyRequest(effectiveRole) : false;
 
+  const shortcutHandlers = useMemo(
+    () => ({
+      openReception: () => {
+        if (canCreatePatient) setShowReceptionModal(true);
+        else triggerNotification('Su rol no tiene permisos para recepción de pacientes', 'warning');
+      },
+      searchPatients: () => {
+        if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
+          setActiveSection('urgencias');
+          const searchInput = document.querySelector('input[placeholder*="Buscar"]') as HTMLInputElement | null;
+          searchInput?.focus();
+        }
+      },
+      goToPharmacy: () => {
+        if (effectiveRole && canAccessSection(effectiveRole, 'farmacia')) {
+          setActiveSection('farmacia');
+        }
+      },
+      goToChat: () => {
+        if (effectiveRole && canAccessSection(effectiveRole, 'comunicacion')) {
+          setActiveSection('comunicacion');
+        }
+      },
+      toggleTheme: () => {
+        toggleTheme();
+      },
+    }),
+    [canCreatePatient, effectiveRole, toggleTheme, triggerNotification],
+  );
+
+  const {
+    shortcuts,
+    isConfigOpen: isShortcutsConfigOpen,
+    setIsConfigOpen: setIsShortcutsConfigOpen,
+    saveShortcut,
+    resetDefaults: resetShortcutsDefaults,
+  } = useCustomShortcuts(shortcutHandlers);
+
   const handlePharmacyRequest = useCallback(
     async (patientId: string, patientNombre: string, items: PharmacyRequestItem[]) => {
       if (!user || !effectiveRole || !canRequestPharmacy || !items.length) return;
@@ -458,13 +496,17 @@ export default function App() {
       const status = request.status ?? 'pendiente';
       if (status !== 'aceptada') throw new Error('Primero debe aceptar la solicitud antes de despachar');
       for (const item of request.items) {
-        const med = medStock.find((m) => m.id === item.medId);
-        if (med) await updateMed({ ...med, stock: Math.max(0, med.stock - item.cantidad) });
+        await decrementMedStock(item.medId, item.cantidad, {
+          patientId: request.patientId,
+          patientNombre: request.patientNombre,
+          requestedBy: request.requestedBy,
+          dispatchedBy: senderName,
+        });
       }
       await markDispatched(request.id, senderName);
-      triggerNotification('Medicamentos despachados e inventario actualizado');
+      triggerNotification('Medicamentos despachados e inventario actualizado con registro de trazabilidad');
     },
-    [medStock, updateMed, markDispatched, senderName, triggerNotification],
+    [decrementMedStock, markDispatched, senderName, triggerNotification],
   );
 
   const handlePharmacyAction = useCallback(
@@ -551,6 +593,7 @@ export default function App() {
         canOpenGeneralSettings={allowedSections.includes('configuracion')}
         onOpenAppearance={() => setActiveSection('apariencia')}
         onOpenGeneralSettings={() => setActiveSection('configuracion')}
+        onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
         showPatientCount={appConfig.showPatientCounter}
       />
 
@@ -656,6 +699,8 @@ export default function App() {
               <ReportsView
                 patients={patients}
                 theme={theme}
+                medStock={medStock}
+                servicePrices={activePrices}
                 onSelectPatient={(id) => {
                   selectPatient(id);
                   if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
@@ -747,9 +792,11 @@ export default function App() {
                   canChangeStatus={canChangeStatus}
                   canDelete={canDeletePatient}
                   canEditDemographics={canEditPatientDemographics}
+                  profile={uiProfile}
                   onEditDemographics={() => setShowPatientEditModal(true)}
                   onStatusChange={(estado) => handleSavePatient({ id: activePatient.id, estado })}
                   onDelete={() => setShowDeleteConfirmation(true)}
+                  onOpenHistoriaClinica={() => setActiveTab('nota')}
                 />
                 {allowedTabs.length > 0 ? (
                   <div className="flex flex-col lg:flex-row flex-1 overflow-hidden min-h-0">
@@ -780,6 +827,7 @@ export default function App() {
                           onSave={handleSavePatient}
                           theme={theme}
                           readOnly={tabReadOnly}
+                          profile={uiProfile}
                         />
                       )}
                       {activeTab === 'nota' && (
@@ -1005,6 +1053,16 @@ export default function App() {
           theme={theme}
         />
       )}
+
+      <ShortcutsConfigModal
+        isOpen={isShortcutsConfigOpen}
+        theme={theme}
+        shortcuts={shortcuts}
+        onSaveShortcut={saveShortcut}
+        onResetDefaults={resetShortcutsDefaults}
+        onClose={() => setIsShortcutsConfigOpen(false)}
+        onNotify={triggerNotification}
+      />
     </div>
   );
 }

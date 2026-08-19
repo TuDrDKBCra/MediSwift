@@ -3,7 +3,7 @@ import type { ThemeMode } from '../hooks/useThemeMode';
 import type { UserProfile } from '../types/auth';
 import type { SessionIdentity } from '../types/comms';
 import { ROLE_LABELS } from '../constants/permissions';
-import { Sun, Moon, LogOut, KeyRound, Settings, User, Eye, Palette } from '../constants/icons';
+import { Sun, Moon, LogOut, KeyRound, Settings, User, Eye, Palette, Keyboard } from '../constants/icons';
 
 interface Props {
   profile: UserProfile;
@@ -18,6 +18,7 @@ interface Props {
   onRolePreview?: () => void;
   onOpenAppearance?: () => void;
   onOpenGeneralSettings?: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 export function UserAccountMenu({
@@ -33,6 +34,7 @@ export function UserAccountMenu({
   onRolePreview,
   onOpenAppearance,
   onOpenGeneralSettings,
+  onOpenShortcuts,
 }: Props) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -99,6 +101,13 @@ export function UserAccountMenu({
               <button type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
                 <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
                 Configuración general
+              </button>
+            )}
+
+            {onOpenShortcuts && (
+              <button type="button" onClick={() => { close(); onOpenShortcuts(); }} className="menu-item text-teal-300">
+                <Keyboard className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                Atajos de teclado
               </button>
             )}
 

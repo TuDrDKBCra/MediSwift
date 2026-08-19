@@ -3,11 +3,12 @@ import type { Med, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
 import { getStockLevel } from '../utils/stockLevel';
 import { parsePharmacyExcel } from '../utils/pharmacyImport';
-import { Upload, Search, AlertTriangle, Package } from '../constants/icons';
+import { Upload, Search, AlertTriangle, Package, Printer } from '../constants/icons';
 import { PharmacyRequestsPanel } from '../components/pharmacy/PharmacyRequestsPanel';
 import type { PharmacyRequest } from '../types/pharmacy';
-import { INVENTORY_DOC_ID } from '../constants/brandMeta';
+import { INVENTORY_DOC_ID, BRAND_NAME } from '../constants/brandMeta';
 import { openUrlPreview } from '../utils/filePreview';
+import { escapeHtml } from '../utils/print';
 
 interface Props {
   theme: Theme;
@@ -29,6 +30,38 @@ function medInternationalCode(med: Med): string {
   return (atc || med.codigo || '—').toString();
 }
 
+function parseExpirationDays(fecha?: string): number | null {
+  if (!fecha) return null;
+  const clean = fecha.trim();
+  const parts = clean.includes('/') ? clean.split('/') : clean.split('-');
+  if (parts.length !== 3) return null;
+  let targetDate: Date;
+  if (clean.includes('/')) {
+    targetDate = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+  } else {
+    targetDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+  if (isNaN(targetDate.getTime())) return null;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const diffTime = targetDate.getTime() - now.getTime();
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+}
+
+function getExpirationBadge(days: number | null, threshold: number) {
+  if (days === null) return null;
+  if (days <= 0) {
+    return { label: `Vencido (${Math.abs(days)}d)`, badge: 'bg-red-700 text-white font-bold animate-pulse', level: 'vencido' };
+  }
+  if (days <= 7) {
+    return { label: `Vence en ${days}d (Urgente)`, badge: 'bg-red-600 text-white font-bold', level: 'critico' };
+  }
+  if (days <= threshold) {
+    return { label: `Vence en ${days}d`, badge: 'bg-amber-500 text-slate-950 font-bold', level: 'proximo' };
+  }
+  return { label: `Vigente (${days}d)`, badge: 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30', level: 'vigente' };
+}
+
 export function PharmacyView({
   theme,
   medStock,
@@ -48,23 +81,72 @@ export function PharmacyView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editStock, setEditStock] = useState('');
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
+  
+  // Umbral configurable por usuario de farmacia (almacenado en localStorage)
+  const [alertDaysThreshold, setAlertDaysThreshold] = useState<number>(() => {
+    const saved = localStorage.getItem('mediswift_pharmacy_alert_days');
+    return saved ? Number(saved) || 30 : 30;
+  });
 
-  const stats = useMemo(
-    () => ({
+  const handleThresholdChange = (days: number) => {
+    setAlertDaysThreshold(days);
+    localStorage.setItem('mediswift_pharmacy_alert_days', String(days));
+    onNotify?.(`Umbral de alerta de caducidad configurado a ${days} días`, 'success');
+  };
+
+  const [activeFilter, setActiveFilter] = useState<'all' | 'expired' | 'soon' | 'low' | 'controlled'>('all');
+
+  const stats = useMemo(() => {
+    let expiredCount = 0;
+    let soonCount = 0;
+    let lowCount = 0;
+    let outCount = 0;
+    let controlledCount = 0;
+
+    for (const m of medStock) {
+      const expDays = parseExpirationDays(m.fechaCaducidad);
+      if (expDays !== null) {
+        if (expDays <= 7) expiredCount++;
+        else if (expDays <= alertDaysThreshold) soonCount++;
+      }
+      const st = getStockLevel(m.stock).level;
+      if (st === 'bajo' || st === 'critico') lowCount++;
+      if (m.stock <= 0) outCount++;
+      if (m.esControlado) controlledCount++;
+    }
+
+    return {
       total: medStock.length,
-      bajo: medStock.filter(
-        (m) => getStockLevel(m.stock).level === 'bajo' || getStockLevel(m.stock).level === 'critico',
-      ).length,
-      agotado: medStock.filter((m) => m.stock <= 0).length,
-      controlados: medStock.filter((m) => m.esControlado).length,
-    }),
-    [medStock],
-  );
+      expired: expiredCount,
+      soon: soonCount,
+      bajo: lowCount,
+      agotado: outCount,
+      controlados: controlledCount,
+    };
+  }, [medStock, alertDaysThreshold]);
 
   const filtered = useMemo(() => {
+    let list = medStock;
+
+    if (activeFilter === 'expired') {
+      list = list.filter((m) => {
+        const d = parseExpirationDays(m.fechaCaducidad);
+        return d !== null && d <= 7;
+      });
+    } else if (activeFilter === 'soon') {
+      list = list.filter((m) => {
+        const d = parseExpirationDays(m.fechaCaducidad);
+        return d !== null && d > 7 && d <= alertDaysThreshold;
+      });
+    } else if (activeFilter === 'low') {
+      list = list.filter((m) => getStockLevel(m.stock).level === 'bajo' || getStockLevel(m.stock).level === 'critico' || m.stock <= 0);
+    } else if (activeFilter === 'controlled') {
+      list = list.filter((m) => m.esControlado);
+    }
+
     const q = search.toLowerCase().trim();
-    if (!q) return medStock;
-    return medStock.filter((m) => {
+    if (!q) return list;
+    return list.filter((m) => {
       const code = medInternationalCode(m).toLowerCase();
       return (
         m.nombre.toLowerCase().includes(q) ||
@@ -74,7 +156,7 @@ export function PharmacyView({
         (m.presentacion ?? '').toLowerCase().includes(q)
       );
     });
-  }, [medStock, search]);
+  }, [medStock, search, activeFilter, alertDaysThreshold]);
 
   const handleImport = async (file: File) => {
     setImporting(true);
@@ -124,21 +206,39 @@ export function PharmacyView({
         onDispatch={onDispatchRequest ?? (async () => {})}
       />
 
+      {/* Stat cards con alertas de caducidad y stock */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { label: 'Productos', value: stats.total, icon: Package, color: 'text-mdc-blue' },
-          { label: 'Stock bajo', value: stats.bajo, icon: AlertTriangle, color: 'text-orange-500' },
-          { label: 'Agotados', value: stats.agotado, icon: AlertTriangle, color: 'text-red-500' },
-          { label: 'Controlados', value: stats.controlados, icon: Package, color: 'text-purple-600' },
-        ].map((s) => (
-          <div key={s.label} className="his-panel p-4 flex items-center gap-3">
-            <s.icon className={`w-8 h-8 ${s.color}`} strokeWidth={1.5} />
-            <div>
-              <div className={`text-2xl font-black ${s.color}`}>{s.value}</div>
-              <div className={`text-xs uppercase font-bold ${theme.muted}`}>{s.label}</div>
-            </div>
+        <div className="his-panel p-4 flex items-center gap-3">
+          <Package className="w-8 h-8 text-mdc-blue" strokeWidth={1.5} />
+          <div>
+            <div className="text-2xl font-black text-mdc-blue">{stats.total}</div>
+            <div className={`text-xs uppercase font-bold ${theme.muted}`}>Productos</div>
           </div>
-        ))}
+        </div>
+
+        <div className={`his-panel p-4 flex items-center gap-3 ${stats.expired > 0 ? 'ring-2 ring-red-500 bg-red-500/5' : ''}`}>
+          <AlertTriangle className={`w-8 h-8 ${stats.expired > 0 ? 'text-red-600 animate-bounce' : 'text-slate-400'}`} strokeWidth={1.5} />
+          <div>
+            <div className={`text-2xl font-black ${stats.expired > 0 ? 'text-red-600' : 'text-slate-400'}`}>{stats.expired}</div>
+            <div className={`text-xs uppercase font-bold ${stats.expired > 0 ? 'text-red-600' : theme.muted}`}>Vencidos / ≤7d</div>
+          </div>
+        </div>
+
+        <div className={`his-panel p-4 flex items-center gap-3 ${stats.soon > 0 ? 'ring-1 ring-amber-500 bg-amber-500/5' : ''}`}>
+          <AlertTriangle className={`w-8 h-8 ${stats.soon > 0 ? 'text-amber-500' : 'text-slate-400'}`} strokeWidth={1.5} />
+          <div>
+            <div className={`text-2xl font-black ${stats.soon > 0 ? 'text-amber-500' : 'text-slate-400'}`}>{stats.soon}</div>
+            <div className={`text-xs uppercase font-bold ${stats.soon > 0 ? 'text-amber-500' : theme.muted}`}>Próx. ≤{alertDaysThreshold}d</div>
+          </div>
+        </div>
+
+        <div className="his-panel p-4 flex items-center gap-3">
+          <Package className="w-8 h-8 text-purple-600" strokeWidth={1.5} />
+          <div>
+            <div className="text-2xl font-black text-purple-600">{stats.controlados}</div>
+            <div className={`text-xs uppercase font-bold ${theme.muted}`}>Controlados</div>
+          </div>
+        </div>
       </div>
 
       <HisPanel
@@ -172,6 +272,93 @@ export function PharmacyView({
               </button>
               <button
                 type="button"
+                onClick={() => {
+                  const win = window.open('', '_blank');
+                  if (!win) return;
+                  const expired = medStock.filter((m) => {
+                    const d = parseExpirationDays(m.fechaCaducidad);
+                    return d !== null && d <= alertDaysThreshold;
+                  });
+                  win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Reporte de Inventario de Farmacia — ${BRAND_NAME}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #0f172a; }
+    .header { text-align: center; border-bottom: 2px solid #0077b6; padding-bottom: 12px; margin-bottom: 16px; }
+    .title { font-size: 16pt; font-weight: 800; color: #0077b6; }
+    .stats { display: flex; justify-content: space-around; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
+    .stat-item { text-align: center; }
+    .stat-val { font-size: 14pt; font-weight: 800; color: #0077b6; }
+    .stat-lbl { font-size: 8pt; color: #64748b; text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+    th { text-align: left; background: #f1f5f9; padding: 6px 8px; border-bottom: 2px solid #cbd5e1; font-size: 7.5pt; text-transform: uppercase; }
+    td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
+    .badge-vencido { color: #dc2626; font-weight: bold; }
+    .badge-alerta { color: #d97706; font-weight: bold; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="font-size:8pt;color:#2ec4b6;font-weight:700;text-transform:uppercase;">${BRAND_NAME} — Farmacia Hospitalaria</div>
+    <div class="title">Reporte General de Inventario y Control de Caducidades</div>
+    <div style="font-size:8pt;color:#64748b;margin-top:4px;">Generado el ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')} · Umbral de alerta: ≤${alertDaysThreshold} días</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-item"><div class="stat-val">${medStock.length}</div><div class="stat-lbl">Total Medicamentos</div></div>
+    <div class="stat-item"><div class="stat-val" style="color:#dc2626;">${expired.length}</div><div class="stat-lbl">En Riesgo / Caducados</div></div>
+    <div class="stat-item"><div class="stat-val">${medStock.reduce((s, m) => s + (m.stock || 0), 0)}</div><div class="stat-lbl">Unidades en Existencia</div></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Cód / ATC</th>
+        <th>Medicamento</th>
+        <th>Presentación</th>
+        <th>Categoría</th>
+        <th>Lote</th>
+        <th>Caducidad</th>
+        <th>Días</th>
+        <th>Stock</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${medStock.map((m) => {
+        const d = parseExpirationDays(m.fechaCaducidad);
+        const cls = d !== null && d <= 0 ? 'badge-vencido' : d !== null && d <= alertDaysThreshold ? 'badge-alerta' : '';
+        return `
+          <tr class="${cls}">
+            <td style="font-family:monospace;">${escapeHtml(medInternationalCode(m))}</td>
+            <td><strong>${escapeHtml(m.nombre)}</strong> ${m.esControlado ? '💊 [Controlado]' : ''}</td>
+            <td>${escapeHtml(m.presentacion)}</td>
+            <td>${escapeHtml(m.categoria)}</td>
+            <td>${escapeHtml(m.lote || '—')}</td>
+            <td>${escapeHtml(m.fechaCaducidad || '—')}</td>
+            <td>${d !== null ? `${d}d` : '—'}</td>
+            <td><strong>${m.stock}</strong> ${escapeHtml(m.unidad || 'uds')}</td>
+          </tr>
+        `;
+      }).join('')}
+    </tbody>
+  </table>
+
+  <script>window.onload = () => { window.print(); }</script>
+</body>
+</html>`);
+                  win.document.close();
+                }}
+                className="his-btn-secondary"
+                title="Imprimir reporte oficial de existencias y caducidades"
+              >
+                <Printer className="w-4 h-4" strokeWidth={1.75} />
+                <span>Imprimir Reporte</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => fileRef.current?.click()}
                 disabled={importing}
                 className="his-btn-secondary"
@@ -183,18 +370,103 @@ export function PharmacyView({
           )
         }
       >
-        <div className="relative mb-4">
-          <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.muted}`} />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por código ATC/internacional, nombre, presentación o categoría…"
-            className={`w-full pl-10 pr-4 py-2.5 text-sm border rounded-lg ${theme.input}`}
-          />
-          <p className={`text-[11px] mt-1.5 ${theme.muted}`}>
-            {filtered.length} de {medStock.length} medicamentos
-            {search.trim() ? ` · filtro: “${search.trim()}”` : ''}
-          </p>
+        {/* Controles de umbral de caducidad y filtros rápidos */}
+        <div className="mb-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs">
+            <div className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200">
+              <span>🔔 Días de alerta de caducidad:</span>
+              <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-600 p-0.5 bg-white dark:bg-slate-900">
+                {[7, 15, 30, 60, 90].map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => handleThresholdChange(days)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
+                      alertDaysThreshold === days
+                        ? 'bg-mdc-teal text-slate-950 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {days}d
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Chips de filtro */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveFilter('all')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-xs transition ${
+                  activeFilter === 'all'
+                    ? 'bg-mdc-blue text-white shadow-sm'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                }`}
+              >
+                Todos ({stats.total})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFilter('expired')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1 ${
+                  activeFilter === 'expired'
+                    ? 'bg-red-600 text-white shadow-sm'
+                    : 'bg-red-500/10 text-red-500 hover:bg-red-500/20'
+                }`}
+              >
+                🔴 Vencidos ({stats.expired})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFilter('soon')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1 ${
+                  activeFilter === 'soon'
+                    ? 'bg-amber-500 text-slate-950 shadow-sm'
+                    : 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
+                }`}
+              >
+                🟡 Próximos ({stats.soon})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFilter('low')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-xs transition ${
+                  activeFilter === 'low'
+                    ? 'bg-orange-500 text-white shadow-sm'
+                    : 'bg-orange-500/10 text-orange-500 hover:bg-orange-500/20'
+                }`}
+              >
+                ⚠️ Stock bajo ({stats.bajo + stats.agotado})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFilter('controlled')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-xs transition ${
+                  activeFilter === 'controlled'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'bg-purple-500/10 text-purple-500 hover:bg-purple-500/20'
+                }`}
+              >
+                💊 Controlados ({stats.controlados})
+              </button>
+            </div>
+          </div>
+
+          <div className="relative">
+            <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.muted}`} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por código ATC/internacional, nombre, presentación o categoría…"
+              className={`w-full pl-10 pr-4 py-2.5 text-sm border rounded-lg ${theme.input}`}
+            />
+            <p className={`text-[11px] mt-1.5 ${theme.muted}`}>
+              {filtered.length} de {medStock.length} medicamentos
+              {search.trim() ? ` · filtro: “${search.trim()}”` : ''}
+              {activeFilter !== 'all' ? ` · vista filtrada` : ''}
+            </p>
+          </div>
         </div>
 
         {loading ? (
@@ -208,6 +480,7 @@ export function PharmacyView({
                   <th className="py-2 pr-3">Medicamento</th>
                   <th className="py-2 pr-3">Presentación</th>
                   <th className="py-2 pr-3">Lote / Caducidad</th>
+                  <th className="py-2 pr-3 text-center">Estado Caducidad</th>
                   <th className="py-2 pr-3 text-center">Existencia</th>
                   <th className="py-2 pr-3">Ubicación</th>
                   {!readOnly && <th className="py-2">Acción</th>}
@@ -217,6 +490,9 @@ export function PharmacyView({
                 {filtered.map((med) => {
                   const stock = getStockLevel(med.stock);
                   const code = medInternationalCode(med);
+                  const expDays = parseExpirationDays(med.fechaCaducidad);
+                  const expBadge = getExpirationBadge(expDays, alertDaysThreshold);
+
                   return (
                     <tr key={med.id} className={`border-b ${theme.border} hover:bg-slate-50/80 dark:hover:bg-slate-800/40`}>
                       <td className="py-2.5 pr-3">
@@ -231,9 +507,17 @@ export function PharmacyView({
                       </td>
                       <td className="py-2.5 pr-3 text-xs">{med.presentacion}</td>
                       <td className="py-2.5 pr-3 text-xs">
-                        {med.lote && <div>Lote: {med.lote}</div>}
+                        {med.lote && <div>Lote: <span className="font-mono font-bold">{med.lote}</span></div>}
                         {med.fechaCaducidad && <div>Cad: {med.fechaCaducidad}</div>}
-                        {med.estadoSemaforo && <div className="text-mdc-teal">{med.estadoSemaforo}</div>}
+                      </td>
+                      <td className="py-2.5 pr-3 text-center">
+                        {expBadge ? (
+                          <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${expBadge.badge}`}>
+                            {expBadge.label}
+                          </span>
+                        ) : (
+                          <span className={`text-[10px] ${theme.muted}`}>—</span>
+                        )}
                       </td>
                       <td className="py-2.5 pr-3 text-center">
                         {editingId === med.id ? (
