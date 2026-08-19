@@ -10927,7 +10927,20 @@ window.calcularIMC = calcularIMC;
 
 function getHistorial() {
   try {
-    return JSON.parse(localStorage.getItem('hc_historial') || '[]');
+    const raw = localStorage.getItem('hc_historial');
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length > 0) return arr;
+    }
+    const bkpEl = document.getElementById('recovered_hc_backup');
+    if (bkpEl && bkpEl.textContent) {
+      const bkp = JSON.parse(bkpEl.textContent);
+      if (bkp && Array.isArray(bkp.historial) && bkp.historial.length > 0) {
+        try { localStorage.setItem('hc_historial', JSON.stringify(bkp.historial)); } catch(e){}
+        return bkp.historial;
+      }
+    }
+    return [];
   } catch (e) { return []; }
 }
 

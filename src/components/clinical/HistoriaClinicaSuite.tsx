@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { Patient, Theme } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import {
@@ -23,6 +23,8 @@ import {
   User,
   Heart,
   Baby,
+  CheckCircle,
+  Loader2,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from './AcheSwiftLauncher';
 
@@ -78,6 +80,75 @@ export function HistoriaClinicaSuite({
   }, [patient.id, patient.historiaClinicaNom004, legacyNota]);
 
   const fieldsLocked = lock.isLocked;
+  const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const isFirstRender = useRef(true);
+
+  // Autoguardado continuo en la nube y almacenamiento local
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    if (fieldsLocked) return;
+
+    setAutosaveStatus('saving');
+    const timer = setTimeout(async () => {
+      try {
+        const compiled = compileNotaMedicaText(nota);
+        const complete = Object.values(nota).some((v) =>
+          typeof v === 'string' ? v.trim().length > 0 : Boolean(v),
+        );
+        const payload: NotaMedicaNom004 = {
+          ...nota,
+          tipoModalidad: modalidad,
+        };
+
+        // 1. Guardar copia local del borrador
+        try {
+          localStorage.setItem(
+            `mediswift_draft_hc_${patient.id}`,
+            JSON.stringify({ nota: payload, updatedAt: Date.now() }),
+          );
+        } catch (e) {}
+
+        // 2. Sincronizar en Firestore
+        await onSave({
+          id: patient.id,
+          historiaClinicaNom004: payload,
+          notaMedica: compiled,
+          historiaClinicaCompleta: complete,
+        });
+
+        // 3. Sincronizar payload compartido para Ache-Swift
+        try {
+          const asPayload = {
+            id: patient.id,
+            folio: patient.id,
+            nombre: patient.nombre,
+            edad: patient.edad,
+            sexo: patient.sexo,
+            aseguradora: patient.aseguradora,
+            diagnostico: payload.diagnostico || patient.diagnostico,
+            signos: patient.signosVitales,
+            nota: compiled,
+            hc: payload,
+            timestamp: Date.now(),
+          };
+          localStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
+          sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
+        } catch (e) {}
+
+        setAutosaveStatus('saved');
+        setLastSavedAt(new Date());
+      } catch (err) {
+        console.error('Error en autoguardado en nube:', err);
+        setAutosaveStatus('error');
+      }
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, [nota, modalidad, patient.id, fieldsLocked, onSave]);
 
   const updateField = (key: keyof NotaMedicaNom004, value: string) => {
     setNota((prev) => ({ ...prev, [key]: value }));
@@ -282,7 +353,25 @@ export function HistoriaClinicaSuite({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-3 text-xs">
+            {/* Indicador en Vivo de Autoguardado Sincronizado */}
+            {autosaveStatus === 'saving' && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 animate-pulse">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Guardando en nube y local…
+              </span>
+            )}
+            {autosaveStatus === 'saved' && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle className="w-3.5 h-3.5" />
+                ✓ Guardado en nube y local {lastSavedAt && `(${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
+              </span>
+            )}
+            {autosaveStatus === 'idle' && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-slate-500 dark:text-slate-400 text-[11px]">
+                ☁️ Autoguardado activo
+              </span>
+            )}
             <span className="font-semibold text-slate-700 dark:text-slate-200">
               {patient.nombre || 'Paciente'}
             </span>
