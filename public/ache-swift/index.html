@@ -14514,19 +14514,21 @@ async function ensureFirebase() {
 
       const authCfg = getFirebaseAuthStored();
       const mode = authCfg.mode || 'anon';
-      if (mode === 'anon') {
-        if (!fbAuth.currentUser) {
-          await mods.signInAnonymously(fbAuth);
-        }
-      } else if (mode === 'email') {
-        if (!authCfg.email || !authCfg.password) {
-          throw new Error('Falta email/contraseña para auth compartida.');
-        }
-        if (!fbAuth.currentUser) {
-          await mods.signInWithEmailAndPassword(fbAuth, authCfg.email, authCfg.password);
+      if (!fbAuth.currentUser) {
+        if (mode === 'email' && authCfg.email && authCfg.password) {
+          try {
+            await mods.signInWithEmailAndPassword(fbAuth, authCfg.email, authCfg.password);
+          } catch (err) {
+            console.warn('[Auth] Email login fallback', err);
+          }
+        } else {
+          try {
+            await mods.signInAnonymously(fbAuth);
+          } catch (err) {
+            console.warn('[Auth] Anonymous login fallback', err);
+          }
         }
       }
-      // mode === 'none': sin auth (reglas abiertas de desarrollo)
 
       setCloudStatus('conectado');
       return { db: fbDb, auth: fbAuth, mods };
@@ -15823,19 +15825,21 @@ function applyHistorialBackupData(data, mode) {
 }
 
 function ensureAcheSwiftFirebaseConfig() {
-  if (typeof getFirebaseConfigStored === 'function' && getFirebaseConfigStored()) return false;
   const cfg = {
-    apiKey: 'AIzaSyBXgBv9L1nN6nHDmMpIbYrHfqus5YL9Eow',
-    authDomain: 'ache-swift.firebaseapp.com',
-    projectId: 'ache-swift',
-    storageBucket: 'ache-swift.firebasestorage.app',
-    messagingSenderId: '1052390128114',
-    appId: '1:1052390128114:web:8ad1d4ad83cd6807d4936b',
-    measurementId: 'G-DVP22V4EFG'
+    apiKey: 'AIzaSyDXdYJitkWce4HGzw-o0Pw9dZuuyoKTVuA',
+    authDomain: 'mediswift-hospital.firebaseapp.com',
+    projectId: 'mediswift-hospital',
+    storageBucket: 'mediswift-hospital.firebasestorage.app',
+    messagingSenderId: '286501352631',
+    appId: '1:286501352631:web:fc414c9599c0d210b2c932',
+    measurementId: 'G-K18DHBWB7C'
   };
   try {
-    localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
-    localStorage.setItem(FB_AUTH_KEY, JSON.stringify({ mode: 'anon' }));
+    const existing = getFirebaseConfigStored();
+    if (!existing || existing.projectId !== 'mediswift-hospital') {
+      localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
+      localStorage.setItem(FB_AUTH_KEY, JSON.stringify({ mode: 'anon' }));
+    }
     return true;
   } catch (e) { return false; }
 }

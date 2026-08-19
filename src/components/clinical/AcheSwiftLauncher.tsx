@@ -36,6 +36,22 @@ export function openAcheSwiftWindow(patient: Patient, profile?: UserProfile | nu
   try {
     sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify(patientData));
     localStorage.setItem('ache_swift_patient_payload', JSON.stringify(patientData));
+    sessionStorage.setItem('hc_staff_authenticated', 'true');
+    localStorage.setItem('hc_staff_authenticated', 'true');
+
+    // Sincronización de configuración y credenciales Firebase compartidas
+    const sharedFbCfg = {
+      apiKey: 'AIzaSyDXdYJitkWce4HGzw-o0Pw9dZuuyoKTVuA',
+      authDomain: 'mediswift-hospital.firebaseapp.com',
+      projectId: 'mediswift-hospital',
+      storageBucket: 'mediswift-hospital.firebasestorage.app',
+      messagingSenderId: '286501352631',
+      appId: '1:286501352631:web:fc414c9599c0d210b2c932',
+      measurementId: 'G-K18DHBWB7C',
+    };
+    localStorage.setItem('hc_firebase_config_v1', JSON.stringify(sharedFbCfg));
+    sessionStorage.setItem('hc_firebase_config_v1', JSON.stringify(sharedFbCfg));
+    localStorage.setItem('hc_firebase_auth_v1', JSON.stringify({ mode: 'anon' }));
   } catch (e) {
     console.error('Error saving patient payload for Ache-Swift', e);
   }
