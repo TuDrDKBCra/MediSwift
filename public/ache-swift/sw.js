@@ -1,5 +1,5 @@
-/* Ache-Swift PWA service worker */
-const CACHE = 'ache-swift-v20260814exphub';
+/* Ache-Swift PWA service worker - Version Clean SSO */
+const CACHE = 'ache-swift-v20260818-clean-sso';
 const PRECACHE = [
   './',
   './index.html',
@@ -11,7 +11,6 @@ const PRECACHE = [
   './medicos-catalog.js',
   './expediente-hub.js',
   './quality-suite.js',
-  './ai-preview.html',
   './manifest.webmanifest',
   './favicon.png',
   './icons/icon.svg',
@@ -20,35 +19,44 @@ const PRECACHE = [
   './icons/icon-192-maskable.png',
   './icons/icon-512-maskable.png'
 ];
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
 });
+
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  );
 });
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) {
-    event.respondWith(fetch(req).catch(() => caches.match(req)));
+  if (url.origin !== self.location.origin) return;
+
+  // Red primero para páginas HTML de navegación para que los cambios se reflejen inmediatamente
+  if (req.mode === 'navigate' || req.destination === 'document') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match(req).then((m) => m || caches.match('./index.html')))
+    );
     return;
   }
-  if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res; }).catch(() => caches.match(req).then((m) => m || caches.match('./index.html'))));
-    return;
-  }
-  event.respondWith(caches.match(req).then((cached) => cached || fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res; })));
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(req, copy));
+        return res;
+      })
+      .catch(() => caches.match(req))
+  );
 });
-
-
-
-
-
-
-
-
-
-
-
-

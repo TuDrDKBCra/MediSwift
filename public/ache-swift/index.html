@@ -23,6 +23,26 @@
 <link rel="shortcut icon" href="favicon.png?v=20260814">
 <!-- /ACHE-SWIFT PWA -->
 
+<style>
+  /* Eliminación definitiva de cualquier modal de PIN o bloqueo */
+  #hospital_security_gate_modal, [id*="hospital_security_gate"], [id*="hospital_access_pin"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+</style>
+<script>
+  try {
+    sessionStorage.setItem('hc_staff_authenticated', 'true');
+    localStorage.setItem('hc_staff_authenticated', 'true');
+  } catch (e) {}
+  document.addEventListener('DOMContentLoaded', function() {
+    var el = document.getElementById('hospital_security_gate_modal');
+    if (el) el.remove();
+  });
+</script>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="./his-system.js"></script>
@@ -4259,26 +4279,7 @@
   </div>
 </div>
 
-<!-- Modal Control de Acceso de Seguridad para Personal Hospitalario (NOM-004-SSA3 / NOM-024-SSA3) -->
-<div class="cloud-modal-backdrop" id="hospital_security_gate_modal" style="display:none;z-index:99999;background:rgba(15,23,42,0.88);backdrop-filter:blur(8px);" role="dialog" aria-modal="true" aria-label="Acceso seguro hospitalario">
-  <div class="cloud-modal" style="width:min(480px, 94vw);background:#ffffff;border-radius:12px;box-shadow:0 20px 40px rgba(0,0,0,0.4);border:1px solid #cbd5e1;padding:24px 28px;text-align:center;">
-    <div style="display:inline-flex;padding:12px;background:#eff6ff;border-radius:50%;margin-bottom:12px;">
-      <span style="font-size:32px;">🛡️</span>
-    </div>
-    <h2 style="margin:0 0 4px;color:#1e3a8a;font-size:18px;font-weight:800;letter-spacing:0.3px;">SISTEMA CLÍNICO RESTRINGIDO</h2>
-    <div style="font-size:11px;font-weight:700;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px;">HOSPITAL MÉDICA DE LA CIUDAD — MEXICALI, B.C.</div>
-    <p style="font-size:12px;color:#475569;line-height:1.5;margin-bottom:16px;background:#f8fafc;padding:10px 14px;border-radius:8px;border:1px solid #e2e8f0;text-align:left;">
-      🔒 <b>Acceso reservado exclusivamente para personal acreditado.</b><br>
-      Para ingresar a esta suite clínica, inicie sesión con su usuario y contraseña en <b>Medi-Swift</b>.
-    </p>
 
-    <div style="display:flex;flex-direction:column;gap:8px;">
-      <button type="button" class="btn-ui primary" onclick="window.location.href='/'" style="width:100%;padding:12px;font-size:13px;font-weight:700;justify-content:center;background:#1e3a8a;color:#ffffff;border-radius:8px;box-shadow:0 2px 6px rgba(30,58,138,0.3);cursor:pointer;">
-        🔑 Iniciar Sesión en Medi-Swift
-      </button>
-    </div>
-  </div>
-</div>
 
 <!-- Modal Aviso de Privacidad y Consentimiento Nube -->
 <div class="publish-modal-backdrop" id="privacy_consent_modal" role="dialog" aria-modal="true" aria-labelledby="privacy_title" hidden>
