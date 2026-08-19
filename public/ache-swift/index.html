@@ -3990,6 +3990,14 @@
 <a class="skip-link" href="#historial_panel" style="top:42px;">Ir al listado de pacientes</a>
 <a class="skip-link" href="#cmd_palette_input" style="top:84px;" onclick="event.preventDefault();if(typeof abrirCommandPalette==='function')abrirCommandPalette();">Abrir paleta de comandos</a>
 
+<!-- Botón Flotante Superior para Regresar a Medi-Swift -->
+<div class="top-nav-return-bar no-print" style="position:fixed;top:10px;right:18px;z-index:9999;display:flex;align-items:center;gap:8px;">
+  <button type="button" onclick="volverAMediSwift()" class="his-btn primary" style="background:linear-gradient(135deg,#0284c7,#0d9488);color:#ffffff;border:1px solid rgba(255,255,255,0.25);padding:7px 15px;border-radius:10px;font-weight:800;font-size:12px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(2,132,199,0.35);cursor:pointer;" title="Volver al panel principal de Medi-Swift">
+    <span style="font-size:14px;">🏥</span>
+    <span>Volver a Medi-Swift</span>
+  </button>
+</div>
+
 <!-- Rail izquierdo: navegación + contexto (reemplaza pestañas de la barra superior) -->
 <aside class="his-patient-bar app-left-rail no-print" id="his_patient_bar" aria-label="Navegación principal">
   <div class="lr-rail-toggle">
@@ -3999,6 +4007,9 @@
     </button>
   </div>
   <div class="lr-brand">
+    <button type="button" onclick="volverAMediSwift()" title="Regresar al panel principal de Medi-Swift" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:0 0 10px;padding:8px 10px;background:linear-gradient(135deg,#0284c7,#0d9488);color:#ffffff;font-size:11.5px;font-weight:800;border:none;border-radius:8px;box-shadow:0 2px 6px rgba(2,132,199,0.3);cursor:pointer;">
+      <span>🏥 Volver a Medi-Swift</span>
+    </button>
     <p class="lr-brand-title" id="app_title" onclick="irAMenuPrincipal()" title="Ir a pacientes" style="cursor:pointer;">Ache-Swift</p>
     <p class="lr-brand-sub">Historia clínica</p>
     <p class="lr-brand-user" id="lr_user_label" title="Usuario en sesión">Usuario…</p>
@@ -15739,6 +15750,18 @@ function abrirConfigPINHospital() {
   }
 }
 
+function volverAMediSwift() {
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.focus();
+      window.close();
+      return;
+    }
+  } catch (e) {}
+  window.location.href = '/';
+}
+
+window.volverAMediSwift = volverAMediSwift;
 window.bloquearSesionHospital = bloquearSesionHospital;
 window.abrirConfigPINHospital = abrirConfigPINHospital;
 window.verificarAutenticacionInicial = verificarAutenticacionInicial;
