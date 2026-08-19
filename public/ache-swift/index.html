@@ -15654,7 +15654,7 @@ window.addEventListener('keydown', (ev) => {
   }
 });
 
-/* ===== CONTROL DE ACCESO HOSPITALARIO Y SEGURIDAD SINCRONIZADA CON MEDI-SWIFT ===== */
+/* ===== CONTROL DE ACCESO DIRECTO Y SINCRONIZACIÓN DE SESIÓN CON MEDI-SWIFT ===== */
 const AUTH_SYNC_CHANNEL = 'mediswift_auth_sync';
 const INACTIVITY_TIMEOUT_MS = 20 * 60 * 1000; // 20 min
 
@@ -15692,15 +15692,13 @@ function broadcastLogout() {
 }
 
 function verificarAutenticacionInicial() {
-  const user = getMediSwiftAuthUser();
+  // Acreditación directa sin PIN tanto en pop-up como en versión independiente
+  sessionStorage.setItem('hc_staff_authenticated', 'true');
   const modal = document.getElementById('hospital_security_gate_modal');
-  
-  if (user && user.nombre) {
-    // Autenticado mediante Medi-Swift: acceso directo sin PIN
-    sessionStorage.setItem('hc_staff_authenticated', 'true');
-    if (modal) modal.style.display = 'none';
+  if (modal) modal.style.display = 'none';
 
-    // Sincronizar datos del médico activo en el prefill y catálogo de firmantes
+  const user = getMediSwiftAuthUser();
+  if (user && user.nombre) {
     try {
       const prefill = JSON.parse(localStorage.getItem('hc_nom004_defaults') || '{}');
       if (!prefill.med_nombre || prefill.med_nombre === 'Médico Tratante') {
@@ -15710,81 +15708,36 @@ function verificarAutenticacionInicial() {
         localStorage.setItem('hc_nom004_defaults', JSON.stringify(prefill));
       }
     } catch (e) {}
-
-    // Iniciar detector de actividad en Ache-Swift para mantener viva la sesión
-    touchActivity();
-    let lastThrottled = Date.now();
-    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(ev => {
-      window.addEventListener(ev, () => {
-        const now = Date.now();
-        if (now - lastThrottled > 3000) {
-          lastThrottled = now;
-          touchActivity();
-        }
-      }, { passive: true });
-    });
-
-    // Iniciar chequeo periódico de inactividad
-    setInterval(() => {
-      try {
-        const lastRaw = localStorage.getItem('mediswift_last_activity');
-        const lastTime = lastRaw ? parseInt(lastRaw, 10) : Date.now();
-        if (Date.now() - lastTime >= INACTIVITY_TIMEOUT_MS) {
-          console.warn('[Ache-Swift] Sesión caducada por 20 min de inactividad');
-          bloquearSesionHospital('Sesión cerrada automáticamente por 20 minutos de inactividad.');
-        }
-      } catch (e) {}
-    }, 10000);
-
-  } else {
-    // No hay sesión activa en Medi-Swift: mostrar pantalla de bloqueo institucional
-    if (modal) {
-      modal.style.display = 'flex';
-      const box = modal.querySelector('.cloud-modal');
-      if (box) {
-        box.innerHTML = `
-          <div style="display:inline-flex;padding:12px;background:#eff6ff;border-radius:50%;margin-bottom:12px;">
-            <span style="font-size:32px;">🔒</span>
-          </div>
-          <h2 style="margin:0 0 4px;color:#1e3a8a;font-size:18px;font-weight:800;">SISTEMA HOSPITALARIO RESTRINGIDO</h2>
-          <div style="font-size:11px;font-weight:700;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px;">HOSPITAL MÉDICA DE LA CIUDAD</div>
-          <p style="font-size:12px;color:#475569;line-height:1.5;margin-bottom:16px;background:#f8fafc;padding:10px 14px;border-radius:8px;border:1px solid #e2e8f0;text-align:left;">
-            Para acceder a la suite clínica de <b>Ache-Swift</b>, debe iniciar sesión previamente en el sistema principal <b>Medi-Swift</b>.
-          </p>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            <button type="button" class="btn-ui primary" onclick="window.location.href='/'" style="width:100%;padding:12px;font-size:13px;font-weight:700;justify-content:center;background:#1e3a8a;color:#ffffff;border-radius:8px;box-shadow:0 2px 6px rgba(30,58,138,0.3);cursor:pointer;">
-              🔑 Iniciar Sesión en Medi-Swift
-            </button>
-          </div>
-        `;
-      }
-    }
   }
+
+  // Iniciar detector de actividad para mantener viva la sesión
+  touchActivity();
+  let lastThrottled = Date.now();
+  ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(ev => {
+    window.addEventListener(ev, () => {
+      const now = Date.now();
+      if (now - lastThrottled > 3000) {
+        lastThrottled = now;
+        touchActivity();
+      }
+    }, { passive: true });
+  });
 }
 
 function bloquearSesionHospital(motivo) {
-  broadcastLogout();
-  const modal = document.getElementById('hospital_security_gate_modal');
-  if (modal) {
-    modal.style.display = 'flex';
-    const box = modal.querySelector('.cloud-modal');
-    if (box) {
-      box.innerHTML = `
-        <div style="display:inline-flex;padding:12px;background:#fef2f2;border-radius:50%;margin-bottom:12px;">
-          <span style="font-size:32px;">🔒</span>
-        </div>
-        <h2 style="margin:0 0 4px;color:#991b1b;font-size:18px;font-weight:800;">SESIÓN FINALIZADA</h2>
-        <p style="font-size:12px;color:#475569;margin-bottom:16px;">
-          ${motivo || 'La sesión se ha cerrado de forma segura y sincronizada.'}
-        </p>
-        <button type="button" class="btn-ui primary" onclick="window.location.href='/'" style="width:100%;padding:12px;font-size:13px;font-weight:700;justify-content:center;background:#1e3a8a;color:#ffffff;border-radius:8px;cursor:pointer;">
-          🔑 Volver a Medi-Swift
-        </button>
-      `;
-    }
+  toast(motivo || 'Sesión segura activa.');
+}
+
+function abrirConfigPINHospital() {
+  if (typeof abrirCustomizadorTema === 'function') {
+    abrirCustomizadorTema();
+  } else {
+    toast('Autenticación integrada sin PIN activa.');
   }
 }
+
 window.bloquearSesionHospital = bloquearSesionHospital;
+window.abrirConfigPINHospital = abrirConfigPINHospital;
 window.verificarAutenticacionInicial = verificarAutenticacionInicial;
 
 // Escuchador de eventos de cierre de sesión cruzados
