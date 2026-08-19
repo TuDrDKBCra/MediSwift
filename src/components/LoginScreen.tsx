@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent, type KeyboardEvent } from 'react';
 import { BrandLogo } from './BrandLogo';
 import {
   Stethoscope,
@@ -9,6 +9,8 @@ import {
   Shield,
   Loader2,
   Lock,
+  CheckCircle,
+  AlertTriangle,
 } from '../constants/icons';
 import { getDemoLoginConfig } from '../constants/demo';
 import { BRAND_NAME, BRAND_LOCATION, BRAND_TAGLINE } from '../constants/brandMeta';
@@ -22,13 +24,48 @@ interface Props {
 
 export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   const demo = getDemoLoginConfig();
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(() => {
+    try {
+      return localStorage.getItem('mediswift_remembered_username') || '';
+    } catch (e) {
+      return '';
+    }
+  });
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberUser, setRememberUser] = useState(() => {
+    try {
+      return localStorage.getItem('mediswift_remember_preference') !== 'false';
+    } catch (e) {
+      return true;
+    }
+  });
+  const [capsLockActive, setCapsLockActive] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (rememberUser && username.trim()) {
+        localStorage.setItem('mediswift_remembered_username', username.trim());
+        localStorage.setItem('mediswift_remember_preference', 'true');
+      } else if (!rememberUser) {
+        localStorage.removeItem('mediswift_remembered_username');
+        localStorage.setItem('mediswift_remember_preference', 'false');
+      }
+    } catch (e) {}
+  }, [username, rememberUser]);
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    setCapsLockActive(e.getModifierState && e.getModifierState('CapsLock'));
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) return;
+    if (rememberUser) {
+      try {
+        localStorage.setItem('mediswift_remembered_username', username.trim());
+      } catch (e) {}
+    }
     await onLogin(username.trim(), password);
   };
 
@@ -54,7 +91,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
               Acceso al Sistema Hospitalario
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Ingrese con su nombre de usuario asignado por administración
+              Ingrese con su usuario institucional (médico, enfermería, recepción o administración)
             </p>
           </div>
 
@@ -98,9 +135,16 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
 
             {/* Campo: Contraseña */}
             <div>
-              <label htmlFor="login-password" className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                Contraseña
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="login-password" className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+                  Contraseña
+                </label>
+                {capsLockActive && (
+                  <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" /> Bloq Mayús activo
+                  </span>
+                )}
+              </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <KeyRound className="w-4 h-4" />
@@ -112,18 +156,34 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  onKeyUp={handleKeyDown}
                   className="w-full pl-10 pr-12 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-mdc-teal focus:border-mdc-teal transition min-h-[46px]"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 transition"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 transition cursor-pointer"
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                  tabIndex={-1}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+            </div>
+
+            {/* Checkbox: Recordar Usuario */}
+            <div className="flex items-center justify-between pt-1">
+              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberUser}
+                  onChange={(e) => setRememberUser(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-mdc-teal focus:ring-mdc-teal"
+                />
+                <span>Recordar mi usuario en este equipo</span>
+              </label>
             </div>
 
             {/* Botón de Ingreso */}
@@ -138,7 +198,10 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   <span>Validando credenciales…</span>
                 </>
               ) : (
-                <span>Entrar al sistema</span>
+                <>
+                  <CheckCircle className="w-4 h-4" />
+                  <span>Entrar al sistema</span>
+                </>
               )}
             </button>
           </form>
@@ -167,7 +230,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
           Sistema seguro para Urgencias y Hospitalización · NOM-004 / NOM-024
         </p>
         <p className="text-slate-500">
-          En caso de extravío de contraseña, solicite asistencia al administrador del hospital.
+          Sesión compartida y sincronizada automáticamente con la suite Ache-Swift.
         </p>
       </footer>
     </div>

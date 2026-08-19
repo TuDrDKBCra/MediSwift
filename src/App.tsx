@@ -6,6 +6,7 @@ import type { SessionIdentity } from './types/comms';
 import { getTheme } from './theme/hospitalTheme';
 import { useThemeMode } from './hooks/useThemeMode';
 import { useAuth } from './hooks/useAuth';
+import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import { usePatients } from './hooks/usePatients';
 import { useMedStock } from './hooks/useMedStock';
 import { usePresence } from './hooks/usePresence';
@@ -117,6 +118,15 @@ export default function App() {
 
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+
+  // Cierre de sesión automático por 20 minutos de inactividad sincronizada
+  useInactivityTimeout({
+    isAuthenticated,
+    onTimeout: () => {
+      logout();
+      setLoginError('Sesión cerrada automáticamente por 20 minutos de inactividad.');
+    },
+  });
   const [activeSection, setActiveSection] = useState<AppSection>(appConfig.defaultLanding ?? 'inicio');
   const [landingApplied, setLandingApplied] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);

@@ -27,6 +27,55 @@ const BOOTSTRAP_EMAIL = isInstitutionalEmail(rawBootstrap)
   ? rawBootstrap.toLowerCase()
   : DEFAULT_BOOTSTRAP_ADMIN_EMAIL;
 
+const AUTH_SYNC_CHANNEL = 'mediswift_auth_sync';
+
+function broadcastAuthEvent(type: 'LOGIN' | 'LOGOUT', data?: unknown) {
+  try {
+    const payload = JSON.stringify({ type, data, timestamp: Date.now() });
+    localStorage.setItem('mediswift_auth_event', payload);
+    if ('BroadcastChannel' in window) {
+      const ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+      ch.postMessage({ type, data, timestamp: Date.now() });
+      ch.close();
+    }
+  } catch (e) {
+    console.warn('[AuthSync] Error broadcasting auth event', e);
+  }
+}
+
+function persistSharedSession(profile: UserProfile | null) {
+  try {
+    if (profile) {
+      const sessionData = {
+        uid: profile.uid,
+        username: profile.username,
+        nombre: profile.nombre,
+        role: profile.role,
+        email: profile.email,
+        cedula: profile.cedulaProfesional || '',
+        especialidad: profile.especialidad || '',
+        timestamp: Date.now(),
+      };
+      localStorage.setItem('mediswift_auth_user', JSON.stringify(sessionData));
+      sessionStorage.setItem('mediswift_auth_user', JSON.stringify(sessionData));
+      localStorage.setItem('hc_staff_authenticated', 'true');
+      sessionStorage.setItem('hc_staff_authenticated', 'true');
+      localStorage.setItem('mediswift_last_activity', String(Date.now()));
+      broadcastAuthEvent('LOGIN', sessionData);
+    } else {
+      localStorage.removeItem('mediswift_auth_user');
+      sessionStorage.removeItem('mediswift_auth_user');
+      localStorage.removeItem('hc_staff_authenticated');
+      sessionStorage.removeItem('hc_staff_authenticated');
+      localStorage.removeItem('ache_swift_patient_payload');
+      sessionStorage.removeItem('ache_swift_patient_payload');
+      broadcastAuthEvent('LOGOUT');
+    }
+  } catch (e) {
+    console.warn('[AuthSync] Error writing shared session storage', e);
+  }
+}
+
 async function createProfile(
   firebaseUser: User,
   role: UserRole = 'administradora',
@@ -91,6 +140,7 @@ export function useAuth() {
       if (!firebaseUser) {
         setUser(null);
         setProfile(null);
+        persistSharedSession(null);
         setStatus('connected');
         setProfileError(null);
         setAuthReady(true);
@@ -105,6 +155,7 @@ export function useAuth() {
         const loaded = await loadOrCreateProfile(firebaseUser);
         if (!loaded) {
           setProfile(null);
+          persistSharedSession(null);
           setProfileError(
             'Su cuenta no tiene rol asignado. Pida a administración que la registre en el módulo Usuarios.',
           );
@@ -115,11 +166,13 @@ export function useAuth() {
           return;
         }
         setProfile(loaded);
+        persistSharedSession(loaded);
         setStatus('connected');
         setError(null);
       } catch (err) {
         console.error('Perfil de usuario:', err);
         setProfile(null);
+        persistSharedSession(null);
         const code = (err as { code?: string }).code;
         if (code === 'permission-denied') {
           setProfileError(
@@ -137,6 +190,45 @@ export function useAuth() {
     });
 
     return unsub;
+  }, []);
+
+  // Escuchar cierre de sesión iniciado en otra pestaña o desde Ache-Swift
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'mediswift_auth_event') {
+        try {
+          const payload = JSON.parse(e.newValue || '{}');
+          if (payload.type === 'LOGOUT') {
+            if (auth.currentUser) {
+              signOut(auth).catch(console.warn);
+            }
+            setProfile(null);
+            setUser(null);
+          }
+        } catch (err) {}
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+
+    let ch: BroadcastChannel | null = null;
+    if ('BroadcastChannel' in window) {
+      ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+      ch.onmessage = (ev) => {
+        if (ev.data?.type === 'LOGOUT') {
+          if (auth.currentUser) {
+            signOut(auth).catch(console.warn);
+          }
+          setProfile(null);
+          setUser(null);
+        }
+      };
+    }
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      if (ch) ch.close();
+    };
   }, []);
 
   const login = useCallback(async (identifier: string, password: string) => {
@@ -168,6 +260,7 @@ export function useAuth() {
   }, []);
 
   const logout = useCallback(async () => {
+    persistSharedSession(null);
     await signOut(auth);
     setProfile(null);
     setUser(null);
@@ -208,7 +301,11 @@ export function useAuth() {
         patch.cedulaProfesional = data.cedulaProfesional.trim() || null;
       if (data.especialidad !== undefined) patch.especialidad = data.especialidad.trim() || null;
       await setDoc(ref, patch, { merge: true });
-      setProfile((prev) => (prev ? { ...prev, ...data } : null));
+      setProfile((prev) => {
+        const next = prev ? { ...prev, ...data } : null;
+        persistSharedSession(next);
+        return next;
+      });
     },
     [],
   );
