@@ -700,7 +700,13 @@ export default function App() {
 
           {activeSection === 'pacientes' && (
             <main className={`flex-1 overflow-y-auto p-4 lg:p-5 ${theme.content}`}>
-              <PatientsView patients={patients} theme={theme} onSelect={selectPatient} />
+              <PatientsView
+                patients={patients}
+                theme={theme}
+                canDelete={canDeletePatient}
+                onSelect={selectPatient}
+                onDeletePatient={handleDeletePatient}
+              />
             </main>
           )}
 

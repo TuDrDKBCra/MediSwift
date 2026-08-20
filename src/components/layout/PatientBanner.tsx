@@ -13,6 +13,7 @@ import {
   Wallet,
   Shield,
   Zap,
+  Trash2,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
 
@@ -129,10 +130,12 @@ export function PatientBanner({
           {canDelete && (
             <button
               onClick={onDelete}
-              className="text-xs text-red-300 hover:text-red-100 px-2.5 py-1.5 rounded-xl hover:bg-red-900/40 border border-red-800/40 shrink-0 transition"
-              aria-label={`Eliminar ${patient.nombre}`}
+              className="inline-flex items-center gap-1.5 text-xs text-red-300 hover:text-white px-2.5 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-900 border border-red-800/60 shrink-0 transition"
+              aria-label={`Eliminar expediente de ${patient.nombre}`}
+              title="Eliminar expediente del paciente (Solo Administrador)"
             >
-              Eliminar
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Eliminar</span>
             </button>
           )}
         </div>
