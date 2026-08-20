@@ -5,7 +5,7 @@ import { ROLE_LABELS, requiresCedulaProfesional } from '../constants/permissions
 import { HisPanel } from '../components/ui/HisPanel';
 import { EditUserModal } from '../components/EditUserModal';
 import { useUsers } from '../hooks/useUsers';
-import { Plus, Pencil, User } from '../constants/icons';
+import { Plus, Pencil, User, Trash2, AlertTriangle, X } from '../constants/icons';
 import { validateUsername, emailToUsername } from '../constants/institution';
 
 interface Props {
@@ -27,10 +27,12 @@ const EMPTY_FORM = {
 };
 
 export function UsersAdminView({ theme, onNotify }: Props) {
-  const { users, loading, createUser, editUserProfile } = useUsers(true);
+  const { users, loading, createUser, editUserProfile, deleteUser } = useUsers(true);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
+  const [deletingUser, setDeletingUser] = useState<UserProfile | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
 
   const needsCedula = requiresCedulaProfesional(form.role);
@@ -74,6 +76,21 @@ export function UsersAdminView({ theme, onNotify }: Props) {
     if (!editingUser) return;
     await editUserProfile(editingUser.uid, data);
     onNotify(`Datos actualizados: ${data.nombre}`);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingUser) return;
+    setIsDeleting(true);
+    try {
+      await deleteUser(deletingUser.uid);
+      onNotify(`Usuario eliminado correctamente: ${deletingUser.nombre}`);
+      setDeletingUser(null);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'No se pudo eliminar el usuario';
+      onNotify(message, 'error');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -253,7 +270,7 @@ export function UsersAdminView({ theme, onNotify }: Props) {
                 <th className="py-2.5 pr-4 hidden md:table-cell">Teléfono</th>
                 <th className="py-2.5 pr-4 hidden lg:table-cell">Cédula</th>
                 <th className="py-2.5 pr-4">Estado</th>
-                <th className="py-2.5">Acciones</th>
+                <th className="py-2.5 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -300,16 +317,26 @@ export function UsersAdminView({ theme, onNotify }: Props) {
                         {u.activo ? 'Activo' : 'Inactivo'}
                       </span>
                     </td>
-                    <td className="py-3">
-                      <button
-                        type="button"
-                        onClick={() => setEditingUser(u)}
-                        className="his-btn-secondary text-xs py-1 px-2.5 flex items-center gap-1 cursor-pointer"
-                        title="Editar datos del empleado"
-                      >
-                        <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        Editar
-                      </button>
+                    <td className="py-3 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingUser(u)}
+                          className="his-btn-secondary text-xs py-1 px-2.5 flex items-center gap-1 cursor-pointer"
+                          title="Editar datos del empleado"
+                        >
+                          <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingUser(u)}
+                          className="p-1.5 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 transition cursor-pointer"
+                          title={`Eliminar cuenta de ${u.nombre}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -319,6 +346,7 @@ export function UsersAdminView({ theme, onNotify }: Props) {
         </div>
       )}
 
+      {/* Modal de Edición */}
       {editingUser && (
         <EditUserModal
           user={editingUser}
@@ -326,6 +354,72 @@ export function UsersAdminView({ theme, onNotify }: Props) {
           onClose={() => setEditingUser(null)}
           onSave={handleEditSave}
         />
+      )}
+
+      {/* Modal de Confirmación de Eliminación */}
+      {deletingUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-modal-title"
+        >
+          <div className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 ${theme.panel}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="p-3 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletingUser(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <h3 id="delete-modal-title" className="text-base font-black text-slate-900 dark:text-white">
+                ¿Eliminar usuario del sistema?
+              </h3>
+              <p className={`text-xs ${theme.muted}`}>
+                Esta acción revocará de inmediato el acceso de este empleado a la plataforma hospitalaria.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+              <div>
+                <strong>Empleado:</strong> {deletingUser.nombre}
+              </div>
+              <div>
+                <strong>Usuario (Login):</strong> <span className="font-mono">{deletingUser.username || emailToUsername(deletingUser.email)}</span>
+              </div>
+              <div>
+                <strong>Rol:</strong> {ROLE_LABELS[deletingUser.role]}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeletingUser(null)}
+                className="his-btn-secondary text-xs px-4 py-2"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs shadow transition flex items-center gap-1.5"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isDeleting ? 'Eliminando…' : 'Sí, eliminar usuario'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </HisPanel>
   );

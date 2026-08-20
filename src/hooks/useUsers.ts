@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   collection,
   doc,
+  deleteDoc,
   onSnapshot,
   setDoc,
   updateDoc,
@@ -108,5 +109,9 @@ export function useUsers(enabled: boolean) {
     });
   }, []);
 
-  return { users, loading, createUser, updateUser, editUserProfile };
+  const deleteUser = useCallback(async (uid: string) => {
+    await deleteDoc(doc(db, 'users', uid));
+  }, []);
+
+  return { users, loading, createUser, updateUser, editUserProfile, deleteUser };
 }
