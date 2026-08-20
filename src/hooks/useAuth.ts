@@ -5,6 +5,8 @@ import {
   signOut,
   updatePassword,
   reauthenticateWithCredential,
+  setPersistence,
+  browserSessionPersistence,
   EmailAuthProvider,
   type User,
 } from 'firebase/auth';
@@ -31,8 +33,6 @@ const AUTH_SYNC_CHANNEL = 'mediswift_auth_sync';
 
 function broadcastAuthEvent(type: 'LOGIN' | 'LOGOUT', data?: unknown) {
   try {
-    const payload = JSON.stringify({ type, data, timestamp: Date.now() });
-    localStorage.setItem('mediswift_auth_event', payload);
     if ('BroadcastChannel' in window) {
       const ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
       ch.postMessage({ type, data, timestamp: Date.now() });
@@ -56,15 +56,19 @@ function persistSharedSession(profile: UserProfile | null) {
         especialidad: profile.especialidad || '',
         timestamp: Date.now(),
       };
-      localStorage.setItem('mediswift_auth_user', JSON.stringify(sessionData));
       sessionStorage.setItem('mediswift_auth_user', JSON.stringify(sessionData));
-      localStorage.setItem('hc_staff_authenticated', 'true');
       sessionStorage.setItem('hc_staff_authenticated', 'true');
-      localStorage.setItem('mediswift_last_activity', String(Date.now()));
+      sessionStorage.setItem('mediswift_last_activity', String(Date.now()));
+      sessionStorage.setItem('mediswift_session_active', '1');
+      // Limpiar datos persistentes en localStorage para evitar sesiones automáticas al reabrir navegador
+      localStorage.removeItem('mediswift_auth_user');
+      localStorage.removeItem('hc_staff_authenticated');
+      localStorage.removeItem('mediswift_last_activity');
       broadcastAuthEvent('LOGIN', sessionData);
     } else {
       localStorage.removeItem('mediswift_auth_user');
       sessionStorage.removeItem('mediswift_auth_user');
+      sessionStorage.removeItem('mediswift_session_active');
       localStorage.removeItem('hc_staff_authenticated');
       sessionStorage.removeItem('hc_staff_authenticated');
       localStorage.removeItem('ache_swift_patient_payload');
@@ -136,6 +140,9 @@ export function useAuth() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
+    // Asegurar que Firebase use browserSessionPersistence por defecto
+    void setPersistence(auth, browserSessionPersistence).catch(console.warn);
+
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!firebaseUser) {
         setUser(null);
@@ -143,6 +150,19 @@ export function useAuth() {
         persistSharedSession(null);
         setStatus('connected');
         setProfileError(null);
+        setAuthReady(true);
+        return;
+      }
+
+      // Si no existe la marca de sesión activa en sessionStorage (ej. se reabrió pestaña o navegador),
+      // forzar cierre para requerir login explícito
+      const isSessionActive = sessionStorage.getItem('mediswift_session_active');
+      if (!isSessionActive) {
+        await signOut(auth).catch(console.warn);
+        setUser(null);
+        setProfile(null);
+        persistSharedSession(null);
+        setStatus('connected');
         setAuthReady(true);
         return;
       }
@@ -194,23 +214,6 @@ export function useAuth() {
 
   // Escuchar cierre de sesión iniciado en otra pestaña o desde Ache-Swift
   useEffect(() => {
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'mediswift_auth_event') {
-        try {
-          const payload = JSON.parse(e.newValue || '{}');
-          if (payload.type === 'LOGOUT') {
-            if (auth.currentUser) {
-              signOut(auth).catch(console.warn);
-            }
-            setProfile(null);
-            setUser(null);
-          }
-        } catch (err) {}
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-
     let ch: BroadcastChannel | null = null;
     if ('BroadcastChannel' in window) {
       ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
@@ -221,12 +224,12 @@ export function useAuth() {
           }
           setProfile(null);
           setUser(null);
+          persistSharedSession(null);
         }
       };
     }
 
     return () => {
-      window.removeEventListener('storage', handleStorage);
       if (ch) ch.close();
     };
   }, []);
@@ -236,8 +239,11 @@ export function useAuth() {
     setProfileError(null);
     const targetEmail = usernameToInstitutionalEmail(identifier);
     try {
+      await setPersistence(auth, browserSessionPersistence);
+      sessionStorage.setItem('mediswift_session_active', '1');
       await signInWithEmailAndPassword(auth, targetEmail, password);
     } catch (err: unknown) {
+      sessionStorage.removeItem('mediswift_session_active');
       const code = (err as { code?: string }).code;
       let message = 'Error al iniciar sesión';
       if (
