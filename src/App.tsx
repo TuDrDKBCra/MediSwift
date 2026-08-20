@@ -803,6 +803,9 @@ export default function App() {
                   canDelete={canDeletePatient}
                   canEditDemographics={canEditPatientDemographics}
                   profile={uiProfile}
+                  activeTab={activeTab}
+                  allowedTabs={allowedTabs}
+                  onTabChange={setActiveTab}
                   onEditDemographics={() => setShowPatientEditModal(true)}
                   onStatusChange={(estado) => handleSavePatient({ id: activePatient.id, estado })}
                   onDelete={() => setShowDeleteConfirmation(true)}

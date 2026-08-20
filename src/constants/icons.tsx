@@ -69,6 +69,10 @@ import {
   ShieldCheck,
   Zap,
   Minimize,
+  Filter,
+  PieChart,
+  SlidersHorizontal,
+  RefreshCw,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -168,4 +172,8 @@ export {
   ShieldCheck,
   Zap,
   Minimize,
+  Filter,
+  PieChart,
+  SlidersHorizontal,
+  RefreshCw,
 };
