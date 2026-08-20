@@ -13,7 +13,7 @@ import { SectionLockActions } from '../SectionLockActions';
 import { Cie10Search } from '../Cie10Search';
 import { ResumenClinicoModal } from '../ResumenClinicoModal';
 import { downloadHistoriaClinicaDocx } from '../../utils/historiaClinicaDocx';
-import { PdfExportService } from '../../services/PdfExportService';
+import { ClinicalEngine } from '../../services/clinicalEngine';
 import { ageLabel } from '../../utils/patientAge';
 import {
   FileText,
@@ -25,6 +25,11 @@ import {
   Baby,
   CheckCircle,
   Loader2,
+  ShieldCheck,
+  Maximize,
+  Minimize,
+  Sparkles,
+  Info,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from './AcheSwiftLauncher';
 
@@ -50,6 +55,8 @@ export function HistoriaClinicaSuite({
     ),
   );
   const [showResumenModal, setShowResumenModal] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const [showAuditDetails, setShowAuditDetails] = useState(false);
 
   const legacyNota = typeof patient.notaMedica === 'string' ? patient.notaMedica : '';
   const hasData = useMemo(
@@ -69,6 +76,12 @@ export function HistoriaClinicaSuite({
 
   const [modalidad, setModalidad] = useState<'adulto' | 'pediatrico' | 'rn'>(
     nota.tipoModalidad || autoModalidad,
+  );
+
+  // Auditoría NOM-004 en tiempo real mediante ClinicalEngine
+  const audit = useMemo(
+    () => ClinicalEngine.audit.auditExpediente(patient, nota, modalidad, profile),
+    [patient, nota, modalidad, profile],
   );
 
   useEffect(() => {
@@ -244,16 +257,30 @@ export function HistoriaClinicaSuite({
     lock.cancelEdit();
   };
 
+  const handleGenerateSoapSummary = () => {
+    setShowResumenModal(true);
+  };
+
+  const handleExportNom004Pdf = () => {
+    ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
+  };
+
   const isFemenino = patient.sexo === 'F';
 
   return (
-    <div className="space-y-5 max-w-6xl animate-in fade-in duration-200">
+    <div
+      className={`space-y-5 max-w-6xl animate-in fade-in duration-200 ${
+        isFullScreen
+          ? 'fixed inset-0 z-50 bg-slate-900/95 overflow-y-auto p-4 md:p-8 backdrop-blur-md max-w-none shadow-2xl'
+          : ''
+      }`}
+    >
       <HisPanel
         title="⚡ Ache-Swift — Historia Clínica NOM-004"
         subtitle={
           fieldsLocked && hasData
             ? 'Expediente clínico guardado — pulse Editar para modificar'
-            : 'Captura estructurada asistida con negaciones inteligentes, somatometría y catálogo CIE-10'
+            : 'Captura estructurada asistida con Clinical Core API, negaciones inteligentes, somatometría y catálogo CIE-10'
         }
         actions={
           <SectionLockActions
@@ -267,12 +294,30 @@ export function HistoriaClinicaSuite({
               <>
                 <button
                   type="button"
+                  onClick={handleGenerateSoapSummary}
+                  className="his-btn-primary flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold"
+                  title="Genera automáticamente la síntesis estructurada SOAP con el motor clínico"
+                >
+                  <Sparkles className="w-4 h-4" strokeWidth={2} />
+                  Síntesis SOAP
+                </button>
+                <button
+                  type="button"
                   onClick={() => setShowResumenModal(true)}
                   className="his-btn-print flex items-center gap-1.5"
                   title="Abre el editor interactivo y generador del resumen narrativo SOAP"
                 >
                   <FileText className="w-4 h-4" strokeWidth={2} />
-                  Resumen SOAP (Editor)
+                  Resumen SOAP
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportNom004Pdf}
+                  className="his-btn-secondary flex items-center gap-1.5 font-bold"
+                  title="Generar y previsualizar expediente clínico oficial NOM-004 en PDF"
+                >
+                  <Printer className="w-4 h-4" strokeWidth={1.75} />
+                  PDF NOM-004
                 </button>
                 <button
                   type="button"
@@ -291,18 +336,101 @@ export function HistoriaClinicaSuite({
                 </button>
                 <button
                   type="button"
-                  onClick={() => PdfExportService.generateAndOpenPdf(patient, 'hospital', profile)}
-                  className="his-btn-secondary flex items-center gap-1.5"
-                  title="Ver o imprimir formato PDF hospitalario"
+                  onClick={() => setIsFullScreen((prev) => !prev)}
+                  className="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition border border-slate-700"
+                  title={isFullScreen ? 'Salir de pantalla completa' : 'Modo Focus / Pantalla Completa'}
                 >
-                  <Printer className="w-4 h-4" strokeWidth={1.75} />
-                  PDF Hospital
+                  {isFullScreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
                 </button>
               </>
             }
           />
         }
       >
+        {/* Banner de Auditoría NOM-004 en Vivo */}
+        <div className={`p-3.5 rounded-xl border mb-4 bg-gradient-to-r ${
+          audit.score >= 90
+            ? 'from-emerald-950/40 via-slate-900 to-slate-900 border-emerald-500/40 text-emerald-300'
+            : audit.score >= 75
+            ? 'from-blue-950/40 via-slate-900 to-slate-900 border-blue-500/40 text-blue-300'
+            : 'from-amber-950/40 via-slate-900 to-slate-900 border-amber-500/40 text-amber-300'
+        }`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className={`p-2 rounded-xl border ${
+                audit.score >= 75 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' : 'bg-amber-500/20 border-amber-500/40 text-amber-400'
+              }`}>
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                    Auditoría NOM-004-SSA3 / NOM-024-SSA3
+                  </span>
+                  <span className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
+                    audit.aptoParaFirma ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  }`}>
+                    {audit.aptoParaFirma ? '✓ Apto para firma legal' : '⚠️ Campos requeridos pendientes'}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-400 mt-0.5">
+                  Cumplimiento del expediente: <b className="text-white">{audit.score}%</b> ({audit.items.filter(i => i.cumplido).length} de {audit.items.length} criterios normativos)
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="w-28 bg-slate-800 rounded-full h-2.5 overflow-hidden border border-slate-700">
+                <div
+                  className={`h-full transition-all duration-500 ${
+                    audit.score >= 90 ? 'bg-emerald-500' : audit.score >= 75 ? 'bg-blue-500' : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${audit.score}%` }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAuditDetails((prev) => !prev)}
+                className="text-xs font-bold px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition"
+              >
+                {showAuditDetails ? 'Ocultar Criterios' : 'Ver Criterios'}
+              </button>
+            </div>
+          </div>
+
+          {/* Panel Desplegable de Criterios y Sugerencias */}
+          {showAuditDetails && (
+            <div className="mt-3 pt-3 border-t border-slate-800 text-xs space-y-2 animate-in fade-in duration-150">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                {audit.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`p-2 rounded-lg border flex items-start gap-2 ${
+                      item.cumplido
+                        ? 'bg-emerald-950/20 border-emerald-800/40 text-emerald-300'
+                        : 'bg-rose-950/20 border-rose-800/40 text-rose-300'
+                    }`}
+                  >
+                    <span className="mt-0.5">{item.cumplido ? '✓' : '✗'}</span>
+                    <div>
+                      <div className="font-semibold text-[11px] leading-tight">{item.label}</div>
+                      {item.observacion && (
+                        <div className="text-[10px] text-slate-400 mt-0.5">{item.observacion}</div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {audit.sugerencias.length > 0 && (
+                <div className="p-2 rounded-lg bg-blue-950/30 border border-blue-800/40 text-blue-300 flex items-center gap-2 mt-2">
+                  <Info className="w-4 h-4 shrink-0 text-blue-400" />
+                  <span><b>Sugerencia:</b> {audit.sugerencias.join(' ')}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Banner de Acceso a Formato Ache-Swift en ventana independiente */}
         <AcheSwiftLauncher patient={patient} profile={profile} variant="banner" className="mb-4" />
 

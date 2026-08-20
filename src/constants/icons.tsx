@@ -66,6 +66,9 @@ import {
   Info,
   CheckCheck,
   FileSpreadsheet,
+  ShieldCheck,
+  Zap,
+  Minimize,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -162,4 +165,7 @@ export {
   Info,
   CheckCheck,
   FileSpreadsheet,
+  ShieldCheck,
+  Zap,
+  Minimize,
 };
