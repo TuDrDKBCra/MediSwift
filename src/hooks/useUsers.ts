@@ -31,6 +31,7 @@ function toFirestoreProfile(data: UserProfileInput) {
     telefono: data.telefono?.trim() || null,
     area: data.area?.trim() || null,
     activo: data.activo,
+    canDeleteStaff: !!data.canDeleteStaff,
   };
 }
 
@@ -55,6 +56,7 @@ export function useUsers(enabled: boolean) {
             ...data,
             uid: d.id,
             username: data.username || emailToUsername(data.email || ''),
+            canDeleteStaff: data.role === 'administradora' ? true : !!data.canDeleteStaff,
           });
         });
         list.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));

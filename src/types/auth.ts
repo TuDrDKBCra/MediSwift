@@ -46,6 +46,7 @@ export interface UserProfile {
   telefono?: string;
   area?: string;
   activo: boolean;
+  canDeleteStaff?: boolean;
   isDemoAccount?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -60,4 +61,5 @@ export interface UserProfileInput {
   telefono?: string;
   area?: string;
   activo: boolean;
+  canDeleteStaff?: boolean;
 }

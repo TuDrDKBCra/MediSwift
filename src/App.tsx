@@ -729,7 +729,12 @@ export default function App() {
 
           {activeSection === 'usuarios' && canManageUsers && (
             <main className={`flex-1 overflow-y-auto p-4 lg:p-5 ${theme.content}`}>
-              <UsersAdminView theme={theme} onNotify={triggerNotification} />
+              <UsersAdminView
+                theme={theme}
+                currentUserProfile={uiProfile}
+                isAdminAccount={isAdminAccount}
+                onNotify={triggerNotification}
+              />
             </main>
           )}
 

@@ -2,12 +2,13 @@ import { useState, type FormEvent } from 'react';
 import type { Theme } from '../types';
 import type { UserProfile, UserRole } from '../types/auth';
 import { ROLE_LABELS, requiresCedulaProfesional } from '../constants/permissions';
-import { Pencil } from '../constants/icons';
+import { Pencil, ShieldCheck } from '../constants/icons';
 import { emailToUsername } from '../constants/institution';
 
 interface Props {
   user: UserProfile;
   theme: Theme;
+  isSuperAdmin?: boolean;
   onClose: () => void;
   onSave: (data: {
     nombre: string;
@@ -17,6 +18,7 @@ interface Props {
     telefono?: string;
     area?: string;
     activo: boolean;
+    canDeleteStaff?: boolean;
   }) => Promise<void>;
 }
 
@@ -32,7 +34,7 @@ const AREAS_SUGERIDAS = [
   'Administración',
 ];
 
-export function EditUserModal({ user, theme, onClose, onSave }: Props) {
+export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSave }: Props) {
   const [form, setForm] = useState({
     nombre: user.nombre,
     role: user.role,
@@ -41,6 +43,7 @@ export function EditUserModal({ user, theme, onClose, onSave }: Props) {
     telefono: user.telefono ?? '',
     area: user.area ?? '',
     activo: user.activo,
+    canDeleteStaff: user.role === 'administradora' ? true : !!user.canDeleteStaff,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +100,7 @@ export function EditUserModal({ user, theme, onClose, onSave }: Props) {
                 role,
                 especialidad: role === 'especialista' || role === 'cirujano' ? f.especialidad : '',
                 cedulaProfesional: requiresCedulaProfesional(role) ? f.cedulaProfesional : '',
+                canDeleteStaff: role === 'administradora' ? true : f.canDeleteStaff,
               }));
             }}
             className={`px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
@@ -146,14 +150,37 @@ export function EditUserModal({ user, theme, onClose, onSave }: Props) {
             />
           )}
 
-          <label className={`flex items-center gap-2 sm:col-span-2 text-sm ${theme.text}`}>
-            <input
-              type="checkbox"
-              checked={form.activo}
-              onChange={(e) => setForm((f) => ({ ...f, activo: e.target.checked }))}
-            />
-            Cuenta activa (puede iniciar sesión)
-          </label>
+          <div className="sm:col-span-2 space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+            <label className={`flex items-center gap-2 text-sm font-semibold ${theme.text}`}>
+              <input
+                type="checkbox"
+                checked={form.activo}
+                onChange={(e) => setForm((f) => ({ ...f, activo: e.target.checked }))}
+                className="rounded text-mdc-blue focus:ring-mdc-teal"
+              />
+              Cuenta activa (puede iniciar sesión en el hospital)
+            </label>
+
+            {isSuperAdmin && form.role !== 'administradora' && (
+              <label className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.canDeleteStaff}
+                  onChange={(e) => setForm((f) => ({ ...f, canDeleteStaff: e.target.checked }))}
+                  className="rounded text-amber-600 focus:ring-amber-500 mt-0.5"
+                />
+                <div>
+                  <span className="flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Delegar permiso de eliminación de personal
+                  </span>
+                  <span className="font-normal text-[11px] opacity-90 block mt-0.5">
+                    Permite a este usuario eliminar cuentas de empleados en el módulo de usuarios.
+                  </span>
+                </div>
+              </label>
+            )}
+          </div>
         </div>
 
         {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
