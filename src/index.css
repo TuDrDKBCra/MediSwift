@@ -4,20 +4,20 @@
 
 @layer base {
   :root {
-    --mdc-navy: #1a2e4a;
-    --mdc-teal: #2ec4b6;
-    --mdc-gold: #f4b400;
-    --mdc-blue: #0077b6;
-    --mdc-blue-dark: #005f8f;
-    --mdc-light: #f4f8fb;
+    --mdc-navy: #0f1f33;
+    --mdc-teal: #0d9488;
+    --mdc-gold: #d97706;
+    --mdc-blue: #0284c7;
+    --mdc-blue-dark: #0369a1;
+    --mdc-light: #f8fafc;
     --app-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
-    --his-content: #dce3ea;
+    --his-content: #eef2f6;
     --his-surface: #ffffff;
-    --his-panel-header: #f1f5f9;
-    --his-text: #0a1525;
+    --his-panel-header: #f8fafc;
+    --his-text: #090d16;
     --his-text-muted: #334155;
     --his-text-subtle: #475569;
-    --his-border: #64748b;
+    --his-border: #94a3b8;
   }
 
   /* THEME PRESETS (Apariencia) */
@@ -160,12 +160,12 @@
 
   [data-theme='dark'] {
     --his-content: #020617;
-    --his-surface: #1e293b;
-    --his-panel-header: #0f172a;
-    --his-text: #f8fafc;
-    --his-text-muted: #cbd5e1;
-    --his-text-subtle: #94a3b8;
-    --his-border: #64748b;
+    --his-surface: #0f172a;
+    --his-panel-header: #1e293b;
+    --his-text: #ffffff;
+    --his-text-muted: #e2e8f0;
+    --his-text-subtle: #cbd5e1;
+    --his-border: #475569;
   }
 
   html {
