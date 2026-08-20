@@ -58,6 +58,7 @@ import {
   Heart,
   Baby,
   TrendingUp,
+  Monitor,
   RotateCcw,
   Check,
   Edit3,
@@ -176,4 +177,5 @@ export {
   PieChart,
   SlidersHorizontal,
   RefreshCw,
+  Monitor,
 };

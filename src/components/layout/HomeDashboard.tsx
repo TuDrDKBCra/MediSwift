@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { Patient, Theme } from '../../types';
 import type { AppSection } from '../../constants/navigation';
@@ -6,8 +7,10 @@ import { BRAND_NAME, BRAND_TAGLINE } from '../../constants/brandMeta';
 import { BrandLogo } from '../BrandLogo';
 import { ROLE_LABELS } from '../../constants/permissions';
 import type { UserRole } from '../../types/auth';
-import { AlertTriangle, Users, ArrowRight } from '../../constants/icons';
+import { AlertTriangle, Users, ArrowRight, Monitor, Download, ShieldCheck } from '../../constants/icons';
 import { RoleAccessMap } from '../RoleAccessMap';
+import { ExecutivePresentationModal } from './ExecutivePresentationModal';
+import { PlatformStatusModal } from './PlatformStatusModal';
 
 interface Props {
   theme: Theme;
@@ -54,6 +57,9 @@ export function HomeDashboard({
   unreadMessages,
   onNavigate,
 }: Props) {
+  const [showPresentationModal, setShowPresentationModal] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+
   const waitingTriage = patients.filter((p) => p.estado === 'Espera Triage').length;
   const inConsult = patients.filter((p) => p.estado === 'En Consulta').length;
   const urgentRed = patients.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta').length;
@@ -69,24 +75,58 @@ export function HomeDashboard({
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 pb-8">
+      {/* 1. Header Institucional de Bienvenida */}
       <header className={`rounded-2xl border p-5 sm:p-6 lg:p-8 ${theme.panel}`} aria-label="Bienvenida">
-        <div className="flex flex-wrap items-center gap-4 lg:gap-6">
-          <BrandLogo className="h-12 sm:h-14 lg:h-16" alt={BRAND_NAME} />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold uppercase tracking-widest text-mdc-teal">{BRAND_TAGLINE}</p>
-            <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black ${theme.text}`}>{BRAND_NAME}</h1>
-            <p className={`text-sm mt-1 ${theme.muted}`}>
-              <span className="font-semibold text-mdc-blue dark:text-mdc-teal">{displayName}</span>
-              {' · '}
-              {ROLE_LABELS[role]}
-            </p>
-            <p className={`text-xs mt-2 ${theme.muted}`}>
-              Elija un módulo grande o use la barra inferior en móvil. Lo prioritario es la cola de pacientes.
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-4 lg:gap-6">
+          <div className="flex items-center gap-4">
+            <BrandLogo className="h-12 sm:h-14 lg:h-16" alt={BRAND_NAME} />
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-widest text-teal-600 dark:text-teal-400">{BRAND_TAGLINE}</p>
+              <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black ${theme.text}`}>{BRAND_NAME}</h1>
+              <p className={`text-sm mt-1 ${theme.muted}`}>
+                <span className="font-semibold text-mdc-blue dark:text-teal-400">{displayName}</span>
+                {' · '}
+                {ROLE_LABELS[role]}
+              </p>
+            </div>
+          </div>
+
+          {/* Botones de Presentación Ejecutiva y Transparencia */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPresentationModal(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-mdc-blue hover:bg-mdc-blue-dark text-white font-bold text-xs shadow-md transition transform active:scale-95"
+              title="Abrir diapositivas interactivas para presentación institucional"
+            >
+              <Monitor className="w-4 h-4" />
+              <span>Ver Presentación Ejecutiva</span>
+            </button>
+
+            <a
+              href="/docs/Presentacion_Ejecutiva_MediSwift_Hospital.pptx"
+              download
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition"
+              title="Descargar presentación en formato PowerPoint / Google Slides"
+            >
+              <Download className="w-4 h-4" />
+              <span>Descargar .PPTX</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => setShowStatusModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-xs transition"
+              title="Ver aspectos listos y fases de optimización continua"
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <span>Estado & Roadmap</span>
+            </button>
           </div>
         </div>
       </header>
 
+      {/* 2. Alerta de Pacientes Prioritarios en Triage */}
       {primaryUrgent && (
         <button
           type="button"
@@ -113,25 +153,27 @@ export function HomeDashboard({
         </button>
       )}
 
+      {/* 3. Métricas Rápidas del Censo */}
       {allowedSections.includes('urgencias') && (
         <section aria-label="Resumen de cola" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatCard
             theme={theme}
             label="En espera"
             value={waitingTriage}
-            accent={waitingTriage > 0 ? 'text-red-600' : 'text-mdc-teal'}
+            accent={waitingTriage > 0 ? 'text-red-600' : 'text-teal-600 dark:text-teal-400'}
             icon={Users}
           />
-          <StatCard theme={theme} label="Activos" value={totalActive} accent="text-mdc-blue" icon={Users} />
+          <StatCard theme={theme} label="Activos" value={totalActive} accent="text-mdc-blue dark:text-sky-400" icon={Users} />
           {urgentRed > 0 && (
             <StatCard theme={theme} label="Urgentes" value={urgentRed} accent="text-red-600" icon={AlertTriangle} />
           )}
           {inConsult > 0 && (
-            <StatCard theme={theme} label="En consulta" value={inConsult} accent="text-amber-600" icon={Users} />
+            <StatCard theme={theme} label="En consulta" value={inConsult} accent="text-amber-600 dark:text-amber-400" icon={Users} />
           )}
         </section>
       )}
 
+      {/* 4. Selector de Módulos */}
       <section aria-labelledby="modulos-heading">
         <h2 id="modulos-heading" className={`text-sm font-bold uppercase tracking-wide mb-3 sm:mb-4 ${theme.muted}`}>
           Módulos del hospital
@@ -157,11 +199,11 @@ export function HomeDashboard({
                 aria-label={`Ir a ${section.label}${badge ? `, ${badgeCount} pendientes` : ''}`}
               >
                 {badge ? (
-                  <span className="absolute top-2 right-2 min-w-[22px] h-[22px] rounded-full bg-mdc-teal text-mdc-navy text-[11px] font-bold flex items-center justify-center px-1">
+                  <span className="absolute top-2 right-2 min-w-[22px] h-[22px] rounded-full bg-teal-600 text-white text-[11px] font-bold flex items-center justify-center px-1">
                     {badgeCount > 9 ? '9+' : badgeCount}
                   </span>
                 ) : null}
-                <Icon className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 text-mdc-teal" strokeWidth={1.5} aria-hidden />
+                <Icon className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 text-teal-600 dark:text-teal-400" strokeWidth={1.5} aria-hidden />
                 <span className={`font-bold text-sm lg:text-base text-center ${theme.text}`}>{section.label}</span>
                 <span className={`text-[10px] lg:text-xs text-center leading-tight ${theme.muted}`}>
                   {SECTION_HINTS[section.id]}
@@ -178,7 +220,21 @@ export function HomeDashboard({
         </p>
       )}
 
+      {/* 5. Mapa de Permisos y Roles */}
       <RoleAccessMap theme={theme} currentRole={role} />
+
+      {/* Modales Ejecutivos */}
+      <ExecutivePresentationModal
+        isOpen={showPresentationModal}
+        theme={theme}
+        onClose={() => setShowPresentationModal(false)}
+      />
+
+      <PlatformStatusModal
+        isOpen={showStatusModal}
+        theme={theme}
+        onClose={() => setShowStatusModal(false)}
+      />
     </div>
   );
 }

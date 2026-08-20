@@ -3,7 +3,19 @@ import type { ThemeMode } from '../hooks/useThemeMode';
 import type { UserProfile } from '../types/auth';
 import type { SessionIdentity } from '../types/comms';
 import { ROLE_LABELS } from '../constants/permissions';
-import { Sun, Moon, LogOut, KeyRound, Settings, User, Eye, Palette, Keyboard } from '../constants/icons';
+import {
+  Sun,
+  Moon,
+  LogOut,
+  KeyRound,
+  Settings,
+  User,
+  Eye,
+  Palette,
+  Keyboard,
+  Monitor,
+  ShieldCheck,
+} from '../constants/icons';
 
 interface Props {
   profile: UserProfile;
@@ -19,6 +31,8 @@ interface Props {
   onOpenAppearance?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenPresentation?: () => void;
+  onOpenStatus?: () => void;
 }
 
 export function UserAccountMenu({
@@ -35,6 +49,8 @@ export function UserAccountMenu({
   onOpenAppearance,
   onOpenGeneralSettings,
   onOpenShortcuts,
+  onOpenPresentation,
+  onOpenStatus,
 }: Props) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -77,6 +93,46 @@ export function UserAccountMenu({
               <p className="text-[10px] text-mdc-teal">{ROLE_LABELS[profile.role]}</p>
               {identity?.area && <p className="text-[10px] text-slate-300 mt-0.5">{identity.area}</p>}
             </div>
+
+            {/* Accesos Ejecutivos Directos */}
+            {onOpenPresentation ? (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  onOpenPresentation();
+                }}
+                className="menu-item text-teal-300 font-semibold"
+              >
+                <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
+                Presentación Ejecutiva (.pptx)
+              </button>
+            ) : (
+              <a
+                href="/docs/presentacion-mediswift.html"
+                target="_blank"
+                rel="noreferrer"
+                onClick={close}
+                className="menu-item text-teal-300 font-semibold"
+              >
+                <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
+                Presentación Ejecutiva (.pptx)
+              </a>
+            )}
+
+            {onOpenStatus && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  onOpenStatus();
+                }}
+                className="menu-item text-emerald-300"
+              >
+                <ShieldCheck className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
+                Estado de Plataforma & Roadmap
+              </button>
+            )}
 
             {onRolePreview && (
               <button type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">

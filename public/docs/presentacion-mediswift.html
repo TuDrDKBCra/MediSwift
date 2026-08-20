@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medi-Swift HIS v2.0 — Presentación Ejecutiva Institucional</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0f1f33;
+      --navy-light: #1a2e4a;
+      --teal: #0d9488;
+      --teal-light: #2dd4bf;
+      --blue: #0284c7;
+      --gold: #d97706;
+      --red: #dc2626;
+      --dark: #090d16;
+      --light-bg: #f8fafc;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--navy);
+      color: #ffffff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Top Navigation Bar */
+    .top-bar {
+      background: rgba(15, 31, 51, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+    }
+
+    .brand-tag {
+      background: rgba(13, 148, 136, 0.2);
+      color: var(--teal-light);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .actions-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      border: none;
+    }
+
+    .btn-download {
+      background: var(--teal);
+      color: #fff;
+    }
+    .btn-download:hover {
+      background: #0f766e;
+      transform: translateY(-1px);
+    }
+
+    .btn-nav {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+    .btn-nav:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Presentation Deck Container */
+    .deck-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      max-width: 1300px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .slide {
+      background: var(--light-bg);
+      color: var(--text);
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 80vh;
+      border-radius: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      display: none;
+      flex-direction: column;
+      padding: 48px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      animation: fadeIn 0.3s ease;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.99); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    /* Slide Dark Cover */
+    .slide.dark-slide {
+      background: linear-gradient(135deg, #0a1727 0%, #0f1f33 100%);
+      color: #ffffff;
+    }
+
+    .slide-eyebrow {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--blue);
+      margin-bottom: 6px;
+    }
+
+    .dark-slide .slide-eyebrow {
+      color: var(--teal-light);
+    }
+
+    .slide-title {
+      font-size: 28px;
+      font-weight: 900;
+      line-height: 1.2;
+      color: var(--dark);
+      margin-bottom: 24px;
+    }
+
+    .dark-slide .slide-title {
+      color: #ffffff;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      flex: 1;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      flex: 1;
+    }
+
+    .grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+      flex: 1;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--dark);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      flex: 1;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      align-self: flex-start;
+    }
+
+    /* Slide Controls */
+    .slide-controls {
+      background: rgba(15, 31, 51, 0.9);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .slide-counter {
+      font-size: 13px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    .key-hint {
+      font-size: 11px;
+      color: #64748b;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .slide {
+        aspect-ratio: auto;
+        min-height: 600px;
+        padding: 24px;
+      }
+      .grid-2, .grid-3, .grid-5 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="brand-title">
+      <span>🏥 Hospital Médica de la Ciudad</span>
+      <span class="brand-tag">Medi-Swift HIS v2.0</span>
+    </div>
+    <div class="actions-group">
+      <a href="/docs/Presentacion_Ejecutiva_MediSwift_Hospital.pptx" download class="btn btn-download">
+        📥 Descargar PowerPoint (.pptx)
+      </a>
+      <a href="/" class="btn btn-nav">
+        ⬅ Volver al Sistema
+      </a>
+    </div>
+  </header>
+
+  <!-- Deck Container -->
+  <main class="deck-container">
+
+    <!-- Slide 1 -->
+    <section class="slide dark-slide active" id="slide-1">
+      <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+        <div class="slide-eyebrow">HOSPITAL MÉDICA DE LA CIUDAD · MEXICALI, B.C.</div>
+        <h1 style="font-size: 42px; font-weight: 900; line-height: 1.1; margin-bottom: 16px;">
+          Medi-Swift HIS v2.0
+        </h1>
+        <p style="font-size: 18px; color: #cbd5e1; max-width: 800px; line-height: 1.5; margin-bottom: 36px;">
+          Plataforma Integral de Gestión Hospitalaria, Expediente Clínico NOM-004, Conciliación de Aseguradoras y Analítica Estratégica en Tiempo Real.
+        </p>
+        <div style="background: rgba(26, 46, 74, 0.8); border: 1px solid #334155; border-radius: 12px; padding: 16px 24px; max-width: 750px;">
+          <p style="font-size: 13px; color: #94a3b8;">
+            <strong style="color: var(--teal-light);">Presentado a:</strong> Dirección General, Jefatura Médica, Coordinación de Enfermería y Personal Administrativo.<br>
+            <strong style="color: var(--teal-light);">Sede:</strong> Av. Madero #714, Mexicali B.C. · Versión Cloud v2.0
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide" id="slide-2">
+      <div class="slide-eyebrow">DIAGNÓSTICO OPERATIVO & OPORTUNIDAD DE TRANSFORMACIÓN</div>
+      <h2 class="slide-title">Superando los Cuellos de Botella de la Atención Tradicional</h2>
+      <div class="grid-2">
+        <div class="card" style="border-left: 4px solid #e11d48;">
+          <div class="card-title">📋 Expediente Físico y Tiempos Muertos</div>
+          <p class="card-desc">Búsqueda manual de hojas de enfermería y notas médicas en papel, generando esperas prolongadas y retrasos asistenciales en los cambios de turno.</p>
+        </div>
+        <div class="card" style="border-left: 4px solid #d97706;">
+          <div class="card-title">💼 Rechazo de Reclamaciones con Aseguradoras</div>
+          <p class="card-desc">Formatos de Quálitas, Chubb o GNP incompletos o con diagnósticos imprecisos que provocan glosas, retenciones de pago y atrasos de liquidación.</p>
+        </div>
+        <div class="card" style="border-left: 4px solid #2563eb;">
+          <div class="card-title">🛡️ Riesgo Normativo NOM-004 / COFEPRIS</div>
+          <p class="card-desc">Omisión involuntaria de criterios obligatorios de la norma (somatometría, antecedentes, pronóstico) en notas médicas manuscritas.</p>
+        </div>
+        <div class="card" style="border-left: 4px solid #059669;">
+          <div class="card-title">💊 Merma de Insumos y Medicamentos</div>
+          <p class="card-desc">Falta de trazabilidad sobre lotes con caducidad próxima en urgencias y desabastos imprevistos durante turnos nocturnos o fines de semana.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide" id="slide-3">
+      <div class="slide-eyebrow">ARQUITECTURA INTEGRAL DEL SISTEMA</div>
+      <h2 class="slide-title">Los 5 Pilares Tecnológicos de Medi-Swift HIS v2.0</h2>
+      <div class="grid-5">
+        <div class="card" style="border-top: 4px solid #dc2626;">
+          <div class="card-title" style="font-size: 13px;">1. Triage Manchester</div>
+          <p class="card-desc" style="font-size: 11px;">Priorización inmediata Rojo/Amarillo/Verde y recepción digital en &lt; 90 segundos.</p>
+        </div>
+        <div class="card" style="border-top: 4px solid #0284c7;">
+          <div class="card-title" style="font-size: 13px;">2. Clinical Core API</div>
+          <p class="card-desc" style="font-size: 11px;">Expediente NOM-004, auditoría 0-100%, síntesis SOAP y catálogo CIE-10 oficial.</p>
+        </div>
+        <div class="card" style="border-top: 4px solid #7c3aed;">
+          <div class="card-title" style="font-size: 13px;">3. Aseguradoras</div>
+          <p class="card-desc" style="font-size: 11px;">Plantillas Quálitas, Chubb, GNP, conciliación de siniestros y montos autorizados.</p>
+        </div>
+        <div class="card" style="border-top: 4px solid #059669;">
+          <div class="card-title" style="font-size: 13px;">4. Farmacia Central</div>
+          <p class="card-desc" style="font-size: 11px;">Rotación FIFO, semáforo de caducidades, alertas de stock mínimo y trazabilidad.</p>
+        </div>
+        <div class="card" style="border-top: 4px solid #d97706;">
+          <div class="card-title" style="font-size: 13px;">5. Business Intel.</div>
+          <p class="card-desc" style="font-size: 11px;">Dashboards ejecutivos en tiempo real y exportación de libros de Excel multi-hoja (.xlsx).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide" id="slide-4">
+      <div class="slide-eyebrow">MÓDULO 1 · TRIAGE MANCHESTER & RECEPCIÓN</div>
+      <h2 class="slide-title">Priorización Clínica Inmediata y Flujo Continuo</h2>
+      <div style="display: flex; flex-direction: column; gap: 12px; flex: 1;">
+        <div class="card" style="border-left: 5px solid #dc2626; padding: 14px 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: 800; font-size: 14px;">🔴 Nivel 1 · Rojo (Reanimación)</span>
+            <span style="font-size: 11px; font-weight: 800; color: #dc2626;">Meta: Inmediato (0 min)</span>
+          </div>
+          <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Compromiso hemodinámico o ventilatorio severo. Emite alerta visual prioritaria en el censo.</p>
+        </div>
+        <div class="card" style="border-left: 5px solid #d97706; padding: 14px 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: 800; font-size: 14px;">🟡 Nivel 2 · Amarillo (Urgencia)</span>
+            <span style="font-size: 11px; font-weight: 800; color: #d97706;">Meta: &lt; 15 minutos</span>
+          </div>
+          <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Dolor moderado a severo, traumatismos con deformidad o signos vitales con alteración moderada.</p>
+        </div>
+        <div class="card" style="border-left: 5px solid #059669; padding: 14px 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: 800; font-size: 14px;">🟢 Nivel 3 · Verde (No Urgente)</span>
+            <span style="font-size: 11px; font-weight: 800; color: #059669;">Meta: &lt; 45 minutos</span>
+          </div>
+          <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Consultas generales, curaciones programadas y padecimientos estables sin riesgo vital.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5 -->
+    <section class="slide" id="slide-5">
+      <div class="slide-eyebrow">MÓDULO 2 · EXPEDIENTE DIGITAL & CLINICAL CORE API</div>
+      <h2 class="slide-title">Auditoría NOM-004 en Vivo y Síntesis SOAP</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="badge" style="background: #e0f2fe; color: #0369a1;">Normatividad NOM-004</div>
+          <div class="card-title">Auditoría en Tiempo Real (0 a 100%)</div>
+          <p class="card-desc">Evalúa automáticamente los 11 campos reglamentarios y marca si el expediente está apto para firma legal.</p>
+        </div>
+        <div class="card">
+          <div class="badge" style="background: #f0fdf4; color: #15803d;">Productividad Médica</div>
+          <div class="card-title">Síntesis Estructurada SOAP</div>
+          <p class="card-desc">Genera en 1 clic el resumen (Subjetivo, Objetivo, Análisis, Plan) con reconocimiento de negaciones clínicas.</p>
+        </div>
+        <div class="card">
+          <div class="badge" style="background: #faf5ff; color: #7e22ce;">Estandarización OMS</div>
+          <div class="card-title">Catálogo Oficial 10,982 Códigos CIE-10</div>
+          <p class="card-desc">Búsqueda instantánea predictiva por texto o código nosológico para validez en informes médicos.</p>
+        </div>
+        <div class="card">
+          <div class="badge" style="background: #fef2f2; color: #b91c1c;">Validez Jurídica</div>
+          <div class="card-title">Exportación a PDF Membretado</div>
+          <p class="card-desc">Expediente oficial foliado listo para impresión y resguardo permanente en archivo clínico.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6 -->
+    <section class="slide" id="slide-6">
+      <div class="slide-eyebrow">MÓDULO 3 · ASEGURADORAS & COBRANZA</div>
+      <h2 class="slide-title">Conciliación Financiera y Agilidad con Ajustadores</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Compañías Aseguradoras Integradas</div>
+          <ul style="list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12px; margin-top: 10px;">
+            <li>✔ <strong>Quálitas Seguros:</strong> Informe Médico de Siniestro</li>
+            <li>✔ <strong>Chubb Seguros:</strong> Reclamaciones de Gastos Médicos</li>
+            <li>✔ <strong>GNP / AXA / MetLife / Atlas:</strong> Formatos Homologados</li>
+            <li>✔ <strong>Pacientes Particulares:</strong> Estado de cuenta y cobro en caja</li>
+          </ul>
+        </div>
+        <div class="card" style="background: var(--navy); color: #fff;">
+          <div class="card-title" style="color: #fff;">Impacto Financiero</div>
+          <p style="font-size: 12px; color: #cbd5e1; line-height: 1.8; margin-top: 8px;">
+            • Reducción del ciclo de cobro de 45 a 18 días promedio.<br>
+            • Cero rechazos por inconsistencia diagnóstica (CIE-10).<br>
+            • Conciliación transparente de montos autorizados vs saldos.<br>
+            • Exportación directa de informes clínicos para ajustador.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 7 -->
+    <section class="slide" id="slide-7">
+      <div class="slide-eyebrow">MÓDULO 4 · FARMACIA & CONTROL DE INVENTARIO</div>
+      <h2 class="slide-title">Prevención de Merma y Abasto Continuo</h2>
+      <div class="grid-3">
+        <div class="card">
+          <div style="font-size: 24px; font-weight: 900; color: var(--teal); margin-bottom: 4px;">FIFO</div>
+          <div class="card-title">Semáforo de Caducidades</div>
+          <p class="card-desc">Alertas preventivas a 30 y 60 días para rotación oportuna de soluciones parenterales y medicamentos.</p>
+        </div>
+        <div class="card">
+          <div style="font-size: 24px; font-weight: 900; color: var(--gold); margin-bottom: 4px;">Stock Mín.</div>
+          <div class="card-title">Punto de Reorden</div>
+          <p class="card-desc">Avisos automáticos de existencias críticas para evitar desabastos en turnos nocturnos y fines de semana.</p>
+        </div>
+        <div class="card">
+          <div style="font-size: 24px; font-weight: 900; color: var(--blue); margin-bottom: 4px;">100%</div>
+          <div class="card-title">Controlados</div>
+          <p class="card-desc">Registro estricto ligado a la cédula médica y folio del paciente, 100% auditable ante COFEPRIS.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 8 -->
+    <section class="slide" id="slide-8">
+      <div class="slide-eyebrow">MÓDULO 5 · BUSINESS INTELLIGENCE HOSPITALARIO</div>
+      <h2 class="slide-title">Tableros de Mando para Dirección y Administración</h2>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">🌐 Cockpit 360°</div>
+          <p class="card-desc">Ingresos brutos, costo estimado de insumos, margen operativo y tasa de ocupación de camas.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">🧬 Epidemiología</div>
+          <p class="card-desc">Morbilidad por capítulos CIE-10 (Trauma, Respiratorio, Cardio, Diabetes) y demografía.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">📥 Exportación Excel</div>
+          <p class="card-desc">Descarga de libros multicapa (.xlsx) con hojas de Censo, Aseguradoras, Finanzas y Farmacia.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 9 -->
+    <section class="slide" id="slide-9">
+      <div class="slide-eyebrow">SEGURIDAD & ROLES DE USUARIO</div>
+      <h2 class="slide-title">Control de Acceso Basado en Roles (RBAC)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">🔒 Dirección & Administración</div>
+          <p class="card-desc">Control total sobre tarifas, aseguradoras, personal, reportes financieros y configuración global.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">🩺 Médicos & Enfermería</div>
+          <p class="card-desc">Registro clínico NOM-004, recetas, signos vitales, solicitudes de laboratorio y alta del paciente.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">💊 Farmacia & Suministros</div>
+          <p class="card-desc">Dispensación de insumos, actualización de lotes, control de caducidades y existencias.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">💼 Admisión & Cobranza</div>
+          <p class="card-desc">Ingreso de pacientes, digitalización de pases médicos, captura de pólizas y cobro en caja.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 10 -->
+    <section class="slide" id="slide-10">
+      <div class="slide-eyebrow">TRANSPARENCIA OPERATIVA & ROADMAP</div>
+      <h2 class="slide-title">Aspectos Listos en Producción vs. Fases en Desarrollo</h2>
+      <div class="grid-2">
+        <div class="card" style="border-left: 4px solid #10b981;">
+          <div class="card-title" style="color: #065f46;">✅ Listo en la Nube (Producción)</div>
+          <ul style="font-size: 11.5px; line-height: 1.7; color: var(--dark); margin-top: 8px; padding-left: 16px;">
+            <li>Triage Manchester y recepción digital en tiempo real.</li>
+            <li>Expediente clínico NOM-004 con síntesis SOAP.</li>
+            <li>Plantillas y formatos para Quálitas, Chubb y GNP.</li>
+            <li>Inventario de farmacia con semáforo FIFO de caducidad.</li>
+            <li>Suite analítica y exportación a Excel (.xlsx).</li>
+          </ul>
+        </div>
+        <div class="card" style="border-left: 4px solid #f59e0b;">
+          <div class="card-title" style="color: #92400e;">🔄 Próximas Fases en Optimización</div>
+          <ul style="font-size: 11.5px; line-height: 1.7; color: var(--text-muted); margin-top: 8px; padding-left: 16px;">
+            <li>Homologación de Firma Electrónica Avanzada (FIEL / SAT).</li>
+            <li>Timbrado directo CFDI 4.0 con PAC certificado.</li>
+            <li>Lector de huella biométrica para admisión rápida.</li>
+            <li>Almacenamiento offline extendido para contingencias.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 11 -->
+    <section class="slide" id="slide-11">
+      <div class="slide-eyebrow">PLAN DE CAPACITACIÓN & ADOPCIÓN</div>
+      <h2 class="slide-title">Implementación Ágil en 4 Semanas</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; flex: 1;">
+        <div class="card" style="padding: 12px 18px;">
+          <strong>Semana 1 · Médicos y Enfermería:</strong> Talleres de 30 min sobre Triage, captura NOM-004 y recetas digitales.
+        </div>
+        <div class="card" style="padding: 12px 18px;">
+          <strong>Semana 2 · Farmacia y Admisión:</strong> Carga de inventario, semáforo FIFO y registro de aseguradoras.
+        </div>
+        <div class="card" style="padding: 12px 18px;">
+          <strong>Semana 3 · Cobranza y Seguros:</strong> Emisión de informes para ajustadores y conciliación de saldos.
+        </div>
+        <div class="card" style="padding: 12px 18px;">
+          <strong>Semana 4 · Operación Plena:</strong> Monitoreo de indicadores en el Cockpit de Business Intelligence.
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 12 -->
+    <section class="slide dark-slide" id="slide-12">
+      <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; align-items: center;">
+        <div class="slide-eyebrow">HOSPITAL MÉDICA DE LA CIUDAD</div>
+        <h2 style="font-size: 34px; font-weight: 900; margin-bottom: 16px;">
+          La Excelencia Médica Respaldada por Tecnología
+        </h2>
+        <p style="font-size: 16px; color: #cbd5e1; margin-bottom: 24px;">
+          Plataforma disponible en la nube:
+        </p>
+        <a href="https://mediswift-hospital.web.app/" target="_blank" style="font-size: 20px; font-weight: 800; color: var(--teal-light); text-decoration: underline; margin-bottom: 32px;">
+          https://mediswift-hospital.web.app/
+        </a>
+        <div style="display: flex; gap: 16px;">
+          <a href="/docs/Presentacion_Ejecutiva_MediSwift_Hospital.pptx" download class="btn btn-download" style="padding: 12px 24px; font-size: 14px;">
+            📥 Descargar PowerPoint Oficial (.pptx)
+          </a>
+          <a href="/" class="btn btn-nav" style="padding: 12px 24px; font-size: 14px;">
+            🏥 Entrar a Medi-Swift
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Controls Bar -->
+  <footer class="slide-controls">
+    <button type="button" class="btn btn-nav" id="prev-btn" onclick="prevSlide()">
+      ◀ Anterior
+    </button>
+    <div style="text-align: center;">
+      <span class="slide-counter" id="counter">1 / 12</span>
+      <div class="key-hint">Usa las teclas ⬅ ➡ o Espacio para navegar</div>
+    </div>
+    <button type="button" class="btn btn-nav" id="next-btn" onclick="nextSlide()">
+      Siguiente ▶
+    </button>
+  </footer>
+
+  <script>
+    let currentSlide = 1;
+    const totalSlides = 12;
+
+    function showSlide(index) {
+      if (index < 1) index = 1;
+      if (index > totalSlides) index = totalSlides;
+      currentSlide = index;
+
+      document.querySelectorAll('.slide').forEach((s, idx) => {
+        s.classList.toggle('active', idx + 1 === currentSlide);
+      });
+
+      document.getElementById('counter').innerText = `${currentSlide} / ${totalSlides}`;
+      document.getElementById('prev-btn').disabled = currentSlide === 1;
+      document.getElementById('next-btn').disabled = currentSlide === totalSlides;
+    }
+
+    function nextSlide() {
+      showSlide(currentSlide + 1);
+    }
+
+    function prevSlide() {
+      showSlide(currentSlide - 1);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        nextSlide();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        prevSlide();
+      }
+    });
+
+    showSlide(1);
+  </script>
+</body>
+</html>
