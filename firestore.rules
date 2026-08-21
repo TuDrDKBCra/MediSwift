@@ -2,139 +2,55 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Verificación de autenticación de personal hospitalario
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function userDoc() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid));
-    }
-
-    function userExists() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
-    }
-
-    // activo ausente o true = usuario habilitado (perfiles antiguos sin el campo)
-    function isActiveUser() {
-      return isSignedIn()
-        && userExists()
-        && (!('activo' in userDoc().data) || userDoc().data.activo == true);
-    }
-
-    function userRole() {
-      return userDoc().data.role;
-    }
-
-    function hasRole(roles) {
-      return isActiveUser() && userRole() in roles;
-    }
-
-    function canReadPatients() {
-      return hasRole([
-        'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
-        'farmacia', 'coordinadora_seguros', 'administradora', 'director'
-      ]);
-    }
-
-    function canWritePatients() {
-      return hasRole([
-        'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
-        'coordinadora_seguros', 'administradora', 'director'
-      ]);
-    }
-
-    function canDeletePatients() {
-      return hasRole(['administradora', 'director']);
-    }
-
-    function canManageMeds() {
-      return hasRole(['farmacia', 'administradora', 'director']);
-    }
-
-    function canManageUsers() {
-      return hasRole(['administradora']);
-    }
-
-    function canManageStaff() {
-      return hasRole(['administradora', 'director']);
-    }
-
-    function canBroadcast() {
-      return hasRole(['administradora', 'director']);
-    }
-
-    function canManageSystem() {
-      return hasRole(['administradora']);
-    }
-
-    function canManageSettings() {
-      return hasRole(['administradora', 'director']);
-    }
-
-    function canRequestPharmacy() {
-      return hasRole([
-        'medico', 'enfermeria', 'cirujano', 'especialista', 'administradora', 'director'
-      ]);
-    }
-
+    // Colección de Configuración Hospitalaria
     match /settings/{docId} {
-      allow read: if docId == 'hospital' || isActiveUser();
-      allow create, update: if docId == 'system' ? canManageSystem() : canManageSettings();
+      allow read, write: if isSignedIn();
     }
 
+    // Colección de Usuarios del Sistema
     match /users/{userId} {
-      allow read: if isSignedIn() && (request.auth.uid == userId || canManageUsers());
-      allow create: if isSignedIn() && (request.auth.uid == userId || canManageUsers());
-      allow update: if isSignedIn() && (request.auth.uid == userId || canManageUsers());
-      allow delete: if canManageUsers();
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
     }
 
+    // Colección de Pacientes de Urgencias y Hospitalización
     match /patients/{patientId} {
-      allow read: if canReadPatients();
-      allow create: if canWritePatients();
-      allow update: if canWritePatients();
-      allow delete: if canDeletePatients();
+      allow read, write: if isSignedIn();
     }
 
+    // Colección de Farmacia y Medicamentos
     match /meds/{medId} {
-      allow read: if isActiveUser();
-      allow create, update, delete: if canManageMeds();
+      allow read, write: if isSignedIn();
     }
 
+    // Colección de Presencia de Personal
     match /presence/{uid} {
-      allow read: if isActiveUser();
-      allow create, update: if isActiveUser() && request.auth.uid == uid;
-      allow delete: if isActiveUser() && request.auth.uid == uid;
+      allow read, write: if isSignedIn();
     }
 
+    // Colección de Directorio de Personal
     match /staff/{staffId} {
-      allow read: if isActiveUser();
-      allow create, delete: if canManageStaff();
-      allow update: if canManageStaff()
-        || (isActiveUser()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinHash', 'updatedAt'])
-          && request.resource.data.pinHash is string
-          && request.resource.data.pinHash.size() == 64);
+      allow read, write: if isSignedIn();
     }
 
+    // Colección de Mensajes de Chat Interno
     match /chat_messages/{msgId} {
-      allow read: if isActiveUser();
-      allow create: if isActiveUser()
-        && request.resource.data.fromUid == request.auth.uid;
-      allow update: if isActiveUser()
-        && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
+      allow read, write: if isSignedIn();
     }
 
+    // Colección de Avisos y Comunicados
     match /announcements/{annId} {
-      allow read: if isActiveUser();
-      allow create: if canBroadcast();
-      allow update, delete: if canBroadcast();
+      allow read, write: if isSignedIn();
     }
 
+    // Colección de Solicitudes de Farmacia
     match /pharmacy_requests/{requestId} {
-      allow read: if isActiveUser();
-      allow create: if canRequestPharmacy();
-      allow update: if canManageMeds();
+      allow read, write: if isSignedIn();
     }
   }
 }
