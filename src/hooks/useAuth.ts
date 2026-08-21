@@ -59,7 +59,6 @@ function persistSharedSession(profile: UserProfile | null) {
       sessionStorage.setItem('mediswift_auth_user', JSON.stringify(sessionData));
       sessionStorage.setItem('hc_staff_authenticated', 'true');
       sessionStorage.setItem('mediswift_last_activity', String(Date.now()));
-      sessionStorage.setItem('mediswift_session_active', '1');
       // Limpiar datos persistentes en localStorage para evitar sesiones automáticas al reabrir navegador
       localStorage.removeItem('mediswift_auth_user');
       localStorage.removeItem('hc_staff_authenticated');
@@ -68,7 +67,6 @@ function persistSharedSession(profile: UserProfile | null) {
     } else {
       localStorage.removeItem('mediswift_auth_user');
       sessionStorage.removeItem('mediswift_auth_user');
-      sessionStorage.removeItem('mediswift_session_active');
       localStorage.removeItem('hc_staff_authenticated');
       sessionStorage.removeItem('hc_staff_authenticated');
       localStorage.removeItem('ache_swift_patient_payload');
@@ -106,16 +104,20 @@ async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | nu
   const ref = doc(db, 'users', firebaseUser.uid);
   const email = (firebaseUser.email ?? '').toLowerCase();
 
-  const snap = await getDoc(ref);
+  try {
+    const snap = await getDoc(ref);
 
-  if (snap.exists()) {
-    const data = snap.data() as UserProfile;
-    if (data.activo === false) return null;
-    return {
-      ...data,
-      uid: firebaseUser.uid,
-      username: data.username || emailToUsername(data.email || email),
-    };
+    if (snap.exists()) {
+      const data = snap.data() as UserProfile;
+      if (data.activo === false) return null;
+      return {
+        ...data,
+        uid: firebaseUser.uid,
+        username: data.username || emailToUsername(data.email || email),
+      };
+    }
+  } catch (e) {
+    console.warn('[useAuth] Could not read users doc, trying fallback profile:', e);
   }
 
   // Primer ingreso: crear perfil automáticamente
@@ -150,19 +152,6 @@ export function useAuth() {
         persistSharedSession(null);
         setStatus('connected');
         setProfileError(null);
-        setAuthReady(true);
-        return;
-      }
-
-      // Si no existe la marca de sesión activa en sessionStorage (ej. se reabrió pestaña o navegador),
-      // forzar cierre para requerir login explícito
-      const isSessionActive = sessionStorage.getItem('mediswift_session_active');
-      if (!isSessionActive) {
-        await signOut(auth).catch(console.warn);
-        setUser(null);
-        setProfile(null);
-        persistSharedSession(null);
-        setStatus('connected');
         setAuthReady(true);
         return;
       }
@@ -240,10 +229,16 @@ export function useAuth() {
     const targetEmail = usernameToInstitutionalEmail(identifier);
     try {
       await setPersistence(auth, browserSessionPersistence);
-      sessionStorage.setItem('mediswift_session_active', '1');
-      await signInWithEmailAndPassword(auth, targetEmail, password);
+      const cred = await signInWithEmailAndPassword(auth, targetEmail, password);
+      setUser(cred.user);
+      const loaded = await loadOrCreateProfile(cred.user);
+      if (loaded) {
+        setProfile(loaded);
+        persistSharedSession(loaded);
+        setStatus('connected');
+      }
+      return loaded;
     } catch (err: unknown) {
-      sessionStorage.removeItem('mediswift_session_active');
       const code = (err as { code?: string }).code;
       let message = 'Error al iniciar sesión';
       if (

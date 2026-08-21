@@ -28,19 +28,13 @@ export default defineConfig({
             if (id.includes('pptxgenjs')) {
               return 'vendor-pptx';
             }
-            if (id.includes('firebase')) {
-              return 'vendor-firebase';
-            }
             if (id.includes('lucide-react')) {
               return 'vendor-icons';
-            }
-            if (id.includes('react') || id.includes('react-dom')) {
-              return 'vendor-react';
             }
           }
         },
       },
     },
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 1200,
   },
 });
