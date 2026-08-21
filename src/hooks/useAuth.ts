@@ -20,6 +20,7 @@ import {
   emailToUsername,
 } from '../constants/institution';
 import { isDemoEmail } from '../constants/demo';
+import { stripUndefined } from '../utils/firestore';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'error';
 
@@ -93,10 +94,10 @@ async function createProfile(
     nombre: nombre ?? firebaseUser.displayName ?? email.split('@')[0] ?? 'Usuario',
     role,
     activo: true,
-    isDemoAccount: isDemoAccount || undefined,
+    isDemoAccount: !!isDemoAccount,
     createdAt: new Date().toISOString(),
   };
-  await setDoc(ref, { ...profile, updatedAt: serverTimestamp() });
+  await setDoc(ref, stripUndefined({ ...profile, updatedAt: serverTimestamp() }));
   return profile;
 }
 

@@ -18,12 +18,13 @@ import {
   usernameToInstitutionalEmail,
   emailToUsername,
 } from '../constants/institution';
+import { stripUndefined } from '../utils/firestore';
 
 function toFirestoreProfile(data: UserProfileInput) {
   const medical = requiresCedulaProfesional(data.role);
   const specialist = data.role === 'especialista' || data.role === 'cirujano';
-  return {
-    username: data.username ? data.username.trim().toLowerCase() : undefined,
+  return stripUndefined({
+    username: data.username ? data.username.trim().toLowerCase() : null,
     nombre: data.nombre.trim(),
     role: data.role,
     especialidad: specialist ? data.especialidad?.trim() || null : null,
@@ -32,7 +33,7 @@ function toFirestoreProfile(data: UserProfileInput) {
     area: data.area?.trim() || null,
     activo: data.activo,
     canDeleteStaff: !!data.canDeleteStaff,
-  };
+  });
 }
 
 export function useUsers(enabled: boolean) {
