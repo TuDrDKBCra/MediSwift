@@ -1,10 +1,15 @@
 import type { Cie10Entry } from '../types/cie10';
 
+export interface IndexedCie10Entry extends Cie10Entry {
+  _normCode?: string;
+  _normDesc?: string;
+}
+
 export function formatDiagnosticoCie10(code: string, desc: string): string {
   return `${code} — ${desc}`;
 }
 
-function norm(value: string): string {
+export function norm(value: string): string {
   return value
     .toLowerCase()
     .normalize('NFD')
@@ -12,15 +17,39 @@ function norm(value: string): string {
     .trim();
 }
 
-export function searchCie10Catalog(catalog: Cie10Entry[], query: string, limit = 25): Cie10Entry[] {
+/**
+ * Precomputa las cadenas normalizadas para las 11,000 entradas de CIE-10.
+ * Se ejecuta una sola vez al cargar el catálogo en memoria, evitando 11,000 llamadas a normalize() y RegExp por cada pulsación de tecla.
+ */
+export function indexCie10Catalog(catalog: Cie10Entry[]): IndexedCie10Entry[] {
+  return catalog.map((entry) => {
+    const existing = entry as IndexedCie10Entry;
+    if (existing._normCode && existing._normDesc) return existing;
+    return {
+      code: entry.code,
+      desc: entry.desc,
+      _normCode: entry.code.toLowerCase(),
+      _normDesc: norm(entry.desc),
+    };
+  });
+}
+
+export function searchCie10Catalog(
+  catalog: (Cie10Entry | IndexedCie10Entry)[],
+  query: string,
+  limit = 25,
+): Cie10Entry[] {
   const q = norm(query);
   if (!q || q.length < 2 || !catalog.length) return [];
 
   const words = q.split(/\s+/).filter((w) => w.length >= 2);
+  const results: { entry: Cie10Entry; score: number }[] = [];
 
-  const scored = catalog.map((entry) => {
-    const code = entry.code.toLowerCase();
-    const desc = norm(entry.desc);
+  for (let i = 0; i < catalog.length; i++) {
+    const item = catalog[i] as IndexedCie10Entry;
+    const code = item._normCode || (item._normCode = item.code.toLowerCase());
+    const desc = item._normDesc || (item._normDesc = norm(item.desc));
+
     let score = 0;
 
     if (code === q) score += 120;
@@ -31,16 +60,31 @@ export function searchCie10Catalog(catalog: Cie10Entry[], query: string, limit =
     else if (desc.startsWith(q)) score += 65;
     else if (desc.includes(q)) score += 35;
 
-    for (const w of words) {
-      if (desc.includes(w)) score += 14;
-      if (code.includes(w)) score += 10;
+    if (score === 0) {
+      let matchedWord = false;
+      for (let j = 0; j < words.length; j++) {
+        const w = words[j];
+        if (desc.includes(w)) {
+          score += 14;
+          matchedWord = true;
+        }
+        if (code.includes(w)) {
+          score += 10;
+          matchedWord = true;
+        }
+      }
+      if (!matchedWord) continue;
+    } else {
+      for (let j = 0; j < words.length; j++) {
+        const w = words[j];
+        if (desc.includes(w)) score += 14;
+        if (code.includes(w)) score += 10;
+      }
     }
 
-    return { entry, score };
-  })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || a.entry.code.localeCompare(b.entry.code, 'es'))
-    .slice(0, limit);
+    results.push({ entry: item, score });
+  }
 
-  return scored.map((x) => x.entry);
+  results.sort((a, b) => b.score - a.score || a.entry.code.localeCompare(b.entry.code, 'es'));
+  return results.slice(0, limit).map((x) => x.entry);
 }

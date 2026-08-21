@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Cie10CatalogFile, Cie10Entry } from '../types/cie10';
-import { searchCie10Catalog } from '../utils/cie10Search';
+import { searchCie10Catalog, indexCie10Catalog } from '../utils/cie10Search';
 
 const CATALOG_URL = '/data/cie10-catalog.json';
 const STORAGE_KEY = 'mediswift_cie10_catalog_v1';
@@ -18,7 +18,7 @@ function readSessionCache(): Cie10Entry[] | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Cie10CatalogFile;
     if (!parsed?.entries?.length) return null;
-    return tuplesToEntries(parsed.entries);
+    return indexCie10Catalog(tuplesToEntries(parsed.entries));
   } catch {
     return null;
   }
@@ -46,7 +46,7 @@ async function fetchCatalog(): Promise<Cie10Entry[]> {
       .then(async (res) => {
         if (!res.ok) throw new Error('No se pudo cargar el catálogo CIE-10');
         const file = (await res.json()) as Cie10CatalogFile;
-        const entries = tuplesToEntries(file.entries ?? []);
+        const entries = indexCie10Catalog(tuplesToEntries(file.entries ?? []));
         memoryCache = entries;
         writeSessionCache(file);
         return entries;
