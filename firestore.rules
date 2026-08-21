@@ -83,14 +83,10 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isSignedIn() && request.auth.uid == userId;
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isSignedIn() && request.auth.uid == userId
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.activo == resource.data.activo
-        && request.resource.data.email == resource.data.email;
-      allow read, update, delete: if canManageUsers();
-      allow create: if canManageUsers();
+      allow read: if isSignedIn() && (request.auth.uid == userId || canManageUsers());
+      allow create: if isSignedIn() && (request.auth.uid == userId || canManageUsers());
+      allow update: if isSignedIn() && (request.auth.uid == userId || canManageUsers());
+      allow delete: if canManageUsers();
     }
 
     match /patients/{patientId} {
