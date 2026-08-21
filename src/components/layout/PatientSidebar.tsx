@@ -1,5 +1,6 @@
 import type { Patient, Theme } from '../../types';
 import { ESTADOS_PACIENTE } from '../../constants/catalogs';
+import { STATUS_CONFIG } from '../../constants/patientStatus';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatReceptionDateTime } from '../../utils/datetime';
 
@@ -78,6 +79,7 @@ export function PatientSidebar({
           <tbody>
             {patients.map((pat) => {
               const { hora } = formatReceptionDateTime(pat.fechaIngreso, pat.horaRecepcion);
+              const statusInfo = STATUS_CONFIG[pat.estado];
               return (
                 <tr
                   key={pat.id}
@@ -89,7 +91,11 @@ export function PatientSidebar({
                   <td className="px-3 py-2.5">
                     <div className={`font-semibold text-sm leading-tight truncate max-w-[160px] ${theme.text}`}>{pat.nombre}</div>
                     <div className="text-[10px] font-mono text-mdc-blue mt-0.5">{pat.id}</div>
-                    <div className={`text-[10px] ${theme.muted}`}>{pat.estado}</div>
+                    <div className="mt-1">
+                      <span className={`inline-block text-[9px] px-1.5 py-0.5 rounded font-bold border ${statusInfo?.badgeClass || 'bg-slate-100 text-slate-700'}`}>
+                        {pat.estado}
+                      </span>
+                    </div>
                   </td>
                   <td className="px-1 py-2.5 text-center">
                     <span className="text-[10px] font-bold text-mdc-gold">{hora}</span>

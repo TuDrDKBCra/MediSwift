@@ -65,7 +65,7 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
       fechaIngreso: new Date().toISOString(),
       horaRecepcion,
       prioridad,
-      estado: 'Espera Triage',
+      estado: 'Registrado',
       aseguradora,
       edad: fechaNacimiento
         ? (ageFromBirthDate(fechaNacimiento) ?? 0)

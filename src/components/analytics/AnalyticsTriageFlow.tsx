@@ -5,14 +5,13 @@ import { Activity, Clock } from '../../constants/icons';
 interface Props {
   patients: Patient[];
   theme: Theme;
-  onSelectPatient: (id: string) => void;
   onQuickFilter: (key: string, value: string) => void;
+  onSelectPatient?: (id: string) => void;
 }
 
 export function AnalyticsTriageFlow({
   patients,
   theme,
-  onSelectPatient,
   onQuickFilter,
 }: Props) {
   // Grupos demográficos
@@ -53,18 +52,27 @@ export function AnalyticsTriageFlow({
 
   // Distribución por estado de flujo
   const statusFlow = useMemo(() => {
-    const counts: Record<Patient['estado'], number> = {
-      'Espera Triage': 0,
-      'En Consulta': 0,
-      'Espera Aseguradora': 0,
-      'Hospitalizado': 0,
-      'Ambulatorio': 0,
-      'Alta': 0,
+    const counts: Record<string, number> = {
+      Registrado: 0,
+      'Pendiente de autorización': 0,
+      'En toma de signos vitales': 0,
+      'En consulta': 0,
+      'En espera de medicamentos': 0,
+      'En sala de espera': 0,
+      Hospitalizado: 0,
+      Ambulatorio: 0,
+      Alta: 0,
     };
 
     patients.forEach((p) => {
-      if (counts[p.estado] !== undefined) {
-        counts[p.estado]++;
+      let st = p.estado;
+      if (st === 'Espera Triage') st = 'Registrado';
+      if (st === 'Espera Aseguradora') st = 'Pendiente de autorización';
+
+      if (counts[st] !== undefined) {
+        counts[st]++;
+      } else {
+        counts[st] = 1;
       }
     });
 
@@ -82,7 +90,7 @@ export function AnalyticsTriageFlow({
               Embudo y Estado de Flujo de Atención en Urgencias
             </h3>
             <p className={`text-xs ${theme.muted}`}>
-              Transición de pacientes desde su recepción hasta el egreso hospitalario
+              Transición de pacientes desde su registro hasta el egreso hospitalario
             </p>
           </div>
           <span className="text-xs font-bold text-slate-500">
@@ -90,25 +98,26 @@ export function AnalyticsTriageFlow({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 pt-2">
           {[
-            { key: 'Espera Triage', label: '1. Espera Triage', color: 'bg-amber-500', border: 'border-amber-500/30' },
-            { key: 'En Consulta', label: '2. En Consulta', color: 'bg-blue-500', border: 'border-blue-500/30' },
-            { key: 'Espera Aseguradora', label: '3. Aseguradora', color: 'bg-purple-500', border: 'border-purple-500/30' },
-            { key: 'Hospitalizado', label: '4. Hospitalizado', color: 'bg-rose-500', border: 'border-rose-500/30' },
-            { key: 'Ambulatorio', label: '5. Ambulatorio', color: 'bg-teal-500', border: 'border-teal-500/30' },
-            { key: 'Alta', label: '6. Alta / Egresado', color: 'bg-emerald-500', border: 'border-emerald-500/30' },
+            { key: 'Registrado', label: '1. Registrado', color: 'bg-blue-500', border: 'border-blue-500/30' },
+            { key: 'Pendiente de autorización', label: '2. Pendiente Auth.', color: 'bg-amber-500', border: 'border-amber-500/30' },
+            { key: 'En toma de signos vitales', label: '3. En Signos', color: 'bg-purple-500', border: 'border-purple-500/30' },
+            { key: 'En consulta', label: '4. En Consulta', color: 'bg-teal-500', border: 'border-teal-500/30' },
+            { key: 'En espera de medicamentos', label: '5. Espera Meds', color: 'bg-cyan-500', border: 'border-cyan-500/30' },
+            { key: 'En sala de espera', label: '🛋️ Sala Espera', color: 'bg-slate-500', border: 'border-slate-500/30' },
+            { key: 'Alta', label: '6. Alta', color: 'bg-emerald-500', border: 'border-emerald-500/30' },
           ].map((step) => {
-            const count = statusFlow[step.key as Patient['estado']] || 0;
+            const count = statusFlow[step.key] || 0;
             const pct = ((count / (patients.length || 1)) * 100).toFixed(0);
 
             return (
               <div
                 key={step.key}
                 onClick={() => onQuickFilter('status', step.key)}
-                className={`p-3.5 rounded-xl border ${step.border} bg-slate-50 dark:bg-slate-800/60 cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition`}
+                className={`p-3 rounded-xl border ${step.border} bg-slate-50 dark:bg-slate-800/60 cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition`}
               >
-                <span className="text-[10px] uppercase font-extrabold text-slate-500 block truncate">
+                <span className="text-[10px] uppercase font-extrabold text-slate-500 block truncate" title={step.label}>
                   {step.label}
                 </span>
                 <div className="text-xl font-black mt-1 text-slate-900 dark:text-white">
@@ -181,51 +190,32 @@ export function AnalyticsTriageFlow({
 
           <div className="space-y-3 pt-2">
             {[
-              {
-                prioridad: 'Rojo',
-                titulo: 'Nivel 1 · Reanimación / Emergencia Vital',
-                tiempoMeta: 'Atención inmediata (0 min)',
-                color: 'bg-red-600',
-                border: 'border-red-500/30',
-                bg: 'bg-red-500/10',
-                count: patients.filter((p) => p.prioridad === 'Rojo').length,
-              },
-              {
-                prioridad: 'Amarillo',
-                titulo: 'Nivel 2 · Urgencia Calificada',
-                tiempoMeta: 'Atención prioritaria (< 15 min)',
-                color: 'bg-amber-500',
-                border: 'border-amber-500/30',
-                bg: 'bg-amber-500/10',
-                count: patients.filter((p) => p.prioridad === 'Amarillo').length,
-              },
-              {
-                prioridad: 'Verde',
-                titulo: 'Nivel 3 · No Urgente / Atención General',
-                tiempoMeta: 'Consulta estándar (< 45 min)',
-                color: 'bg-emerald-500',
-                border: 'border-emerald-500/30',
-                bg: 'bg-emerald-500/10',
-                count: patients.filter((p) => p.prioridad === 'Verde').length,
-              },
+              { level: 'Rojo', label: '🔴 Nivel 1 - Reanimación (Inmediato)', target: '0 min' },
+              { level: 'Amarillo', label: '🟡 Nivel 2/3 - Urgencia / Emergencia', target: '< 30 min' },
+              { level: 'Verde', label: '🟢 Nivel 4/5 - Urgencia Menor / No Urgente', target: '< 120 min' },
             ].map((t) => {
-              const pct = ((t.count / (patients.length || 1)) * 100).toFixed(1);
+              const count = patients.filter((p) => p.prioridad === t.level).length;
+              const pct = ((count / (patients.length || 1)) * 100).toFixed(1);
+
               return (
                 <div
-                  key={t.prioridad}
-                  onClick={() => onQuickFilter('triage', t.prioridad)}
-                  className={`p-3.5 rounded-xl border ${t.border} ${t.bg} flex items-center justify-between cursor-pointer hover:shadow-md transition`}
+                  key={t.level}
+                  onClick={() => onQuickFilter('triage', t.level)}
+                  className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 flex justify-between items-center cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50 transition"
                 >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full ${t.color}`} />
-                      <span className="text-xs font-black text-slate-900 dark:text-white">{t.titulo}</span>
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                      {t.label}
                     </div>
-                    <span className="text-[10px] text-slate-500 font-semibold block">{t.tiempoMeta}</span>
+                    <div className="text-[10px] text-slate-500">
+                      Meta de atención: {t.target}
+                    </div>
                   </div>
                   <div className="text-right">
-                    <span className="text-lg font-black text-slate-900 dark:text-white">{t.count}</span>
-                    <span className="text-[10px] text-slate-500 font-bold block">{pct}%</span>
+                    <span className="text-base font-black text-slate-900 dark:text-white">
+                      {count}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block">({pct}%)</span>
                   </div>
                 </div>
               );
@@ -233,35 +223,6 @@ export function AnalyticsTriageFlow({
           </div>
         </div>
       </div>
-
-      {/* 3. Pacientes Críticos en Cola Activa */}
-      {patients.some((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta') && (
-        <div className="p-4 rounded-2xl bg-red-600/10 border-2 border-red-500 text-red-950 dark:text-red-100 space-y-2">
-          <div className="flex items-center gap-2 font-black text-sm text-red-600 dark:text-red-400">
-            <Activity className="w-4 h-4 animate-spin" />
-            <span>Pacientes en Triage Rojo que Requieren Atención Crítica Inmediata:</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1">
-            {patients
-              .filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta')
-              .map((p) => (
-                <div
-                  key={p.id}
-                  onClick={() => onSelectPatient(p.id)}
-                  className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-red-300 dark:border-red-800 flex items-center justify-between cursor-pointer hover:shadow"
-                >
-                  <div>
-                    <span className="font-black text-xs block text-slate-900 dark:text-white">{p.nombre}</span>
-                    <span className="text-[10px] text-slate-500">{p.edad} años · {p.estado}</span>
-                  </div>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded bg-red-600 text-white">
-                    Ver Expediente
-                  </span>
-                </div>
-              ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

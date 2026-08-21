@@ -14,8 +14,17 @@ import {
   Shield,
   Zap,
   Trash2,
+  ArrowRight,
+  Clock,
+  CheckCircle,
+  ClipboardList,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
+import {
+  ALL_PATIENT_ESTADOS,
+  STATUS_CONFIG,
+  getWorkflowTransitions,
+} from '../../constants/patientStatus';
 
 interface Props {
   patient: Patient;
@@ -49,6 +58,8 @@ export function PatientBanner({
   onOpenHistoriaClinica,
 }: Props) {
   const { fecha, hora } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
+  const statusInfo = STATUS_CONFIG[patient.estado] || STATUS_CONFIG['Registrado'];
+  const transitions = getWorkflowTransitions(patient);
 
   const fields = [
     { label: 'Folio', value: patient.id, mono: true },
@@ -83,6 +94,10 @@ export function PatientBanner({
           <span className={`px-2.5 py-0.5 text-xs rounded-full font-black shadow-sm shrink-0 ${prioridadStyles[patient.prioridad]}`}>
             {patient.prioridad}
           </span>
+          {/* Badge del estatus actual */}
+          <span className={`text-xs px-2.5 py-0.5 rounded-lg font-bold shadow-sm border ${statusInfo.badgeClass}`}>
+            {statusInfo.stepNumber ? `${statusInfo.stepNumber}. ` : ''}{patient.estado}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -113,15 +128,14 @@ export function PatientBanner({
               id="estado-paciente"
               value={patient.estado}
               onChange={(e) => onStatusChange(e.target.value as Patient['estado'])}
-              className="text-xs font-bold bg-slate-800 border border-slate-600 text-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal flex-1 sm:flex-none min-w-[9.5rem]"
+              className="text-xs font-bold bg-slate-800 border border-slate-600 text-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal flex-1 sm:flex-none min-w-[10.5rem]"
               aria-label="Estado del paciente"
             >
-              <option value="Espera Triage">Espera Triage</option>
-              <option value="En Consulta">En Consulta</option>
-              <option value="Espera Aseguradora">Espera Aseguradora</option>
-              <option value="Hospitalizado">Hospitalizado</option>
-              <option value="Ambulatorio">Ambulatorio</option>
-              <option value="Alta">Alta</option>
+              {ALL_PATIENT_ESTADOS.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
             </select>
           ) : (
             <span className="text-xs text-slate-300 px-2 py-1 border border-slate-600 rounded">{patient.estado}</span>
@@ -140,6 +154,62 @@ export function PatientBanner({
           )}
         </div>
       </div>
+
+      {/* Barra de Transición de Estatus & Flujo Rápido (1 clic para avanzar según orden solicitado) */}
+      {canChangeStatus && (
+        <div className="bg-[#081524] px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/60">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 text-mdc-teal" />
+              Flujo de Atención:
+            </span>
+            <span className="text-slate-300 hidden md:inline text-[11px]">
+              {statusInfo.description}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Opción intermedia: Sala de Espera */}
+            {transitions.waitingRoomOption && (
+              <button
+                type="button"
+                onClick={() => onStatusChange(transitions.waitingRoomOption!.status)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 shadow-sm transition active:scale-95"
+                title="Pasar al paciente a sala de espera entre turnos"
+              >
+                <span>🛋️ En sala de espera</span>
+              </button>
+            )}
+
+            {/* Opción si requiere autorización previa */}
+            {transitions.authRequiredOption && (
+              <button
+                type="button"
+                onClick={() => onStatusChange(transitions.authRequiredOption!.status)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-950/60 hover:bg-amber-900 text-amber-200 border border-amber-700/80 shadow-sm transition active:scale-95"
+                title="Marcar como pendiente de autorización de aseguradora"
+              >
+                <ClipboardList className="w-3.5 h-3.5 text-amber-400" />
+                <span>{transitions.authRequiredOption.label}</span>
+              </button>
+            )}
+
+            {/* Botón Principal: Avanzar al siguiente estatus según orden */}
+            {transitions.primaryNext && (
+              <button
+                type="button"
+                onClick={() => onStatusChange(transitions.primaryNext!.status)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-teal-600 to-mdc-blue hover:from-teal-500 hover:to-sky-500 text-white shadow-md transition active:scale-95 ring-1 ring-white/20"
+                title={`Avanzar al siguiente estatus: ${transitions.primaryNext.status}`}
+              >
+                <CheckCircle className="w-4 h-4 text-teal-200" />
+                <span>{transitions.primaryNext.label}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-white/80" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Barra de Acciones Rápidas (Ergonomía de Ratón Fitts's Law) */}
       {onTabChange && (
@@ -173,35 +243,40 @@ export function PatientBanner({
         </div>
       )}
 
-      {/* Datos demográficos */}
-      <div className={`px-4 lg:px-6 py-2 ${isDark ? 'bg-slate-800' : 'bg-white'}`}>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-4 gap-y-2 text-sm lg:hidden">
-          {fields.map((f) => (
-            <div key={f.label}>
-              <span className="field-label text-[10px] uppercase tracking-wide font-semibold block">{f.label}</span>
-              <span className={`field-value font-semibold ${f.mono ? 'font-mono text-mdc-blue text-xs' : ''} ${f.highlight ? 'text-mdc-gold font-black' : ''}`}>
-                {f.value}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="hidden lg:block overflow-x-auto">
-          <table className="w-full text-sm his-data-table">
-            <tbody>
-              <tr>
-                {fields.map((f) => (
-                  <td key={f.label} className="pr-6 py-1 whitespace-nowrap">
-                    <span className="field-label text-[10px] uppercase tracking-wide font-semibold block">{f.label}</span>
-                    <span className={`field-value font-semibold ${f.mono ? 'font-mono text-mdc-blue' : ''} ${f.highlight ? 'text-mdc-gold font-black' : ''}`}>
-                      {f.value}
-                    </span>
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <PatientScanLinks patient={patient} compact />
+      {/* Ficha técnica con datos del paciente */}
+      <div
+        className={`px-4 lg:px-6 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs border-b ${
+          isDark
+            ? 'bg-slate-900/95 text-slate-100 border-slate-700'
+            : 'bg-white text-slate-950 border-slate-300 shadow-sm'
+        }`}
+      >
+        {fields.map(({ label, value, mono, highlight }) => (
+          <div key={label} className="flex items-baseline gap-1.5">
+            <span
+              className={`text-[10px] uppercase tracking-wider font-extrabold ${
+                isDark ? 'text-slate-400' : 'text-slate-700'
+              }`}
+            >
+              {label}:
+            </span>
+            <span
+              className={`font-semibold ${mono ? 'font-mono text-xs' : ''} ${
+                highlight
+                  ? isDark
+                    ? 'text-mdc-gold font-bold'
+                    : 'text-amber-700 font-extrabold'
+                  : isDark
+                    ? 'text-slate-100'
+                    : 'text-slate-950 font-bold'
+              }`}
+            >
+              {value}
+            </span>
+          </div>
+        ))}
+
+        <PatientScanLinks patient={patient} />
       </div>
     </div>
   );

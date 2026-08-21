@@ -42,9 +42,12 @@ export const ASEGURADORAS = [
 
 export const ESTADOS_PACIENTE = [
   'Todos',
-  'Espera Triage',
-  'En Consulta',
-  'Espera Aseguradora',
+  'Registrado',
+  'Pendiente de autorización',
+  'En toma de signos vitales',
+  'En consulta',
+  'En espera de medicamentos',
+  'En sala de espera',
   'Hospitalizado',
   'Ambulatorio',
   'Alta',

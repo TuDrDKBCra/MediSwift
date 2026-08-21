@@ -4,6 +4,7 @@ import { HisPanel } from '../components/ui/HisPanel';
 import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
+import { STATUS_CONFIG } from '../constants/patientStatus';
 import { Users, Trash2, AlertTriangle, X } from '../constants/icons';
 
 interface Props {
@@ -88,7 +89,7 @@ export function PatientsView({
                     </span>
                   </td>
                   <td onClick={() => onSelect(p.id)} className="py-2.5 pr-3 cursor-pointer">
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border ${STATUS_CONFIG[p.estado]?.badgeClass || 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}>
                       {p.estado}
                     </span>
                   </td>

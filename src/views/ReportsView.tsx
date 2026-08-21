@@ -322,9 +322,12 @@ export function ReportsView({
               className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
             >
               <option value="all">Todos los estados</option>
-              <option value="Espera Triage">Espera Triage</option>
-              <option value="En Consulta">En Consulta</option>
-              <option value="Espera Aseguradora">Espera Aseguradora</option>
+              <option value="Registrado">Registrado</option>
+              <option value="Pendiente de autorización">Pendiente de autorización</option>
+              <option value="En toma de signos vitales">En toma de signos vitales</option>
+              <option value="En consulta">En consulta</option>
+              <option value="En espera de medicamentos">En espera de medicamentos</option>
+              <option value="En sala de espera">En sala de espera</option>
               <option value="Hospitalizado">Hospitalizado</option>
               <option value="Ambulatorio">Ambulatorio</option>
               <option value="Alta">Alta</option>

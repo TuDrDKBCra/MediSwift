@@ -6,12 +6,18 @@ export type { NotaMedicaNom004 };
 export type { ClinicalEvent, Hospitalizacion };
 
 export type PatientEstado =
-  | 'Espera Triage'
+  | 'Registrado'
+  | 'Pendiente de autorización'
+  | 'En toma de signos vitales'
+  | 'En consulta'
   | 'En Consulta'
-  | 'Espera Aseguradora'
+  | 'En espera de medicamentos'
+  | 'En sala de espera'
   | 'Hospitalizado'
   | 'Ambulatorio'
-  | 'Alta';
+  | 'Alta'
+  | 'Espera Triage'
+  | 'Espera Aseguradora';
 
 export interface PatientDocumentScan {
   url: string;
