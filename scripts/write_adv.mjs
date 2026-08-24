@@ -1,0 +1,1 @@
+import fs from \ fs\; import path from \path\; import vm from \vm\; console.log(\ready\);

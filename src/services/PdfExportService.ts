@@ -1,4 +1,3 @@
-import { PDFDocument } from 'pdf-lib';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
@@ -39,6 +38,7 @@ export class PdfExportService {
       } else if (template === 'chubb') {
         pdfBytesFilled = await fillChubbPdf(pdfBytes, patient, profile);
       } else {
+        const { PDFDocument } = await import('pdf-lib');
         const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
         const form = pdfDoc.getForm();
         this.fillHospitalFormat(form, patient);

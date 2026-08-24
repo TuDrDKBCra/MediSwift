@@ -74,6 +74,14 @@ import {
   PieChart,
   SlidersHorizontal,
   RefreshCw,
+  Bed,
+  Calculator,
+  Copy,
+  Folder,
+  BookOpen,
+  ShieldAlert,
+  CheckCircle2,
+  XCircle,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -178,4 +186,12 @@ export {
   SlidersHorizontal,
   RefreshCw,
   Monitor,
+  Bed,
+  Calculator,
+  Copy,
+  Folder,
+  BookOpen,
+  ShieldAlert,
+  CheckCircle2,
+  XCircle,
 };

@@ -4,7 +4,7 @@ import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import type { Med } from '../types';
 import pharmacyData from '../data/pharmacy-inventory.json';
-import { medDocId } from '../utils/pharmacyImport';
+import { medDocId } from '../utils/pharmacyId';
 import { stripUndefined } from '../utils/firestore';
 
 function mapDoc(id: string, data: Record<string, unknown>): Med {

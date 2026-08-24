@@ -16,25 +16,31 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('xlsx')) {
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+              return 'vendor-react';
+            }
+            if (/[\\/]node_modules[\\/](@firebase|firebase|idb)[\\/]/.test(id)) {
+              return 'vendor-firebase';
+            }
+            if (/[\\/]node_modules[\\/]xlsx[\\/]/.test(id)) {
               return 'vendor-xlsx';
             }
-            if (id.includes('docx') || id.includes('docxtemplater') || id.includes('pizzip')) {
+            if (/[\\/]node_modules[\\/](docx|docxtemplater|pizzip|re2js)[\\/]/.test(id)) {
               return 'vendor-docs';
             }
-            if (id.includes('pdf-lib')) {
+            if (/[\\/]node_modules[\\/](@pdf-lib|pdf-lib|pako)[\\/]/.test(id)) {
               return 'vendor-pdf';
             }
-            if (id.includes('pptxgenjs')) {
+            if (/[\\/]node_modules[\\/]pptxgenjs[\\/]/.test(id)) {
               return 'vendor-pptx';
             }
-            if (id.includes('lucide-react')) {
+            if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) {
               return 'vendor-icons';
             }
           }
         },
       },
     },
-    chunkSizeWarningLimit: 1200,
+    chunkSizeWarningLimit: 600,
   },
 });

@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
+import type { UserProfile } from '../types/auth';
 import { HisPanel } from './ui/HisPanel';
 import { useInsurerFormats } from '../hooks/useInsurerFormats';
 import { PdfViewer } from './PdfViewer';
 import { findInsurerForPatient, formatsWithPdf } from '../utils/insurerMatch';
-import { Shield, FileText, Download, AlertTriangle } from '../constants/icons';
-import type { UserProfile } from '../types/auth';
+import { Shield, FileText, Download, AlertTriangle, CheckCircle2, XCircle } from '../constants/icons';
 import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
 import { fillChubbPdf } from '../utils/chubbFill';
 import { isOnlyHistoriaClinicaInsurer } from '../constants/aseguradoras';
 import { openFilePreview, openUrlPreview } from '../utils/filePreview';
+import { InsurerValidator } from '../utils/insurerValidator';
+import { InsurerDocumentsVault } from './insurance/InsurerDocumentsVault';
 
 interface Props {
   patient: Patient;
@@ -53,6 +55,11 @@ export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpe
   const onlyHc = isOnlyHistoriaClinicaInsurer(insurer?.nombre ?? patient.aseguradora ?? '');
   const isAutoFillable = isQualitas || isChubb;
   const activeFormat = pdfFormats.find((f) => f.id === formatId);
+
+  const validation = useMemo(
+    () => InsurerValidator.validatePatientForExport(patient, insurer?.nombre),
+    [patient, insurer?.nombre]
+  );
 
   const hasClinical =
     !!patient.historiaClinicaNom004 &&
@@ -131,6 +138,51 @@ export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpe
         title={`Informe — ${patient.aseguradora || 'Sin aseguradora'}`}
         subtitle={`Paciente: ${patient.nombre} · Use la nota médica ya capturada para autollenar el PDF`}
       >
+        {/* Pre-Flight Checklist de Aseguradora (Opción 3B) */}
+        <div className={`p-4 mb-5 rounded-2xl border ${validation.isValidForExport ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-amber-500/10 border-amber-500/30'} space-y-3`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-mdc-blue" />
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                  Validador Pre-Flight de Requisitos para Siniestro
+                </h4>
+                <p className={`text-[11px] ${theme.muted}`}>
+                  Auditoría de {validation.totalChecks} parámetros requeridos por {insurer?.nombre || 'la aseguradora'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`text-xs font-black px-3 py-1 rounded-full border ${validation.isValidForExport ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'}`}>
+                {validation.score}% Completo
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1 border-t border-slate-200 dark:border-slate-800 text-xs">
+            {validation.checks.map((c) => (
+              <div key={c.id} className="flex items-start gap-2 p-2 rounded-lg bg-white/70 dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60">
+                {c.isValid ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <XCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                )}
+                <div className="min-w-0">
+                  <p className="font-bold truncate text-[11px]">{c.label}</p>
+                  <p className={`text-[10px] truncate ${c.isValid ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                    {c.message}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Repositorio Documental Digital (Opción 3C) */}
+        <div className="mb-5">
+          <InsurerDocumentsVault patient={patient} theme={theme} />
+        </div>
+
         {onlyHc && (
           <div className="flex gap-2 p-3 mb-4 rounded-lg border border-amber-400 bg-amber-50 dark:bg-amber-900/20">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.75} />

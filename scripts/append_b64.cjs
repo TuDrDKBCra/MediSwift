@@ -1,0 +1,1 @@
+const fs = require('fs'); const path = require('path'); const [dest, b64] = process.argv.slice(2); if (!dest || !b64) { console.error('Usage: dest b64'); process.exit(1); } fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.appendFileSync(dest, Buffer.from(b64, 'base64').toString('utf8'), 'utf8'); console.log('Appended to:', dest);

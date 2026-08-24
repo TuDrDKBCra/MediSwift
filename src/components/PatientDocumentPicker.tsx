@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import type { Theme } from '../types';
-import { Upload, X, FileText, Image as ImageIcon } from '../constants/icons';
+import { Upload, X, FileText, Image as ImageIcon, Sparkles } from '../constants/icons';
 import { SCAN_ACCEPT, validateScanFile } from '../utils/patientDocuments';
+import { extractTextFromScan } from '../utils/imageOcr';
+import type { ExtractedIdData } from '../utils/ineOcrParser';
 
 interface Props {
   label: string;
@@ -9,14 +11,25 @@ interface Props {
   theme: Theme;
   file: File | null;
   onChange: (file: File | null) => void;
+  isOcrEnabled?: boolean;
+  onExtractData?: (data: ExtractedIdData) => void;
 }
 
-export function PatientDocumentPicker({ label, hint, theme, file, onChange }: Props) {
+export function PatientDocumentPicker({
+  label,
+  hint,
+  theme,
+  file,
+  onChange,
+  isOcrEnabled,
+  onExtractData,
+}: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
 
-  const handleFile = (next: File | undefined) => {
+  const handleFile = async (next: File | undefined) => {
     setError(null);
     if (!next) return;
     const validation = validateScanFile(next);
@@ -28,6 +41,16 @@ export function PatientDocumentPicker({ label, hint, theme, file, onChange }: Pr
     const url = next.type.startsWith('image/') ? URL.createObjectURL(next) : null;
     setPreviewUrl(url);
     onChange(next);
+
+    if (isOcrEnabled && onExtractData) {
+      setIsScanning(true);
+      try {
+        const extracted = await extractTextFromScan(next);
+        onExtractData(extracted);
+      } finally {
+        setIsScanning(false);
+      }
+    }
   };
 
   const clear = () => {
@@ -70,6 +93,12 @@ export function PatientDocumentPicker({ label, hint, theme, file, onChange }: Pr
           <div className="min-w-0 flex-1">
             <p className={`text-xs font-medium truncate ${theme.text}`}>{file.name}</p>
             <p className={`text-[10px] ${theme.muted}`}>{(file.size / 1024).toFixed(0)} KB</p>
+            {isScanning && (
+              <div className="flex items-center gap-1.5 text-[10px] font-bold text-teal-600 dark:text-teal-400 mt-1 animate-pulse">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Extrayendo datos de la identificación…</span>
+              </div>
+            )}
           </div>
         </div>
       ) : (

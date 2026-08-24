@@ -1,5 +1,5 @@
 import type { Patient } from '../types';
-import { ageFromBirthDate } from './datetime';
+import { ageFromBirthDate } from './datetime.ts';
 
 /** Edad en años al día de hoy; prioriza fecha de nacimiento si existe. */
 export function getPatientAge(patient: Pick<Patient, 'fechaNacimiento' | 'edad'>): number {

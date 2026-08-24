@@ -1,6 +1,7 @@
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import { ExternalLink, Stethoscope } from '../../constants/icons';
+import { mediSwiftToAcheSwiftFormData } from '../../utils/acheSwiftAdapter';
 
 interface Props {
   patient: Patient;
@@ -16,19 +17,7 @@ interface Props {
  */
 export function openAcheSwiftWindow(patient: Patient, profile?: UserProfile | null) {
   const patientData = {
-    id: patient.id,
-    nombre: patient.nombre,
-    edad: patient.edad,
-    sexo: patient.sexo,
-    fechaNacimiento: patient.fechaNacimiento,
-    fechaIngreso: patient.fechaIngreso,
-    horaRecepcion: patient.horaRecepcion,
-    aseguradora: patient.aseguradora,
-    poliza: patient.poliza,
-    siniestro: patient.siniestro,
-    diagnostico: patient.diagnostico,
-    signosVitales: patient.signosVitales,
-    historiaClinicaNom004: patient.historiaClinicaNom004,
+    ...mediSwiftToAcheSwiftFormData(patient),
     medicoTratante: profile?.nombre || '',
     cedulaTratante: profile?.cedulaProfesional || '',
   };

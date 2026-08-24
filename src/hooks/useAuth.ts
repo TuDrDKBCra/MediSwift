@@ -72,7 +72,6 @@ function persistSharedSession(profile: UserProfile | null) {
       sessionStorage.removeItem('hc_staff_authenticated');
       localStorage.removeItem('ache_swift_patient_payload');
       sessionStorage.removeItem('ache_swift_patient_payload');
-      broadcastAuthEvent('LOGOUT');
     }
   } catch (e) {
     console.warn('[AuthSync] Error writing shared session storage', e);
@@ -231,8 +230,8 @@ export function useAuth() {
     try {
       await setPersistence(auth, browserSessionPersistence);
       const cred = await signInWithEmailAndPassword(auth, targetEmail, password);
-      setUser(cred.user);
       const loaded = await loadOrCreateProfile(cred.user);
+      setUser(cred.user);
       if (loaded) {
         setProfile(loaded);
         persistSharedSession(loaded);
@@ -262,6 +261,7 @@ export function useAuth() {
   }, []);
 
   const logout = useCallback(async () => {
+    broadcastAuthEvent('LOGOUT');
     persistSharedSession(null);
     await signOut(auth);
     setProfile(null);

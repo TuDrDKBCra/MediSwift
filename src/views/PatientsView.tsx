@@ -5,7 +5,8 @@ import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
 import { STATUS_CONFIG } from '../constants/patientStatus';
-import { Users, Trash2, AlertTriangle, X } from '../constants/icons';
+import { Users, Trash2, AlertTriangle, X, Bed } from '../constants/icons';
+import { HospitalBedMap } from '../components/census/HospitalBedMap';
 
 interface Props {
   patients: Patient[];
@@ -24,6 +25,7 @@ export function PatientsView({
 }: Props) {
   const [deletingPatient, setDeletingPatient] = useState<Patient | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [viewMode, setViewMode] = useState<'camas' | 'directorio'>('camas');
 
   const handleConfirmDelete = async () => {
     if (!deletingPatient || !onDeletePatient) return;
@@ -37,8 +39,115 @@ export function PatientsView({
   };
 
   return (
-    <HisPanel title="Directorio de pacientes" subtitle={`${patients.length} registros activos en el censo`}>
-      <div className="overflow-x-auto">
+    <div className="space-y-6">
+      {/* Botones de Selección de Modo de Vista */}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+            Censo de Pacientes y Camas
+          </h1>
+          <p className={`text-xs ${theme.muted}`}>
+            {patients.length} registros activos en el censo hospitalario
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-1 border border-slate-300 dark:border-slate-700">
+          <button
+            type="button"
+            onClick={() => setViewMode('camas')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              viewMode === 'camas'
+                ? 'bg-mdc-blue text-white shadow'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Bed className="w-4 h-4" />
+            <span>Mapa de Camas</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('directorio')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              viewMode === 'directorio'
+                ? 'bg-mdc-blue text-white shadow'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Directorio Completo</span>
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'camas' ? (
+        <HospitalBedMap patients={patients} theme={theme} onSelectPatient={onSelect} />
+      ) : (
+        <HisPanel title="Directorio de pacientes" subtitle={`${patients.length} registros activos en el censo`}>
+      {/* Vista de Tarjetas Táctiles para Móvil */}
+      <div className="block md:hidden space-y-3">
+        {patients.map((p) => {
+          const { hora, fecha } = formatReceptionDateTime(p.fechaIngreso, p.horaRecepcion);
+          return (
+            <div
+              key={p.id}
+              onClick={() => onSelect(p.id)}
+              className={`p-3.5 rounded-2xl border ${theme.border} ${theme.panelAlt} shadow-xs hover:border-mdc-teal transition cursor-pointer space-y-2`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-mono text-[11px] font-bold text-mdc-blue dark:text-teal-400 bg-blue-500/10 dark:bg-teal-500/10 px-1.5 py-0.5 rounded">
+                      {p.id}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${prioridadStyles[p.prioridad]}`}>
+                      {p.prioridad}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${STATUS_CONFIG[p.estado]?.badgeClass || 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}>
+                      {p.estado}
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1 leading-snug">
+                    {p.nombre}
+                  </h4>
+                </div>
+
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeletingPatient(p);
+                    }}
+                    className="p-2 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 shrink-0"
+                    title={`Eliminar expediente de ${p.nombre}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-[11px] pt-1 border-t border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Edad</span>
+                  <span className="font-semibold">{ageLabel(p)}</span>
+                </div>
+                <div>
+                  <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Recepción</span>
+                  <span className="font-bold text-mdc-gold">{hora}</span>
+                  <span className={`block text-[9px] ${theme.muted}`}>{fecha}</span>
+                </div>
+                <div>
+                  <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Aseguradora</span>
+                  <span className="font-semibold truncate block">{p.aseguradora || 'Particular'}</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Vista de Tabla Completa para Escritorio y Tablets */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className={`text-left text-[10px] uppercase ${theme.muted} border-b ${theme.border}`}>
@@ -116,14 +225,14 @@ export function PatientsView({
             })}
           </tbody>
         </table>
-
-        {patients.length === 0 && (
-          <p className={`text-center py-8 ${theme.muted}`}>
-            <Users className="w-10 h-10 mx-auto mb-2 opacity-30" />
-            Sin pacientes registrados
-          </p>
-        )}
       </div>
+
+      {patients.length === 0 && (
+        <p className={`text-center py-8 ${theme.muted}`}>
+          <Users className="w-10 h-10 mx-auto mb-2 opacity-30" />
+          Sin pacientes registrados
+        </p>
+      )}
 
       {/* Modal de Confirmación de Eliminación de Paciente */}
       {deletingPatient && (
@@ -193,6 +302,8 @@ export function PatientsView({
           </div>
         </div>
       )}
-    </HisPanel>
+        </HisPanel>
+      )}
+    </div>
   );
 }

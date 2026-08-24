@@ -1,0 +1,643 @@
+import type { Patient, SignosVitales, RecetaItem } from '../types.ts';
+import type { NotaMedicaNom004, PediatricoInfo, SomatometriaInfo } from '../types/nom004.ts';
+import { compileNotaMedicaText } from '../types/nom004.ts';
+import { stripUndefined } from './firestore.ts';
+import { makeClinicalEvent, appendClinicalEvent, hasHistoriaClinicaInicial } from './clinicalEvents.ts';
+
+/**
+ * Interfaz de la estructura de datos nativa de Ache-Swift (form data y cloud data)
+ */
+export interface AcheSwiftFormData {
+  // Identificación
+  id?: string;
+  folio?: string;
+  nombres?: string;
+  apellido_paterno?: string;
+  apellido_materno?: string;
+  nombre?: string;
+  fnac?: string;
+  fechaNacimiento?: string;
+  edad?: string | number;
+  genero?: string;
+  sexo?: string;
+  curp?: string;
+  alergias_lista?: string;
+  tel?: string;
+  direccion?: string;
+  correo?: string;
+  ocupacion?: string;
+  ecivil?: string;
+  religion?: string;
+  escolaridad?: string;
+  hemotipo?: string;
+  fuente?: string;
+  servicio?: string;
+
+  // Aseguradora / Siniestro
+  expediente?: string;
+  aseguradora?: string;
+  n_siniestro?: string;
+  n_poliza?: string;
+  n_reporte?: string;
+  n_inciso?: string;
+  fecha_ocurrido?: string;
+  fecha_hc?: string;
+  cinematica?: string;
+  plan_tipo?: string;
+  tipo_padecimiento?: string;
+  referido?: string;
+  cie10?: string;
+  codigoCie10?: string;
+
+  // Clínica NOM-004
+  motivo?: string;
+  motivo_consulta?: string;
+  motivoConsulta?: string;
+  padecimiento?: string;
+  padecimiento_actual?: string;
+  padecimientoActual?: string;
+
+  // Antecedentes Heredofamiliares
+  ahf_dm?: string;
+  ahf_hta?: string;
+  ahf_cardio?: string;
+  ahf_tiroides?: string;
+  ahf_ca?: string;
+  ahf_nefro?: string;
+  ahf_mental?: string;
+  ahf_tb?: string;
+  ahf_asma?: string;
+  ahf_otros?: string;
+  antecedentesHeredofamiliares?: string;
+
+  // Antecedentes Personales No Patológicos
+  apnp_higiene?: string;
+  apnp_alim?: string;
+  apnp_bano?: string;
+  apnp_dientes?: string;
+  apnp_ropa?: string;
+  apnp_vivienda?: string;
+  apnp_hab?: string;
+  apnp_zona?: string;
+  apnp_tabaco?: string;
+  apnp_alcohol?: string;
+  apnp_drogas?: string;
+  apnp_otros?: string;
+  antecedentesPersonalesNoPatologicos?: string;
+
+  // Antecedentes Personales Patológicos
+  app_cirugias?: string;
+  app_hosp?: string;
+  app_dm?: string;
+  app_hta?: string;
+  app_tiroides?: string;
+  app_ca?: string;
+  app_alergias?: string;
+  app_trauma?: string;
+  app_transf?: string;
+  app_infec?: string;
+  app_meds?: string;
+  app_otros?: string;
+  antecedentesPersonalesPatologicos?: string;
+
+  // Alergias
+  alergias?: string;
+
+  // Ginecobstétricos (AGO)
+  go_menarca?: string;
+  go_ciclos?: string;
+  go_fum?: string;
+  go_ivsa?: string;
+  go_g?: string;
+  go_p?: string;
+  go_c?: string;
+  go_a?: string;
+  go_ect?: string;
+  go_parejas?: string;
+  go_mac?: string;
+  go_meno?: string;
+  go_pap?: string;
+  antecedentesGinecoObstetricos?: string;
+  ago?: string;
+
+  // Pediátrico / Recién Nacido
+  tutorNombre?: string;
+  tutor_nombre?: string;
+  tutor?: string;
+  tutorParentesco?: string;
+  tutor_parentesco?: string;
+  tutorTel?: string;
+  tutor_tel?: string;
+  semanasGestacion?: string;
+  sdg?: string;
+  semanas_gestacion?: string;
+  tipoParto?: string;
+  tipo_parto?: string;
+  apgar?: string;
+  apgar_1?: number | string;
+  apgar_5?: number | string;
+  silverman?: number | string;
+  pesoNacer?: string | number;
+  peso_nacer?: string | number;
+  tallaNacer?: string | number;
+  talla_nacer?: string | number;
+  complicacionesPerinatales?: string;
+  complicaciones_perinatales?: string;
+  alimentacion?: string;
+  ped_alimentacion?: string;
+  vacunacion?: string;
+  ped_vacunacion?: string;
+  desarrolloPsicomotor?: string;
+  desarrollo_psicomotor?: string;
+  pediatrico?: PediatricoInfo;
+  tipoModalidad?: 'adulto' | 'pediatrico' | 'rn';
+
+  // Signos vitales & Somatometría
+  pa?: string;
+  sv_ta?: string;
+  fc?: string;
+  sv_fc?: string;
+  fr?: string;
+  sv_fr?: string;
+  temp?: string;
+  sv_temp?: string;
+  sato2?: string;
+  sv_sato2?: string;
+  satO2?: string;
+  glucosa?: string;
+  sv_glucosa?: string;
+  peso?: string | number;
+  talla?: string | number;
+  imc?: string | number;
+  cintura?: string | number;
+  cintura_abd?: string | number;
+  perimetroCefalico?: string | number;
+  perimetro_cefalico?: string | number;
+
+  // Interrogatorio por aparatos y sistemas
+  interrogatorio?: string;
+  interrogatorioAparatosSistemas?: string;
+  interrogatorio_sistemas?: string;
+
+  // Exploración Física
+  habitus?: string;
+  ef_piel?: string;
+  ef_cabeza?: string;
+  ef_torax?: string;
+  ef_cv?: string;
+  ef_abd?: string;
+  ef_gen?: string;
+  ef_ext?: string;
+  ef_neuro?: string;
+  ef_columna?: string;
+  exploracionFisica?: string;
+  exploracion_fisica?: string;
+
+  // Conclusión, Diagnóstico, Pronóstico y Plan
+  estudios?: string;
+  estudios_auxiliares?: string;
+  estudiosAuxiliares?: string;
+  estudiosParaclinicos?: string;
+  diagnostico?: string;
+  dx?: string;
+  pronostico?: string;
+  plan_tratamiento?: string;
+  plan?: string;
+  tratamientoPlan?: string;
+
+  // Receta Farmacológica
+  receta?: Array<{ med?: string; medicamento?: string; ind?: string; indicacion?: string; cantidad?: number; medId?: string } | string> | string | RecetaItem[];
+  receta_medica?: string;
+
+  // Meta y Documentos Cloud Storage
+  _doc_tipo?: string;
+  tipo_documento?: string;
+  ne_titulo?: string;
+  ne_resumen?: string;
+  ne_plan?: string;
+  medico_nombre?: string;
+  medico?: string;
+  rev?: number;
+  timestamp?: number;
+  identificacionScan?: Patient['identificacionScan'];
+  paseMedicoScan?: Patient['paseMedicoScan'];
+
+  [key: string]: unknown;
+}
+
+/**
+ * Separa un nombre completo en partes: Paterno, Materno y Nombres
+ */
+export function splitFullName(full: string): { nombres: string; paterno: string; materno: string } {
+  const clean = (full || '').trim();
+  if (!clean) return { nombres: '', paterno: '', materno: '' };
+
+  const parts = clean.split(/\s+/);
+  if (parts.length === 1) return { nombres: parts[0], paterno: '', materno: '' };
+  if (parts.length === 2) return { nombres: parts[0], paterno: parts[1], materno: '' };
+  if (parts.length === 3) return { nombres: parts[0], paterno: parts[1], materno: parts[2] };
+
+  // 4+ palabras: ej. Juan Carlos Pérez Gómez -> nombres: Juan Carlos, paterno: Pérez, materno: Gómez
+  const materno = parts.pop() || '';
+  const paterno = parts.pop() || '';
+  const nombres = parts.join(' ');
+  return { nombres, paterno, materno };
+}
+
+/**
+ * Reconstruye el nombre completo a partir de campos separados o completos
+ */
+export function assembleFullName(data: AcheSwiftFormData): string {
+  if (data.nombre && data.nombre.trim().length > 0) return data.nombre.trim();
+  const parts = [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean);
+  if (parts.length > 0) return parts.join(' ').trim();
+  return 'Paciente sin nombre';
+}
+
+/**
+ * Convierte el formulario/documento de Ache-Swift a la estructura NOM-004 de Medi-Swift (11 Secciones)
+ */
+export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
+  // 1. Combinar AHF (Antecedentes Heredofamiliares)
+  const ahfBits: string[] = [];
+  if (asData.ahf_dm) ahfBits.push(`DM: ${asData.ahf_dm}`);
+  if (asData.ahf_hta) ahfBits.push(`HTA: ${asData.ahf_hta}`);
+  if (asData.ahf_cardio) ahfBits.push(`Cardiopatías: ${asData.ahf_cardio}`);
+  if (asData.ahf_tiroides) ahfBits.push(`Tiroides: ${asData.ahf_tiroides}`);
+  if (asData.ahf_ca) ahfBits.push(`Cáncer: ${asData.ahf_ca}`);
+  if (asData.ahf_nefro) ahfBits.push(`Nefropatías: ${asData.ahf_nefro}`);
+  if (asData.ahf_mental) ahfBits.push(`Mentales: ${asData.ahf_mental}`);
+  if (asData.ahf_tb) ahfBits.push(`TB: ${asData.ahf_tb}`);
+  if (asData.ahf_asma) ahfBits.push(`Asma/Alergias: ${asData.ahf_asma}`);
+  if (asData.ahf_otros) ahfBits.push(`Otros: ${asData.ahf_otros}`);
+  const ahf = ahfBits.join(' · ') || (asData.antecedentesHeredofamiliares as string) || '';
+
+  // 2. Combinar APNP (Antecedentes Personales No Patológicos)
+  const apnpBits: string[] = [];
+  if (asData.apnp_higiene) apnpBits.push(`Higiene: ${asData.apnp_higiene}`);
+  if (asData.apnp_alim) apnpBits.push(`Alimentación: ${asData.apnp_alim}`);
+  if (asData.apnp_vivienda) apnpBits.push(`Vivienda: ${asData.apnp_vivienda}`);
+  if (asData.apnp_tabaco) apnpBits.push(`Tabaco: ${asData.apnp_tabaco}`);
+  if (asData.apnp_alcohol) apnpBits.push(`Alcohol: ${asData.apnp_alcohol}`);
+  if (asData.apnp_drogas) apnpBits.push(`Drogas: ${asData.apnp_drogas}`);
+  if (asData.apnp_otros) apnpBits.push(`Otros: ${asData.apnp_otros}`);
+  const apnp = apnpBits.join(' · ') || (asData.antecedentesPersonalesNoPatologicos as string) || '';
+
+  // 3. Combinar APP (Antecedentes Personales Patológicos)
+  const appBits: string[] = [];
+  if (asData.app_cirugias) appBits.push(`Cirugías: ${asData.app_cirugias}`);
+  if (asData.app_hosp) appBits.push(`Hospitalizaciones: ${asData.app_hosp}`);
+  if (asData.app_dm) appBits.push(`DM: ${asData.app_dm}`);
+  if (asData.app_hta) appBits.push(`HTA: ${asData.app_hta}`);
+  if (asData.app_tiroides) appBits.push(`Tiroides: ${asData.app_tiroides}`);
+  if (asData.app_ca) appBits.push(`Cáncer: ${asData.app_ca}`);
+  if (asData.app_trauma) appBits.push(`Traumatismos: ${asData.app_trauma}`);
+  if (asData.app_transf) appBits.push(`Transfusiones: ${asData.app_transf}`);
+  if (asData.app_infec) appBits.push(`Infecciones: ${asData.app_infec}`);
+  if (asData.app_meds) appBits.push(`Meds actuales: ${asData.app_meds}`);
+  if (asData.app_otros) appBits.push(`Otros: ${asData.app_otros}`);
+  const app = appBits.join(' · ') || (asData.antecedentesPersonalesPatologicos as string) || '';
+
+  // 4. Combinar Alergias
+  const alergias = asData.alergias_lista || asData.app_alergias || (asData.alergias as string) || '';
+
+  // 5. Combinar AGO (Antecedentes Gineco-Obstétricos)
+  const goBits: string[] = [];
+  if (asData.go_menarca) goBits.push(`Menarca: ${asData.go_menarca}`);
+  if (asData.go_ciclos) goBits.push(`Ciclos: ${asData.go_ciclos}`);
+  if (asData.go_fum) goBits.push(`FUM: ${asData.go_fum}`);
+  if (asData.go_ivsa) goBits.push(`IVSA: ${asData.go_ivsa}`);
+  if (asData.go_g || asData.go_p || asData.go_c || asData.go_a) {
+    goBits.push(`Fórmula: G:${asData.go_g || '0'} P:${asData.go_p || '0'} C:${asData.go_c || '0'} A:${asData.go_a || '0'}${asData.go_ect ? ` Ect:${asData.go_ect}` : ''}`);
+  }
+  if (asData.go_parejas) goBits.push(`Parejas: ${asData.go_parejas}`);
+  if (asData.go_mac) goBits.push(`MPF: ${asData.go_mac}`);
+  if (asData.go_meno) goBits.push(`Menopausia: ${asData.go_meno}`);
+  if (asData.go_pap) goBits.push(`Pap/Mamografía: ${asData.go_pap}`);
+  const ago = goBits.join(' · ') || (asData.antecedentesGinecoObstetricos as string) || (asData.ago as string) || '';
+
+  // 6. Combinar Exploración Física Segmentaria
+  const efBits: string[] = [];
+  if (asData.habitus) efBits.push(`Habitus: ${asData.habitus}`);
+  if (asData.ef_piel) efBits.push(`Piel: ${asData.ef_piel}`);
+  if (asData.ef_cabeza) efBits.push(`Cabeza/Cuello: ${asData.ef_cabeza}`);
+  if (asData.ef_torax) efBits.push(`Tórax: ${asData.ef_torax}`);
+  if (asData.ef_cv) efBits.push(`CV: ${asData.ef_cv}`);
+  if (asData.ef_abd) efBits.push(`Abdomen: ${asData.ef_abd}`);
+  if (asData.ef_gen) efBits.push(`Genitales: ${asData.ef_gen}`);
+  if (asData.ef_ext) efBits.push(`Extremidades: ${asData.ef_ext}`);
+  if (asData.ef_neuro) efBits.push(`Neurológico: ${asData.ef_neuro}`);
+  if (asData.ef_columna) efBits.push(`Columna: ${asData.ef_columna}`);
+  const exploracionFisica = efBits.join(' · ') || (asData.exploracionFisica as string) || (asData.exploracion_fisica as string) || '';
+
+  // 7. Somatometría y Cálculo de IMC
+  const pesoStr = asData.peso != null ? String(asData.peso) : '';
+  const tallaStr = asData.talla != null ? String(asData.talla) : '';
+  let imcStr = asData.imc != null ? String(asData.imc) : '';
+  if (!imcStr && pesoStr && tallaStr) {
+    const p = parseFloat(pesoStr);
+    const t = parseFloat(tallaStr);
+    if (p > 0 && t > 0) {
+      const tm = t > 3 ? t / 100 : t;
+      imcStr = (p / (tm * tm)).toFixed(2);
+    }
+  }
+  const cinturaStr = (asData.cintura || asData.cintura_abd) != null ? String(asData.cintura || asData.cintura_abd) : '';
+  const perimCefStr = (asData.perimetroCefalico || asData.perimetro_cefalico) != null ? String(asData.perimetroCefalico || asData.perimetro_cefalico) : '';
+
+  const somatometria: SomatometriaInfo | undefined =
+    pesoStr || tallaStr || imcStr || cinturaStr || perimCefStr
+      ? {
+          peso: pesoStr || undefined,
+          talla: tallaStr || undefined,
+          imc: imcStr || undefined,
+          cintura: cinturaStr || undefined,
+          perimetroCefalico: perimCefStr || undefined,
+        }
+      : undefined;
+
+  // 8. Pediátrico / Recién Nacido
+  const apgarVal = asData.apgar || (asData.apgar_1 != null || asData.apgar_5 != null ? `${asData.apgar_1 ?? '-'}/${asData.apgar_5 ?? '-'}` : undefined);
+  const pedInfo: PediatricoInfo = {
+    tutorNombre: (asData.tutorNombre || asData.tutor_nombre || asData.tutor) as string | undefined,
+    tutorParentesco: (asData.tutorParentesco || asData.tutor_parentesco) as string | undefined,
+    tutorTel: (asData.tutorTel || asData.tutor_tel) as string | undefined,
+    semanasGestacion: (asData.semanasGestacion || asData.sdg || asData.semanas_gestacion) as string | undefined,
+    tipoParto: (asData.tipoParto || asData.tipo_parto) as string | undefined,
+    apgar: apgarVal as string | undefined,
+    silverman: asData.silverman != null ? String(asData.silverman) : undefined,
+    pesoNacer: (asData.pesoNacer || asData.peso_nacer) != null ? String(asData.pesoNacer || asData.peso_nacer) : undefined,
+    tallaNacer: (asData.tallaNacer || asData.talla_nacer) != null ? String(asData.tallaNacer || asData.talla_nacer) : undefined,
+    complicacionesPerinatales: (asData.complicacionesPerinatales || asData.complicaciones_perinatales) as string | undefined,
+    alimentacion: (asData.alimentacion || asData.ped_alimentacion) as string | undefined,
+    vacunacion: (asData.vacunacion || asData.ped_vacunacion) as string | undefined,
+    desarrolloPsicomotor: (asData.desarrolloPsicomotor || asData.desarrollo_psicomotor) as string | undefined,
+    ...(asData.pediatrico || {}),
+  };
+
+  const hasPedData = Object.values(pedInfo).some((v) => v !== undefined && String(v).trim().length > 0);
+  const tipoModalidad = (asData.tipoModalidad as 'adulto' | 'pediatrico' | 'rn') || (hasPedData ? (asData.tipoModalidad || 'pediatrico') : 'adulto');
+
+  return {
+    motivoConsulta: asData.motivo || asData.motivo_consulta || asData.motivoConsulta || '',
+    padecimientoActual: asData.padecimiento || asData.padecimiento_actual || asData.padecimientoActual || '',
+    antecedentesHeredofamiliares: ahf,
+    antecedentesPersonalesNoPatologicos: apnp,
+    antecedentesPersonalesPatologicos: app,
+    alergias,
+    antecedentesGinecoObstetricos: ago || undefined,
+    interrogatorioAparatosSistemas:
+      (asData.interrogatorio as string) ||
+      (asData.interrogatorioAparatosSistemas as string) ||
+      (asData.interrogatorio_sistemas as string) ||
+      '',
+    exploracionFisica,
+    somatometria,
+    estudiosAuxiliares:
+      asData.estudios ||
+      asData.estudios_auxiliares ||
+      (asData.estudiosAuxiliares as string) ||
+      (asData.estudiosParaclinicos as string) ||
+      '',
+    diagnostico: asData.diagnostico || asData.dx || '',
+    codigoCie10: asData.cie10 || (asData.codigoCie10 as string) || '',
+    pronostico: asData.pronostico || '',
+    tratamientoPlan: asData.plan_tratamiento || asData.plan || (asData.tratamientoPlan as string) || '',
+    tipoModalidad,
+    pediatrico: hasPedData ? pedInfo : undefined,
+  };
+}
+
+/**
+ * Normaliza y convierte un arreglo o cadena de receta a `RecetaItem[]`
+ */
+export function normalizeReceta(recetaRaw: unknown): RecetaItem[] | string | undefined {
+  if (!recetaRaw) return undefined;
+  if (Array.isArray(recetaRaw)) {
+    return recetaRaw
+      .filter((r) => Boolean(r))
+      .map((r) => {
+        if (typeof r === 'string') {
+          return { medicamento: r, indicacion: '' };
+        }
+        const obj = r as Record<string, unknown>;
+        return {
+          medicamento: String(obj.medicamento || obj.med || obj.nombre || ''),
+          indicacion: String(obj.indicacion || obj.ind || obj.posologia || ''),
+          medId: obj.medId ? String(obj.medId) : obj.id ? String(obj.id) : undefined,
+          cantidad: obj.cantidad != null ? Number(obj.cantidad) : undefined,
+        };
+      });
+  }
+  if (typeof recetaRaw === 'string') {
+    return recetaRaw.trim() ? recetaRaw : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Convierte un documento o estado de paciente completo de Ache-Swift a Medi-Swift `Patient`
+ */
+export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?: Patient | null): Patient {
+  const nombre = assembleFullName(asData);
+  const id = asData.folio || asData.id || existing?.id || `MC-${Date.now().toString(36).toUpperCase()}`;
+  
+  let edadNum = typeof asData.edad === 'number' ? asData.edad : parseInt(String(asData.edad || '0'), 10);
+  if (isNaN(edadNum)) edadNum = existing?.edad || 0;
+
+  let sexoVal: 'M' | 'F' | '' = '';
+  const g = String(asData.genero || asData.sexo || '').toLowerCase();
+  if (g.startsWith('m') || g === 'masculino' || g === 'hombre') sexoVal = 'M';
+  else if (g.startsWith('f') || g === 'femenino' || g === 'mujer') sexoVal = 'F';
+
+  const nom004 = acheSwiftToNom004(asData);
+  const notaMedicaCompiled = compileNotaMedicaText(nom004);
+
+  const signosVitales: SignosVitales = {
+    ta: String(asData.pa || asData.sv_ta || existing?.signosVitales?.ta || ''),
+    fc: String(asData.fc || asData.sv_fc || existing?.signosVitales?.fc || ''),
+    fr: String(asData.fr || asData.sv_fr || existing?.signosVitales?.fr || ''),
+    temp: String(asData.temp || asData.sv_temp || existing?.signosVitales?.temp || ''),
+    satO2: String(asData.sato2 || asData.satO2 || asData.sv_sato2 || existing?.signosVitales?.satO2 || ''),
+    glucosa: String(asData.glucosa || asData.sv_glucosa || existing?.signosVitales?.glucosa || ''),
+    notasTriage: String(asData.habitus || existing?.signosVitales?.notasTriage || ''),
+  };
+
+  // Preservar y mapear receta
+  const recetaParsed = normalizeReceta(asData.receta || asData.receta_medica) || existing?.receta;
+
+  // Manejo de Nota de Evolución e Interconsulta (Trazabilidad Multi-Nota sin sobreescribir HC inicial)
+  const isEvolution = asData._doc_tipo === 'nota_evolucion' || asData.tipo_documento === 'nota_evolucion';
+  let eventosClinicos = existing?.eventosClinicos ? [...existing.eventosClinicos] : [];
+
+  if (isEvolution) {
+    const evoEvent = makeClinicalEvent({
+      type: 'nota_evolucion',
+      title: asData.ne_titulo || 'Nota de Evolución',
+      body:
+        asData.ne_resumen ||
+        asData.ne_plan ||
+        asData.padecimiento ||
+        notaMedicaCompiled ||
+        'Nota de evolución registrada desde Ache-Swift',
+      createdBy: asData.medico_nombre || asData.medico || 'Médico Tratante',
+    });
+    eventosClinicos = appendClinicalEvent(existing || { id, nombre, fechaIngreso: '', prioridad: 'Verde', estado: 'En consulta', aseguradora: 'Particular', edad: edadNum }, evoEvent);
+  }
+
+  // Preservar historia clínica inicial si ya existía y el documento actual es solo una nota de evolución
+  const finalNom004 =
+    isEvolution && existing?.historiaClinicaNom004 && hasHistoriaClinicaInicial(existing)
+      ? existing.historiaClinicaNom004
+      : nom004;
+
+  const finalNotaMedica =
+    isEvolution && existing?.notaMedica && existing.historiaClinicaCompleta
+      ? existing.notaMedica
+      : notaMedicaCompiled;
+
+  return {
+    ...(existing || {}),
+    id,
+    nombre: nombre || existing?.nombre || 'Paciente',
+    edad: edadNum,
+    sexo: sexoVal || existing?.sexo || undefined,
+    fechaNacimiento: (asData.fnac || asData.fechaNacimiento) ? String(asData.fnac || asData.fechaNacimiento) : existing?.fechaNacimiento || undefined,
+    fechaIngreso: asData.fecha_hc ? String(asData.fecha_hc) : existing?.fechaIngreso || new Date().toISOString().slice(0, 10),
+    horaRecepcion: existing?.horaRecepcion || new Date().toTimeString().slice(0, 5),
+    prioridad: existing?.prioridad || 'Verde',
+    estado: existing?.estado || 'En consulta',
+    aseguradora: String(asData.expediente || asData.aseguradora || existing?.aseguradora || 'Particular'),
+    poliza: asData.n_poliza ? String(asData.n_poliza) : existing?.poliza || undefined,
+    siniestro: asData.n_siniestro ? String(asData.n_siniestro) : existing?.siniestro || undefined,
+    diagnostico: finalNom004.diagnostico ? String(finalNom004.diagnostico) : existing?.diagnostico || undefined,
+    signosVitales,
+    historiaClinicaNom004: finalNom004,
+    notaMedica: finalNotaMedica,
+    historiaClinicaCompleta: Boolean(existing?.historiaClinicaCompleta || !isEvolution),
+    receta: recetaParsed,
+    eventosClinicos: eventosClinicos.length > 0 ? eventosClinicos : undefined,
+    identificacionScan: asData.identificacionScan || existing?.identificacionScan,
+    paseMedicoScan: asData.paseMedicoScan || existing?.paseMedicoScan,
+  };
+}
+
+/**
+ * Convierte un `Patient` de Medi-Swift a `AcheSwiftFormData` para envío a Ache-Swift
+ */
+export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedicaNom004): AcheSwiftFormData {
+  const hc = nom004 || patient.historiaClinicaNom004 || ({} as NotaMedicaNom004);
+  const sv = patient.signosVitales || {};
+  const names = splitFullName(patient.nombre);
+
+  // Formatear receta para Ache-Swift
+  let recetaAs: AcheSwiftFormData['receta'] = undefined;
+  if (Array.isArray(patient.receta)) {
+    recetaAs = patient.receta.map((r) => ({
+      med: r.medicamento,
+      medicamento: r.medicamento,
+      ind: r.indicacion,
+      indicacion: r.indicacion,
+      cantidad: r.cantidad,
+      medId: r.medId,
+    }));
+  } else if (typeof patient.receta === 'string') {
+    recetaAs = patient.receta;
+  }
+
+  const ped = hc.pediatrico;
+
+  const result: AcheSwiftFormData = {
+    id: String(patient.id || ''),
+    folio: String(patient.id || ''),
+    nombre: String(patient.nombre || ''),
+    nombres: String(names.nombres || ''),
+    apellido_paterno: String(names.paterno || ''),
+    apellido_materno: String(names.materno || ''),
+    edad: patient.edad,
+    genero: patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : '',
+    sexo: patient.sexo || '',
+    fnac: String(patient.fechaNacimiento || ''),
+    fechaNacimiento: String(patient.fechaNacimiento || ''),
+    curp: '',
+    expediente: String(patient.aseguradora || 'Particular'),
+    aseguradora: String(patient.aseguradora || 'Particular'),
+    n_poliza: String(patient.poliza || ''),
+    n_siniestro: String(patient.siniestro || ''),
+    fecha_hc: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : new Date().toISOString().slice(0, 10),
+
+    // Signos Vitales & Somatometría
+    pa: String(sv.ta || ''),
+    sv_ta: String(sv.ta || ''),
+    fc: String(sv.fc || ''),
+    sv_fc: String(sv.fc || ''),
+    fr: String(sv.fr || ''),
+    sv_fr: String(sv.fr || ''),
+    temp: String(sv.temp || ''),
+    sv_temp: String(sv.temp || ''),
+    sato2: String(sv.satO2 || ''),
+    satO2: String(sv.satO2 || ''),
+    sv_sato2: String(sv.satO2 || ''),
+    glucosa: String(sv.glucosa || ''),
+    sv_glucosa: String(sv.glucosa || ''),
+    peso: String(hc.somatometria?.peso || ''),
+    talla: String(hc.somatometria?.talla || ''),
+    imc: String(hc.somatometria?.imc || ''),
+    cintura: String(hc.somatometria?.cintura || ''),
+    perimetroCefalico: String(hc.somatometria?.perimetroCefalico || ''),
+
+    // Clínica NOM-004
+    motivo: String(hc.motivoConsulta || ''),
+    motivoConsulta: String(hc.motivoConsulta || ''),
+    padecimiento: String(hc.padecimientoActual || ''),
+    padecimientoActual: String(hc.padecimientoActual || ''),
+    ahf_otros: String(hc.antecedentesHeredofamiliares || ''),
+    antecedentesHeredofamiliares: String(hc.antecedentesHeredofamiliares || ''),
+    apnp_otros: String(hc.antecedentesPersonalesNoPatologicos || ''),
+    antecedentesPersonalesNoPatologicos: String(hc.antecedentesPersonalesNoPatologicos || ''),
+    app_otros: String(hc.antecedentesPersonalesPatologicos || ''),
+    antecedentesPersonalesPatologicos: String(hc.antecedentesPersonalesPatologicos || ''),
+    alergias_lista: String(hc.alergias || ''),
+    alergias: String(hc.alergias || ''),
+    antecedentesGinecoObstetricos: String(hc.antecedentesGinecoObstetricos || ''),
+    ago: String(hc.antecedentesGinecoObstetricos || ''),
+    interrogatorio: String(hc.interrogatorioAparatosSistemas || ''),
+    interrogatorioAparatosSistemas: String(hc.interrogatorioAparatosSistemas || ''),
+    habitus: String(sv.notasTriage || ''),
+    ef_piel: String(hc.exploracionFisica || ''),
+    exploracionFisica: String(hc.exploracionFisica || ''),
+    estudios: String(hc.estudiosAuxiliares || ''),
+    estudiosAuxiliares: String(hc.estudiosAuxiliares || ''),
+    diagnostico: String(hc.diagnostico || patient.diagnostico || ''),
+    cie10: String(hc.codigoCie10 || ''),
+    codigoCie10: String(hc.codigoCie10 || ''),
+    pronostico: String(hc.pronostico || ''),
+    plan_tratamiento: String(hc.tratamientoPlan || ''),
+    plan: String(hc.tratamientoPlan || ''),
+    tratamientoPlan: String(hc.tratamientoPlan || ''),
+    receta: recetaAs,
+
+    // Pediátrico / RN
+    tipoModalidad: hc.tipoModalidad,
+    tutorNombre: ped?.tutorNombre,
+    tutorParentesco: ped?.tutorParentesco,
+    tutorTel: ped?.tutorTel,
+    semanasGestacion: ped?.semanasGestacion,
+    tipoParto: ped?.tipoParto,
+    apgar: ped?.apgar,
+    silverman: ped?.silverman,
+    pesoNacer: ped?.pesoNacer,
+    tallaNacer: ped?.tallaNacer,
+    complicacionesPerinatales: ped?.complicacionesPerinatales,
+    alimentacion: ped?.alimentacion,
+    vacunacion: ped?.vacunacion,
+    desarrolloPsicomotor: ped?.desarrolloPsicomotor,
+
+    // Documentos Cloud Storage
+    identificacionScan: patient.identificacionScan,
+    paseMedicoScan: patient.paseMedicoScan,
+  };
+
+  return stripUndefined(result);
+}
+

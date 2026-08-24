@@ -8,7 +8,7 @@ import {
 } from '../hooks/useAppConfig';
 import { db } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
-import { Settings2, Building2, LayoutDashboard, Bell, Shield, Undo } from '../constants/icons';
+import { Settings2, Building2, LayoutDashboard, Bell, Shield, Undo, RefreshCw } from '../constants/icons';
 
 interface Props {
   theme: Theme;
@@ -190,6 +190,48 @@ export function GeneralSettingsView({ theme, onNotify }: Props) {
             El bloqueo por PIN y el cierre de sesión por inactividad siguen activos según la política del hospital.
           </div>
         </div>
+      </section>
+
+      {/* Sincronización e Integración Total de Base de Datos Ache-Swift */}
+      <section className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-sm`}>
+        <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
+              <RefreshCw className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className={`font-bold text-base ${theme.text}`}>Base de Datos Ache-Swift ↔ Medi-Swift</h3>
+              <p className={`text-xs ${theme.muted}`}>
+                Integración y reconciliación bidireccional en tiempo real entre Firestore (`hc_pacientes_global` ↔ `patients`).
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+            🟢 Puente Activo
+          </span>
+        </div>
+
+        <p className={`text-xs leading-relaxed ${theme.muted}`}>
+          Todos los expedientes clínicos, somatometría, notas NOM-004 y diagnósticos CIE-10 capturados en Ache-Swift se sincronizan automáticamente con Medi-Swift sin pérdida de datos. Puede forzar una reconciliación masiva de toda la base de datos en cualquier momento:
+        </p>
+
+        <button
+          type="button"
+          onClick={async () => {
+            onNotify('Iniciando reconciliación de base de datos Ache-Swift…', 'warning');
+            try {
+              const { AcheSwiftSyncService } = await import('../services/acheSwiftSyncService');
+              const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db);
+              onNotify(`✅ Reconciliación completada: ${res.imported} importados, ${res.updated} actualizados (${res.total} total).`, 'success');
+            } catch (err) {
+              onNotify('Error al reconciliar la base de datos.', 'error');
+            }
+          }}
+          className="his-btn-primary text-xs font-bold px-4 py-2.5 flex items-center gap-2 shadow-xs"
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>Sincronizar y Reconciliar Toda la Base de Datos AS ↔ MS</span>
+        </button>
       </section>
 
       <div className={`sticky bottom-4 flex flex-wrap justify-end gap-3 p-3 rounded-xl border backdrop-blur shadow-md ${theme.panel}`}>

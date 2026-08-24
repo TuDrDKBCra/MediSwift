@@ -1,7 +1,7 @@
-import { PDFDocument, type PDFForm } from 'pdf-lib';
+import type { PDFForm } from 'pdf-lib';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
-import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta';
+import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
 import {
   buildResumenMedico,
   finalizeForm,
@@ -12,7 +12,7 @@ import {
   sanitizeWinAnsi,
   splitPatientName,
   todayDateParts,
-} from './pdfFormHelpers';
+} from './pdfFormHelpers.ts';
 
 /**
  * Plantilla oficial: public/pdfs/qualitas_informe.pdf
@@ -73,6 +73,7 @@ export async function fillQualitasPdf(
   patient: Patient,
   profile?: UserProfile | null,
 ): Promise<Uint8Array> {
+  const { PDFDocument } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const form = pdfDoc.getForm();
   const hc = patient.historiaClinicaNom004;

@@ -1,0 +1,692 @@
+
+> mediswift-hospital@0.0.0 lint
+> eslint .
+
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_m1_1\run_audit.mjs
+  122:42  error  Parsing error: Unexpected token :
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\modifyApp.js
+  6:10  error  Parsing error: Unexpected token {
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\scripts\part1_exec_summary.js
+  15:64  error  Parsing error: Unexpected token serviceAccountKey
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\scripts\part2_codebase_r1.js
+  10:121  error  Parsing error: Unexpected token src
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\App.tsx
+  220:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\App.tsx:220:7
+  218 |     if (!effectiveRole) return;
+  219 |     if (!canAccessSection(effectiveRole, activeSection)) {
+> 220 |       setActiveSection(getDefaultSection(effectiveRole));
+      |       ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  221 |     }
+  222 |   }, [effectiveRole, activeSection]);
+  223 |                                                           react-hooks/set-state-in-effect
+  228:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\App.tsx:228:7
+  226 |     const preferred = appConfig.defaultLanding;
+  227 |     if (preferred && canAccessSection(effectiveRole, preferred)) {
+> 228 |       setActiveSection(preferred);
+      |       ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  229 |     }
+  230 |     setLandingApplied(true);
+  231 |   }, [effectiveRole, appConfig.defaultLanding, landingApplied]);  react-hooks/set-state-in-effect
+  237:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\App.tsx:237:7
+  235 |     const normalized = normalizeClinicalTab(activeTab) ?? activeTab;
+  236 |     if (normalized !== activeTab) {
+> 237 |       setActiveTab(normalized);
+      |       ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  238 |       return;
+  239 |     }
+  240 |     if (allowedTabs.length && !allowedTabs.includes(activeTab as ClinicalTabId)) {                react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\FinanzasTab.tsx
+  53:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\FinanzasTab.tsx:53:5
+  51 |
+  52 |   useEffect(() => {
+> 53 |     setFinanzas(patient.finanzas || BLANK_FINANZAS);
+     |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  54 |   }, [patient.finanzas, patient.id]);
+  55 |
+  56 |   const handleSave = () => {  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\InsurerTemplateViewer.tsx
+  58:32  error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\InsurerTemplateViewer.tsx:58:32
+  56 |
+  57 |   useEffect(() => {
+> 58 |     if (matched && !insurerId) setInsurerId(matched.id);
+     |                                ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  59 |   }, [matched, insurerId]);
+  60 |
+  61 |   useEffect(() => {                                                                           react-hooks/set-state-in-effect
+  63:20  error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\InsurerTemplateViewer.tsx:63:20
+  61 |   useEffect(() => {
+  62 |     const preferred = pickPreferredFormat(activeInsurer?.formatos ?? [], context);
+> 63 |     if (preferred) setFormatId(preferred.id);
+     |                    ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  64 |     else setFormatId('');
+  65 |   }, [activeInsurer?.id, context]);
+  66 |  react-hooks/set-state-in-effect
+  65:6   warning  React Hook useEffect has a missing dependency: 'activeInsurer?.formatos'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            react-hooks/exhaustive-deps
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\LoginScreen.tsx
+  30:14  error  'e' is defined but never used  @typescript-eslint/no-unused-vars
+  39:14  error  'e' is defined but never used  @typescript-eslint/no-unused-vars
+  54:14  error  'e' is defined but never used  @typescript-eslint/no-unused-vars
+  54:17  error  Empty block statement          no-empty
+  67:16  error  'e' is defined but never used  @typescript-eslint/no-unused-vars
+  67:19  error  Empty block statement          no-empty
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\RecetaTab.tsx
+  66:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\RecetaTab.tsx:66:5
+  64 |
+  65 |   useEffect(() => {
+> 66 |     setReceta(recetaToString(patient.receta));
+     |     ^^^^^^^^^ Avoid calling setState() directly within an effect
+  67 |     setStructuredItems(parseRecetaItems(patient.receta));
+  68 |     setPendingPharmacy([]);
+  69 |   }, [patient.id, patient.receta]);  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\ResumenClinicoModal.tsx
+  50:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\ResumenClinicoModal.tsx:50:7
+  48 |   useEffect(() => {
+  49 |     if (isOpen) {
+> 50 |       setText(generateFreshText());
+     |       ^^^^^^^ Avoid calling setState() directly within an effect
+  51 |       setCopied(false);
+  52 |     }
+  53 |   }, [isOpen, generateFreshText]);  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\SignosVitalesTab.tsx
+  37:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\SignosVitalesTab.tsx:37:5
+  35 |
+  36 |   useEffect(() => {
+> 37 |     setSignos(patient.signosVitales || {});
+     |     ^^^^^^^^^ Avoid calling setState() directly within an effect
+  38 |   }, [patient.signosVitales, patient.id]);
+  39 |
+  40 |   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\SolicitudesTab.tsx
+  77:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\SolicitudesTab.tsx:77:5
+  75 |   useEffect(() => {
+  76 |     const s = patient.solicitudes || { lab: '', imaging: '', especialidad: '' };
+> 77 |     setSolicitudes(s);
+     |     ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  78 |     setLabSelected(parseStudies(s.lab));
+  79 |     setImgSelected(parseStudies(s.imaging));
+  80 |   }, [patient.solicitudes, patient.id]);  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\analytics\AnalyticsEpidemiology.tsx
+  15:20  error  '_onSelectPatient' is defined but never used  @typescript-eslint/no-unused-vars
+  16:18  error  '_onQuickFilter' is defined but never used    @typescript-eslint/no-unused-vars
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\analytics\AnalyticsPharmacySupply.tsx
+  18:9  error  'totalItems' is never reassigned. Use 'const' instead  prefer-const
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\analytics\AnalyticsQualityAudit.tsx
+  15:20  error  '_onSelectPatient' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\clinical\AcheSwiftLauncher.tsx
+  17:17  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\clinical\HistoriaClinicaSuite.tsx
+   89:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\clinical\HistoriaClinicaSuite.tsx:89:5
+  87 |   useEffect(() => {
+  88 |     const parsed = parseNotaFromPatient(patient.historiaClinicaNom004, legacyNota);
+> 89 |     setNota(parsed);
+     |     ^^^^^^^ Avoid calling setState() directly within an effect
+  90 |     if (parsed.tipoModalidad) {
+  91 |       setModalidad(parsed.tipoModalidad);
+  92 |     }  react-hooks/set-state-in-effect
+  108:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\clinical\HistoriaClinicaSuite.tsx:108:5
+  106 |     if (fieldsLocked) return;
+  107 |
+> 108 |     setAutosaveStatus('saving');
+      |     ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  109 |     const timer = setTimeout(async () => {
+  110 |       try {
+  111 |         const compiled = compileNotaMedicaText(nota);                 react-hooks/set-state-in-effect
+  126:18  error    'e' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       @typescript-eslint/no-unused-vars
+  126:21  error    Empty block statement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               no-empty
+  153:18  error    'e' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       @typescript-eslint/no-unused-vars
+  153:21  error    Empty block statement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               no-empty
+  164:6   warning  React Hook useEffect has missing dependencies: 'patient.aseguradora', 'patient.diagnostico', 'patient.edad', 'patient.nombre', 'patient.sexo', and 'patient.signosVitales'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-hooks/exhaustive-deps
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\comms\UserProfileModal.tsx
+  15:35  error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\comms\UserProfileModal.tsx:15:35
+  13 |   if (!peer) return null;
+  14 |
+> 15 |   const isOnline = peer.online || Date.now() - new Date(peer.lastSeen).getTime() < 90000;
+     |                                   ^^^^^^^^^^ Cannot call impure function
+  16 |   const name = peer.staffNombre ?? peer.accountNombre ?? 'Personal Hospitalario';
+  17 |   const roleLabel = ROLE_LABELS[peer.role] ?? peer.role;
+  18 |  react-hooks/purity
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\pharmacy\PosologyCombobox.tsx
+  29:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\pharmacy\PosologyCombobox.tsx:29:5
+  27 |
+  28 |   useEffect(() => {
+> 29 |     setQuery(value);
+     |     ^^^^^^^^ Avoid calling setState() directly within an effect
+  30 |   }, [value]);
+  31 |
+  32 |   useEffect(() => {  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\constants\icons.tsx
+  80:14  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+  92:14  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\constants\permissions.ts
+  200:35  error  '_role' is defined but never used  @typescript-eslint/no-unused-vars
+  209:32  error  '_role' is defined but never used  @typescript-eslint/no-unused-vars
+  214:39  error  '_role' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useAnnouncements.ts
+  12:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useAnnouncements.ts:12:7
+  10 |   useEffect(() => {
+  11 |     if (!enabled) {
+> 12 |       setAnnouncements([]);
+     |       ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  13 |       setLatest(null);
+  14 |       return;
+  15 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useAuth.ts
+  260:7  error  There is no `cause` attached to the symptom error being thrown  preserve-caught-error
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useChat.ts
+  22:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useChat.ts:22:7
+  20 |   useEffect(() => {
+  21 |     if (!user) {
+> 22 |       setMessages([]);
+     |       ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  23 |       setLoading(false);
+  24 |       return;
+  25 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useCie10Catalog.ts
+  74:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useCie10Catalog.ts:74:7
+  72 |   useEffect(() => {
+  73 |     if (memoryCache) {
+> 74 |       setEntries(memoryCache);
+     |       ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  75 |       setLoading(false);
+  76 |       return;
+  77 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useInactivityTimeout.ts
+  18:3  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useInactivityTimeout.ts:18:3
+  16 | export function useInactivityTimeout({ isAuthenticated, onTimeout }: Props) {
+  17 |   const onTimeoutRef = useRef(onTimeout);
+> 18 |   onTimeoutRef.current = onTimeout;
+     |   ^^^^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  19 |
+  20 |   const updateActivity = useCallback(() => {
+  21 |     if (!isAuthenticated) return;  react-hooks/refs
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useInsurerFormats.ts
+  27:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useInsurerFormats.ts:27:7
+  25 |   useEffect(() => {
+  26 |     if (!enabled) {
+> 27 |       setInsurers([]);
+     |       ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  28 |       setLoading(false);
+  29 |       return;
+  30 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useMedStock.ts
+  40:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useMedStock.ts:40:7
+  38 |   useEffect(() => {
+  39 |     if (!user) {
+> 40 |       setMedStock([]);
+     |       ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  41 |       setLoading(false);
+  42 |       return;
+  43 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\usePatients.ts
+   28:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\usePatients.ts:28:7
+  26 |   useEffect(() => {
+  27 |     if (!user) {
+> 28 |       setPatients([]);
+     |       ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  29 |       setLoading(false);
+  30 |       return;
+  31 |     }  react-hooks/set-state-in-effect
+   86:9  error  There is no `cause` attached to the symptom error being thrown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                preserve-caught-error
+  114:9  error  There is no `cause` attached to the symptom error being thrown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                preserve-caught-error
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\usePharmacyRequests.ts
+  23:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\usePharmacyRequests.ts:23:7
+  21 |   useEffect(() => {
+  22 |     if (!user || !enabled) {
+> 23 |       setRequests([]);
+     |       ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  24 |       setLoading(false);
+  25 |       return;
+  26 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSectionLock.ts
+  13:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSectionLock.ts:13:5
+  11 |   // Solo al cambiar de paciente (o permiso): abrir si vacío, bloquear si ya hay datos
+  12 |   useEffect(() => {
+> 13 |     setEditing(!hasSavedData && !permissionReadOnly);
+     |     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  14 |     // hasSavedData se lee al montar/cambiar paciente; no re-bloquear en cada snapshot
+  15 |     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo resetKey / permissionReadOnly
+  16 |   }, [resetKey, permissionReadOnly]);  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useServicePrices.ts
+  15:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useServicePrices.ts:15:7
+  13 |   useEffect(() => {
+  14 |     if (!enabled) {
+> 15 |       setPrices([]);
+     |       ^^^^^^^^^ Avoid calling setState() directly within an effect
+  16 |       setLoading(false);
+  17 |       return;
+  18 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSessionSecurity.ts
+   47:3  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSessionSecurity.ts:47:3
+  45 |   const onHardLogoutRef = useRef(onHardLogout);
+  46 |
+> 47 |   onSoftLockRef.current = onSoftLock;
+     |   ^^^^^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  48 |   onHardLogoutRef.current = onHardLogout;
+  49 |   showWarningRef.current = showWarning;
+  50 |                                                                                                                                                                                                                                                                                                          react-hooks/refs
+   48:3  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSessionSecurity.ts:48:3
+  46 |
+  47 |   onSoftLockRef.current = onSoftLock;
+> 48 |   onHardLogoutRef.current = onHardLogout;
+     |   ^^^^^^^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  49 |   showWarningRef.current = showWarning;
+  50 |
+  51 |   const clearTimers = useCallback(() => {                                                                                                                                                                                                                                                                                                              react-hooks/refs
+   49:3  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSessionSecurity.ts:49:3
+  47 |   onSoftLockRef.current = onSoftLock;
+  48 |   onHardLogoutRef.current = onHardLogout;
+> 49 |   showWarningRef.current = showWarning;
+     |   ^^^^^^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  50 |
+  51 |   const clearTimers = useCallback(() => {
+  52 |     if (softTimerRef.current) clearTimeout(softTimerRef.current);                                                                                                                                                                                                                                             react-hooks/refs
+  103:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSessionSecurity.ts:103:7
+  101 |     if (!enabled) {
+  102 |       clearTimers();
+> 103 |       setShowWarning(false);
+      |       ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  104 |       return;
+  105 |     }
+  106 |  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useStaffDirectory.ts
+  13:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useStaffDirectory.ts:13:7
+  11 |   useEffect(() => {
+  12 |     if (!enabled) {
+> 13 |       setStaff([]);
+     |       ^^^^^^^^ Avoid calling setState() directly within an effect
+  14 |       setLoading(false);
+  15 |       return;
+  16 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSystemControl.ts
+  14:7   error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSystemControl.ts:14:7
+  12 |   useEffect(() => {
+  13 |     if (!enabled) {
+> 14 |       setLoading(false);
+     |       ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  15 |       return;
+  16 |     }
+  17 |     const unsub = onSnapshot(REF, (snap) => {  react-hooks/set-state-in-effect
+  50:7   error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSystemControl.ts:50:7
+  48 |
+  49 |   const isNoticePeriod = control.suspensionScheduled && control.noticeAt && control.effectiveAt
+> 50 |     ? Date.now() >= new Date(control.noticeAt).getTime() && Date.now() < new Date(control.effectiveAt).getTime()
+     |       ^^^^^^^^^^ Cannot call impure function
+  51 |     : false;
+  52 |
+  53 |   const isSuspended = control.suspensionScheduled && control.effectiveAt                                                                                                                                                                                                                                         react-hooks/purity
+  50:61  error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSystemControl.ts:50:61
+  48 |
+  49 |   const isNoticePeriod = control.suspensionScheduled && control.noticeAt && control.effectiveAt
+> 50 |     ? Date.now() >= new Date(control.noticeAt).getTime() && Date.now() < new Date(control.effectiveAt).getTime()
+     |                                                             ^^^^^^^^^^ Cannot call impure function
+  51 |     : false;
+  52 |
+  53 |   const isSuspended = control.suspensionScheduled && control.effectiveAt                                                                                                                                                                                  react-hooks/purity
+  54:7   error  Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useSystemControl.ts:54:7
+  52 |
+  53 |   const isSuspended = control.suspensionScheduled && control.effectiveAt
+> 54 |     ? Date.now() >= new Date(control.effectiveAt).getTime()
+     |       ^^^^^^^^^^ Cannot call impure function
+  55 |     : false;
+  56 |
+  57 |   return { control, loading, scheduleSuspension, cancelSuspension, isNoticePeriod, isSuspended };                                                                                                                                                                                                                                                                                            react-hooks/purity
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useUsers.ts
+  45:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\hooks\useUsers.ts:45:7
+  43 |   useEffect(() => {
+  44 |     if (!enabled) {
+> 45 |       setUsers([]);
+     |       ^^^^^^^^ Avoid calling setState() directly within an effect
+  46 |       setLoading(false);
+  47 |       return;
+  48 |     }  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\services\PdfExportService.ts
+  83:43  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  93:16  error  'e' is defined but never used             @typescript-eslint/no-unused-vars
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\services\clinicalEngine\clinicalPdfEngine.ts
+  18:9  error  'page' is never reassigned. Use 'const' instead  prefer-const
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\services\clinicalEngine\nom004Audit.ts
+  14:5  error  '_profile' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\utils\filePreview.ts
+  157:4  error  Unnecessary escape character: \/  no-useless-escape
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\utils\informeFill.ts
+  38:14  error  Unexpected control character(s) in regular expression: \x09, \x0a, \x0d  no-control-regex
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\utils\print.ts
+  135:53  error  Unnecessary escape character: \/  no-useless-escape
+  318:53  error  Unnecessary escape character: \/  no-useless-escape
+  645:53  error  Unnecessary escape character: \/  no-useless-escape
+  768:53  error  Unnecessary escape character: \/  no-useless-escape
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\utils\resumenEngine.ts
+  248:7  error  The value assigned to 'p4' is not used in subsequent statements  no-useless-assignment
+  283:7  error  The value assigned to 'p5' is not used in subsequent statements  no-useless-assignment
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\views\AppCustomizerView.tsx
+  70:19  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\views\AppCustomizerView.tsx:70:19
+  68 |
+  69 |   useEffect(() => {
+> 70 |     if (!loading) setLocalConfig(globalConfig);
+     |                   ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  71 |   }, [globalConfig, loading]);
+  72 |
+  73 |   // Vista previa en vivo de los cambios locales  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\views\GeneralSettingsView.tsx
+  24:19  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\views\GeneralSettingsView.tsx:24:19
+  22 |
+  23 |   useEffect(() => {
+> 24 |     if (!loading) setLocal(globalConfig);
+     |                   ^^^^^^^^ Avoid calling setState() directly within an effect
+  25 |   }, [globalConfig, loading]);
+  26 |
+  27 |   const patch = (partial: Partial<AppConfig>) => setLocal((p) => ({ ...p, ...partial }));  react-hooks/set-state-in-effect
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\views\ReportsView.tsx
+  267:64  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\update_aseguradoras.mjs
+  7:4  error  Parsing error: Expecting Unicode escape sequence \uXXXX
+
+C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\update_chubbFill.mjs
+  8:4  error  Parsing error: Expecting Unicode escape sequence \uXXXX
+
+✖ 80 problems (78 errors, 2 warnings)
+  2 errors and 0 warnings potentially fixable with the `--fix` option.
+

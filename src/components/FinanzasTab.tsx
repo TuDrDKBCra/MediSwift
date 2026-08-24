@@ -9,6 +9,7 @@ import { HisPanel } from './ui/HisPanel';
 import { printAccountStatement } from '../utils/print';
 import { logoUrl } from '../assets/brand';
 import { Printer, Trash2, DollarSign, Wallet } from '../constants/icons';
+import { InsuranceSiniestrosPanel } from './insurance/InsuranceSiniestrosPanel';
 
 interface Props {
   patient: Patient;
@@ -123,6 +124,10 @@ export const FinanzasTab = ({
 
   return (
     <div className="space-y-4 max-w-5xl">
+      {patient.aseguradora && patient.aseguradora !== 'Particular' && (
+        <InsuranceSiniestrosPanel patient={patient} theme={theme} />
+      )}
+
       <div
         className={`rounded-xl border-2 border-amber-500/40 bg-amber-500/5 px-4 py-3 ${theme.border}`}
         role="note"

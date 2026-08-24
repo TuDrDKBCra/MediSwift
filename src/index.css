@@ -399,4 +399,16 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  .safe-area-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
+  }
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  /* Mejora táctil para pantallas móviles / Android / iOS */
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+  }
 }

@@ -1,0 +1,593 @@
+        // Sandbox 5: Emergency Alert & Code Blue
+        triggerEmergencyCode(codeType) {
+          studioState.emergency.activeCode = codeType || null;
+          studioState.emergency.elapsedSeconds = 0;
+          studioState.emergency.acknowledged = false;
+          if (codeType && !studioState.emergency.audioMuted) {
+            this.playEmergencyChime(codeType);
+          }
+          this.syncUI();
+        },
+        triggerCodeBlue() {
+          this.triggerEmergencyCode('code-blue');
+        },
+        toggleEmergencyAudio() {
+          studioState.emergency.audioMuted = !studioState.emergency.audioMuted;
+          this.syncUI();
+          return studioState.emergency.audioMuted;
+        },
+        acknowledgeEmergencyCode() {
+          if (studioState.emergency.activeCode) {
+            studioState.emergency.acknowledged = true;
+            this.syncUI();
+            this.showToast('Alerta de emergencia recibida y confirmada', 'info');
+          }
+        },
+        openResolveModal() {
+          if (!studioState.emergency.activeCode) {
+            this.showToast('No hay ninguna emergencia activa para resolver', 'info');
+            return;
+          }
+          if (typeof document !== 'undefined') {
+            const modal = document.getElementById('emergency-resolve-modal');
+            if (modal) modal.classList.add('active');
+          }
+        },
+        confirmResolveEmergency() {
+          let outcome = '';
+          let notes = '';
+          if (typeof document !== 'undefined') {
+            const outEl = document.getElementById('emergency-resolve-outcome');
+            const notesEl = document.getElementById('emergency-resolve-notes');
+            if (outEl) outcome = outEl.value;
+            if (notesEl) notes = notesEl.value;
+          }
+          const success = this.resolveEmergencyCode({ outcome: outcome, notes: notes });
+          if (success) {
+            this.closeModals();
+            this.showToast('Emergencia resuelta y archivada', 'success');
+          } else {
+            this.showToast('Debe seleccionar un resultado clínico', 'error');
+          }
+        },
+        resolveEmergencyCode(resolutionData) {
+          const data = resolutionData || {};
+          if (!studioState.emergency.activeCode) return false;
+          if (!data.outcome || data.outcome.trim().length === 0) return false;
+          studioState.emergency.history.push({
+            code: studioState.emergency.activeCode,
+            elapsed: studioState.emergency.elapsedSeconds,
+            outcome: data.outcome,
+            notes: data.notes || '',
+            resolvedAt: new Date().toISOString()
+          });
+          studioState.emergency.activeCode = null;
+          studioState.emergency.acknowledged = false;
+          studioState.emergency.elapsedSeconds = 0;
+          this.syncUI();
+          return true;
+        },
+        getEmergencyState() {
+          return { ...studioState.emergency };
+        },
+
+        // Web Audio Synthesizer (Zero CDN)
+        playEmergencyChime(codeType) {
+          if (studioState.emergency.audioMuted) return;
+          try {
+            const AudioCtxClass = (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) || (typeof AudioContext !== 'undefined' ? AudioContext : null);
+            if (!AudioCtxClass) return;
+            let ctx = audioContext;
+            if (!ctx) {
+              try {
+                ctx = new AudioCtxClass();
+                audioContext = ctx;
+              } catch (e) {
+                return;
+              }
+            }
+            if (!ctx) return;
+            if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+              ctx.resume().catch(() => {});
+            }
+            if (ctx.state === 'running' && typeof ctx.createOscillator === 'function' && typeof ctx.createGain === 'function') {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = codeType === 'code-blue' ? 'sine' : 'sawtooth';
+              if (osc.frequency && typeof osc.frequency.setValueAtTime === 'function') {
+                osc.frequency.setValueAtTime(codeType === 'code-blue' ? 880 : 440, ctx.currentTime || 0);
+              }
+              if (gain.gain && typeof gain.gain.setValueAtTime === 'function') {
+                gain.gain.setValueAtTime(0.3, ctx.currentTime || 0);
+                if (typeof gain.gain.exponentialRampToValueAtTime === 'function') {
+                  gain.gain.exponentialRampToValueAtTime(0.001, (ctx.currentTime || 0) + 0.5);
+                }
+              }
+              if (typeof osc.connect === 'function') osc.connect(gain);
+              if (gain && typeof gain.connect === 'function' && ctx.destination) gain.connect(ctx.destination);
+              if (typeof osc.start === 'function') osc.start();
+              if (typeof osc.stop === 'function') osc.stop((ctx.currentTime || 0) + 0.5);
+            }
+          } catch (err) {}
+        },
+
+        // Toast Notification System
+        showToast(message, type) {
+          if (typeof document === 'undefined') return;
+          const container = document.getElementById('studio-toast-container');
+          if (!container) return;
+          const toast = document.createElement('div');
+          toast.className = 'studio-toast ' + (type || 'info');
+          toast.textContent = message;
+          container.appendChild(toast);
+          setTimeout(() => {
+            if (toast.parentNode) toast.remove();
+          }, 3000);
+        },
+
+        closeModals() {
+          if (typeof document === 'undefined') return;
+          const overlays = document.querySelectorAll('.studio-modal-overlay');
+          if (overlays && overlays.length > 0) {
+            overlays.forEach(m => m.classList.remove('active'));
+          }
+        },
+
+        // Reset & State Inspection
+        reset() {
+          studioState = createInitialState();
+          this.syncUI();
+        },
+        getState() {
+          return JSON.parse(JSON.stringify(studioState));
+        },
+
+        // ECG Waveform Render Loop
+        initECG() {
+          if (typeof document === 'undefined') return;
+          const canvas = document.getElementById('ecg-canvas');
+          if (!canvas || !canvas.getContext) return;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          let x = 0;
+          let step = 2;
+          const height = canvas.height || 120;
+          const midY = height / 2;
+
+          function renderFrame() {
+            if (!ctx) return;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(x, 0, step * 4, height);
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#00ff9d';
+            ctx.lineWidth = 2;
+            ctx.moveTo(x, midY);
+
+            const rhythm = studioState.vitals.rhythm;
+            let y = midY;
+            if (rhythm === 'vfib') {
+              y = midY + (Math.random() - 0.5) * 40;
+            } else {
+              const cycle = x % 120;
+              if (cycle > 40 && cycle < 46) y = midY - 6; // P wave
+              else if (cycle >= 46 && cycle < 50) y = midY + 4; // Q
+              else if (cycle >= 50 && cycle < 56) y = midY - 45; // R spike
+              else if (cycle >= 56 && cycle < 60) y = midY + 12; // S
+              else if (cycle >= 75 && cycle < 90) y = midY - 14; // T wave
+            }
+
+            x += step;
+            if (x >= (canvas.width || 1200)) {
+              x = 0;
+            }
+            ctx.lineTo(x, y);
+            ctx.stroke();
+
+            if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+              ecgAnimId = window.requestAnimationFrame(renderFrame);
+            }
+          }
+
+          if (ecgAnimId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(ecgAnimId);
+          }
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            ecgAnimId = window.requestAnimationFrame(renderFrame);
+          }
+        },
+
+        // Live Clock & Silence Timers
+        initTickers() {
+          if (tickerInterval) clearInterval(tickerInterval);
+          tickerInterval = setInterval(() => {
+            // Emergency timer
+            if (studioState.emergency.activeCode) {
+              studioState.emergency.elapsedSeconds++;
+              if (typeof document !== 'undefined') {
+                const timerEl = document.getElementById('emergency-timer');
+                if (timerEl) {
+                  const m = String(Math.floor(studioState.emergency.elapsedSeconds / 60)).padStart(2, '0');
+                  const s = String(studioState.emergency.elapsedSeconds % 60).padStart(2, '0');
+                  timerEl.textContent = m + ':' + s;
+                }
+              }
+            }
+            // Vitals silence countdown
+            if (studioState.vitals.alarmSilenced && studioState.vitals.silenceRemaining > 0) {
+              studioState.vitals.silenceRemaining--;
+              if (studioState.vitals.silenceRemaining === 0) {
+                studioState.vitals.alarmSilenced = false;
+              }
+            }
+          }, 1000);
+        },
+
+        // Resize Handles Interaction
+        initResizeHandles() {
+          if (typeof document === 'undefined') return;
+          const frame = document.getElementById('sim-viewport-frame');
+          const handleE = document.getElementById('resize-handle-e');
+          const handleS = document.getElementById('resize-handle-s');
+          const handleSE = document.getElementById('resize-handle-se');
+          if (!frame) return;
+
+          let isDragging = false;
+          let dragType = '';
+          let startX = 0;
+          let startY = 0;
+          let startW = 0;
+          let startH = 0;
+
+          function startDrag(e, type) {
+            isDragging = true;
+            dragType = type;
+            startX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+            startY = e.clientY || (e.touches && e.touches[0].clientY) || 0;
+            startW = studioState.viewport.width;
+            startH = studioState.viewport.height;
+            if (e.preventDefault) e.preventDefault();
+          }
+
+          if (handleE) handleE.addEventListener('mousedown', (e) => startDrag(e, 'e'));
+          if (handleS) handleS.addEventListener('mousedown', (e) => startDrag(e, 's'));
+          if (handleSE) handleSE.addEventListener('mousedown', (e) => startDrag(e, 'se'));
+
+          document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const currentX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+            const currentY = e.clientY || (e.touches && e.touches[0].clientY) || 0;
+            const deltaX = (currentX - startX) / (studioState.scale || 1.0);
+            const deltaY = (currentY - startY) / (studioState.scale || 1.0);
+
+            let newW = startW;
+            let newH = startH;
+            if (dragType.includes('e')) newW = startW + deltaX;
+            if (dragType.includes('s')) newH = startH + deltaY;
+
+            DesignStudio.setCustomViewport(newW, newH);
+          });
+
+          document.addEventListener('mouseup', () => {
+            isDragging = false;
+          });
+        },
+
+        // Comprehensive UI Synchronization
+        syncUI() {
+          if (typeof document === 'undefined') return;
+
+          const theme = studioState.theme;
+          const { primary, accent, radius, density, font } = studioState.customizer;
+
+          // 1. Sync Theme & Root CSS Attributes
+          if (document.body) {
+            if (typeof document.body.setAttribute === 'function') {
+              document.body.setAttribute('data-theme', theme);
+              document.body.setAttribute('data-density', density);
+            }
+            if (document.body.style && typeof document.body.style.setProperty === 'function') {
+              document.body.style.setProperty('--ds-primary', primary);
+              document.body.style.setProperty('--ds-accent', accent);
+              document.body.style.setProperty('--ds-radius-md', radius);
+              document.body.style.setProperty('--ds-font-sans', font);
+            }
+          }
+
+          // 2. Sync Theme Select Buttons
+          const themeBtns = ['material3', 'shadcn', 'apple-health', 'clinical-dark', 'nordic'];
+          themeBtns.forEach(t => {
+            const btn = document.getElementById('theme-btn-' + t);
+            if (btn && btn.classList && typeof btn.classList.toggle === 'function') {
+              btn.classList.toggle('active', t === theme);
+            }
+          });
+
+          // 3. Sync Customizer Values in Inputs
+          const pPicker = document.getElementById('customizer-primary-picker');
+          const pHex = document.getElementById('customizer-primary-hex');
+          const pVal = document.getElementById('val-primary');
+          if (pPicker) pPicker.value = primary;
+          if (pHex) pHex.value = primary;
+          if (pVal) pVal.textContent = primary;
+
+          const aPicker = document.getElementById('customizer-accent-picker');
+          const aHex = document.getElementById('customizer-accent-hex');
+          const aVal = document.getElementById('val-accent');
+          if (aPicker) aPicker.value = accent;
+          if (aHex) aHex.value = accent;
+          if (aVal) aVal.textContent = accent;
+
+          const rSlider = document.getElementById('customizer-radius-slider');
+          const rVal = document.getElementById('val-radius');
+          if (rSlider) rSlider.value = parseInt(radius, 10) || 12;
+          if (rVal) rVal.textContent = radius;
+
+          const dSelect = document.getElementById('customizer-density-select');
+          if (dSelect) dSelect.value = density;
+
+          const fSelect = document.getElementById('customizer-font-select');
+          if (fSelect) fSelect.value = font;
+
+          // 4. Sync Viewport Frame & Bezel
+          const frame = document.getElementById('sim-viewport-frame');
+          const chromeBar = document.getElementById('desktop-chrome-bar');
+          const scaler = document.getElementById('zoom-scaler');
+          const hudDims = document.getElementById('hud-dimensions');
+          const hudLbl = document.getElementById('hud-label');
+          const orientLbl = document.getElementById('orientation-label');
+          const presetSelect = document.getElementById('sim-preset-select');
+
+          if (frame) {
+            if (frame.style) {
+              frame.style.width = studioState.viewport.width + 'px';
+              frame.style.height = studioState.viewport.height + 'px';
+            }
+            frame.className = 'sim-viewport-frame';
+            const frameType = DEVICE_PRESETS[studioState.device] ? DEVICE_PRESETS[studioState.device].frame : 'naked';
+            if (frame.classList && typeof frame.classList.add === 'function') {
+              if (studioState.bezel) {
+                frame.classList.add('frame-' + frameType);
+              } else {
+                frame.classList.add('frame-naked');
+              }
+              if (studioState.autoFixDensity) {
+                frame.classList.add('a11y-touch-enforced');
+              }
+            }
+          }
+
+          if (chromeBar && chromeBar.style) {
+            chromeBar.style.display = (studioState.bezel && studioState.device.startsWith('desktop')) ? 'flex' : 'none';
+          }
+          if (scaler && scaler.style) {
+            scaler.style.transform = 'scale(' + studioState.scale + ')';
+          }
+          if (hudDims) {
+            hudDims.textContent = studioState.viewport.width + ' × ' + studioState.viewport.height + ' px';
+          }
+          if (hudLbl) {
+            const devObj = DEVICE_PRESETS[studioState.device];
+            hudLbl.textContent = devObj ? devObj.label : 'Personalizado';
+          }
+          if (orientLbl) {
+            orientLbl.textContent = studioState.orientation === 'portrait' ? 'Portrait' : 'Landscape';
+          }
+          if (presetSelect) {
+            presetSelect.value = studioState.device;
+          }
+
+          // 5. Sync Sandbox Tab Visibility
+          const tabKeys = ['vitals', 'meds', 'soap', 'roster', 'emergency'];
+          tabKeys.forEach(key => {
+            const tabBtn = document.getElementById('sandbox-tab-' + key);
+            if (tabBtn && tabBtn.classList && typeof tabBtn.classList.toggle === 'function') {
+              tabBtn.classList.toggle('active', key === studioState.activeSandboxTab);
+            }
+          });
+          const panelMap = {
+            vitals: 'sandbox-vital-monitor',
+            meds: 'sandbox-medication-dispenser',
+            soap: 'sandbox-soap-editor',
+            roster: 'sandbox-shift-roster',
+            emergency: 'sandbox-emergency-alert'
+          };
+          Object.keys(panelMap).forEach(key => {
+            const panel = document.getElementById(panelMap[key]);
+            if (panel && panel.classList && typeof panel.classList.toggle === 'function') {
+              panel.classList.toggle('active', key === studioState.activeSandboxTab);
+            }
+          });
+
+          // 6. Sync Vitals Metrics
+          const m = this.getVitalMetrics();
+          const fcEl = document.getElementById('fc-value');
+          const spo2El = document.getElementById('spo2-value');
+          const taEl = document.getElementById('ta-value');
+          const pamEl = document.getElementById('pam-value');
+          const shockEl = document.getElementById('shock-value');
+          const frEl = document.getElementById('fr-value');
+          const tempEl = document.getElementById('temp-value');
+          const rhythmSelect = document.getElementById('vital-rhythm-select');
+
+          if (fcEl) fcEl.textContent = m.fc;
+          if (spo2El) spo2El.textContent = m.spo2 + '%';
+          if (taEl) taEl.textContent = m.pas + '/' + m.pad;
+          if (pamEl) pamEl.textContent = m.pam;
+          if (shockEl) shockEl.textContent = m.shockIndex.toFixed(2);
+          if (frEl) frEl.textContent = m.fr;
+          if (tempEl) tempEl.textContent = m.temp;
+          if (rhythmSelect) rhythmSelect.value = m.rhythm;
+
+          // 7. Sync Medication Rows
+          studioState.medications.forEach(med => {
+            const statusBadge = document.getElementById('med-status-' + med.id);
+            const stockCell = document.getElementById('med-stock-' + med.id);
+            if (statusBadge) {
+              statusBadge.textContent = med.status;
+              statusBadge.className = 'status-badge ' + (med.status === 'Administrado' ? 'administered' : 'pending');
+            }
+            if (stockCell) {
+              stockCell.textContent = med.stock + (med.id === 'ceftriaxona' ? ' viales' : ' amp');
+            }
+          });
+
+          // 8. Sync SOAP Note Fields
+          const evaSlider = document.getElementById('soap-eva-slider');
+          const evaLbl = document.getElementById('eva-value-lbl');
+          const cie10Input = document.getElementById('soap-cie10-input');
+          const sInput = document.getElementById('soap-input-s');
+          const oInput = document.getElementById('soap-input-o');
+          const aInput = document.getElementById('soap-input-a');
+          const pInput = document.getElementById('soap-input-p');
+
+          if (evaSlider) evaSlider.value = studioState.soapNote.eva;
+          if (evaLbl) {
+            const e = studioState.soapNote.eva;
+            const desc = e === 0 ? 'Sin Dolor' : e <= 3 ? 'Dolor Leve' : e <= 6 ? 'Dolor Moderado' : 'Dolor Severo';
+            evaLbl.textContent = 'EVA: ' + e + ' / 10 (' + desc + ')';
+          }
+          if (cie10Input && cie10Input.value !== studioState.soapNote.cie10) {
+            cie10Input.value = studioState.soapNote.cie10;
+          }
+          if (sInput && sInput.value !== studioState.soapNote.s) sInput.value = studioState.soapNote.s;
+          if (oInput && oInput.value !== studioState.soapNote.o) oInput.value = studioState.soapNote.o;
+          if (aInput && aInput.value !== studioState.soapNote.a) aInput.value = studioState.soapNote.a;
+          if (pInput && pInput.value !== studioState.soapNote.p) pInput.value = studioState.soapNote.p;
+
+          // 9. Sync Roster Metrics
+          const rMetrics = this.getRosterMetrics();
+          const ratioBadge = document.getElementById('roster-ratio-indicator');
+          const areaSelect = document.getElementById('roster-area-select');
+          if (ratioBadge) {
+            ratioBadge.textContent = 'Ratio: ' + rMetrics.ratioStr + (rMetrics.isUnderstaffed ? ' (Subdotado)' : ' (Seguro)');
+            ratioBadge.className = 'ratio-badge ' + (rMetrics.isUnderstaffed ? 'danger' : '');
+          }
+          if (areaSelect) areaSelect.value = studioState.roster.area;
+
+          // 10. Sync Emergency Alert Banner
+          const eBanner = document.getElementById('emergency-banner-card');
+          const eTitle = document.getElementById('emergency-title');
+          const eAudioToggle = document.getElementById('emergency-audio-toggle');
+          if (eBanner && eTitle) {
+            if (studioState.emergency.activeCode) {
+              if (eBanner.classList && typeof eBanner.classList.add === 'function') eBanner.classList.add('strobe');
+              const codeNames = {
+                'code-blue': '🚨 CÓDIGO AZUL: PARO CARDIORRESPIRATORIO',
+                'code-red': '🔥 CÓDIGO ROJO: AMENAZA DE INCENDIO',
+                'code-trauma': '🩸 CÓDIGO TRAUMA: POLITRAUMATIZADO CRÍTICO'
+              };
+              eTitle.textContent = codeNames[studioState.emergency.activeCode] || 'ALERTA ACTIVA';
+            } else {
+              if (eBanner.classList && typeof eBanner.classList.remove === 'function') eBanner.classList.remove('strobe');
+              eTitle.textContent = 'SISTEMA EN ESPERA • SIN ALERTAS ACTIVAS';
+            }
+          }
+          if (eAudioToggle) {
+            eAudioToggle.textContent = studioState.emergency.audioMuted ? '🔇 Audio: Silenciado' : '🔊 Audio: Activo';
+          }
+
+          // 11. Sync A11y Visual Overlay & Scorecard
+          const scorecard = this.getA11yScorecard();
+          const pctEl = document.getElementById('a11y-compliance-pct');
+          const gradeEl = document.getElementById('a11y-grade-badge');
+          const totEl = document.getElementById('a11y-total-count');
+          const passEl = document.getElementById('a11y-pass-count');
+          const warnEl = document.getElementById('a11y-warn-count');
+          const failEl = document.getElementById('a11y-fail-count');
+          const auditBtn = document.getElementById('a11y-audit-toggle');
+          const touchBtn = document.getElementById('a11y-touch-enforce-toggle');
+
+          if (pctEl) pctEl.textContent = scorecard.compliancePercentage + '%';
+          if (gradeEl) {
+            gradeEl.textContent = scorecard.grade;
+            gradeEl.className = 'score-grade ' + (scorecard.grade === 'A+' || scorecard.grade === 'A' ? '' : scorecard.grade === 'B' || scorecard.grade === 'C' ? 'warn' : 'fail');
+          }
+          if (totEl) totEl.textContent = scorecard.total;
+          if (passEl) passEl.textContent = scorecard.pass;
+          if (warnEl) warnEl.textContent = scorecard.warn;
+          if (failEl) failEl.textContent = scorecard.fail;
+          if (auditBtn && auditBtn.classList && typeof auditBtn.classList.toggle === 'function') {
+            auditBtn.classList.toggle('active', studioState.a11yAudit);
+          }
+          if (touchBtn && touchBtn.classList && typeof touchBtn.classList.toggle === 'function') {
+            touchBtn.classList.toggle('active-success', studioState.autoFixDensity);
+          }
+
+          this.syncA11yOverlay();
+
+          // 12. Sync Export Code Box
+          const exportCodeBox = document.getElementById('export-code-output');
+          const exportBtns = ['css', 'tailwind', 'json'];
+          exportBtns.forEach(f => {
+            const btn = document.getElementById('export-btn-' + f);
+            if (btn && btn.classList && typeof btn.classList.toggle === 'function') {
+              btn.classList.toggle('active', f === studioState.activeExportFormat);
+            }
+          });
+          if (exportCodeBox) {
+            exportCodeBox.textContent = this.exportTheme(studioState.activeExportFormat || 'css');
+          }
+        },
+
+        syncA11yOverlay() {
+          if (typeof document === 'undefined') return;
+          const overlayLayer = document.getElementById('a11y-overlay-layer');
+          if (!overlayLayer) return;
+
+          overlayLayer.innerHTML = '';
+          if (!studioState.a11yAudit) {
+            if (overlayLayer.classList && typeof overlayLayer.classList.remove === 'function') {
+              overlayLayer.classList.remove('active');
+            }
+            return;
+          }
+          if (overlayLayer.classList && typeof overlayLayer.classList.add === 'function') {
+            overlayLayer.classList.add('active');
+          }
+
+          const report = this.runA11yAuditScan();
+          const preview = document.getElementById('preview-sandbox');
+          if (!preview) return;
+          const pRect = preview.getBoundingClientRect ? preview.getBoundingClientRect() : { top: 0, left: 0 };
+
+          report.elements.forEach(el => {
+            if (el.node && el.node.getBoundingClientRect) {
+              const rect = el.node.getBoundingClientRect();
+              const badge = document.createElement('div');
+              badge.className = 'a11y-badge ' + el.status;
+              badge.textContent = Math.round(el.width) + '×' + Math.round(el.height) + 'px';
+              badge.style.left = (rect.left - pRect.left + rect.width / 2) + 'px';
+              badge.style.top = (rect.top - pRect.top) + 'px';
+              overlayLayer.appendChild(badge);
+            }
+          });
+        },
+
+        init() {
+          this.initResizeHandles();
+          this.initECG();
+          this.initTickers();
+          this.syncUI();
+        }
+      };
+
+      // Export to global environment & window
+      const root = (typeof globalThis !== 'undefined') ? globalThis : ((typeof window !== 'undefined') ? window : this);
+      root.DesignStudio = DesignStudio;
+      if (typeof window !== 'undefined') {
+        window.DesignStudio = DesignStudio;
+      }
+      if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', () => DesignStudio.init());
+        } else {
+          DesignStudio.init();
+        }
+      }
+
+    })();
+  </script>
+</body>
+</html>

@@ -2,7 +2,7 @@ import type { Patient } from '../../types';
 import type { NotaMedicaNom004 } from '../../types/nom004';
 import type { UserProfile } from '../../types/auth';
 import type { SoapSummaryResult } from './types';
-import { SomatometryEngine } from './somatometry';
+import { SomatometryEngine } from './somatometry.ts';
 
 export class ClinicalSummaryEngine {
   /**

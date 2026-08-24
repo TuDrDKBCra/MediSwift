@@ -1,11 +1,11 @@
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
-import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta';
+import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
 import {
   formatFechaAtencion,
   generateSoapSummary,
   soapSummaryToHtml,
-} from './generateSoapSummary';
+} from './generateSoapSummary.ts';
 
 export interface PrintPhysician {
   nombre: string;

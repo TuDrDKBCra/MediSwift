@@ -2,7 +2,7 @@ import type { PDFForm } from 'pdf-lib';
 import type { Patient } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import type { UserProfile } from '../types/auth';
-import { physicianFromProfile } from './print';
+import { physicianFromProfile } from './print.ts';
 
 export function splitPatientName(fullName: string): {
   nombres: string;

@@ -6,9 +6,9 @@
 
 import type { Patient, RecetaItem, SignosVitales, Solicitudes } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
-import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta';
-import { formatReceptionDateTime } from './datetime';
-import { ageLabel } from './patientAge';
+import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
+import { formatReceptionDateTime } from './datetime.ts';
+import { ageLabel } from './patientAge.ts';
 
 export interface ResumenOptions {
   includeClosingStatement?: boolean;

@@ -162,7 +162,7 @@ export function PharmacyView({
     setImporting(true);
     try {
       const buffer = await file.arrayBuffer();
-      const parsed = parsePharmacyExcel(buffer);
+      const parsed = await parsePharmacyExcel(buffer);
       await onImportMeds(parsed);
       onNotify?.(`Importados ${parsed.length} medicamentos. Sincronización en tiempo real activa.`, 'success');
     } catch (e) {

@@ -399,7 +399,11 @@
       } else if (estado === 'pendiente') {
         hist[i].estado = 'revision';
       }
-      localStorage.setItem('hc_historial', JSON.stringify(hist));
+      if (typeof global.setHistorialActivo === 'function') {
+        global.setHistorialActivo(hist);
+      } else {
+        localStorage.setItem('hc_historial', JSON.stringify(hist));
+      }
       toast(estado === 'aprobado' ? 'VoBo registrado (sin firma nominal en el formato)' : 'Marcado pendiente de VoBo');
       try {
         if (global.AcheHIS && typeof global.AcheHIS.refresh === 'function') global.AcheHIS.refresh();

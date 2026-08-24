@@ -51,20 +51,24 @@ async function run() {
     }
   }
 
-  // Leer el archivo index.html de Ache-Swift
-  const htmlPath = join(root, 'public', 'ache-swift', 'index.html');
-  const html = readFileSync(htmlPath, 'utf8');
-  const tag = 'id="recovered_hc_backup">';
-  const startIdx = html.indexOf(tag);
-
-  if (startIdx === -1) {
-    console.error('No se encontró el respaldo recovered_hc_backup en Ache-Swift');
-    process.exit(1);
+  // Leer el respaldo de datos de Ache-Swift (archivo JSON o fallback en index.html)
+  const jsonPath = join(root, 'public', 'ache-swift', 'data', 'recovered-hc-backup.json');
+  let data;
+  if (existsSync(jsonPath)) {
+    data = JSON.parse(readFileSync(jsonPath, 'utf8'));
+  } else {
+    const htmlPath = join(root, 'public', 'ache-swift', 'index.html');
+    const html = readFileSync(htmlPath, 'utf8');
+    const tag = 'id="recovered_hc_backup">';
+    const startIdx = html.indexOf(tag);
+    if (startIdx === -1) {
+      console.error('No se encontró el respaldo recovered_hc_backup en Ache-Swift');
+      process.exit(1);
+    }
+    const jsonStart = startIdx + tag.length;
+    const jsonEnd = html.indexOf('</script>', jsonStart);
+    data = JSON.parse(html.slice(jsonStart, jsonEnd).trim());
   }
-
-  const jsonStart = startIdx + tag.length;
-  const jsonEnd = html.indexOf('</script>', jsonStart);
-  const data = JSON.parse(html.slice(jsonStart, jsonEnd).trim());
 
   console.log(`Total de registros en Ache-Swift: ${data.historial.length}`);
 

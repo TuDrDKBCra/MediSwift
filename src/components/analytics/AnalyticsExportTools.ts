@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import type { Patient, Med } from '../../types';
 
@@ -6,7 +5,7 @@ export class AnalyticsExportTools {
   /**
    * Exporta un libro de Excel completo con hojas interconectadas de analítica hospitalaria
    */
-  static exportFullHospitalReport(
+  static async exportFullHospitalReport(
     patients: Patient[],
     medStock: Med[] = [],
     metrics: {
@@ -18,7 +17,8 @@ export class AnalyticsExportTools {
       pacientesAptosFirma: number;
     },
     filterLabel: string = 'Periodo Actual',
-  ): void {
+  ): Promise<void> {
+    const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
 
     // 1. Hoja: Resumen Ejecutivo

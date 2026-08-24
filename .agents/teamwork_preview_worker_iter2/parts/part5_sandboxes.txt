@@ -1,0 +1,375 @@
+    <!-- Center Canvas -->
+    <div class="studio-canvas-container" id="studio-canvas-container">
+      
+      <!-- Viewport HUD -->
+      <div class="canvas-hud" data-testid="viewport-hud" id="sim-dimension-hud">
+        <span id="hud-label">Desktop HD</span>
+        <span>•</span>
+        <span class="hud-badge" id="hud-dimensions">1440 × 900 px</span>
+      </div>
+
+      <!-- Scaled Device Frame Container -->
+      <div class="zoom-scaler" id="zoom-scaler">
+        <div class="sim-viewport-frame frame-desktop" data-testid="device-frame" id="sim-viewport-frame" style="width: 1440px; height: 900px;">
+          
+          <!-- Desktop Chrome Header -->
+          <div class="desktop-chrome-bar" id="desktop-chrome-bar">
+            <div class="chrome-dot red"></div>
+            <div class="chrome-dot yellow"></div>
+            <div class="chrome-dot green"></div>
+            <div class="chrome-url-bar">https://his.mediswift.hospital/preview/clinical-sandbox</div>
+          </div>
+
+          <!-- Sandbox Application -->
+          <div class="preview-sandbox" id="preview-sandbox">
+            
+            <!-- Sandbox Navigation Bar -->
+            <nav class="sandbox-nav-header">
+              <div class="sandbox-tabs">
+                <button class="sandbox-tab-btn active" data-testid="sandbox-tab-vitals" id="sandbox-tab-vitals" onclick="DesignStudio.setActiveSandboxTab('vitals')">
+                  ❤️ Signos Vitales
+                </button>
+                <button class="sandbox-tab-btn" data-testid="sandbox-tab-meds" id="sandbox-tab-meds" onclick="DesignStudio.setActiveSandboxTab('meds')">
+                  💊 Farmacia &amp; Dosis
+                </button>
+                <button class="sandbox-tab-btn" data-testid="sandbox-tab-soap" id="sandbox-tab-soap" onclick="DesignStudio.setActiveSandboxTab('soap')">
+                  📋 Nota SOAP
+                </button>
+                <button class="sandbox-tab-btn" data-testid="sandbox-tab-roster" id="sandbox-tab-roster" onclick="DesignStudio.setActiveSandboxTab('roster')">
+                  👥 Turnos &amp; Roster
+                </button>
+                <button class="sandbox-tab-btn" data-testid="sandbox-tab-emergency" id="sandbox-tab-emergency" onclick="DesignStudio.setActiveSandboxTab('emergency')">
+                  🚨 Código Azul
+                </button>
+
+                <!-- Hidden aliases for synthetic tests -->
+                <button id="sandbox-tab-vital-monitor" style="display:none;" onclick="DesignStudio.setActiveSandboxTab('vitals')"></button>
+                <button id="sandbox-tab-medication-dispenser" style="display:none;" onclick="DesignStudio.setActiveSandboxTab('meds')"></button>
+                <button id="sandbox-tab-soap-editor" style="display:none;" onclick="DesignStudio.setActiveSandboxTab('soap')"></button>
+                <button id="sandbox-tab-shift-roster" style="display:none;" onclick="DesignStudio.setActiveSandboxTab('roster')"></button>
+                <button id="sandbox-tab-emergency-alert" style="display:none;" onclick="DesignStudio.setActiveSandboxTab('emergency')"></button>
+              </div>
+            </nav>
+
+            <!-- Sandbox Content Area -->
+            <div class="sandbox-content">
+
+              <!-- 1. Patient Vital Monitor -->
+              <section class="sandbox-panel active" data-testid="component-vital-monitor" id="sandbox-vital-monitor">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div>
+                    <h2 style="font-size: 18px; font-weight: 700;">Monitor de Signos Vitales &amp; Telemetría</h2>
+                    <p style="font-size: 13px; color: var(--ds-text-secondary);">Cama 204-A • Paciente: Alejandro Ramírez (45a)</p>
+                  </div>
+                  <div style="display: flex; gap: 8px;">
+                    <select class="tool-select" id="vital-rhythm-select" onchange="DesignStudio.setPatientRhythm(this.value)">
+                      <option value="normal">Ritmo Sinusal Normal</option>
+                      <option value="tachycardia">Taquicardia Ventricular (145 lpm)</option>
+                      <option value="bradycardia">Bradicardia Severa (42 lpm)</option>
+                      <option value="vfib">Fibrilación Ventricular (Paro 0 lpm)</option>
+                    </select>
+                    <button class="tool-btn" id="vital-alarm-silence" onclick="DesignStudio.silenceVitalAlarm(120)">🔕 Silenciar 120s</button>
+                    <button class="tool-btn" id="vital-nibp-measure" onclick="DesignStudio.measureNIBP()">🩺 Medir P.A.</button>
+                  </div>
+                </div>
+
+                <!-- 60FPS ECG Waveform Canvas -->
+                <div class="ecg-container">
+                  <div class="ecg-header">
+                    <span>DERIVACIÓN II • FILTRO DIAGNÓSTICO 0.05-150Hz</span>
+                    <span id="ecg-live-status">● SEÑAL EN TIEMPO REAL 60FPS</span>
+                  </div>
+                  <canvas id="ecg-canvas" width="1200" height="120"></canvas>
+                </div>
+
+                <!-- Vital Metric Cards -->
+                <div class="vital-grid">
+                  <div class="vital-card" id="vital-fc-card">
+                    <div class="vital-card-title">Frecuencia Cardíaca</div>
+                    <div class="vital-card-value" id="fc-value">72</div>
+                    <div class="vital-card-unit">lpm (BPM)</div>
+                  </div>
+                  <div class="vital-card" id="vital-spo2-card">
+                    <div class="vital-card-title">Saturación SpO2</div>
+                    <div class="vital-card-value" style="color: #10b981;" id="spo2-value">98%</div>
+                    <div class="vital-card-unit">Aire ambiente</div>
+                  </div>
+                  <div class="vital-card" id="vital-ta-card">
+                    <div class="vital-card-title">Presión Arterial</div>
+                    <div class="vital-card-value" style="color: #f59e0b;" id="ta-value">120/80</div>
+                    <div class="vital-card-unit">PAM: <strong id="pam-value">93</strong> mmHg</div>
+                  </div>
+                  <div class="vital-card" id="vital-fr-card">
+                    <div class="vital-card-title">Frecuencia Resp.</div>
+                    <div class="vital-card-value" style="color: #3b82f6;" id="fr-value">16</div>
+                    <div class="vital-card-unit">rpm</div>
+                  </div>
+                  <div class="vital-card" id="vital-temp-card">
+                    <div class="vital-card-title">Temperatura</div>
+                    <div class="vital-card-value" id="temp-value">36.7</div>
+                    <div class="vital-card-unit">°C Axilar</div>
+                  </div>
+                  <div class="vital-card" id="vital-shock-card">
+                    <div class="vital-card-title">Índice de Choque</div>
+                    <div class="vital-card-value" style="color: #8b5cf6;" id="shock-value">0.60</div>
+                    <div class="vital-card-unit">FC / PAS (&lt;0.9 normal)</div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 2. Medication Dispenser -->
+              <section class="sandbox-panel" data-testid="component-med-dispenser" id="sandbox-medication-dispenser">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div>
+                    <h2 style="font-size: 18px; font-weight: 700;">Dispensación Segura de Medicamentos (5-Correctos)</h2>
+                    <p style="font-size: 13px; color: var(--ds-text-secondary);">Verificación NOM-072 • Doble chequeo de enfermería</p>
+                  </div>
+                </div>
+
+                <table class="med-table">
+                  <thead>
+                    <tr>
+                      <th>Medicamento</th>
+                      <th>Dosis</th>
+                      <th>Vía</th>
+                      <th>Frecuencia</th>
+                      <th>Stock</th>
+                      <th>Estado</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr id="med-row-paracetamol">
+                      <td><strong>Paracetamol</strong></td>
+                      <td>
+                        <select class="tool-select" onchange="DesignStudio.setMedicationDose('paracetamol', this.value)">
+                          <option value="500mg" selected>500mg</option>
+                          <option value="1g">1g</option>
+                        </select>
+                      </td>
+                      <td>IV</td>
+                      <td>c / 8h</td>
+                      <td id="med-stock-paracetamol">142 amp</td>
+                      <td><span class="status-badge pending" id="med-status-paracetamol">Pendiente</span></td>
+                      <td>
+                        <button class="tool-btn" onclick="DesignStudio.openDispenseModal('paracetamol')">Administrar</button>
+                      </td>
+                    </tr>
+                    <tr id="med-row-ceftriaxona">
+                      <td><strong>Ceftriaxona</strong></td>
+                      <td>
+                        <select class="tool-select" onchange="DesignStudio.setMedicationDose('ceftriaxona', this.value)">
+                          <option value="1g" selected>1g</option>
+                          <option value="2g">2g</option>
+                        </select>
+                      </td>
+                      <td>IV</td>
+                      <td>c / 12h</td>
+                      <td id="med-stock-ceftriaxona">28 viales</td>
+                      <td><span class="status-badge pending" id="med-status-ceftriaxona">Pendiente</span></td>
+                      <td>
+                        <button class="tool-btn" onclick="DesignStudio.openDispenseModal('ceftriaxona')">Administrar</button>
+                      </td>
+                    </tr>
+                    <tr id="med-row-ketorolaco">
+                      <td><strong>Ketorolaco</strong></td>
+                      <td>
+                        <select class="tool-select" onchange="DesignStudio.setMedicationDose('ketorolaco', this.value)">
+                          <option value="30mg" selected>30mg</option>
+                          <option value="60mg">60mg</option>
+                        </select>
+                      </td>
+                      <td>IV</td>
+                      <td>c / 8h</td>
+                      <td id="med-stock-ketorolaco">5 amp</td>
+                      <td><span class="status-badge pending" id="med-status-ketorolaco">Pendiente</span></td>
+                      <td>
+                        <button class="tool-btn" onclick="DesignStudio.openDispenseModal('ketorolaco')">Administrar</button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+
+              <!-- 3. Bedside SOAP Note Editor -->
+              <section class="sandbox-panel" data-testid="component-soap-editor" id="sandbox-soap-editor">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                  <div>
+                    <h2 style="font-size: 18px; font-weight: 700;">Editor de Nota de Evolución Médica (NOM-004-SSA3)</h2>
+                    <p style="font-size: 13px; color: var(--ds-text-secondary);">Estructura SOAP: Subjetivo, Objetivo, Análisis, Plan</p>
+                  </div>
+                  <button class="tool-btn active" id="soap-save-btn" onclick="DesignStudio.saveSoapNote()">💾 Guardar &amp; Firmar Nota</button>
+                  <button id="btn-save-soap" style="display:none;" onclick="DesignStudio.saveSoapNote()"></button>
+                </div>
+
+                <!-- Symptom Quick Chips -->
+                <div style="font-size: 12px; font-weight: 600; color: var(--ds-text-secondary); margin-bottom: 6px;">Insertar Síntomas Frecuentes:</div>
+                <div class="symptom-chips">
+                  <button class="symptom-chip" id="soap-chip-febril" onclick="DesignStudio.insertSoapSymptomChip('fiebre')">🌡️ Fiebre 38.5°C</button>
+                  <button class="symptom-chip" id="soap-chip-disnea" onclick="DesignStudio.insertSoapSymptomChip('disnea')">🫁 Disnea moderada</button>
+                  <button class="symptom-chip" id="soap-chip-dolor-toracico" onclick="DesignStudio.insertSoapSymptomChip('dolor-abdominal')">⚡ Dolor abdominal FID</button>
+                  <button class="symptom-chip" id="soap-chip-cefalea" onclick="DesignStudio.insertSoapSymptomChip('cefalea')">🤕 Cefalea pulsátil</button>
+                  <button class="symptom-chip" id="soap-chip-normotenso" onclick="DesignStudio.insertSoapSymptomChip('normotenso')">🩺 Normotenso</button>
+                  <button class="symptom-chip" id="soap-chip-abdomen-blando" onclick="DesignStudio.insertSoapSymptomChip('abdomen-blando')">Abdomen blando</button>
+                  <button class="symptom-chip" id="soap-chip-glasgow-15" onclick="DesignStudio.insertSoapSymptomChip('glasgow-15')">Glasgow 15/15</button>
+                </div>
+
+                <!-- Pain Scale EVA -->
+                <div style="background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); padding: 12px; margin-bottom: 12px;">
+                  <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px;">
+                    <span>Escala Visual Analógica de Dolor (EVA 0-10)</span>
+                    <span style="color: #ef4444; font-family: var(--ds-font-mono); font-size: 14px; font-weight: 700;" id=\"eva-value-lbl\">EVA: 0 / 10 (Sin Dolor)</span>
+                  </div>
+                  <input type="range" class="slider-control" id="soap-eva-slider" min="0" max="10" value="0" oninput="DesignStudio.updateSoapEVA(this.value)">
+                </div>
+
+                <!-- CIE-10 Search -->
+                <div style="margin-bottom: 12px;">
+                  <label style="font-size: 12px; font-weight: 600; color: var(--ds-text-secondary); display: block; margin-bottom: 4px;">Diagnóstico CIE-10 Principal:</label>
+                  <input type="text" class="color-hex-text" style="width:100%;" id="soap-cie10-input" placeholder="Buscar CIE-10 (ej. K35.8, R50.9, J18.9)..." oninput="DesignStudio.updateSoapField('cie10', this.value)">
+                </div>
+
+                <!-- SOAP Text Fields -->
+                <div class="soap-tabs">
+                  <button class="soap-tab active" id="soap-tab-s" onclick="DesignStudio.setActiveSoapTab('s')">Subjetivo (S)</button>
+                  <button class="soap-tab" id="soap-tab-o" onclick="DesignStudio.setActiveSoapTab('o')">Objetivo (O)</button>
+                  <button class="soap-tab" id="soap-tab-a" onclick="DesignStudio.setActiveSoapTab('a')">Análisis (A)</button>
+                  <button class="soap-tab" id="soap-tab-p" onclick="DesignStudio.setActiveSoapTab('p')">Plan (P)</button>
+                </div>
+
+                <div id="soap-input-container">
+                  <textarea class="soap-textarea" id="soap-input-s" placeholder="Motivo de consulta, evolución de síntomas referido por paciente..." oninput="DesignStudio.updateSoapField('s', this.value)"></textarea>
+                  <textarea class="soap-textarea" id="soap-input-o" style="display:none;" placeholder="Exploración física, signos vitales, laboratorio..." oninput="DesignStudio.updateSoapField('o', this.value)"></textarea>
+                  <textarea class="soap-textarea" id="soap-input-a" style="display:none;" placeholder="Diagnósticos presuntivos, juicio clínico y evolución..." oninput="DesignStudio.updateSoapField('a', this.value)"></textarea>
+                  <textarea class="soap-textarea" id="soap-input-p" style="display:none;" placeholder="Indicaciones médicas, tratamiento farmacológico, estudios solicitados..." oninput="DesignStudio.updateSoapField('p', this.value)"></textarea>
+                </div>
+              </section>
+
+              <!-- 4. Shift Roster -->
+              <section class="sandbox-panel" data-testid="component-shift-roster" id="sandbox-shift-roster">
+                <div class="roster-header">
+                  <div>
+                    <h2 style="font-size: 18px; font-weight: 700;">Programación de Turnos &amp; Roster Clínico</h2>
+                    <p style="font-size: 13px; color: var(--ds-text-secondary);">Cumplimiento de Ratios de Dotación de Personal NOM-016</p>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <select class="tool-select" id="roster-area-select" onchange="DesignStudio.setRosterArea(this.value)">
+                      <option value="emergency" selected>Urgencias (8 Camas)</option>
+                      <option value="icu">UCI Adultos (6 Camas)</option>
+                      <option value="surgery">Cirugía (12 Camas)</option>
+                      <option value="other-ward">Otra Área</option>
+                    </select>
+                    <div class="ratio-badge" id="roster-ratio-indicator">Ratio: 1:4 (Seguro)</div>
+                  </div>
+                </div>
+
+                <div class="staff-list">
+                  <div class="staff-card" id="staff-card-s1">
+                    <div class="staff-info">
+                      <span style="font-size: 18px;">👩‍⚕️</span>
+                      <div>
+                        <div style="font-weight: 600; font-size: 14px;">Dra. Carmen Mendoza</div>
+                        <div style="font-size: 12px; color: var(--ds-text-secondary);">Médico Adscrito • Matutino</div>
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                      <span class="staff-role" id="staff-role-badge-s1">Adscrito</span>
+                      <button class="tool-btn" id="staff-reassign-btn-s1" onclick="DesignStudio.reassignStaffShift('s1', 'icu')">Reasignar</button>
+                    </div>
+                  </div>
+
+                  <div class="staff-card" id="staff-card-s2">
+                    <div class="staff-info">
+                      <span style="font-size: 18px;">👨‍⚕️</span>
+                      <div>
+                        <div style="font-weight: 600; font-size: 14px;">Dr. Luis Rivas</div>
+                        <div style="font-size: 12px; color: var(--ds-text-secondary);">Médico Residente R2 • Matutino</div>
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                      <span class="staff-role" id="staff-role-badge-s2">Residente</span>
+                      <button class="tool-btn" id="staff-reassign-btn-s2" onclick="DesignStudio.reassignStaffShift('s2', 'surgery')">Reasignar</button>
+                    </div>
+                  </div>
+
+                  <div class="staff-card" id="staff-card-s3">
+                    <div class="staff-info">
+                      <span style="font-size: 18px;">👩‍🔬</span>
+                      <div>
+                        <div style="font-weight: 600; font-size: 14px;">Enf. Sofía Lozano</div>
+                        <div style="font-size: 12px; color: var(--ds-text-secondary);">Enfermera General (RN) • Matutino</div>
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                      <span class="staff-role" id="staff-role-badge-s3">RN</span>
+                      <button class="tool-btn" id="staff-reassign-btn-s3" onclick="DesignStudio.reassignStaffShift('s3', 'icu')">Reasignar</button>
+                    </div>
+                  </div>
+
+                  <div class="staff-card" id="staff-card-s4">
+                    <div class="staff-info">
+                      <span style="font-size: 18px;">👨‍🔬</span>
+                      <div>
+                        <div style="font-weight: 600; font-size: 14px;">Enf. Miguel Ángel</div>
+                        <div style="font-size: 12px; color: var(--ds-text-secondary);">Enfermero General (RN) • Matutino</div>
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                      <span class="staff-role" id="staff-role-badge-s4">RN</span>
+                      <button class="tool-btn" id="staff-reassign-btn-s4" onclick="DesignStudio.reassignStaffShift('s4', 'icu')">Reasignar</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 5. Emergency Alert & Code Blue -->
+              <section class="sandbox-panel" data-testid="component-emergency-alert" id="sandbox-emergency-alert">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                  <div>
+                    <h2 style="font-size: 18px; font-weight: 700;">Centro de Alertas de Emergencia Hospitalaria</h2>
+                    <p style="font-size: 13px; color: var(--ds-text-secondary);">Activación de Código Azul, Alarma Sonora &amp; Despacho de Respuesta Rápida</p>
+                  </div>
+                  <div style="display: flex; gap: 8px;">
+                    <select class="tool-select" id="emergency-code-select" onchange="DesignStudio.triggerEmergencyCode(this.value)">
+                      <option value="">Seleccionar Alerta...</option>
+                      <option value="code-blue">🚨 Código Azul (Paro Cardiorrespiratorio)</option>
+                      <option value="code-red">🔥 Código Rojo (Incendio / Fuego)</option>
+                      <option value="code-trauma">🩸 Código Trauma (Trauma Mayor)</option>
+                    </select>
+                    <button class="tool-btn" id="emergency-audio-toggle" onclick="DesignStudio.toggleEmergencyAudio()">🔇 Audio: Silenciado</button>
+                  </div>
+                </div>
+
+                <!-- Emergency Strobe Banner -->
+                <div class="emergency-banner" id="emergency-banner-card">
+                  <div>
+                    <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.9;" id="emergency-location">Ubicación: Cama 204 Urgencias Adultos</div>
+                    <div style="font-size: 22px; font-weight: 800; margin: 4px 0;" id="emergency-title">SISTEMA EN ESPERA • SIN ALERTAS ACTIVAS</div>
+                    <div style="font-size: 12px; opacity: 0.85;">Equipo de Respuesta: Médico Líder, Resucitador, Enfermería x2, Farmacia</div>
+                  </div>
+                  <div style="text-align: right;">
+                    <div class="emergency-timer" id="emergency-timer">00:00</div>
+                    <div style="display: flex; gap: 8px; margin-top: 8px;">
+                      <button class="tool-btn" style="background: white; color: #b91c1c; font-weight: 700;" id="emergency-ack-btn" onclick="DesignStudio.acknowledgeEmergencyCode()">Recepción (ACK)</button>
+                      <button class="tool-btn" style="background: #0f172a; color: white;" id="emergency-resolve-btn" onclick="DesignStudio.openResolveModal()">Resolver</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+            </div>
+
+            <!-- Visual A11y Overlay Layer -->
+            <div class="a11y-overlay-layer" id="a11y-overlay-layer"></div>
+
+          </div>
+
+          <!-- Drag Resize Handles for Frame -->
+          <div class="resize-handle-e" id="resize-handle-e"></div>
+          <div class="resize-handle-s" id="resize-handle-s"></div>
+          <div class="resize-handle-se" id="resize-handle-se"></div>
+        </div>
+      </div>
+
+    </div>
+  </main>

@@ -4,7 +4,6 @@
  * Solo se sustituyen los textos-placeholder por datos del paciente actual.
  * NUNCA se usa un expediente de otro paciente como base.
  */
-import PizZip from 'pizzip';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import type { NotaMedicaNom004 } from '../types/nom004';
@@ -13,10 +12,10 @@ import {
   formatSignosVitales,
   patientSexo,
   physicianFields,
-} from './pdfFormHelpers';
-import { ageLabel } from './patientAge';
-import { formatBirthDate } from './datetime';
-import { openFilePreview } from './filePreview';
+} from './pdfFormHelpers.ts';
+import { ageLabel } from './patientAge.ts';
+import { formatBirthDate } from './datetime.ts';
+import { openFilePreview } from './filePreview.ts';
 
 /** Plantilla en blanco del hospital (≈3.4 MB, con logo). Cache-bust en fetch. */
 export const HISTORIA_CLINICA_TEMPLATE_URL =
@@ -268,6 +267,7 @@ export async function downloadHistoriaClinicaDocx(
     );
   }
 
+  const PizZip = (await import('pizzip')).default;
   const zip = new PizZip(buf);
   const docFile = zip.file('word/document.xml');
   if (!docFile) throw new Error('Plantilla Word inválida (sin document.xml).');

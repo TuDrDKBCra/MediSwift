@@ -3,6 +3,7 @@ import { ESTADOS_PACIENTE } from '../../constants/catalogs';
 import { STATUS_CONFIG } from '../../constants/patientStatus';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatReceptionDateTime } from '../../utils/datetime';
+import { X } from '../../constants/icons';
 
 interface Props {
   theme: Theme;
@@ -16,6 +17,7 @@ interface Props {
   onSearchChange: (q: string) => void;
   onStatusFilter: (f: string) => void;
   onSelect: (id: string) => void;
+  onClose?: () => void;
 }
 
 export function PatientSidebar({
@@ -30,17 +32,28 @@ export function PatientSidebar({
   onSearchChange,
   onStatusFilter,
   onSelect,
+  onClose,
 }: Props) {
   return (
     <aside
       className={`transition-all duration-200 border-r flex flex-col shrink-0 his-sidebar z-40
-        fixed lg:relative inset-y-0 left-0 top-12 lg:top-auto h-[calc(100%-3rem)] lg:h-auto
-        ${isOpen ? 'translate-x-0 w-72 lg:w-80' : '-translate-x-full w-72 lg:w-0 lg:overflow-hidden lg:border-none opacity-0 lg:opacity-100 lg:invisible lg:opacity-0'}`}
+        fixed lg:relative inset-y-0 left-0 top-12 lg:top-auto h-[calc(100%-3rem)] lg:h-auto shadow-2xl lg:shadow-none
+        ${isOpen ? 'translate-x-0 w-72 sm:w-80' : '-translate-x-full w-72 lg:w-0 lg:overflow-hidden lg:border-none opacity-0 lg:opacity-100 lg:invisible lg:opacity-0'}`}
       role="navigation"
       aria-label="Cola de pacientes"
     >
-      <div className={`px-3 py-2 border-b ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-200 border-slate-300'}`}>
+      <div className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-200 border-slate-300'}`}>
         <span className={`text-[10px] font-bold uppercase tracking-widest ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Cola de urgencias</span>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="lg:hidden p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/50 transition"
+            aria-label="Cerrar panel de pacientes"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       <div className={`p-3 border-b ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>

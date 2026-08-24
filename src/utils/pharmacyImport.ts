@@ -1,5 +1,6 @@
-import * as XLSX from 'xlsx';
 import type { Med } from '../types';
+
+export { slugify, medDocId } from './pharmacyId.ts';
 
 function excelDate(serial: unknown): string | undefined {
   if (serial == null || serial === '') return undefined;
@@ -13,15 +14,6 @@ function excelDate(serial: unknown): string | undefined {
   if (typeof serial !== 'number') return undefined;
   const utc = (serial - 25569) * 86400 * 1000;
   return new Date(utc).toISOString().slice(0, 10);
-}
-
-function slugify(code: string) {
-  return code
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9-]/g, '');
 }
 
 function cell(row: unknown[], index: number): string {
@@ -71,7 +63,8 @@ function mapColumns(headerRow: unknown[]): Record<string, number> {
  * Importa inventario desde Excel.
  * Acepta plantilla MediSwift (hoja Inventario_Stock) o la primera hoja con encabezado Código.
  */
-export function parsePharmacyExcel(buffer: ArrayBuffer): Omit<Med, 'id'>[] {
+export async function parsePharmacyExcel(buffer: ArrayBuffer): Promise<Omit<Med, 'id'>[]> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
   const sheetName =
     wb.SheetNames.find((n) => n.toLowerCase().includes('inventario')) ??
@@ -163,8 +156,4 @@ export function parsePharmacyExcel(buffer: ArrayBuffer): Omit<Med, 'id'>[] {
   }
 
   return meds;
-}
-
-export function medDocId(med: { codigo?: string; nombre?: string; id?: string }) {
-  return slugify(med.codigo ?? med.id ?? med.nombre ?? 'med');
 }

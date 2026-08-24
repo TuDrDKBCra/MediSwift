@@ -20,7 +20,7 @@ export function InactivityWarningModal({
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true">
       <div className={`w-full max-w-md rounded-xl border p-6 shadow-2xl ${theme.panel}`}>
         <div className="flex items-center gap-3 mb-4">
-          <Clock className="w-8 h-8 text-amber-500 shrink-0" strokeWidth={1.5} />
+          <Clock className="w-8 h-8 text-amber-700 shrink-0" strokeWidth={1.5} />
           <div>
             <h2 className={`text-lg font-bold ${theme.text}`}>Sesión por expirar</h2>
             <p className={`text-sm ${theme.muted}`}>

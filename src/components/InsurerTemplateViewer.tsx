@@ -72,7 +72,7 @@ export function InsurerTemplateViewer({
     return (
       <div className={`rounded-xl border p-4 ${theme.border} ${theme.panelAlt}`}>
         <div className="flex items-start gap-2">
-          <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" strokeWidth={1.75} />
+          <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" strokeWidth={1.75} />
           <div>
             <p className={`text-sm font-semibold ${theme.text}`}>Sin plantilla para esta aseguradora</p>
             <p className={`text-xs mt-1 ${theme.muted}`}>
@@ -152,7 +152,7 @@ export function InsurerTemplateViewer({
         />
       ) : (
         <div className={`rounded-xl border p-6 text-center ${theme.border} ${theme.panel}`}>
-          <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-2" strokeWidth={1.5} />
+          <AlertTriangle className="w-8 h-8 text-amber-700 mx-auto mb-2" strokeWidth={1.5} />
           <p className={`text-sm font-semibold ${theme.text}`}>PDF no disponible</p>
           <p className={`text-xs mt-1 ${theme.muted}`}>
             {activeInsurer

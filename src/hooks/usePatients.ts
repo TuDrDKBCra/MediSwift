@@ -6,6 +6,7 @@ import type { Patient } from '../types';
 import type { SessionIdentity } from '../types/comms';
 import type { UserProfile } from '../types/auth';
 import { firestoreErrorMessage, stripUndefined } from '../utils/firestore';
+import { AcheSwiftSyncService } from '../services/acheSwiftSyncService';
 
 const PRIORITY_ORDER = { Rojo: 1, Amarillo: 2, Verde: 3 } as const;
 
@@ -31,7 +32,7 @@ export function usePatients(user: User | null) {
     }
 
     setLoading(true);
-    const unsub = onSnapshot(
+    const unsubSnapshot = onSnapshot(
       collection(db, 'patients'),
       (snapshot) => {
         const list: Patient[] = [];
@@ -52,7 +53,23 @@ export function usePatients(user: User | null) {
       },
     );
 
-    return unsub;
+    // Iniciar el listener global de fondo para Ache-Swift
+    const unsubGlobalSync = AcheSwiftSyncService.startGlobalSyncListener(db, (updatedPatient) => {
+      setPatients((prev) => {
+        const idx = prev.findIndex((p) => p.id === updatedPatient.id);
+        if (idx < 0) {
+          return sortPatients([...prev, updatedPatient]);
+        }
+        const next = [...prev];
+        next[idx] = { ...next[idx], ...updatedPatient };
+        return sortPatients(next);
+      });
+    });
+
+    return () => {
+      unsubSnapshot();
+      unsubGlobalSync();
+    };
   }, [user]);
 
   const savePatient = useCallback(
@@ -73,14 +90,25 @@ export function usePatients(user: User | null) {
           }
         : {};
 
+      const rev = Date.now();
       const payload = stripUndefined({
         ...updatedPatient,
         ...auditFields,
+        rev,
         updatedAt: serverTimestamp(),
       } as Record<string, unknown>);
 
       try {
         await setDoc(doc(db, 'patients', updatedPatient.id), payload, { merge: true });
+        
+        // Sincronización continua de base de datos con Ache-Swift (hc_pacientes_global)
+        const fullMerged = {
+          ...updatedPatient,
+          ...auditFields,
+          rev,
+        } as Patient;
+        AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev);
+        AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev);
       } catch (err) {
         console.error('savePatient failed:', err);
         throw new Error(firestoreErrorMessage(err));
@@ -91,13 +119,14 @@ export function usePatients(user: User | null) {
       setPatients((prev) => {
         const idx = prev.findIndex((p) => p.id === updatedPatient.id);
         if (idx < 0) {
-          return sortPatients([...prev, { ...(updatedPatient as Patient), ...auditFields }]);
+          return sortPatients([...prev, { ...(updatedPatient as Patient), ...auditFields, rev }]);
         }
         const next = [...prev];
         next[idx] = {
           ...next[idx],
           ...updatedPatient,
           ...auditFields,
+          rev,
         } as Patient;
         return sortPatients(next);
       });

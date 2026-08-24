@@ -184,7 +184,11 @@
   }
 
   function writeHistorial(hist) {
-    localStorage.setItem('hc_historial', JSON.stringify(hist));
+    if (typeof global.setHistorialActivo === 'function') {
+      global.setHistorialActivo(hist);
+    } else {
+      localStorage.setItem('hc_historial', JSON.stringify(hist));
+    }
   }
 
   function findEntry(id) {

@@ -1,0 +1,270 @@
+  <!-- Medication Dispense Modal -->
+  <div class="studio-modal-overlay" id="med-dispense-modal">
+    <div class="studio-modal">
+      <div class="modal-title">Confirmación de Administración de Medicamento</div>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 12px;" id="dispense-med-desc">Paracetamol 500mg IV c/8h</p>
+      
+      <div style="margin-bottom: 12px;">
+        <label style="font-size: 12px; font-weight: 600; color: #cbd5e1; display: block; margin-bottom: 4px;">PIN de Seguridad de Enfermería (4 dígitos):</label>
+        <input type="password" class="color-hex-text" style="width:100%; letter-spacing: 0.3em; text-align: center;" id="dispense-nurse-pin" maxlength="8" placeholder="••••">
+        <div id="dispense-error" style="color: #ef4444; font-size: 11px; margin-top: 4px; display: none;">PIN inválido. Ingrese mínimo 4 dígitos.</div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="tool-btn" onclick="DesignStudio.closeModals()">Cancelar</button>
+        <button class="tool-btn active" id="dispense-confirm-btn" onclick="DesignStudio.confirmDispense()">Confirmar Administración</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Emergency Resolve Modal -->
+  <div class="studio-modal-overlay" id="emergency-resolve-modal">
+    <div class="studio-modal">
+      <div class="modal-title">Resolución de Código de Emergencia</div>
+      
+      <div style="margin-bottom: 12px;">
+        <label style="font-size: 12px; font-weight: 600; color: #cbd5e1; display: block; margin-bottom: 4px;">Resultado Clínico (Obligatorio):</label>
+        <select class="tool-select" style="width:100%;" id="emergency-resolve-outcome">
+          <option value="">Seleccione resultado...</option>
+          <option value="ROSC Obtenido">ROSC Obtenido (Retorno de Circulación Espontánea)</option>
+          <option value="Paciente Estabilizado">Paciente Estabilizado y Trasladado a UCI</option>
+          <option value="Evacuación completada">Evacuación completada / Área Segura</option>
+          <option value="Fallecimiento">Fallecimiento / Maniobras Suspendidas</option>
+        </select>
+        <select id="emergency-resolution-outcome" style="display:none;"></select>
+      </div>
+
+      <div style="margin-bottom: 12px;">
+        <label style="font-size: 12px; font-weight: 600; color: #cbd5e1; display: block; margin-bottom: 4px;">Notas Clínicas del Evento:</label>
+        <textarea class="soap-textarea" id="emergency-resolve-notes" placeholder="Describir maniobras realizadas, fármacos administrados..."></textarea>
+        <textarea id="emergency-resolution-notes" style="display:none;"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button class="tool-btn" onclick="DesignStudio.closeModals()">Cancelar</button>
+        <button class="tool-btn active" onclick="DesignStudio.confirmResolveEmergency()">Guardar en Historial</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="studio-toast-container" id="studio-toast-container"></div>
+
+  <!-- =========================================================================
+       MEDI-SWIFT STANDALONE UI DESIGN STUDIO JAVASCRIPT ENGINE
+       Exposes typed window.DesignStudio API and orchestrates DOM interactions
+       ========================================================================= -->
+  <script>
+    (function() {
+      'use strict';
+
+      // Design System Theme Presets
+      const THEMES = {
+        material3: {
+          id: 'material3',
+          name: 'Google Material 3 (MD3)',
+          primary: '#0284c7',
+          accent: '#0d9488',
+          surface: '#f8f9ff',
+          onSurface: '#191c20',
+          radius: '12px',
+          density: 'comfortable',
+          font: 'Inter, system-ui, sans-serif',
+          elevation: 'level1',
+          primaryContainer: '#cbe6ff',
+          onPrimaryContainer: '#001e30',
+          error: '#ba1a1a',
+          errorContainer: '#ffdad6',
+        },
+        shadcn: {
+          id: 'shadcn',
+          name: 'Shadcn / Radix UI',
+          primary: '#0f172a',
+          accent: '#3b82f6',
+          surface: '#ffffff',
+          onSurface: '#020817',
+          radius: '6px',
+          density: 'compact',
+          font: 'Inter, system-ui, sans-serif',
+          elevation: 'flat',
+          border: '1px solid #e2e8f0',
+          card: '#ffffff',
+        },
+        'apple-health': {
+          id: 'apple-health',
+          name: 'Apple Health HIG',
+          primary: '#007aff',
+          accent: '#34c759',
+          surface: '#f2f2f7',
+          onSurface: '#000000',
+          radius: '20px',
+          density: 'comfortable',
+          font: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif',
+          elevation: 'level2',
+          frostedGlass: 'blur(20px)',
+        },
+        'clinical-dark': {
+          id: 'clinical-dark',
+          name: 'High-Contrast Clinical Dark',
+          primary: '#00f0ff',
+          accent: '#00ff9d',
+          surface: '#000000',
+          onSurface: '#ffffff',
+          radius: '8px',
+          density: 'compact',
+          font: '"JetBrains Mono", Consolas, monospace',
+          elevation: 'level3',
+          isOled: true,
+        },
+        nordic: {
+          id: 'nordic',
+          name: 'Nordic Slate',
+          primary: '#334155',
+          accent: '#0d9488',
+          surface: '#f8fafc',
+          onSurface: '#0f172a',
+          radius: '10px',
+          density: 'spacious',
+          font: 'Manrope, Inter, sans-serif',
+          elevation: 'level1',
+        }
+      };
+
+      // Device Presets
+      const DEVICE_PRESETS = {
+        desktop: { width: 1440, height: 900, frame: 'desktop', fixed: true, label: 'Desktop HD' },
+        'desktop-wide': { width: 1920, height: 1080, frame: 'desktop', fixed: true, label: 'Desktop Full HD' },
+        tablet: { width: 768, height: 1024, frame: 'tablet', fixed: true, label: 'Tablet (iPad)' },
+        'tablet-landscape': { width: 1024, height: 768, frame: 'tablet', fixed: true, label: 'Tablet Landscape' },
+        mobile: { width: 375, height: 812, frame: 'mobile', fixed: true, label: 'Mobile (iPhone)' },
+        'mobile-large': { width: 414, height: 896, frame: 'mobile', fixed: true, label: 'Mobile Plus' },
+        fluid: { width: 1200, height: 800, frame: 'naked', fixed: false, label: 'Fluid Responsive' },
+        responsive: { width: 1200, height: 800, frame: 'naked', fixed: false, label: 'Fluid Responsive' }
+      };
+
+      // Color Math Utilities
+      function hexToRgb(hex) {
+        if (typeof hex !== 'string') return { r: 2, g: 132, b: 199 };
+        let h = hex.replace(/^#/, '');
+        if (h.length === 3) {
+          h = h.split('').map(c => c + c).join('');
+        }
+        if (h.length !== 6) return { r: 2, g: 132, b: 199 };
+        const num = parseInt(h, 16);
+        return {
+          r: (num >> 16) & 255,
+          g: (num >> 8) & 255,
+          b: num & 255
+        };
+      }
+
+      function getRelativeLuminance(r, g, b) {
+        const a = [r, g, b].map(v => {
+          v /= 255;
+          return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
+      }
+
+      function getContrastRatio(rgb1, rgb2) {
+        const lum1 = getRelativeLuminance(rgb1.r, rgb1.g, rgb1.b);
+        const lum2 = getRelativeLuminance(rgb2.r, rgb2.g, rgb2.b);
+        const brightest = Math.max(lum1, lum2);
+        const darkest = Math.min(lum1, lum2);
+        return (brightest + 0.05) / (darkest + 0.05);
+      }
+
+      function sanitizeHex(hex) {
+        if (typeof hex !== 'string') return null;
+        const match = hex.match(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/);
+        return match ? hex.toLowerCase() : null;
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      // Initial Studio State
+      function createInitialState() {
+        return {
+          theme: 'material3',
+          device: 'desktop',
+          orientation: 'portrait',
+          viewport: { width: 1440, height: 900 },
+          scale: 1.0,
+          bezel: true,
+          a11yAudit: false,
+          autoFixDensity: false,
+          activeSandboxTab: 'vitals',
+          activeExportFormat: 'css',
+          customizer: {
+            primary: '#0284c7',
+            accent: '#0d9488',
+            radius: '12px',
+            density: 'comfortable',
+            font: 'Inter, system-ui, sans-serif',
+            elevation: 'level1'
+          },
+          vitals: {
+            fc: 72,
+            spo2: 98,
+            pas: 120,
+            pad: 80,
+            fr: 16,
+            temp: 36.7,
+            rhythm: 'normal',
+            alarmSilenced: false,
+            silenceRemaining: 0
+          },
+          medications: [
+            { id: 'paracetamol', name: 'Paracetamol', dose: '500mg', route: 'IV', interval: '8h', status: 'Pendiente', stock: 142 },
+            { id: 'ceftriaxona', name: 'Ceftriaxona', dose: '1g', route: 'IV', interval: '12h', status: 'Pendiente', stock: 28 },
+            { id: 'ketorolaco', name: 'Ketorolaco', dose: '30mg', route: 'IV', interval: '8h', status: 'Pendiente', stock: 5 }
+          ],
+          soapNote: {
+            s: '',
+            o: '',
+            a: '',
+            p: '',
+            eva: 0,
+            cie10: '',
+            savedNotes: []
+          },
+          roster: {
+            area: 'emergency',
+            staff: [
+              { id: 's1', name: 'Dra. Carmen Mendoza', role: 'Adscrito', ward: 'emergency', shift: 'Matutino' },
+              { id: 's2', name: 'Dr. Luis Rivas', role: 'Residente', ward: 'emergency', shift: 'Matutino' },
+              { id: 's3', name: 'Enf. Sofía Lozano', role: 'RN', ward: 'emergency', shift: 'Matutino' },
+              { id: 's4', name: 'Enf. Miguel Ángel', role: 'RN', ward: 'emergency', shift: 'Matutino' }
+            ],
+            bedCount: 8
+          },
+          emergency: {
+            activeCode: null,
+            elapsedSeconds: 0,
+            audioMuted: true,
+            acknowledged: false,
+            history: []
+          },
+          domElements: [
+            { id: 'nav-btn-vitals', tag: 'button', role: 'tab', text: 'Signos Vitales', width: 140, height: 48, visible: true },
+            { id: 'nav-btn-meds', tag: 'button', role: 'tab', text: 'Farmacia', width: 120, height: 48, visible: true },
+            { id: 'nav-btn-soap', tag: 'button', role: 'tab', text: 'Nota SOAP', width: 130, height: 48, visible: true },
+            { id: 'nav-btn-roster', tag: 'button', role: 'tab', text: 'Turnos', width: 110, height: 48, visible: true },
+            { id: 'nav-btn-emergency', tag: 'button', role: 'tab', text: 'Alerta', width: 100, height: 48, visible: true },
+            { id: 'btn-mute-alarm', tag: 'button', role: 'button', text: 'Silenciar', width: 88, height: 38, visible: true },
+            { id: 'btn-dispense-confirm', tag: 'button', role: 'button', text: 'Despachar', width: 160, height: 44, visible: true },
+            { id: 'btn-save-soap', tag: 'button', role: 'button', text: 'Guardar Nota', width: 180, height: 48, visible: true },
+            { id: 'chip-symptom-1', tag: 'button', role: 'button', text: 'Fiebre', width: 75, height: 32, visible: true },
+            { id: 'btn-trigger-code-blue', tag: 'button', role: 'button', text: 'Código Azul', width: 150, height: 50, visible: true },
+            { id: 'link-tiny-info', tag: 'a', role: 'link', text: 'i', width: 18, height: 18, visible: true }
+          ]
+        };
+      }
+
+      let studioState = createInitialState();
+      let activeDispenseMedId = null;
+      let ecgAnimId = null;
+      let tickerInterval = null;
+      let audioContext = null;

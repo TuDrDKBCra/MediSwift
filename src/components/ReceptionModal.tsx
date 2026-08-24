@@ -43,6 +43,33 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
   const [paseMedicoFile, setPaseMedicoFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [ocrNotice, setOcrNotice] = useState<string | null>(null);
+
+  const handleIdDataExtracted = (data: import('../utils/ineOcrParser').ExtractedIdData) => {
+    let count = 0;
+    if (data.nombre) {
+      setNombre(data.nombre);
+      count++;
+    }
+    if (data.fechaNacimiento) {
+      setFechaNacimiento(data.fechaNacimiento);
+      if (data.edad !== undefined) setEdad(String(data.edad));
+      else {
+        const calc = ageFromBirthDate(data.fechaNacimiento);
+        if (calc !== null) setEdad(String(calc));
+      }
+      count++;
+    }
+    if (data.sexo) {
+      setSexo(data.sexo);
+      count++;
+    }
+    if (count > 0 || data.curp) {
+      setOcrNotice(
+        `✓ Datos extraídos de la identificación: ${data.nombre ? `Nombre: ${data.nombre} · ` : ''}${data.curp ? `CURP: ${data.curp} · ` : ''}${data.fechaNacimiento ? `Fecha Nac: ${data.fechaNacimiento} · ` : ''}${data.edad !== undefined ? `Edad: ${data.edad} años · ` : ''}${data.sexo ? `Sexo: ${data.sexo}` : ''}`
+      );
+    }
+  };
 
   const handleBirthDateChange = (value: string) => {
     setFechaNacimiento(value);
@@ -246,12 +273,22 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
             <p className={`text-xs font-bold uppercase ${theme.muted}`}>
               Documentos escaneados (opcionales)
             </p>
+
+            {ocrNotice && (
+              <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-start gap-2">
+                <span className="text-base">✨</span>
+                <span>{ocrNotice}</span>
+              </div>
+            )}
+
             <PatientDocumentPicker
-              label="Identificación oficial"
-              hint="INE, pasaporte u otra ID (foto o PDF)"
+              label="Identificación oficial (INE / Pasaporte)"
+              hint="Foto o PDF. Extrae y rellena automáticamente Nombre, CURP, Fecha de Nacimiento y Sexo"
               theme={theme}
               file={identificacionFile}
               onChange={setIdentificacionFile}
+              isOcrEnabled
+              onExtractData={handleIdDataExtracted}
             />
             <PatientDocumentPicker
               label="Pase médico"

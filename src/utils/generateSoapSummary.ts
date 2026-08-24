@@ -4,7 +4,7 @@ import {
   buildSoapNarrativeParagraphs,
   formatFechaLargaEs,
   type ResumenOptions,
-} from './resumenEngine';
+} from './resumenEngine.ts';
 
 export function formatFechaAtencion(patient: Patient): string {
   return formatFechaLargaEs(patient.fechaIngreso, patient.horaRecepcion);

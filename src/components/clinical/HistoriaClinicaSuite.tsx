@@ -32,6 +32,8 @@ import {
   Info,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from './AcheSwiftLauncher';
+import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
+import { acheSwiftToNom004 } from '../../utils/acheSwiftAdapter';
 
 interface Props {
   patient: Patient;
@@ -91,6 +93,30 @@ export function HistoriaClinicaSuite({
       setModalidad(parsed.tipoModalidad);
     }
   }, [patient.id, patient.historiaClinicaNom004, legacyNota]);
+
+  // Escuchar eventos en vivo emitidos desde Ache-Swift
+  useEffect(() => {
+    const unsub = AcheSwiftSyncService.subscribe((msg) => {
+      if (msg.type === 'ACHE_SWIFT_DATA_SAVED' && msg.payload) {
+        const raw = msg.payload as Record<string, unknown>;
+        const targetId = msg.patientId || raw.folio || raw.id;
+        if (!targetId || targetId === patient.id) {
+          const isEvolution = raw._doc_tipo === 'nota_evolucion' || raw.tipo_documento === 'nota_evolucion';
+          if (!isEvolution) {
+            const converted = acheSwiftToNom004(msg.payload as any);
+            setNota((prev) => ({
+              ...prev,
+              ...converted,
+            }));
+            if (converted.tipoModalidad) {
+              setModalidad(converted.tipoModalidad);
+            }
+          }
+        }
+      }
+    });
+    return unsub;
+  }, [patient.id]);
 
   const fieldsLocked = lock.isLocked;
   const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -292,6 +318,10 @@ export function HistoriaClinicaSuite({
             onSave={handleSave}
             extra={
               <>
+                <div className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-bold shadow-2xs">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Sincronizado con Ache-Swift</span>
+                </div>
                 <button
                   type="button"
                   onClick={handleGenerateSoapSummary}

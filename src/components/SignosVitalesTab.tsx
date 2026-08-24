@@ -80,7 +80,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
     let satStatus: { label: string; color: string } | null = null;
     if (!isNaN(sat) && sat > 0) {
       if (sat >= 95) satStatus = { label: 'Normal (≥95%)', color: 'text-emerald-500 bg-emerald-500/10' };
-      else if (sat >= 90) satStatus = { label: 'Hipoxemia leve (90-94%)', color: 'text-amber-500 bg-amber-500/10' };
+      else if (sat >= 90) satStatus = { label: 'Hipoxemia leve (90-94%)', color: 'text-amber-700 bg-amber-500/10' };
       else satStatus = { label: 'Hipoxemia severa (<90%)', color: 'text-red-600 bg-red-500/10 font-bold' };
     }
 
@@ -90,7 +90,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
     if (!isNaN(temp) && temp > 0) {
       if (temp < 35.5) tempStatus = { label: 'Hipotermia (<35.5°C)', color: 'text-blue-400 bg-blue-500/10' };
       else if (temp <= 37.4) tempStatus = { label: 'Normotermia', color: 'text-emerald-500 bg-emerald-500/10' };
-      else if (temp <= 37.9) tempStatus = { label: 'Febrícula (37.5-37.9°C)', color: 'text-amber-500 bg-amber-500/10' };
+      else if (temp <= 37.9) tempStatus = { label: 'Febrícula (37.5-37.9°C)', color: 'text-amber-700 bg-amber-500/10' };
       else tempStatus = { label: 'Fiebre (≥38.0°C)', color: 'text-red-600 bg-red-500/10 font-bold' };
     }
 
@@ -100,7 +100,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
     if (!isNaN(gluc) && gluc > 0) {
       if (gluc < 70) glucStatus = { label: 'Hipoglucemia (<70 mg/dL)', color: 'text-red-600 bg-red-500/10 font-bold' };
       else if (gluc <= 140) glucStatus = { label: 'Normoglucemia (70-140)', color: 'text-emerald-500 bg-emerald-500/10' };
-      else if (gluc <= 200) glucStatus = { label: 'Hiperglucemia leve (141-200)', color: 'text-amber-500 bg-amber-500/10' };
+      else if (gluc <= 200) glucStatus = { label: 'Hiperglucemia leve (141-200)', color: 'text-amber-700 bg-amber-500/10' };
       else glucStatus = { label: 'Hiperglucemia severa (>200 mg/dL)', color: 'text-red-600 bg-red-500/10 font-bold' };
     }
 
@@ -339,7 +339,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             {/* Escala Visual Análoga del Dolor (EVA) */}
             <div className={`p-3.5 rounded-xl border ${theme.panelAlt} ${theme.border}`}>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-700 flex items-center gap-1.5">
                   <Heart className="w-3.5 h-3.5" />
                   Escala de Dolor (EVA 0-10)
                 </span>

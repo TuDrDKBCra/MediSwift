@@ -8,10 +8,12 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
-      "icons/options/**",
       "README.md",
-      "aplicar-icono.ps1",
-      "index.html.bak-before-header-fix"
+      "package.json",
+      "package-lock.json",
+      "playwright.config.js",
+      "scripts/**",
+      "tests/**"
     ],
     "headers": [
       {
@@ -30,6 +32,18 @@
       },
       {
         "source": "/icons/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
+        ]
+      },
+      {
+        "source": "/assets/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
+        ]
+      },
+      {
+        "source": "/data/**",
         "headers": [
           { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" }
         ]

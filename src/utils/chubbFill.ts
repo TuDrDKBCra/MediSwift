@@ -1,7 +1,6 @@
-import { PDFDocument } from 'pdf-lib';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
-import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta';
+import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
 import {
   buildPadecimientoText,
   buildTratamientoCompleto,
@@ -11,13 +10,14 @@ import {
   physicianFields,
   setPdfTextField,
   splitPatientName,
-} from './pdfFormHelpers';
+} from './pdfFormHelpers.ts';
 
 export async function fillChubbPdf(
   pdfBytes: ArrayBuffer,
   patient: Patient,
   profile?: UserProfile | null,
 ): Promise<Uint8Array> {
+  const { PDFDocument } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.load(pdfBytes);
   const form = pdfDoc.getForm();
   const hc = patient.historiaClinicaNom004;

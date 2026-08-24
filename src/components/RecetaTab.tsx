@@ -7,7 +7,16 @@ import { printRecetaMedica, physicianFromProfile } from '../utils/print';
 import { logoUrl } from '../assets/brand';
 import type { UserProfile } from '../types/auth';
 import type { PharmacyRequestItem } from '../types/pharmacy';
-import { Printer, AlertTriangle, Trash2, CheckCircle, Sparkles } from '../constants/icons';
+import {
+  Printer,
+  AlertTriangle,
+  Trash2,
+  CheckCircle,
+  Sparkles,
+  Pill,
+  BookOpen,
+} from '../constants/icons';
+import { VademecumViewerModal } from './pharmacy/VademecumViewerModal';
 import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasRecetaData } from '../utils/sectionData';
@@ -26,7 +35,7 @@ interface Props {
 function recetaToString(receta: Patient['receta']): string {
   if (!receta) return '';
   if (typeof receta === 'string') return receta;
-  return receta.map((r) => `• ${r.medicamento} — ${r.indicacion}`).join('\n');
+  return receta.map((r) => `• ${r.medicamento} — ${r.indicacion}${r.cantidad && r.cantidad > 1 ? ` (Cant: ${r.cantidad})` : ''}`).join('\n');
 }
 
 function parseRecetaItems(receta: Patient['receta']): RecetaItem[] {
@@ -46,20 +55,19 @@ export const RecetaTab = ({
   profile,
 }: Props) => {
   const physician = physicianFromProfile(profile);
+  const [showVademecum, setShowVademecum] = useState(false);
   const [receta, setReceta] = useState(recetaToString(patient.receta));
   const [structuredItems, setStructuredItems] = useState<RecetaItem[]>(parseRecetaItems(patient.receta));
   const [pendingPharmacy, setPendingPharmacy] = useState<PharmacyRequestItem[]>([]);
-  const [stockSearch, setStockSearch] = useState('');
   const hasData = useMemo(() => hasRecetaData(patient.receta), [patient.receta]);
   const lock = useSectionLock(hasData, readOnly, patient.id);
   const fieldsLocked = lock.isLocked;
 
-  // Alergias del paciente
+  // Alergias del paciente registradas en el expediente
   const patientAllergies = useMemo(() => {
     const fromNom = patient.historiaClinicaNom004?.alergias || '';
     const fromApp = patient.historiaClinicaNom004?.antecedentesPersonalesPatologicos || '';
-    const raw = `${fromNom} ${fromApp}`.toLowerCase();
-    return raw;
+    return `${fromNom} ${fromApp}`.toLowerCase();
   }, [patient.historiaClinicaNom004]);
 
   useEffect(() => {
@@ -68,17 +76,9 @@ export const RecetaTab = ({
     setPendingPharmacy([]);
   }, [patient.id, patient.receta]);
 
-  const quickStock = useMemo(() => {
-    const q = stockSearch.toLowerCase().trim();
-    return medStock
-      .filter((m) => m.stock > 0)
-      .filter((m) => !q || m.nombre.toLowerCase().includes(q))
-      .slice(0, 16);
-  }, [medStock, stockSearch]);
-
-  // Chequeo de posibles reacciones alérgicas con lo que se prescribe
+  // Detección automática de posibles reacciones alérgicas con lo que se prescribe
   const allergyWarnings = useMemo(() => {
-    if (!patientAllergies || patientAllergies.includes('negad') || patientAllergies.includes('ningun')) {
+    if (!patientAllergies || patientAllergies.includes('negad') || patientAllergies.includes('ningun') || patientAllergies.includes('ninguna')) {
       return [];
     }
 
@@ -86,11 +86,20 @@ export const RecetaTab = ({
     structuredItems.forEach((item) => {
       const medName = item.medicamento.toLowerCase();
       if (
-        (patientAllergies.includes('penicil') && (medName.includes('penicil') || medName.includes('amoxi') || medName.includes('ampici'))) ||
-        (patientAllergies.includes('sulfa') && (medName.includes('sulfa') || medName.includes('trime'))) ||
-        (patientAllergies.includes('aine') && (medName.includes('ketorol') || medName.includes('ibupro') || medName.includes('diclofe') || medName.includes('naprox') || medName.includes('aspirin')))
+        patientAllergies.includes('penicil') &&
+        (medName.includes('penicil') || medName.includes('amoxi') || medName.includes('ampici') || medName.includes('pipera'))
       ) {
-        warnings.push(`Posible conflicto de alergia para: "${item.medicamento}"`);
+        warnings.push(`Alerta de Penicilinas / Betalactámicos: "${item.medicamento}"`);
+      } else if (
+        patientAllergies.includes('sulfa') &&
+        (medName.includes('sulfa') || medName.includes('trime') || medName.includes('bactrim'))
+      ) {
+        warnings.push(`Alerta de Sulfonamidas: "${item.medicamento}"`);
+      } else if (
+        patientAllergies.includes('aine') &&
+        (medName.includes('ketorol') || medName.includes('ibupro') || medName.includes('diclofe') || medName.includes('naprox') || medName.includes('aspirin') || medName.includes('metamizol') || medName.includes('clonixinato'))
+      ) {
+        warnings.push(`Alerta de AINEs: "${item.medicamento}"`);
       }
     });
 
@@ -153,163 +162,215 @@ export const RecetaTab = ({
   };
 
   return (
-    <div className="space-y-4 max-w-6xl">
-      {/* Alerta de Alergias */}
+    <div className="space-y-4 max-w-7xl">
+      {/* Alerta de Alergias destacada */}
       {allergyWarnings.length > 0 && (
-        <div className="p-3.5 rounded-xl bg-red-600/10 border-2 border-red-500 text-red-600 dark:text-red-400 flex items-center gap-3 animate-pulse">
-          <AlertTriangle className="w-6 h-6 shrink-0 text-red-500" />
-          <div className="text-xs">
-            <p className="font-extrabold uppercase tracking-wide">⚠️ ALERTA DE SEGURIDAD FARMACOLÓGICA:</p>
-            {allergyWarnings.map((w, idx) => (
-              <p key={idx} className="font-semibold">{w}</p>
-            ))}
+        <div className="p-4 rounded-2xl bg-red-600/10 border-2 border-red-500 text-red-600 dark:text-red-400 flex items-start gap-3.5 shadow-md animate-pulse">
+          <AlertTriangle className="w-6 h-6 shrink-0 text-red-500 mt-0.5" />
+          <div className="text-xs sm:text-sm">
+            <p className="font-extrabold uppercase tracking-wide flex items-center gap-1.5">
+              ⚠️ ALERTA DE SEGURIDAD FARMACOLÓGICA DEL PACIENTE:
+            </p>
+            <ul className="mt-1 space-y-0.5 list-disc list-inside font-semibold">
+              {allergyWarnings.map((w, idx) => (
+                <li key={idx}>{w}</li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
 
-      <HisPanel
-        title="Receta médica hospitalaria"
-        subtitle="Prescripción y solicitud automática a farmacia"
-        actions={
-          <SectionLockActions
-            isLocked={lock.isLocked}
-            canEdit={lock.canEdit}
-            editing={lock.editing}
-            onEdit={lock.startEdit}
-            onCancel={handleCancel}
-            onSave={handleSave}
-            saveLabel="Guardar receta"
-            extra={
-              <button
-                type="button"
-                onClick={() => printRecetaMedica({ ...patient, receta }, receta, logoUrl, physician)}
-                className="his-btn-print flex items-center gap-1.5"
-                title="Imprimir receta membretada (2 medias cartas por hoja)"
-              >
-                <Printer className="w-4 h-4" strokeWidth={1.75} />
-                <span>Imprimir Receta</span>
-              </button>
-            }
-          />
-        }
-      >
-        {/* Atajos de posologías frecuentes */}
+      {/* Disposición ergonómica: 2 columnas en pantallas amplias */}
+      <div className={`grid grid-cols-1 ${!fieldsLocked ? 'xl:grid-cols-12' : ''} gap-5 items-start`}>
+        {/* Columna Izquierda: Catálogo de Farmacia & Dosificación Rápida */}
         {!fieldsLocked && (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-            <span className={`text-xs font-bold ${theme.muted} flex items-center gap-1`}>
-              <Sparkles className="w-3.5 h-3.5 text-mdc-teal" /> Posologías rápidas:
-            </span>
-            {[
-              '1 tableta c/8h por 5 días',
-              '1 tableta c/12h por 7 días',
-              '1 tableta c/24h por 10 días',
-              '1 ampolleta IV / IM Dosis Única',
-              '1 frasco infusión continua IV',
-            ].map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => handleAddQuickPosology(p)}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 hover:border-mdc-teal transition shadow-2xs"
-              >
-                + {p}
-              </button>
-            ))}
+          <div className="xl:col-span-6 space-y-4">
+            {medStockLoading && (
+              <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs text-mdc-teal font-semibold animate-pulse">
+                Sincronizando inventario de farmacia en vivo…
+              </div>
+            )}
+            <MedPickerSection
+              medStock={medStock}
+              theme={theme}
+              readOnly={fieldsLocked}
+              onAdd={handleAddMed}
+            />
           </div>
         )}
 
-        {/* Buscador y stock rápido */}
-        <div className="space-y-3 mb-4">
-          <input
-            type="search"
-            value={stockSearch}
-            onChange={(e) => setStockSearch(e.target.value)}
-            placeholder="Buscar medicamento disponible en farmacia hospitalaria…"
-            className={`w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-          />
-          {medStockLoading ? (
-            <p className={`text-xs ${theme.muted}`}>Cargando stock…</p>
-          ) : (
-            <div className="flex gap-1.5 flex-wrap max-h-24 overflow-y-auto p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/50">
-              {quickStock.length === 0 ? (
-                <span className={`text-xs ${theme.muted}`}>Sin medicamentos en stock</span>
-              ) : (
-                quickStock.map((m) => (
-                  <span
-                    key={m.id}
-                    title={`${m.presentacion} · ${m.stock} ${m.unidad ?? 'uds'}`}
-                    className="text-[11px] font-semibold px-2 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-mdc-navy dark:text-slate-100"
-                  >
-                    {m.nombre} ({m.stock} {m.unidad})
-                  </span>
-                ))
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Lista de medicamentos estructurados */}
-        {structuredItems.length > 0 && (
-          <div className="mb-4 space-y-2">
-            <label className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
-              Medicamentos en Receta ({structuredItems.length})
-            </label>
-            <div className="space-y-1.5">
-              {structuredItems.map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`p-2.5 rounded-lg border flex items-center justify-between gap-3 text-xs ${theme.panelAlt} ${theme.border}`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="font-bold text-mdc-blue dark:text-mdc-teal">{item.medicamento}</span>
-                    <span className={`ml-2 ${theme.muted}`}>— {item.indicacion}</span>
-                    {item.cantidad && (
-                      <span className="ml-2 font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">
-                        Cant: {item.cantidad}
-                      </span>
-                    )}
-                  </div>
-                  {!fieldsLocked && (
+        {/* Columna Derecha: Hoja de Prescripción Médica y Resumen */}
+        <div className={`${!fieldsLocked ? 'xl:col-span-6' : 'w-full'} space-y-4`}>
+          <HisPanel
+            title="Receta Médica y Prescripción"
+            subtitle={`Expediente: ${patient.id} · Paciente: ${patient.nombre}`}
+            actions={
+              <SectionLockActions
+                isLocked={lock.isLocked}
+                canEdit={lock.canEdit}
+                editing={lock.editing}
+                onEdit={lock.startEdit}
+                onCancel={handleCancel}
+                onSave={handleSave}
+                saveLabel="Guardar receta"
+                extra={
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => handleRemoveItem(idx)}
-                      className="p-1 rounded text-red-500 hover:bg-red-500/10 transition"
-                      title="Eliminar de la receta"
+                      onClick={() => setShowVademecum(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-xs transition"
+                      title="Consultar fichas técnicas, dosificación e interacciones"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <BookOpen className="w-4 h-4" />
+                      <span>Vademécum</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => printRecetaMedica({ ...patient, receta }, receta, logoUrl, physician)}
+                      className="his-btn-print flex items-center gap-1.5"
+                      title="Imprimir receta membretada (2 medias cartas por hoja)"
+                    >
+                      <Printer className="w-4 h-4" strokeWidth={1.75} />
+                      <span>Imprimir Receta</span>
+                    </button>
+                  </div>
+                }
+              />
+            }
+          >
+            {/* Lista de Medicamentos Estructurados Prescritos */}
+            <div className="space-y-3 mb-4">
+              <div className="flex items-center justify-between">
+                <label className={`text-xs font-extrabold uppercase tracking-wider ${theme.muted} flex items-center gap-1.5`}>
+                  <Pill className="w-4 h-4 text-mdc-teal" />
+                  Medicamentos en Receta ({structuredItems.length})
+                </label>
+                {structuredItems.length > 0 && (
+                  <span className="text-[11px] font-bold text-teal-700 dark:text-teal-400 bg-teal-500/10 px-2 py-0.5 rounded-full">
+                    {structuredItems.length} fármaco(s) listos
+                  </span>
+                )}
+              </div>
+
+              {structuredItems.length === 0 ? (
+                <div className={`p-5 rounded-xl border border-dashed text-center ${theme.border} ${theme.panelAlt}`}>
+                  <Pill className="w-6 h-6 text-slate-400 mx-auto mb-1.5 opacity-50" />
+                  <p className={`text-xs font-semibold ${theme.muted}`}>
+                    Aún no ha agregado medicamentos desde el catálogo.
+                  </p>
+                  {!fieldsLocked && (
+                    <p className="text-[11px] text-teal-600 dark:text-teal-400 mt-0.5">
+                      Seleccione un fármaco a la izquierda para dosificarlo y añadirlo aquí.
+                    </p>
                   )}
                 </div>
-              ))}
+              ) : (
+                <div className="space-y-2">
+                  {structuredItems.map((item, idx) => {
+                    const isAllergyConflict = allergyWarnings.some((w) =>
+                      w.toLowerCase().includes(item.medicamento.toLowerCase())
+                    );
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-3 rounded-xl border flex items-center justify-between gap-3 text-xs transition shadow-2xs ${
+                          isAllergyConflict
+                            ? 'bg-red-500/10 border-red-500/50 text-red-700 dark:text-red-300'
+                            : `${theme.panelAlt} ${theme.border}`
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-extrabold text-sm text-mdc-blue dark:text-mdc-teal">
+                              {item.medicamento}
+                            </span>
+                            {item.cantidad && (
+                              <span className="font-bold px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[11px]">
+                                Cant: {item.cantidad}
+                              </span>
+                            )}
+                          </div>
+                          <p className={`font-medium ${theme.text}`}>
+                            👉 {item.indicacion}
+                          </p>
+                        </div>
+                        {!fieldsLocked && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(idx)}
+                            className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 hover:text-red-600 transition"
+                            title="Eliminar de la receta"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-        )}
 
-        <TextArea
-          label="Texto libre de Prescripción e Indicaciones"
-          name="receta"
-          value={receta}
-          onChange={(e) => setReceta(e.target.value)}
+            {/* Atajos de posologías frecuentes globales */}
+            {!fieldsLocked && (
+              <div className="mb-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  <Sparkles className="w-3 h-3 text-mdc-teal" />
+                  <span>Insertar texto rápido al final de la receta:</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    'Dieta blanda y abundantes líquidos',
+                    'Reposo relativo en casa por 48 horas',
+                    'Acudir a urgencias en caso de alarma o fiebre persistente',
+                    'Cita abierta a urgencias',
+                  ].map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => handleAddQuickPosology(p)}
+                      className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-mdc-teal text-slate-700 dark:text-slate-200 transition shadow-2xs"
+                    >
+                      + {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Texto de Prescripción e Indicaciones Generales */}
+            <TextArea
+              label="Texto Completo de Prescripción, Cuidados e Indicaciones"
+              name="receta"
+              value={receta}
+              onChange={(e) => setReceta(e.target.value)}
+              theme={theme}
+              rows={6}
+              placeholder="Medicamento, dosis, vía, frecuencia, duración y recomendaciones generales..."
+              readOnly={fieldsLocked}
+            />
+
+            {/* Banner de Sincronización con Farmacia */}
+            {pendingPharmacy.length > 0 && !fieldsLocked && (
+              <div className="mt-3 p-3 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center gap-2.5 text-xs text-teal-800 dark:text-teal-300 font-bold shadow-2xs animate-in fade-in">
+                <CheckCircle className="w-4 h-4 text-mdc-teal shrink-0" />
+                <span>
+                  {pendingPharmacy.length} medicamento(s) se enviarán y descontarán de la farmacia hospitalaria al guardar.
+                </span>
+              </div>
+            )}
+          </HisPanel>
+        </div>
+      </div>
+
+      {showVademecum && (
+        <VademecumViewerModal
           theme={theme}
-          rows={7}
-          placeholder="Medicamento, dosis, vía, frecuencia, duración y recomendaciones generales..."
-          readOnly={fieldsLocked}
+          onClose={() => setShowVademecum(false)}
+          onSelectDrug={(drugName) => {
+            handleAddQuickPosology(`${drugName} — posología según indicación clínica`);
+          }}
         />
-
-        {pendingPharmacy.length > 0 && !fieldsLocked && (
-          <div className="mt-3 p-2.5 rounded-lg bg-teal-500/10 border border-teal-500/30 flex items-center gap-2 text-xs text-mdc-teal font-bold">
-            <CheckCircle className="w-4 h-4" />
-            <span>
-              {pendingPharmacy.length} medicamento(s) se enviarán y descontarán atómicamente de farmacia al guardar.
-            </span>
-          </div>
-        )}
-      </HisPanel>
-
-      {!fieldsLocked && (
-        <HisPanel title="Catálogo y dosificación de medicamentos" subtitle="Busque, indique posología y agregue a la receta">
-          <MedPickerSection medStock={medStock} theme={theme} readOnly={fieldsLocked} onAdd={handleAddMed} />
-        </HisPanel>
       )}
     </div>
   );

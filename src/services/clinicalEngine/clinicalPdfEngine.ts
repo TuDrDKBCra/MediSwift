@@ -1,4 +1,3 @@
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import type { Patient } from '../../types';
 import type { NotaMedicaNom004 } from '../../types/nom004';
 import type { UserProfile } from '../../types/auth';
@@ -14,6 +13,7 @@ export class ClinicalPdfEngine {
     nota: NotaMedicaNom004,
     profile?: UserProfile | null,
   ): Promise<Uint8Array> {
+    const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
     const pdfDoc = await PDFDocument.create();
     let page = pdfDoc.addPage([595.28, 841.89]); // A4 en puntos
     const { width, height } = page.getSize();

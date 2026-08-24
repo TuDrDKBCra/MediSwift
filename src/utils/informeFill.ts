@@ -2,15 +2,15 @@
  * Resumen médico para la unidad de derechohabiencia.
  * Formato original: membrete + datos mínimos + prosa (sin subtítulos de sección).
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type PDFImage } from 'pdf-lib';
+import type { PDFDocument, PDFFont, PDFPage, PDFImage, RGB } from 'pdf-lib';
 import type { Patient } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import type { UserProfile } from '../types/auth';
-import { openFilePreview } from './filePreview';
-import { formatFechaAtencion, generateSoapSummary } from './generateSoapSummary';
-import { ageLabel } from './patientAge';
-import { physicianFields } from './pdfFormHelpers';
-import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta';
+import { openFilePreview } from './filePreview.ts';
+import { formatFechaAtencion, generateSoapSummary } from './generateSoapSummary.ts';
+import { ageLabel } from './patientAge.ts';
+import { physicianFields } from './pdfFormHelpers.ts';
+import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
 
 export const RESUMEN_MEMBRETE_URL = '/templates/resumen_medico/membrete.jpg';
 
@@ -18,10 +18,13 @@ const PAGE_W = 612;
 const PAGE_H = 792;
 const MARGIN_X = 54;
 const MARGIN_BOTTOM = 52;
-const COLOR_TITLE = rgb(0.1, 0.18, 0.29);
-const COLOR_ACCENT = rgb(0, 0.47, 0.71);
-const COLOR_BODY = rgb(0.1, 0.18, 0.29);
-const COLOR_MUTED = rgb(0.39, 0.45, 0.55);
+
+interface DrawColors {
+  title: RGB;
+  accent: RGB;
+  body: RGB;
+  muted: RGB;
+}
 
 function sanitizePdfText(value: string): string {
   return value
@@ -69,6 +72,7 @@ interface DrawCtx {
   fontBold: PDFFont;
   y: number;
   contentWidth: number;
+  colors: DrawColors;
 }
 
 function ensureSpace(ctx: DrawCtx, needed: number) {
@@ -83,7 +87,7 @@ function drawParagraph(
   opts?: {
     size?: number;
     bold?: boolean;
-    color?: ReturnType<typeof rgb>;
+    color?: RGB;
     gapAfter?: number;
     indent?: number;
     center?: boolean;
@@ -91,7 +95,7 @@ function drawParagraph(
 ) {
   const size = opts?.size ?? 11;
   const font = opts?.bold ? ctx.fontBold : ctx.font;
-  const color = opts?.color ?? COLOR_BODY;
+  const color = opts?.color ?? ctx.colors.body;
   const indent = opts?.indent ?? 0;
   const gapAfter = opts?.gapAfter ?? 10;
   const maxW = ctx.contentWidth - indent;
@@ -120,6 +124,14 @@ export async function generateInformeMedicoPdf(
   customParagraphs?: string[],
 ): Promise<void> {
   try {
+    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+    const colors: DrawColors = {
+      title: rgb(0.1, 0.18, 0.29),
+      accent: rgb(0, 0.47, 0.71),
+      body: rgb(0.1, 0.18, 0.29),
+      muted: rgb(0.39, 0.45, 0.55),
+    };
+
     const pdfDoc = await PDFDocument.create();
     const font = await pdfDoc.embedFont(StandardFonts.TimesRoman);
     const fontBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
@@ -144,6 +156,7 @@ export async function generateInformeMedicoPdf(
       fontBold,
       y: PAGE_H - 40,
       contentWidth,
+      colors,
     };
 
     if (membrete) {
@@ -164,20 +177,20 @@ export async function generateInformeMedicoPdf(
       size: 9,
       bold: true,
       center: true,
-      color: COLOR_ACCENT,
+      color: ctx.colors.accent,
       gapAfter: 6,
     });
     drawParagraph(ctx, 'Resumen médico de atención', {
       size: 14,
       bold: true,
       center: true,
-      color: COLOR_TITLE,
+      color: ctx.colors.title,
       gapAfter: 2,
     });
     drawParagraph(ctx, 'Para presentar ante la unidad de derechohabiencia correspondiente', {
       size: 9,
       center: true,
-      color: COLOR_MUTED,
+      color: ctx.colors.muted,
       gapAfter: 12,
     });
 
@@ -185,7 +198,7 @@ export async function generateInformeMedicoPdf(
       start: { x: MARGIN_X, y: ctx.y },
       end: { x: PAGE_W - MARGIN_X, y: ctx.y },
       thickness: 1.5,
-      color: COLOR_ACCENT,
+      color: ctx.colors.accent,
     });
     ctx.y -= 16;
 
@@ -219,7 +232,7 @@ export async function generateInformeMedicoPdf(
       start: { x: ruleX, y: ctx.y },
       end: { x: ruleX + ruleW, y: ctx.y },
       thickness: 0.8,
-      color: COLOR_BODY,
+      color: ctx.colors.body,
     });
     ctx.y -= 14;
 
@@ -230,27 +243,27 @@ export async function generateInformeMedicoPdf(
       : '________________________';
     drawParagraph(ctx, signName, { size: 11, bold: true, center: true, gapAfter: 2 });
     if (medico.especialidad) {
-      drawParagraph(ctx, medico.especialidad, { size: 9, center: true, color: COLOR_MUTED, gapAfter: 2 });
+      drawParagraph(ctx, medico.especialidad, { size: 9, center: true, color: ctx.colors.muted, gapAfter: 2 });
     }
     if (medico.cedula) {
       drawParagraph(ctx, `Cédula profesional: ${medico.cedula}`, {
         size: 9,
         center: true,
-        color: COLOR_MUTED,
+        color: ctx.colors.muted,
         gapAfter: 8,
       });
     }
     drawParagraph(ctx, 'Médico responsable', {
       size: 8,
       center: true,
-      color: COLOR_MUTED,
+      color: ctx.colors.muted,
       gapAfter: 16,
     });
 
     drawParagraph(
       ctx,
       'Cuidamos la vida — Urgencias 24 hrs · Av. Fco. I. Madero #714, Primera, Mexicali',
-      { size: 8, center: true, color: COLOR_MUTED, gapAfter: 4 },
+      { size: 8, center: true, color: ctx.colors.muted, gapAfter: 4 },
     );
 
     const pdfBytes = await pdfDoc.save();

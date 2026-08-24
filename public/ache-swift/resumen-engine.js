@@ -729,7 +729,11 @@ ${signBlock}
           let hist = global.getHistorial();
           hist.unshift(entry);
           if (hist.length > 80) hist = hist.slice(0, 80);
-          localStorage.setItem('hc_historial', JSON.stringify(hist));
+          if (typeof global.setHistorialActivo === 'function') {
+            global.setHistorialActivo(hist);
+          } else {
+            localStorage.setItem('hc_historial', JSON.stringify(hist));
+          }
           if (typeof global.refreshPatientPanel === 'function') global.refreshPatientPanel();
         }
       } catch (e) {}

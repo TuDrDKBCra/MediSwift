@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Patient } from '../../types';
 import type { UserProfile, ClinicalTabId } from '../../types/auth';
 import { prioridadStyles } from '../../theme/hospitalTheme';
@@ -18,8 +19,10 @@ import {
   Clock,
   CheckCircle,
   ClipboardList,
+  Calculator,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
+import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
 import {
   ALL_PATIENT_ESTADOS,
   STATUS_CONFIG,
@@ -57,6 +60,7 @@ export function PatientBanner({
   onEditDemographics,
   onOpenHistoriaClinica,
 }: Props) {
+  const [showCalculators, setShowCalculators] = useState(false);
   const { fecha, hora } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
   const statusInfo = STATUS_CONFIG[patient.estado] || STATUS_CONFIG['Registrado'];
   const transitions = getWorkflowTransitions(patient);
@@ -101,6 +105,16 @@ export function PatientBanner({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setShowCalculators(true)}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-300 hover:text-white border border-teal-500/50 hover:bg-teal-500/20 px-3 py-2 rounded-xl transition"
+            title="Calculadoras clínicas (TFG, Déficit de agua, Alvarado, CURB-65)"
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            <span>Calculadoras</span>
+          </button>
+
           <AcheSwiftLauncher
             patient={patient}
             profile={profile}
@@ -278,6 +292,28 @@ export function PatientBanner({
 
         <PatientScanLinks patient={patient} />
       </div>
+
+      {showCalculators && (
+        <ClinicalCalculatorsModal
+          patient={patient}
+          theme={{
+            bg: isDark ? 'bg-slate-950' : 'bg-slate-50',
+            panel: isDark ? 'bg-slate-900 text-white border-slate-700' : 'bg-white text-slate-900 border-slate-200',
+            panelAlt: isDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200',
+            input: isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300 text-slate-900',
+            text: isDark ? 'text-white' : 'text-slate-900',
+            muted: 'text-slate-500',
+            accent: 'bg-mdc-teal text-white',
+            accentGreen: 'bg-emerald-600 text-white',
+            header: 'bg-mdc-navy text-white',
+            border: isDark ? 'border-slate-700' : 'border-slate-200',
+            textAccent: 'text-mdc-teal',
+            content: isDark ? 'bg-slate-950' : 'bg-slate-100',
+            surface: isDark ? 'bg-slate-900' : 'bg-white',
+          }}
+          onClose={() => setShowCalculators(false)}
+        />
+      )}
     </div>
   );
 }

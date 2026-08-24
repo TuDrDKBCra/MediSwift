@@ -1,8 +1,8 @@
 import type { Patient } from '../types';
 import type { ClinicalEvent } from '../types/clinical';
 import type { ClinicalEventType, AltaMotivo } from '../constants/clinicalWorkflow';
-import { CLINICAL_EVENT_LABELS } from '../constants/clinicalWorkflow';
-import { hasNotaData } from './sectionData';
+import { CLINICAL_EVENT_LABELS } from '../constants/clinicalWorkflow.ts';
+import { hasNotaData } from './sectionData.ts';
 
 export function hasHistoriaClinicaInicial(patient: Patient): boolean {
   if (patient.historiaClinicaCompleta) return true;
