@@ -14579,44 +14579,89 @@ function borrarConfigNube() {
 
 async function loadFirebaseModules() {
   if (fbMods) return fbMods;
-  const base = 'https://www.gstatic.com/firebasejs/' + FB_VERSION;
-  const [appMod, fsMod, authMod, stMod] = await Promise.all([
-    import(base + '/firebase-app.js'),
-    import(base + '/firebase-firestore.js'),
-    import(base + '/firebase-auth.js'),
-    import(base + '/firebase-storage.js').catch(() => null)
-  ]);
-  fbMods = {
-    initializeApp: appMod.initializeApp,
-    getApps: appMod.getApps,
-    getApp: appMod.getApp,
-    deleteApp: appMod.deleteApp,
-    getFirestore: fsMod.getFirestore,
-    collection: fsMod.collection,
-    doc: fsMod.doc,
-    setDoc: fsMod.setDoc,
-    updateDoc: fsMod.updateDoc,
-    getDoc: fsMod.getDoc,
-    deleteDoc: fsMod.deleteDoc,
-    onSnapshot: fsMod.onSnapshot,
-    query: fsMod.query,
-    orderBy: fsMod.orderBy,
-    limit: fsMod.limit,
-    serverTimestamp: fsMod.serverTimestamp,
-    getDocs: fsMod.getDocs,
-    getAuth: authMod.getAuth,
-    signInAnonymously: authMod.signInAnonymously,
-    signInWithEmailAndPassword: authMod.signInWithEmailAndPassword,
-    onAuthStateChanged: authMod.onAuthStateChanged
-  };
-  if (stMod) {
-    fbMods.getStorage = stMod.getStorage;
-    fbMods.ref = stMod.ref;
-    fbMods.uploadBytes = stMod.uploadBytes;
-    fbMods.getBytes = stMod.getBytes;
-    if (stMod.deleteObject) fbMods.deleteObject = stMod.deleteObject;
+
+  // 1. Intentar cargar desde el bundle local offline-first
+  try {
+    const localMod = await import('./assets/firebase-bundle.js');
+    if (localMod && localMod.initializeApp && localMod.getFirestore) {
+      fbMods = {
+        initializeApp: localMod.initializeApp,
+        getApps: localMod.getApps,
+        getApp: localMod.getApp,
+        deleteApp: localMod.deleteApp,
+        getFirestore: localMod.getFirestore,
+        collection: localMod.collection,
+        doc: localMod.doc,
+        setDoc: localMod.setDoc,
+        updateDoc: localMod.updateDoc,
+        getDoc: localMod.getDoc,
+        deleteDoc: localMod.deleteDoc,
+        onSnapshot: localMod.onSnapshot,
+        query: localMod.query,
+        orderBy: localMod.orderBy,
+        limit: localMod.limit,
+        serverTimestamp: localMod.serverTimestamp,
+        getDocs: localMod.getDocs,
+        getAuth: localMod.getAuth,
+        signInAnonymously: localMod.signInAnonymously,
+        signInWithEmailAndPassword: localMod.signInWithEmailAndPassword,
+        onAuthStateChanged: localMod.onAuthStateChanged,
+        getStorage: localMod.getStorage,
+        ref: localMod.ref,
+        uploadBytes: localMod.uploadBytes,
+        getBytes: localMod.getBytes,
+        deleteObject: localMod.deleteObject
+      };
+      return fbMods;
+    }
+  } catch (e) {
+    console.warn('[Ache-Swift] Local firebase-bundle.js no disponible, probando CDN:', e);
   }
-  return fbMods;
+
+  // 2. Fallback a CDN oficial
+  try {
+    const base = 'https://www.gstatic.com/firebasejs/' + FB_VERSION;
+    const [appMod, fsMod, authMod, stMod] = await Promise.all([
+      import(base + '/firebase-app.js'),
+      import(base + '/firebase-firestore.js'),
+      import(base + '/firebase-auth.js'),
+      import(base + '/firebase-storage.js').catch(() => null)
+    ]);
+    fbMods = {
+      initializeApp: appMod.initializeApp,
+      getApps: appMod.getApps,
+      getApp: appMod.getApp,
+      deleteApp: appMod.deleteApp,
+      getFirestore: fsMod.getFirestore,
+      collection: fsMod.collection,
+      doc: fsMod.doc,
+      setDoc: fsMod.setDoc,
+      updateDoc: fsMod.updateDoc,
+      getDoc: fsMod.getDoc,
+      deleteDoc: fsMod.deleteDoc,
+      onSnapshot: fsMod.onSnapshot,
+      query: fsMod.query,
+      orderBy: fsMod.orderBy,
+      limit: fsMod.limit,
+      serverTimestamp: fsMod.serverTimestamp,
+      getDocs: fsMod.getDocs,
+      getAuth: authMod.getAuth,
+      signInAnonymously: authMod.signInAnonymously,
+      signInWithEmailAndPassword: authMod.signInWithEmailAndPassword,
+      onAuthStateChanged: authMod.onAuthStateChanged
+    };
+    if (stMod) {
+      fbMods.getStorage = stMod.getStorage;
+      fbMods.ref = stMod.ref;
+      fbMods.uploadBytes = stMod.uploadBytes;
+      fbMods.getBytes = stMod.getBytes;
+      if (stMod.deleteObject) fbMods.deleteObject = stMod.deleteObject;
+    }
+    return fbMods;
+  } catch (errCdn) {
+    console.error('[Ache-Swift] Error al cargar Firebase (Local y CDN):', errCdn);
+    throw new Error('Error al conectar con módulos de Firebase: ' + (errCdn?.message || errCdn));
+  }
 }
 
 function normalizeColaDoc(raw, docId) {
