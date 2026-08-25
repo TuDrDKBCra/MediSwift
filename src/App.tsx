@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from 'react';
 import type { Notification } from './types';
 import type { SessionIdentity } from './types/comms';
 import { useTheme } from './contexts/ThemeContext';
+import { BedProvider } from './contexts/BedContext';
 import { useAuth } from './hooks/useAuth';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import { usePatients } from './hooks/usePatients';
@@ -91,7 +92,7 @@ export default function App() {
     markDispatched,
   } = usePharmacyRequests(user, pharmacyHookEnabled);
 
-  const { staff, addStaff } = useStaffDirectory(!!user);
+  const { staff, addStaff, updateStaff, toggleActive, deleteStaff } = useStaffDirectory(!!user);
   const { presenceList } = usePresence(user, profile, null);
   const {
     messages: chatMessages,
@@ -252,7 +253,8 @@ export default function App() {
       control={control}
       isSuspended={isSuspended}
     >
-      <div className={`h-screen h-[100dvh] w-screen ${theme.bg} ${theme.text} font-sans flex flex-col overflow-hidden has-mobile-nav`}>
+      <BedProvider>
+        <div className={`h-screen h-[100dvh] w-screen ${theme.bg} ${theme.text} font-sans flex flex-col overflow-hidden has-mobile-nav`}>
         <a href="#contenido-principal" className="skip-link">Saltar al contenido principal</a>
 
         <AppBanners
@@ -384,12 +386,16 @@ export default function App() {
           changePassword={changePassword}
           updateOwnProfile={updateOwnProfile}
           addStaff={addStaff}
+          updateStaff={updateStaff}
+          toggleActiveStaff={toggleActive}
+          deleteStaff={deleteStaff}
           handleChangeIdentity={handleChangeIdentity}
           scheduleSuspension={scheduleSuspension}
           cancelSuspension={cancelSuspension}
           triggerNotification={triggerNotification}
         />
-      </div>
+        </div>
+      </BedProvider>
     </AppSecurityBoundary>
   );
 }

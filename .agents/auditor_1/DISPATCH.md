@@ -1,18 +1,20 @@
-## 2026-08-24T16:12:31Z
-You are teamwork_preview_auditor (Forensic Integrity Auditor).
+## 2026-08-25T07:17:32Z
+
+You are the Forensic Auditor (auditor_1).
 Your working directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1
-Project root directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-Parent conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
+Project root: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Original request file: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
+Master project specification: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
 
-MANDATORY FIRST STEP: Read the user request at C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md and PROJECT.md.
+You MUST read ORIGINAL_REQUEST.md and PROJECT.md before auditing.
 
-TASK OBJECTIVE:
-Conduct a comprehensive, forensic integrity audit of the codebase to verify authentic implementation and detect any cheating, mock shortcuts, hardcoding of test outputs, fake pass flags, or dummy facades.
+Mission: Conduct a rigorous forensic integrity audit across the entire codebase and all 3 implemented milestones.
+Audit Checks:
+1. Hardcoded results / Cheating check: Verify that components, hooks, and test suites do NOT use hardcoded return values, dummy assertions, or artificial mock overrides in production runtime paths.
+2. Authentic Reactive State & Persistence: Verify that `useBeds` and `useStaffDirectory` implement genuine state mutations, authentic Firestore calls/listeners, authentic LocalStorage fallback, and authentic BroadcastChannel message handling.
+3. Authentic Clinical Logic: Verify that `ClinicalCommandCenter`, `TelemetryGlanceBar`, `HistoriaClinicaSuite`, `SignosVitalesTab`, `SolicitudesTab`, `RecetaTab`, and `clinicalPdfEngine.ts` execute real calculations (PAM, Shock Index, NOM-004 score), real allergy matching, real posology suggestions, and real WinAnsi PDF generation.
+4. Clean Build & Test Verification: Run `npm run build` and `node scripts/test-e2e-suite.mjs`.
 
-AUDIT CHECKS:
-1. Check `public/ache-swift/index.html`, `js/`, `src/services/acheSwiftSyncService.ts`, `src/utils/acheSwiftAdapter.ts`, and test scripts for hardcoded test expectations or mock bypassing.
-2. Verify that CIE-10 search actually loads and queries the real catalog index (10,982 codes).
-3. Verify that Firestore writes call genuine SDK methods (`setDoc`, `getDoc`, `serverTimestamp`) and properly strip `undefined`.
-4. Verify that obsolete files are genuinely deleted from disk, not hidden or renamed.
-5. Verify that `npm run build`, `scripts/test-ache-swift-sync.mjs`, and `scripts/test-e2e-suite.mjs` execute genuine verification logic.
-6. Issue a binary verdict: `CLEAN` or `INTEGRITY VIOLATION` in `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1\handoff.md`.
+Provide a binary verdict: CLEAN or INTEGRITY VIOLATION.
+Output full audit report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1\analysis.md` and handoff report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1\handoff.md`.
+Send message to parent when done.

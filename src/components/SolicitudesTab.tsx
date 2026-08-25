@@ -9,7 +9,8 @@ import { ESTUDIOS_LAB, ESTUDIOS_IMAGEN, ESPECIALIDADES } from '../constants/cata
 import { printClinicalDocument, physicianFromProfile, escapeHtml } from '../utils/print';
 import type { UserProfile } from '../types/auth';
 import { logoUrl } from '../assets/brand';
-import { Printer } from '../constants/icons';
+import { Printer, Zap, AlertTriangle } from '../constants/icons';
+import { EMERGENCY_ORDER_BUNDLES, type EmergencyBundle } from '../constants/clinicalMacros';
 
 interface Props {
   patient: Patient;
@@ -159,8 +160,54 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Pr
     );
   };
 
+  const handleApplyBundle = (bundle: EmergencyBundle) => {
+    if (fieldsLocked) return;
+    setLabSelected((prev) => Array.from(new Set([...prev, ...bundle.labStudies])));
+    setImgSelected((prev) => Array.from(new Set([...prev, ...bundle.imagingStudies])));
+    setSolicitudes((prev) => ({
+      ...prev,
+      labNotas: prev.labNotas ? `${prev.labNotas}; [${bundle.title}] ${bundle.defaultNotes}` : `[${bundle.title}] ${bundle.defaultNotes}`,
+      imagingNotas: prev.imagingNotas ? `${prev.imagingNotas}; [${bundle.title}] ${bundle.defaultNotes}` : `[${bundle.title}] ${bundle.defaultNotes}`,
+    }));
+  };
+
   return (
     <div className="max-w-5xl space-y-4">
+      {/* Gatillos de Órdenes de Emergencia 1-Click */}
+      {!fieldsLocked && (
+        <div className={`p-3.5 rounded-2xl border ${theme.panelAlt} ${theme.border} shadow-xs`}>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-red-500" />
+              Órdenes de Emergencia 1-Click (Paquetes Diagnósticos)
+            </span>
+            <span className="text-[10px] text-slate-500 font-medium">Selección instantánea de labs e imagen</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {EMERGENCY_ORDER_BUNDLES.map((bundle) => (
+              <button
+                key={bundle.id}
+                type="button"
+                onClick={() => handleApplyBundle(bundle)}
+                className="p-2.5 min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-red-500 hover:shadow-xs text-left transition flex items-center gap-2 group"
+              >
+                <div className="p-1.5 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 group-hover:scale-110 transition shrink-0">
+                  <Zap className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate group-hover:text-red-600 transition">
+                    {bundle.title}
+                  </div>
+                  <div className="text-[10px] text-slate-500 truncate">
+                    {bundle.labStudies.length} labs · {bundle.imagingStudies.length} imagen
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <HisPanel
         title="Órdenes médicas"
         subtitle="Laboratorio, radiología e interconsultas — NOM-004"
@@ -174,13 +221,13 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Pr
             onSave={handleSave}
             extra={
               <>
-                <button type="button" onClick={printLab} className="his-btn-print">
+                <button type="button" onClick={printLab} className="his-btn-print min-h-[44px]">
                   <Printer className="w-4 h-4" strokeWidth={1.75} /> Lab
                 </button>
-                <button type="button" onClick={printImaging} className="his-btn-print">
+                <button type="button" onClick={printImaging} className="his-btn-print min-h-[44px]">
                   <Printer className="w-4 h-4" strokeWidth={1.75} /> Imagen
                 </button>
-                <button type="button" onClick={printAll} className="his-btn-print">
+                <button type="button" onClick={printAll} className="his-btn-print min-h-[44px]">
                   <Printer className="w-4 h-4" strokeWidth={1.75} /> Todo
                 </button>
               </>
@@ -213,7 +260,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Pr
               <p className={`text-xs font-semibold uppercase ${theme.muted}`}>Catálogo de estudios</p>
               <div className="his-study-grid" role="group" aria-label="Estudios de laboratorio">
                 {ESTUDIOS_LAB.map((study) => (
-                  <label key={study} className="his-study-item">
+                  <label key={study} className="his-study-item min-h-[44px] flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 cursor-pointer transition">
                     <input
                       type="checkbox"
                       checked={labSelected.includes(study)}
@@ -256,7 +303,7 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Pr
               <p className={`text-xs font-semibold uppercase ${theme.muted}`}>Catálogo de estudios</p>
               <div className="his-study-grid" role="group" aria-label="Estudios de imagenología">
                 {ESTUDIOS_IMAGEN.map((study) => (
-                  <label key={study} className="his-study-item">
+                  <label key={study} className="his-study-item min-h-[44px] flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 cursor-pointer transition">
                     <input
                       type="checkbox"
                       checked={imgSelected.includes(study)}

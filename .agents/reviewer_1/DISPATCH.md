@@ -1,20 +1,22 @@
-## 2026-08-24T16:12:31Z
-
-You are teamwork_preview_reviewer (Reviewer 1: Ache-Swift Performance & Cleanup).
+## 2026-08-25T07:17:32Z
+You are Reviewer 1 (Bed & Staff Subaccounts Reviewer).
 Your working directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1
-Project root directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-Parent conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
+Project root: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Original request file: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
+Master project specification: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
+Worker M1 handoff: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m1\handoff.md
+Worker M2 handoff: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m2\handoff.md
 
-MANDATORY FIRST STEP: Read the user request at C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md and PROJECT.md.
+You MUST read ORIGINAL_REQUEST.md and PROJECT.md before reviewing.
 
-YOUR REVIEW SCOPE:
-Examine public/ache-swift/ for:
-1. Complete cleanup of obsolete, backup, and mockup files (.bak-*, .gdoc, icons/options/, etc.).
-2. Extraction and clean lazy loading of the 177 KB JSON backup (public/ache-swift/data/recovered-hc-backup.json).
-3. CIE-10 in-memory fast indexing, debouncing, and search responsiveness.
-4. Layout thrashing elimination in utoGrowTextarea, in-memory state caching (_cachedHistorial), event delegation, command palette active toggle, and Firestore snapshot batching.
-5. Verification: Execute 
-ode --experimental-strip-types scripts/test-ache-swift-sync.mjs, 
-ode --experimental-strip-types scripts/test-e2e-suite.mjs, and 
-pm run build.
-6. Issue a definitive verdict: APPROVE or REQUEST_CHANGES with clear evidence in C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1\handoff.md.
+Scope: Review Milestone 1 (Dynamic Hospital Bed Management) and Milestone 2 (Staff & Subaccount Administration CRUD).
+Tasks:
+1. Examine code correctness, TypeScript types, completeness, and robustness for:
+   - `src/types/beds.ts`, `src/constants/bedSeed.ts`, `src/hooks/useBeds.ts`, `src/contexts/BedContext.tsx`, `src/components/census/HospitalBedMap.tsx`, `src/components/census/BedModals.tsx`, `src/components/layout/PatientBanner.tsx`, `src/views/PatientsView.tsx`, `src/App.tsx`.
+   - `src/types/staff.ts`, `src/hooks/useStaffDirectory.ts`, `src/components/modals/AccountSettingsModal.tsx`, `src/components/modals/StaffAdminModals.tsx`, `src/components/modals/IdentitySelectModal.tsx`, `src/utils/clinicalPdfEngine.ts`.
+2. Verify all requirements are satisfied:
+   - 6 clinical areas, dynamic CRUD (add/edit/delete/move beds), patient assignment/transfer with audit log, equipment status, maintenance state, stay timers, all-role access.
+   - Dedicated "Gestión de Personal y Subcuentas" panel in AccountSettingsModal, full staff CRUD (add/edit/deactivate/delete), Cédula Profesional, Specialty, Shift, instant sync to identity selectors and digital signature footers on notes and PDFs.
+3. Run `npm run build` and `node scripts/test-e2e-suite.mjs`.
+4. Output your detailed review report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1\analysis.md` and structured handoff with clear verdict (APPROVE or REQUEST_CHANGES) to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1\handoff.md`.
+Send message to parent when done.

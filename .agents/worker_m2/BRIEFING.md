@@ -1,80 +1,54 @@
-# BRIEFING — 2026-08-23T10:23:00Z
+# BRIEFING — 2026-08-25T07:04:45Z
 
 ## Mission
-Modularize `src/App.tsx` from >1,000 LOC to strictly <400 LOC (target ~180-220 LOC) while maintaining 100% reactivity, exact props, zero functional regressions, and full compatibility across all clinical tabs and patient records.
+Implement Milestone 2: Staff & Subaccount Administration (CRUD) in Account Settings and ensure real-time identity propagation across IdentitySelectModal, clinicalPdfEngine, and digital signature footers.
 
 ## 🔒 My Identity
-- Archetype: worker
+- Archetype: worker_m2
 - Roles: implementer, qa, specialist
 - Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m2
-- Original parent: 8c85afab-4238-489e-800d-da629eae3451
-- Milestone: M2 — Report Synthesis & Draft
-- Archetype: worker
-- Roles: implementer, qa, specialist
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m2
-- Original parent: 771b95f8-aab0-4ee4-bbe6-e31d4720e9f4
-- Milestone: M2 — App.tsx Modularization (<400 LOC)
+- Original parent: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
+- Milestone: M2: Staff & Subaccount Administration (CRUD)
 
 ## 🔒 Key Constraints
-- Publication-grade exhaustive quality.
-- Include all objective metrics, exact ESLint logs (78 problems, 76 errors, 2 warnings), code snippets, tables, and architectural diagrams.
-- Must cover all 9 required sections completely without cutting corners or placeholders.
-- Generate handoff.md and report back to parent.
-- DO NOT CHEAT. All implementations must be genuine.
-- Zero functional regression across all 7 clinical tabs, role preview simulation, patient saving validation (nota_alta check), pharmacy flows, session timeouts, and modal dialogs.
-- Maintain exact props and reactivity.
-- `src/App.tsx` must be strictly <400 LOC (target ~180-220 LOC).
-- `npx tsc -b` must pass with 0 errors and `npm run build` must build cleanly without chunk size warnings.
+- Dual account model: Firebase Auth Master accounts (`users/{uid}`) vs Clinical subaccounts (`staff/{id}`).
+- Full CRUD in `useStaffDirectory.ts` (addStaff, updateStaff, toggleActive, deleteStaff).
+- Sync via Firestore `/staff` collection + LocalStorage (`mediswift_staff_directory_v2`) + BroadcastChannel (`mediswift_staff_sync`).
+- Dedicated "Gestión de Personal y Subcuentas" panel inside `AccountSettingsModal.tsx`.
+- Update `IdentitySelectModal.tsx` with active subaccounts and quick-switch options.
+- Update `clinicalPdfEngine.ts` and digital signature footers to dynamically use active doctor's Cédula Profesional and Specialty.
+- Clean build (`npm run build`) and E2E tests pass (`node scripts/test-e2e-suite.mjs`).
 
 ## Current Parent
-- Conversation ID: 771b95f8-aab0-4ee4-bbe6-e31d4720e9f4
-- Updated: 2026-08-23T10:23:00Z
+- Conversation ID: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
+- Updated: 2026-08-25T07:04:45Z
 
 ## Task Summary
-- **What to build**:
-  1. `src/hooks/useRoleSimulation.ts`
-  2. `src/hooks/useAppNavigation.ts`
-  3. `src/hooks/usePatientWorkflows.ts`
-  4. `src/hooks/usePharmacyWorkflows.ts`
-  5. `src/components/layout/AppSecurityBoundary.tsx`
-  6. `src/components/layout/AppBanners.tsx`
-  7. `src/components/layout/UrgenciasWorkspace.tsx`
-  8. `src/components/layout/AppMainContent.tsx`
-  9. `src/components/modals/AppModalsContainer.tsx`
-  10. Refactor `src/App.tsx` into clean orchestrator (<400 LOC).
-- **Success criteria**: Full type safety (`tsc -b`), clean Vite build, LOC targets met, 100% reactivity and feature preservation.
-- **Interface contracts**: `PROJECT.md` § Interface Contracts & `explorer_survey_1/analysis.md`.
-- **Code layout**: `PROJECT.md` § Code Layout.
+- **What to build**: Staff Data Model (`src/types/staff.ts`), Staff directory hook with full CRUD (`src/hooks/useStaffDirectory.ts`), Account Settings Modal enhancement (`src/components/modals/AccountSettingsModal.tsx` or `src/components/AccountSettingsModal.tsx`), helper modals if needed, identity selection updates (`src/components/modals/IdentitySelectModal.tsx` or `src/components/IdentitySelectModal.tsx`), and digital signature injection in `src/utils/clinicalPdfEngine.ts`.
+- **Success criteria**: Full CRUD operational, real-time sync across tabs, identity switcher reflecting active staff, signature footers populated, clean TS compilation & passing tests.
+- **Interface contracts**: PROJECT.md § Staff Directory ↔ Clinical Signatures & Auth
+- **Code layout**: PROJECT.md § Code Layout
 
 ## Change Tracker
-- **Files created**:
-  - `src/hooks/useRoleSimulation.ts` (158 LOC) — Role preview simulation & 12 granular permissions matrix.
-  - `src/hooks/useAppNavigation.ts` (125 LOC) — Navigation, search/filter query, drawer, and tab resolution.
-  - `src/hooks/usePatientWorkflows.ts` (139 LOC) — Patient save with nota_alta validation, delete, and clinical events.
-  - `src/hooks/usePharmacyWorkflows.ts` (134 LOC) — Pharmacy requests, acceptance, dispatch, atomic stock decrement.
-  - `src/hooks/useAppModals.ts` (33 LOC) — Modal visibility state manager.
-  - `src/components/layout/AppSecurityBoundary.tsx` (60 LOC) — Unauthenticated login & suspension guards.
-  - `src/components/layout/AppBanners.tsx` (103 LOC) — System, preview, announcement, and notification banners.
-  - `src/components/layout/UrgenciasWorkspace.tsx` (266 LOC) — Urgencias clinical workspace, mobile drawer, and all 7 clinical tabs.
-  - `src/components/layout/AppMainContent.tsx` (370 LOC) — Section router with React.lazy code splitting.
-  - `src/components/modals/AppModalsContainer.tsx` (240 LOC) — Modal container for all 8 modal dialogs.
 - **Files modified**:
-  - `src/App.tsx` (395 LOC, reduced from 1,091 LOC, down 64% with 100% feature preservation).
-- **Build status**: `npx tsc -b` (0 errors) & `npm run build` passing in 7.32s.
-- **Pending issues**: None.
+  - `src/types/staff.ts`: Created full StaffMember schema, roles, turnos, default seed, helpers.
+  - `src/types/comms.ts`: Re-exported StaffMember and roles from types/staff.
+  - `src/hooks/useStaffDirectory.ts`: Full reactive CRUD (addStaff, updateStaff, toggleActive, deleteStaff), Firestore sync, LocalStorage, BroadcastChannel.
+  - `src/components/modals/StaffAdminModals.tsx`: Add/Edit staff modal with Cédula/Especialidad validation, delete confirmation modal.
+  - `src/components/modals/AccountSettingsModal.tsx` & `src/components/AccountSettingsModal.tsx`: Tabbed management modal with statistics glance bar, filters, search, and action menus.
+  - `src/components/modals/IdentitySelectModal.tsx` & `src/components/IdentitySelectModal.tsx`: Enhanced identity selector with Quick-Switch badges, shift filters, and rich staff preview.
+  - `src/utils/clinicalPdfEngine.ts` & `src/services/clinicalEngine/clinicalPdfEngine.ts`: NOM-004 PDF generator and dynamic signature resolution with Cédula and Specialty.
+  - `src/utils/print.ts`: Enhanced physicianFromProfile to support UserProfile, StaffMember, and SessionIdentity.
+  - `src/components/modals/AppModalsContainer.tsx` & `src/App.tsx`: Wired CRUD callbacks down from useStaffDirectory to AccountSettingsModal.
+  - `scripts/test-e2e-suite.mjs`: Added M17 suite with 4 automated test cases (TC-52 to TC-55).
+- **Build status**: PASS (`npm run build` completed in 3.42s)
+- **Pending issues**: None
 
 ## Quality Status
-- **Build/test result**: `npm run build` passed cleanly with 0 TypeScript/Vite errors.
-- **LOC Measurement**: `src/App.tsx` is 395 LOC (strictly <400 LOC target achieved).
-- **Functionality**: 100% preservation across all 7 clinical tabs, patient management, pharmacy lifecycle, chat, system controls, and modal dialogs.
+- **Build/test result**: PASS (56/56 tests passing, 100% success rate)
+- **Lint status**: Clean
+- **Tests added/modified**: M17 (TC-52, TC-53, TC-54, TC-55)
 
 ## Loaded Skills
-- None.
-
-## Artifact Index
-- `.agents/worker_m2/BRIEFING.md` — Agent working memory
-- `.agents/worker_m2/DISPATCH.md` — Task assignment log
-- `.agents/worker_m2/progress.md` — Liveness & progress heartbeat
-- `.agents/worker_m2/handoff.md` — Final hard handoff report
-
+- None
 

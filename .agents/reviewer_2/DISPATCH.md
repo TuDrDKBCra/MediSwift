@@ -1,22 +1,25 @@
-﻿## 2026-08-24T16:12:31Z
-You are teamwork_preview_reviewer (Reviewer 2: Firestore Sync & NOM-004 Schema Integrity).
+## 2026-08-25T07:17:32Z
+<USER_REQUEST>
+You are Reviewer 2 (Clinical UI UX Reviewer).
 Your working directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2
-Project root directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-Parent conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
+Project root: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Original request file: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
+Master project specification: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
+Worker M3 handoff: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m3\handoff.md
 
-MANDATORY FIRST STEP: Read the user request at C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md and PROJECT.md.
+You MUST read ORIGINAL_REQUEST.md and PROJECT.md before reviewing.
 
-YOUR REVIEW SCOPE:
-Examine `src/services/acheSwiftSyncService.ts`, `src/utils/acheSwiftAdapter.ts`, `src/hooks/usePatients.ts`, and `src/components/clinical/HistoriaClinicaSuite.tsx` for:
-1. Complete 11-section NOM-004-SSA3-2012 bidirectional schema alignment (Signos Vitales, AHF, APNP, APP, Gineco-obstétricos, Pediátricos, Somatometría, CIE-10, Recetas, Pronóstico, Plan).
-2. Live atomic Firestore synchronization to `/patients/{id}` and `/hc_pacientes_global/{id}` with revision timestamps (`rev: Date.now()`) and last-write-wins merging.
-3. Background application-wide bridge listener integration in `usePatients.ts`.
-4. Preservation of initial medical history during multi-note evolution note creation via `eventosClinicos`.
-5. Cloud Storage document and scan retention (`identificacionScan`, `paseMedicoScan`).
-6. Verification: Execute `node --experimental-strip-types scripts/test-ache-swift-sync.mjs`, `npx tsc -b`, and `npm run build`.
-7. Issue a definitive verdict: `APPROVE` or `REQUEST_CHANGES` in `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\handoff.md`.
-
-## 2026-08-24T16:16:51Z
-**Context**: Reviewer 2 Task Status
-**Content**: Please proceed with finalizing your review on Firestore Sync, acheSwiftSyncService, acheSwiftAdapter, and NOM-004 schema integrity, and write your handoff report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\handoff.md`.
-**Action**: Execute verification commands and provide your review verdict.
+Scope: Review Milestone 3 (Physician Workspace & Clinical Interface Overhaul).
+Tasks:
+1. Examine code correctness, ergonomics, completeness, and robustness for:
+   - `src/constants/clinicalMacros.ts`, `src/components/clinical/ClinicalCommandCenter.tsx`, `src/components/clinical/TelemetryGlanceBar.tsx`, `src/components/clinical/HistoriaClinicaSuite.tsx`, `src/components/NotaMedicaTab.tsx`, `src/components/SignosVitalesTab.tsx`, `src/components/SolicitudesTab.tsx`, `src/components/RecetaTab.tsx`, `src/components/Nom004Tab.tsx`, `src/components/Cie10Search.tsx`.
+2. Verify all requirements are satisfied:
+   - Sticky Clinical Command Center bar with 6 SOAP macros, 4 emergency order bundles, 5 prescription regimens.
+   - Telemetry Glance Bar with Shock index alert (>0.9 pulsating warning), PAM, SpO2, Temp, Glasgow, and allergy shield.
+   - Dual-pane layout on wide screens, section jump anchor pills, debounced 1,500ms autosave, and cross-window sync.
+   - Fast CIE-10 keyboard navigation and emergency search chips.
+   - WCAG 2.2 touch target compliance (>= 44x44px hit areas on interactive buttons and chips) and Google Material 3 styling.
+3. Run `npm run build`, `node scripts/test-e2e-suite.mjs`, `node scripts/test-clinical-edge-cases.mjs`, and `node scripts/test-m3-physician-workspace.mjs`.
+4. Output your detailed review report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\analysis.md` and structured handoff with clear verdict (APPROVE or REQUEST_CHANGES) to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\handoff.md`.
+Send message to parent when done.
+</USER_REQUEST>

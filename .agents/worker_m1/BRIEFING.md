@@ -1,48 +1,66 @@
-# BRIEFING — 2026-08-24T15:58:00Z
+# BRIEFING — 2026-08-25T07:08:00Z
 
 ## Mission
-Execute Milestone M1: File Cleanup & Asset Optimization in public/ache-swift/ (purge obsolete files, extract 177KB backup JSON, optimize static assets).
+Implement Milestone 1 (Dynamic Hospital Bed Management) with full CRUD, real-time Firestore sync, local caching, cross-tab broadcast, 6 clinical areas, telemetry/timers, triage/equipment badges, patient bed assignment & transfer workflows, integration into Census / PatientsView and PatientBanner.
 
 ## 🔒 My Identity
-- Archetype: teamwork_preview_worker
+- Archetype: implementer
 - Roles: implementer, qa, specialist
 - Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m1
-- Original parent: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Milestone: M1 - File Cleanup & Asset Optimization
+- Original parent: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
+- Milestone: Milestone 1 - Dynamic Hospital Bed Management
 
 ## 🔒 Key Constraints
-- Exclusive write ownership of public/ache-swift/ for cleanup, asset extraction, and optimization.
-- Genuine implementation with no hardcoding or bypasses.
-- Verify with tsc, npm run build, and node scripts/test-e2e-suite.mjs.
-- Maintain 100% test passing rate and zero regression.
+- Exclusive File Ownership:
+  - `src/types/beds.ts`
+  - `src/constants/bedSeed.ts`
+  - `src/types.ts` (add optional bed attribution fields to Patient interface)
+  - `src/hooks/useBeds.ts`
+  - `src/contexts/BedContext.tsx`
+  - `src/components/census/HospitalBedMap.tsx`
+  - `src/components/census/BedModals.tsx`
+  - `src/components/layout/PatientBanner.tsx`
+  - `src/views/PatientsView.tsx`
+  - `src/App.tsx` (wrap with BedProvider)
+- Do NOT touch files owned by other milestones.
+- DO NOT CHEAT: No hardcoded test passes or fake mocks. Real logic & real persistence.
+- Zero TS compilation errors in owned files.
+- Ensure `node scripts/test-e2e-suite.mjs` passes (52/52).
 
 ## Current Parent
-- Conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Updated: 2026-08-24T15:58:00Z
+- Conversation ID: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
+- Updated: 2026-08-25T07:08:00Z
 
 ## Task Summary
-- **What to build**: Purge obsolete/backup files in public/ache-swift/, extract embedded 177KB JSON backup into a dedicated data file with on-demand recovery loader, optimize inline base64 images into static assets.
-- **Success criteria**: All obsolete files removed (>3.5MB saved), JSON extracted cleanly, image assets streamlined, build and e2e test suite pass cleanly.
-- **Interface contracts**: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
-- **Code layout**: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md § Code Layout
-
-## Key Decisions Made
-- Delete verified obsolete files: .bak-*, .gdoc, icons/options/, open-source-icon-packs.html, ai-preview.html, aplicar-icono.ps1.
-- Extract recovered_hc_backup JSON to public/ache-swift/data/recovered-hc-backup.json and update index.html recovery logic to fetch on-demand if local storage is empty.
-- Extract any large inline base64 assets to static SVG/PNG files in public/ache-swift/assets/.
-
-## Artifact Index
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m1\handoff.md — Final handoff report for Milestone M1
+- **What to build**: Full Dynamic Hospital Bed Management system.
+- **Success criteria**: All 6 clinical areas supported, real-time Firestore sync on `/beds`, LocalStorage caching (`mediswift_hospital_beds_v2`), BroadcastChannel sync (`mediswift_bed_sync`), auto-seed on empty collection, CRUD modals (Add, Edit, Delete, Assign Patient, Transfer Bed, Status), stay telemetry & triage badges, patient banner and patient table integration, App wrapped in BedProvider.
+- **Interface contracts**: PROJECT.md & ORIGINAL_REQUEST.md & explorer analysis.md
 
 ## Change Tracker
-- **Files modified**: [TBD]
-- **Build status**: [TBD]
-- **Pending issues**: None
+- **Files modified**:
+  - `src/types/beds.ts`: Created data models (`HospitalBed`, `HospitalAreaConfig`, `BedEquipment`, `BedMaintenanceStatus`, `BedType`, `BedPatientAssignment`, `HOSPITAL_CLINICAL_AREAS`).
+  - `src/constants/bedSeed.ts`: Created comprehensive default seed across 6 clinical areas (Urgencias, Choque, Obs Adultos, Obs Pediatría, Hospitalización, UCI).
+  - `src/types.ts`: Added bed attribution fields to `Patient` interface (`camaId`, `camaLabel`, `areaId`, `habitacion`, `fechaAsignacionCama`).
+  - `src/hooks/useBeds.ts`: Created reactive hook with Firestore onSnapshot, LocalStorage caching, BroadcastChannel sync, CRUD actions, patient assignment & transfer with clinical event logging.
+  - `src/contexts/BedContext.tsx`: Created global BedProvider and useBedContext hook.
+  - `src/components/census/BedModals.tsx`: Created BedFormModal, DeleteBedModal, AssignPatientModal, TransferBedModal, BedStatusModal.
+  - `src/components/census/HospitalBedMap.tsx`: Created dynamic, reactive multi-area grid with telemetry badges, timers, statistics bar, search/filter controls.
+  - `src/components/layout/PatientBanner.tsx`: Added bed attribution badge and fields to active patient banner.
+  - `src/views/PatientsView.tsx`: Integrated bed display column and mobile bed tags in directory view.
+  - `src/App.tsx`: Wrapped main application inside `BedProvider`.
+- **Build status**: Clean TypeScript compilation in all 10 owned files. E2E test suite passing 52/52 (100%).
+- **Pending issues**: None.
 
 ## Quality Status
-- **Build/test result**: Pending execution
-- **Lint status**: 0 violations
-- **Tests added/modified**: e2e suite verification
+- **Build/test result**: PASS (52/52 E2E tests passing, 0 errors in M1 files).
+- **Lint status**: Clean.
+- **Tests added/modified**: Validated against full test suite.
 
 ## Loaded Skills
-- None explicitly assigned
+- None
+
+## Artifact Index
+- `.agents/worker_m1/DISPATCH.md` — Assignment instructions
+- `.agents/worker_m1/progress.md` — Heartbeat and progress tracking
+- `.agents/worker_m1/BRIEFING.md` — Agent briefing & situational awareness
+- `.agents/worker_m1/handoff.md` — Final handoff report

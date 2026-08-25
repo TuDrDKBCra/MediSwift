@@ -84,3 +84,60 @@ Garantizar que la sincronización no genere pérdidas de datos, conflictos de ve
 - [ ] Conservación íntegra de todos los campos clínicos clave y compatibilidad con el visor de pacientes de MediSwift.
 
 </USER_REQUEST>
+
+## Follow-up — 2026-08-25T06:57:35Z
+
+<USER_REQUEST>
+# Teamwork Project Prompt — Final
+
+> Status: Launched
+> Goal: Craft prompt → get user approval → delegate to teamwork_preview
+> Requested team: Full team
+
+Implement dynamic multi-role Hospital Bed Management, Staff Subaccount Administration (CRUD) in Account Settings, and an advanced physician-centered clinical UI/UX overhaul following international EMR standards (NHS/Epic/Cerner inspired layout with Google Material 3 design).
+
+Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Integrity mode: development
+
+## Requirements
+
+### R1. Dynamic Hospital Bed Management (All-Role Access)
+- Transform static hospital areas and beds (`HospitalBedMap.tsx`) into a fully dynamic, reactive Bed Management system backed by persistent storage (`BedContext` / Firestore + local sync).
+- Allow reception, nursing, medical doctors, coordinators, and directors to:
+  - Add, edit, rename, move, and remove hospital beds and stretchers across all clinical areas (Urgencias, Choque, Observación Adultos/Pediatría, Hospitalización, Terapia Intensiva).
+  - Assign and reassign patients to beds dynamically with visual occupancy badges, timers, and triage severity indicators.
+  - Modify room, bed number, equipment status (e.g. oxygen, monitor, ventilator), and maintenance state.
+
+### R2. Staff & Subaccount Management in Account Settings
+- Provide a dedicated "Gestión de Personal y Subcuentas" panel inside `AccountSettingsModal.tsx` and user configuration.
+- Enable full customization to add, edit, deactivate, and delete staff subaccounts (e.g. Betzabé, medical staff, receptionists, nursing team).
+- Allow configuring full names, roles, professional licenses (Cédula Profesional), specialty, assigned clinical areas/shifts, and custom quick-switch identities.
+- Sync changes instantly with identity selectors, digital signature footers on clinical notes/prescriptions, and role access permissions.
+
+### R3. Physician Workspace & Clinical Interface Overhaul (International Standards)
+- Redesign the doctor's interface (`NotaMedicaTab`, `SignosVitalesTab`, `SolicitudesTab`, `RecetaTab`, `Nom004Tab`, and patient clinical hub) based on international clinical ergonomics (Epic Systems, Cerner, NHS digital standards):
+  - **Clinical Command Center:** Sticky quick-action bar with one-click SOAP note macros, emergency order triggers, and prescription templates.
+  - **Ergonomic Button Layout:** Grouped primary/secondary actions with progressive disclosure to minimize cognitive load and eliminate click fatigue.
+  - **Clinical Decision & Evidence Assist:** Fast CIE-10 diagnosis search, drug interaction indicators, and smart reference cards.
+  - **Multi-Device Adaptability:** Optimized touch target sizes (WCAG 2.2 compliant) for tablet ward rounds and streamlined dense layouts for desktop workstations.
+  - **Google Material 3 Clinical Styling:** Tonal color surfaces, clear typography hierarchy, and elevated status badges for critical patient telemetry.
+
+## Acceptance Criteria
+
+### Build & Integrity
+- [ ] TypeScript compiles cleanly with zero errors (`npm run build`).
+- [ ] All automated tests pass (`node scripts/test-e2e-suite.mjs`).
+
+### Dynamic Bed Management
+- [ ] Users with any assigned clinical/administrative role can create, edit, delete, and reassign beds in the Bed Map UI.
+- [ ] Bed states, room locations, and patient assignments persist across page refreshes and sync in real time.
+
+### Staff & Subaccounts Management
+- [ ] Staff management UI is accessible within Account Settings.
+- [ ] Able to add new staff members, edit existing subaccounts (including Betzabé and custom staff), and remove/deactivate users with immediate state reflection.
+
+### Physician Interface
+- [ ] Medical tabs feature the revamped ergonomic layout with sticky quick actions, improved button grouping, and clear clinical data hierarchy.
+- [ ] Medical note creation, prescription ordering, and diagnostic request workflows are streamlined with zero functional regressions.
+
+</USER_REQUEST>

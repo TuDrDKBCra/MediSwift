@@ -45,7 +45,10 @@ export interface AppModalsContainerProps {
   handleDeletePatient: (patientId: string) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
   updateOwnProfile: (updates: Partial<UserProfile>) => Promise<void>;
-  addStaff: (data: Omit<StaffMember, 'id'>) => Promise<any>;
+  addStaff: (data: any) => Promise<any>;
+  updateStaff?: (id: string, patch: Partial<StaffMember>) => Promise<any>;
+  toggleActiveStaff?: (id: string) => Promise<any>;
+  deleteStaff?: (id: string) => Promise<any>;
   handleChangeIdentity: () => void;
   scheduleSuspension: (msg: string, schedulerName: string) => Promise<void>;
   cancelSuspension: () => Promise<void>;
@@ -74,6 +77,9 @@ export function AppModalsContainer({
   changePassword,
   updateOwnProfile,
   addStaff,
+  updateStaff,
+  toggleActiveStaff,
+  deleteStaff,
   handleChangeIdentity,
   scheduleSuspension,
   cancelSuspension,
@@ -186,6 +192,21 @@ export function AppModalsContainer({
             if (!canManageStaff) return;
             await addStaff({ ...data, activo: true });
             triggerNotification(`Personal agregado: ${data.nombre}`);
+          }}
+          onUpdateStaff={async (id, patch) => {
+            if (!canManageStaff || !updateStaff) return;
+            await updateStaff(id, patch);
+            triggerNotification('Datos de personal actualizados');
+          }}
+          onToggleActiveStaff={async (id) => {
+            if (!canManageStaff || !toggleActiveStaff) return;
+            await toggleActiveStaff(id);
+            triggerNotification('Estado de personal actualizado');
+          }}
+          onDeleteStaff={async (id) => {
+            if (!canManageStaff || !deleteStaff) return;
+            await deleteStaff(id);
+            triggerNotification('Personal eliminado de la plantilla', 'warning');
           }}
           onChangeIdentity={handleChangeIdentity}
           onScheduleSuspension={

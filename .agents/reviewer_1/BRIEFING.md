@@ -1,58 +1,59 @@
-# BRIEFING — 2026-08-24T16:16:30Z
+# BRIEFING — 2026-08-25T07:21:00Z
 
 ## Mission
-Conduct adversarial review and quality review for Reviewer 1 (Ache-Swift Performance & Cleanup) in public/ache-swift/.
+Comprehensive quality and adversarial review of Milestone 1 (Dynamic Hospital Bed Management) and Milestone 2 (Staff & Subaccount Administration CRUD) in Medi-Swift.
 
 ## 🔒 My Identity
-- Archetype: reviewer
+- Archetype: reviewer_and_adversarial_critic
 - Roles: reviewer, critic
 - Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1
-- Original parent: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Milestone: Review of Ache-Swift Performance & Cleanup
+- Original parent: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
+- Milestone: M1 & M2 Review
 - Instance: 1 of 1
 
 ## 🔒 Key Constraints
 - Review-only — do NOT modify implementation code
-- Integrity check: no hardcoding, no dummy implementations, no bypasses
-- Verify: cleanup of obsolete/backup/mockup files, extraction and lazy loading of JSON backup, CIE-10 in-memory indexing & debouncing, layout thrashing elimination, state caching, Firestore snapshot batching
-- Execute verification test commands and build
-- Issue definitive verdict in handoff.md and send message to parent
+- Check integrity violations: hardcoded cheats, facade logic, bypasses, self-certifying fakes
+- Evidence-based findings with concrete file paths, line numbers, and reproductions
 
 ## Current Parent
-- Conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Updated: 2026-08-24T16:16:30Z
+- Conversation ID: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
+- Updated: 2026-08-25T07:21:00Z
 
 ## Review Scope
-- **Files to review**: public/ache-swift/**/*, scripts/test-ache-swift-sync.mjs, scripts/test-e2e-suite.mjs, src/utils/cie10Search.ts
-- **Interface contracts**: PROJECT.md, ORIGINAL_REQUEST.md
-- **Review criteria**: Correctness, performance, safety, zero regressions, no dead code/bloat, integrity
+- **Files to review**:
+  - M1: `src/types/beds.ts`, `src/constants/bedSeed.ts`, `src/hooks/useBeds.ts`, `src/contexts/BedContext.tsx`, `src/components/census/HospitalBedMap.tsx`, `src/components/census/BedModals.tsx`, `src/components/layout/PatientBanner.tsx`, `src/views/PatientsView.tsx`, `src/App.tsx`
+  - M2: `src/types/staff.ts`, `src/hooks/useStaffDirectory.ts`, `src/components/modals/AccountSettingsModal.tsx`, `src/components/modals/StaffAdminModals.tsx`, `src/components/modals/IdentitySelectModal.tsx`, `src/utils/clinicalPdfEngine.ts`, `src/utils/print.ts`
+- **Interface contracts**: `PROJECT.md`, `ORIGINAL_REQUEST.md`
+- **Review criteria**: Correctness, completeness, architectural soundness, security/integrity, adversarial robustness, WCAG/NOM compliance
 
 ## Review Checklist
 - **Items reviewed**:
-  1. Complete cleanup of obsolete files (.bak-*, .gdoc, icons/options/, i-preview.html, plicar-icono.ps1) -> VERIFIED CLEAN
-  2. Extraction and clean lazy loading of 177KB JSON backup (public/ache-swift/data/recovered-hc-backup.json) -> VERIFIED CLEAN & FUNCTIONAL
-  3. CIE-10 in-memory indexing, debouncing (150ms), and search responsiveness -> VERIFIED ACCURATE & SUB-20MS
-  4. Layout thrashing elimination in utoGrowTextarea, in-memory cache _cachedHistorial, DOM event delegation, command palette toggle, Firestore batch merging -> VERIFIED RESILIENT
-  5. Test suites execution: 	est-ache-swift-sync.mjs (46/46), 	est-e2e-suite.mjs (52/52), 
-pm run build (success) -> VERIFIED 100% PASSING
+  - M1 Bed types, default seed (23 beds across 6 clinical areas), useBeds hook, BedContext provider, HospitalBedMap, BedModals, PatientBanner, PatientsView, App.tsx
+  - M2 Staff types, default seed (9 profiles), useStaffDirectory hook, AccountSettingsModal, StaffAdminModals, IdentitySelectModal, ClinicalPdfEngine, print.ts
+  - Automated tests: `npm run build` (0 errors), `node scripts/test-e2e-suite.mjs` (56/56 passing), `node .agents/reviewer_1/verify_m1_m2.mjs` (10/10 passing)
 - **Verdict**: APPROVE
-- **Unverified claims**: None remaining
+- **Unverified claims**: None. All core claims verified with executable tests and code inspection.
 
 ## Attack Surface
 - **Hypotheses tested**:
-  - Dangling references to deleted files -> 0 found.
-  - JSON backup corruption / duplicate ID handling -> Tested and handled gracefully.
-  - CIE-10 search scaling with 10,982 entries & special character injection -> Benchmark passed.
-  - Auto-grow layout thrashing -> RAF + CSS field-sizing verified.
-- **Vulnerabilities found**: None.
-- **Untested angles**: Hardware-specific GPU acceleration for CSS animations (low impact).
+  - Bed state machine integrity (clearing patient references on unassign/maintenance/cleaning) -> Passed
+  - Patient bed transfer audit trail (`eventosClinicos` logging) -> Passed
+  - Division by zero in census occupancy calculations -> Passed
+  - Corrupt or future stay duration dates -> Passed
+  - Strict validation of Cédula Profesional for medical/nursing staff -> Passed
+  - Dynamic signature extraction from UserProfile / StaffMember / SessionIdentity -> Passed
+  - True PDF generation with `pdf-lib` and official NOM-004 layout -> Passed
+- **Vulnerabilities found**: None. Real business logic with dual-persistence and BroadcastChannel cross-tab synchronization.
+- **Untested angles**: None.
 
 ## Key Decisions Made
-- Issue APPROVE verdict for Reviewer 1 scope.
-- Generate self-contained handoff.md report.
+- Issued formal **APPROVE** verdict for Milestone 1 and Milestone 2.
+- Created independent verification suite `.agents/reviewer_1/verify_m1_m2.mjs`.
 
 ## Artifact Index
-- .agents/reviewer_1/DISPATCH.md — Initial dispatch
-- .agents/reviewer_1/BRIEFING.md — Agent state memory
-- .agents/reviewer_1/progress.md — Heartbeat and progress tracking
-- .agents/reviewer_1/handoff.md — Review and Challenge handoff report
+- `.agents/reviewer_1/BRIEFING.md` — Working state and identity
+- `.agents/reviewer_1/progress.md` — Liveness and task progress
+- `.agents/reviewer_1/verify_m1_m2.mjs` — Reviewer independent verification suite
+- `.agents/reviewer_1/analysis.md` — Detailed review analysis
+- `.agents/reviewer_1/handoff.md` — Formal review handoff report with verdict (APPROVE)

@@ -1,16 +1,21 @@
-## 2026-08-24T16:12:31Z
+## 2026-08-25T07:17:32Z
 
-You are teamwork_preview_challenger (Challenger 2: Clinical Data Integrity & Edge Case Verifier).
+You are Challenger 2 (Clinical Ergonomics & Macros Challenger).
 Your working directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_2
-Project root directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-Parent conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
+Project root: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Original request file: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
+Master project specification: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
 
-MANDATORY FIRST STEP: Read the user request at C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md and PROJECT.md.
+You MUST read ORIGINAL_REQUEST.md and PROJECT.md before testing.
 
-YOUR TASK:
-Adversarially stress-test clinical data fidelity, edge cases, and schema transformations:
-1. Generate test cases with unusual clinical data: missing vital signs, extreme values (e.g. TA 240/140, satO2 65%), complex obstetric formulas (G:4 P:2 C:1 A:1), pediatric somatometry (Apgar, Silverman), multi-drug prescriptions with special characters.
-2. Verify round-trip conversion (`acheSwiftToMediSwiftPatient` -> `mediSwiftToAcheSwiftFormData` -> `acheSwiftToNom004`) with 0 data loss and strict `undefined` stripping.
-3. Verify that creating consecutive evolution notes preserves original admission history and appends properly to `eventosClinicos`.
-4. Execute `node --experimental-strip-types scripts/test-ache-swift-sync.mjs` and `npm run build`.
-5. Report empirical verification findings and verdict in `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_2\handoff.md`.
+Mission: Adversarial stress testing of Physician Workspace, Clinical Command Center, Telemetry, and Ergonomics (M3).
+Tasks:
+1. Write and execute empirical stress-testing scripts:
+   - Test all 6 SOAP Note Macros for complete NOM-004 clinical narrative generation without schema corruption.
+   - Test all 4 Emergency Order Bundles and 5 Prescription Regimens.
+   - Test Telemetry calculations under extreme and boundary conditions (PAM with zero/negative/extreme BP, Shock Index with tachycardic/hypotensive values FC=180, PAS=60 -> SI=3.0 vs bradycardic/hypertensive values FC=40, PAS=200 -> SI=0.2).
+   - Test CIE-10 keyboard navigation algorithms and emergency chips.
+   - Test interactive touch target dimensions against WCAG 2.2 (>= 44x44px).
+2. Run build (`npm run build`) and test suites (`node scripts/test-e2e-suite.mjs`, `node scripts/test-clinical-edge-cases.mjs`).
+3. Output findings to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_2\analysis.md` and handoff report with verdict (APPROVE or REQUEST_CHANGES) to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_2\handoff.md`.
+Send message to parent when done.

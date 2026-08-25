@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import type { Patient, Theme } from '../../types';
+import type { Patient, Theme, RecetaItem } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import {
   compileNotaMedicaText,
@@ -30,10 +30,23 @@ import {
   Minimize,
   Sparkles,
   Info,
+  Zap,
+  BookOpen,
+  Activity,
+  ChevronRight,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from './AcheSwiftLauncher';
 import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
 import { acheSwiftToNom004 } from '../../utils/acheSwiftAdapter';
+import { ClinicalCommandCenter } from './ClinicalCommandCenter';
+import { TelemetryGlanceBar } from './TelemetryGlanceBar';
+import { ClinicalCalculatorsModal } from './ClinicalCalculatorsModal';
+import { VademecumViewerModal } from '../pharmacy/VademecumViewerModal';
+import type {
+  SoapMacro,
+  EmergencyBundle,
+  RxTemplate,
+} from '../../constants/clinicalMacros';
 
 interface Props {
   patient: Patient;
@@ -57,6 +70,8 @@ export function HistoriaClinicaSuite({
     ),
   );
   const [showResumenModal, setShowResumenModal] = useState(false);
+  const [showCalculatorsModal, setShowCalculatorsModal] = useState(false);
+  const [showVademecumModal, setShowVademecumModal] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [showAuditDetails, setShowAuditDetails] = useState(false);
 
@@ -216,6 +231,89 @@ export function HistoriaClinicaSuite({
     });
   };
 
+  // SOAP Macros handler
+  const handleApplySoapMacro = (macro: SoapMacro) => {
+    if (fieldsLocked) return;
+    setNota((prev) => ({
+      ...prev,
+      motivoConsulta: macro.motivoConsulta,
+      padecimientoActual: macro.padecimientoActual,
+      antecedentesHeredofamiliares: macro.antecedentesHeredofamiliares || prev.antecedentesHeredofamiliares,
+      antecedentesPersonalesNoPatologicos: macro.antecedentesPersonalesNoPatologicos || prev.antecedentesPersonalesNoPatologicos,
+      antecedentesPersonalesPatologicos: macro.antecedentesPersonalesPatologicos || prev.antecedentesPersonalesPatologicos,
+      interrogatorioAparatosSistemas: macro.interrogatorioAparatosSistemas || prev.interrogatorioAparatosSistemas,
+      exploracionFisica: macro.exploracionFisica,
+      estudiosAuxiliares: macro.estudiosAuxiliares || prev.estudiosAuxiliares,
+      codigoCie10: macro.diagnosticoCie10.codigo,
+      diagnostico: `${macro.diagnosticoCie10.codigo} — ${macro.diagnosticoCie10.nombre}`,
+      pronostico: macro.pronostico || prev.pronostico,
+      tratamientoPlan: macro.planTratamiento,
+    }));
+  };
+
+  // Emergency Order Bundles handler
+  const handleApplyEmergencyBundle = (bundle: EmergencyBundle) => {
+    if (fieldsLocked) return;
+    setNota((prev) => ({
+      ...prev,
+      estudiosAuxiliares: prev.estudiosAuxiliares
+        ? `${prev.estudiosAuxiliares}\n\n[${bundle.title}]\n• Labs: ${bundle.labStudies.join(', ')}\n• Imagen: ${bundle.imagingStudies.join(', ')}`
+        : `[${bundle.title}]\n• Labs: ${bundle.labStudies.join(', ')}\n• Imagen: ${bundle.imagingStudies.join(', ')}`,
+      tratamientoPlan: prev.tratamientoPlan
+        ? `${prev.tratamientoPlan}\n\n${bundle.treatmentPlan}`
+        : bundle.treatmentPlan,
+    }));
+
+    const curSolicitudes = patient.solicitudes || { lab: '', imaging: '' };
+    const curLabs = curSolicitudes.lab ? curSolicitudes.lab.split('\n').filter(Boolean) : [];
+    const curImgs = curSolicitudes.imaging ? curSolicitudes.imaging.split('\n').filter(Boolean) : [];
+    const mergedLabs = Array.from(new Set([...curLabs, ...bundle.labStudies.map((s) => `• ${s}`)]));
+    const mergedImgs = Array.from(new Set([...curImgs, ...bundle.imagingStudies.map((s) => `• ${s}`)]));
+
+    onSave({
+      id: patient.id,
+      solicitudes: {
+        ...curSolicitudes,
+        lab: mergedLabs.join('\n'),
+        imaging: mergedImgs.join('\n'),
+        labNotas: curSolicitudes.labNotas ? `${curSolicitudes.labNotas}; ${bundle.defaultNotes}` : bundle.defaultNotes,
+      },
+    });
+  };
+
+  // High-Frequency Rx Regimens handler
+  const handleApplyRxTemplate = (template: RxTemplate) => {
+    if (fieldsLocked) return;
+    setNota((prev) => ({
+      ...prev,
+      tratamientoPlan: prev.tratamientoPlan
+        ? `${prev.tratamientoPlan}\n\n[${template.title}]\n${template.plainText}`
+        : `[${template.title}]\n${template.plainText}`,
+    }));
+
+    const curReceta = patient.receta;
+    let nextReceta: string | RecetaItem[] = curReceta as any;
+    if (Array.isArray(curReceta)) {
+      nextReceta = [...curReceta, ...template.items];
+    } else if (typeof curReceta === 'string' && curReceta.trim()) {
+      nextReceta = `${curReceta}\n${template.plainText}`;
+    } else {
+      nextReceta = template.items;
+    }
+    onSave({
+      id: patient.id,
+      receta: nextReceta,
+    });
+  };
+
+  // Smooth scroll to section
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   // Cálculo en vivo de IMC
   const pesoNum = parseFloat(nota.somatometria?.peso || '');
   const tallaNum = parseFloat(nota.somatometria?.talla || '');
@@ -295,88 +393,212 @@ export function HistoriaClinicaSuite({
 
   return (
     <div
-      className={`space-y-5 max-w-6xl animate-in fade-in duration-200 ${
+      className={`space-y-4 max-w-7xl animate-in fade-in duration-200 ${
         isFullScreen
           ? 'fixed inset-0 z-50 bg-slate-900/95 overflow-y-auto p-4 md:p-8 backdrop-blur-md max-w-none shadow-2xl'
           : ''
       }`}
     >
-      <HisPanel
-        title="⚡ Ache-Swift — Historia Clínica NOM-004"
-        subtitle={
-          fieldsLocked && hasData
-            ? 'Expediente clínico guardado — pulse Editar para modificar'
-            : 'Captura estructurada asistida con Clinical Core API, negaciones inteligentes, somatometría y catálogo CIE-10'
-        }
-        actions={
-          <SectionLockActions
-            isLocked={lock.isLocked}
-            canEdit={lock.canEdit}
-            editing={lock.editing}
-            onEdit={lock.startEdit}
-            onCancel={handleCancel}
-            onSave={handleSave}
-            extra={
-              <>
-                <div className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-bold shadow-2xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Sincronizado con Ache-Swift</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleGenerateSoapSummary}
-                  className="his-btn-primary flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold"
-                  title="Genera automáticamente la síntesis estructurada SOAP con el motor clínico"
-                >
-                  <Sparkles className="w-4 h-4" strokeWidth={2} />
-                  Síntesis SOAP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowResumenModal(true)}
-                  className="his-btn-print flex items-center gap-1.5"
-                  title="Abre el editor interactivo y generador del resumen narrativo SOAP"
-                >
-                  <FileText className="w-4 h-4" strokeWidth={2} />
-                  Resumen SOAP
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportNom004Pdf}
-                  className="his-btn-secondary flex items-center gap-1.5 font-bold"
-                  title="Generar y previsualizar expediente clínico oficial NOM-004 en PDF"
-                >
-                  <Printer className="w-4 h-4" strokeWidth={1.75} />
-                  PDF NOM-004
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadHistoriaClinicaDocx(
-                      { ...patient, historiaClinicaNom004: nota },
-                      profile,
-                      nota,
-                    )
-                  }
-                  className="his-btn-primary flex items-center gap-1.5"
-                  title="Descargar formato hospitalario en Microsoft Word (.docx)"
-                >
-                  <Download className="w-4 h-4" strokeWidth={1.75} />
-                  HC Word (.docx)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsFullScreen((prev) => !prev)}
-                  className="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition border border-slate-700"
-                  title={isFullScreen ? 'Salir de pantalla completa' : 'Modo Focus / Pantalla Completa'}
-                >
-                  {isFullScreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-                </button>
-              </>
+      {/* 1. STICKY CLINICAL COMMAND CENTER (6 SOAP Macros, 4 Emergency Triggers, 5 Rx Regimens) */}
+      <ClinicalCommandCenter
+        patient={patient}
+        theme={theme}
+        readOnly={fieldsLocked}
+        onApplySoapMacro={handleApplySoapMacro}
+        onApplyEmergencyBundle={handleApplyEmergencyBundle}
+        onApplyRxTemplate={handleApplyRxTemplate}
+        onOpenCalculators={() => setShowCalculatorsModal(true)}
+        onOpenVademecum={() => setShowVademecumModal(true)}
+      />
+
+      {/* 2. PERSISTENT TELEMETRY GLANCE BAR */}
+      <TelemetryGlanceBar
+        patient={patient}
+        theme={theme}
+        onOpenCalculators={() => setShowCalculatorsModal(true)}
+      />
+
+      {/* 3. FLOATING SECTION QUICK-JUMP PILLS */}
+      <div className={`p-2 rounded-2xl border flex items-center justify-between gap-2 overflow-x-auto ${theme.panelAlt} ${theme.border} shadow-2xs`}>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className={`text-[11px] font-bold uppercase tracking-wider pl-2 ${theme.muted}`}>
+            Ir a Sección:
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-motivo')}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
+            >
+              1. Motivo
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-antecedentes')}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
+            >
+              2. Antecedentes
+            </button>
+            {(modalidad === 'pediatrico' || modalidad === 'rn') && (
+              <button
+                type="button"
+                onClick={() => scrollToSection('sec-pediatria')}
+                className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300 hover:border-teal-500 transition"
+              >
+                3. Pediátrico
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-exploracion')}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
+            >
+              3. Exploración / IMC
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-cie10')}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
+            >
+              4. CIE-10 / Diag
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-plan')}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
+            >
+              5. Plan / Pronóstico
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('sec-auditoria')}
+              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 transition"
+            >
+              6. Auditoría ({audit.score}%)
+            </button>
+          </div>
+        </div>
+
+        {/* Modalidad Selector Rápido */}
+        <div className="inline-flex rounded-xl p-1 bg-slate-200/70 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700 shrink-0">
+          <button
+            type="button"
+            onClick={() => setModalidad('adulto')}
+            disabled={fieldsLocked}
+            className={`px-2.5 py-1 min-h-[32px] text-xs font-bold rounded-lg transition flex items-center gap-1 ${
+              modalidad === 'adulto'
+                ? 'bg-mdc-blue text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+            }`}
+          >
+            <User className="w-3.5 h-3.5" />
+            Adulto
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalidad('pediatrico')}
+            disabled={fieldsLocked}
+            className={`px-2.5 py-1 min-h-[32px] text-xs font-bold rounded-lg transition flex items-center gap-1 ${
+              modalidad === 'pediatrico'
+                ? 'bg-mdc-teal text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+            }`}
+          >
+            <Heart className="w-3.5 h-3.5" />
+            Ped
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalidad('rn')}
+            disabled={fieldsLocked}
+            className={`px-2.5 py-1 min-h-[32px] text-xs font-bold rounded-lg transition flex items-center gap-1 ${
+              modalidad === 'rn'
+                ? 'bg-pink-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+            }`}
+          >
+            <Baby className="w-3.5 h-3.5" />
+            RN
+          </button>
+        </div>
+      </div>
+
+      {/* 4. DUAL-PANE DESKTOP LAYOUT (Left: Note Forms, Right: Status & Decision Sidebar on >= 1280px) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* PANEL IZQUIERDO: FORMULARIO CLÍNICO NOM-004 (8 Cols en Desktop) */}
+        <div className="xl:col-span-8 space-y-4">
+          <HisPanel
+            title="⚡ Ache-Swift — Historia Clínica NOM-004"
+            subtitle={
+              fieldsLocked && hasData
+                ? 'Expediente clínico guardado — pulse Editar para modificar'
+                : 'Captura estructurada asistida con Clinical Core API, negaciones inteligentes, somatometría y catálogo CIE-10'
             }
-          />
-        }
-      >
+            actions={
+              <SectionLockActions
+                isLocked={lock.isLocked}
+                canEdit={lock.canEdit}
+                editing={lock.editing}
+                onEdit={lock.startEdit}
+                onCancel={handleCancel}
+                onSave={handleSave}
+                extra={
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleGenerateSoapSummary}
+                      className="his-btn-primary flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold min-h-[44px]"
+                      title="Genera automáticamente la síntesis estructurada SOAP con el motor clínico"
+                    >
+                      <Sparkles className="w-4 h-4" strokeWidth={2} />
+                      <span>Síntesis SOAP</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowResumenModal(true)}
+                      className="his-btn-print flex items-center gap-1.5 min-h-[44px]"
+                      title="Abre el editor interactivo y generador del resumen narrativo SOAP"
+                    >
+                      <FileText className="w-4 h-4" strokeWidth={2} />
+                      <span>Resumen SOAP</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportNom004Pdf}
+                      className="his-btn-secondary flex items-center gap-1.5 font-bold min-h-[44px]"
+                      title="Generar y previsualizar expediente clínico oficial NOM-004 en PDF"
+                    >
+                      <Printer className="w-4 h-4" strokeWidth={1.75} />
+                      <span>PDF NOM-004</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadHistoriaClinicaDocx(
+                          { ...patient, historiaClinicaNom004: nota },
+                          profile,
+                          nota,
+                        )
+                      }
+                      className="his-btn-primary flex items-center gap-1.5 min-h-[44px]"
+                      title="Descargar formato hospitalario en Microsoft Word (.docx)"
+                    >
+                      <Download className="w-4 h-4" strokeWidth={1.75} />
+                      <span>HC Word</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsFullScreen((prev) => !prev)}
+                      className="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition border border-slate-700 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                      title={isFullScreen ? 'Salir de pantalla completa' : 'Modo Focus / Pantalla Completa'}
+                    >
+                      {isFullScreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+                    </button>
+                  </>
+                }
+              />
+            }
+          >
         {/* Banner de Auditoría NOM-004 en Vivo */}
         <div className={`p-3.5 rounded-xl border mb-4 bg-gradient-to-r ${
           audit.score >= 90
@@ -546,7 +768,7 @@ export function HistoriaClinicaSuite({
         {/* CONTENEDOR PRINCIPAL DE SECCIONES */}
         <div className="space-y-6">
           {/* SECCIÓN 1: MOTIVO Y PADECIMIENTO ACTUAL */}
-          <div className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
+          <div id="sec-motivo" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2">
                 <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">1</span>
@@ -601,7 +823,7 @@ export function HistoriaClinicaSuite({
           </div>
 
           {/* SECCIÓN 2: ANTECEDENTES CON CHIPS RÁPIDOS (AHF, APNP, APP, ALERGIAS) */}
-          <div className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
+          <div id="sec-antecedentes" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
             <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2 mb-3">
               <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">2</span>
               Antecedentes Clínicos (NOM-004)
@@ -815,7 +1037,7 @@ export function HistoriaClinicaSuite({
 
           {/* SECCIÓN 3: PEDIATRÍA Y RECIÉN NACIDO (Si modalidad ped / rn activa) */}
           {(modalidad === 'pediatrico' || modalidad === 'rn') && (
-            <div className="p-4 rounded-xl border border-teal-300/80 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/20">
+            <div id="sec-pediatria" className="p-4 rounded-xl border border-teal-300/80 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/20">
               <h3 className="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300 flex items-center gap-2 mb-3">
                 <Baby className="w-4 h-4" />
                 Módulo Clínico Pediátrico / Perinatal / Recién Nacido
@@ -894,7 +1116,7 @@ export function HistoriaClinicaSuite({
           )}
 
           {/* SECCIÓN 4: EXPLORACIÓN FÍSICA Y SOMATOMETRÍA / IMC */}
-          <div className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
+          <div id="sec-exploracion" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
             <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2 mb-3">
               <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">3</span>
               Exploración Física & Somatometría
@@ -987,7 +1209,7 @@ export function HistoriaClinicaSuite({
           </div>
 
           {/* SECCIÓN 5: DIAGNÓSTICO, CIE-10 Y ESTUDIOS */}
-          <div className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
+          <div id="sec-cie10" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
             <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2 mb-3">
               <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">4</span>
               Diagnósticos & Catálogo CIE-10
@@ -1042,7 +1264,7 @@ export function HistoriaClinicaSuite({
           </div>
 
           {/* SECCIÓN 6: PRONÓSTICO Y PLAN DE TRATAMIENTO */}
-          <div className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
+          <div id="sec-plan" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
             <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2 mb-3">
               <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">5</span>
               Pronóstico & Plan Terapéutico
@@ -1092,25 +1314,180 @@ export function HistoriaClinicaSuite({
                   value={nota.tratamientoPlan}
                   onChange={(e) => updateField('tratamientoPlan', e.target.value)}
                   readOnly={fieldsLocked}
-                  rows={3}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                  rows={4}
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                   placeholder="Tratamiento farmacológico, dosis, vía y frecuencia, reposo, signos de alarma y cita de control..."
                 />
               </div>
             </div>
           </div>
         </div>
-      </HisPanel>
+        </HisPanel>
+      </div>
 
-      {/* Modal Interactivo de Resumen Clínico / Derechohabiencia (SOAP) */}
-      <ResumenClinicoModal
-        isOpen={showResumenModal}
-        onClose={() => setShowResumenModal(false)}
-        patient={patient}
-        nota={nota}
-        theme={theme}
-        profile={profile}
-      />
+      {/* PANEL DERECHO: TELEMETRÍA, GAUGE DE AUDITORÍA Y HERRAMIENTAS DE DECISIÓN (4 Cols en Desktop) */}
+      <div id="sec-auditoria" className="xl:col-span-4 space-y-4 xl:sticky xl:top-20">
+        {/* Card de Auditoría NOM-004 */}
+        <div
+          className={`p-4 rounded-2xl border bg-gradient-to-r shadow-xs ${
+            audit.score >= 90
+              ? 'from-emerald-950/40 via-slate-900 to-slate-900 border-emerald-500/40 text-emerald-300'
+              : audit.score >= 75
+              ? 'from-blue-950/40 via-slate-900 to-slate-900 border-blue-500/40 text-blue-300'
+              : 'from-amber-950/40 via-slate-900 to-slate-900 border-amber-500/40 text-amber-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-2">
+              <div className={`p-2 rounded-xl border ${
+                audit.score >= 75 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' : 'bg-amber-500/20 border-amber-500/40 text-amber-400'
+              }`}>
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-100">
+                  Auditoría NOM-004
+                </h4>
+                <span className={`text-[10px] font-bold ${audit.aptoParaFirma ? 'text-emerald-400' : 'text-amber-400'}`}>
+                  {audit.aptoParaFirma ? '✓ Apto para firma legal' : '⚠️ Pendientes'}
+                </span>
+              </div>
+            </div>
+            <span className="text-lg font-black text-white font-mono">{audit.score}%</span>
+          </div>
+
+          <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700 mb-3">
+            <div
+              className={`h-full transition-all duration-500 ${
+                audit.score >= 90 ? 'bg-emerald-500' : audit.score >= 75 ? 'bg-blue-500' : 'bg-amber-500'
+              }`}
+              style={{ width: `${audit.score}%` }}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAuditDetails(!showAuditDetails)}
+            className="w-full py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition flex items-center justify-between min-h-[38px]"
+          >
+            <span>{showAuditDetails ? 'Ocultar Criterios' : 'Ver Criterios Normativos'}</span>
+            <ChevronRight className={`w-4 h-4 transition-transform ${showAuditDetails ? 'rotate-90' : ''}`} />
+          </button>
+
+          {showAuditDetails && (
+            <div className="mt-3 pt-3 border-t border-slate-800 text-xs space-y-1.5 animate-in fade-in">
+              {audit.items.map((item) => (
+                <div
+                  key={item.id}
+                  className={`p-2 rounded-lg border flex items-center justify-between text-[11px] ${
+                    item.cumplido
+                      ? 'bg-emerald-950/20 border-emerald-800/40 text-emerald-300'
+                      : 'bg-rose-950/20 border-rose-800/40 text-rose-300 font-bold'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <span>{item.cumplido ? '✓' : '✗'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Card de Resumen de Somatometría & IMC */}
+        <div className={`p-4 rounded-2xl border ${theme.panelAlt} ${theme.border} shadow-xs`}>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-mdc-blue" />
+              Somatometría & Estado
+            </span>
+            {imcInfo && (
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal">
+                {imcInfo.val} kg/m²
+              </span>
+            )}
+          </div>
+          <div className="space-y-1 text-xs">
+            <div className="flex justify-between">
+              <span className={theme.muted}>Peso actual:</span>
+              <span className="font-bold">{nota.somatometria?.peso ? `${nota.somatometria.peso} kg` : 'No registrado'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className={theme.muted}>Talla:</span>
+              <span className="font-bold">{nota.somatometria?.talla ? `${nota.somatometria.talla} cm` : 'No registrada'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className={theme.muted}>Clasificación IMC:</span>
+              <span className={`font-bold ${imcInfo ? imcInfo.color : ''}`}>
+                {imcInfo ? imcInfo.cat : 'Pendiente'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card de Herramientas Rápidas de Decisión Clínica */}
+        <div className={`p-4 rounded-2xl border ${theme.panelAlt} ${theme.border} space-y-2.5 shadow-xs`}>
+          <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 block">
+            Herramientas de Decisión
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowCalculatorsModal(true)}
+            className="w-full py-2.5 px-3 min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-between transition shadow-xs"
+          >
+            <div className="flex items-center gap-2">
+              <Zap className="w-4 h-4 text-amber-400" />
+              <span>Calculadoras Médicas</span>
+            </div>
+            <span className="text-[10px] text-slate-300">TFG, Alvarado, CURB-65</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowVademecumModal(true)}
+            className="w-full py-2.5 px-3 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs flex items-center justify-between transition shadow-xs"
+          >
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4" />
+              <span>Vademécum Farmacológico</span>
+            </div>
+            <span className="text-[10px] text-teal-100">Fichas & Ajuste Renal</span>
+          </button>
+        </div>
+      </div>
     </div>
-  );
+
+    {/* Modal Interactivo de Resumen Clínico / Derechohabiencia (SOAP) */}
+    <ResumenClinicoModal
+      isOpen={showResumenModal}
+      onClose={() => setShowResumenModal(false)}
+      patient={patient}
+      nota={nota}
+      theme={theme}
+      profile={profile}
+    />
+
+    {/* Modal de Calculadoras Médicas */}
+    {showCalculatorsModal && (
+      <ClinicalCalculatorsModal
+        patient={patient}
+        theme={theme}
+        onClose={() => setShowCalculatorsModal(false)}
+        onInsertIntoNote={(text) => {
+          appendToField('exploracionFisica', text);
+          setShowCalculatorsModal(false);
+        }}
+      />
+    )}
+
+    {/* Modal de Vademécum */}
+    {showVademecumModal && (
+      <VademecumViewerModal
+        theme={theme}
+        onClose={() => setShowVademecumModal(false)}
+        onSelectDrug={(drugName) => {
+          appendToField('tratamientoPlan', `${drugName} — posología según indicación`);
+        }}
+      />
+    )}
+  </div>
+);
 }

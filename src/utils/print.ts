@@ -1,5 +1,4 @@
 import type { Patient } from '../types';
-import type { UserProfile } from '../types/auth';
 import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
 import {
   formatFechaAtencion,
@@ -23,10 +22,12 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#039;');
 }
 
-export function physicianFromProfile(profile?: UserProfile | null): PrintPhysician | undefined {
-  if (!profile?.nombre?.trim()) return undefined;
+export function physicianFromProfile(profile?: any): PrintPhysician | undefined {
+  if (!profile) return undefined;
+  const nombre = profile.staffNombre || profile.nombre;
+  if (!nombre || !String(nombre).trim()) return undefined;
   return {
-    nombre: profile.nombre.trim(),
+    nombre: String(nombre).trim(),
     cedulaProfesional: profile.cedulaProfesional?.trim() || undefined,
     especialidad: profile.especialidad?.trim() || undefined,
   };

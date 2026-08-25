@@ -67,6 +67,12 @@ export function PatientBanner({
 
   const fields = [
     { label: 'Folio', value: patient.id, mono: true },
+    ...(patient.camaLabel || patient.camaId
+      ? [
+          { label: 'Cama', value: patient.camaLabel || patient.camaId || '—', highlight: true },
+          { label: 'Ubicación', value: patient.habitacion || patient.areaId || '—' },
+        ]
+      : []),
     { label: 'Edad', value: ageLabel(patient) },
     { label: 'Nacimiento', value: formatBirthDate(patient.fechaNacimiento) },
     { label: 'Sexo', value: patient.sexo === 'M' ? 'Masc.' : patient.sexo === 'F' ? 'Fem.' : '—' },
@@ -90,7 +96,7 @@ export function PatientBanner({
     <div className="his-banner-data border-b shrink-0" role="region" aria-label="Datos del paciente">
       {/* Barra superior con paciente, estado y herramientas */}
       <div className="bg-gradient-to-r from-[#071322] via-mdc-navy to-[#0a1f38] text-white px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/60">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 flex-wrap">
           <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black hidden sm:inline px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30">
             Paciente Activo
           </span>
@@ -102,6 +108,13 @@ export function PatientBanner({
           <span className={`text-xs px-2.5 py-0.5 rounded-lg font-bold shadow-sm border ${statusInfo.badgeClass}`}>
             {statusInfo.stepNumber ? `${statusInfo.stepNumber}. ` : ''}{patient.estado}
           </span>
+          {/* Badge de cama asignada */}
+          {patient.camaLabel && (
+            <span className="text-xs px-2.5 py-0.5 rounded-lg font-bold shadow-sm border bg-blue-500/20 text-teal-300 border-blue-500/40 inline-flex items-center gap-1">
+              <span>🛏️ {patient.camaLabel}</span>
+              {patient.habitacion && <span className="text-slate-300 font-normal text-[11px]">({patient.habitacion})</span>}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">

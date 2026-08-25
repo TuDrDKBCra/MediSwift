@@ -411,4 +411,113 @@
   button, a, input, select, textarea {
     touch-action: manipulation;
   }
+
+  /* ========================================================================= */
+  /* GOOGLE MATERIAL DESIGN 3 (MD3) TOKENS & UTILITIES                         */
+  /* ========================================================================= */
+  .m3-surface-container {
+    background-color: var(--his-surface);
+    border: 1px solid var(--his-border);
+    border-radius: 1.25rem;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .m3-surface-container-high {
+    background-color: var(--his-panel-header);
+    border-radius: 1rem;
+  }
+
+  .m3-btn-filled {
+    background-color: var(--mdc-teal);
+    color: #ffffff;
+    font-weight: 700;
+    border-radius: 9999px;
+    padding: 0.5rem 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+  }
+  .m3-btn-filled:hover {
+    opacity: 0.92;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  }
+
+  .m3-btn-tonal {
+    background-color: rgba(13, 148, 136, 0.15);
+    color: var(--mdc-teal);
+    font-weight: 700;
+    border-radius: 9999px;
+    padding: 0.5rem 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    transition: all 0.2s ease;
+  }
+  .m3-btn-tonal:hover {
+    background-color: rgba(13, 148, 136, 0.25);
+  }
+
+  .m3-btn-outlined {
+    background-color: transparent;
+    border: 1px solid var(--his-border);
+    color: var(--his-text);
+    font-weight: 600;
+    border-radius: 9999px;
+    padding: 0.5rem 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    transition: all 0.2s ease;
+  }
+  .m3-btn-outlined:hover {
+    background-color: rgba(0, 0, 0, 0.04);
+  }
+
+  .m3-fab {
+    background-color: var(--mdc-teal);
+    color: #ffffff;
+    border-radius: 1.25rem;
+    padding: 0.875rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .m3-fab:hover {
+    transform: scale(1.05);
+  }
+
+  .m3-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.025em;
+    border: 1px solid transparent;
+  }
+
+  .m3-search-bar {
+    border-radius: 9999px;
+    background-color: var(--his-surface);
+    border: 1px solid var(--his-border);
+    padding: 0.5rem 1.25rem;
+    font-size: 0.875rem;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+  }
+  .m3-search-bar:focus-within {
+    border-color: var(--mdc-teal);
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
+  }
 }

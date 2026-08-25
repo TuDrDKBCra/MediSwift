@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ache-Swift EMR v2.5 — Presentación Técnica y Normativa NOM-004</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --md-primary: #006a6a;
+      --md-surface: #0f172a;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --radius-full: 9999px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Roboto', 'Google Sans', system-ui, sans-serif;
+      background: #06101e;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .top-bar {
+      background: rgba(10, 20, 35, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand-title {
+      font-family: 'Google Sans', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      font-size: 11px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      font-weight: 700;
+    }
+    .nav-controls { display: flex; align-items: center; gap: 10px; }
+    .btn-action {
+      background: #0284c7; color: white; border: none; padding: 8px 16px;
+      border-radius: var(--radius-full); font-size: 13px; font-weight: 700;
+      cursor: pointer; text-decoration: none; transition: all 0.2s;
+    }
+    .btn-action:hover { background: #0369a1; }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08); color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.15); padding: 8px 14px;
+      border-radius: var(--radius-full); font-size: 13px; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+    }
+    .presentation-container {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 30px 20px; max-width: 1100px; margin: 0 auto; width: 100%;
+    }
+    .slide {
+      display: none; width: 100%; background: #0d1a2d;
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-lg);
+      padding: 36px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      animation: fadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .slide.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .slide-header {
+      margin-bottom: 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end;
+    }
+    .slide-category { font-size: 12px; font-weight: 800; text-transform: uppercase; color: #38bdf8; }
+    .slide-title { font-family: 'Google Sans', sans-serif; font-size: 25px; font-weight: 800; color: #ffffff; }
+    .slide-counter { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #94a3b8; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .card-m3 {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md); padding: 20px;
+    }
+    .card-title { font-family: 'Google Sans', sans-serif; font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 8px; }
+    .card-text { font-size: 13.5px; color: #cbd5e1; line-height: 1.55; }
+    .feature-list { list-style: none; margin-top: 10px; }
+    .feature-list li { position: relative; padding-left: 20px; margin-bottom: 6px; font-size: 13px; color: #e2e8f0; }
+    .feature-list li::before { content: "⚡"; position: absolute; left: 0; font-size: 11px; }
+    .presentation-footer {
+      width: 100%; max-width: 1100px; margin: 12px auto 24px;
+      display: flex; justify-content: space-between; align-items: center; padding: 0 10px;
+    }
+    .indicators { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: var(--radius-full); background: rgba(255, 255, 255, 0.2); cursor: pointer; }
+    .dot.active { width: 26px; background: #38bdf8; }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand-title">
+      <span>⚡ Ache-Swift EMR v2.5</span>
+      <span class="brand-badge">NOM-004-SSA3-2012</span>
+    </div>
+    <div class="nav-controls">
+      <a href="/docs/presentacion-mediswift.html" class="btn-secondary">🏥 Presentación Medi-Swift</a>
+      <a href="/docs/tutorial-mediswift.html" class="btn-secondary">📘 Tutorial en Diapositivas</a>
+      <a href="/ache-swift/index.html" class="btn-action">← Abrir Ache-Swift</a>
+    </div>
+  </header>
+
+  <main class="presentation-container">
+    <!-- Slide 1 -->
+    <section class="slide active" data-slide="1">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Visión General</div>
+          <h1 class="slide-title">Ache-Swift: Motor Especializado de Historia Clínica</h1>
+        </div>
+        <div class="slide-counter">Diapositiva 1 / 10</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3" style="background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.3);">
+          <h3 class="card-title" style="font-size: 20px;">Precisión Clínica & Rapidez de Captura</h3>
+          <p class="card-text">
+            Ache-Swift es el motor especializado en la elaboración, auditoría y exportación de la Historia Clínica Integral conforme a la norma oficial mexicana <strong>NOM-004-SSA3-2012</strong>.
+          </p>
+          <ul class="feature-list" style="margin-top: 14px;">
+            <li>11 Secciones Clínicas Normadas completas con validación inmediata.</li>
+            <li>Buscador de más de 10,980 códigos CIE-10 y CIE-11 integrados.</li>
+            <li>Generación automática de formato Word (.docx) y PDF con sello de tiempo.</li>
+            <li>Puente de sincronización en vivo con Medi-Swift Hospital.</li>
+          </ul>
+        </div>
+        <div class="grid-2" style="grid-template-columns: 1fr; gap: 12px;">
+          <div class="card-m3">
+            <h4 class="card-title">👶 Módulo Pediátrico & Neonato</h4>
+            <p class="card-text">Cálculo en vivo de APGAR y Silverman-Andersen para notas de parto y recién nacidos.</p>
+          </div>
+          <div class="card-m3">
+            <h4 class="card-title">💾 Respaldo y Auto-Recuperación</h4>
+            <p class="card-text">Borrador persistente local que evita pérdidas de información ante cortes eléctricos o de red.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide" data-slide="2">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Estructura Médica Legal</div>
+          <h2 class="slide-title">Las 11 Secciones de la NOM-004</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 2 / 10</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <h3 class="card-title">Interrogatorio Directo</h3>
+          <ul class="feature-list">
+            <li>1. Motivo de Consulta</li>
+            <li>2. Padecimiento Actual</li>
+            <li>3. AHF (Heredofamiliares)</li>
+            <li>4. APNP (No Patológicos)</li>
+            <li>5. APP (Patológicos)</li>
+            <li>6. Ginecobstétricos</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Exploración Física</h3>
+          <ul class="feature-list">
+            <li>7. Aparatos y Sistemas</li>
+            <li>8. Somatometría e IMC</li>
+            <li>9. Cabeza, Cuello y Tórax</li>
+            <li>10. Abdomen y Extremidades</li>
+            <li>11. Estado Neurológico</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Diagnóstico & Plan</h3>
+          <ul class="feature-list">
+            <li>Catálogo CIE-10 Integrado</li>
+            <li>Diagnóstico Presuntivo</li>
+            <li>Diagnóstico Definitivo</li>
+            <li>Pronóstico de Vida y Función</li>
+            <li>Plan Terapéutico y Cita</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide" data-slide="3">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Catálogo Diagnóstico</div>
+          <h2 class="slide-title">Buscador Inteligente CIE-10 & CIE-11</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 3 / 10</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Búsqueda Rápida por Código o Nombre</h3>
+          <p class="card-text">
+            Buscador optimizado en memoria que permite localizar diagnósticos con autocompletado en tiempo real sin latencia de red.
+          </p>
+          <ul class="feature-list">
+            <li>10,982 códigos oficiales en español de la OMS y Secretaría de Salud.</li>
+            <li>Búsqueda por sinónimos comunes y términos clínicos abreviados.</li>
+            <li>Inserción en 1 clic en la nota médica y receta.</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Categorización por Capítulos</h3>
+          <p class="card-text">
+            Filtrado estructurado por especialidad: <em>Traumatología, Enfermedades Infecciosas, Cardiología, Neumología, Obstetricia y Urgencias Quirúrgicas</em>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide" data-slide="4">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Síntesis Clínica</div>
+          <h2 class="slide-title">Motor de Síntesis SOAP Inteligente</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 4 / 10</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Estructura SOAP Automatizada</h3>
+          <ul class="feature-list">
+            <li><strong>S (Subjetivo):</strong> Resumen sintético del padecimiento y síntomas referidos por el paciente.</li>
+            <li><strong>O (Objetivo):</strong> Constantes vitales, somatometría y hallazgos positivos a la exploración física.</li>
+            <li><strong>A (Análisis / Diagnóstico):</strong> Diagnósticos CIE-10 seleccionados con juicio clínico.</li>
+            <li><strong>P (Plan):</strong> Medicamentos prescritos, paraclínicos solicitados y medidas generales.</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Ahorro de Tiempo Clínico</h3>
+          <p class="card-text">
+            El médico tratante puede generar la nota de evolución SOAP completa con un solo clic a partir de los datos ingresados en la historia clínica, ahorrando hasta 15 minutos por consulta.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 5 -->
+    <section class="slide" data-slide="5">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Exportación Médica Legal</div>
+          <h2 class="slide-title">Generación de Formatos Oficiales (.docx y PDF)</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 5 / 10</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <h3 class="card-title">Plantilla Word (.docx)</h3>
+          <p class="card-text">Reemplazo atómico de tags médicos en el documento institucional para archivo o entrega a peritajes.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Impresión PDF Inmediata</h3>
+          <p class="card-text">Generación directa de hoja membretada lista para firmar con sello digital y cédula profesional.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Trazabilidad Total</h3>
+          <p class="card-text">Registro inalterable de fecha, hora exacta y matrícula del médico tratante.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6 -->
+    <section class="slide" data-slide="6">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Conectividad & Nube</div>
+          <h2 class="slide-title">Sincronización en Tiempo Real con Medi-Swift</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 6 / 10</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Puente Cross-Tab & Cross-Window</h3>
+          <p class="card-text">
+            Al guardar un expediente en Ache-Swift, un evento de <code>BroadcastChannel</code> y <code>postMessage</code> actualiza instantáneamente la pantalla de Medi-Swift en la computadora del hospital sin necesidad de recargar la página.
+          </p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Persistencia Nube en Firestore</h3>
+          <p class="card-text">
+            Los expedientes se almacenan en tiempo real en la colección <code>hc_pacientes_global</code> y se sincronizan con la base de datos de pacientes de Medi-Swift.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 7 -->
+    <section class="slide" data-slide="7">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Seguridad y Respaldo</div>
+          <h2 class="slide-title">Blindaje contra Pérdida de Datos</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 7 / 10</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <h3 class="card-title">Autoguardado Local</h3>
+          <p class="card-text">Guarda cada carácter tipeado en LocalStorage con clave única por folio de paciente.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Recuperación de Cortes</h3>
+          <p class="card-text">Restaura borradores incompletos en caso de cierre accidental del navegador o falla eléctrica.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Exportación JSON Offline</h3>
+          <p class="card-text">Permite descargar un respaldo JSON de la historia clínica para su uso sin conexión a internet.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 8 -->
+    <section class="slide" data-slide="8">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Diseño y Ergonomía</div>
+          <h2 class="slide-title">Ambientación Google Material 3</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 8 / 10</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Interfaz Tonal y Ergonómica</h3>
+          <p class="card-text">
+            Diseñada con los principios de Google Material 3: tarjetas con elevación tonal, campos delimitados, tipografía Google Sans y contraste optimizado para turnos médicos prolongados.
+          </p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Navegación Fluida</h3>
+          <p class="card-text">
+            Pestañas de acceso rápido a las 11 secciones, buscador persistente y barra de estado con indicador de sincronización en vivo.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 9 -->
+    <section class="slide" data-slide="9">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Auditoría Clínica</div>
+          <h2 class="slide-title">Validador de Integridad NOM-004</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 9 / 10</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <h3 class="card-title">Campos Mandatorios</h3>
+          <p class="card-text">Verificación automática de que no queden secciones críticas vacías antes de cerrar la nota.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Somatometría Obligatoria</h3>
+          <p class="card-text">Cálculo y validación de IMC y signos vitales basales para evitar expedientes incompletos ante COFEPRIS.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Semáforo de Completitud</h3>
+          <p class="card-text">Barra de progreso visual que muestra el porcentaje de llenado de la historia clínica.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 10 -->
+    <section class="slide" data-slide="10">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Conclusión</div>
+          <h2 class="slide-title">La Suite de Historia Clínica más Rápida de México</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 10 / 10</div>
+      </div>
+      <div class="card-m3" style="background: rgba(13, 148, 136, 0.12); border-color: rgba(45, 212, 191, 0.4); padding: 28px;">
+        <h3 class="card-title" style="font-size: 22px; color: #2dd4bf;">Ache-Swift + Medi-Swift: El Dúo Perfecto</h3>
+        <p class="card-text" style="font-size: 15px; margin-top: 10px;">
+          Unifica la agilidad clínica del médico en consulta con la potencia administrativa, financiera y de seguros del hospital. Totalmente en la nube y listo para producción.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="presentation-footer">
+    <button type="button" id="prev-btn" class="btn-secondary" onclick="prevSlide()">← Anterior</button>
+    <div class="indicators" id="dots-container"></div>
+    <button type="button" id="next-btn" class="btn-action" onclick="nextSlide()">Siguiente →</button>
+  </footer>
+
+  <script>
+    let currentSlide = 1;
+    const totalSlides = 10;
+    function initPresentation() {
+      const container = document.getElementById('dots-container');
+      container.innerHTML = '';
+      for (let i = 1; i <= totalSlides; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot' + (i === 1 ? ' active' : '');
+        dot.onclick = () => goToSlide(i);
+        container.appendChild(dot);
+      }
+      updateButtons();
+    }
+    function goToSlide(n) {
+      if (n < 1 || n > totalSlides) return;
+      document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
+      const target = document.querySelector(`.slide[data-slide="${n}"]`);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('.dot').forEach((d, idx) => {
+        d.className = 'dot' + (idx + 1 === n ? ' active' : '');
+      });
+      currentSlide = n;
+      updateButtons();
+    }
+    function nextSlide() { if (currentSlide < totalSlides) goToSlide(currentSlide + 1); }
+    function prevSlide() { if (currentSlide > 1) goToSlide(currentSlide - 1); }
+    function updateButtons() {
+      document.getElementById('prev-btn').style.visibility = currentSlide === 1 ? 'hidden' : 'visible';
+      document.getElementById('next-btn').textContent = currentSlide === totalSlides ? 'Finalizar ✓' : 'Siguiente →';
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'Space') nextSlide();
+      else if (e.key === 'ArrowLeft') prevSlide();
+    });
+    initPresentation();
+  </script>
+</body>
+</html>

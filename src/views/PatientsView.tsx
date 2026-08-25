@@ -105,6 +105,12 @@ export function PatientsView({
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${STATUS_CONFIG[p.estado]?.badgeClass || 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}>
                       {p.estado}
                     </span>
+                    {p.camaLabel && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30 flex items-center gap-1">
+                        <Bed className="w-3 h-3" />
+                        <span>{p.camaLabel}</span>
+                      </span>
+                    )}
                   </div>
                   <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1 leading-snug">
                     {p.nombre}
@@ -157,6 +163,7 @@ export function PatientsView({
               <th className="py-2.5 pr-3">Nacimiento</th>
               <th className="py-2.5 pr-3">Hora recepción</th>
               <th className="py-2.5 pr-3">Triage</th>
+              <th className="py-2.5 pr-3">Cama / Ubicación</th>
               <th className="py-2.5 pr-3">Estado</th>
               <th className="py-2.5 pr-3">Aseguradora</th>
               {canDelete && <th className="py-2.5 text-right">Acciones</th>}
@@ -196,6 +203,17 @@ export function PatientsView({
                     <span className={`px-2 py-0.5 rounded-full text-xs font-black shadow-sm ${prioridadStyles[p.prioridad]}`}>
                       {p.prioridad}
                     </span>
+                  </td>
+                  <td onClick={() => onSelect(p.id)} className="py-2.5 pr-3 cursor-pointer text-xs">
+                    {p.camaLabel ? (
+                      <span className="font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
+                        <Bed className="w-3.5 h-3.5" />
+                        <span>{p.camaLabel}</span>
+                        {p.habitacion && <span className={`text-[10px] ${theme.muted}`}>({p.habitacion})</span>}
+                      </span>
+                    ) : (
+                      <span className={`text-[11px] italic ${theme.muted}`}>Sin cama</span>
+                    )}
                   </td>
                   <td onClick={() => onSelect(p.id)} className="py-2.5 pr-3 cursor-pointer">
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border ${STATUS_CONFIG[p.estado]?.badgeClass || 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}>

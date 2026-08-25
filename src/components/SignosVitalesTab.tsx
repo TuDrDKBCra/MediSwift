@@ -10,6 +10,7 @@ import { hasSignosData } from '../utils/sectionData';
 import { printTriageSheet, physicianFromProfile } from '../utils/print';
 import { logoUrl } from '../assets/brand';
 import { Printer, Activity, Heart, Sparkles } from '../constants/icons';
+import { TelemetryGlanceBar } from './clinical/TelemetryGlanceBar';
 
 interface Props {
   patient: Patient;
@@ -133,6 +134,9 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
 
   return (
     <div className="space-y-4 max-w-5xl">
+      {/* Persistent Telemetry Glance Bar */}
+      <TelemetryGlanceBar patient={patient} theme={theme} />
+
       <HisPanel
         title="Signos vitales y triage de urgencias"
         subtitle={
@@ -329,30 +333,30 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               <button
                 type="button"
                 onClick={applyGcsToNotes}
-                className="mt-3 w-full his-btn-secondary text-[11px] py-1.5 flex items-center justify-center gap-1 font-bold"
+                className="mt-3 w-full his-btn-secondary min-h-[44px] text-xs py-2 flex items-center justify-center gap-1.5 font-bold"
               >
-                <Sparkles className="w-3 h-3 text-mdc-teal" />
+                <Sparkles className="w-4 h-4 text-mdc-teal" />
                 <span>Insertar Glasgow ({gcsTotal}/15) en Notas</span>
               </button>
             </div>
 
             {/* Escala Visual Análoga del Dolor (EVA) */}
-            <div className={`p-3.5 rounded-xl border ${theme.panelAlt} ${theme.border}`}>
+            <div className={`p-4 rounded-2xl border ${theme.panelAlt} ${theme.border} shadow-2xs`}>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-700 flex items-center gap-1.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                   <Heart className="w-3.5 h-3.5" />
                   Escala de Dolor (EVA 0-10)
                 </span>
-                <span className="text-xs font-black px-2 py-0.5 rounded bg-amber-500 text-slate-950">
+                <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 shadow-xs">
                   {evaDolor}/10
                 </span>
               </div>
 
-              <p className={`text-[11px] mb-2 ${theme.muted}`}>
+              <p className={`text-[11px] mb-2.5 ${theme.muted}`}>
                 Seleccione el nivel de dolor referido por el paciente:
               </p>
 
-              <div className="grid grid-cols-11 gap-1">
+              <div className="grid grid-cols-11 gap-1.5">
                 {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
                   const isSelected = evaDolor === num;
                   const bg =
@@ -368,9 +372,10 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
                       key={num}
                       type="button"
                       onClick={() => applyEvaToNotes(num)}
-                      className={`h-8 rounded text-xs font-bold transition ${
-                        isSelected ? `${bg} ring-2 ring-white shadow-md scale-110` : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300'
+                      className={`min-h-[44px] h-11 rounded-xl text-xs font-black transition flex items-center justify-center ${
+                        isSelected ? `${bg} ring-2 ring-white dark:ring-slate-900 shadow-md scale-105` : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700'
                       }`}
+                      aria-label={`Nivel de dolor ${num} de 10`}
                     >
                       {num}
                     </button>
@@ -378,7 +383,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
                 })}
               </div>
 
-              <div className="flex justify-between text-[9px] uppercase font-bold mt-2 text-slate-400">
+              <div className="flex justify-between text-[10px] uppercase font-bold mt-2.5 text-slate-400">
                 <span>0: Sin dolor</span>
                 <span>5: Moderado</span>
                 <span>10: Insoportable</span>

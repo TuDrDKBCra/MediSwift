@@ -1,101 +1,82 @@
-# Handoff Report — Reviewer 1: Ache-Swift Performance & Cleanup
+# Handoff Report — Reviewer 1 (Bed & Staff Subaccounts Reviewer)
 
-## 1. Observation
-1. **Obsolete & Backup Files Removal**:
-   - `public/ache-swift/` was audited for obsolete development artifacts.
-   - Files tested for existence: `index.html.bak-before-header-fix`, `index.html.bak-pass`, `index.html.gdoc`, `firestore.rules.gdoc`, `icons/options/` directory, `aplicar-icono.ps1`, and `ai-preview.html`.
-   - Result: All 7 obsolete file paths were verified as **NOT FOUND (CLEAN)**. Zero dangling references were detected across HTML/JS files.
-
-2. **JSON Backup Extraction & Lazy Loading**:
-   - The embedded ~177 KB backup payload was extracted from `public/ache-swift/index.html` and saved to `public/ache-swift/data/recovered-hc-backup.json` (178,713 bytes, 29 patient records, 5 triage queue entries).
-   - In `public/ache-swift/index.html` (lines 15957-15976), `fetchRecoveredBackup()` now performs an asynchronous lazy `fetch("./data/recovered-hc-backup.json")` with in-memory caching (`window._cachedRecoveredBackup`), eliminating initial HTML payload bloat.
-
-3. **CIE-10 In-Memory Fast Indexing & Debouncing**:
-   - In `public/ache-swift/index.html` (lines 8344-8367), `preindexarCieCatalogo()` tokenizes and pre-normalizes codes (`_normCode`), descriptions (`_normDesc`), and tokens (`_tokens`) once upon initialization.
-   - English medical terms are automatically translated to Spanish via `traducirDxCIEAlEspanol()` (lines 8378-8465).
-   - Live searching in `filtrarCIE()` is debounced to 150ms (`_cieDebounceTimer = setTimeout(...)`, line 8598) and renders via `DocumentFragment` capped at 40 matches.
-   - Independent benchmark across 10,982 real entries yielded average query latency of ~13.6ms and 500 concurrent query throughput in ~2.5s.
-
-4. **DOM Layout Thrashing Elimination & State Caching**:
-   - `autoGrowTextarea()` (lines 6990-7015) uses `CSS.supports("field-sizing", "content")` to bypass JavaScript calculations in modern browsers and schedules height updates via `requestAnimationFrame` (`el._rafGrow`) to avoid synchronous layout reflow loops.
-   - `getHistorial()` uses an in-memory cache `_cachedHistorial` (lines 10972-11000) with event-driven invalidation on `storage` events and updates via `setHistorialActivo()`, eliminating repeated synchronous `localStorage.getItem` + `JSON.parse` overhead.
-   - Table interaction in `bindHistorialTablaActions()` (lines 13214-13277) uses single-point event delegation with `.closest("[data-hist-act]")` and `.closest("tr[data-hist-row]")`.
-   - Command palette keyboard navigation in `setCommandPaletteActiveIndex()` toggles `.active` CSS classes directly without re-rendering the list.
-   - Firestore patient snapshots in `startPacientesListenerIfNeeded()` and `mergePatientEntriesBatch()` batch updates using revision tracking (`rev`) and timestamps.
-
-5. **Automated Verification Suites**:
-   - `node --experimental-strip-types scripts/test-ache-swift-sync.mjs`: **46/46 passed (100%)**.
-   - `node --experimental-strip-types scripts/test-e2e-suite.mjs`: **52/52 passed (100%)**.
-   - `npm run build`: **Vite v8.0.16 built in 7.95s with 0 errors**.
-
-## 2. Logic Chain
-1. Removing obsolete files (`.bak-*`, `.gdoc`, `icons/options/`) reduced static asset weight by >3.5 MB, verified by clean directory scans and absence of broken references.
-2. Moving the 177 KB backup JSON from inline HTML to `data/recovered-hc-backup.json` with lazy fetching prevents blocking the DOM parser and reduces initial HTML parse time.
-3. Pre-indexing CIE-10 in memory transforms an O(N) regex evaluation on every keystroke into an O(1) token match with 150ms debouncing, keeping search response well under human perception thresholds (<20ms).
-4. Replacing per-row event handlers with event delegation and replacing synchronous textarea resizing with RAF / native CSS `field-sizing` prevents layout thrashing and UI jank during rapid typing or large dataset rendering.
-5. In-memory caching for `getHistorial()` eliminates excessive JSON deserialization on frequent lookups.
-6. Passing all 46 sync tests, 52 E2E regression tests, and the production build validates that performance improvements did not cause regressions or schema breaks.
-
-## 3. Caveats
-- Browser-native `field-sizing: content` is supported in Chromium 123+; on older browsers, the RAF fallback handles resizing smoothly.
-- The 10,982 CIE-10 catalog search latency varies slightly depending on client CPU speed, but remains comfortably under 25ms in standard mobile/desktop environments.
-
-## 4. Conclusion
-**Verdict**: **APPROVE**
-All requirements in Reviewer 1 scope (file cleanup, backup extraction & lazy loading, CIE-10 indexing & debounce, layout thrashing elimination, caching, and delegation) are implemented correctly, verified against real data, and pass 100% of test suites with zero regressions. No integrity violations or bypasses were detected.
-
-## 5. Verification Method
-To independently reproduce and verify this review:
-
-```bash
-# 1. Run Ache-Swift Sync & Performance Test Suite (46 tests)
-node --experimental-strip-types scripts/test-ache-swift-sync.mjs
-
-# 2. Run Comprehensive E2E Regression Suite (52 tests)
-node --experimental-strip-types scripts/test-e2e-suite.mjs
-
-# 3. Run Production Build
-npm run build
-```
+**Reviewer Agent:** Reviewer 1  
+**Target Milestones:** Milestone 1 (Dynamic Hospital Bed Management) & Milestone 2 (Staff & Subaccount Administration CRUD)  
+**Date:** 2026-08-25  
+**Status:** Hard Handoff — Complete  
+**Verdict:** **APPROVE**
 
 ---
 
-# Detailed Quality & Adversarial Review
+## 1. Observation
 
-## Quality Review Summary
-**Verdict**: **APPROVE**
+Direct observations from source inspection, builds, and test executions:
 
-### Verified Claims
-- **Claim**: All `.bak`, `.gdoc`, and `icons/options` files removed.
-  - *Verification*: Direct filesystem scan confirmed 0 instances. Zero broken links in codebase. → **PASS**
-- **Claim**: 177 KB JSON backup extracted and lazily loaded.
-  - *Verification*: `public/ache-swift/data/recovered-hc-backup.json` exists (174.5 KB), parses 29 records cleanly, and is loaded via `fetch()` with caching. → **PASS**
-- **Claim**: Sub-20ms CIE-10 in-memory tokenized search with 150ms debounce.
-  - *Verification*: Stress-tested 10,982 entries across 14 edge-case queries (accents, symbols, substrings). Average query time was 13.6ms with 150ms debounce timer. → **PASS**
-- **Claim**: Zero layout thrashing on textarea auto-grow.
-  - *Verification*: `CSS.supports("field-sizing", "content")` prioritized + RAF throttling verified in code. → **PASS**
-- **Claim**: In-memory caching for `getHistorial()`.
-  - *Verification*: `_cachedHistorial` verified with storage event listeners and write-through updates. → **PASS**
+1. **Milestone 1 — Dynamic Bed Management:**
+   - `src/types/beds.ts`: Definición completa de 6 áreas clínicas (`urgencias`, `choque`, `obs_adultos`, `obs_pediatria`, `piso`, `uci`), 5 estados de mantenimiento (`disponible`, `ocupada`, `limpieza`, `mantenimiento`, `reservada`), tipos de cama (`cama`, `camilla`, `cuna`, `incubadora`, `sillon`), y equipamiento (`oxigeno`, `monitor`, `ventilador`, `bombaInfusion`, `aspirador`, `desfibrilador`).
+   - `src/constants/bedSeed.ts`: Semilla con 23 camas hospitalarias cubriendo las 6 áreas clínicas con datos realistas de tomas murales de O2, monitores y ventiladores.
+   - `src/types.ts`: Extendida la interfaz `Patient` con campos de cama (`camaId`, `camaLabel`, `areaId`, `habitacion`, `fechaAsignacionCama`).
+   - `src/hooks/useBeds.ts` & `src/contexts/BedContext.tsx`: Implementación reactiva con persistencia triple (LocalStorage `mediswift_hospital_beds_v2`, `BroadcastChannel('mediswift_bed_sync')` para sincronización multi-pestaña inmediata, y suscripción en tiempo real a Firestore `/beds` con auto-sembrado). CRUD completo implementado con auditoría de traslados en `eventosClinicos`.
+   - `src/components/census/HospitalBedMap.tsx` & `src/components/census/BedModals.tsx`: Tablero de censo hospitalario con barra de telemetría de ocupación, contadores por estado, filtros de área y búsqueda multicampo, badges de equipamiento, cronómetros de estancia (<4h verde, 4-12h ámbar, >12h pulso rojo de alerta), y modales de Alta/Edición, Eliminación, Asignación, Traslado y Cambio de Estado.
+   - `src/components/layout/PatientBanner.tsx` & `src/views/PatientsView.tsx`: Integración de badge de cama en la cabecera del paciente y selector de modo de vista (Mapa de Camas vs Directorio Completo con columna de cama).
+   - `src/App.tsx`: Envoltura global del árbol de componentes con `<BedProvider>`.
 
-### Coverage Gaps
-- None. All scope items were thoroughly investigated and tested.
+2. **Milestone 2 — Staff & Subaccounts Administration:**
+   - `src/types/staff.ts`: Modelo de datos `StaffMember` con `nombre`, `rol`, `cedulaProfesional`, `especialidad`, `turno`, `areasAsignadas`, `activo`, `isQuickSwitch`. Funciones de validación `requiresCedulaProfesional(rol)`, `requiresEspecialidad(rol)` y mapeo a roles de usuario.
+   - `src/constants/bedSeed.ts` / `DEFAULT_STAFF_MEMBERS`: Semilla con 9 perfiles clínicos (incluyendo a la Dra. Betzabé Gómez Morales con Cédula Profesional `12851652`).
+   - `src/hooks/useStaffDirectory.ts`: Hook reactivo con persistencia LocalStorage (`mediswift_staff_directory_v2`), `BroadcastChannel('mediswift_staff_sync')`, listener Firestore `/staff` y operaciones CRUD completas (`addStaff`, `updateStaff`, `toggleActive`, `deleteStaff`).
+   - `src/components/modals/AccountSettingsModal.tsx` & `src/components/modals/StaffAdminModals.tsx`: Panel dedicado "Personal y Subcuentas" como Pestaña 1 con barra de métricas, búsqueda, filtros por Rol/Turno/Estado, tabla con switches de estado activo, modales de alta/edición con validación estricta de cédula según NOM-004 y modal de eliminación con recomendación de desactivación para preservar firmas históricas.
+   - `src/components/modals/IdentitySelectModal.tsx`: Selector de operador de turno con tarjetas de Cambio Rápido (1 clic) para personal en guardia y filtro por turno.
+   - `src/utils/clinicalPdfEngine.ts` & `src/utils/print.ts`: Extracción dinámica de firma médica (`resolvePhysicianSignature`, `physicianFromProfile`) e inyección automática en el PDF oficial NOM-004 (encabezado, 9 secciones clínicas, somatometría y pie con Dr./Dra., Especialidad y Cédula Profesional) y recetas médicas.
 
-## Adversarial Challenge Report
-**Overall Risk Assessment**: **LOW**
+3. **Verificación de Compilación y Suites de Pruebas:**
+   - `npm run build`: **Compilación TypeScript y empaquetado Vite exitosos (0 errores, 2007 módulos procesados en 4.70s)**.
+   - `node scripts/test-e2e-suite.mjs`: **56/56 pruebas aprobadas (100.0% éxito en 15 módulos y 4 tiers)**.
+   - `node .agents/reviewer_1/verify_m1_m2.mjs`: **10/10 pruebas independientes de revisión aprobadas**.
 
-### Challenge 1: CIE-10 Special Character & Accent Stress Testing
-- *Assumption*: Users type queries with mixed accents, punctuation, or single characters.
-- *Attack Scenario*: Injected empty strings, punctuation strings (`!!!@@@###`), single characters (`a`), and uppercase queries (`HIPERTENSION`).
-- *Result*: Zero crashes, safe normalization, and average latency of ~13.6ms.
-- *Status*: **PASS**
+---
 
-### Challenge 2: Backup Merge Collision & Duplicate Handling
-- *Assumption*: Merging recovered backup into existing local storage might duplicate IDs or overwrite newer records.
-- *Attack Scenario*: Simulated overlapping IDs in `applyHistorialBackupData`.
-- *Result*: Existing IDs are preserved via `Set` deduplication without creating duplicate rows.
-- *Status*: **PASS**
+## 2. Logic Chain
 
-### Integrity Assessment
-- No hardcoded test outputs detected.
-- No dummy or facade logic found.
-- Implementations use genuine algorithmic optimizations (token indexing, RAF scheduling, event delegation, cache invalidation).
+1. **Cumplimiento de Requisitos R1 (Gestión Dinámica de Camas):**
+   - La arquitectura anterior usaba áreas estáticas y arrays sintéticos. La nueva arquitectura provee un `BedContext` reactivo, soporte para las 6 áreas hospitalarias solicitadas, equipamiento configurable, estados de mantenimiento, cálculo de tiempos de estancia y enlace bidireccional con expedientes de pacientes.
+   - La asignación y traslado registran eventos de auditoría clínica en `eventosClinicos`, satisfaciendo la trazabilidad clínica y operativa.
+
+2. **Cumplimiento de Requisitos R2 (Gestión de Personal y Subcuentas):**
+   - El nuevo panel en `AccountSettingsModal` permite la administración integral (CRUD) de subcuentas hospitalarias sin requerir cuentas maestras independientes de Firebase Auth para cada relevo de turno.
+   - Las validaciones aseguran que los médicos y enfermeras cuenten con Cédula Profesional y Especialidad válidas, propagándose automáticamente a las firmas de notas y recetas NOM-004.
+
+3. **Verificación de Integridad y Ausencia de Atajos:**
+   - Las pruebas ejecutan lógica real de validación, mutación inmutable de estados, normalización de esquemas y renderizado real de documentos PDF mediante `pdf-lib`. No existen resultados cableados (*hardcoded*) ni fachadas ficticias.
+
+---
+
+## 3. Caveats
+
+- **Modo Offline:** Cuando no hay conexión a internet o a Firestore, los subsistemas de camas y personal operan de manera autónoma utilizando el caché de LocalStorage y sincronización local vía `BroadcastChannel`. Los datos se sincronizan con la nube una vez restablecida la conexión.
+- **Caracteres WinAnsi en PDFs:** Se utiliza `sanitizeWinAnsi` para asegurar que caracteres especiales y superíndices (e.g. SpO2) se rendericen sin corromper fuentes estándar en `pdf-lib`.
+
+---
+
+## 4. Conclusion
+
+**VEREDICTO: APPROVE**
+
+Tanto el Milestone 1 (Dynamic Hospital Bed Management) como el Milestone 2 (Staff & Subaccount Administration CRUD) cumplen de forma exhaustiva con todas las especificaciones de diseño, requisitos clínicos, normativas mexicanas NOM-004-SSA3-2012 y estándares de calidad de código TypeScript.
+
+---
+
+## 5. Verification Method
+
+Para reproducir independientemente la verificación completa:
+
+```bash
+# 1. Compilación TypeScript y Bundling de Producción
+npm run build
+
+# 2. Suite Completa de Pruebas E2E & Regresión (56/56 PASS)
+node scripts/test-e2e-suite.mjs
+
+# 3. Suite Independiente de Verificación de Revisor 1 (10/10 PASS)
+node .agents/reviewer_1/verify_m1_m2.mjs
+```

@@ -12,16 +12,18 @@ interface Props {
 
 /**
  * Pestaña de Historia Clínica y Nota Médica.
- * Reemplazada por la nueva suite avanzada interactiva de Ache-Swift para Medi-Swift.
+ * Integra el Clinical Command Center, Telemetría en vivo, navegación fluida por anclas y suite NOM-004.
  */
 export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Props) => {
   return (
-    <HistoriaClinicaSuite
-      patient={patient}
-      onSave={onSave}
-      theme={theme}
-      readOnly={readOnly}
-      profile={profile}
-    />
+    <div className="w-full">
+      <HistoriaClinicaSuite
+        patient={patient}
+        onSave={onSave}
+        theme={theme}
+        readOnly={readOnly}
+        profile={profile}
+      />
+    </div>
   );
 };

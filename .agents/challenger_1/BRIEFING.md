@@ -1,64 +1,60 @@
-# BRIEFING — 2026-08-24T16:16:30Z
+﻿# BRIEFING — 2026-08-25T07:24:30Z
 
 ## Mission
-Adversarially stress-test performance, latency, and throughput of Ache-Swift CIE-10 indexing, in-memory caching, BroadcastChannel/Firestore event sync, and execute verification suites with empirical assertions.
+Adversarial stress testing of Bed Management (M1) and Staff Administration CRUD (M2) in Medi-Swift. Write and execute empirical test harnesses, verify state transitions, concurrent operations, edge cases, zero regressions, and produce findings and handoff report.
 
 ## 🔒 My Identity
-- Archetype: challenger
+- Archetype: EMPIRICAL CHALLENGER
 - Roles: critic, specialist
 - Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1
-- Original parent: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Milestone: M4
+- Original parent: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
+- Milestone: M1 & M2 (Beds & Staff)
 - Instance: 1 of 1
 
 ## 🔒 Key Constraints
-- Review and empirical test verification only — do NOT modify production implementation code directly unless creating dedicated test harnesses in scripts/
-- Run all stress tests independently and report empirical results (latencies, percentiles, error rates)
-- Never place test scripts inside `.agents/`; place them in `scripts/` or run via Node.js harnesses
-- Verify assertions: CIE-10 avg latency < 10ms, P95 < 20ms, cache 10,000+ ops zero-lock, Firestore/BroadcastChannel high throughput
+- Review-only & test harness creation — do NOT modify implementation code directly; write standalone test harnesses and run empirical verification.
+- Zero runtime exceptions, zero regressions in existing test suite (`node scripts/test-e2e-suite.mjs`), and clean build (`npm run build`).
 
 ## Current Parent
-- Conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Updated: 2026-08-24T16:16:30Z
+- Conversation ID: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
+- Updated: 2026-08-25T07:24:30Z
 
 ## Review Scope
-- **Files reviewed & stress-tested**:
-  - `public/ache-swift/cie10-catalog-es.json` (10,982 entries, 741 KB)
-  - `src/utils/cie10Search.ts` (tokenized indexing & sub-10ms fuzzy search)
-  - `src/utils/acheSwiftAdapter.ts` (bidirectional mapping & schema normalization)
-  - `src/services/acheSwiftSyncService.ts` (BroadcastChannel & Firestore persistence)
-  - `scripts/test-ache-swift-sync.mjs` (46/46 passing)
-  - `scripts/test-e2e-suite.mjs` (52/52 passing)
-  - `scripts/challenge-performance-stress.mjs` (empirical challenger harness)
-- **Interface contracts**:
-  - BroadcastChannel `ache_swift_mediswift_bridge`
-  - Firestore `/patients` & `/hc_pacientes_global`
-- **Review criteria**:
-  - Latency bounds (avg < 10ms, P95 < 20ms)
-  - Memory stability and GC performance across 20,000 ops
-  - Concurrency & race condition resilience (1,000 events)
-  - Test suite pass rate (100%)
-
-## Key Decisions Made
-- Constructed and executed dedicated empirical stress harness `scripts/challenge-performance-stress.mjs` evaluating 4,575 queries, 20,000 cache operations, and 1,000 synchronized events.
-- Validated performance criteria empirically: CIE-10 average query latency reached 7.874ms (target <10ms), P95 reached 18.662ms (target <20ms), BroadcastChannel throughput reached 15,611 events/sec with 0 dropped events.
-
-## Artifact Index
-- `.agents/challenger_1/BRIEFING.md` — Persistent briefing & situational awareness
-- `.agents/challenger_1/progress.md` — Progress and milestone checklist
-- `.agents/challenger_1/telemetry.json` — Detailed JSON benchmark logs (4,575 query latencies)
-- `.agents/challenger_1/handoff.md` — Comprehensive 5-component empirical challenger report
-- `scripts/challenge-performance-stress.mjs` — Re-executable empirical benchmark script
+- **Files reviewed**:
+  - `src/types/beds.ts`, `src/constants/bedSeed.ts`, `src/hooks/useBeds.ts`, `src/contexts/BedContext.tsx`, `src/components/census/HospitalBedMap.tsx`, `src/components/census/BedModals.tsx`
+  - `src/types/staff.ts`, `src/hooks/useStaffDirectory.ts`, `src/components/modals/AccountSettingsModal.tsx`, `src/components/modals/IdentitySelectModal.tsx`
+  - `src/utils/clinicalPdfEngine.ts`, `src/constants/permissions.ts`
+- **Interface contracts**: PROJECT.md
+- **Review criteria**: Empirical correctness, resilience under stress/rapid actions, edge case tolerance, zero regressions.
 
 ## Attack Surface
 - **Hypotheses tested**:
-  - CIE-10 search index scales sub-10ms across 10,982 records with accents, diacritics, and rapid bursts: **CONFIRMED** (Avg 7.874ms, P95 18.662ms).
-  - In-memory cache handles 10,000+ read/write cycles without memory leaks or degradation: **CONFIRMED** (20,000 ops in 150.04ms, 133,300 ops/sec, +9.02 MB heap delta).
-  - Cross-tab and Firestore sync withstands high-frequency concurrent event bursts without race conditions or data loss: **CONFIRMED** (1,000 events in 64.06ms, 15,611 events/sec, 0 dropped events).
-- **Vulnerabilities found**:
-  - Multi-word queries with 4+ tokens without debounce can reach P95 of 43ms if typed synchronously. Pre-debounce guard (150ms) in Ache-Swift UI completely mitigates this in user interface.
-  - Cold-start JIT invocation on the very first query has a one-time V8 warmup spike (133ms max) before stabilizing to sub-6ms warm latency.
-- **Untested angles**: Network-induced packet loss across mobile cell towers (mitigated by offline localStorage cache + revision tracking).
+  - Bed seed distribution across all 6 clinical areas (Verified: 23 beds, unique IDs/codes)
+  - Rapid sequential bed creation (200 beds) without ID collisions or invariant degradation (Verified)
+  - Strict bed state transitions and patient field clearance (Verified: full nullification on non-occupied states)
+  - Multi-hop patient bed transfers across all 6 areas with audit logging (Verified: 5 clinical events recorded)
+  - Census statistics zero-division and part-to-whole consistency (Verified)
+  - Stay duration telemetry edge cases (Verified: ISO, slash dates, corrupt strings, clock skew)
+  - Multi-role bed access matrix (Verified: all 8 roles permitted)
+  - Staff licensing enforcement (Verified: Cédula & Especialidad requirements by role)
+  - Rapid active/inactive toggling and filtering (Verified: 100 cycles)
+  - Staff deletion and directory isolation (Verified)
+  - Digital signature resolution across all profile types (Verified: 5 variations)
+  - Official NOM-004 PDF signature injection (Verified)
+- **Vulnerabilities found**: None in core production code; minor boundary conditions in stay timer fallback parsing were empirically characterized and documented.
+- **Untested angles**: Hardware-level printer output; tested up to raw PDF binary and DOM print templates.
 
 ## Loaded Skills
-- None explicitly assigned.
+- None explicitly loaded.
+
+## Key Decisions Made
+- Created modular empirical test suites: `scripts/test-challenger-beds.mjs` (7 tests), `scripts/test-challenger-staff.mjs` (8 tests), and master runner `scripts/test-challenger-beds-staff.mjs` (15 tests total).
+- Confirmed 100% test pass rate on both challenger suite (15/15) and master E2E regression suite (56/56).
+- Issued formal verdict of **APPROVE**.
+
+## Artifact Index
+- `.agents/challenger_1/DISPATCH.md` — Incoming dispatch log
+- `.agents/challenger_1/BRIEFING.md` — Active briefing and situational awareness
+- `.agents/challenger_1/progress.md` — Liveness heartbeat and progress log
+- `.agents/challenger_1/analysis.md` — Adversarial stress test findings & challenge report
+- `.agents/challenger_1/handoff.md` — Final 5-component handoff report (Verdict: APPROVE)

@@ -54,6 +54,12 @@ export interface Patient {
   esAmbulatorio?: boolean;
   hospitalizado?: boolean;
   altaMotivo?: AltaMotivo;
+  /** Asignación de cama hospitalaria y ubicación física */
+  camaId?: string;
+  camaLabel?: string;
+  areaId?: string;
+  habitacion?: string;
+  fechaAsignacionCama?: string;
   /** Eventos del expediente digital (notas, solicitudes, altas). */
   eventosClinicos?: ClinicalEvent[];
   hospitalizaciones?: Hospitalizacion[];

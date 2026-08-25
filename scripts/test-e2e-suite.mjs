@@ -61,6 +61,19 @@ import {
   appendClinicalEvent,
   hasHistoriaClinicaInicial,
 } from '../src/utils/clinicalEvents.ts';
+import {
+  DEFAULT_STAFF_MEMBERS,
+  normalizeStaffMember,
+  requiresCedulaProfesional,
+  requiresEspecialidad,
+  STAFF_ROLE_LABELS,
+  STAFF_TURNO_LABELS,
+} from '../src/types/staff.ts';
+import {
+  ClinicalPdfEngine,
+  resolvePhysicianSignature,
+} from '../src/utils/clinicalPdfEngine.ts';
+import { physicianFromProfile } from '../src/utils/print.ts';
 
 // Colors for terminal formatting
 const colors = {
@@ -1326,6 +1339,122 @@ async function runTestSuite() {
   await test('TC-51', 'Protocolo de Mensajería y BroadcastChannel Cross-Window', 'Tier 2: Boundary & Corner Cases', async () => {
     const { ACHE_SWIFT_CHANNEL_NAME } = await import('../src/services/acheSwiftSyncService.ts');
     assertEqual(ACHE_SWIFT_CHANNEL_NAME, 'ache_swift_mediswift_bridge', 'Bridge channel name is strictly defined');
+  });
+
+  // -----------------------------------------------------------------------
+  // MODULE 17: GESTIÓN Y ADMINISTRACIÓN DE PERSONAL Y SUBCUENTAS (CRUD & NOM-004)
+  // -----------------------------------------------------------------------
+  console.log(`\n${colors.bright}${colors.cyan}▶ M17: Gestión de Personal y Subcuentas (CRUD, NOM-004 y Firmas)${colors.reset}`);
+
+  await test('TC-52', 'CRUD Integral de Personal y Subcuentas (Alta, Edición, Toggle Activo y Normalización)', 'Tier 1: Core Features', async () => {
+    // 1. Verificar Semilla de Personal Hospitalario por Defecto
+    assert(Array.isArray(DEFAULT_STAFF_MEMBERS), 'DEFAULT_STAFF_MEMBERS is an array');
+    assert(DEFAULT_STAFF_MEMBERS.length >= 8, 'Default staff directory contains full hospital roster');
+
+    const betzabe = DEFAULT_STAFF_MEMBERS.find((s) => s.nombre.includes('Betzabé'));
+    assert(betzabe != null, 'Dra. Betzabé exists in default staff seed');
+    assertEqual(betzabe.cedulaProfesional, '12851652', 'Dra. Betzabé has correct Cédula Profesional');
+    assertEqual(betzabe.isQuickSwitch, true, 'Dra. Betzabé is enabled for Quick Switch');
+
+    // 2. Normalización de Registro de Nuevo Personal
+    const rawInput = {
+      nombre: 'Dr. Alejandro Trejo',
+      rol: 'medico',
+      cedulaProfesional: '11928374',
+      especialidad: 'Traumatología y Ortopedia',
+      turno: 'vespertino',
+      areasAsignadas: ['urgencias', 'quirofano'],
+      isQuickSwitch: true,
+      activo: true,
+    };
+
+    const normalized = normalizeStaffMember(rawInput);
+    assert(normalized.id.length > 0, 'Normalized staff has valid UUID or ID');
+    assertEqual(normalized.nombre, 'Dr. Alejandro Trejo', 'Staff name correctly normalized');
+    assertEqual(normalized.role, 'medico', 'Staff UserRole mapped');
+    assertEqual(normalized.rolLabel, 'Médico Urgenciólogo / General', 'Role label populated');
+    assertEqual(normalized.cedulaProfesional, '11928374', 'Cédula preserved');
+    assertEqual(normalized.activo, true, 'Staff status active');
+  });
+
+  await test('TC-53', 'Validación Estricta de Cédula Profesional y Especialidad por Rol', 'Tier 2: Boundary & Corner Cases', async () => {
+    // Roles que requieren cédula profesional obligatoria para firma NOM-004
+    assertEqual(requiresCedulaProfesional('medico'), true, 'Médico requires cédula profesional');
+    assertEqual(requiresCedulaProfesional('cirujano'), true, 'Cirujano requires cédula profesional');
+    assertEqual(requiresCedulaProfesional('especialista'), true, 'Especialista requires cédula profesional');
+    assertEqual(requiresCedulaProfesional('enfermeria'), true, 'Enfermería requires cédula profesional');
+    assertEqual(requiresCedulaProfesional('director'), true, 'Director requires cédula profesional');
+
+    // Roles administrativos / soporte que no requieren cédula médica
+    assertEqual(requiresCedulaProfesional('recepcion'), false, 'Recepción does not require cédula profesional');
+    assertEqual(requiresCedulaProfesional('coordinacion'), false, 'Coordinación does not require cédula profesional');
+
+    // Validación de especialidad
+    assertEqual(requiresEspecialidad('especialista'), true, 'Especialista requires especialidad');
+    assertEqual(requiresEspecialidad('cirujano'), true, 'Cirujano requires especialidad');
+    assertEqual(requiresEspecialidad('recepcionista'), false, 'Recepcionista does not require especialidad');
+  });
+
+  await test('TC-54', 'Sincronización Dinámica de Firma Médica y Cédula en NOM-004 PDF y Receta', 'Tier 3: Cross-Feature Combinations', async () => {
+    const betzabe = DEFAULT_STAFF_MEMBERS.find((s) => s.nombre.includes('Betzabé'));
+    assert(betzabe != null, 'Dra. Betzabé found');
+
+    // 1. Resolución de Firma Médica desde Subcuenta de Personal
+    const signature = resolvePhysicianSignature(betzabe);
+    assertEqual(signature.nombre, 'Dra. Betzabé Gómez Morales', 'Signature name resolves to staff member');
+    assertEqual(signature.cedulaProfesional, '12851652', 'Signature cédula resolves to staff member');
+    assertEqual(signature.especialidad, 'Urgencióloga / Medicina Crítica', 'Signature specialty resolves to staff member');
+
+    // 2. Extracción de Médico para Receta Médica
+    const rxPhysician = physicianFromProfile(betzabe);
+    assert(rxPhysician != null, 'Physician from profile resolved');
+    assertEqual(rxPhysician.nombre, 'Dra. Betzabé Gómez Morales', 'Rx physician name matches');
+    assertEqual(rxPhysician.cedulaProfesional, '12851652', 'Rx physician cédula matches');
+
+    // 3. Generación Real de Documento NOM-004 PDF Oficial con Firma Dinámica
+    const testPatient = {
+      id: 'PAC-STAFF-NOM004',
+      nombre: 'López Hernández, Valentina',
+      edad: 29,
+      sexo: 'F',
+      fechaIngreso: '2026-08-25',
+      horaRecepcion: '10:00',
+      prioridad: 'Verde',
+      estado: 'En consulta',
+      aseguradora: 'Particular',
+      signosVitales: { ta: '118/75', fc: '72', fr: '16', temp: '36.5', satO2: '99' },
+    };
+
+    const testNota = {
+      motivoConsulta: 'Cefalea tensional de moderada intensidad',
+      padecimientoActual: 'Inicia hace 12 horas posterior a jornada laboral prolongada.',
+      alergias: 'Negadas',
+      diagnostico: 'Cefalea debida a tensión, no especificada',
+      codigoCie10: 'G44.2',
+      tratamientoPlan: 'Reposo en habitación oscura, hidratación oral, Paracetamol 500mg VO c/8h.',
+      somatometria: { peso: 62, talla: 165 },
+    };
+
+    const pdfBytes = await ClinicalPdfEngine.generateExpedientePdf(testPatient, testNota, betzabe);
+    assert(pdfBytes != null, 'PDF bytes generated');
+    assert(pdfBytes.byteLength > 1000, `PDF generated with length: ${pdfBytes.byteLength} bytes`);
+  });
+
+  await test('TC-55', 'Filtros de Turno, Búsqueda Multicampo y Roster Quick-Switch', 'Tier 2: Boundary & Corner Cases', async () => {
+    // 1. Filtrado de Personal Quick-Switch
+    const quickSwitchStaff = DEFAULT_STAFF_MEMBERS.filter((s) => s.activo && s.isQuickSwitch);
+    assert(quickSwitchStaff.length >= 4, 'Quick switch roster contains multiple active staff members');
+
+    // 2. Filtrado por Turno
+    const matutinos = DEFAULT_STAFF_MEMBERS.filter((s) => s.turno === 'matutino');
+    assert(matutinos.length >= 3, 'Matutino shift has medical and nursing staff');
+
+    const vespertinos = DEFAULT_STAFF_MEMBERS.filter((s) => s.turno === 'vespertino');
+    assert(vespertinos.length >= 2, 'Vespertino shift has medical and nursing staff');
+
+    // 3. Verificación de Etiquetas de Turno y Rol
+    assertEqual(STAFF_TURNO_LABELS['matutino'], 'Matutino (07:00 – 15:00)', 'Matutino label correct');
+    assertEqual(STAFF_ROLE_LABELS['cirujano'], 'Médico Cirujano', 'Cirujano label correct');
   });
 
   // -----------------------------------------------------------------------

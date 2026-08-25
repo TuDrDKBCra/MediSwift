@@ -1,18 +1,17 @@
-# Dispatch: Challenger 1 (Performance & Latency Stress Verification)
-Role: Challenger for latency, indexing benchmarks, memory, and sync throughput
-
-## 2026-08-24T16:12:31Z
-You are teamwork_preview_challenger (Challenger 1: Performance & Latency Stress Verifier).
+## 2026-08-25T07:17:32Z
+You are Challenger 1 (Bed & Staff Lifecycle Challenger).
 Your working directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1
-Project root directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-Parent conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
+Project root: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Original request file: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
+Master project specification: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
 
-MANDATORY FIRST STEP: Read the user request at C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md and PROJECT.md.
+You MUST read ORIGINAL_REQUEST.md and PROJECT.md before testing.
 
-YOUR TASK:
-Adversarially stress-test performance, latency, and throughput:
-1. Write and run stress benchmarks for CIE-10 lookup across 10,982 codes with special characters, accents, uppercase, multi-word queries, and rapid keypress bursts. Assert average query latency < 10ms and P95 < 20ms.
-2. Stress test in-memory cache reads/writes (10,000+ operations) to verify zero UI locks or GC spikes.
-3. Stress test high-frequency rapid event dispatching across BroadcastChannel and Firestore synchronization.
-4. Execute `node --experimental-strip-types scripts/test-ache-swift-sync.mjs` and `node --experimental-strip-types scripts/test-e2e-suite.mjs`.
-5. Report empirical verification findings and verdict in `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1\handoff.md`.
+Mission: Adversarial stress testing of Bed Management (M1) and Staff Administration CRUD (M2).
+Tasks:
+1. Write and execute empirical stress-testing scripts:
+   - Bed Management: Rapid bed additions, transfers across all 6 areas, concurrent patient assignments, bed state transitions (disponible -> ocupada -> limpieza -> mantenimiento -> disponible), edge cases in stay timer calculations, empty bed seed recovery.
+   - Staff Administration: Staff creation with missing vs present Cédula Profesional, rapid toggle of active/inactive statuses, deletion of staff members and verification of identity selector filtering, quick-switch identity state reflection, and digital signature extraction for doctors and nurses.
+2. Confirm zero runtime exceptions, zero regressions in existing test suite (node scripts/test-e2e-suite.mjs), and clean build (npm run build).
+3. Output findings to C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1\analysis.md and handoff report with verdict (APPROVE or REQUEST_CHANGES) to C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1\handoff.md.
+Send message to parent when done.

@@ -64,18 +64,22 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@500;600;700;800&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --blue: #1F4E79;
-    --blue2: #2E75B6;
-    --light: #D6E3F0;
-    --yellow: #F3F8FC;
-    --orange: #EAF2FA;
+    --blue: #006a6a;
+    --blue2: #0284c7;
+    --md3-primary: #006a6a;
+    --md3-primary-container: #6ff7f1;
+    --md3-surface: #f8fafc;
+    --md3-surface-container: #ffffff;
+    --light: #e0f2fe;
+    --yellow: #f0fdfa;
+    --orange: #f8fafc;
     --text: #0f172a;
     --muted: #475569;
     --surface: #ffffff;
-    --bg: #f1f5f9;
-    --focus: #ffbf47;
-    --radius: 8px;
-    --shadow: 0 4px 20px rgba(15, 40, 70, .08);
+    --bg: #f8fafc;
+    --focus: #0d9488;
+    --radius: 16px;
+    --shadow: 0 4px 20px rgba(0, 106, 106, .08);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; }
@@ -15020,6 +15024,64 @@ async function syncPatientToCloud(entry, opts) {
       guardado_local: entry.guardado_local || new Date().toISOString()
     };
     await mods.setDoc(mods.doc(db, 'hc_pacientes_global', docId), payload, { merge: true });
+
+    // Sincronizar simultáneamente con la colección principal de MediSwift /patients
+    try {
+      const d = entry.data || {};
+      const mediDoc = {
+        id: docId,
+        nombre: entry.nombre || (d.nombres ? `${d.nombres} ${d.apellido_paterno || ''} ${d.apellido_materno || ''}`.trim() : 'Paciente'),
+        edad: Number(entry.edad || d.edad) || 0,
+        sexo: (entry.genero === 'Masculino' || d.genero === 'Masculino' || entry.sexo === 'M') ? 'M' : 'F',
+        fechaNacimiento: d.fnac || d.fechaNacimiento || '',
+        prioridad: d.triage_prioridad || 'Verde',
+        estado: d.estado || 'En consulta',
+        area: d.area || 'Urgencias',
+        cama: d.cama || '',
+        aseguradora: entry.aseguradora || d.expediente || d.aseguradora || 'Particular',
+        poliza: d.n_poliza || '',
+        siniestro: d.n_siniestro || '',
+        diagnostico: entry.dx || d.diagnostico || '',
+        fechaIngreso: entry.fecha ? `${entry.fecha}T00:00:00.000Z` : (entry.guardado_local || new Date().toISOString()),
+        signosVitales: {
+          ta: d.pa || '',
+          fc: Number(d.fc) || 0,
+          fr: Number(d.fr) || 0,
+          temp: Number(d.temp) || 0,
+          satO2: Number(d.sato2) || 0,
+          glucosa: Number(d.glucosa) || 0,
+          peso: Number(d.peso) || 0,
+          talla: Number(d.talla) || 0,
+          imc: Number(d.imc) || 0
+        },
+        historiaClinicaNom004: {
+          motivoConsulta: d.motivo || '',
+          padecimientoActual: d.padecimiento || '',
+          antecedentesHeredofamiliares: d.ahf_otros || '',
+          antecedentesPersonalesNoPatologicos: d.apnp_otros || '',
+          antecedentesPersonalesPatologicos: d.app_otros || '',
+          alergias: d.alergias_lista || '',
+          interrogatorioAparatosSistemas: d.interrogatorio || '',
+          exploracionFisica: d.ef_piel || d.exploracion || '',
+          estudiosParaclinicos: d.estudios || '',
+          diagnostico: entry.dx || d.diagnostico || '',
+          codigoCie10: d.cie10 || '',
+          pronostico: d.pronostico || '',
+          tratamientoPlan: d.plan_tratamiento || '',
+          elaboradoPor: d.medicoTratante || '',
+          cedulaProfesional: d.cedulaTratante || ''
+        },
+        notaMedica: d.padecimiento || d.motivo || '',
+        syncedFromAcheSwift: true,
+        rev: rev,
+        updatedAt: mods.serverTimestamp(),
+        lastModifiedAt: new Date().toISOString()
+      };
+      await mods.setDoc(mods.doc(db, 'patients', docId), mediDoc, { merge: true });
+    } catch (eMed) {
+      console.warn('Error syncing directly to /patients:', eMed);
+    }
+
     try { setCloudStatus('conectado'); } catch (e) {}
     return { ok: true, id: docId, rev: rev };
   } catch (e) {

@@ -15,6 +15,7 @@ import {
   Keyboard,
   Monitor,
   ShieldCheck,
+  FileText,
 } from '../constants/icons';
 
 interface Props {
@@ -105,7 +106,7 @@ export function UserAccountMenu({
                 className="menu-item text-teal-300 font-semibold"
               >
                 <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
-                Presentación Ejecutiva (.pptx)
+                Presentaciones Ejecutivas (MS / AS)
               </button>
             ) : (
               <a
@@ -116,9 +117,20 @@ export function UserAccountMenu({
                 className="menu-item text-teal-300 font-semibold"
               >
                 <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
-                Presentación Ejecutiva (.pptx)
+                Presentaciones Ejecutivas (MS / AS)
               </a>
             )}
+
+            <a
+              href="/docs/tutorial-mediswift.html"
+              target="_blank"
+              rel="noreferrer"
+              onClick={close}
+              className="menu-item text-emerald-300 font-semibold"
+            >
+              <FileText className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
+              Tutorial en Diapositivas (Paso a Paso)
+            </a>
 
             {onOpenStatus && (
               <button
@@ -127,9 +139,9 @@ export function UserAccountMenu({
                   close();
                   onOpenStatus();
                 }}
-                className="menu-item text-emerald-300"
+                className="menu-item text-sky-300"
               >
-                <ShieldCheck className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
+                <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
                 Estado de Plataforma & Roadmap
               </button>
             )}

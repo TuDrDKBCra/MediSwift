@@ -1,13 +1,6 @@
 import type { UserRole } from './auth';
 
-export interface StaffMember {
-  id: string;
-  nombre: string;
-  role: UserRole;
-  area?: string;
-  activo: boolean;
-  pinHash?: string;
-}
+export type { StaffMember, StaffRole, StaffTurno } from './staff';
 
 export interface PresenceRecord {
   uid: string;

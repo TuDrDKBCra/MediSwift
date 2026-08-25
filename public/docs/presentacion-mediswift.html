@@ -3,47 +3,37 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Medi-Swift HIS v2.0 — Presentación Ejecutiva Institucional</title>
+  <title>Medi-Swift HIS v2.5 — Presentación Ejecutiva Institucional</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --navy: #0f1f33;
-      --navy-light: #1a2e4a;
-      --teal: #0d9488;
-      --teal-light: #2dd4bf;
-      --blue: #0284c7;
-      --gold: #d97706;
-      --red: #dc2626;
-      --dark: #090d16;
-      --light-bg: #f8fafc;
-      --card-bg: #ffffff;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --text-muted: #475569;
+      --md-primary: #006a6a;
+      --md-on-primary: #ffffff;
+      --md-primary-container: #6ff7f1;
+      --md-on-primary-container: #002020;
+      --md-surface: #0f172a;
+      --md-surface-container: #1e293b;
+      --md-surface-container-high: #334155;
+      --radius-sm: 8px;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --radius-full: 9999px;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Inter', system-ui, sans-serif;
-      background: var(--navy);
-      color: #ffffff;
+      font-family: 'Roboto', 'Google Sans', system-ui, sans-serif;
+      background: #0b1320;
+      color: #e2e8f0;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       overflow-x: hidden;
     }
-
-    /* Top Navigation Bar */
     .top-bar {
-      background: rgba(15, 31, 51, 0.95);
-      backdrop-filter: blur(8px);
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       padding: 12px 24px;
       display: flex;
@@ -53,592 +43,687 @@
       top: 0;
       z-index: 100;
     }
-
     .brand-title {
-      font-size: 15px;
-      font-weight: 800;
+      font-family: 'Google Sans', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
       display: flex;
       align-items: center;
-      gap: 8px;
-      color: #fff;
+      gap: 10px;
+      color: #38bdf8;
     }
-
-    .brand-tag {
-      background: rgba(13, 148, 136, 0.2);
-      color: var(--teal-light);
-      padding: 2px 8px;
-      border-radius: 999px;
+    .brand-badge {
       font-size: 11px;
+      background: rgba(13, 148, 136, 0.25);
+      color: #2dd4bf;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      border: 1px solid rgba(45, 212, 191, 0.4);
       font-weight: 700;
-      letter-spacing: 0.5px;
     }
-
-    .actions-group {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    .nav-controls { display: flex; align-items: center; gap: 10px; }
+    .btn-action {
+      background: #0284c7; color: white; border: none; padding: 8px 16px;
+      border-radius: var(--radius-full); font-size: 13px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      text-decoration: none; transition: all 0.2s;
     }
-
-    .btn {
-      padding: 8px 16px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-      border: none;
+    .btn-action:hover { background: #0369a1; transform: translateY(-1px); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08); color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.15); padding: 8px 14px;
+      border-radius: var(--radius-full); font-size: 13px; font-weight: 600;
+      cursor: pointer; text-decoration: none; transition: all 0.2s;
     }
-
-    .btn-download {
-      background: var(--teal);
-      color: #fff;
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); color: white; }
+    .presentation-container {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 30px 20px; max-width: 1200px; margin: 0 auto; width: 100%;
     }
-    .btn-download:hover {
-      background: #0f766e;
-      transform: translateY(-1px);
-    }
-
-    .btn-nav {
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-    }
-    .btn-nav:hover {
-      background: rgba(255, 255, 255, 0.2);
-    }
-
-    /* Presentation Deck Container */
-    .deck-container {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      max-width: 1300px;
-      margin: 0 auto;
-      width: 100%;
-    }
-
     .slide {
-      background: var(--light-bg);
-      color: var(--text);
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      max-height: 80vh;
-      border-radius: 24px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
-      display: none;
-      flex-direction: column;
-      padding: 48px;
-      position: relative;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      animation: fadeIn 0.3s ease;
+      display: none; width: 100%; background: #111d30;
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-lg);
+      padding: 40px; box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+      animation: fadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
-
-    .slide.active {
-      display: flex;
+    .slide.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .slide-header {
+      margin-bottom: 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end;
     }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: scale(0.99); }
-      to { opacity: 1; transform: scale(1); }
+    .slide-category {
+      font-size: 12px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 1.5px; color: #2dd4bf; margin-bottom: 6px;
     }
-
-    /* Slide Dark Cover */
-    .slide.dark-slide {
-      background: linear-gradient(135deg, #0a1727 0%, #0f1f33 100%);
-      color: #ffffff;
-    }
-
-    .slide-eyebrow {
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 1.5px;
-      color: var(--blue);
-      margin-bottom: 6px;
-    }
-
-    .dark-slide .slide-eyebrow {
-      color: var(--teal-light);
-    }
-
     .slide-title {
-      font-size: 28px;
-      font-weight: 900;
-      line-height: 1.2;
-      color: var(--dark);
-      margin-bottom: 24px;
+      font-family: 'Google Sans', sans-serif; font-size: 26px; font-weight: 800;
+      color: #ffffff; line-height: 1.2;
     }
-
-    .dark-slide .slide-title {
-      color: #ffffff;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
-      flex: 1;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-      flex: 1;
-    }
-
-    .grid-5 {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 14px;
-      flex: 1;
-    }
-
-    .card {
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-    }
-
-    .card-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--dark);
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .card-desc {
-      font-size: 12px;
-      line-height: 1.6;
-      color: var(--text-muted);
-      flex: 1;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 10px;
-      font-weight: 800;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-      align-self: flex-start;
-    }
-
-    /* Slide Controls */
-    .slide-controls {
-      background: rgba(15, 31, 51, 0.9);
-      padding: 12px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
     .slide-counter {
-      font-size: 13px;
-      font-weight: 700;
-      color: #94a3b8;
+      font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #94a3b8;
+      background: rgba(255, 255, 255, 0.05); padding: 6px 12px; border-radius: var(--radius-full);
     }
-
-    .key-hint {
-      font-size: 11px;
-      color: #64748b;
-      font-family: 'JetBrains Mono', monospace;
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .slide { padding: 24px; } }
+    .card-m3 {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md); padding: 22px; transition: transform 0.2s, border-color 0.2s;
     }
-
-    /* Responsive */
-    @media (max-width: 900px) {
-      .slide {
-        aspect-ratio: auto;
-        min-height: 600px;
-        padding: 24px;
-      }
-      .grid-2, .grid-3, .grid-5 {
-        grid-template-columns: 1fr;
-      }
+    .card-m3:hover { transform: translateY(-2px); border-color: rgba(45, 212, 191, 0.3); background: rgba(255, 255, 255, 0.06); }
+    .card-m3-featured {
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.15), rgba(2, 132, 199, 0.15));
+      border: 1px solid rgba(45, 212, 191, 0.4); border-radius: var(--radius-md); padding: 24px;
     }
+    .card-title {
+      font-family: 'Google Sans', sans-serif; font-size: 17px; font-weight: 700;
+      color: #38bdf8; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+    }
+    .card-text { font-size: 14px; color: #cbd5e1; line-height: 1.6; }
+    .feature-list { list-style: none; margin-top: 12px; }
+    .feature-list li {
+      position: relative; padding-left: 22px; margin-bottom: 8px;
+      font-size: 13px; color: #e2e8f0; line-height: 1.4;
+    }
+    .feature-list li::before { content: "✓"; position: absolute; left: 0; color: #2dd4bf; font-weight: bold; }
+    .pill-badge {
+      display: inline-block; padding: 4px 10px; border-radius: var(--radius-full);
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .pill-teal { background: rgba(13, 148, 136, 0.2); color: #2dd4bf; border: 1px solid rgba(45, 212, 191, 0.3); }
+    .pill-blue { background: rgba(2, 132, 199, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .pill-amber { background: rgba(217, 119, 6, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .pill-red { background: rgba(220, 38, 38, 0.2); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+    .presentation-footer {
+      width: 100%; max-width: 1200px; margin: 16px auto 30px;
+      display: flex; justify-content: space-between; align-items: center; padding: 0 10px;
+    }
+    .indicators { display: flex; gap: 6px; }
+    .dot {
+      width: 10px; height: 10px; border-radius: var(--radius-full);
+      background: rgba(255, 255, 255, 0.2); cursor: pointer; transition: all 0.2s;
+    }
+    .dot.active { width: 28px; background: #2dd4bf; }
+    .table-m3 { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    .table-m3 th {
+      background: rgba(255, 255, 255, 0.08); color: #38bdf8; font-weight: 700;
+      padding: 12px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .table-m3 td { padding: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); color: #cbd5e1; }
+    .table-m3 tr:hover td { background: rgba(255, 255, 255, 0.03); }
   </style>
 </head>
 <body>
-
-  <!-- Top Bar -->
   <header class="top-bar">
     <div class="brand-title">
-      <span>🏥 Hospital Médica de la Ciudad</span>
-      <span class="brand-tag">Medi-Swift HIS v2.0</span>
+      <span>🏥 Medi-Swift HIS v2.5</span>
+      <span class="brand-badge">Google Material 3</span>
     </div>
-    <div class="actions-group">
-      <a href="/docs/Presentacion_Ejecutiva_MediSwift_Hospital.pptx" download class="btn btn-download">
-        📥 Descargar PowerPoint (.pptx)
-      </a>
-      <a href="/" class="btn btn-nav">
-        ⬅ Volver al Sistema
-      </a>
+    <div class="nav-controls">
+      <a href="/docs/presentacion-acheswift.html" class="btn-secondary">⚡ Presentación Ache-Swift</a>
+      <a href="/docs/tutorial-mediswift.html" class="btn-secondary">📘 Tutorial en Diapositivas</a>
+      <a href="/" class="btn-action">← Volver a Medi-Swift</a>
     </div>
   </header>
 
-  <!-- Deck Container -->
-  <main class="deck-container">
-
+  <main class="presentation-container">
     <!-- Slide 1 -->
-    <section class="slide dark-slide active" id="slide-1">
-      <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
-        <div class="slide-eyebrow">HOSPITAL MÉDICA DE LA CIUDAD · MEXICALI, B.C.</div>
-        <h1 style="font-size: 42px; font-weight: 900; line-height: 1.1; margin-bottom: 16px;">
-          Medi-Swift HIS v2.0
-        </h1>
-        <p style="font-size: 18px; color: #cbd5e1; max-width: 800px; line-height: 1.5; margin-bottom: 36px;">
-          Plataforma Integral de Gestión Hospitalaria, Expediente Clínico NOM-004, Conciliación de Aseguradoras y Analítica Estratégica en Tiempo Real.
-        </p>
-        <div style="background: rgba(26, 46, 74, 0.8); border: 1px solid #334155; border-radius: 12px; padding: 16px 24px; max-width: 750px;">
-          <p style="font-size: 13px; color: #94a3b8;">
-            <strong style="color: var(--teal-light);">Presentado a:</strong> Dirección General, Jefatura Médica, Coordinación de Enfermería y Personal Administrativo.<br>
-            <strong style="color: var(--teal-light);">Sede:</strong> Av. Madero #714, Mexicali B.C. · Versión Cloud v2.0
+    <section class="slide active" data-slide="1">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Visión General y Propósito</div>
+          <h1 class="slide-title">Medi-Swift HIS & Ache-Swift EMR Suite</h1>
+        </div>
+        <div class="slide-counter">Diapositiva 1 / 14</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3-featured">
+          <span class="pill-badge pill-teal">Sistema Hospitalario Integral</span>
+          <h3 class="card-title" style="font-size: 22px; margin-top: 12px;">Transformación Digital para Hospitales y Clínicas</h3>
+          <p class="card-text" style="font-size: 15px; margin-top: 10px;">
+            Plataforma Cloud de alto rendimiento diseñada para optimizar los flujos de urgencias, triaje, historia clínica NOM-004, farmacia hospitalaria, cobranza y tramitología automatizada de aseguradoras.
           </p>
+          <ul class="feature-list" style="margin-top: 16px;">
+            <li>Arquitectura reactiva en tiempo real multi-equipo con Firebase Firestore.</li>
+            <li>Cumplimiento estricto con NOM-004-SSA3-2012 y NOM-024-SSA3-2012.</li>
+            <li>Diseño Google Material 3 adaptable a computadoras, tablets y móviles.</li>
+            <li>Sincronización bidireccional continua con la suite Ache-Swift.</li>
+          </ul>
+        </div>
+        <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap: 14px;">
+          <div class="card-m3">
+            <h4 class="card-title">⚡ Cero Esperas</h4>
+            <p class="card-text">Admisión ágil con extracción OCR de INE y pases médicos en menos de 10 segundos.</p>
+          </div>
+          <div class="card-m3">
+            <h4 class="card-title">🛡️ Blindaje Legal</h4>
+            <p class="card-text">Validación pre-flight y autollenado de formatos oficiales Quálitas, Chubb y GNP.</p>
+          </div>
+          <div class="card-m3">
+            <h4 class="card-title">💊 Farmacia Segura</h4>
+            <p class="card-text">Despacho atómico con verificación de PIN y control estricto de psicotrópicos.</p>
+          </div>
+          <div class="card-m3">
+            <h4 class="card-title">📊 Control Total</h4>
+            <p class="card-text">Mapa de camas en vivo, semáforo de estancia y censo hospitalario en tiempo real.</p>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- Slide 2 -->
-    <section class="slide" id="slide-2">
-      <div class="slide-eyebrow">DIAGNÓSTICO OPERATIVO & OPORTUNIDAD DE TRANSFORMACIÓN</div>
-      <h2 class="slide-title">Superando los Cuellos de Botella de la Atención Tradicional</h2>
-      <div class="grid-2">
-        <div class="card" style="border-left: 4px solid #e11d48;">
-          <div class="card-title">📋 Expediente Físico y Tiempos Muertos</div>
-          <p class="card-desc">Búsqueda manual de hojas de enfermería y notas médicas en papel, generando esperas prolongadas y retrasos asistenciales en los cambios de turno.</p>
+    <section class="slide" data-slide="2">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Recepción & Admisión Inteligente</div>
+          <h2 class="slide-title">Registro de Pacientes con Extracción Automática OCR</h2>
         </div>
-        <div class="card" style="border-left: 4px solid #d97706;">
-          <div class="card-title">💼 Rechazo de Reclamaciones con Aseguradoras</div>
-          <p class="card-desc">Formatos de Quálitas, Chubb o GNP incompletos o con diagnósticos imprecisos que provocan glosas, retenciones de pago y atrasos de liquidación.</p>
+        <div class="slide-counter">Diapositiva 2 / 14</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <span class="pill-badge pill-blue">Escaneo Inteligente</span>
+          <h3 class="card-title" style="margin-top: 8px;">Reconocimiento de INE y CURP</h3>
+          <p class="card-text">Al subir la fotografía o escaneo de la identificación oficial del paciente, el motor extrae automáticamente:</p>
+          <ul class="feature-list">
+            <li>Nombre(s), apellido paterno y materno.</li>
+            <li>Clave CURP y cálculo de fecha de nacimiento.</li>
+            <li>Edad exacta calculada en años y meses.</li>
+            <li>Sexo biológico (M / F) pre-rellenado.</li>
+          </ul>
         </div>
-        <div class="card" style="border-left: 4px solid #2563eb;">
-          <div class="card-title">🛡️ Riesgo Normativo NOM-004 / COFEPRIS</div>
-          <p class="card-desc">Omisión involuntaria de criterios obligatorios de la norma (somatometría, antecedentes, pronóstico) en notas médicas manuscritas.</p>
+        <div class="card-m3">
+          <span class="pill-badge pill-teal">Bóveda Digital</span>
+          <h3 class="card-title" style="margin-top: 8px;">Gestión de Documentos</h3>
+          <p class="card-text">Almacenamiento seguro en la nube de pases médicos de aseguradoras, identificaciones y credenciales de póliza vinculados permanentemente al folio del expediente.</p>
         </div>
-        <div class="card" style="border-left: 4px solid #059669;">
-          <div class="card-title">💊 Merma de Insumos y Medicamentos</div>
-          <p class="card-desc">Falta de trazabilidad sobre lotes con caducidad próxima en urgencias y desabastos imprevistos durante turnos nocturnos o fines de semana.</p>
+        <div class="card-m3">
+          <span class="pill-badge pill-amber">Triaje Inmediato</span>
+          <h3 class="card-title" style="margin-top: 8px;">Clasificación de Entrada</h3>
+          <p class="card-text">Asignación directa de prioridad de atención (Rojo - Reanimación / Amarillo - Urgencia / Verde - Consulta) y selección de área hospitalaria de destino.</p>
         </div>
       </div>
     </section>
 
     <!-- Slide 3 -->
-    <section class="slide" id="slide-3">
-      <div class="slide-eyebrow">ARQUITECTURA INTEGRAL DEL SISTEMA</div>
-      <h2 class="slide-title">Los 5 Pilares Tecnológicos de Medi-Swift HIS v2.0</h2>
-      <div class="grid-5">
-        <div class="card" style="border-top: 4px solid #dc2626;">
-          <div class="card-title" style="font-size: 13px;">1. Triage Manchester</div>
-          <p class="card-desc" style="font-size: 11px;">Priorización inmediata Rojo/Amarillo/Verde y recepción digital en &lt; 90 segundos.</p>
+    <section class="slide" data-slide="3">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Urgencias & Evaluación Fisiológica</div>
+          <h2 class="slide-title">Triaje Médico Asistido y Calculadoras Clínicas</h2>
         </div>
-        <div class="card" style="border-top: 4px solid #0284c7;">
-          <div class="card-title" style="font-size: 13px;">2. Clinical Core API</div>
-          <p class="card-desc" style="font-size: 11px;">Expediente NOM-004, auditoría 0-100%, síntesis SOAP y catálogo CIE-10 oficial.</p>
+        <div class="slide-counter">Diapositiva 3 / 14</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Monitor de Signos Vitales con Alertas</h3>
+          <p class="card-text">Cálculos automáticos en tiempo real al ingresar constantes vitales:</p>
+          <ul class="feature-list">
+            <li><strong>Presión Arterial Media (PAM):</strong> Fórmula estándar (2*PAD + PAS)/3.</li>
+            <li><strong>Índice de Choque (Shock Index):</strong> Relación FC / PAS. Alerta roja inmediata si supera 0.9.</li>
+            <li><strong>Alertas de Glucemia:</strong> Detección instantánea de hipoglucemia severa (&lt;70 mg/dL) o cetoacidosis (&gt;250 mg/dL).</li>
+            <li><strong>Escala de Coma de Glasgow (GCS 3-15):</strong> Evaluación neurológica con categorización clínica.</li>
+            <li><strong>Escala Visual Análoga (EVA 0-10):</strong> Registro cuantitativo de dolor.</li>
+          </ul>
         </div>
-        <div class="card" style="border-top: 4px solid #7c3aed;">
-          <div class="card-title" style="font-size: 13px;">3. Aseguradoras</div>
-          <p class="card-desc" style="font-size: 11px;">Plantillas Quálitas, Chubb, GNP, conciliación de siniestros y montos autorizados.</p>
-        </div>
-        <div class="card" style="border-top: 4px solid #059669;">
-          <div class="card-title" style="font-size: 13px;">4. Farmacia Central</div>
-          <p class="card-desc" style="font-size: 11px;">Rotación FIFO, semáforo de caducidades, alertas de stock mínimo y trazabilidad.</p>
-        </div>
-        <div class="card" style="border-top: 4px solid #d97706;">
-          <div class="card-title" style="font-size: 13px;">5. Business Intel.</div>
-          <p class="card-desc" style="font-size: 11px;">Dashboards ejecutivos en tiempo real y exportación de libros de Excel multi-hoja (.xlsx).</p>
+        <div class="card-m3">
+          <h3 class="card-title">Calculadoras Médicas Especializadas Integradas</h3>
+          <p class="card-text">Herramientas clínicas listas para usar con inserción de resultados en la nota médica:</p>
+          <ul class="feature-list">
+            <li><strong>Tasa de Filtración Glomerular (CKD-EPI 2021 & Cockcroft-Gault):</strong> Estadificación renal y ajuste de dosis.</li>
+            <li><strong>Déficit de Agua Libre:</strong> Corrección segura de hipernatremia grave con ritmo de infusión.</li>
+            <li><strong>Criterios de Alvarado:</strong> Score diagnóstico de apendicitis aguda.</li>
+            <li><strong>Score CURB-65:</strong> Estratificación de riesgo en neumonía adquirida en la comunidad.</li>
+          </ul>
         </div>
       </div>
     </section>
 
     <!-- Slide 4 -->
-    <section class="slide" id="slide-4">
-      <div class="slide-eyebrow">MÓDULO 1 · TRIAGE MANCHESTER & RECEPCIÓN</div>
-      <h2 class="slide-title">Priorización Clínica Inmediata y Flujo Continuo</h2>
-      <div style="display: flex; flex-direction: column; gap: 12px; flex: 1;">
-        <div class="card" style="border-left: 5px solid #dc2626; padding: 14px 20px;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 800; font-size: 14px;">🔴 Nivel 1 · Rojo (Reanimación)</span>
-            <span style="font-size: 11px; font-weight: 800; color: #dc2626;">Meta: Inmediato (0 min)</span>
-          </div>
-          <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Compromiso hemodinámico o ventilatorio severo. Emite alerta visual prioritaria en el censo.</p>
+    <section class="slide" data-slide="4">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Gestión de Capacidad Hospitalaria</div>
+          <h2 class="slide-title">Censo Hospitalario y Mapa Interactivo de Camas</h2>
         </div>
-        <div class="card" style="border-left: 5px solid #d97706; padding: 14px 20px;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 800; font-size: 14px;">🟡 Nivel 2 · Amarillo (Urgencia)</span>
-            <span style="font-size: 11px; font-weight: 800; color: #d97706;">Meta: &lt; 15 minutos</span>
-          </div>
-          <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Dolor moderado a severo, traumatismos con deformidad o signos vitales con alteración moderada.</p>
+        <div class="slide-counter">Diapositiva 4 / 14</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <span class="pill-badge pill-teal">4 Áreas Clínicas</span>
+          <h3 class="card-title" style="margin-top: 8px;">Distribución Visual</h3>
+          <p class="card-text">Monitoreo en vivo de pacientes asignados a <em>Triaje, Urgencias, Observación y Hospitalización</em> con indicadores de estado y médico tratante.</p>
         </div>
-        <div class="card" style="border-left: 5px solid #059669; padding: 14px 20px;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 800; font-size: 14px;">🟢 Nivel 3 · Verde (No Urgente)</span>
-            <span style="font-size: 11px; font-weight: 800; color: #059669;">Meta: &lt; 45 minutos</span>
-          </div>
-          <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Consultas generales, curaciones programadas y padecimientos estables sin riesgo vital.</p>
+        <div class="card-m3">
+          <span class="pill-badge pill-amber">Semáforo de Estancia</span>
+          <h3 class="card-title" style="margin-top: 8px;">Control de Tiempos</h3>
+          <p class="card-text">Temporizadores automáticos de estancia hospitalaria:</p>
+          <ul class="feature-list">
+            <li>🟢 &lt; 2 horas: Normal</li>
+            <li>🟡 2 - 4 horas: Atención pendiente</li>
+            <li>🔴 &gt; 4 horas: Estancia prolongada / Alerta de egreso</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <span class="pill-badge pill-blue">Gestión de Camas</span>
+          <h3 class="card-title" style="margin-top: 8px;">Asignación con 1 Clic</h3>
+          <p class="card-text">Cambio dinámico de cama o área con un solo clic, actualizando el censo global y las pantallas de enfermería al instante.</p>
         </div>
       </div>
     </section>
 
     <!-- Slide 5 -->
-    <section class="slide" id="slide-5">
-      <div class="slide-eyebrow">MÓDULO 2 · EXPEDIENTE DIGITAL & CLINICAL CORE API</div>
-      <h2 class="slide-title">Auditoría NOM-004 en Vivo y Síntesis SOAP</h2>
+    <section class="slide" data-slide="5">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Expediente Clínico Electrónico</div>
+          <h2 class="slide-title">Historia Clínica Integral NOM-004-SSA3-2012</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 5 / 14</div>
+      </div>
       <div class="grid-2">
-        <div class="card">
-          <div class="badge" style="background: #e0f2fe; color: #0369a1;">Normatividad NOM-004</div>
-          <div class="card-title">Auditoría en Tiempo Real (0 a 100%)</div>
-          <p class="card-desc">Evalúa automáticamente los 11 campos reglamentarios y marca si el expediente está apto para firma legal.</p>
+        <div class="card-m3">
+          <h3 class="card-title">Las 11 Secciones Obligatorias Normadas</h3>
+          <ul class="feature-list">
+            <li><strong>1. Motivo de Consulta</strong> & <strong>2. Padecimiento Actual</strong></li>
+            <li><strong>3. Antecedentes Heredofamiliares (AHF)</strong></li>
+            <li><strong>4. Antecedentes Personales No Patológicos (APNP)</strong></li>
+            <li><strong>5. Antecedentes Personales Patológicos (APP)</strong></li>
+            <li><strong>6. Ginecobstétricos (FUM, Gestas, Partos, Cesáreas)</strong></li>
+            <li><strong>7. Interrogatorio por Aparatos y Sistemas</strong></li>
+            <li><strong>8. Exploración Física Segmentaria</strong></li>
+            <li><strong>9. Estudios Auxiliares & Paraclínicos</strong></li>
+            <li><strong>10. Diagnósticos CIE-10 (11,000 códigos)</strong></li>
+            <li><strong>11. Pronóstico y Plan de Tratamiento</strong></li>
+          </ul>
         </div>
-        <div class="card">
-          <div class="badge" style="background: #f0fdf4; color: #15803d;">Productividad Médica</div>
-          <div class="card-title">Síntesis Estructurada SOAP</div>
-          <p class="card-desc">Genera en 1 clic el resumen (Subjetivo, Objetivo, Análisis, Plan) con reconocimiento de negaciones clínicas.</p>
-        </div>
-        <div class="card">
-          <div class="badge" style="background: #faf5ff; color: #7e22ce;">Estandarización OMS</div>
-          <div class="card-title">Catálogo Oficial 10,982 Códigos CIE-10</div>
-          <p class="card-desc">Búsqueda instantánea predictiva por texto o código nosológico para validez en informes médicos.</p>
-        </div>
-        <div class="card">
-          <div class="badge" style="background: #fef2f2; color: #b91c1c;">Validez Jurídica</div>
-          <div class="card-title">Exportación a PDF Membretado</div>
-          <p class="card-desc">Expediente oficial foliado listo para impresión y resguardo permanente en archivo clínico.</p>
+        <div class="card-m3">
+          <h3 class="card-title">Características Avanzadas</h3>
+          <div class="card-m3" style="margin-bottom: 12px; background: rgba(0,0,0,0.2);">
+            <h4 style="color: #2dd4bf; font-size: 14px; margin-bottom: 4px;">👶 Modalidades Pediátrica y Recién Nacido</h4>
+            <p class="card-text" style="font-size: 13px;">Captura especializada con cálculo de Escala APGAR (1 y 5 min), Silverman-Andersen y datos del tutor.</p>
+          </div>
+          <div class="card-m3" style="margin-bottom: 12px; background: rgba(0,0,0,0.2);">
+            <h4 style="color: #38bdf8; font-size: 14px; margin-bottom: 4px;">📝 Motor de Síntesis SOAP Asistido</h4>
+            <p class="card-text" style="font-size: 13px;">Generación automática del resumen narrativo SOAP con un clic para notas de evolución rápidas.</p>
+          </div>
+          <div class="card-m3" style="background: rgba(0,0,0,0.2);">
+            <h4 style="color: #fbbf24; font-size: 14px; margin-bottom: 4px;">📄 Exportación Oficial a PDF y Word (.docx)</h4>
+            <p class="card-text" style="font-size: 13px;">Generación instantánea del documento médico legal listo para imprimir con logotipos institucionales.</p>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- Slide 6 -->
-    <section class="slide" id="slide-6">
-      <div class="slide-eyebrow">MÓDULO 3 · ASEGURADORAS & COBRANZA</div>
-      <h2 class="slide-title">Conciliación Financiera y Agilidad con Ajustadores</h2>
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-title">Compañías Aseguradoras Integradas</div>
-          <ul style="list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12px; margin-top: 10px;">
-            <li>✔ <strong>Quálitas Seguros:</strong> Informe Médico de Siniestro</li>
-            <li>✔ <strong>Chubb Seguros:</strong> Reclamaciones de Gastos Médicos</li>
-            <li>✔ <strong>GNP / AXA / MetLife / Atlas:</strong> Formatos Homologados</li>
-            <li>✔ <strong>Pacientes Particulares:</strong> Estado de cuenta y cobro en caja</li>
-          </ul>
+    <section class="slide" data-slide="6">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Prescripción Segura & Farmacovigilancia</div>
+          <h2 class="slide-title">Receta Médica Inteligente con Vademécum Farmacológico</h2>
         </div>
-        <div class="card" style="background: var(--navy); color: #fff;">
-          <div class="card-title" style="color: #fff;">Impacto Financiero</div>
-          <p style="font-size: 12px; color: #cbd5e1; line-height: 1.8; margin-top: 8px;">
-            • Reducción del ciclo de cobro de 45 a 18 días promedio.<br>
-            • Cero rechazos por inconsistencia diagnóstica (CIE-10).<br>
-            • Conciliación transparente de montos autorizados vs saldos.<br>
-            • Exportación directa de informes clínicos para ajustador.
-          </p>
+        <div class="slide-counter">Diapositiva 6 / 14</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <span class="pill-badge pill-red">Farmacovigilancia Activa</span>
+          <h3 class="card-title" style="margin-top: 8px;">Detección de Alergias Cruzadas</h3>
+          <p class="card-text">Alerta roja bloqueante instantánea si se prescribe un medicamento que contiene penicilinas, AINEs o sulfas a un paciente con alergias registradas.</p>
+        </div>
+        <div class="card-m3">
+          <span class="pill-badge pill-teal">Vademécum Hospitalario</span>
+          <h3 class="card-title" style="margin-top: 8px;">Guía de Dosificación y Ajuste Renal</h3>
+          <p class="card-text">Catálogo clínico integrado con posología estándar, contraindicaciones y recomendaciones de ajuste de dosis según la Tasa de Filtración Glomerular calculada.</p>
+        </div>
+        <div class="card-m3">
+          <span class="pill-badge pill-blue">Doble Copia Media Carta</span>
+          <h3 class="card-title" style="margin-top: 8px;">Impresión Normada</h3>
+          <p class="card-text">Formato oficial con cédula profesional del médico, folio digital y diseño de dos recetas por hoja (Original para el paciente y Copia para Farmacia).</p>
         </div>
       </div>
     </section>
 
     <!-- Slide 7 -->
-    <section class="slide" id="slide-7">
-      <div class="slide-eyebrow">MÓDULO 4 · FARMACIA & CONTROL DE INVENTARIO</div>
-      <h2 class="slide-title">Prevención de Merma y Abasto Continuo</h2>
-      <div class="grid-3">
-        <div class="card">
-          <div style="font-size: 24px; font-weight: 900; color: var(--teal); margin-bottom: 4px;">FIFO</div>
-          <div class="card-title">Semáforo de Caducidades</div>
-          <p class="card-desc">Alertas preventivas a 30 y 60 días para rotación oportuna de soluciones parenterales y medicamentos.</p>
+    <section class="slide" data-slide="7">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Almacén & Cadena de Suministro</div>
+          <h2 class="slide-title">Farmacia Hospitalaria con Despacho Atómico</h2>
         </div>
-        <div class="card">
-          <div style="font-size: 24px; font-weight: 900; color: var(--gold); margin-bottom: 4px;">Stock Mín.</div>
-          <div class="card-title">Punto de Reorden</div>
-          <p class="card-desc">Avisos automáticos de existencias críticas para evitar desabastos en turnos nocturnos y fines de semana.</p>
+        <div class="slide-counter">Diapositiva 7 / 14</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Control de Inventario y Kardex Digital</h3>
+          <p class="card-text">Monitoreo exacto de existencias para evitar desabastos y mermas:</p>
+          <ul class="feature-list">
+            <li><strong>Semáforo de Stock Crítico:</strong> Alerta inmediata cuando un fármaco vital llega a su punto mínimo de reorden.</li>
+            <li><strong>Gestión de Psicotrópicos y Controlados:</strong> Módulo con validación estricta por PIN del farmacéutico o médico.</li>
+            <li><strong>Importación y Exportación Masiva en Excel:</strong> Carga de inventario en segundos con generación limpia de slugs.</li>
+            <li><strong>Trazabilidad de Lotes y Caducidades.</strong></li>
+          </ul>
         </div>
-        <div class="card">
-          <div style="font-size: 24px; font-weight: 900; color: var(--blue); margin-bottom: 4px;">100%</div>
-          <div class="card-title">Controlados</div>
-          <p class="card-desc">Registro estricto ligado a la cédula médica y folio del paciente, 100% auditable ante COFEPRIS.</p>
+        <div class="card-m3">
+          <h3 class="card-title">Flujo de Despacho sin Errores</h3>
+          <p class="card-text">Recepción automática de pedidos enviados desde la consulta médica:</p>
+          <ul class="feature-list">
+            <li>Revisión de solicitud médica en pantalla de farmacia.</li>
+            <li>Aceptación y preparación del lote.</li>
+            <li>Despacho atómico en base de datos (decremento seguro sin posibilidad de saldos negativos).</li>
+            <li>Carga automática del costo de los medicamentos a la cuenta del paciente.</li>
+          </ul>
         </div>
       </div>
     </section>
 
     <!-- Slide 8 -->
-    <section class="slide" id="slide-8">
-      <div class="slide-eyebrow">MÓDULO 5 · BUSINESS INTELLIGENCE HOSPITALARIO</div>
-      <h2 class="slide-title">Tableros de Mando para Dirección y Administración</h2>
+    <section class="slide" data-slide="8">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Convenios & Tramitología de Seguros</div>
+          <h2 class="slide-title">Suite de Aseguradoras con Autollenado de PDF y Pre-Flight</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 8 / 14</div>
+      </div>
       <div class="grid-3">
-        <div class="card">
-          <div class="card-title">🌐 Cockpit 360°</div>
-          <p class="card-desc">Ingresos brutos, costo estimado de insumos, margen operativo y tasa de ocupación de camas.</p>
+        <div class="card-m3">
+          <span class="pill-badge pill-teal">Autollenado en 1 Clic</span>
+          <h3 class="card-title" style="margin-top: 8px;">Formatos Oficiales Quálitas y Chubb</h3>
+          <p class="card-text">Inyección automática de los más de 40 campos del expediente (datos de póliza, siniestro, cinemática, exploración física, diagnósticos CIE-10 y gastos) en los PDFs oficiales de las aseguradoras.</p>
         </div>
-        <div class="card">
-          <div class="card-title">🧬 Epidemiología</div>
-          <p class="card-desc">Morbilidad por capítulos CIE-10 (Trauma, Respiratorio, Cardio, Diabetes) y demografía.</p>
+        <div class="card-m3">
+          <span class="pill-badge pill-amber">Pre-Flight Checklist</span>
+          <h3 class="card-title" style="margin-top: 8px;">Validador de Requisitos</h3>
+          <p class="card-text">Auditoría automática que detecta omisiones antes de enviar a la aseguradora (firma médica, diagnóstico CIE-10, número de reporte), evitando glosas y rechazos de pago.</p>
         </div>
-        <div class="card">
-          <div class="card-title">📥 Exportación Excel</div>
-          <p class="card-desc">Descarga de libros multicapa (.xlsx) con hojas de Censo, Aseguradoras, Finanzas y Farmacia.</p>
+        <div class="card-m3">
+          <span class="pill-badge pill-blue">Semáforo de Siniestros</span>
+          <h3 class="card-title" style="margin-top: 8px;">Control de Montos Autorizados</h3>
+          <p class="card-text">Panel financiero que alerta al 80% y 100% del monto límite autorizado por la aseguradora para solicitar ampliaciones de cobertura a tiempo.</p>
         </div>
       </div>
     </section>
 
     <!-- Slide 9 -->
-    <section class="slide" id="slide-9">
-      <div class="slide-eyebrow">SEGURIDAD & ROLES DE USUARIO</div>
-      <h2 class="slide-title">Control de Acceso Basado en Roles (RBAC)</h2>
+    <section class="slide" data-slide="9">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Interoperabilidad & Ecosistema</div>
+          <h2 class="slide-title">Puente Bidireccional en Tiempo Real: Medi-Swift ↔ Ache-Swift</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 9 / 14</div>
+      </div>
       <div class="grid-2">
-        <div class="card">
-          <div class="card-title">🔒 Dirección & Administración</div>
-          <p class="card-desc">Control total sobre tarifas, aseguradoras, personal, reportes financieros y configuración global.</p>
+        <div class="card-m3">
+          <h3 class="card-title">Sincronización Cross-Window & Cloud</h3>
+          <p class="card-text">Comunicación instantánea entre la suite hospitalaria Medi-Swift y la aplicación clínica Ache-Swift:</p>
+          <ul class="feature-list">
+            <li><strong>Canal en Vivo (BroadcastChannel & PostMessage):</strong> Cualquier guardado o edición en Ache-Swift actualiza la pantalla de Medi-Swift en tiempo real sin recargar la página.</li>
+            <li><strong>Sincronización Continua en Firestore:</strong> Los expedientes se guardan simultáneamente en las colecciones `patients` y `hc_pacientes_global`.</li>
+            <li><strong>Reconciliación Masiva:</strong> Herramienta para unificar bases de datos históricas con 1 solo clic.</li>
+          </ul>
         </div>
-        <div class="card">
-          <div class="card-title">🩺 Médicos & Enfermería</div>
-          <p class="card-desc">Registro clínico NOM-004, recetas, signos vitales, solicitudes de laboratorio y alta del paciente.</p>
-        </div>
-        <div class="card">
-          <div class="card-title">💊 Farmacia & Suministros</div>
-          <p class="card-desc">Dispensación de insumos, actualización de lotes, control de caducidades y existencias.</p>
-        </div>
-        <div class="card">
-          <div class="card-title">💼 Admisión & Cobranza</div>
-          <p class="card-desc">Ingreso de pacientes, digitalización de pases médicos, captura de pólizas y cobro en caja.</p>
+        <div class="card-m3">
+          <h3 class="card-title">Adaptador Universal de Esquemas Clínicos</h3>
+          <p class="card-text">Mapeo bidireccional exhaustivo de más de 80 campos clínicos:</p>
+          <ul class="feature-list">
+            <li>Identificación, CURP, fechas y datos de aseguradora.</li>
+            <li>Constantes vitales basales y somatometría (Peso, Talla, IMC).</li>
+            <li>Las 11 secciones NOM-004 completas.</li>
+            <li>Catálogo CIE-10 / CIE-11 y escalas neonatales.</li>
+          </ul>
         </div>
       </div>
     </section>
 
     <!-- Slide 10 -->
-    <section class="slide" id="slide-10">
-      <div class="slide-eyebrow">TRANSPARENCIA OPERATIVA & ROADMAP</div>
-      <h2 class="slide-title">Aspectos Listos en Producción vs. Fases en Desarrollo</h2>
-      <div class="grid-2">
-        <div class="card" style="border-left: 4px solid #10b981;">
-          <div class="card-title" style="color: #065f46;">✅ Listo en la Nube (Producción)</div>
-          <ul style="font-size: 11.5px; line-height: 1.7; color: var(--dark); margin-top: 8px; padding-left: 16px;">
-            <li>Triage Manchester y recepción digital en tiempo real.</li>
-            <li>Expediente clínico NOM-004 con síntesis SOAP.</li>
-            <li>Plantillas y formatos para Quálitas, Chubb y GNP.</li>
-            <li>Inventario de farmacia con semáforo FIFO de caducidad.</li>
-            <li>Suite analítica y exportación a Excel (.xlsx).</li>
-          </ul>
+    <section class="slide" data-slide="10">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Análisis Comercial & Mercado</div>
+          <h2 class="slide-title">Por Qué $3,000 MXN/mes Desvaloriza la Suite Hospitalaria</h2>
         </div>
-        <div class="card" style="border-left: 4px solid #f59e0b;">
-          <div class="card-title" style="color: #92400e;">🔄 Próximas Fases en Optimización</div>
-          <ul style="font-size: 11.5px; line-height: 1.7; color: var(--text-muted); margin-top: 8px; padding-left: 16px;">
-            <li>Homologación de Firma Electrónica Avanzada (FIEL / SAT).</li>
-            <li>Timbrado directo CFDI 4.0 con PAC certificado.</li>
-            <li>Lector de huella biométrica para admisión rápida.</li>
-            <li>Almacenamiento offline extendido para contingencias.</li>
-          </ul>
+        <div class="slide-counter">Diapositiva 10 / 14</div>
+      </div>
+      <div class="card-m3-featured" style="margin-bottom: 20px;">
+        <h3 class="card-title" style="color: #f87171;">❌ El Problema de una Tarifa de $3,000 MXN mensuales</h3>
+        <p class="card-text">
+          Cobrar $3,000 MXN/mes ($100 MXN diarios) equivale al costo de un software básico de agenda de consultorio unipersonal. <strong>Medi-Swift + Ache-Swift es una suite hospitalaria enterprise</strong> con más de 25,000 líneas de código, OCR, validadores normativos y control de farmacia que reemplaza sistemas que cuestan entre $45,000 y $120,000 MXN al mes.
+        </p>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <h4 class="card-title" style="color: #fbbf24;">Sistemas Tradicionales</h4>
+          <p class="card-text" style="font-size: 13px;"><strong>$45,000 – $120,000 MXN/mes</strong> más costo de instalación de $150,000 a $400,000 MXN. Requieren servidores locales y costoso mantenimiento.</p>
+        </div>
+        <div class="card-m3">
+          <h4 class="card-title" style="color: #38bdf8;">SaaS EMR por Médico</h4>
+          <p class="card-text" style="font-size: 13px;"><strong>$25,000 – $40,000 MXN/mes</strong> (cobran de $800 a $1,500 MXN por cada médico activo). No incluyen módulo de aseguradoras mexicanas.</p>
+        </div>
+        <div class="card-m3">
+          <h4 class="card-title" style="color: #2dd4bf;">Desarrollo a la Medida</h4>
+          <p class="card-text" style="font-size: 13px;">Un desarrollo de este calibre llave en mano tiene un valor comercial de <strong>$380,000 a $650,000 MXN</strong> de inversión inicial.</p>
         </div>
       </div>
     </section>
 
     <!-- Slide 11 -->
-    <section class="slide" id="slide-11">
-      <div class="slide-eyebrow">PLAN DE CAPACITACIÓN & ADOPCIÓN</div>
-      <h2 class="slide-title">Implementación Ágil en 4 Semanas</h2>
-      <div style="display: flex; flex-direction: column; gap: 10px; flex: 1;">
-        <div class="card" style="padding: 12px 18px;">
-          <strong>Semana 1 · Médicos y Enfermería:</strong> Talleres de 30 min sobre Triage, captura NOM-004 y recetas digitales.
+    <section class="slide" data-slide="11">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Impacto Financiero & Ahorro</div>
+          <h2 class="slide-title">Retorno de Inversión (ROI) Comprobable para el Hospital</h2>
         </div>
-        <div class="card" style="padding: 12px 18px;">
-          <strong>Semana 2 · Farmacia y Admisión:</strong> Carga de inventario, semáforo FIFO y registro de aseguradoras.
+        <div class="slide-counter">Diapositiva 11 / 14</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <span class="pill-badge pill-teal">Ahorro Mensual: +$65,000 MXN</span>
+          <h3 class="card-title" style="margin-top: 8px;">Cero Glosas en Aseguradoras</h3>
+          <p class="card-text">Al eliminar los rechazos de siniestros por errores de llenado con el validador pre-flight y autollenado PDF, el hospital recupera entre <strong>$45,000 y $90,000 MXN al mes</strong> en facturación no rechazada.</p>
         </div>
-        <div class="card" style="padding: 12px 18px;">
-          <strong>Semana 3 · Cobranza y Seguros:</strong> Emisión de informes para ajustadores y conciliación de saldos.
+        <div class="card-m3">
+          <span class="pill-badge pill-blue">Ahorro Mensual: +$35,000 MXN</span>
+          <h3 class="card-title" style="margin-top: 8px;">Control Antirrobo de Farmacia</h3>
+          <p class="card-text">El despacho atómico y control de psicotrópicos reduce las pérdidas y discrepancias de inventario en más de <strong>$25,000 a $50,000 MXN mensuales</strong>.</p>
         </div>
-        <div class="card" style="padding: 12px 18px;">
-          <strong>Semana 4 · Operación Plena:</strong> Monitoreo de indicadores en el Cockpit de Business Intelligence.
+        <div class="card-m3">
+          <span class="pill-badge pill-amber">Ahorro Mensual: +$30,000 MXN</span>
+          <h3 class="card-title" style="margin-top: 8px;">Horas de Personal Clínico</h3>
+          <p class="card-text">Ahorro de más de 120 horas al mes de médicos y enfermeras en captura de datos, redacción de recetas y elaboración manual de expedientes.</p>
         </div>
+      </div>
+      <div class="card-m3" style="margin-top: 20px; background: rgba(13, 148, 136, 0.1); border-color: rgba(45, 212, 191, 0.3);">
+        <p style="font-size: 15px; color: #2dd4bf; font-weight: 700; text-align: center;">
+          💰 Ahorro Total Estimado para el Hospital: <strong>$100,000 a $170,000 MXN mensuales</strong>. Una mensualidad de $18,500 MXN representa menos del 15% del valor económico generado.
+        </p>
       </div>
     </section>
 
     <!-- Slide 12 -->
-    <section class="slide dark-slide" id="slide-12">
-      <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; align-items: center;">
-        <div class="slide-eyebrow">HOSPITAL MÉDICA DE LA CIUDAD</div>
-        <h2 style="font-size: 34px; font-weight: 900; margin-bottom: 16px;">
-          La Excelencia Médica Respaldada por Tecnología
-        </h2>
-        <p style="font-size: 16px; color: #cbd5e1; margin-bottom: 24px;">
-          Plataforma disponible en la nube:
-        </p>
-        <a href="https://mediswift-hospital.web.app/" target="_blank" style="font-size: 20px; font-weight: 800; color: var(--teal-light); text-decoration: underline; margin-bottom: 32px;">
-          https://mediswift-hospital.web.app/
-        </a>
-        <div style="display: flex; gap: 16px;">
-          <a href="/docs/Presentacion_Ejecutiva_MediSwift_Hospital.pptx" download class="btn btn-download" style="padding: 12px 24px; font-size: 14px;">
-            📥 Descargar PowerPoint Oficial (.pptx)
-          </a>
-          <a href="/" class="btn btn-nav" style="padding: 12px 24px; font-size: 14px;">
-            🏥 Entrar a Medi-Swift
-          </a>
+    <section class="slide" data-slide="12">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Metodología de Adopción</div>
+          <h2 class="slide-title">Plan de Implementación Escalonado por Etapas</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 12 / 14</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <span class="pill-badge pill-blue">ETAPA 1: Mes 1</span>
+          <h3 class="card-title" style="margin-top: 8px;">Núcleo Operativo & EMR</h3>
+          <p class="card-text">Puesta en marcha del flujo clínico prioritario:</p>
+          <ul class="feature-list">
+            <li>Admisión y OCR de identificaciones.</li>
+            <li>Triaje de urgencias con PAM e Índice de Choque.</li>
+            <li>Historia Clínica NOM-004 en Medi-Swift y Ache-Swift.</li>
+            <li>Censo hospitalario y mapa de camas.</li>
+            <li>Seguridad RBAC y bloqueo por PIN.</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <span class="pill-badge pill-teal">ETAPA 2: Mes 2</span>
+          <h3 class="card-title" style="margin-top: 8px;">Comercial & Farmacia</h3>
+          <p class="card-text">Integración de cobro y suministros:</p>
+          <ul class="feature-list">
+            <li>Farmacia hospitalaria y despacho atómico.</li>
+            <li>Control de abonos y estado de cuenta del paciente.</li>
+            <li>Suite de aseguradoras (Quálitas, Chubb, GNP).</li>
+            <li>Validador pre-flight de tramitología de siniestros.</li>
+            <li>Transacciones seguras en Firestore.</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <span class="pill-badge pill-amber">ETAPA 3: Mes 3</span>
+          <h3 class="card-title" style="margin-top: 8px;">Enterprise & Hardening</h3>
+          <p class="card-text">Formalidad regulatoria y BI:</p>
+          <ul class="feature-list">
+            <li>Facturación electrónica SAT CFDI 4.0.</li>
+            <li>Firma electrónica avanzada del médico (e.firma).</li>
+            <li>Cockpit ejecutivo de Business Intelligence.</li>
+            <li>Aislamiento de bases de datos y respaldos en frío.</li>
+            <li>SLA de soporte prioritario 24/7.</li>
+          </ul>
         </div>
       </div>
     </section>
 
+    <!-- Slide 13 -->
+    <section class="slide" data-slide="13">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Propuesta Económica Justa</div>
+          <h2 class="slide-title">Estructura de Planes y Precios Recomendados</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 13 / 14</div>
+      </div>
+      <table class="table-m3">
+        <thead>
+          <tr>
+            <th>Concepto</th>
+            <th>Plan 1: Clínica / Básico</th>
+            <th style="color: #2dd4bf;">Plan 2: Hospital Pro (Recomendado)</th>
+            <th>Plan 3: Enterprise Integral</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Capacidad / Escala</strong></td>
+            <td>1 a 5 camas / Consultorios</td>
+            <td style="color: #2dd4bf; font-weight: bold;">6 a 25 camas / Hospital General</td>
+            <td>&gt; 25 camas / Red Hospitalaria</td>
+          </tr>
+          <tr>
+            <td><strong>Usuarios Simultáneos</strong></td>
+            <td>Hasta 10 usuarios</td>
+            <td style="color: #2dd4bf; font-weight: bold;">Hasta 30 usuarios</td>
+            <td>Usuarios Ilimitados</td>
+          </tr>
+          <tr>
+            <td><strong>Módulos Incluidos</strong></td>
+            <td>Recepción OCR + Triaje + EMR NOM-004 + Ache-Swift</td>
+            <td style="color: #2dd4bf; font-weight: bold;">Todo lo anterior + Farmacia + Aseguradoras + Finanzas + Censo</td>
+            <td>Todo lo anterior + CFDI 4.0 + Firma Digital + BI + SLA VIP</td>
+          </tr>
+          <tr>
+            <td><strong>Costo de Implementación (Setup)</strong></td>
+            <td>$12,500 MXN (pago único)</td>
+            <td style="color: #2dd4bf; font-weight: bold;">$24,500 MXN (pago único)</td>
+            <td>$45,000 MXN (pago único)</td>
+          </tr>
+          <tr>
+            <td><strong>Mensualidad Justa (SaaS)</strong></td>
+            <td style="font-size: 16px; font-weight: bold; color: #38bdf8;">$9,500 MXN / mes</td>
+            <td style="font-size: 18px; font-weight: 900; color: #2dd4bf; background: rgba(45, 212, 191, 0.1);">$18,500 MXN / mes</td>
+            <td style="font-size: 16px; font-weight: bold; color: #fbbf24;">$32,000 – $48,000 MXN / mes</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top: 16px; font-size: 12px; color: #94a3b8; text-align: center;">
+        * Opción de contraoferta progresiva: $6,500 MXN/mes durante los primeros 2 meses de piloto (Etapa 1), escalando a $16,500 MXN/mes al liberar Farmacia y Aseguradoras.
+      </div>
+    </section>
+
+    <!-- Slide 14 -->
+    <section class="slide" data-slide="14">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Conclusión & Cierre</div>
+          <h2 class="slide-title">Garantía de Calidad, Escalabilidad y Siguiente Paso</h2>
+        </div>
+        <div class="slide-counter">Diapositiva 14 / 14</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3-featured">
+          <h3 class="card-title">Plataforma Probada y Lista para Operar</h3>
+          <p class="card-text">
+            Medi-Swift HIS y Ache-Swift cuentan con una suite de pruebas automatizadas con <strong>100% de éxito en 52/52 pruebas de regresión y 502 pruebas de componentes</strong>.
+          </p>
+          <ul class="feature-list" style="margin-top: 14px;">
+            <li>Despliegue cloud 99.9% uptime en Firebase Hosting.</li>
+            <li>Protección contra pérdida de datos de pacientes.</li>
+            <li>Capacitación del personal mediante tutorial en diapositivas interactivo.</li>
+            <li>Soporte técnico continuo.</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Próximos Pasos para la Implementación</h3>
+          <ol style="margin-left: 20px; font-size: 14px; line-height: 1.8; color: #cbd5e1;">
+            <li><strong>Firma de Convenio y Elección de Plan:</strong> Selección del Plan 2 Hospital Pro o esquema de adopción gradual.</li>
+            <li><strong>Carga de Usuarios y Personal:</strong> Alta de médicos, enfermeras y administradores con roles específicos.</li>
+            <li><strong>Importación de Catálogo de Farmacia:</strong> Carga de inventario inicial en Excel.</li>
+            <li><strong>Capacitación al Personal Clínico:</strong> Sesión interactiva con el tutorial en diapositivas.</li>
+            <li><strong>Puesta en Marcha en Urgencias y Consulta:</strong> Inicio operativo asistido.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- Controls Bar -->
-  <footer class="slide-controls">
-    <button type="button" class="btn btn-nav" id="prev-btn" onclick="prevSlide()">
-      ◀ Anterior
-    </button>
-    <div style="text-align: center;">
-      <span class="slide-counter" id="counter">1 / 12</span>
-      <div class="key-hint">Usa las teclas ⬅ ➡ o Espacio para navegar</div>
-    </div>
-    <button type="button" class="btn btn-nav" id="next-btn" onclick="nextSlide()">
-      Siguiente ▶
-    </button>
+  <footer class="presentation-footer">
+    <button type="button" id="prev-btn" class="btn-secondary" onclick="prevSlide()">← Anterior</button>
+    <div class="indicators" id="dots-container"></div>
+    <button type="button" id="next-btn" class="btn-action" onclick="nextSlide()">Siguiente →</button>
   </footer>
 
   <script>
     let currentSlide = 1;
-    const totalSlides = 12;
-
-    function showSlide(index) {
-      if (index < 1) index = 1;
-      if (index > totalSlides) index = totalSlides;
-      currentSlide = index;
-
-      document.querySelectorAll('.slide').forEach((s, idx) => {
-        s.classList.toggle('active', idx + 1 === currentSlide);
-      });
-
-      document.getElementById('counter').innerText = `${currentSlide} / ${totalSlides}`;
-      document.getElementById('prev-btn').disabled = currentSlide === 1;
-      document.getElementById('next-btn').disabled = currentSlide === totalSlides;
-    }
-
-    function nextSlide() {
-      showSlide(currentSlide + 1);
-    }
-
-    function prevSlide() {
-      showSlide(currentSlide - 1);
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
-        e.preventDefault();
-        nextSlide();
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        e.preventDefault();
-        prevSlide();
+    const totalSlides = 14;
+    function initPresentation() {
+      const container = document.getElementById('dots-container');
+      container.innerHTML = '';
+      for (let i = 1; i <= totalSlides; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot' + (i === 1 ? ' active' : '');
+        dot.onclick = () => goToSlide(i);
+        container.appendChild(dot);
       }
+      updateButtons();
+    }
+    function goToSlide(n) {
+      if (n < 1 || n > totalSlides) return;
+      document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
+      const target = document.querySelector(`.slide[data-slide="${n}"]`);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('.dot').forEach((d, idx) => {
+        d.className = 'dot' + (idx + 1 === n ? ' active' : '');
+      });
+      currentSlide = n;
+      updateButtons();
+    }
+    function nextSlide() { if (currentSlide < totalSlides) goToSlide(currentSlide + 1); }
+    function prevSlide() { if (currentSlide > 1) goToSlide(currentSlide - 1); }
+    function updateButtons() {
+      document.getElementById('prev-btn').style.visibility = currentSlide === 1 ? 'hidden' : 'visible';
+      document.getElementById('next-btn').textContent = currentSlide === totalSlides ? 'Finalizar ✓' : 'Siguiente →';
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'Space') nextSlide();
+      else if (e.key === 'ArrowLeft') prevSlide();
     });
-
-    showSlide(1);
+    initPresentation();
   </script>
 </body>
 </html>

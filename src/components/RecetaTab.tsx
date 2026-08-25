@@ -20,6 +20,7 @@ import { VademecumViewerModal } from './pharmacy/VademecumViewerModal';
 import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasRecetaData } from '../utils/sectionData';
+import { HIGH_FREQUENCY_RX_REGIMENS, type RxTemplate } from '../constants/clinicalMacros';
 
 interface Props {
   patient: Patient;
@@ -141,6 +142,13 @@ export const RecetaTab = ({
     setReceta((prev) => (prev ? `${prev}\n• ${pos}` : `• ${pos}`));
   };
 
+  const handleApplyTemplate = (tmpl: RxTemplate) => {
+    if (fieldsLocked) return;
+    const nextItems = [...structuredItems, ...tmpl.items];
+    setStructuredItems(nextItems);
+    setReceta(recetaToString(nextItems));
+  };
+
   const handleSave = async () => {
     const payload: Partial<Patient> & { id: string } = {
       id: patient.id,
@@ -176,6 +184,41 @@ export const RecetaTab = ({
                 <li key={idx}>{w}</li>
               ))}
             </ul>
+          </div>
+        </div>
+      )}
+
+      {/* Esquemas de Prescripción de Alta Frecuencia 1-Click */}
+      {!fieldsLocked && (
+        <div className={`p-3.5 rounded-2xl border ${theme.panelAlt} ${theme.border} shadow-xs`}>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+              <Pill className="w-4 h-4 text-teal-500" />
+              Esquemas Terapéuticos Frecuentes (1-Click Prescripción)
+            </span>
+            <span className="text-[10px] text-slate-500 font-medium">Inserta fármacos y posología estándar</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            {HIGH_FREQUENCY_RX_REGIMENS.map((tmpl) => (
+              <button
+                key={tmpl.id}
+                type="button"
+                onClick={() => handleApplyTemplate(tmpl)}
+                className="p-2.5 min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500 hover:shadow-xs text-left transition flex items-center gap-2 group"
+              >
+                <div className="p-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 group-hover:scale-110 transition shrink-0">
+                  <Sparkles className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate group-hover:text-teal-600 transition">
+                    {tmpl.title}
+                  </div>
+                  <div className="text-[10px] text-slate-500 truncate">
+                    {tmpl.items.length} fármaco(s)
+                  </div>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -218,7 +261,7 @@ export const RecetaTab = ({
                     <button
                       type="button"
                       onClick={() => setShowVademecum(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-xs transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-xs transition"
                       title="Consultar fichas técnicas, dosificación e interacciones"
                     >
                       <BookOpen className="w-4 h-4" />
@@ -227,7 +270,7 @@ export const RecetaTab = ({
                     <button
                       type="button"
                       onClick={() => printRecetaMedica({ ...patient, receta }, receta, logoUrl, physician)}
-                      className="his-btn-print flex items-center gap-1.5"
+                      className="his-btn-print flex items-center gap-1.5 min-h-[44px]"
                       title="Imprimir receta membretada (2 medias cartas por hoja)"
                     >
                       <Printer className="w-4 h-4" strokeWidth={1.75} />
@@ -246,7 +289,7 @@ export const RecetaTab = ({
                   Medicamentos en Receta ({structuredItems.length})
                 </label>
                 {structuredItems.length > 0 && (
-                  <span className="text-[11px] font-bold text-teal-700 dark:text-teal-400 bg-teal-500/10 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] font-bold text-teal-700 dark:text-teal-400 bg-teal-500/10 px-2.5 py-1 rounded-full">
                     {structuredItems.length} fármaco(s) listos
                   </span>
                 )}
@@ -298,8 +341,9 @@ export const RecetaTab = ({
                           <button
                             type="button"
                             onClick={() => handleRemoveItem(idx)}
-                            className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 hover:text-red-600 transition"
+                            className="p-2.5 min-h-[44px] min-w-[44px] rounded-xl text-red-500 hover:bg-red-500/15 hover:text-red-600 transition flex items-center justify-center"
                             title="Eliminar de la receta"
+                            aria-label={`Eliminar ${item.medicamento} de la receta`}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>

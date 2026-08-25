@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { collection, doc, setDoc, onSnapshot, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
@@ -7,15 +7,32 @@ import type { SessionIdentity } from '../types/comms';
 import type { UserProfile } from '../types/auth';
 import { firestoreErrorMessage, stripUndefined } from '../utils/firestore';
 import { AcheSwiftSyncService } from '../services/acheSwiftSyncService';
+import { acheSwiftToMediSwiftPatient, type AcheSwiftFormData } from '../utils/acheSwiftAdapter';
 
 const PRIORITY_ORDER = { Rojo: 1, Amarillo: 2, Verde: 3 } as const;
 
 function sortPatients(list: Patient[]): Patient[] {
-  return [...list].sort((a, b) => {
+  const map = new Map<string, Patient>();
+  // Deduplicar por ID conservando la versión más reciente
+  for (const p of list) {
+    if (!p.id) continue;
+    const existing = map.get(p.id);
+    if (!existing || (p.rev ?? 0) >= (existing.rev ?? 0)) {
+      map.set(p.id, p);
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => {
     const pa = PRIORITY_ORDER[a.prioridad] ?? 4;
     const pb = PRIORITY_ORDER[b.prioridad] ?? 4;
     if (pa !== pb) return pa - pb;
-    return new Date(b.fechaIngreso).getTime() - new Date(a.fechaIngreso).getTime();
+    const getTime = (val: unknown): number => {
+      if (!val) return 0;
+      if (typeof val === 'string' || typeof val === 'number') return new Date(val).getTime();
+      if (val instanceof Date) return val.getTime();
+      return 0;
+    };
+    return getTime(b.fechaIngreso || b.lastModifiedAt) - getTime(a.fechaIngreso || a.lastModifiedAt);
   });
 }
 
@@ -23,6 +40,7 @@ export function usePatients(user: User | null) {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const patientMapRef = useRef<Map<string, Patient>>(new Map());
 
   useEffect(() => {
     if (!user) {
@@ -32,12 +50,15 @@ export function usePatients(user: User | null) {
     }
 
     setLoading(true);
-    const unsubSnapshot = onSnapshot(
+
+    // 1. Escuchar la colección principal /patients
+    const unsubPatients = onSnapshot(
       collection(db, 'patients'),
       (snapshot) => {
-        const list: Patient[] = [];
-        snapshot.forEach((d) => list.push({ id: d.id, ...d.data() } as Patient));
-        setPatients(sortPatients(list));
+        snapshot.forEach((d) => {
+          patientMapRef.current.set(d.id, { id: d.id, ...d.data() } as Patient);
+        });
+        setPatients(sortPatients(Array.from(patientMapRef.current.values())));
         setSyncError(null);
         setLoading(false);
       },
@@ -53,21 +74,45 @@ export function usePatients(user: User | null) {
       },
     );
 
-    // Iniciar el listener global de fondo para Ache-Swift
-    const unsubGlobalSync = AcheSwiftSyncService.startGlobalSyncListener(db, (updatedPatient) => {
-      setPatients((prev) => {
-        const idx = prev.findIndex((p) => p.id === updatedPatient.id);
-        if (idx < 0) {
-          return sortPatients([...prev, updatedPatient]);
+    // 2. Escuchar en tiempo real la colección de Ache-Swift /hc_pacientes_global
+    const unsubHcGlobal = onSnapshot(
+      collection(db, 'hc_pacientes_global'),
+      (snapshot) => {
+        let changed = false;
+        snapshot.forEach((d) => {
+          const raw = d.data();
+          const asData = (raw.data || raw) as AcheSwiftFormData;
+          const patientId = d.id;
+          const existing = patientMapRef.current.get(patientId);
+          
+          // Solo sobrescribe si no existe o si la revisión de Ache-Swift es más reciente
+          const acheRev = Number(raw.rev) || 0;
+          const existingRev = Number(existing?.rev) || 0;
+          if (!existing || acheRev >= existingRev) {
+            const converted = acheSwiftToMediSwiftPatient(asData, existing);
+            converted.id = patientId;
+            patientMapRef.current.set(patientId, converted);
+            changed = true;
+          }
+        });
+        if (changed) {
+          setPatients(sortPatients(Array.from(patientMapRef.current.values())));
         }
-        const next = [...prev];
-        next[idx] = { ...next[idx], ...updatedPatient };
-        return sortPatients(next);
-      });
+      },
+      (err) => {
+        console.warn('Firestore hc_pacientes_global listener:', err);
+      },
+    );
+
+    // 3. Iniciar el listener global de BroadcastChannel para Ache-Swift
+    const unsubGlobalSync = AcheSwiftSyncService.startGlobalSyncListener(db, (updatedPatient) => {
+      patientMapRef.current.set(updatedPatient.id, updatedPatient);
+      setPatients(sortPatients(Array.from(patientMapRef.current.values())));
     });
 
     return () => {
-      unsubSnapshot();
+      unsubPatients();
+      unsubHcGlobal();
       unsubGlobalSync();
     };
   }, [user]);
@@ -103,6 +148,7 @@ export function usePatients(user: User | null) {
         
         // Sincronización continua de base de datos con Ache-Swift (hc_pacientes_global)
         const fullMerged = {
+          ...patientMapRef.current.get(updatedPatient.id),
           ...updatedPatient,
           ...auditFields,
           rev,
@@ -114,20 +160,9 @@ export function usePatients(user: User | null) {
         throw new Error(firestoreErrorMessage(err));
       }
 
-      // Actualización optimista: la UI refleja el guardado de inmediato
-      // (onSnapshot confirmará/refinará en cuanto llegue del servidor).
+      // Actualización optimista
       setPatients((prev) => {
-        const idx = prev.findIndex((p) => p.id === updatedPatient.id);
-        if (idx < 0) {
-          return sortPatients([...prev, { ...(updatedPatient as Patient), ...auditFields, rev }]);
-        }
-        const next = [...prev];
-        next[idx] = {
-          ...next[idx],
-          ...updatedPatient,
-          ...auditFields,
-          rev,
-        } as Patient;
+        const next = prev.map((p) => (p.id === updatedPatient.id ? { ...p, ...updatedPatient, rev } : p));
         return sortPatients(next);
       });
     },
@@ -135,17 +170,28 @@ export function usePatients(user: User | null) {
   );
 
   const deletePatient = useCallback(
-    async (patientId: string) => {
-      if (!user) throw new Error('Sin sesión activa');
+    async (id: string) => {
+      if (!user) throw new Error('Sin sesión activa. Vuelva a iniciar sesión.');
       try {
-        await deleteDoc(doc(db, 'patients', patientId));
+        await deleteDoc(doc(db, 'patients', id));
+        try {
+          await deleteDoc(doc(db, 'hc_pacientes_global', id));
+        } catch (e) {}
+        patientMapRef.current.delete(id);
+        setPatients((prev) => prev.filter((p) => p.id !== id));
       } catch (err) {
-        throw new Error(firestoreErrorMessage(err, 'Error al eliminar paciente'));
+        console.error('deletePatient failed:', err);
+        throw new Error(firestoreErrorMessage(err));
       }
-      setPatients((prev) => prev.filter((p) => p.id !== patientId));
     },
     [user],
   );
 
-  return { patients, loading, syncError, savePatient, deletePatient };
+  return {
+    patients,
+    loading,
+    syncError,
+    savePatient,
+    deletePatient,
+  };
 }

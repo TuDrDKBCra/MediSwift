@@ -1,8 +1,17 @@
 import type { AppSection } from './navigation';
 import type { AppAction, ClinicalTabId, UserRole } from '../types/auth';
 
-export const MEDICAL_ROLES: UserRole[] = ['medico', 'cirujano', 'especialista'];
+export const CAN_EDIT_BEDS = 'editBeds';
 
+/** Roles that require a professional license (cedula) */
+export const MEDICAL_ROLES: UserRole[] = [
+  'medico',
+  'cirujano',
+  'especialista',
+  'enfermeria',
+];
+
+/** Returns true if the role requires a professional license */
 export function requiresCedulaProfesional(role: UserRole): boolean {
   return MEDICAL_ROLES.includes(role);
 }

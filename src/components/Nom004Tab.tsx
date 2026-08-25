@@ -69,35 +69,35 @@ export const Nom004Tab = ({ patient, theme, profile }: Props) => {
         title="Expediente / historia clínica hospitalaria"
         subtitle="NOM-004 · Documentos clínicos del hospital (no es informe de aseguradora ni cobranza)"
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => downloadHistoriaClinicaDocx(patient, profile, nota)}
-              className="his-btn-primary"
+              className="his-btn-primary min-h-[44px] flex items-center gap-1.5"
               title="Historia clínica hospitalaria en Word con los datos capturados"
             >
               <Download className="w-4 h-4" strokeWidth={1.75} />
-              Historia clínica (Word)
+              <span>Historia clínica (Word)</span>
             </button>
             <button
               type="button"
               onClick={handlePrintHospital}
-              className="his-btn-print"
+              className="his-btn-print min-h-[44px] flex items-center gap-1.5"
               title="PDF genérico hospital (no es informe de aseguradora)"
             >
               <Printer className="w-4 h-4" strokeWidth={1.75} />
-              Formato hospital PDF
+              <span>Formato hospital PDF</span>
             </button>
             <button
               type="button"
               onClick={() => setShowResumenModal(true)}
-              className="his-btn-print"
+              className="his-btn-print min-h-[44px] flex items-center gap-1.5"
               title="Abre el editor y visor del resumen en prosa para la unidad de derechohabiencia (SOAP)"
             >
               <FileText className="w-4 h-4" strokeWidth={1.75} />
-              Resumen derechohabiencia (SOAP)
+              <span>Resumen derechohabiencia (SOAP)</span>
             </button>
-          </>
+          </div>
         }
       >
         <div ref={printRef} className="font-mono text-sm">

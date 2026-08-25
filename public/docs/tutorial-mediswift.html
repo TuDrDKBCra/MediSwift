@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tutorial Interactivo en Diapositivas — Medi-Swift & Ache-Swift</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --md-primary: #006a6a;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --radius-full: 9999px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Roboto', 'Google Sans', system-ui, sans-serif;
+      background: #08111e;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .top-bar {
+      background: rgba(12, 22, 38, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand-title {
+      font-family: 'Google Sans', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: #2dd4bf;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      font-size: 11px;
+      background: rgba(45, 212, 191, 0.2);
+      color: #2dd4bf;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      font-weight: 700;
+    }
+    .btn-action {
+      background: #0d9488; color: white; border: none; padding: 8px 16px;
+      border-radius: var(--radius-full); font-size: 13px; font-weight: 700;
+      cursor: pointer; text-decoration: none;
+    }
+    .btn-action:hover { background: #0f766e; }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08); color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.15); padding: 8px 14px;
+      border-radius: var(--radius-full); font-size: 13px; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+    }
+    .presentation-container {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 30px 20px; max-width: 1100px; margin: 0 auto; width: 100%;
+    }
+    .slide {
+      display: none; width: 100%; background: #0f1d32;
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--radius-lg);
+      padding: 36px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      animation: fadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .slide.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .slide-header {
+      margin-bottom: 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end;
+    }
+    .slide-category { font-size: 12px; font-weight: 800; text-transform: uppercase; color: #2dd4bf; }
+    .slide-title { font-family: 'Google Sans', sans-serif; font-size: 25px; font-weight: 800; color: #ffffff; }
+    .slide-counter { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #94a3b8; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .card-m3 {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md); padding: 20px;
+    }
+    .card-title { font-family: 'Google Sans', sans-serif; font-size: 16px; font-weight: 700; color: #38bdf8; margin-bottom: 8px; }
+    .card-text { font-size: 13.5px; color: #cbd5e1; line-height: 1.55; }
+    .step-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: var(--radius-full);
+      background: #0d9488; color: white; font-weight: bold; font-size: 13px; margin-right: 8px;
+    }
+    .presentation-footer {
+      width: 100%; max-width: 1100px; margin: 12px auto 24px;
+      display: flex; justify-content: space-between; align-items: center; padding: 0 10px;
+    }
+    .indicators { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: var(--radius-full); background: rgba(255, 255, 255, 0.2); cursor: pointer; }
+    .dot.active { width: 26px; background: #2dd4bf; }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand-title">
+      <span>📘 Tutorial Interactivo en Diapositivas</span>
+      <span class="brand-badge">Guía Operativa Integral</span>
+    </div>
+    <div class="nav-controls" style="display: flex; gap: 10px;">
+      <a href="/docs/presentacion-mediswift.html" class="btn-secondary">🏥 Presentación Medi-Swift</a>
+      <a href="/docs/presentacion-acheswift.html" class="btn-secondary">⚡ Presentación Ache-Swift</a>
+      <a href="/" class="btn-action">← Volver al Sistema</a>
+    </div>
+  </header>
+
+  <main class="presentation-container">
+    <!-- Diapositiva 1 -->
+    <section class="slide active" data-slide="1">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Introducción & Bienvenida</div>
+          <h1 class="slide-title">Guía Paso a Paso para el Personal Hospitalario</h1>
+        </div>
+        <div class="slide-counter">Paso 1 / 12</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3" style="background: rgba(13, 148, 136, 0.08); border-color: rgba(45, 212, 191, 0.3);">
+          <h3 class="card-title">Bienvenido a Medi-Swift & Ache-Swift</h3>
+          <p class="card-text">
+            Este tutorial en diapositivas te guiará a través de cada módulo de la plataforma para que aprendas a utilizar todas las herramientas en tu rol diario:
+          </p>
+          <ul style="list-style: none; margin-top: 12px; font-size: 13.5px; line-height: 1.8; color: #cbd5e1;">
+            <li>🧑‍💼 <strong>Recepción y Admisión:</strong> Registro y escaneo OCR de INE.</li>
+            <li>🩺 <strong>Médicos y Enfermería:</strong> Triaje, signos vitales y notas NOM-004.</li>
+            <li>💊 <strong>Farmacia:</strong> Despacho y recepción de solicitudes.</li>
+            <li>💼 <strong>Coordinación de Aseguradoras:</strong> Autollenado de PDF y cobro.</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Atajos de Teclado Útiles</h3>
+          <ul style="list-style: none; font-size: 13px; line-height: 1.8; color: #cbd5e1;">
+            <li><code>Alt + N</code> : Registrar Nuevo Paciente</li>
+            <li><code>Alt + B</code> : Abrir Buscador de Pacientes</li>
+            <li><code>Alt + F</code> : Ir al Módulo de Farmacia</li>
+            <li><code>Alt + S</code> : Guardar Nota / Receta Actual</li>
+            <li><code>Flechas / Espacio</code> : Avanzar en este tutorial</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 2 -->
+    <section class="slide" data-slide="2">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Recepción & Admisión</div>
+          <h2 class="slide-title">Paso 1: Registro de Paciente & Escaneo OCR</h2>
+        </div>
+        <div class="slide-counter">Paso 2 / 12</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <div style="display: flex; align-items: center; margin-bottom: 8px;">
+            <span class="step-badge">1</span>
+            <h3 class="card-title" style="margin: 0;">Clic en "Nuevo Ingreso"</h3>
+          </div>
+          <p class="card-text">Presiona el botón azul en la barra superior o usa el atajo <code>Alt + N</code>.</p>
+        </div>
+        <div class="card-m3">
+          <div style="display: flex; align-items: center; margin-bottom: 8px;">
+            <span class="step-badge">2</span>
+            <h3 class="card-title" style="margin: 0;">Sube el INE o Pase</h3>
+          </div>
+          <p class="card-text">Arrastra la foto del INE o pase médico. El OCR rellenará automáticamente nombre, CURP, edad y sexo.</p>
+        </div>
+        <div class="card-m3">
+          <div style="display: flex; align-items: center; margin-bottom: 8px;">
+            <span class="step-badge">3</span>
+            <h3 class="card-title" style="margin: 0;">Asigna Prioridad</h3>
+          </div>
+          <p class="card-text">Selecciona la prioridad de triaje (Rojo, Amarillo o Verde) y guarda el ingreso.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 3 -->
+    <section class="slide" data-slide="3">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Urgencias & Enfermería</div>
+          <h2 class="slide-title">Paso 2: Registro de Signos Vitales</h2>
+        </div>
+        <div class="slide-counter">Paso 3 / 12</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Ingreso de Parámetros Fisiológicos</h3>
+          <p class="card-text">
+            En la pestaña <strong>Signos Vitales</strong>, captura:
+          </p>
+          <ul style="margin-left: 20px; font-size: 13.5px; line-height: 1.7; color: #cbd5e1; margin-top: 8px;">
+            <li>Presión Arterial (PAS / PAD) → Calcula la <strong>PAM</strong> automáticamente.</li>
+            <li>Frecuencia Cardíaca → Alerta si el <strong>Índice de Choque &gt; 0.9</strong>.</li>
+            <li>Frecuencia Respiratoria, Temperatura y Saturación O2.</li>
+            <li>Glucosa capilar → Alerta visual de hipo/hiperglucemia.</li>
+          </ul>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Escalas Neurológica y de Dolor</h3>
+          <p class="card-text">
+            Selecciona las respuestas de la <strong>Escala de Glasgow (GCS)</strong> y el nivel en la <strong>Escala EVA (0-10)</strong>. Presiona "Guardar Signos Vitales" para bloquear la medición y timbrarla en el expediente.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 4 -->
+    <section class="slide" data-slide="4">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Médico Tratante</div>
+          <h2 class="slide-title">Paso 3: Historia Clínica NOM-004 y CIE-10</h2>
+        </div>
+        <div class="slide-counter">Paso 4 / 12</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Llenado en Medi-Swift o Ache-Swift</h3>
+          <p class="card-text">
+            Completa las 11 secciones normadas. Puedes abrir la suite complementaria con el botón <strong>"Abrir en Ache-Swift"</strong> para usar el editor de pantalla completa.
+          </p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Búsqueda de Diagnósticos</h3>
+          <p class="card-text">
+            En la sección de Diagnósticos, escribe palabras clave como <em>"Apendicitis", "Neumonía", "Diabetes"</em>. El autocompletado CIE-10 inyectará el código oficial inmediatamente.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 5 -->
+    <section class="slide" data-slide="5">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Prescripción</div>
+          <h2 class="slide-title">Paso 4: Receta Médica y Farmacovigilancia</h2>
+        </div>
+        <div class="slide-counter">Paso 5 / 12</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <h3 class="card-title">1. Selecciona el Fármaco</h3>
+          <p class="card-text">Escribe el nombre del medicamento o elije de la lista de inventario de farmacia.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">2. Alerta de Alergias</h3>
+          <p class="card-text">Si el paciente es alérgico a Penicilinas o AINEs, el sistema bloqueará la receta con advertencia.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">3. Enviar a Farmacia</h3>
+          <p class="card-text">Presiona "Enviar a Farmacia" para despachar automáticamente e imprime la receta doble.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 6 -->
+    <section class="slide" data-slide="6">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Almacén de Farmacia</div>
+          <h2 class="slide-title">Paso 5: Despacho Hospitalario</h2>
+        </div>
+        <div class="slide-counter">Paso 6 / 12</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Recepción de Pedidos en Vivo</h3>
+          <p class="card-text">
+            El personal de farmacia ve las solicitudes entrantes en la pestaña <strong>Farmacia</strong> en tiempo real con sonido de notificación.
+          </p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Despacho Atómico</h3>
+          <p class="card-text">
+            Presiona <strong>"Aceptar Solicitud"</strong> y luego <strong>"Despachar Medicamentos"</strong>. El inventario se decrementa automáticamente y el costo se carga a la cuenta del paciente.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 7 -->
+    <section class="slide" data-slide="7">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Administración & Cobranza</div>
+          <h2 class="slide-title">Paso 6: Finanzas y Estado de Cuenta</h2>
+        </div>
+        <div class="slide-counter">Paso 7 / 12</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Carga de Conceptos y Tarifario</h3>
+          <p class="card-text">
+            En la pestaña <strong>Finanzas</strong>, agrega servicios médicos, derechos de quirófano o insumos directamente desde el tarifario hospitalario.
+          </p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Registro de Abonos y Saldo</h3>
+          <p class="card-text">
+            Registra abonos en efectivo, tarjeta o transferencia. El sistema calcula en vivo el saldo pendiente y genera el Estado de Cuenta oficial para liquidación.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 8 -->
+    <section class="slide" data-slide="8">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Coordinación de Seguros</div>
+          <h2 class="slide-title">Paso 7: Trámite de Aseguradora (Quálitas / Chubb / GNP)</h2>
+        </div>
+        <div class="slide-counter">Paso 8 / 12</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <h3 class="card-title">1. Pre-Flight Check</h3>
+          <p class="card-text">Verifica que el semáforo de requisitos esté al 100% (firma, diagnóstico CIE-10 y póliza).</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">2. Llenar Informe PDF</h3>
+          <p class="card-text">Presiona "Generar Informe Quálitas" o "Informe Chubb". El PDF oficial se rellenará en 2 segundos.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">3. Monitor de Límite</h3>
+          <p class="card-text">Monitorea la barra de monto autorizado para solicitar ampliación de cobertura si es necesario.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 9 -->
+    <section class="slide" data-slide="9">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Gestión de Piso</div>
+          <h2 class="slide-title">Paso 8: Censo de Camas & Estatus de Pacientes</h2>
+        </div>
+        <div class="slide-counter">Paso 9 / 12</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Transición de Estados Clínicos</h3>
+          <p class="card-text">
+            Cambia el estado del paciente: <em>En Espera → En Consulta → Observación → Hospitalizado → Alta Médica</em>. El sistema bloquea el alta si falta la nota médica obligatoria.
+          </p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Mapa de Camas</h3>
+          <p class="card-text">
+            Reasigna camas con 1 clic y visualiza el semáforo de tiempo de permanencia para agilizar la rotación de urgencias.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 10 -->
+    <section class="slide" data-slide="10">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Dirección Médica</div>
+          <h2 class="slide-title">Paso 9: Reportes & Business Intelligence</h2>
+        </div>
+        <div class="slide-counter">Paso 10 / 12</div>
+      </div>
+      <div class="grid-3">
+        <div class="card-m3">
+          <h3 class="card-title">Cockpit Ejecutivo</h3>
+          <p class="card-text">Métricas en vivo de ingresos, ocupación de camas, tiempos de espera y facturación total.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Filtros Cruzados</h3>
+          <p class="card-text">Segmenta por médico tratante, aseguradora, diagnóstico CIE-10 o rango de fechas.</p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Exportación Excel</h3>
+          <p class="card-text">Descarga reportes listos para auditorías contables y presentaciones de dirección.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 11 -->
+    <section class="slide" data-slide="11">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Seguridad de la Información</div>
+          <h2 class="slide-title">Paso 10: Bloqueo de Sesión & Roles (RBAC)</h2>
+        </div>
+        <div class="slide-counter">Paso 11 / 12</div>
+      </div>
+      <div class="grid-2">
+        <div class="card-m3">
+          <h3 class="card-title">Bloqueo Rápido por PIN</h3>
+          <p class="card-text">
+            Al retirarte de la computadora de urgencias, presiona el candado en la barra superior o bloquea la pantalla. El expediente quedará protegido de accesos no autorizados.
+          </p>
+        </div>
+        <div class="card-m3">
+          <h3 class="card-title">Permisos por Rol</h3>
+          <p class="card-text">
+            Cada usuario solo ve lo que le corresponde: Recepción no puede modificar notas médicas, y médicos no pueden alterar tarifas sin autorización.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diapositiva 12 -->
+    <section class="slide" data-slide="12">
+      <div class="slide-header">
+        <div>
+          <div class="slide-category">Finalización</div>
+          <h2 class="slide-title">¡Estás Listo para Usar Medi-Swift HIS!</h2>
+        </div>
+        <div class="slide-counter">Paso 12 / 12</div>
+      </div>
+      <div class="card-m3" style="background: rgba(13, 148, 136, 0.12); border-color: rgba(45, 212, 191, 0.4); padding: 26px; text-align: center;">
+        <h3 class="card-title" style="font-size: 22px; color: #2dd4bf; justify-content: center;">🎉 Capacitación Completada</h3>
+        <p class="card-text" style="font-size: 15px; margin-top: 10px;">
+          Puedes consultar este tutorial en cualquier momento desde el menú de ayuda o presionando el botón de tutorial en la barra superior.
+        </p>
+        <div style="margin-top: 20px;">
+          <a href="/" class="btn-action" style="font-size: 15px; padding: 10px 24px;">Comenzar a Trabajar en Medi-Swift →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="presentation-footer">
+    <button type="button" id="prev-btn" class="btn-secondary" onclick="prevSlide()">← Anterior</button>
+    <div class="indicators" id="dots-container"></div>
+    <button type="button" id="next-btn" class="btn-action" onclick="nextSlide()">Siguiente →</button>
+  </footer>
+
+  <script>
+    let currentSlide = 1;
+    const totalSlides = 12;
+    function initPresentation() {
+      const container = document.getElementById('dots-container');
+      container.innerHTML = '';
+      for (let i = 1; i <= totalSlides; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot' + (i === 1 ? ' active' : '');
+        dot.onclick = () => goToSlide(i);
+        container.appendChild(dot);
+      }
+      updateButtons();
+    }
+    function goToSlide(n) {
+      if (n < 1 || n > totalSlides) return;
+      document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
+      const target = document.querySelector(`.slide[data-slide="${n}"]`);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('.dot').forEach((d, idx) => {
+        d.className = 'dot' + (idx + 1 === n ? ' active' : '');
+      });
+      currentSlide = n;
+      updateButtons();
+    }
+    function nextSlide() { if (currentSlide < totalSlides) goToSlide(currentSlide + 1); }
+    function prevSlide() { if (currentSlide > 1) goToSlide(currentSlide - 1); }
+    function updateButtons() {
+      document.getElementById('prev-btn').style.visibility = currentSlide === 1 ? 'hidden' : 'visible';
+      document.getElementById('next-btn').textContent = currentSlide === totalSlides ? 'Finalizar ✓' : 'Siguiente →';
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'Space') nextSlide();
+      else if (e.key === 'ArrowLeft') prevSlide();
+    });
+    initPresentation();
+  </script>
+</body>
+</html>
