@@ -163,7 +163,7 @@ export function PatientsView({
       </div>
 
       {viewMode === 'camas' ? (
-        <HospitalBedMap patients={patients} theme={theme} onSelectPatient={onSelect} />
+        <HospitalBedMap patients={patients} theme={theme} canDelete={canDelete} onSelectPatient={onSelect} />
       ) : (
         <HisPanel
           title="Directorio e Historial de Pacientes"

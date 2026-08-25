@@ -14,7 +14,9 @@ export interface BedContextValue {
   addBed: (bedData: Omit<HospitalBed, 'id' | 'updatedAt'> & { id?: string }) => Promise<HospitalBed>;
   updateBed: (id: string, updates: Partial<HospitalBed>) => Promise<void>;
   deleteBed: (id: string) => Promise<void>;
+  deleteBedsBulk: (ids: string[]) => Promise<void>;
   setBedStatus: (id: string, status: BedMaintenanceStatus, notes?: string) => Promise<void>;
+  setBedsStatusBulk: (ids: string[], status: BedMaintenanceStatus, notes?: string) => Promise<void>;
   assignPatientToBed: (bedId: string, patient: Patient, staffName?: string) => Promise<void>;
   transferPatientBed: (
     fromBedId: string,
@@ -25,6 +27,11 @@ export interface BedContextValue {
   ) => Promise<void>;
   unassignPatientFromBed: (
     bedId: string,
+    nextStatus?: BedMaintenanceStatus,
+    staffName?: string,
+  ) => Promise<void>;
+  unassignPatientsFromBedsBulk: (
+    ids: string[],
     nextStatus?: BedMaintenanceStatus,
     staffName?: string,
   ) => Promise<void>;

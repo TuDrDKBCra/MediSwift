@@ -238,6 +238,33 @@ export function useBeds() {
     [broadcastBeds],
   );
 
+  const deleteBedsBulk = useCallback(
+    async (ids: string[]): Promise<void> => {
+      if (!ids || ids.length === 0) return;
+      const idsSet = new Set(ids);
+
+      setBeds((prev) => {
+        const next = prev.filter((b) => !idsSet.has(b.id));
+        broadcastBeds(next);
+        return next;
+      });
+
+      try {
+        const BATCH_SIZE = 250;
+        for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+          const chunk = ids.slice(i, i + BATCH_SIZE);
+          const batch = writeBatch(db);
+          chunk.forEach((id) => batch.delete(doc(db, 'beds', id)));
+          await batch.commit();
+        }
+      } catch (err) {
+        console.error('Error deleting beds bulk in Firestore:', err);
+        throw err;
+      }
+    },
+    [broadcastBeds],
+  );
+
   const setBedStatus = useCallback(
     async (id: string, status: BedMaintenanceStatus, notes?: string): Promise<void> => {
       const updates: Partial<HospitalBed> = {
@@ -254,6 +281,135 @@ export function useBeds() {
       await updateBed(id, updates);
     },
     [updateBed],
+  );
+
+  const setBedsStatusBulk = useCallback(
+    async (ids: string[], status: BedMaintenanceStatus, notes?: string): Promise<void> => {
+      if (!ids || ids.length === 0) return;
+      const now = new Date().toISOString();
+      const idsSet = new Set(ids);
+
+      let updatedList: HospitalBed[] = [];
+      setBeds((prev) => {
+        updatedList = prev.map((b) => {
+          if (!idsSet.has(b.id)) return b;
+          const updates: HospitalBed = {
+            ...b,
+            status,
+            ...(notes !== undefined ? { notes } : {}),
+            updatedAt: now,
+          };
+          if (status !== 'ocupada') {
+            updates.patientId = null;
+            updates.patientNombre = null;
+            updates.patientPrioridad = null;
+            updates.patientEstado = null;
+            updates.assignedAt = null;
+          }
+          return updates;
+        });
+        broadcastBeds(updatedList);
+        return updatedList;
+      });
+
+      try {
+        const BATCH_SIZE = 250;
+        for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+          const chunk = ids.slice(i, i + BATCH_SIZE);
+          const batch = writeBatch(db);
+          chunk.forEach((id) => {
+            const payload: Record<string, unknown> = {
+              status,
+              updatedAt: now,
+            };
+            if (notes !== undefined) payload.notes = notes;
+            if (status !== 'ocupada') {
+              payload.patientId = null;
+              payload.patientNombre = null;
+              payload.patientPrioridad = null;
+              payload.patientEstado = null;
+              payload.assignedAt = null;
+            }
+            batch.set(doc(db, 'beds', id), stripUndefined(payload), { merge: true });
+          });
+          await batch.commit();
+        }
+      } catch (err) {
+        console.error('Error setting beds status bulk in Firestore:', err);
+        throw err;
+      }
+    },
+    [broadcastBeds],
+  );
+
+  const unassignPatientsFromBedsBulk = useCallback(
+    async (ids: string[], nextStatus: BedMaintenanceStatus = 'limpieza', staffName?: string): Promise<void> => {
+      if (!ids || ids.length === 0) return;
+      const now = new Date().toISOString();
+      const idsSet = new Set(ids);
+      const bedsToUnassign = beds.filter((b) => idsSet.has(b.id));
+
+      let updatedList: HospitalBed[] = [];
+      setBeds((prev) => {
+        updatedList = prev.map((b) => {
+          if (!idsSet.has(b.id)) return b;
+          return {
+            ...b,
+            status: nextStatus,
+            patientId: null,
+            patientNombre: null,
+            patientPrioridad: null,
+            patientEstado: null,
+            assignedAt: null,
+            notes: nextStatus === 'limpieza' ? 'Desocupada en lote. Pendiente de sanitización' : b.notes,
+            updatedAt: now,
+            updatedBy: staffName || 'Personal Clínico',
+          };
+        });
+        broadcastBeds(updatedList);
+        return updatedList;
+      });
+
+      try {
+        const batch = writeBatch(db);
+        bedsToUnassign.forEach((b) => {
+          batch.set(
+            doc(db, 'beds', b.id),
+            stripUndefined({
+              status: nextStatus,
+              patientId: null,
+              patientNombre: null,
+              patientPrioridad: null,
+              patientEstado: null,
+              assignedAt: null,
+              notes: nextStatus === 'limpieza' ? 'Desocupada en lote. Pendiente de sanitización' : b.notes,
+              updatedAt: now,
+              updatedBy: staffName || 'Personal Clínico',
+            }),
+            { merge: true },
+          );
+
+          if (b.patientId) {
+            batch.set(
+              doc(db, 'patients', b.patientId),
+              stripUndefined({
+                camaId: null,
+                camaLabel: null,
+                areaId: null,
+                habitacion: null,
+                fechaAsignacionCama: null,
+              }),
+              { merge: true },
+            );
+          }
+        });
+        await batch.commit();
+      } catch (err) {
+        console.error('Error unassigning beds bulk in Firestore:', err);
+        throw err;
+      }
+    },
+    [beds, broadcastBeds],
   );
 
   const assignPatientToBed = useCallback(
@@ -485,10 +641,13 @@ export function useBeds() {
     addBed,
     updateBed,
     deleteBed,
+    deleteBedsBulk,
     setBedStatus,
+    setBedsStatusBulk,
     assignPatientToBed,
     transferPatientBed,
     unassignPatientFromBed,
+    unassignPatientsFromBedsBulk,
     resetToDefaultBeds,
     getBedById,
     getBedsByArea,
