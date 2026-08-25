@@ -7,6 +7,8 @@ import { BrandLogo } from './BrandLogo';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
 import { getReceptionTimeNow, ageFromBirthDate } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
+import { useBedContext } from '../contexts/BedContext';
+import { HOSPITAL_CLINICAL_AREAS } from '../types/beds';
 
 export interface ReceptionSubmitPayload {
   patient: Patient;
@@ -29,11 +31,13 @@ const generatePatientId = () => {
 };
 
 export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
+  const { beds, assignPatientToBed } = useBedContext();
   const [nombre, setNombre] = useState('');
   const [fechaNacimiento, setFechaNacimiento] = useState('');
   const [edad, setEdad] = useState('');
   const [aseguradora, setAseguradora] = useState('Particular');
   const [prioridad, setPrioridad] = useState<Patient['prioridad']>('Verde');
+  const [selectedBedId, setSelectedBedId] = useState('');
   const [poliza, setPoliza] = useState('');
   const [siniestro, setSiniestro] = useState('');
   const [mecanismo, setMecanismo] = useState('');
@@ -44,6 +48,8 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
+
+  const availableBeds = beds.filter((b) => b.status === 'disponible');
 
   const handleIdDataExtracted = (data: import('../utils/ineOcrParser').ExtractedIdData) => {
     let count = 0;
@@ -86,6 +92,8 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
     setSubmitError(null);
 
     const horaRecepcion = getReceptionTimeNow();
+    const selectedBed = selectedBedId ? beds.find((b) => b.id === selectedBedId) : null;
+
     const patient: Patient = {
       id: generatePatientId(),
       nombre: nombre.trim(),
@@ -94,6 +102,11 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
       prioridad,
       estado: 'Registrado',
       aseguradora,
+      camaId: selectedBed?.id,
+      camaLabel: selectedBed?.label,
+      habitacion: selectedBed?.room,
+      areaId: selectedBed?.areaId,
+      fechaAsignacionCama: selectedBed ? new Date().toISOString() : undefined,
       edad: fechaNacimiento
         ? (ageFromBirthDate(fechaNacimiento) ?? 0)
         : (parseInt(edad, 10) || 0),
@@ -113,6 +126,15 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
         identificacionFile,
         paseMedicoFile,
       });
+
+      if (selectedBedId) {
+        try {
+          await assignPatientToBed(selectedBedId, patient, 'Recepción');
+        } catch (e) {
+          console.warn('Could not assign bed during reception:', e);
+        }
+      }
+
       onClose();
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'No se pudo registrar al paciente.');
@@ -228,6 +250,33 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
                 <option value="Verde">Verde — Leve</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="asignacion-cama" className={`block text-sm font-semibold ${theme.muted}`}>
+              🛏️ Asignar Cama / Camilla (Opcional)
+            </label>
+            <select
+              id="asignacion-cama"
+              value={selectedBedId}
+              onChange={(e) => setSelectedBedId(e.target.value)}
+              className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue font-medium ${theme.input}`}
+            >
+              <option value="">— Sin asignar cama (Pendiente) —</option>
+              {availableBeds.map((b) => {
+                const area = HOSPITAL_CLINICAL_AREAS.find((a) => a.id === b.areaId);
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.code} · {b.label} ({b.room} - {area?.shortName || b.areaId})
+                  </option>
+                );
+              })}
+            </select>
+            {availableBeds.length === 0 && (
+              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+                No hay camas desocupadas actualmente. El paciente puede registrarse y asignarse cama posteriormente.
+              </p>
+            )}
           </div>
 
           <Select
