@@ -11,6 +11,7 @@ export interface ServicePrice {
   nombre: string;
   categoria: ServiceCategory;
   precio: number;
+  preciosPorAseguradora?: Record<string, number>;
   activo: boolean;
 }
 

@@ -42,6 +42,7 @@ export function PatientVisitHub({
 }: Props) {
   const [panel, setPanel] = useState<'actual' | 'historial' | 'acciones'>('actual');
   const [altaMotivo, setAltaMotivo] = useState(patient.altaMotivo ?? 'alta_domicilio');
+  const [showAltaMotivoSelector, setShowAltaMotivoSelector] = useState(false);
   const missingHc = !hasHistoriaClinicaInicial(patient);
   const needsAlta = requiresAltaNote(patient);
   const hasAltaEvent = (patient.eventosClinicos ?? []).some((e) => e.type === 'nota_alta');
@@ -202,52 +203,85 @@ export function PatientVisitHub({
               digital.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {FOLLOW_UP_ACTIONS.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  disabled={readOnly || !canWrite}
-                  onClick={() => {
-                    if (a.id === 'nota_alta') {
-                      if (patient.esAmbulatorio) {
-                        registerAction('nota_alta', {
-                          altaMotivo: 'alta_domicilio',
-                          body: 'Alta ambulatoria',
-                        });
-                        return;
-                      }
-                      registerAction('nota_alta', {
-                        altaMotivo,
-                        body: altaMotivoLabel(altaMotivo),
-                      });
-                      return;
-                    }
-                    registerAction(a.id);
-                  }}
-                  className={`text-left p-3 rounded-xl border transition min-h-[72px] ${theme.border} ${theme.panelAlt} hover:border-mdc-teal disabled:opacity-50`}
-                >
-                  <span className={`block text-sm font-bold ${theme.text}`}>{a.label}</span>
-                  <span className={`block text-[11px] mt-0.5 ${theme.muted}`}>{a.description}</span>
-                </button>
-              ))}
-            </div>
+              {FOLLOW_UP_ACTIONS.map((a) => {
+                const isNotaAlta = a.id === 'nota_alta';
+                return (
+                  <div key={a.id} className="flex flex-col">
+                    <button
+                      type="button"
+                      disabled={readOnly || !canWrite}
+                      onClick={() => {
+                        if (isNotaAlta) {
+                          setShowAltaMotivoSelector((prev) => !prev);
+                          return;
+                        }
+                        registerAction(a.id);
+                      }}
+                      className={`text-left p-3 rounded-xl border transition min-h-[72px] ${theme.border} ${theme.panelAlt} hover:border-mdc-teal disabled:opacity-50 ${
+                        isNotaAlta && showAltaMotivoSelector
+                          ? 'border-mdc-teal ring-2 ring-mdc-teal/30 bg-teal-50/10'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={`block text-sm font-bold ${theme.text}`}>{a.label}</span>
+                        {isNotaAlta && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400">
+                            {showAltaMotivoSelector ? '▲ Ocultar motivos' : '▼ Seleccionar motivo'}
+                          </span>
+                        )}
+                      </div>
+                      <span className={`block text-[11px] mt-0.5 ${theme.muted}`}>{a.description}</span>
+                    </button>
 
-            <div className={`p-3 rounded-lg border ${theme.border}`}>
-              <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.muted}`}>
-                Motivo de alta (si aplica)
-              </label>
-              <select
-                value={altaMotivo}
-                onChange={(e) => setAltaMotivo(e.target.value as typeof altaMotivo)}
-                disabled={readOnly}
-                className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
-              >
-                {ALTA_MOTIVOS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                    {/* Selector desplegable de Motivo de Alta: Solo aparece al hacer click en Nota de alta */}
+                    {isNotaAlta && showAltaMotivoSelector && (
+                      <div className="mt-2 p-3.5 rounded-xl border border-teal-500/40 bg-slate-50 dark:bg-slate-800/90 shadow-sm space-y-3 animate-in fade-in slide-in-from-top-2 duration-150">
+                        <div className="flex items-center justify-between">
+                          <label className="block text-xs font-black uppercase text-teal-700 dark:text-teal-300">
+                            Seleccionar Motivo de Alta
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setShowAltaMotivoSelector(false)}
+                            className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                          >
+                            ✕ Cancelar
+                          </button>
+                        </div>
+
+                        <select
+                          value={altaMotivo}
+                          onChange={(e) => setAltaMotivo(e.target.value as typeof altaMotivo)}
+                          disabled={readOnly}
+                          className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] text-xs font-bold ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
+                        >
+                          {ALTA_MOTIVOS.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          disabled={readOnly || !canWrite}
+                          onClick={() => {
+                            registerAction('nota_alta', {
+                              altaMotivo,
+                              body: altaMotivoLabel(altaMotivo),
+                            });
+                            setShowAltaMotivoSelector(false);
+                          }}
+                          className="w-full py-2.5 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-bold text-xs shadow transition flex items-center justify-center gap-1.5"
+                        >
+                          <span>✓ Confirmar y Registrar Nota de Alta</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

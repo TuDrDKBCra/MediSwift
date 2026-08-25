@@ -8,8 +8,9 @@ import { hasFinanzasData } from '../utils/sectionData';
 import { HisPanel } from './ui/HisPanel';
 import { printAccountStatement } from '../utils/print';
 import { logoUrl } from '../assets/brand';
-import { Printer, Trash2, DollarSign, Wallet } from '../constants/icons';
+import { Printer, Trash2, DollarSign, Wallet, Shield } from '../constants/icons';
 import { InsuranceSiniestrosPanel } from './insurance/InsuranceSiniestrosPanel';
+import { resolveServicePrice } from '../utils/insurerPriceResolver';
 
 interface Props {
   patient: Patient;
@@ -37,6 +38,12 @@ export const FinanzasTab = ({
   const [finanzas, setFinanzas] = useState<Finanzas>(patient.finanzas || BLANK_FINANZAS);
   const [newCharge, setNewCharge] = useState({ concepto: '', monto: '' });
   const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [appliedTariffInfo, setAppliedTariffInfo] = useState<{
+    precio: number;
+    isCustom: boolean;
+    insurerLabel: string;
+    basePrice: number;
+  } | null>(null);
   const [newPayment, setNewPayment] = useState({ monto: '', concepto: '' });
   const hasData = useMemo(() => hasFinanzasData(patient.finanzas), [patient.finanzas]);
   const lock = useSectionLock(hasData, readOnly, patient.id);
@@ -46,7 +53,11 @@ export const FinanzasTab = ({
     setSelectedServiceId(serviceId);
     const svc = servicePrices.find((p) => p.id === serviceId);
     if (svc) {
-      setNewCharge({ concepto: svc.nombre, monto: String(svc.precio) });
+      const resolved = resolveServicePrice(svc, patient.aseguradora);
+      setNewCharge({ concepto: svc.nombre, monto: String(resolved.precio) });
+      setAppliedTariffInfo(resolved);
+    } else {
+      setAppliedTariffInfo(null);
     }
   };
 
@@ -236,13 +247,38 @@ export const FinanzasTab = ({
                     className={`w-full p-2 rounded-lg border text-xs font-medium ${theme.input}`}
                   >
                     <option value="">— Cargar servicio desde Tarifario Oficial —</option>
-                    {servicePrices.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nombre} (${s.precio.toFixed(2)})
-                      </option>
-                    ))}
+                    {servicePrices.map((s) => {
+                      const res = resolveServicePrice(s, patient.aseguradora);
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {s.nombre} — ${res.precio.toFixed(2)} {res.isCustom ? `(Convenio ${patient.aseguradora})` : '(Base)'}
+                        </option>
+                      );
+                    })}
                   </select>
                 )}
+
+                {appliedTariffInfo && (
+                  <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-teal-500/10 border border-teal-500/30 text-[11px]">
+                    <div className="flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                      <span className="font-bold text-teal-800 dark:text-teal-200">
+                        {appliedTariffInfo.isCustom
+                          ? `Tarifa Convenio ${appliedTariffInfo.insurerLabel}`
+                          : `Tarifa Base`}
+                      </span>
+                      {appliedTariffInfo.isCustom && (
+                        <span className="text-slate-500 dark:text-slate-400">
+                          (Base: ${appliedTariffInfo.basePrice.toFixed(2)} → Convenio: ${appliedTariffInfo.precio.toFixed(2)})
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono font-black text-teal-700 dark:text-teal-300">
+                      ${appliedTariffInfo.precio.toFixed(2)} MXN
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex gap-2">
                   <input
                     type="text"
