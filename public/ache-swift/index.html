@@ -10095,7 +10095,61 @@ function initSignosVitalesEngine() {
   if (typeof actualizarEstadoCampoEdad === 'function') actualizarEstadoCampoEdad();
 }
 
-/** Pull one-shot de expedientes desde Firestore (hc_pacientes_global) */
+function convertMediSwiftDocToAcheEntry(mDoc, id) {
+  if (!mDoc) return null;
+  const docId = id || mDoc.id || String(Date.now());
+  const hc = mDoc.historiaClinicaNom004 || {};
+  const sv = mDoc.signosVitales || {};
+  const d = {
+    apellido_paterno: '',
+    apellido_materno: '',
+    nombres: mDoc.nombre || '',
+    nombre: mDoc.nombre || '',
+    edad: mDoc.edad != null ? String(mDoc.edad) : '',
+    genero: (mDoc.sexo === 'M' || mDoc.sexo === 'Masculino') ? 'Masculino' : ((mDoc.sexo === 'F' || mDoc.sexo === 'Femenino') ? 'Femenino' : (mDoc.sexo || '')),
+    fnac: mDoc.fechaNacimiento || '',
+    expediente: mDoc.aseguradora || '',
+    aseguradora: mDoc.aseguradora || '',
+    dx: mDoc.diagnostico || hc.diagnostico || '',
+    cie10: hc.codigoCie10 || '',
+    motivo: hc.motivoConsulta || mDoc.motivoConsulta || mDoc.notaMedica || '',
+    padecimiento: hc.padecimientoActual || mDoc.notaMedica || mDoc.motivoConsulta || '',
+    pa: sv.ta || '',
+    fc: sv.fc || '',
+    fr: sv.fr || '',
+    temp: sv.temp || '',
+    sato2: sv.satO2 || '',
+    glucosa: sv.glucosa || '',
+    peso: sv.peso || '',
+    talla: sv.talla || '',
+    imc: sv.imc || '',
+    alergias_lista: hc.alergias || '',
+    estudios: hc.estudiosParaclinicos || '',
+    plan: hc.tratamientoPlan || '',
+    pronostico: hc.pronostico || '',
+    cama: mDoc.cama || '',
+    area: mDoc.area || '',
+    estado: mDoc.estado || ''
+  };
+  return {
+    id: docId,
+    fecha: mDoc.fechaIngreso ? String(mDoc.fechaIngreso).slice(0, 10) : new Date().toISOString().slice(0, 10),
+    nombre: mDoc.nombre || 'Paciente',
+    edad: d.edad,
+    genero: d.genero,
+    aseguradora: d.aseguradora,
+    dx: d.dx,
+    tipo: 'HC',
+    patientKey: typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(mDoc.nombre || 'Paciente') : (mDoc.nombre || 'Paciente').toLowerCase(),
+    data: d,
+    rev: mDoc.rev || Date.now(),
+    guardado_local: mDoc.lastModifiedAt || new Date().toISOString(),
+    papelera: false
+  };
+}
+window.convertMediSwiftDocToAcheEntry = convertMediSwiftDocToAcheEntry;
+
+/** Pull unificado de expedientes desde Firestore (hc_pacientes_global + patients MediSwift + cola_recepcion) */
 async function syncCloudHistorial() {
   if (!getFirebaseConfigStored()) {
     // Autoconfig proyecto ache-swift si falta
@@ -10108,50 +10162,83 @@ async function syncCloudHistorial() {
   }
   let ctx = await ensureFirebase();
   if (!ctx) throw new Error('No se pudo conectar a Firebase');
-  let snap;
+
+  let n = 0;
+  let errors = 0;
+  const entriesToMerge = [];
+
+  // 1. Obtener de hc_pacientes_global
   try {
-    const q = ctx.mods.query(
+    const qGlobal = ctx.mods.query(
       ctx.mods.collection(ctx.db, 'hc_pacientes_global'),
       ctx.mods.orderBy('actualizado_server', 'desc'),
       ctx.mods.limit(400)
     );
-    snap = await ctx.mods.getDocs(q);
+    const snapGlobal = await ctx.mods.getDocs(qGlobal);
+    snapGlobal.forEach(d => {
+      try {
+        const raw = d.data() || {};
+        if (!raw.id) raw.id = d.id;
+        if (raw.nombre != null) raw.nombre = String(raw.nombre);
+        if (raw.dx != null) raw.dx = String(raw.dx);
+        if (raw.patientKey != null) raw.patientKey = String(raw.patientKey);
+        entriesToMerge.push(raw);
+      } catch (eG) { errors++; }
+    });
   } catch (e1) {
     try {
-      snap = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, 'hc_pacientes_global'));
-    } catch (e2) {
-      // Reintento tras reiniciar cliente (reglas/token recién actualizados)
+      const snapGlobalAll = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, 'hc_pacientes_global'));
+      snapGlobalAll.forEach(d => {
+        const raw = d.data() || {};
+        if (!raw.id) raw.id = d.id;
+        entriesToMerge.push(raw);
+      });
+    } catch (eGlobalFallback) {
+      console.warn('syncCloudHistorial global fallback error:', eGlobalFallback);
+    }
+  }
+
+  // 2. Obtener de patients (Colección principal de MediSwift)
+  try {
+    const snapMedi = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, 'patients'));
+    snapMedi.forEach(d => {
       try {
-        fbApp = null; fbDb = null; fbAuth = null; fbMods = null; cloudReadyPromise = null;
-        ctx = await ensureFirebase();
-        if (!ctx) throw e2;
-        snap = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, 'hc_pacientes_global'));
-      } catch (e3) {
-        throw e1;
+        const raw = d.data() || {};
+        const converted = convertMediSwiftDocToAcheEntry(raw, d.id);
+        if (converted) entriesToMerge.push(converted);
+      } catch (eM) { errors++; }
+    });
+  } catch (eMedi) {
+    console.warn('syncCloudHistorial MediSwift /patients fetch:', eMedi);
+  }
+
+  // 3. Fusionar también expedientes del localStorage hc_historial_v1 y mediswift_patients si existen
+  try {
+    ['hc_historial_v1', 'hc_historial', 'mediswift_patients'].forEach(key => {
+      const stored = localStorage.getItem(key);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          parsed.forEach(item => {
+            if (item && (item.id || item.folio)) {
+              if (item.signosVitales || item.historiaClinicaNom004) {
+                const conv = convertMediSwiftDocToAcheEntry(item, item.id);
+                if (conv) entriesToMerge.push(conv);
+              } else {
+                entriesToMerge.push(item);
+              }
+            }
+          });
+        }
       }
-    }
-  }
-  let n = 0;
-  let errors = 0;
-  snap.forEach(d => {
-    try {
-      const raw = d.data() || {};
-      if (!raw.id) raw.id = d.id;
-      // Sanear campos de texto que rompen HTML/JS en listados
-      if (raw.nombre != null) raw.nombre = String(raw.nombre);
-      if (raw.dx != null) raw.dx = String(raw.dx);
-      if (raw.patientKey != null) raw.patientKey = String(raw.patientKey);
-      if (mergePatientEntryToLocalHistorial(raw)) n++;
-    } catch (errOne) {
-      errors++;
-      console.warn('syncCloudHistorial item', d && d.id, errOne);
-    }
-  });
-  if (errors && !n) {
-    throw new Error('No se pudo fusionar ningún expediente (' + errors + ' error(es)). Revise la consola del navegador.');
-  }
-  if (errors) {
-    console.warn('syncCloudHistorial: ' + errors + ' documento(s) omitidos por error');
+    });
+  } catch (eStore) {}
+
+  // 4. Batch merge al historial activo
+  n = mergePatientEntriesBatch(entriesToMerge, { force: false, skipRemoteForm: false });
+
+  if (errors && !n && entriesToMerge.length === 0) {
+    throw new Error('No se pudo fusionar ningún expediente (' + errors + ' error(es)).');
   }
   return n;
 }
@@ -11005,7 +11092,7 @@ function getHistorial(forceRefresh) {
     return _cachedHistorial;
   }
   try {
-    const raw = localStorage.getItem('hc_historial');
+    const raw = localStorage.getItem('hc_historial') || localStorage.getItem('hc_historial_v1');
     if (raw) {
       const arr = JSON.parse(raw);
       if (Array.isArray(arr)) {
@@ -11047,6 +11134,7 @@ function setHistorialActivo(hist) {
   _cachedHistorial = Array.isArray(hist) ? hist : [];
   try {
     localStorage.setItem('hc_historial', JSON.stringify(_cachedHistorial));
+    localStorage.setItem('hc_historial_v1', JSON.stringify(_cachedHistorial));
   } catch (e) {
     const msg = String(e && e.message || e);
     if (/quota|storage/i.test(msg)) {
@@ -14852,11 +14940,21 @@ async function probarConexionNube() {
     const mode = document.getElementById('fb_auth_mode')?.value || getFirebaseAuthStored().mode || 'anon';
     try {
       if (mode === 'anon') {
-        await mods.signInAnonymously(auth);
+        try {
+          await mods.signInAnonymously(auth);
+        } catch (authErr) {
+          console.warn('[Auth] Anonymous sign-in note (continuing to Firestore directly):', authErr);
+        }
       } else if (mode === 'email') {
         const email = (document.getElementById('fb_email')?.value || getFirebaseAuthStored().email || '').trim();
         const password = document.getElementById('fb_password')?.value || getFirebaseAuthStored().password || '';
-        await mods.signInWithEmailAndPassword(auth, email, password);
+        if (email && password) {
+          try {
+            await mods.signInWithEmailAndPassword(auth, email, password);
+          } catch (authErr) {
+            console.warn('[Auth] Email sign-in note (continuing to Firestore directly):', authErr);
+          }
+        }
       }
       // lectura simple de la colección (vacía también es OK)
       const q = mods.query(mods.collection(db, FB_COLLECTION), mods.limit(1));
@@ -14888,11 +14986,16 @@ function stopColaListener() {
 }
 
 let pacientesUnsub = null;
+let pacientesMediUnsub = null;
 function stopPacientesListener() {
   if (typeof pacientesUnsub === 'function') {
     try { pacientesUnsub(); } catch (e) {}
   }
   pacientesUnsub = null;
+  if (typeof pacientesMediUnsub === 'function') {
+    try { pacientesMediUnsub(); } catch (e) {}
+  }
+  pacientesMediUnsub = null;
 }
 
 function startPacientesListenerIfNeeded() {
@@ -14951,6 +15054,30 @@ function startPacientesListenerIfNeeded() {
       pacientesUnsub = mods.onSnapshot(q, applySnap, onErr);
     } catch (e) {
       onErr(e);
+    }
+
+    // Listener en tiempo real para MediSwift (/patients)
+    try {
+      pacientesMediUnsub = mods.onSnapshot(
+        mods.collection(db, 'patients'),
+        (snap) => {
+          const mediEntries = [];
+          snap.forEach(d => {
+            const raw = d.data() || {};
+            const conv = convertMediSwiftDocToAcheEntry(raw, d.id);
+            if (conv) mediEntries.push(conv);
+          });
+          const nMedi = mergePatientEntriesBatch(mediEntries, { live: true });
+          if (nMedi) {
+            try { renderHistorialPanel(); } catch (e) {}
+          }
+        },
+        (errMedi) => {
+          console.warn('pacientesMediUnsub error', errMedi);
+        }
+      );
+    } catch (eMedi) {
+      console.warn('startPacientesListener MediSwift /patients:', eMedi);
     }
   }).catch(err => console.warn('startPacientesListener', err));
 }

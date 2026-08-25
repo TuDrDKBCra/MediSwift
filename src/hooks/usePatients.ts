@@ -7,7 +7,7 @@ import type { SessionIdentity } from '../types/comms';
 import type { UserProfile } from '../types/auth';
 import { firestoreErrorMessage, stripUndefined } from '../utils/firestore';
 import { AcheSwiftSyncService } from '../services/acheSwiftSyncService';
-import { acheSwiftToMediSwiftPatient, type AcheSwiftFormData } from '../utils/acheSwiftAdapter';
+import { acheSwiftToMediSwiftPatient, mediSwiftToAcheSwiftFormData, type AcheSwiftFormData } from '../utils/acheSwiftAdapter';
 
 const PRIORITY_ORDER = { Rojo: 1, Amarillo: 2, Verde: 3 } as const;
 
@@ -36,6 +36,43 @@ function sortPatients(list: Patient[]): Patient[] {
   });
 }
 
+function syncPatientToLocalStorageHistorial(patient: Patient, rev?: number) {
+  try {
+    const asData = mediSwiftToAcheSwiftFormData(patient);
+    const id = patient.id;
+    const entry = {
+      id: id,
+      fecha: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : new Date().toISOString().slice(0, 10),
+      nombre: patient.nombre,
+      edad: String(patient.edad ?? ''),
+      genero: patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : '',
+      aseguradora: patient.aseguradora || 'Particular',
+      dx: patient.diagnostico || patient.historiaClinicaNom004?.diagnostico || '',
+      tipo: 'HC',
+      patientKey: (patient.nombre || '').trim().toLowerCase(),
+      data: asData,
+      estado: patient.estado || 'en_consulta',
+      rev: rev ?? patient.rev ?? Date.now(),
+      guardado_local: new Date().toISOString(),
+      papelera: false,
+    };
+
+    ['hc_historial', 'hc_historial_v1'].forEach((k) => {
+      const raw = localStorage.getItem(k);
+      let list: Record<string, unknown>[] = [];
+      if (raw) {
+        try { list = JSON.parse(raw) || []; } catch (e) {}
+      }
+      list = list.filter((item) => String(item.id) !== String(id));
+      list.unshift(entry);
+      if (list.length > 400) list = list.slice(0, 400);
+      localStorage.setItem(k, JSON.stringify(list));
+    });
+  } catch (e) {
+    console.warn('syncPatientToLocalStorageHistorial error', e);
+  }
+}
+
 export function usePatients(user: User | null) {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,6 +87,31 @@ export function usePatients(user: User | null) {
     }
 
     setLoading(true);
+
+    // 0. Cargar y combinar inicialmente cualquier paciente guardado en localStorage de Ache-Swift
+    try {
+      ['hc_historial', 'hc_historial_v1', 'mediswift_patients'].forEach((k) => {
+        const stored = localStorage.getItem(k);
+        if (stored) {
+          try {
+            const arr = JSON.parse(stored);
+            if (Array.isArray(arr)) {
+              arr.forEach((item: Record<string, unknown>) => {
+                if (item && (item.id || item.folio)) {
+                  const id = String(item.id || item.folio);
+                  const existing = patientMapRef.current.get(id);
+                  const asData = (item.data || item) as AcheSwiftFormData;
+                  const converted = acheSwiftToMediSwiftPatient(asData, existing);
+                  converted.id = id;
+                  patientMapRef.current.set(id, converted);
+                }
+              });
+            }
+          } catch (e) {}
+        }
+      });
+      setPatients(sortPatients(Array.from(patientMapRef.current.values())));
+    } catch (e) {}
 
     // 1. Escuchar la colección principal /patients
     const unsubPatients = onSnapshot(
@@ -85,7 +147,6 @@ export function usePatients(user: User | null) {
           const patientId = d.id;
           const existing = patientMapRef.current.get(patientId);
           
-          // Solo sobrescribe si no existe o si la revisión de Ache-Swift es más reciente
           const acheRev = Number(raw.rev) || 0;
           const existingRev = Number(existing?.rev) || 0;
           if (!existing || acheRev >= existingRev) {
@@ -104,7 +165,33 @@ export function usePatients(user: User | null) {
       },
     );
 
-    // 3. Iniciar el listener global de BroadcastChannel para Ache-Swift
+    // 3. Escuchar en tiempo real la colección /cola_recepcion
+    const unsubCola = onSnapshot(
+      collection(db, 'cola_recepcion'),
+      (snapshot) => {
+        let changed = false;
+        snapshot.forEach((d) => {
+          const raw = d.data();
+          const patientId = d.id;
+          const existing = patientMapRef.current.get(patientId);
+          if (!existing) {
+            const asData = (raw.data || raw) as AcheSwiftFormData;
+            const converted = acheSwiftToMediSwiftPatient(asData, existing);
+            converted.id = patientId;
+            patientMapRef.current.set(patientId, converted);
+            changed = true;
+          }
+        });
+        if (changed) {
+          setPatients(sortPatients(Array.from(patientMapRef.current.values())));
+        }
+      },
+      (err) => {
+        console.warn('Firestore cola_recepcion listener:', err);
+      },
+    );
+
+    // 4. Iniciar el listener global de BroadcastChannel para Ache-Swift
     const unsubGlobalSync = AcheSwiftSyncService.startGlobalSyncListener(db, (updatedPatient) => {
       patientMapRef.current.set(updatedPatient.id, updatedPatient);
       setPatients(sortPatients(Array.from(patientMapRef.current.values())));
@@ -113,6 +200,7 @@ export function usePatients(user: User | null) {
     return () => {
       unsubPatients();
       unsubHcGlobal();
+      unsubCola();
       unsubGlobalSync();
     };
   }, [user]);
@@ -146,7 +234,7 @@ export function usePatients(user: User | null) {
       try {
         await setDoc(doc(db, 'patients', updatedPatient.id), payload, { merge: true });
         
-        // Sincronización continua de base de datos con Ache-Swift (hc_pacientes_global)
+        // Sincronización continua de base de datos con Ache-Swift (hc_pacientes_global y localStorage)
         const fullMerged = {
           ...patientMapRef.current.get(updatedPatient.id),
           ...updatedPatient,
@@ -155,6 +243,7 @@ export function usePatients(user: User | null) {
         } as Patient;
         AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev);
         AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev);
+        syncPatientToLocalStorageHistorial(fullMerged, rev);
       } catch (err) {
         console.error('savePatient failed:', err);
         throw new Error(firestoreErrorMessage(err));
@@ -177,6 +266,18 @@ export function usePatients(user: User | null) {
         try {
           await deleteDoc(doc(db, 'hc_pacientes_global', id));
         } catch (e) {}
+        try {
+          await deleteDoc(doc(db, 'cola_recepcion', id));
+        } catch (e) {}
+        ['hc_historial', 'hc_historial_v1'].forEach((k) => {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const list = (JSON.parse(raw) as { id: string }[]).filter((x) => String(x.id) !== String(id));
+              localStorage.setItem(k, JSON.stringify(list));
+            }
+          } catch (e) {}
+        });
         patientMapRef.current.delete(id);
         setPatients((prev) => prev.filter((p) => p.id !== id));
       } catch (err) {
@@ -200,9 +301,20 @@ export function usePatients(user: User | null) {
         for (const id of chunk) {
           batch.delete(doc(db, 'patients', id));
           batch.delete(doc(db, 'hc_pacientes_global', id));
+          batch.delete(doc(db, 'cola_recepcion', id));
         }
         await batch.commit();
       }
+
+      ['hc_historial', 'hc_historial_v1'].forEach((k) => {
+        try {
+          const raw = localStorage.getItem(k);
+          if (raw) {
+            const list = (JSON.parse(raw) as { id: string }[]).filter((x) => !ids.includes(String(x.id)));
+            localStorage.setItem(k, JSON.stringify(list));
+          }
+        } catch (e) {}
+      });
 
       ids.forEach((id) => patientMapRef.current.delete(id));
       setPatients((prev) => prev.filter((p) => !ids.includes(p.id)));
