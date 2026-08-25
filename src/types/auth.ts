@@ -47,6 +47,7 @@ export interface UserProfile {
   area?: string;
   activo: boolean;
   canDeleteStaff?: boolean;
+  canDeletePatient?: boolean;
   isDemoAccount?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -62,4 +63,5 @@ export interface UserProfileInput {
   area?: string;
   activo: boolean;
   canDeleteStaff?: boolean;
+  canDeletePatient?: boolean;
 }

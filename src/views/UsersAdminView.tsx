@@ -27,6 +27,7 @@ const EMPTY_FORM = {
   telefono: '',
   area: '',
   canDeleteStaff: false,
+  canDeletePatient: false,
 };
 
 export function UsersAdminView({
@@ -70,6 +71,7 @@ export function UsersAdminView({
         ...form,
         activo: true,
         canDeleteStaff: form.role === 'administradora' ? true : form.canDeleteStaff,
+        canDeletePatient: form.role === 'administradora' ? true : form.canDeletePatient,
       });
       onNotify(`Usuario creado con éxito: ${form.username}`);
       setForm(EMPTY_FORM);
@@ -268,25 +270,47 @@ export function UsersAdminView({
           )}
 
           {isSuperAdmin && form.role !== 'administradora' && (
-            <div className="sm:col-span-2">
-              <label className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.canDeleteStaff}
-                  onChange={(e) => setForm((f) => ({ ...f, canDeleteStaff: e.target.checked }))}
-                  className="rounded text-amber-600 focus:ring-amber-500 mt-0.5"
-                />
-                <div>
-                  <span className="flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Delegar permiso de eliminación de personal
-                  </span>
-                  <span className="font-normal text-[11px] opacity-90 block mt-0.5">
-                    Permite a este empleado eliminar usuarios en el catálogo de personal (privilegio administrativo delegado).
-                  </span>
-                </div>
-              </label>
-            </div>
+            <>
+              <div className="sm:col-span-2">
+                <label className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.canDeleteStaff}
+                    onChange={(e) => setForm((f) => ({ ...f, canDeleteStaff: e.target.checked }))}
+                    className="rounded text-amber-600 focus:ring-amber-500 mt-0.5"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Delegar permiso de eliminación de personal
+                    </span>
+                    <span className="font-normal text-[11px] opacity-90 block mt-0.5">
+                      Permite a este empleado eliminar usuarios en el catálogo de personal (privilegio administrativo delegado).
+                    </span>
+                  </div>
+                </label>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 text-xs text-red-900 dark:text-red-200 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.canDeletePatient}
+                    onChange={(e) => setForm((f) => ({ ...f, canDeletePatient: e.target.checked }))}
+                    className="rounded text-red-600 focus:ring-red-500 mt-0.5"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1 font-bold text-red-800 dark:text-red-300">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Delegar permiso de eliminación de pacientes (individual y masiva)
+                    </span>
+                    <span className="font-normal text-[11px] opacity-90 block mt-0.5">
+                      Permite a este empleado eliminar expedientes e historias clínicas del censo hospitalario.
+                    </span>
+                  </div>
+                </label>
+              </div>
+            </>
           )}
 
           <div className="sm:col-span-2 flex gap-3 pt-2">

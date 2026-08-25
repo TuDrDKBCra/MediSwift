@@ -19,6 +19,7 @@ interface Props {
     area?: string;
     activo: boolean;
     canDeleteStaff?: boolean;
+    canDeletePatient?: boolean;
   }) => Promise<void>;
 }
 
@@ -44,6 +45,7 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
     area: user.area ?? '',
     activo: user.activo,
     canDeleteStaff: user.role === 'administradora' ? true : !!user.canDeleteStaff,
+    canDeletePatient: user.role === 'administradora' ? true : !!user.canDeletePatient,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,23 +164,43 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
             </label>
 
             {isSuperAdmin && form.role !== 'administradora' && (
-              <label className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.canDeleteStaff}
-                  onChange={(e) => setForm((f) => ({ ...f, canDeleteStaff: e.target.checked }))}
-                  className="rounded text-amber-600 focus:ring-amber-500 mt-0.5"
-                />
-                <div>
-                  <span className="flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Delegar permiso de eliminación de personal
-                  </span>
-                  <span className="font-normal text-[11px] opacity-90 block mt-0.5">
-                    Permite a este usuario eliminar cuentas de empleados en el módulo de usuarios.
-                  </span>
-                </div>
-              </label>
+              <>
+                <label className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.canDeleteStaff}
+                    onChange={(e) => setForm((f) => ({ ...f, canDeleteStaff: e.target.checked }))}
+                    className="rounded text-amber-600 focus:ring-amber-500 mt-0.5"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Delegar permiso de eliminación de personal
+                    </span>
+                    <span className="font-normal text-[11px] opacity-90 block mt-0.5">
+                      Permite a este usuario eliminar cuentas de empleados en el módulo de usuarios.
+                    </span>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 text-xs text-red-900 dark:text-red-200 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.canDeletePatient}
+                    onChange={(e) => setForm((f) => ({ ...f, canDeletePatient: e.target.checked }))}
+                    className="rounded text-red-600 focus:ring-red-500 mt-0.5"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1 font-bold text-red-800 dark:text-red-300">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Delegar permiso de eliminación de pacientes (individual y masiva)
+                    </span>
+                    <span className="font-normal text-[11px] opacity-90 block mt-0.5">
+                      Permite a este usuario eliminar expedientes e historias clínicas del censo hospitalario.
+                    </span>
+                  </div>
+                </label>
+              </>
             )}
           </div>
         </div>

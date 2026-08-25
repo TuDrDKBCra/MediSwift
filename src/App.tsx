@@ -56,7 +56,7 @@ export default function App() {
   } = useAuth();
 
   const { activePrices } = useServicePrices(!!user);
-  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient } = usePatients(user);
+  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk } = usePatients(user);
   const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(user);
 
   const [loginLoading, setLoginLoading] = useState(false);
@@ -132,7 +132,7 @@ export default function App() {
     onHardLogout: handleLogout,
   });
 
-  const { handleSavePatient, handleDeletePatient } = usePatientWorkflows({
+  const { handleSavePatient, handleDeletePatient, handleDeletePatientsBulk } = usePatientWorkflows({
     user,
     profile,
     patients,
@@ -140,6 +140,7 @@ export default function App() {
     sessionIdentity,
     savePatient,
     deletePatient,
+    deletePatientsBulk,
     triggerNotification,
     setSelectedPatientId: nav.setSelectedPatientId,
     setShowDeleteConfirmation: modals.setShowDeleteConfirmation,
@@ -333,6 +334,7 @@ export default function App() {
             onStatusChange={(estado) => activePatient ? handleSavePatient({ id: activePatient.id, estado }) : Promise.resolve()}
             onDeletePatient={() => modals.setShowDeleteConfirmation(true)}
             onDeletePatientDirect={handleDeletePatient}
+            onDeletePatientsBulk={handleDeletePatientsBulk}
             onSavePatient={handleSavePatient}
             onUpdateMed={updateMed}
             onImportMeds={importMeds}

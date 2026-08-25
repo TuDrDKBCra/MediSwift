@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { collection, doc, setDoc, onSnapshot, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, setDoc, onSnapshot, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import type { Patient } from '../types';
@@ -187,11 +187,35 @@ export function usePatients(user: User | null) {
     [user],
   );
 
+  const deletePatientsBulk = useCallback(
+    async (ids: string[]) => {
+      if (!user) throw new Error('Sin sesión activa. Vuelva a iniciar sesión.');
+      if (!ids || ids.length === 0) return;
+
+      // Firestore limita los batches a 500 operaciones
+      const BATCH_SIZE = 250;
+      for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+        const chunk = ids.slice(i, i + BATCH_SIZE);
+        const batch = writeBatch(db);
+        for (const id of chunk) {
+          batch.delete(doc(db, 'patients', id));
+          batch.delete(doc(db, 'hc_pacientes_global', id));
+        }
+        await batch.commit();
+      }
+
+      ids.forEach((id) => patientMapRef.current.delete(id));
+      setPatients((prev) => prev.filter((p) => !ids.includes(p.id)));
+    },
+    [user],
+  );
+
   return {
     patients,
     loading,
     syncError,
     savePatient,
     deletePatient,
+    deletePatientsBulk,
   };
 }

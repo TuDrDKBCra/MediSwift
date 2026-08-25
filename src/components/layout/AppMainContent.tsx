@@ -77,6 +77,7 @@ export interface AppMainContentProps {
   onStatusChange: (estado: any) => Promise<void>;
   onDeletePatient: () => void;
   onDeletePatientDirect: (id: string) => Promise<void>;
+  onDeletePatientsBulk?: (ids: string[]) => Promise<void>;
   onSavePatient: (updatedPatient: Partial<Patient> & { id: string }) => Promise<void>;
   onUpdateMed: (med: any) => Promise<void>;
   onImportMeds: (meds: any[]) => Promise<void>;
@@ -115,6 +116,7 @@ export function AppMainContent({
   onStatusChange,
   onDeletePatient,
   onDeletePatientDirect,
+  onDeletePatientsBulk,
   onSavePatient,
   onUpdateMed,
   onImportMeds,
@@ -258,6 +260,7 @@ export function AppMainContent({
               canDelete={canDeletePatient}
               onSelect={onSelectPatient}
               onDeletePatient={onDeletePatientDirect}
+              onDeletePatientsBulk={onDeletePatientsBulk}
             />
           </Suspense>
         </main>

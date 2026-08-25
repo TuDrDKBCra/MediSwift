@@ -104,9 +104,7 @@ export function useRoleSimulation({
     const canChange = effectiveRole ? canPerform(effectiveRole, 'changeStatus') : false;
     const canDel = isAdminAccount
       ? canPerform('administradora', 'deletePatient')
-      : effectiveRole
-        ? canPerform(effectiveRole, 'deletePatient')
-        : false;
+      : profile?.canDeletePatient === true || (effectiveRole ? canPerform(effectiveRole, 'deletePatient') : false);
 
     return {
       canCreatePatient: canCreate,

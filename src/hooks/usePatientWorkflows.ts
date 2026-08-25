@@ -21,6 +21,7 @@ export interface UsePatientWorkflowsOptions {
     audit?: { profile: UserProfile; identity: SessionIdentity | null },
   ) => Promise<void>;
   deletePatient: (patientId: string) => Promise<void>;
+  deletePatientsBulk?: (patientIds: string[]) => Promise<void>;
   triggerNotification: (text: string, type?: Notification['type']) => void;
   setSelectedPatientId: (id: string | null) => void;
   setShowDeleteConfirmation: (show: boolean) => void;
@@ -35,6 +36,7 @@ export function usePatientWorkflows({
   sessionIdentity = null,
   savePatient,
   deletePatient,
+  deletePatientsBulk,
   triggerNotification,
   setSelectedPatientId,
   setShowDeleteConfirmation,
@@ -130,9 +132,25 @@ export function usePatientWorkflows({
     [deletePatient, triggerNotification, setSelectedPatientId, setShowDeleteConfirmation],
   );
 
+  const handleDeletePatientsBulk = useCallback(
+    async (patientIds: string[]) => {
+      if (!deletePatientsBulk) return;
+      try {
+        await deletePatientsBulk(patientIds);
+        triggerNotification(`${patientIds.length} paciente(s) eliminado(s) correctamente`);
+        setSelectedPatientId(null);
+      } catch (e) {
+        console.error(e);
+        triggerNotification('Error al eliminar pacientes seleccionados', 'error');
+      }
+    },
+    [deletePatientsBulk, triggerNotification, setSelectedPatientId],
+  );
+
   return {
     handleSavePatient,
     handleDeletePatient,
+    handleDeletePatientsBulk,
     isSaving,
     lastSavedId,
   };
