@@ -24,7 +24,7 @@ import {
   X,
   Check,
 } from '../../constants/icons';
-import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
+import { AcheSwiftLauncher, openAcheSwiftWindow } from '../clinical/AcheSwiftLauncher';
 import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
 import { useBedContext } from '../../contexts/BedContext';
 import { HOSPITAL_CLINICAL_AREAS } from '../../types/beds';
@@ -300,7 +300,12 @@ export function PatientBanner({
               <button
                 key={pill.id}
                 type="button"
-                onClick={() => onTabChange(pill.id)}
+                onClick={() => {
+                  onTabChange(pill.id);
+                  if (pill.id === 'nota') {
+                    openAcheSwiftWindow(patient, profile);
+                  }
+                }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all shrink-0 ${
                   isSelected
                     ? 'bg-mdc-blue text-white shadow-sm ring-1 ring-white/30'
