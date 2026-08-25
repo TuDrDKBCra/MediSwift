@@ -2169,24 +2169,40 @@
   .g6 { grid-template-columns: repeat(6, 1fr); }
   .field {
     display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd;
-    min-height: 0;
+    min-height: 0; height: auto; overflow: visible;
   }
   .field:last-child { border-right: none; }
   .field label {
     background: var(--light); font-weight: 700; font-size: 9px; padding: 2px 5px;
     color: #1a3a5c; text-transform: uppercase; letter-spacing: .2px;
-    line-height: 1.2;
+    line-height: 1.2; flex-shrink: 0;
   }
-  .field input, .field textarea, .field select {
-    border: none; background: #ffffff; padding: 3px 6px; font-size: 12.5px;
+  .field input, .field textarea, .field select,
+  .row-sys .cont textarea, .ne-block-body textarea {
+    border: none; background: #ffffff; padding: 3.5px 6px; font-size: 12.5px;
     font-family: inherit; width: 100%; outline: none; resize: none;
-    line-height: 1.35;
+    line-height: 1.4; box-sizing: border-box;
   }
-  .field textarea {
+  .field textarea,
+  .row-sys .cont textarea,
+  .ne-block-body textarea,
+  textarea.auto-grow,
+  textarea {
     min-height: 28px;
-    max-height: none;
+    height: auto;
+    max-height: none !important;
     overflow-y: hidden;
-    field-sizing: content; /* navegadores modernos */
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    field-sizing: content; /* CSS Estándar para auto-expansión */
+  }
+  .field input[type="text"]:not([readonly]),
+  .field input:not([type]):not([readonly]) {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
   }
   .field input:focus, .field textarea:focus, .field select:focus {
     background: #e8f1fa;
@@ -17384,6 +17400,76 @@ document.addEventListener('DOMContentLoaded', () => {
       ev.preventDefault();
     }
   });
+})();
+
+/* Universal Auto-Expansión de Campos de Historia Clínica Ache-Swift */
+(function initAcheSwiftAutoExpand() {
+  function autoExpandField(el) {
+    if (!el) return;
+    if (el.tagName === 'TEXTAREA') {
+      el.style.height = 'auto';
+      var scrollH = el.scrollHeight;
+      if (scrollH > 0) {
+        el.style.height = Math.max(28, scrollH) + 'px';
+      }
+    } else if (el.tagName === 'INPUT' && (el.type === 'text' || !el.type)) {
+      // Si el texto de un input supera el ancho visible de la celda o tiene más de 35 caracteres en un contenedor estrecho
+      var isOverflowing = (el.scrollWidth > el.clientWidth + 4) || (el.value && el.value.length > 35 && el.clientWidth < 280);
+      if (isOverflowing && !el.dataset.preventExpand && el.name !== 'curp' && el.name !== 'fnac' && el.name !== 'fecha_hc' && !el.name.startsWith('fecha_')) {
+        try {
+          var ta = document.createElement('textarea');
+          for (var i = 0; i < el.attributes.length; i++) {
+            var attr = el.attributes[i];
+            if (attr.name !== 'type' && attr.name !== 'value') {
+              ta.setAttribute(attr.name, attr.value);
+            }
+          }
+          ta.value = el.value;
+          ta.className = (el.className || '') + ' auto-expanded-field';
+          ta.rows = 1;
+          ta.style.width = '100%';
+          ta.style.height = 'auto';
+          el.parentNode.replaceChild(ta, el);
+          ta.style.height = Math.max(28, ta.scrollHeight) + 'px';
+          attachListeners(ta);
+          return ta;
+        } catch (err) {}
+      }
+    }
+  }
+
+  function attachListeners(el) {
+    if (!el || el._hasAutoExpand) return;
+    el._hasAutoExpand = true;
+    el.addEventListener('input', function() { autoExpandField(el); });
+    el.addEventListener('change', function() { autoExpandField(el); });
+    el.addEventListener('paste', function() { setTimeout(function(){ autoExpandField(el); }, 20); });
+    el.addEventListener('focus', function() { autoExpandField(el); });
+    el.addEventListener('keyup', function() { autoExpandField(el); });
+  }
+
+  function refreshAllClinicalFields() {
+    var targets = document.querySelectorAll(
+      '.field textarea, .field input[type="text"], .field input:not([type]), .row-sys .cont textarea, .ne-block-body textarea, textarea.auto-grow, #doc_hc textarea, #doc_evol textarea, #doc_interconsulta textarea, #doc_rn textarea, #doc_ped textarea, #doc_hc_ped textarea, #doc_hc_rn textarea'
+    );
+    for (var i = 0; i < targets.length; i++) {
+      attachListeners(targets[i]);
+      autoExpandField(targets[i]);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', refreshAllClinicalFields);
+  } else {
+    refreshAllClinicalFields();
+  }
+
+  window.addEventListener('load', refreshAllClinicalFields);
+  window.addEventListener('resize', refreshAllClinicalFields);
+  document.addEventListener('hc:loaded', function() { setTimeout(refreshAllClinicalFields, 50); });
+  document.addEventListener('patient:selected', function() { setTimeout(refreshAllClinicalFields, 50); });
+  document.addEventListener('docMode:changed', function() { setTimeout(refreshAllClinicalFields, 50); });
+  window.refreshAllClinicalFieldsExpansion = refreshAllClinicalFields;
 })();
 
 window.abrirCommandPalette = abrirCommandPalette;

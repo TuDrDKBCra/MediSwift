@@ -78,7 +78,7 @@ export const TextArea = ({
       placeholder={placeholder}
       readOnly={readOnly}
       disabled={readOnly}
-      className={`mt-1.5 block w-full rounded-lg border shadow-sm sm:text-sm px-3 py-2 focus:ring-2 focus:ring-mdc-blue focus:border-mdc-blue ${theme.input} ${readOnly ? 'opacity-80 cursor-default' : ''}`}
+      className={`mt-1.5 block w-full rounded-lg border shadow-sm sm:text-sm px-3 py-2 leading-relaxed focus:ring-2 focus:ring-mdc-blue focus:border-mdc-blue [field-sizing:content] min-h-[44px] whitespace-pre-wrap break-words ${theme.input} ${readOnly ? 'opacity-80 cursor-default' : ''}`}
     />
   </div>
 );

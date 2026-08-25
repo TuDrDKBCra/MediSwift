@@ -520,4 +520,14 @@
     border-color: var(--mdc-teal);
     box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
   }
+
+  /* Auto-expansión universal de campos de texto clínico */
+  textarea.his-auto-expand,
+  .his-field-expand,
+  textarea {
+    field-sizing: content;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
+  }
 }
