@@ -55,6 +55,9 @@ import {
   Shapes,
   Wifi,
   WifiOff,
+  MoreHorizontal,
+  Share2,
+  Smartphone,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -140,4 +143,7 @@ export {
   Shapes,
   Wifi,
   WifiOff,
+  MoreHorizontal,
+  Share2,
+  Smartphone,
 };

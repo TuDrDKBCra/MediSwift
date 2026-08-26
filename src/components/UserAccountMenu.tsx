@@ -3,7 +3,8 @@ import type { ThemeMode } from '../hooks/useThemeMode';
 import type { UserProfile } from '../types/auth';
 import type { SessionIdentity } from '../types/comms';
 import { ROLE_LABELS } from '../constants/permissions';
-import { Sun, Moon, LogOut, KeyRound, Settings, User, Eye, Palette } from '../constants/icons';
+import { Sun, Moon, LogOut, KeyRound, Settings, User, Eye, Palette, Download } from '../constants/icons';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 interface Props {
   profile: UserProfile;
@@ -37,6 +38,7 @@ export function UserAccountMenu({
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const displayName = identity?.staffNombre ?? profile.nombre;
+  const { canInstall, install } = usePwaInstall();
 
   const close = () => setOpen(false);
 
@@ -106,6 +108,20 @@ export function UserAccountMenu({
               {themeMode === 'dark' ? <Sun className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} /> : <Moon className="w-4 h-4" strokeWidth={1.75} />}
               {themeMode === 'dark' ? 'Modo claro' : 'Modo oscuro'}
             </button>
+
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  void install();
+                }}
+                className="menu-item"
+              >
+                <Download className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                Instalar en este dispositivo
+              </button>
+            )}
 
             {!profile.isDemoAccount && (
               <button type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">

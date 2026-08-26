@@ -2,7 +2,7 @@
 
 Documento de continuidad para retomar el desarrollo en otro dispositivo o en una nueva sesión con el agente de IA.
 
-**Última actualización:** julio 2026  
+**Última actualización:** agosto 2026  
 **Hospital:** MediSwift Hospital — Mexicali, B.C.  
 **Proyecto Firebase:** `mediswift-hospital`  
 **URL producción:** https://mediswift-hospital.web.app  
@@ -26,7 +26,8 @@ Sistema HIS (Hospital Information System) para **Urgencias** de MediSwift Hospit
 | **Solicitudes** | Lab, imagen e interconsultas — imprimibles |
 | **Resumen derechohabiencia** | Botón en Nota Médica: prosa SOAP sin títulos, logo, firma médico |
 | **Roles y login** | Correo/contraseña, acceso limitado por cargo |
-| **Responsive** | Barra inferior en móvil, pestañas horizontales, sidebar deslizable |
+| **Responsive** | Barra inferior en móvil (máx. 5 destinos + Más), pestañas horizontales, sidebar deslizable, safe-area (notch) |
+| **PWA Android/iOS** | Manifest + iconos PNG 192/512/maskable, service worker de shell (sin cachear PHI/Firebase), banner Instalar, atajos Urgencias/Farmacia/Inicio |
 | **Admin usuarios** | Módulo Usuarios (solo administradora) |
 
 ### Roles del hospital
@@ -208,8 +209,8 @@ Este archivo es el puente de contexto entre equipos y sesiones.
 - Desplegar en Firebase Hosting o Vercel para acceso fuera de la red local
 - Verificar que `desplegar-firebase.bat` se ejecutó tras los últimos cambios de reglas
 - Adjuntar formatos PDF de aseguradoras en `public/templates/aseguradoras/`
-- PWA instalable: `abrir-mediswift.bat` abre en modo app sin barra de URL
 - Auditoría de quién modificó qué (audit log en Firestore)
+- Cola de escritura offline de Firestore (el SW solo sirve el cascarón de la app; los guardados siguen exigiendo red)
 
 ---
 
