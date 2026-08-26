@@ -90,7 +90,7 @@ export function usePatients(user: User | null) {
 
     // 0. Cargar y combinar inicialmente cualquier paciente guardado en localStorage de Ache-Swift
     try {
-      ['hc_historial', 'hc_historial_v1', 'mediswift_patients'].forEach((k) => {
+      ['hc_historial', 'hc_historial_v1', 'mediswift_patients', 'cola_recepcion'].forEach((k) => {
         const stored = localStorage.getItem(k);
         if (stored) {
           try {
@@ -99,8 +99,10 @@ export function usePatients(user: User | null) {
               arr.forEach((item: Record<string, unknown>) => {
                 if (item && (item.id || item.folio)) {
                   const id = String(item.id || item.folio);
+                  const asData = { ...item, ...((item.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
+                  asData.id = id;
+                  if (item.paciente && !asData.nombre) asData.nombre = String(item.paciente);
                   const existing = patientMapRef.current.get(id);
-                  const asData = (item.data || item) as AcheSwiftFormData;
                   const converted = acheSwiftToMediSwiftPatient(asData, existing);
                   converted.id = id;
                   patientMapRef.current.set(id, converted);
@@ -142,9 +144,10 @@ export function usePatients(user: User | null) {
       (snapshot) => {
         let changed = false;
         snapshot.forEach((d) => {
-          const raw = d.data();
-          const asData = (raw.data || raw) as AcheSwiftFormData;
+          const raw = d.data() as Record<string, unknown>;
+          const asData = { ...raw, ...((raw.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
           const patientId = d.id;
+          asData.id = patientId;
           const existing = patientMapRef.current.get(patientId);
           
           const acheRev = Number(raw.rev) || 0;
@@ -171,11 +174,13 @@ export function usePatients(user: User | null) {
       (snapshot) => {
         let changed = false;
         snapshot.forEach((d) => {
-          const raw = d.data();
+          const raw = d.data() as Record<string, unknown>;
+          const asData = { ...raw, ...((raw.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
           const patientId = d.id;
+          asData.id = patientId;
+          if (raw.paciente && !asData.nombre) asData.nombre = String(raw.paciente);
           const existing = patientMapRef.current.get(patientId);
           if (!existing) {
-            const asData = (raw.data || raw) as AcheSwiftFormData;
             const converted = acheSwiftToMediSwiftPatient(asData, existing);
             converted.id = patientId;
             patientMapRef.current.set(patientId, converted);

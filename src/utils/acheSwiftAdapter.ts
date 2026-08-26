@@ -496,6 +496,57 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
       ? existing.notaMedica
       : notaMedicaCompiled;
 
+  // Determinar estado hospitalario y área
+  const rawEstado = String(asData.estado || '').toLowerCase().trim();
+  const rawArea = String(asData.area || '').toLowerCase().trim();
+  const rawCama = String(asData.cama || '').trim();
+
+  let resolvedEstado = existing?.estado || 'En consulta';
+  if (rawCama || rawArea.includes('hosp') || rawEstado.includes('hosp')) {
+    resolvedEstado = 'Hospitalizado';
+  } else if (rawEstado.includes('alta') || rawEstado.includes('egres')) {
+    resolvedEstado = 'Alta';
+  } else if (rawEstado.includes('urg') || rawEstado.includes('triage') || rawEstado.includes('signo')) {
+    resolvedEstado = 'En toma de signos vitales';
+  } else if (rawEstado.includes('reg') || rawEstado.includes('admision')) {
+    resolvedEstado = 'Registrado';
+  } else if (rawEstado.includes('medic') || rawEstado.includes('farm')) {
+    resolvedEstado = 'En espera de medicamentos';
+  } else if (rawEstado.includes('espera') || rawEstado.includes('sala')) {
+    resolvedEstado = 'En sala de espera';
+  } else if (existing?.estado) {
+    resolvedEstado = existing.estado;
+  } else {
+    resolvedEstado = 'En consulta';
+  }
+
+  // Fecha y hora de recepción limpias
+  const rawFecha = String(asData.fecha_hc || asData.fecha || asData.fechaIngreso || asData.guardado_local || existing?.fechaIngreso || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  
+  let rawHora = existing?.horaRecepcion ? String(existing.horaRecepcion) : '';
+  if (!rawHora && asData.guardado_local) {
+    try {
+      const dt = new Date(String(asData.guardado_local));
+      if (!isNaN(dt.getTime())) {
+        const hours = dt.getHours();
+        const mins = String(dt.getMinutes()).padStart(2, '0');
+        const period = hours >= 12 ? 'p.m.' : 'a.m.';
+        const h12 = hours % 12 || 12;
+        rawHora = `${h12}:${mins} ${period}`;
+      }
+    } catch (e) {}
+  }
+  if (!rawHora) {
+    const now = new Date();
+    const hours = now.getHours();
+    const mins = String(now.getMinutes()).padStart(2, '0');
+    const period = hours >= 12 ? 'p.m.' : 'a.m.';
+    const h12 = hours % 12 || 12;
+    rawHora = `${h12}:${mins} ${period}`;
+  }
+
+  const resolvedDx = String(asData.dx || asData.diagnostico || finalNom004.diagnostico || existing?.diagnostico || '').trim();
+
   return {
     ...(existing || {}),
     id,
@@ -503,14 +554,16 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     edad: edadNum,
     sexo: sexoVal || existing?.sexo || undefined,
     fechaNacimiento: (asData.fnac || asData.fechaNacimiento) ? String(asData.fnac || asData.fechaNacimiento) : existing?.fechaNacimiento || undefined,
-    fechaIngreso: asData.fecha_hc ? String(asData.fecha_hc) : existing?.fechaIngreso || new Date().toISOString().slice(0, 10),
-    horaRecepcion: existing?.horaRecepcion || new Date().toTimeString().slice(0, 5),
+    fechaIngreso: rawFecha,
+    horaRecepcion: rawHora,
     prioridad: existing?.prioridad || 'Verde',
-    estado: existing?.estado || 'En consulta',
+    estado: resolvedEstado,
+    area: rawCama || rawArea.includes('hosp') ? 'Hospitalización' : (asData.area || existing?.area || 'Urgencias'),
+    cama: rawCama || existing?.cama || undefined,
     aseguradora: String(asData.expediente || asData.aseguradora || existing?.aseguradora || 'Particular'),
     poliza: asData.n_poliza ? String(asData.n_poliza) : existing?.poliza || undefined,
     siniestro: asData.n_siniestro ? String(asData.n_siniestro) : existing?.siniestro || undefined,
-    diagnostico: finalNom004.diagnostico ? String(finalNom004.diagnostico) : existing?.diagnostico || undefined,
+    diagnostico: resolvedDx || undefined,
     signosVitales,
     historiaClinicaNom004: finalNom004,
     notaMedica: finalNotaMedica,
