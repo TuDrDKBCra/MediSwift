@@ -73,6 +73,8 @@ import { getDemoLoginConfig } from './constants/demo';
 import { withSyncedAge } from './utils/patientAge';
 import { uploadPatientDocument } from './utils/patientDocuments';
 import { PatientVisitHub } from './components/PatientVisitHub';
+import { SplashScreen } from './components/SplashScreen';
+import { InstallAppBanner } from './components/InstallAppBanner';
 import { OfflineBanner } from './components/OfflineBanner';
 import { hasHistoriaClinicaInicial, makeClinicalEvent, appendClinicalEvent } from './utils/clinicalEvents';
 import { requiresAltaNote } from './constants/clinicalWorkflow';
@@ -80,6 +82,28 @@ import { requiresAltaNote } from './constants/clinicalWorkflow';
 const IDENTITY_KEY = 'mediswift_session_identity';
 const PREVIEW_KEY = 'mediswift_role_preview';
 const LEGACY_PREVIEW_KEY = 'mdc_role_preview';
+const LAUNCH_SECTIONS: AppSection[] = [
+  'inicio',
+  'urgencias',
+  'pacientes',
+  'farmacia',
+  'reportes',
+  'aseguradoras',
+  'comunicacion',
+  'usuarios',
+  'apariencia',
+  'configuracion',
+];
+
+function readLaunchModule(): AppSection | null {
+  try {
+    const value = new URLSearchParams(window.location.search).get('modulo');
+    if (value && (LAUNCH_SECTIONS as string[]).includes(value)) return value as AppSection;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
 
 function loadStoredPreview(): RolePreviewState | null {
   try {
@@ -212,7 +236,9 @@ export default function App() {
 
   useEffect(() => {
     if (!effectiveRole || landingApplied) return;
-    const preferred = appConfig.defaultLanding;
+    const launch = readLaunchModule();
+    const preferred =
+      launch && canAccessSection(effectiveRole, launch) ? launch : appConfig.defaultLanding;
     if (preferred && canAccessSection(effectiveRole, preferred)) {
       setActiveSection(preferred);
     }
@@ -482,13 +508,17 @@ export default function App() {
 
   const blockedBySuspension = isSuspended && role !== 'administradora';
 
+  if (isLoadingSession) {
+    return <SplashScreen />;
+  }
+
   if (!isAuthenticated || !profile || !role || !effectiveRole || !uiProfile) {
     return (
       <LoginScreen
         onLogin={handleLogin}
         onDemoLogin={getDemoLoginConfig().enabled ? handleDemoLogin : undefined}
         error={loginError ?? profileError ?? authError}
-        loading={loginLoading || isLoadingSession}
+        loading={loginLoading}
       />
     );
   }
@@ -505,6 +535,7 @@ export default function App() {
         Saltar al contenido principal
       </a>
       <OfflineBanner />
+      <InstallAppBanner />
       {profile.isDemoAccount && (
         <div className="px-4 py-1.5 bg-mdc-teal text-mdc-navy text-xs font-semibold text-center" role="status">
           Modo demostración — acceso completo al HIS. Use el menú de cuenta → Vista previa de rol para simular otros perfiles.

@@ -8,6 +8,8 @@ import {
 } from '../constants/institution';
 import { getDemoLoginConfig } from '../constants/demo';
 import { BRAND_NAME, BRAND_LOCATION, BRAND_TAGLINE } from '../constants/brandMeta';
+import { Download, Share2 } from '../constants/icons';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 interface Props {
   onLogin: (email: string, password: string) => Promise<void>;
@@ -20,6 +22,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   const demo = getDemoLoginConfig();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const { canInstall, install, isIos, installed } = usePwaInstall();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -104,6 +107,32 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             Compatible con computadora, tablet y móvil. Cada usuario ve solo los módulos de su área.
           </p>
         </form>
+
+        {!installed && (canInstall || isIos) && (
+          <div className="mt-4 bg-slate-900/70 border border-mdc-teal/40 rounded-2xl p-5 text-center">
+            <p className="text-sm text-slate-200 font-semibold mb-1">Usar como app</p>
+            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+              {canInstall
+                ? 'Instálela en la pantalla de inicio. Se abre a pantalla completa, como una app de Android.'
+                : 'En Safari: toque Compartir y luego Agregar a pantalla de inicio.'}
+            </p>
+            {canInstall ? (
+              <button
+                type="button"
+                onClick={() => void install()}
+                className="w-full border-2 border-mdc-teal text-mdc-teal hover:bg-mdc-teal hover:text-mdc-navy font-bold py-3 rounded-lg transition min-h-[48px] inline-flex items-center justify-center gap-2"
+              >
+                <Download className="w-4 h-4" strokeWidth={2} aria-hidden />
+                Instalar en este teléfono
+              </button>
+            ) : (
+              <p className="text-mdc-teal text-sm font-semibold inline-flex items-center justify-center gap-2">
+                <Share2 className="w-4 h-4" strokeWidth={2} aria-hidden />
+                Compartir → Agregar a inicio
+              </p>
+            )}
+          </div>
+        )}
 
         {demo.enabled && onDemoLogin && (
           <div className="mt-4 bg-slate-900/70 border border-mdc-teal/40 rounded-2xl p-5 text-center">

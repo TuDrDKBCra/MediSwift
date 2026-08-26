@@ -77,7 +77,7 @@ export function Header({
 
   return (
     <header
-      className="h-app-header min-h-12 bg-mdc-navy text-white flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-5 shrink-0 border-b border-slate-600"
+      className="h-app-header min-h-12 bg-mdc-navy text-white flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-5 shrink-0 border-b border-slate-600 pt-[env(safe-area-inset-top,0px)]"
       role="banner"
     >
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
