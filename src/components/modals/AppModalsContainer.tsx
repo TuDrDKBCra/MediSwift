@@ -20,6 +20,7 @@ export interface AppModalsContainerProps {
   profile: UserProfile | null;
   sessionIdentity: SessionIdentity | null;
   activePatient?: Patient;
+  patients: Patient[];
   allUsers: UserProfile[];
   staff: StaffMember[];
   control: SystemControl;
@@ -60,6 +61,7 @@ export function AppModalsContainer({
   profile,
   sessionIdentity,
   activePatient,
+  patients,
   allUsers,
   staff,
   control,
@@ -121,8 +123,15 @@ export function AppModalsContainer({
       {showReceptionModal && canCreatePatient && (
         <ReceptionModal
           onClose={() => setShowReceptionModal(false)}
+          patients={patients}
+          onOpenExisting={(patient) => {
+            setSelectedPatientId(patient.id);
+            setShowReceptionModal(false);
+            triggerNotification(`Expediente existente: ${patient.nombre} · ${patient.id}`);
+          }}
           onAddPatient={async ({ patient, identificacionFile, paseMedicoFile }) => {
             if (!profile) throw new Error('Sin sesión activa');
+            const reingreso = patients.some((p) => p.id === patient.id);
             const record = { ...patient };
             if (identificacionFile) {
               record.identificacionScan = await uploadPatientDocument(
@@ -140,7 +149,11 @@ export function AppModalsContainer({
             }
             await savePatient(record, { profile, identity: sessionIdentity });
             setSelectedPatientId(patient.id);
-            triggerNotification(`Registrado: ${patient.nombre}`);
+            triggerNotification(
+              reingreso
+                ? `Reingreso con folio ${patient.id}: ${patient.nombre}`
+                : `Registrado: ${patient.nombre} · ${patient.id}`,
+            );
           }}
           theme={theme}
         />

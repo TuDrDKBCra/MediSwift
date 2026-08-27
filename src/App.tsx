@@ -391,6 +391,7 @@ export default function App() {
           profile={profile}
           sessionIdentity={sessionIdentity}
           activePatient={activePatient}
+          patients={patients}
           allUsers={allUsers}
           staff={staff}
           control={control}

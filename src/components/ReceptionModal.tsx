@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { FC, FormEvent } from 'react';
+import { useMemo, useState } from 'react';
+import type { FC, FormEvent, KeyboardEvent } from 'react';
 import type { Theme, Patient } from '../types';
 import { Input, Select } from './forms';
 import { ASEGURADORAS } from '../constants/catalogs';
@@ -9,6 +9,14 @@ import { getReceptionTimeNow, ageFromBirthDate } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { useBedContext } from '../contexts/BedContext';
 import { HOSPITAL_CLINICAL_AREAS } from '../types/beds';
+import { isInUrgenciasQueue, STATUS_CONFIG } from '../constants/patientStatus';
+import { isAnulado } from '../utils/auditLog';
+import {
+  findAdmissionDuplicates,
+  hasBlockingDuplicate,
+  type DuplicateCandidate,
+} from '../utils/patientDuplicateMatch';
+import { Search } from '../constants/icons';
 
 export interface ReceptionSubmitPayload {
   patient: Patient;
@@ -19,6 +27,8 @@ export interface ReceptionSubmitPayload {
 interface Props {
   onClose: () => void;
   onAddPatient: (payload: ReceptionSubmitPayload) => Promise<void>;
+  onOpenExisting: (patient: Patient) => void;
+  patients: Patient[];
   theme: Theme;
 }
 
@@ -30,7 +40,13 @@ const generatePatientId = () => {
   return `MC-${date}-${time}-${random}`;
 };
 
-export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
+export const ReceptionModal: FC<Props> = ({
+  onClose,
+  onAddPatient,
+  onOpenExisting,
+  patients,
+  theme,
+}) => {
   const { beds, assignPatientToBed } = useBedContext();
   const [nombre, setNombre] = useState('');
   const [fechaNacimiento, setFechaNacimiento] = useState('');
@@ -48,8 +64,54 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
+  const [linkedPatient, setLinkedPatient] = useState<Patient | null>(null);
+  const [confirmDifferentPerson, setConfirmDifferentPerson] = useState(false);
+  const [highlightIndex, setHighlightIndex] = useState(0);
 
   const availableBeds = beds.filter((b) => b.status === 'disponible');
+
+  const matches = useMemo(
+    () =>
+      findAdmissionDuplicates(patients, {
+        nombre,
+        fechaNacimiento,
+        poliza,
+        siniestro,
+      }),
+    [patients, nombre, fechaNacimiento, poliza, siniestro],
+  );
+
+  const needsMatchReview = !linkedPatient && !confirmDifferentPerson && matches.length > 0;
+  const linkedInQueue = linkedPatient ? isInUrgenciasQueue(linkedPatient) && !isAnulado(linkedPatient) : false;
+  const linkedIsAlta = linkedPatient?.estado === 'Alta';
+
+  const applyExisting = (patient: Patient) => {
+    setLinkedPatient(patient);
+    setConfirmDifferentPerson(false);
+    setSubmitError(null);
+    setNombre(patient.nombre || '');
+    if (patient.fechaNacimiento) {
+      const dob = String(patient.fechaNacimiento).slice(0, 10);
+      setFechaNacimiento(dob);
+      const calc = ageFromBirthDate(dob);
+      if (calc !== null) setEdad(String(calc));
+      else if (patient.edad) setEdad(String(patient.edad));
+    }
+    if (patient.sexo === 'M' || patient.sexo === 'F') setSexo(patient.sexo);
+    if (patient.aseguradora) setAseguradora(patient.aseguradora);
+    if (patient.poliza) setPoliza(patient.poliza);
+    if (patient.siniestro) setSiniestro(patient.siniestro);
+    if (patient.esAmbulatorio) setEsAmbulatorio(true);
+  };
+
+  const handleNombreChange = (value: string) => {
+    setNombre(value);
+    if (linkedPatient && value.trim() !== (linkedPatient.nombre || '').trim()) {
+      setLinkedPatient(null);
+    }
+    setConfirmDifferentPerson(false);
+    setHighlightIndex(0);
+  };
 
   const handleIdDataExtracted = (data: import('../utils/ineOcrParser').ExtractedIdData) => {
     let count = 0;
@@ -84,29 +146,73 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
     else if (!value) setEdad('');
   };
 
+  const handleMatchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (matches[highlightIndex] && !linkedPatient) {
+        applyExisting(matches[highlightIndex].patient);
+      }
+      return;
+    }
+    if (matches.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightIndex((i) => (i + 1) % matches.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightIndex((i) => (i - 1 + matches.length) % matches.length);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!nombre.trim() || submitting) return;
+
+    if (linkedPatient && linkedInQueue) {
+      onOpenExisting(linkedPatient);
+      return;
+    }
+
+    const liveMatches = findAdmissionDuplicates(patients, {
+      nombre,
+      fechaNacimiento,
+      poliza,
+      siniestro,
+    });
+    const liveBlocking = !linkedPatient && !confirmDifferentPerson && hasBlockingDuplicate(liveMatches);
+    const liveNeedsReview = !linkedPatient && !confirmDifferentPerson && liveMatches.length > 0;
+    if (liveNeedsReview) {
+      setSubmitError(
+        liveBlocking
+          ? 'Ya existe un expediente con el mismo nombre y fecha de nacimiento. Ábralo para no duplicar folio, o confirme que es otra persona.'
+          : 'Hay expedientes coincidentes. Use el folio existente o confirme que es otra persona.',
+      );
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError(null);
 
     const horaRecepcion = getReceptionTimeNow();
     const selectedBed = selectedBedId ? beds.find((b) => b.id === selectedBedId) : null;
+    const reusing = Boolean(linkedPatient);
+    const patientId = linkedPatient?.id || generatePatientId();
 
     const patient: Patient = {
-      id: generatePatientId(),
+      ...(linkedPatient || {}),
+      id: patientId,
       nombre: nombre.trim(),
       fechaIngreso: new Date().toISOString(),
       horaRecepcion,
       prioridad,
       estado: 'Registrado',
       aseguradora,
-      camaId: selectedBed?.id,
-      camaLabel: selectedBed?.label,
-      habitacion: selectedBed?.room,
-      areaId: selectedBed?.areaId,
-      fechaAsignacionCama: selectedBed ? new Date().toISOString() : undefined,
+      camaId: selectedBed?.id || '',
+      camaLabel: selectedBed?.label || '',
+      habitacion: selectedBed?.room || '',
+      areaId: selectedBed?.areaId || '',
+      fechaAsignacionCama: selectedBed ? new Date().toISOString() : '',
+      anulado: false,
       edad: fechaNacimiento
         ? (ageFromBirthDate(fechaNacimiento) ?? 0)
         : (parseInt(edad, 10) || 0),
@@ -115,10 +221,16 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
       poliza: poliza.trim() || undefined,
       siniestro: siniestro.trim() || undefined,
       mecanismo: mecanismo.trim() || undefined,
-      esAmbulatorio: esAmbulatorio || undefined,
-      historiaClinicaCompleta: false,
-      eventosClinicos: [],
+      esAmbulatorio: esAmbulatorio || linkedPatient?.esAmbulatorio || undefined,
+      hospitalizado: false,
+      historiaClinicaCompleta: linkedPatient?.historiaClinicaCompleta ?? false,
+      eventosClinicos: linkedPatient?.eventosClinicos ?? [],
     };
+
+    if (!reusing) {
+      patient.historiaClinicaCompleta = false;
+      patient.eventosClinicos = [];
+    }
 
     try {
       await onAddPatient({
@@ -174,15 +286,118 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Nombre completo"
-            name="nombre"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            theme={theme}
-            required
-            placeholder="Apellidos y nombre"
-          />
+          <div>
+            <label htmlFor="nombre" className={`block text-sm font-semibold ${theme.muted}`}>
+              Nombre completo
+              <span className="text-red-500 ml-0.5" aria-hidden>*</span>
+            </label>
+            <div className="relative mt-1.5">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden />
+              <input
+                id="nombre"
+                name="nombre"
+                type="text"
+                value={nombre}
+                onChange={(e) => handleNombreChange(e.target.value)}
+                onKeyDown={handleMatchKeyDown}
+                required
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="Apellidos y nombre — se buscan expedientes existentes"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={matches.length > 0 && !linkedPatient}
+                aria-controls="reception-matches"
+                aria-activedescendant={
+                  matches[highlightIndex] ? `reception-match-${matches[highlightIndex].patient.id}` : undefined
+                }
+                className={`block w-full rounded-lg border shadow-sm sm:text-sm min-h-[44px] pl-9 pr-3 focus:ring-2 focus:ring-mdc-blue focus:border-mdc-blue ${theme.input}`}
+              />
+            </div>
+            <p className={`mt-1 text-[11px] ${theme.muted}`}>
+              Al escribir se comparan nombre, fecha de nacimiento, folio, póliza y siniestro para no repetir expediente.
+            </p>
+
+            {linkedPatient && (
+              <div className="mt-2 px-3 py-2.5 rounded-xl border border-teal-500/40 bg-teal-500/10 text-sm">
+                <div className="font-bold text-teal-800 dark:text-teal-200">
+                  Folio conservado: {linkedPatient.id}
+                </div>
+                <p className="text-xs text-teal-800/80 dark:text-teal-200/80 mt-0.5">
+                  {linkedInQueue
+                    ? 'Este paciente ya está en atención. No se creará un expediente nuevo.'
+                    : linkedIsAlta
+                      ? 'Expediente egresado. El reingreso usa el mismo folio e historia clínica.'
+                      : 'Se reutilizará este expediente. No se genera un folio nuevo.'}
+                </p>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {linkedInQueue && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenExisting(linkedPatient)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 text-white min-h-[36px]"
+                    >
+                      Abrir expediente
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLinkedPatient(null);
+                      setConfirmDifferentPerson(false);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 min-h-[36px]"
+                  >
+                    No es esta persona
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!linkedPatient && matches.length > 0 && (
+              <ul
+                id="reception-matches"
+                role="listbox"
+                aria-label="Expedientes coincidentes"
+                className={`mt-2 rounded-xl border overflow-hidden divide-y max-h-56 overflow-y-auto ${theme.border} ${theme.panelAlt}`}
+              >
+                <li className={`px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide ${theme.muted}`}>
+                  {matches.length === 1
+                    ? '1 expediente coincidente — use el folio existente'
+                    : `${matches.length} expedientes coincidentes — evite duplicar folio`}
+                </li>
+                {matches.map((match, index) => (
+                  <MatchRow
+                    key={match.patient.id}
+                    match={match}
+                    theme={theme}
+                    active={index === highlightIndex}
+                    onHover={() => setHighlightIndex(index)}
+                    onUse={() => applyExisting(match.patient)}
+                    onOpen={() => onOpenExisting(match.patient)}
+                  />
+                ))}
+              </ul>
+            )}
+
+            {!linkedPatient && matches.length > 0 && (
+              <label className="mt-2 flex items-start gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 accent-[var(--mdc-teal)]"
+                  checked={confirmDifferentPerson}
+                  onChange={(e) => {
+                    setConfirmDifferentPerson(e.target.checked);
+                    if (e.target.checked) setSubmitError(null);
+                  }}
+                />
+                <span className={theme.text}>
+                  Confirmo que es otra persona y debe crearse un folio nuevo
+                </span>
+              </label>
+            )}
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -365,10 +580,17 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
             </button>
             <button
               type="submit"
-              disabled={!nombre.trim() || submitting}
-              className={`${theme.accent} px-6 py-2.5 rounded-lg text-sm font-bold disabled:opacity-50 min-h-[44px]`}
+              disabled={!nombre.trim() || submitting || needsMatchReview}
+              aria-disabled={!nombre.trim() || submitting || needsMatchReview}
+              className={`${theme.accent} px-6 py-2.5 rounded-lg text-sm font-bold disabled:opacity-50 disabled:pointer-events-none min-h-[44px]`}
             >
-              {submitting ? 'Registrando…' : 'Registrar Paciente'}
+              {submitting
+                ? 'Registrando…'
+                : linkedInQueue
+                  ? 'Abrir expediente existente'
+                  : linkedPatient
+                    ? 'Reingresar con el mismo folio'
+                    : 'Registrar Paciente'}
             </button>
           </div>
         </form>
@@ -376,3 +598,78 @@ export const ReceptionModal: FC<Props> = ({ onClose, onAddPatient, theme }) => {
     </div>
   );
 };
+
+function MatchRow({
+  match,
+  theme,
+  active,
+  onHover,
+  onUse,
+  onOpen,
+}: {
+  match: DuplicateCandidate;
+  theme: Theme;
+  active: boolean;
+  onHover: () => void;
+  onUse: () => void;
+  onOpen: () => void;
+}) {
+  const p = match.patient;
+  const inQueue = isInUrgenciasQueue(p) && !isAnulado(p);
+  const status = STATUS_CONFIG[p.estado] || STATUS_CONFIG.Registrado;
+  const dob = p.fechaNacimiento ? String(p.fechaNacimiento).slice(0, 10) : 's/f. nac.';
+  const tone =
+    match.severity === 'duplicate'
+      ? 'border-l-4 border-l-amber-500'
+      : match.severity === 'probable'
+        ? 'border-l-4 border-l-teal-600'
+        : '';
+
+  return (
+    <li
+      id={`reception-match-${p.id}`}
+      role="option"
+      aria-selected={active}
+      className={`px-3 py-2.5 ${tone} ${active ? 'bg-teal-500/10' : ''}`}
+      onMouseEnter={onHover}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className={`text-sm font-bold truncate ${theme.text}`}>{p.nombre}</div>
+          <div className={`text-[11px] font-mono ${theme.muted}`}>Folio {p.id}</div>
+          <div className={`text-[11px] mt-0.5 ${theme.muted}`}>
+            Nac. {dob}
+            {p.sexo ? ` · ${p.sexo}` : ''}
+            {p.aseguradora ? ` · ${p.aseguradora}` : ''}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${status.badgeClass}`}>
+              {status.label}
+            </span>
+            {match.reasons.slice(0, 2).map((reason) => (
+              <span key={reason} className={`text-[10px] ${theme.muted}`}>
+                {reason}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={onUse}
+            className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-teal-700 text-white min-h-[32px]"
+          >
+            {inQueue ? 'Usar folio' : p.estado === 'Alta' ? 'Reingresar' : 'Usar folio'}
+          </button>
+          <button
+            type="button"
+            onClick={onOpen}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${theme.muted} hover:underline`}
+          >
+            Solo abrir
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
