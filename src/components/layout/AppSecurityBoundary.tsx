@@ -5,7 +5,7 @@ import { LoginScreen } from '../LoginScreen';
 import { SplashScreen } from '../SplashScreen';
 import { SuspensionScreen } from '../ServiceNoticeBanner';
 
-const SPLASH_MIN_MS = 3000;
+const SPLASH_MIN_MS = 1500;
 
 export interface AppSecurityBoundaryProps {
   isAuthenticated: boolean;
