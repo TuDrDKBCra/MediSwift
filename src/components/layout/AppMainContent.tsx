@@ -231,6 +231,7 @@ export function AppMainContent({
             pharmacyPending={pharmacyPending}
             unreadMessages={unreadMessages}
             onNavigate={onNavigate}
+            onSelectPatient={nav.selectPatient}
           />
         </main>
       )}

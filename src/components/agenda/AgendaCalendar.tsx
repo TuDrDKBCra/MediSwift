@@ -1,0 +1,262 @@
+import { useMemo, useState } from 'react';
+import FullCalendar from '@fullcalendar/react';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import timeGridPlugin from '@fullcalendar/timegrid';
+import interactionPlugin from '@fullcalendar/interaction';
+import listPlugin from '@fullcalendar/list';
+import esLocale from '@fullcalendar/core/locales/es';
+import type { DateSelectArg, EventClickArg, EventDropArg } from '@fullcalendar/core';
+import type { EventResizeDoneArg } from '@fullcalendar/interaction';
+import type { Patient, Theme } from '../../types';
+import type { AgendaEvent, AgendaKind } from '../../types/agenda';
+import { AGENDA_KIND_LABEL, agendaEventColor } from '../../types/agenda';
+import { useAgenda } from '../../hooks/useAgenda';
+import { AgendaEventModal } from './AgendaEventModal';
+import { Calendar, Plus } from '../../constants/icons';
+
+interface Props {
+  theme: Theme;
+  isDark: boolean;
+  patients: Patient[];
+  actorName: string;
+  onOpenPatient?: (id: string) => void;
+}
+
+const KINDS: Array<AgendaKind | 'todas'> = ['todas', 'cirugia', 'cita', 'recordatorio'];
+
+function newDraft(start: Date, end: Date, kind: AgendaKind = 'cita'): AgendaEvent {
+  return {
+    id: '',
+    title: '',
+    kind,
+    status: 'programada',
+    start: start.toISOString(),
+    end: end.toISOString(),
+  };
+}
+
+export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatient }: Props) {
+  const { events, loading, error, saveEvent, moveEvent, postponeEvent, deleteEvent } = useAgenda(true);
+  const [kindFilter, setKindFilter] = useState<AgendaKind | 'todas'>('todas');
+  const [editing, setEditing] = useState<AgendaEvent | null>(null);
+
+  const visible = useMemo(
+    () => events.filter((e) => kindFilter === 'todas' || e.kind === kindFilter),
+    [events, kindFilter],
+  );
+
+  const fcEvents = useMemo(
+    () =>
+      visible.map((e) => ({
+        id: e.id,
+        title:
+          e.status === 'cancelada'
+            ? `✕ ${e.title}`
+            : `${AGENDA_KIND_LABEL[e.kind]} · ${e.title}`,
+        start: e.start,
+        end: e.end,
+        allDay: e.allDay,
+        backgroundColor: agendaEventColor(e),
+        borderColor: agendaEventColor(e),
+        extendedProps: { agenda: e },
+      })),
+    [visible],
+  );
+
+  const onSelect = (info: DateSelectArg) => {
+    const start = info.start;
+    const end = info.end ?? new Date(start.getTime() + 30 * 60_000);
+    setEditing(newDraft(start, end, kindFilter === 'todas' ? 'cita' : kindFilter));
+  };
+
+  const onEventClick = (info: EventClickArg) => {
+    const ev = info.event.extendedProps.agenda as AgendaEvent | undefined;
+    if (ev) setEditing(ev);
+  };
+
+  const onDrop = async (info: EventDropArg) => {
+    const start = info.event.start;
+    const end = info.event.end ?? (start ? new Date(start.getTime() + 30 * 60_000) : null);
+    if (!start || !end) {
+      info.revert();
+      return;
+    }
+    try {
+      await moveEvent(info.event.id, start.toISOString(), end.toISOString());
+    } catch {
+      info.revert();
+    }
+  };
+
+  const onResize = async (info: EventResizeDoneArg) => {
+    const start = info.event.start;
+    const end = info.event.end;
+    if (!start || !end) {
+      info.revert();
+      return;
+    }
+    try {
+      await moveEvent(info.event.id, start.toISOString(), end.toISOString());
+    } catch {
+      info.revert();
+    }
+  };
+
+  const upcoming = useMemo(() => {
+    const now = Date.now();
+    return visible
+      .filter((e) => e.status !== 'cancelada' && e.status !== 'realizada' && new Date(e.end).getTime() >= now)
+      .slice(0, 5);
+  }, [visible]);
+
+  return (
+    <section className={`rounded-2xl border overflow-hidden ${theme.panel}`} aria-label="Agenda hospitalaria">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+        <div className="flex items-center gap-2 min-w-0">
+          <Calendar className="w-5 h-5 text-mdc-teal shrink-0" strokeWidth={1.75} />
+          <div className="min-w-0">
+            <h2 className={`text-base sm:text-lg font-black ${theme.text}`}>Agenda · cirugías y citas</h2>
+            <p className={`text-xs ${theme.muted}`}>Arrastre para reagendar · pulse un hueco para crear</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+            {KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setKindFilter(k)}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold min-h-[36px] ${
+                  kindFilter === k ? 'bg-mdc-teal text-white' : theme.muted
+                }`}
+              >
+                {k === 'todas' ? 'Todas' : AGENDA_KIND_LABEL[k]}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="his-btn-primary text-xs"
+            onClick={() => {
+              const start = new Date();
+              start.setMinutes(0, 0, 0);
+              start.setHours(start.getHours() + 1);
+              const kind = kindFilter === 'todas' ? 'cita' : kindFilter;
+              const end = new Date(start.getTime() + (kind === 'cirugia' ? 90 : 30) * 60_000);
+              setEditing(newDraft(start, end, kind));
+            }}
+          >
+            <Plus className="w-4 h-4" />
+            Nueva
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <p className="px-4 py-2 text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className={`agenda-calendar px-2 sm:px-3 py-2 ${isDark ? 'agenda-calendar-dark' : ''}`}>
+        {loading && <p className={`text-center text-xs py-6 ${theme.muted}`}>Cargando agenda…</p>}
+        <FullCalendar
+          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
+          locale={esLocale}
+          initialView="timeGridWeek"
+          headerToolbar={{
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+          }}
+          buttonText={{
+            today: 'Hoy',
+            month: 'Mes',
+            week: 'Semana',
+            day: 'Día',
+            list: 'Lista',
+          }}
+          height={620}
+          nowIndicator
+          selectable
+          selectMirror
+          editable
+          eventStartEditable
+          eventDurationEditable
+          slotMinTime="06:00:00"
+          slotMaxTime="22:00:00"
+          slotDuration="00:30:00"
+          weekends
+          navLinks
+          events={fcEvents}
+          select={onSelect}
+          eventClick={onEventClick}
+          eventDrop={onDrop}
+          eventResize={onResize}
+        />
+      </div>
+
+      {upcoming.length > 0 && (
+        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-700">
+          <p className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>Próximas</p>
+          <ul className="space-y-1.5">
+            {upcoming.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ background: agendaEventColor(e) }}
+                  aria-hidden
+                />
+                <span className={`font-semibold ${theme.text}`}>{e.title}</span>
+                <span className={theme.muted}>
+                  {new Date(e.start).toLocaleString('es-MX', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+                {e.patientId && onOpenPatient && (
+                  <button
+                    type="button"
+                    className="text-xs font-bold text-mdc-teal"
+                    onClick={() => onOpenPatient(e.patientId!)}
+                  >
+                    Expediente
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {editing && (
+        <AgendaEventModal
+          theme={theme}
+          initial={editing}
+          patients={patients}
+          actorName={actorName}
+          onClose={() => setEditing(null)}
+          onSave={async (ev) => {
+            await saveEvent(ev);
+          }}
+          onPostpone={async (days, reason) => {
+            if (!editing.id) return;
+            await postponeEvent(editing, days, reason);
+            setEditing(null);
+          }}
+          onDelete={
+            editing.id
+              ? async () => {
+                  await deleteEvent(editing.id);
+                  setEditing(null);
+                }
+              : undefined
+          }
+        />
+      )}
+    </section>
+  );
+}

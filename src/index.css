@@ -455,6 +455,49 @@
   /* ========================================================================= */
   /* GOOGLE MATERIAL DESIGN 3 (MD3) TOKENS & UTILITIES                         */
   /* ========================================================================= */
+  .agenda-calendar .fc {
+    --fc-border-color: var(--his-border);
+    --fc-button-bg-color: var(--md-sys-color-primary, #006a6a);
+    --fc-button-border-color: var(--md-sys-color-primary, #006a6a);
+    --fc-button-hover-bg-color: var(--mdc-blue-dark, #004f4f);
+    --fc-button-hover-border-color: var(--mdc-blue-dark, #004f4f);
+    --fc-button-active-bg-color: var(--mdc-navy, #0f1f33);
+    --fc-today-bg-color: color-mix(in srgb, var(--md-sys-color-primary, #006a6a) 12%, transparent);
+    --fc-page-bg-color: transparent;
+    --fc-neutral-bg-color: var(--his-panel-header);
+    font-family: inherit;
+    font-size: 0.85rem;
+  }
+  .agenda-calendar .fc .fc-toolbar-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--his-text);
+  }
+  .agenda-calendar .fc .fc-button {
+    border-radius: 0.6rem;
+    font-weight: 700;
+    text-transform: none;
+    min-height: 36px;
+  }
+  .agenda-calendar .fc .fc-col-header-cell-cushion,
+  .agenda-calendar .fc .fc-daygrid-day-number {
+    color: var(--his-text);
+  }
+  .agenda-calendar-dark .fc {
+    --fc-page-bg-color: transparent;
+    --fc-neutral-bg-color: #1e293b;
+    --fc-border-color: #334155;
+    --fc-today-bg-color: rgba(45, 212, 191, 0.08);
+  }
+  .agenda-calendar-dark .fc .fc-toolbar-title,
+  .agenda-calendar-dark .fc .fc-col-header-cell-cushion,
+  .agenda-calendar-dark .fc .fc-daygrid-day-number,
+  .agenda-calendar-dark .fc .fc-timegrid-slot-label,
+  .agenda-calendar-dark .fc .fc-list-day-text,
+  .agenda-calendar-dark .fc .fc-list-event-title {
+    color: #e2e8f0;
+  }
+
   .m3-surface-container {
     background-color: var(--his-surface);
     border: 1px solid var(--his-border);
