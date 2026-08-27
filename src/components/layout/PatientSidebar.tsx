@@ -70,7 +70,7 @@ export function PatientSidebar({
           className={`w-full mt-2 px-3 py-2.5 text-sm border rounded-lg min-h-[44px] ${theme.input}`}
           aria-label="Filtrar por estado"
         >
-          {ESTADOS_PACIENTE.map((f) => (
+          {ESTADOS_PACIENTE.filter((f) => f !== 'Alta').map((f) => (
             <option key={f} value={f}>{f}</option>
           ))}
         </select>

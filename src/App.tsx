@@ -279,7 +279,7 @@ export default function App() {
         <Header
           connectionStatus={status}
           connectionError={connectionError}
-          patientCount={patients.filter((p) => !p.anulado).length}
+          patientCount={patients.filter((p) => !p.anulado && p.estado !== 'Alta').length}
           themeMode={mode}
           activeSection={activeSection}
           allowedSections={allowedSections}

@@ -57,7 +57,7 @@ export function HomeDashboard({
   const [showPresentationModal, setShowPresentationModal] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
 
-  const live = patients.filter((p) => !p.anulado);
+  const live = patients.filter((p) => !p.anulado && p.estado !== 'Alta');
   const waitingTriage = live.filter((p) => p.estado === 'Espera Triage').length;
   const inConsult = live.filter((p) => p.estado === 'En Consulta').length;
   const urgentRed = live.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta').length;

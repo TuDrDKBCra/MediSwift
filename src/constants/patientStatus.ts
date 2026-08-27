@@ -1,5 +1,10 @@
 import type { Patient, PatientEstado } from '../types';
 
+/** En cola de urgencias: no anulado y no egresado. */
+export function isInUrgenciasQueue(p: Pick<Patient, 'estado' | 'anulado'>): boolean {
+  return !p.anulado && p.estado !== 'Alta';
+}
+
 export const ALL_PATIENT_ESTADOS: PatientEstado[] = [
   'Registrado',
   'Pendiente de autorización',

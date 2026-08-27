@@ -88,6 +88,16 @@ export function usePatientWorkflows({
       if (payload.estado === 'Ambulatorio') {
         payload = { ...payload, esAmbulatorio: true, hospitalizado: false };
       }
+      if (payload.estado === 'Alta') {
+        payload = {
+          ...payload,
+          hospitalizado: false,
+          camaId: null,
+          camaLabel: null,
+          areaId: null,
+          fechaAsignacionCama: null,
+        };
+      }
 
       // Registrar eventos al completar HC / signos / solicitudes
       if (current && payload.historiaClinicaCompleta && !hasHistoriaClinicaInicial(current)) {

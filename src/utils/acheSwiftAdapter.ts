@@ -569,7 +569,9 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
   const rawCama = String(asData.cama || '').trim();
 
   let resolvedEstado = existing?.estado || 'En consulta';
-  if (rawCama || rawArea.includes('hosp') || rawEstado.includes('hosp')) {
+  if (existing?.estado === 'Alta') {
+    resolvedEstado = 'Alta';
+  } else if (rawCama || rawArea.includes('hosp') || rawEstado.includes('hosp')) {
     resolvedEstado = 'Hospitalizado';
   } else if (rawEstado.includes('alta') || rawEstado.includes('egres')) {
     resolvedEstado = 'Alta';

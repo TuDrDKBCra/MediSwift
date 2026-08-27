@@ -10,6 +10,7 @@ import {
   normalizeClinicalTab,
 } from '../constants/permissions';
 import { isAnulado } from '../utils/auditLog';
+import { isInUrgenciasQueue } from '../constants/patientStatus';
 
 export interface UseAppNavigationOptions {
   effectiveRole: UserRole | null;
@@ -89,6 +90,7 @@ export function useAppNavigation({
     const q = searchQuery.toLowerCase();
     return patients.filter((p) => {
       if (isAnulado(p)) return false;
+      if (!isInUrgenciasQueue(p)) return false;
       const match =
         (p.nombre || '').toLowerCase().includes(q) ||
         (p.id || '').toLowerCase().includes(q) ||

@@ -7,10 +7,10 @@ interface Props {
 
 export function HisDashboard({ patients, isDark }: Props) {
   const stats = [
-    { label: 'Triage', value: patients.filter((p) => p.estado === 'Espera Triage').length, accent: 'text-amber-600' },
-    { label: 'Consulta', value: patients.filter((p) => p.estado === 'En Consulta').length, accent: 'text-mdc-blue' },
-    { label: 'Aseguradora', value: patients.filter((p) => p.estado === 'Espera Aseguradora').length, accent: 'text-purple-600' },
-    { label: 'Urgentes', value: patients.filter((p) => p.prioridad === 'Rojo').length, accent: 'text-red-600' },
+    { label: 'Triage', value: patients.filter((p) => p.estado === 'Espera Triage' && !p.anulado).length, accent: 'text-amber-600' },
+    { label: 'Consulta', value: patients.filter((p) => p.estado === 'En Consulta' && !p.anulado).length, accent: 'text-mdc-blue' },
+    { label: 'Aseguradora', value: patients.filter((p) => p.estado === 'Espera Aseguradora' && !p.anulado).length, accent: 'text-purple-600' },
+    { label: 'Urgentes', value: patients.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta' && !p.anulado).length, accent: 'text-red-600' },
     { label: 'Altas', value: patients.filter((p) => p.estado === 'Alta').length, accent: 'text-mdc-teal' },
   ];
 
