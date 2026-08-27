@@ -149,26 +149,22 @@ export function usePatients(user: User | null) {
       },
     );
 
-    // 2. Escuchar en tiempo real la colección de Ache-Swift /hc_pacientes_global
+    // 2. AcheSwift cloud: solo alta de folios que aún no existen en MediSwift.
+    // No pisa un expediente ya en /patients (cama, bitácora, finanzas, anulado).
     const unsubHcGlobal = onSnapshot(
       collection(db, 'hc_pacientes_global'),
       (snapshot) => {
         let changed = false;
         snapshot.forEach((d) => {
+          const patientId = d.id;
+          if (patientMapRef.current.has(patientId)) return;
           const raw = d.data() as Record<string, unknown>;
           const asData = { ...raw, ...((raw.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
-          const patientId = d.id;
           asData.id = patientId;
-          const existing = patientMapRef.current.get(patientId);
-          
-          const acheRev = Number(raw.rev) || 0;
-          const existingRev = Number(existing?.rev) || 0;
-          if (!existing || acheRev >= existingRev) {
-            const converted = acheSwiftToMediSwiftPatient(asData, existing);
-            converted.id = patientId;
-            patientMapRef.current.set(patientId, converted);
-            changed = true;
-          }
+          const converted = acheSwiftToMediSwiftPatient(asData, null);
+          converted.id = patientId;
+          patientMapRef.current.set(patientId, converted);
+          changed = true;
         });
         if (changed) {
           setPatients(sortPatients(Array.from(patientMapRef.current.values())));
@@ -280,18 +276,27 @@ export function usePatients(user: User | null) {
           rev,
         } as Patient;
         AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev);
-        AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev);
+        if (!AcheSwiftSyncService.isEmbedPatient(updatedPatient.id)) {
+          AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev);
+        }
         syncPatientToLocalStorageHistorial(fullMerged, rev);
       } catch (err) {
         console.error('savePatient failed:', err);
         throw new Error(firestoreErrorMessage(err));
       }
 
-      // Actualización optimista
+      const optimistic = {
+        ...(existing || { id: updatedPatient.id, nombre: updatedPatient.nombre || 'Paciente', fechaIngreso: new Date().toISOString(), prioridad: 'Verde' as const, estado: 'Registrado' as const, aseguradora: 'Particular', edad: 0 }),
+        ...updatedPatient,
+        ...(bitacora ? { bitacora } : {}),
+        rev,
+      } as Patient;
+      patientMapRef.current.set(updatedPatient.id, optimistic);
       setPatients((prev) => {
-        const next = prev.map((p) =>
-          p.id === updatedPatient.id ? { ...p, ...updatedPatient, ...(bitacora ? { bitacora } : {}), rev } : p,
-        );
+        const has = prev.some((p) => p.id === updatedPatient.id);
+        const next = has
+          ? prev.map((p) => (p.id === updatedPatient.id ? optimistic : p))
+          : [...prev, optimistic];
         return sortPatients(next);
       });
     },

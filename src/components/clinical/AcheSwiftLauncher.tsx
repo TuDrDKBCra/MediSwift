@@ -74,7 +74,8 @@ export function AcheSwiftLauncher({
       onOpenIntegrated();
       return;
     }
-    openAcheSwiftWindow(patient, profile);
+    void patient;
+    void profile;
   };
 
   if (variant === 'banner') {

@@ -21,7 +21,7 @@ import {
   auditActionLabel,
   formatAuditWhen,
 } from '../utils/auditLog';
-import { makeClinicalEvent, appendClinicalEvent } from '../utils/clinicalEvents';
+
 
 interface Props {
   patient: Patient;
@@ -70,6 +70,11 @@ function postToPaper(win: Window | null, msg: Record<string, unknown>) {
  */
 export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Props) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    AcheSwiftSyncService.setEmbedPatientId(patient.id);
+    return () => AcheSwiftSyncService.setEmbedPatientId(null);
+  }, [patient.id]);
   const [docTipo, setDocTipo] = useState<string>('hc');
   const [confirmNew, setConfirmNew] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -78,7 +83,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   const [showResumenModal, setShowResumenModal] = useState(false);
   const [showBitacora, setShowBitacora] = useState(false);
 
-  const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id)}&nombre=${encodeURIComponent(patient.nombre)}`;
+  const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id || '')}&nombre=${encodeURIComponent(patient.nombre || '')}`;
 
   useEffect(() => {
     seedPayload(patient, profile);
@@ -97,9 +102,9 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
       action: 'consulta',
       detalle: 'Abrió la historia clínica',
     });
-    onSave({ id: patient.id, bitacora });
-    // Solo al abrir este folio en la sesión.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void Promise.resolve(onSave({ id: patient.id, bitacora })).catch(() => {
+      /* bitácora de consulta no debe tumbar la hoja */
+    });
   }, [patient.id]);
 
   const pushPatientIntoPaper = useCallback(() => {
@@ -112,6 +117,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   }, [patient, profile]);
 
   useEffect(() => {
+    let idleTimer: number | undefined;
     const unsub = AcheSwiftSyncService.subscribe((msg: AcheSwiftSyncMessage) => {
       if (msg.type !== 'ACHE_SWIFT_DATA_SAVED' || !msg.payload) return;
       const targetId = String(msg.patientId || '').trim();
@@ -137,24 +143,22 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           action: 'nota',
           detalle: `Guardó nota clínica (${docTipo})`,
         });
-        const ev = makeClinicalEvent({
-          type: docTipo === 'evol' ? 'nota_evolucion' : 'historia_clinica',
-          createdBy: actor.actorNombre,
-          body: actor.actorCedula
-            ? `Firmada por ${actor.actorNombre} · Céd. ${actor.actorCedula}`
-            : `Firmada por ${actor.actorNombre}`,
-        });
-        converted.eventosClinicos = appendClinicalEvent(converted, ev);
         converted.historiaClinicaCompleta = true;
-        onSave({ ...converted, id: patient.id });
-        setSaveState('saved');
-        window.setTimeout(() => setSaveState('idle'), 2500);
+        void Promise.resolve(onSave({ ...converted, id: patient.id }))
+          .then(() => {
+            setSaveState('saved');
+            idleTimer = window.setTimeout(() => setSaveState('idle'), 2500);
+          })
+          .catch(() => setSaveState('error'));
       } catch {
         setSaveState('error');
       }
     });
-    return unsub;
-  }, [patient, onSave]);
+    return () => {
+      unsub();
+      if (idleTimer) window.clearTimeout(idleTimer);
+    };
+  }, [patient, onSave, profile, docTipo]);
 
   const handleTipoChange = (value: string) => {
     setDocTipo(value);

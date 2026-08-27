@@ -46,8 +46,8 @@ export function PatientsView({
       const aseguradoraStr = typeof p.aseguradora === 'string' ? p.aseguradora : '';
       const matchesSearch =
         !q ||
-        p.nombre.toLowerCase().includes(q) ||
-        p.id.toLowerCase().includes(q) ||
+        (p.nombre || '').toLowerCase().includes(q) ||
+        (p.id || '').toLowerCase().includes(q) ||
         aseguradoraStr.toLowerCase().includes(q) ||
         diagStr.toLowerCase().includes(q);
 

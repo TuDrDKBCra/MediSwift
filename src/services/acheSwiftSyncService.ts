@@ -24,6 +24,16 @@ export interface AcheSwiftSyncMessage {
 export class AcheSwiftSyncService {
   private static channel: BroadcastChannel | null = null;
   private static listeners: ((msg: AcheSwiftSyncMessage) => void)[] = [];
+  /** Folio cuya hoja está abierta en MediSwift; el persistido lo hace NotaMedicaTab. */
+  private static embedPatientId: string | null = null;
+
+  public static setEmbedPatientId(id: string | null): void {
+    this.embedPatientId = id;
+  }
+
+  public static isEmbedPatient(id: string | null | undefined): boolean {
+    return Boolean(id && this.embedPatientId === id);
+  }
 
   /**
    * Inicializa el canal de comunicación en tiempo real
@@ -203,6 +213,7 @@ export class AcheSwiftSyncService {
         const raw = msg.payload as Record<string, unknown>;
         const targetId = String(msg.patientId || raw.folio || raw.id || '').trim();
         if (!targetId) return;
+        if (this.embedPatientId && this.embedPatientId === targetId) return;
 
         try {
           const convertedPatient = await this.saveAcheSwiftPayloadDirectly(
