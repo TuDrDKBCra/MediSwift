@@ -15,7 +15,7 @@ export interface ExtractedIdData {
   confidence: number; // 0 to 1
 }
 
-const CURP_REGEX = /[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d/i;
+const CURP_REGEX = /[A-Z]{4}\s?\d{6}\s?[HM]\s?[A-Z]{5}\s?[A-Z0-9]\s?\d/i;
 
 /**
  * Extrae fecha de nacimiento y sexo a partir de una CURP válida.
@@ -24,7 +24,7 @@ export function parseCurpData(curp: string): { fechaNacimiento?: string; edad?: 
   const match = curp.toUpperCase().match(CURP_REGEX);
   if (!match) return {};
 
-  const clean = match[0];
+  const clean = match[0].replace(/\s+/g, '');
   const yyStr = clean.substring(4, 6);
   const mmStr = clean.substring(6, 8);
   const ddStr = clean.substring(8, 10);
@@ -85,7 +85,7 @@ export function parseIneOcrText(text: string): ExtractedIdData {
   for (const line of lines) {
     const curpMatch = line.match(CURP_REGEX);
     if (curpMatch) {
-      result.curp = curpMatch[0].toUpperCase();
+      result.curp = curpMatch[0].replace(/\s+/g, '').toUpperCase();
       const fromCurp = parseCurpData(result.curp);
       if (fromCurp.fechaNacimiento) result.fechaNacimiento = fromCurp.fechaNacimiento;
       if (fromCurp.edad !== undefined) result.edad = fromCurp.edad;
@@ -139,7 +139,35 @@ export function parseIneOcrText(text: string): ExtractedIdData {
     }
   }
 
-  // 4. Búsqueda de Sexo si aún no se tiene
+  // 4. Fecha de nacimiento impresa
+  if (!result.fechaNacimiento) {
+    const compact = text.replace(/\s+/g, ' ');
+    const labeled = compact.match(/NACIMIENTO\s*[:.]?\s*(\d{2})[\/\-.](\d{2})[\/\-.](\d{2,4})/i);
+    const loose = compact.match(/\b(\d{2})[\/\-.](\d{2})[\/\-.](\d{4})\b/);
+    const hit = labeled || loose;
+    if (hit) {
+      const dd = hit[1];
+      const mm = hit[2];
+      let yyyy = hit[3];
+      if (yyyy.length === 2) yyyy = (parseInt(yyyy, 10) > 30 ? '19' : '20') + yyyy;
+      result.fechaNacimiento = `${yyyy}-${mm}-${dd}`;
+      const birth = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
+      if (!Number.isNaN(birth.getTime())) {
+        const today = new Date();
+        let edad = today.getFullYear() - birth.getFullYear();
+        if (
+          today.getMonth() < birth.getMonth() ||
+          (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())
+        ) {
+          edad -= 1;
+        }
+        result.edad = Math.max(0, edad);
+      }
+      result.confidence += 0.15;
+    }
+  }
+
+  // 5. Búsqueda de Sexo si aún no se tiene
   if (!result.sexo) {
     for (const line of lines) {
       if (/SEXO\s*[:.]?\s*([HM])/i.test(line)) {

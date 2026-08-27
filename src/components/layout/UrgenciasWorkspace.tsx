@@ -273,7 +273,9 @@ export function UrgenciasWorkspace({
                   <BrandLogo className="h-10 shrink-0" alt="" />
                   <div>
                     <h2 className={`text-base font-black ${theme.text}`}>Urgencias</h2>
-                    <p className={`text-xs ${theme.muted}`}>Camas, disponibilidad y consulta en curso</p>
+                    <p className={`text-xs ${theme.muted}`}>
+                      Cola de atención. El tablero de camas y pendientes está en Inicio.
+                    </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -294,6 +296,8 @@ export function UrgenciasWorkspace({
                 theme={theme}
                 patients={patients}
                 onSelectPatient={onSelectPatient}
+                showBeds={false}
+                showConsult
               />
             </div>
           </main>

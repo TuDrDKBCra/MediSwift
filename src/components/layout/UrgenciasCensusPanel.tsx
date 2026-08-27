@@ -10,6 +10,8 @@ interface Props {
   patients: Patient[];
   onSelectPatient: (id: string) => void;
   compact?: boolean;
+  showBeds?: boolean;
+  showConsult?: boolean;
 }
 
 const URGENCIAS_AREAS = new Set(['urgencias', 'choque', 'obs_adultos', 'obs_pediatria']);
@@ -107,7 +109,14 @@ function AreaBoard({
   );
 }
 
-export function UrgenciasCensusPanel({ theme, patients, onSelectPatient, compact }: Props) {
+export function UrgenciasCensusPanel({
+  theme,
+  patients,
+  onSelectPatient,
+  compact,
+  showBeds = true,
+  showConsult = true,
+}: Props) {
   const { beds } = useBedContext();
 
   const urgBeds = useMemo(
@@ -131,14 +140,20 @@ export function UrgenciasCensusPanel({ theme, patients, onSelectPatient, compact
 
   return (
     <section className={`rounded-2xl border p-4 space-y-4 ${theme.panel}`} aria-label="Camas y consulta">
-      <div>
-        <h2 className={`text-sm font-black ${theme.text}`}>Camas · disponibilidad</h2>
-        <p className={`text-[11px] ${theme.muted}`}>Verde libre · rojo ocupada · ámbar limpieza · violeta reservada · gris mantenimiento</p>
-      </div>
-      <AreaBoard title="Urgencias" beds={urgBeds} onSelectPatient={onSelectPatient} />
-      <AreaBoard title="Hospitalización" beds={hospBeds} onSelectPatient={onSelectPatient} />
+      {showBeds && (
+        <>
+          <div>
+            <h2 className={`text-sm font-black ${theme.text}`}>Camas · disponibilidad</h2>
+            <p className={`text-[11px] ${theme.muted}`}>
+              Verde libre · rojo ocupada · ámbar limpieza · violeta reservada · gris mantenimiento
+            </p>
+          </div>
+          <AreaBoard title="Urgencias" beds={urgBeds} onSelectPatient={onSelectPatient} />
+          <AreaBoard title="Hospitalización" beds={hospBeds} onSelectPatient={onSelectPatient} />
+        </>
+      )}
 
-      {!compact && (
+      {showConsult && !compact && (
         <div>
           <h3 className={`text-xs font-black uppercase tracking-wide mb-2 ${theme.text}`}>
             En consulta · {inConsult.length}

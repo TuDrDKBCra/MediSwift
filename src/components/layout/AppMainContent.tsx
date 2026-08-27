@@ -230,6 +230,8 @@ export function AppMainContent({
             patients={patients}
             allowedSections={allowedSections}
             pharmacyPending={pharmacyPending}
+            pharmacyRequests={pharmacyRequests}
+            medStock={medStock}
             unreadMessages={unreadMessages}
             onNavigate={onNavigate}
             onSelectPatient={nav.selectPatient}

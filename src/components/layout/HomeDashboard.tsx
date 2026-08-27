@@ -1,12 +1,16 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import type { Patient, Theme } from '../../types';
+import type { Patient, Theme, Med } from '../../types';
+import type { PharmacyRequest } from '../../types/pharmacy';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS } from '../../constants/navigation';
 import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
 import type { UserRole } from '../../types/auth';
 import { AlertTriangle, Users, ArrowRight } from '../../constants/icons';
+import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
+import { HomeWorklist } from './HomeWorklist';
+import { buildDashboardWorklist } from '../../utils/dashboardWorklist';
 
 const AgendaCalendar = lazy(() =>
   import('../agenda/AgendaCalendar').then((m) => ({ default: m.AgendaCalendar })),
@@ -20,6 +24,8 @@ interface Props {
   patients: Patient[];
   allowedSections: AppSection[];
   pharmacyPending: number;
+  pharmacyRequests?: PharmacyRequest[];
+  medStock?: Med[];
   unreadMessages: number;
   onNavigate: (section: AppSection) => void;
   onSelectPatient?: (id: string) => void;
@@ -41,6 +47,8 @@ export function HomeDashboard({
   patients,
   allowedSections,
   pharmacyPending,
+  pharmacyRequests,
+  medStock,
   unreadMessages,
   onNavigate,
   onSelectPatient,
@@ -58,6 +66,11 @@ export function HomeDashboard({
 
   const primaryUrgent =
     allowedSections.includes('urgencias') && (waitingTriage > 0 || urgentRed > 0);
+
+  const workItems = useMemo(
+    () => buildDashboardWorklist({ patients, pharmacyRequests, medStock }),
+    [patients, pharmacyRequests, medStock],
+  );
 
   return (
     <div className="max-w-[96rem] mx-auto p-3 sm:p-4 lg:p-5 space-y-4 pb-8">
@@ -101,6 +114,14 @@ export function HomeDashboard({
               )}
             </div>
           )}
+
+          <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
+
+          <UrgenciasCensusPanel
+            theme={theme}
+            patients={patients}
+            onSelectPatient={onSelectPatient || (() => undefined)}
+          />
 
           <section aria-labelledby="modulos-heading">
             <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>

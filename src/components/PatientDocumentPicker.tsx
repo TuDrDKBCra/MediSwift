@@ -28,6 +28,8 @@ export function PatientDocumentPicker({
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [ocrHint, setOcrHint] = useState<string | null>(null);
 
   const handleFile = async (next: File | undefined) => {
     setError(null);
@@ -44,9 +46,21 @@ export function PatientDocumentPicker({
 
     if (isOcrEnabled && onExtractData) {
       setIsScanning(true);
+      setOcrHint(null);
       try {
         const extracted = await extractTextFromScan(next);
         onExtractData(extracted);
+        if (!extracted.nombre && !extracted.curp && !extracted.fechaNacimiento) {
+          setOcrHint(
+            next.type === 'application/pdf'
+              ? 'Para extraer datos use una foto de la INE (frente), no un PDF.'
+              : 'No se leyeron datos. Tome la foto de frente, con buena luz y sin reflejos.',
+          );
+        } else {
+          setOcrHint(null);
+        }
+      } catch {
+        setOcrHint('No se pudo leer la identificación. Intente otra foto.');
       } finally {
         setIsScanning(false);
       }
@@ -102,13 +116,33 @@ export function PatientDocumentPicker({
           </div>
         </div>
       ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => cameraRef.current?.click()}
+            className={`flex items-center justify-center gap-2 py-3 border-2 border-dashed rounded-lg text-sm font-semibold min-h-[44px] hover:border-mdc-teal hover:bg-mdc-teal/5 ${theme.border} ${theme.text}`}
+          >
+            <Sparkles className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+            Tomar foto
+          </button>
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className={`flex items-center justify-center gap-2 py-3 border-2 border-dashed rounded-lg text-sm font-semibold min-h-[44px] hover:border-mdc-teal hover:bg-mdc-teal/5 ${theme.border} ${theme.text}`}
+          >
+            <Upload className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+            Adjuntar archivo
+          </button>
+        </div>
+      )}
+
+      {file && isOcrEnabled && onExtractData && !isScanning && (
         <button
           type="button"
-          onClick={() => inputRef.current?.click()}
-          className={`w-full flex items-center justify-center gap-2 py-4 border-2 border-dashed rounded-lg text-sm font-semibold transition hover:border-mdc-teal hover:bg-mdc-teal/5 ${theme.border} ${theme.text}`}
+          onClick={() => void handleFile(file)}
+          className="mt-2 text-xs font-bold text-mdc-teal"
         >
-          <Upload className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-          Escanear o adjuntar archivo
+          Volver a extraer datos
         </button>
       )}
 
@@ -116,11 +150,19 @@ export function PatientDocumentPicker({
         ref={inputRef}
         type="file"
         accept={SCAN_ACCEPT}
+        className="hidden"
+        onChange={(e) => handleFile(e.target.files?.[0])}
+      />
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
         capture="environment"
         className="hidden"
         onChange={(e) => handleFile(e.target.files?.[0])}
       />
 
+      {ocrHint && <p className="text-xs text-amber-700 dark:text-amber-300 mt-2">{ocrHint}</p>}
       {error && <p className="text-xs text-red-600 mt-2">{error}</p>}
     </div>
   );
