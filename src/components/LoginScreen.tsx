@@ -11,9 +11,12 @@ import {
   Lock,
   CheckCircle,
   AlertTriangle,
+  Download,
+  Share2,
 } from '../constants/icons';
 import { getDemoLoginConfig } from '../constants/demo';
 import { BRAND_NAME, BRAND_LOCATION, BRAND_TAGLINE } from '../constants/brandMeta';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 interface Props {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -41,6 +44,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
     }
   });
   const [capsLockActive, setCapsLockActive] = useState(false);
+  const { canInstall, install, isIos, installed } = usePwaInstall();
 
   useEffect(() => {
     try {
@@ -205,6 +209,32 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
               )}
             </button>
           </form>
+
+          {!installed && (canInstall || isIos) && (
+            <div className="pt-3 border-t border-slate-800">
+              <p className="text-sm text-slate-200 font-semibold mb-1">Usar como app</p>
+              <p className="text-xs text-slate-400 mb-3 leading-relaxed">
+                {canInstall
+                  ? 'Instálela en la pantalla de inicio. Se abre a pantalla completa, como una app.'
+                  : 'En Safari: toque Compartir y luego Agregar a pantalla de inicio.'}
+              </p>
+              {canInstall ? (
+                <button
+                  type="button"
+                  onClick={() => void install()}
+                  className="w-full border border-teal-500/40 hover:border-teal-400 bg-teal-500/5 hover:bg-teal-500/10 text-teal-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
+                  Instalar en este dispositivo
+                </button>
+              ) : (
+                <p className="text-mdc-teal text-xs font-semibold inline-flex items-center justify-center gap-2 w-full">
+                  <Share2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
+                  Compartir → Agregar a inicio
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Modo Demostración */}
           {demo.enabled && onDemoLogin && (

@@ -88,6 +88,9 @@ import {
   Edit2,
   Award,
   Thermometer,
+  MoreHorizontal,
+  Share2,
+  Smartphone,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -206,4 +209,7 @@ export {
   Edit2,
   Award,
   Thermometer,
+  MoreHorizontal,
+  Share2,
+  Smartphone,
 };

@@ -1,6 +1,7 @@
 import type { UserProfile, UserRole } from '../../types/auth';
 import type { SystemControl } from '../../types/comms';
 import { LoginScreen } from '../LoginScreen';
+import { SplashScreen } from '../SplashScreen';
 import { SuspensionScreen } from '../ServiceNoticeBanner';
 
 export interface AppSecurityBoundaryProps {
@@ -39,6 +40,10 @@ export function AppSecurityBoundary({
   isSuspended,
   children,
 }: AppSecurityBoundaryProps) {
+  if (isLoadingSession && !isAuthenticated) {
+    return <SplashScreen />;
+  }
+
   if (!isAuthenticated || !profile || !role || !effectiveRole || !uiProfile) {
     return (
       <LoginScreen

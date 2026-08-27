@@ -30,6 +30,7 @@ import { AppSecurityBoundary } from './components/layout/AppSecurityBoundary';
 import { AppBanners } from './components/layout/AppBanners';
 import { AppMainContent } from './components/layout/AppMainContent';
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
+import { InstallAppBanner } from './components/InstallAppBanner';
 import { LOCKED_IDENTITY_KEY } from './constants/session';
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
@@ -260,6 +261,7 @@ export default function App() {
       <BedProvider>
         <div className={`h-screen h-[100dvh] w-screen ${theme.bg} ${theme.text} font-sans flex flex-col overflow-hidden has-mobile-nav`}>
         <a href="#contenido-principal" className="skip-link">Saltar al contenido principal</a>
+        <InstallAppBanner />
 
         <AppBanners
           profile={profile!}
