@@ -36,6 +36,14 @@ function fromDoc(id: string, raw: Record<string, unknown>): AgendaEvent {
     createdAt: raw.createdAt ? String(raw.createdAt) : undefined,
     updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
     postponeReason: raw.postponeReason ? String(raw.postponeReason) : undefined,
+    interventionName: raw.interventionName ? String(raw.interventionName) : undefined,
+    surgeonName: raw.surgeonName ? String(raw.surgeonName) : undefined,
+    surgeonSpecialty: raw.surgeonSpecialty ? String(raw.surgeonSpecialty) : undefined,
+    procedureStatus: (['programada', 'en_curso', 'finalizada', 'suspendida'].includes(String(raw.procedureStatus))
+      ? raw.procedureStatus
+      : undefined) as AgendaEvent['procedureStatus'],
+    interventionStart: raw.interventionStart ? String(raw.interventionStart) : undefined,
+    interventionEnd: raw.interventionEnd ? String(raw.interventionEnd) : undefined,
   };
 }
 

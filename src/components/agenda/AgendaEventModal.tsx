@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { Patient, Theme } from '../../types';
 import type { AgendaEvent, AgendaKind, AgendaStatus } from '../../types/agenda';
-import { AGENDA_KIND_LABEL, AGENDA_STATUS_LABEL } from '../../types/agenda';
+import { AGENDA_KIND_LABEL, AGENDA_STATUS_LABEL, SURGERY_PROCEDURE_LABEL } from '../../types/agenda';
+import type { SurgeryProcedureStatus } from '../../types/agenda';
+import { ESPECIALIDADES } from '../../constants/catalogs';
+import { fromLocalInput, toLocalInput } from '../../utils/surgeryTimer';
 import { X } from '../../constants/icons';
 
 interface Props {
@@ -15,18 +18,8 @@ interface Props {
   onDelete?: () => Promise<void>;
 }
 
-function toLocalInput(iso: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function fromLocalInput(value: string): string {
-  if (!value) return new Date().toISOString();
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+function requiredIso(value: string): string {
+  return fromLocalInput(value) || new Date().toISOString();
 }
 
 const DEFAULT_MINUTES: Record<AgendaKind, number> = {
@@ -79,6 +72,8 @@ export function AgendaEventModal({
       await onSave({
         ...draft,
         title,
+        interventionName:
+          draft.kind === 'cirugia' ? (draft.interventionName || title).trim() : draft.interventionName,
         createdBy: draft.createdBy || actorName,
         patientNombre: draft.patientNombre || patientQuery.trim() || undefined,
       });
@@ -134,6 +129,81 @@ export function AgendaEventModal({
             />
           </label>
 
+          {draft.kind === 'cirugia' && (
+            <div className={`rounded-xl border p-3 space-y-3 ${theme.panelAlt}`}>
+              <p className={`text-[10px] font-bold uppercase tracking-wide ${theme.muted}`}>Datos de la intervención</p>
+              <label className="block text-xs font-bold uppercase tracking-wide">
+                <span className={theme.muted}>Nombre de la intervención</span>
+                <input
+                  className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
+                  value={draft.interventionName || draft.title}
+                  onChange={(e) => patch({ interventionName: e.target.value, title: e.target.value || draft.title })}
+                  placeholder="Ej. Apendicectomía abierta"
+                />
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-bold uppercase tracking-wide">
+                  <span className={theme.muted}>Cirujano</span>
+                  <input
+                    className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
+                    value={draft.surgeonName || ''}
+                    onChange={(e) => patch({ surgeonName: e.target.value })}
+                    placeholder="Nombre del médico que opera"
+                  />
+                </label>
+                <label className="block text-xs font-bold uppercase tracking-wide">
+                  <span className={theme.muted}>Especialidad</span>
+                  <input
+                    list="cirugia-especialidades"
+                    className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
+                    value={draft.surgeonSpecialty || ''}
+                    onChange={(e) => patch({ surgeonSpecialty: e.target.value })}
+                    placeholder="Cirugía General"
+                  />
+                  <datalist id="cirugia-especialidades">
+                    {ESPECIALIDADES.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </label>
+              </div>
+              <label className="block text-xs font-bold uppercase tracking-wide">
+                <span className={theme.muted}>Estado del procedimiento</span>
+                <select
+                  className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
+                  value={draft.procedureStatus || 'programada'}
+                  onChange={(e) => patch({ procedureStatus: e.target.value as SurgeryProcedureStatus })}
+                >
+                  {(Object.keys(SURGERY_PROCEDURE_LABEL) as SurgeryProcedureStatus[]).map((s) => (
+                    <option key={s} value={s}>
+                      {SURGERY_PROCEDURE_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-bold uppercase tracking-wide">
+                  <span className={theme.muted}>Inicio de intervención</span>
+                  <input
+                    type="datetime-local"
+                    className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
+                    value={toLocalInput(draft.interventionStart)}
+                    onChange={(e) => patch({ interventionStart: fromLocalInput(e.target.value) })}
+                  />
+                </label>
+                <label className="block text-xs font-bold uppercase tracking-wide">
+                  <span className={theme.muted}>Fin de intervención</span>
+                  <input
+                    type="datetime-local"
+                    className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
+                    value={toLocalInput(draft.interventionEnd)}
+                    onChange={(e) => patch({ interventionEnd: fromLocalInput(e.target.value) })}
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold uppercase tracking-wide">
               <span className={theme.muted}>Paciente</span>
@@ -176,7 +246,7 @@ export function AgendaEventModal({
                 className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
                 value={toLocalInput(draft.start)}
                 onChange={(e) => {
-                  const start = fromLocalInput(e.target.value);
+                  const start = requiredIso(e.target.value);
                   const dur = new Date(draft.end).getTime() - new Date(draft.start).getTime();
                   const safeDur = Number.isFinite(dur) && dur > 0 ? dur : DEFAULT_MINUTES[draft.kind] * 60_000;
                   patch({ start, end: new Date(new Date(start).getTime() + safeDur).toISOString() });
@@ -189,7 +259,7 @@ export function AgendaEventModal({
                 type="datetime-local"
                 className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
                 value={toLocalInput(draft.end)}
-                onChange={(e) => patch({ end: fromLocalInput(e.target.value) })}
+                onChange={(e) => patch({ end: requiredIso(e.target.value) })}
               />
             </label>
           </div>

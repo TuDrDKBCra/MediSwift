@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -9,10 +9,12 @@ import type { DateSelectArg, EventClickArg, EventDropArg } from '@fullcalendar/c
 import type { EventResizeDoneArg } from '@fullcalendar/interaction';
 import type { Patient, Theme } from '../../types';
 import type { AgendaEvent, AgendaKind } from '../../types/agenda';
-import { AGENDA_KIND_LABEL, agendaEventColor } from '../../types/agenda';
+import { AGENDA_KIND_LABEL, SURGERY_PROCEDURE_LABEL, agendaEventColor } from '../../types/agenda';
 import { useAgenda } from '../../hooks/useAgenda';
 import { AgendaEventModal } from './AgendaEventModal';
+import { SurgeryQuickView } from './SurgeryQuickView';
 import { Calendar, Plus } from '../../constants/icons';
+import { formatElapsed, elapsedMs, resolveProcedureStatus } from '../../utils/surgeryTimer';
 
 interface Props {
   theme: Theme;
@@ -33,6 +35,7 @@ function newDraft(start: Date, end: Date, kind: AgendaKind = 'cita'): AgendaEven
     status: 'programada',
     start: start.toISOString(),
     end: end.toISOString(),
+    procedureStatus: kind === 'cirugia' ? 'programada' : undefined,
   };
 }
 
@@ -40,27 +43,52 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
   const { events, loading, error, saveEvent, moveEvent, postponeEvent, deleteEvent } = useAgenda(true);
   const [kindFilter, setKindFilter] = useState<AgendaKind | 'todas'>('todas');
   const [editing, setEditing] = useState<AgendaEvent | null>(null);
+  const [quick, setQuick] = useState<AgendaEvent | null>(null);
+  const [now, setNow] = useState(Date.now());
 
   const visible = useMemo(
     () => events.filter((e) => kindFilter === 'todas' || e.kind === kindFilter),
     [events, kindFilter],
   );
 
+  const liveSurgeries = useMemo(
+    () => visible.filter((e) => e.kind === 'cirugia' && resolveProcedureStatus(e) === 'en_curso'),
+    [visible],
+  );
+
+  useEffect(() => {
+    if (liveSurgeries.length === 0) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [liveSurgeries.length]);
+
+  useEffect(() => {
+    if (!quick) return;
+    const fresh = events.find((e) => e.id === quick.id);
+    if (fresh) setQuick(fresh);
+  }, [events, quick?.id]);
+
   const fcEvents = useMemo(
     () =>
-      visible.map((e) => ({
-        id: e.id,
-        title:
-          e.status === 'cancelada'
-            ? `✕ ${e.title}`
-            : `${AGENDA_KIND_LABEL[e.kind]} · ${e.title}`,
-        start: e.start,
-        end: e.end,
-        allDay: e.allDay,
-        backgroundColor: agendaEventColor(e),
-        borderColor: agendaEventColor(e),
-        extendedProps: { agenda: e },
-      })),
+      visible.map((e) => {
+        const proc = e.kind === 'cirugia' ? resolveProcedureStatus(e) : null;
+        const name = e.interventionName || e.title;
+        return {
+          id: e.id,
+          title:
+            e.status === 'cancelada'
+              ? `✕ ${name}`
+              : proc
+                ? `${SURGERY_PROCEDURE_LABEL[proc]} · ${name}`
+                : `${AGENDA_KIND_LABEL[e.kind]} · ${name}`,
+          start: e.start,
+          end: e.end,
+          allDay: e.allDay,
+          backgroundColor: agendaEventColor(e),
+          borderColor: agendaEventColor(e),
+          extendedProps: { agenda: e },
+        };
+      }),
     [visible],
   );
 
@@ -72,7 +100,9 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
 
   const onEventClick = (info: EventClickArg) => {
     const ev = info.event.extendedProps.agenda as AgendaEvent | undefined;
-    if (ev) setEditing(ev);
+    if (!ev) return;
+    if (ev.kind === 'cirugia') setQuick(ev);
+    else setEditing(ev);
   };
 
   const onDrop = async (info: EventDropArg) => {
@@ -161,6 +191,34 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
         </p>
       )}
 
+      {liveSurgeries.length > 0 && (
+        <div className="px-3 py-2 border-b border-amber-300/50 bg-amber-500/10 space-y-1.5">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-200">
+            Cirugías en curso
+          </p>
+          {liveSurgeries.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              className="w-full text-left rounded-lg px-2 py-1.5 hover:bg-amber-500/15 min-h-[40px]"
+              onClick={() => setQuick(e)}
+            >
+              <span className={`block text-sm font-bold truncate ${theme.text}`}>
+                {e.interventionName || e.title}
+              </span>
+              <span className={`block text-[11px] ${theme.muted}`}>
+                {e.surgeonName || 'Sin cirujano'}
+                {e.surgeonSpecialty ? ` · ${e.surgeonSpecialty}` : ''}
+                {' · '}
+                <span className="font-mono font-bold text-mdc-teal">
+                  {formatElapsed(elapsedMs(e.interventionStart, e.interventionEnd, now))}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className={`agenda-calendar px-2 sm:px-3 py-2 ${isDark ? 'agenda-calendar-dark' : ''}`}>
         {loading && <p className={`text-center text-xs py-6 ${theme.muted}`}>Cargando agenda…</p>}
         <FullCalendar
@@ -233,6 +291,24 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
             ))}
           </ul>
         </div>
+      )}
+
+      {quick && (
+        <SurgeryQuickView
+          theme={theme}
+          event={quick}
+          onClose={() => setQuick(null)}
+          onEdit={() => {
+            setEditing(quick);
+            setQuick(null);
+          }}
+          onPatch={async (partial) => {
+            const next = { ...quick, ...partial };
+            setQuick(next);
+            if (quick.id) await saveEvent(next);
+          }}
+          onOpenPatient={onOpenPatient}
+        />
       )}
 
       {editing && (
