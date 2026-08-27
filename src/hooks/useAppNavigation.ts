@@ -95,9 +95,11 @@ export function useAppNavigation({
     return patients.filter((p) => {
       if (isAnulado(p)) return false;
       if (!isInUrgenciasQueue(p)) return false;
+      const folio = `${p.folioPrefijo || ''}${p.folioNumero || ''}`.toLowerCase();
       const match =
         (p.nombre || '').toLowerCase().includes(q) ||
         (p.id || '').toLowerCase().includes(q) ||
+        folio.includes(q) ||
         (p.aseguradora || '').toLowerCase().includes(q);
       return (statusFilter === 'Todos' || p.estado === statusFilter) && match;
     });

@@ -20,6 +20,7 @@ interface Props {
   patients: Patient[];
   actorName: string;
   onOpenPatient?: (id: string) => void;
+  compact?: boolean;
 }
 
 const KINDS: Array<AgendaKind | 'todas'> = ['todas', 'cirugia', 'cita', 'recordatorio'];
@@ -35,7 +36,7 @@ function newDraft(start: Date, end: Date, kind: AgendaKind = 'cita'): AgendaEven
   };
 }
 
-export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatient }: Props) {
+export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatient, compact }: Props) {
   const { events, loading, error, saveEvent, moveEvent, postponeEvent, deleteEvent } = useAgenda(true);
   const [kindFilter, setKindFilter] = useState<AgendaKind | 'todas'>('todas');
   const [editing, setEditing] = useState<AgendaEvent | null>(null);
@@ -111,12 +112,14 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
 
   return (
     <section className={`rounded-2xl border overflow-hidden ${theme.panel}`} aria-label="Agenda hospitalaria">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-700">
         <div className="flex items-center gap-2 min-w-0">
-          <Calendar className="w-5 h-5 text-mdc-teal shrink-0" strokeWidth={1.75} />
+          <Calendar className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
           <div className="min-w-0">
-            <h2 className={`text-base sm:text-lg font-black ${theme.text}`}>Agenda · cirugías y citas</h2>
-            <p className={`text-xs ${theme.muted}`}>Arrastre para reagendar · pulse un hueco para crear</p>
+            <h2 className={`text-sm font-black ${theme.text}`}>Agenda</h2>
+            {!compact && (
+              <p className={`text-xs ${theme.muted}`}>Arrastre para reagendar · pulse un hueco para crear</p>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -163,11 +166,11 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
           locale={esLocale}
-          initialView="timeGridWeek"
+          initialView={compact ? 'timeGridDay' : 'timeGridWeek'}
           headerToolbar={{
             left: 'prev,next today',
             center: 'title',
-            right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+            right: compact ? 'timeGridDay,timeGridWeek,listWeek' : 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
           }}
           buttonText={{
             today: 'Hoy',
@@ -176,7 +179,7 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
             day: 'Día',
             list: 'Lista',
           }}
-          height={620}
+          height={compact ? 380 : 520}
           nowIndicator
           selectable
           selectMirror
@@ -196,7 +199,7 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
         />
       </div>
 
-      {upcoming.length > 0 && (
+      {!compact && upcoming.length > 0 && (
         <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-700">
           <p className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>Próximas</p>
           <ul className="space-y-1.5">

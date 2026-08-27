@@ -82,6 +82,14 @@ export function usePatientWorkflows({
         throw new Error(msg);
       }
 
+      if (
+        (payload.estado === 'En consulta' || payload.estado === 'En Consulta') &&
+        current &&
+        !payload.medicoAtencion &&
+        !current.medicoAtencion
+      ) {
+        payload = { ...payload, medicoAtencion: senderName };
+      }
       if (payload.estado === 'Hospitalizado') {
         payload = { ...payload, hospitalizado: true, esAmbulatorio: false };
       }

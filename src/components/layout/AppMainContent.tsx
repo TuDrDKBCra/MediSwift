@@ -184,6 +184,7 @@ export function AppMainContent({
         isDark={isDark}
         activePatient={activePatient}
         filteredPatients={filteredPatients}
+        patients={patients}
         selectedPatientId={selectedPatientId}
         searchQuery={searchQuery}
         statusFilter={statusFilter}

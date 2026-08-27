@@ -60,7 +60,7 @@ export function HomeDashboard({
     allowedSections.includes('urgencias') && (waitingTriage > 0 || urgentRed > 0);
 
   return (
-    <div className="max-w-7xl mx-auto p-3 sm:p-4 lg:p-6 space-y-4 pb-8">
+    <div className="max-w-[96rem] mx-auto p-3 sm:p-4 lg:p-5 space-y-4 pb-8">
       <header className="flex flex-wrap items-center justify-between gap-2 px-1" aria-label="Bienvenida">
         <div className="min-w-0">
           <h1 className={`text-lg sm:text-xl font-black ${theme.text}`}>{BRAND_NAME}</h1>
@@ -70,15 +70,6 @@ export function HomeDashboard({
             {ROLE_LABELS[role]}
           </p>
         </div>
-        {allowedSections.includes('urgencias') && (
-          <div className="flex flex-wrap gap-2">
-            <StatCard theme={theme} label="En espera" value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600' : 'text-teal-600'} icon={Users} />
-            <StatCard theme={theme} label="Activos" value={totalActive} accent="text-mdc-blue dark:text-sky-400" icon={Users} />
-            {urgentRed > 0 && (
-              <StatCard theme={theme} label="Urgentes" value={urgentRed} accent="text-red-600" icon={AlertTriangle} />
-            )}
-          </div>
-        )}
       </header>
 
       {primaryUrgent && (
@@ -98,54 +89,72 @@ export function HomeDashboard({
         </button>
       )}
 
-      <Suspense
-        fallback={
-          <div className={`rounded-2xl border p-8 text-center text-sm ${theme.panel} ${theme.muted}`}>
-            Cargando agenda…
-          </div>
-        }
-      >
-        <AgendaCalendar
-          theme={theme}
-          isDark={isDark}
-          patients={patients}
-          actorName={displayName}
-          onOpenPatient={onSelectPatient}
-        />
-      </Suspense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-7 space-y-4 min-w-0">
+          {allowedSections.includes('urgencias') && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <StatCard theme={theme} label="En espera" value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600' : 'text-teal-600'} icon={Users} />
+              <StatCard theme={theme} label="En consulta" value={inConsult} accent="text-mdc-teal" icon={Users} />
+              <StatCard theme={theme} label="Activos" value={totalActive} accent="text-mdc-blue dark:text-sky-400" icon={Users} />
+              {urgentRed > 0 && (
+                <StatCard theme={theme} label="Urgentes" value={urgentRed} accent="text-red-600" icon={AlertTriangle} />
+              )}
+            </div>
+          )}
 
-      <section aria-labelledby="modulos-heading">
-        <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>
-          Módulos
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          {tiles.map((section) => {
-            const Icon = section.icon;
-            const badge =
-              (section.id === 'comunicacion' && unreadMessages > 0) ||
-              (section.id === 'farmacia' && pharmacyPending > 0);
-            const badgeCount = section.id === 'farmacia' ? pharmacyPending : unreadMessages;
-            return (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => onNavigate(section.id)}
-                className={`relative inline-flex items-center gap-2 px-3 py-2 rounded-xl border min-h-[44px] text-sm font-semibold ${theme.panel} ${
-                  section.id === 'urgencias' && waitingTriage > 0 ? 'ring-2 ring-red-500' : ''
-                }`}
-              >
-                <Icon className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                {section.label}
-                {badge ? (
-                  <span className="min-w-[18px] h-[18px] rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center px-1">
-                    {badgeCount > 9 ? '9+' : badgeCount}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+          <section aria-labelledby="modulos-heading">
+            <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>
+              Módulos
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {tiles.map((section) => {
+                const Icon = section.icon;
+                const badge =
+                  (section.id === 'comunicacion' && unreadMessages > 0) ||
+                  (section.id === 'farmacia' && pharmacyPending > 0);
+                const badgeCount = section.id === 'farmacia' ? pharmacyPending : unreadMessages;
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => onNavigate(section.id)}
+                    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl border min-h-[52px] text-left ${theme.panel} ${
+                      section.id === 'urgencias' && waitingTriage > 0 ? 'ring-2 ring-red-500' : ''
+                    }`}
+                  >
+                    <Icon className="w-5 h-5 text-mdc-teal shrink-0" strokeWidth={1.75} />
+                    <span className="text-sm font-semibold">{section.label}</span>
+                    {badge ? (
+                      <span className="ml-auto min-w-[18px] h-[18px] rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center px-1">
+                        {badgeCount > 9 ? '9+' : badgeCount}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         </div>
-      </section>
+
+        <div className="lg:col-span-5 min-w-0">
+          <Suspense
+            fallback={
+              <div className={`rounded-2xl border p-6 text-center text-sm ${theme.panel} ${theme.muted}`}>
+                Cargando agenda…
+              </div>
+            }
+          >
+            <AgendaCalendar
+              theme={theme}
+              isDark={isDark}
+              patients={patients}
+              actorName={displayName}
+              onOpenPatient={onSelectPatient}
+              compact
+            />
+          </Suspense>
+        </div>
+      </div>
     </div>
   );
 }

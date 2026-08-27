@@ -127,7 +127,7 @@ export function AppModalsContainer({
           onOpenExisting={(patient) => {
             setSelectedPatientId(patient.id);
             setShowReceptionModal(false);
-            triggerNotification(`Expediente existente: ${patient.nombre} · ${patient.id}`);
+            triggerNotification(`Expediente existente: ${patient.nombre} · ${patient.folioPrefijo && patient.folioNumero ? `${patient.folioPrefijo}${patient.folioNumero}` : patient.id}`);
           }}
           onAddPatient={async ({ patient, identificacionFile, paseMedicoFile }) => {
             if (!profile) throw new Error('Sin sesión activa');
@@ -162,6 +162,7 @@ export function AppModalsContainer({
       {showPatientEditModal && activePatient && canEditPatientDemographics && (
         <PatientEditModal
           patient={activePatient}
+          patients={patients}
           theme={theme}
           onClose={() => setShowPatientEditModal(false)}
           onSave={async ({ updates }) => {

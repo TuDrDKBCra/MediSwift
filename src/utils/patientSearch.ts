@@ -68,6 +68,9 @@ function haystack(p: Patient): string {
   return [
     p.nombre,
     p.id,
+    p.folioPrefijo,
+    p.folioNumero,
+    `${p.folioPrefijo || ''}${p.folioNumero || ''}`,
     p.aseguradora,
     p.poliza,
     p.siniestro,

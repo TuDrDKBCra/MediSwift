@@ -4,6 +4,7 @@ import { STATUS_CONFIG } from '../../constants/patientStatus';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatReceptionDateTime } from '../../utils/datetime';
 import { X } from '../../constants/icons';
+import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
   theme: Theme;
@@ -103,7 +104,7 @@ export function PatientSidebar({
                 >
                   <td className="px-3 py-2.5">
                     <div className={`font-semibold text-sm leading-tight truncate max-w-[160px] ${theme.text}`}>{pat.nombre}</div>
-                    <div className="text-[10px] font-mono text-mdc-blue mt-0.5">{pat.id}</div>
+                    <div className="text-[10px] font-mono text-mdc-blue mt-0.5">{displayFolio(pat)}</div>
                     <div className="mt-1">
                       <span className={`inline-block text-[9px] px-1.5 py-0.5 rounded font-bold border ${statusInfo?.badgeClass || 'bg-slate-100 text-slate-700'}`}>
                         {pat.estado}

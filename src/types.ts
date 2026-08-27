@@ -29,6 +29,12 @@ export interface PatientDocumentScan {
 
 export interface Patient {
   id: string;
+  /** Prefijo de folio hospitalario: MDCXLS (aseguradora) o MDCXLA (consulta privada). */
+  folioPrefijo?: string;
+  /** Número de serie del folio, p. ej. 0042. */
+  folioNumero?: string;
+  /** Médico o profesionista que atiende la consulta actual. */
+  medicoAtencion?: string;
   nombre: string;
   fechaIngreso: string;
   horaRecepcion?: string;

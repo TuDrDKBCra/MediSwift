@@ -26,6 +26,7 @@ import {
   STATUS_CONFIG,
   getWorkflowTransitions,
 } from '../../constants/patientStatus';
+import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
   patient: Patient;
@@ -89,7 +90,7 @@ export function PatientBanner({
   };
 
   const fields = [
-    { label: 'Folio', value: patient.id, mono: true },
+    { label: 'Folio', value: displayFolio(patient), mono: true },
     ...(patient.camaLabel || patient.camaId
       ? [
           { label: 'Cama', value: patient.camaLabel || patient.camaId || '—', highlight: true },
@@ -123,7 +124,7 @@ export function PatientBanner({
             {statusInfo.stepNumber ? `${statusInfo.stepNumber}. ` : ''}{patient.estado}
           </span>
           {/* Botón interactivo de cama asignada */}
-          <span className="text-[11px] font-mono text-slate-300 hidden sm:inline">{patient.id}</span>
+          <span className="text-[11px] font-mono text-slate-300 hidden sm:inline">{displayFolio(patient)}</span>
           {!compact && (
           <button
             type="button"

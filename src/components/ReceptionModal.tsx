@@ -17,6 +17,15 @@ import {
   type DuplicateCandidate,
 } from '../utils/patientDuplicateMatch';
 import { Search } from '../constants/icons';
+import { FolioSerialFields } from './patients/FolioSerialFields';
+import { FolioConflictDialog } from './patients/FolioConflictDialog';
+import {
+  composeFolio,
+  findFolioConflict,
+  nextFolioSerial,
+  padFolioSerial,
+  prefixForInsurer,
+} from '../utils/patientFolio';
 
 export interface ReceptionSubmitPayload {
   patient: Patient;
@@ -51,7 +60,7 @@ export const ReceptionModal: FC<Props> = ({
   const [nombre, setNombre] = useState('');
   const [fechaNacimiento, setFechaNacimiento] = useState('');
   const [edad, setEdad] = useState('');
-  const [aseguradora, setAseguradora] = useState('Particular');
+  const [aseguradora, setAseguradora] = useState('Consultas privadas');
   const [prioridad, setPrioridad] = useState<Patient['prioridad']>('Verde');
   const [selectedBedId, setSelectedBedId] = useState('');
   const [poliza, setPoliza] = useState('');
@@ -67,6 +76,15 @@ export const ReceptionModal: FC<Props> = ({
   const [linkedPatient, setLinkedPatient] = useState<Patient | null>(null);
   const [confirmDifferentPerson, setConfirmDifferentPerson] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
+  const initialPrefix = prefixForInsurer('Consultas privadas');
+  const [folioPrefix, setFolioPrefix] = useState<string>(initialPrefix);
+  const [folioSerial, setFolioSerial] = useState(() => nextFolioSerial(patients, initialPrefix));
+  const [folioLocked, setFolioLocked] = useState(true);
+  const [folioDraft, setFolioDraft] = useState<{ prefix: string; serial: string }>({
+    prefix: initialPrefix,
+    serial: '',
+  });
+  const [folioConflict, setFolioConflict] = useState<Patient | null>(null);
 
   const availableBeds = beds.filter((b) => b.status === 'disponible');
 
@@ -102,6 +120,9 @@ export const ReceptionModal: FC<Props> = ({
     if (patient.poliza) setPoliza(patient.poliza);
     if (patient.siniestro) setSiniestro(patient.siniestro);
     if (patient.esAmbulatorio) setEsAmbulatorio(true);
+    if (patient.folioPrefijo) setFolioPrefix(patient.folioPrefijo);
+    if (patient.folioNumero) setFolioSerial(patient.folioNumero);
+    setFolioLocked(true);
   };
 
   const handleNombreChange = (value: string) => {
@@ -190,6 +211,17 @@ export const ReceptionModal: FC<Props> = ({
       return;
     }
 
+    const serialReady = padFolioSerial(folioSerial);
+    const conflict = findFolioConflict(patients, {
+      prefix: folioPrefix,
+      serial: serialReady,
+      excludeId: linkedPatient?.id,
+    });
+    if (conflict) {
+      setFolioConflict(conflict);
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError(null);
 
@@ -207,6 +239,8 @@ export const ReceptionModal: FC<Props> = ({
       prioridad,
       estado: 'Registrado',
       aseguradora,
+      folioPrefijo: folioPrefix.trim().toUpperCase(),
+      folioNumero: serialReady,
       camaId: selectedBed?.id || '',
       camaLabel: selectedBed?.label || '',
       habitacion: selectedBed?.room || '',
@@ -498,9 +532,49 @@ export const ReceptionModal: FC<Props> = ({
             label="Aseguradora"
             name="aseguradora"
             value={aseguradora}
-            onChange={(e) => setAseguradora(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setAseguradora(next);
+              if (folioLocked && !linkedPatient) {
+                const pref = prefixForInsurer(next);
+                setFolioPrefix(pref);
+                setFolioSerial(nextFolioSerial(patients, pref));
+              }
+            }}
             theme={theme}
             options={ASEGURADORAS}
+          />
+
+          <FolioSerialFields
+            theme={theme}
+            prefix={folioPrefix}
+            serial={folioSerial}
+            locked={folioLocked}
+            onPrefixChange={setFolioPrefix}
+            onSerialChange={setFolioSerial}
+            onStartEdit={() => {
+              setFolioDraft({ prefix: folioPrefix, serial: folioSerial });
+              setFolioLocked(false);
+            }}
+            onSave={() => {
+              const serialReady = padFolioSerial(folioSerial);
+              const conflict = findFolioConflict(patients, {
+                prefix: folioPrefix,
+                serial: serialReady,
+                excludeId: linkedPatient?.id,
+              });
+              if (conflict) {
+                setFolioConflict(conflict);
+                return;
+              }
+              setFolioSerial(serialReady);
+              setFolioLocked(true);
+            }}
+            onCancel={() => {
+              setFolioPrefix(folioDraft.prefix);
+              setFolioSerial(folioDraft.serial || nextFolioSerial(patients, folioDraft.prefix));
+              setFolioLocked(true);
+            }}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -594,6 +668,18 @@ export const ReceptionModal: FC<Props> = ({
             </button>
           </div>
         </form>
+        {folioConflict && (
+          <FolioConflictDialog
+            theme={theme}
+            folio={composeFolio(folioPrefix, folioSerial)}
+            other={folioConflict}
+            onClose={() => setFolioConflict(null)}
+            onOpenOther={(p) => {
+              setFolioConflict(null);
+              onOpenExisting(p);
+            }}
+          />
+        )}
       </div>
     </div>
   );
@@ -636,7 +722,7 @@ function MatchRow({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className={`text-sm font-bold truncate ${theme.text}`}>{p.nombre}</div>
-          <div className={`text-[11px] font-mono ${theme.muted}`}>Folio {p.id}</div>
+          <div className={`text-[11px] font-mono ${theme.muted}`}>Folio {p.folioPrefijo && p.folioNumero ? `${p.folioPrefijo}${p.folioNumero}` : p.id}</div>
           <div className={`text-[11px] mt-0.5 ${theme.muted}`}>
             Nac. {dob}
             {p.sexo ? ` · ${p.sexo}` : ''}

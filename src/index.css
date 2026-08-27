@@ -469,15 +469,21 @@
     font-size: 0.85rem;
   }
   .agenda-calendar .fc .fc-toolbar-title {
-    font-size: 1.05rem;
+    font-size: 0.95rem;
     font-weight: 800;
     color: var(--his-text);
+  }
+  .agenda-calendar .fc .fc-toolbar {
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
   }
   .agenda-calendar .fc .fc-button {
     border-radius: 0.6rem;
     font-weight: 700;
     text-transform: none;
-    min-height: 36px;
+    min-height: 32px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.7rem;
   }
   .agenda-calendar .fc .fc-col-header-cell-cushion,
   .agenda-calendar .fc .fc-daygrid-day-number {

@@ -86,6 +86,7 @@ export function findAdmissionDuplicates(
     const pTokens = nameTokens(patient.nombre);
     const pDob = dobKey(patient.fechaNacimiento);
     const pId = String(patient.id).toLowerCase();
+    const pFolio = `${patient.folioPrefijo || ''}${patient.folioNumero || ''}`.toLowerCase();
     const reasons: string[] = [];
     let kind: DuplicateMatchKind | null = null;
     let score = 0;
@@ -97,7 +98,11 @@ export function findAdmissionDuplicates(
       kind = 'name_dob';
       score = 100;
       reasons.push('Mismo nombre y fecha de nacimiento');
-    } else if (qLooksLikeFolio && qCompact.length >= ID_MIN_CHARS && pId.includes(qCompact)) {
+    } else if (
+      qLooksLikeFolio &&
+      qCompact.length >= ID_MIN_CHARS &&
+      (pId.includes(qCompact) || pFolio.includes(qCompact))
+    ) {
       kind = 'folio';
       score = pId === qCompact || pId === normalizePersonName(query.nombre) ? 98 : 90;
       reasons.push(`Folio ${patient.id}`);

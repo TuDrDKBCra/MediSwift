@@ -9,6 +9,16 @@ import { PatientScanLinks } from './PatientScanLinks';
 import { ageFromBirthDate, formatBirthDate } from '../utils/datetime';
 import { ageLabel, withSyncedAge } from '../utils/patientAge';
 import { uploadPatientDocument } from '../utils/patientDocuments';
+import { FolioSerialFields } from './patients/FolioSerialFields';
+import { FolioConflictDialog } from './patients/FolioConflictDialog';
+import {
+  composeFolio,
+  displayFolio,
+  findFolioConflict,
+  nextFolioSerial,
+  padFolioSerial,
+  prefixForInsurer,
+} from '../utils/patientFolio';
 
 export interface PatientEditPayload {
   updates: Partial<Patient> & { id: string };
@@ -18,12 +28,13 @@ export interface PatientEditPayload {
 
 interface Props {
   patient: Patient;
+  patients?: Patient[];
   theme: Theme;
   onClose: () => void;
   onSave: (payload: PatientEditPayload) => Promise<void>;
 }
 
-export function PatientEditModal({ patient, theme, onClose, onSave }: Props) {
+export function PatientEditModal({ patient, patients = [], theme, onClose, onSave }: Props) {
   const [nombre, setNombre] = useState(patient.nombre);
   const [fechaNacimiento, setFechaNacimiento] = useState(patient.fechaNacimiento ?? '');
   const [sexo, setSexo] = useState<'M' | 'F' | ''>((patient.sexo as 'M' | 'F') ?? '');
@@ -36,6 +47,15 @@ export function PatientEditModal({ patient, theme, onClose, onSave }: Props) {
   const [paseMedicoFile, setPaseMedicoFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [folioPrefix, setFolioPrefix] = useState(
+    patient.folioPrefijo || prefixForInsurer(patient.aseguradora),
+  );
+  const [folioSerial, setFolioSerial] = useState(
+    patient.folioNumero || nextFolioSerial(patients.filter((p) => p.id !== patient.id), prefixForInsurer(patient.aseguradora)),
+  );
+  const [folioLocked, setFolioLocked] = useState(true);
+  const [folioDraft, setFolioDraft] = useState({ prefix: '', serial: '' });
+  const [folioConflict, setFolioConflict] = useState<Patient | null>(null);
 
   const edadCalculada = useMemo(() => {
     if (!fechaNacimiento) return patient.edad;
@@ -48,12 +68,26 @@ export function PatientEditModal({ patient, theme, onClose, onSave }: Props) {
     setSubmitting(true);
     setError(null);
 
+    const serialReady = padFolioSerial(folioSerial);
+    const conflict = findFolioConflict(patients, {
+      prefix: folioPrefix,
+      serial: serialReady,
+      excludeId: patient.id,
+    });
+    if (conflict) {
+      setFolioConflict(conflict);
+      setSubmitting(false);
+      return;
+    }
+
     const updates: Partial<Patient> & { id: string } = withSyncedAge({
       id: patient.id,
       nombre: nombre.trim(),
       fechaNacimiento: fechaNacimiento || undefined,
       sexo: sexo || undefined,
       aseguradora,
+      folioPrefijo: folioPrefix.trim().toUpperCase(),
+      folioNumero: serialReady,
       prioridad,
       poliza: poliza.trim() || undefined,
       siniestro: siniestro.trim() || undefined,
@@ -92,7 +126,7 @@ export function PatientEditModal({ patient, theme, onClose, onSave }: Props) {
           <BrandLogo className="h-10" alt="" />
           <div>
             <h2 id="patient-edit-title" className={`text-xl font-black ${theme.text}`}>Editar paciente</h2>
-            <p className={`text-sm ${theme.muted}`}>Folio {patient.id}</p>
+            <p className={`text-sm ${theme.muted}`}>Folio {displayFolio(patient)}</p>
           </div>
         </div>
 
@@ -151,7 +185,54 @@ export function PatientEditModal({ patient, theme, onClose, onSave }: Props) {
             </div>
           </div>
 
-          <Select label="Aseguradora" name="aseguradora" value={aseguradora} onChange={(e) => setAseguradora(e.target.value)} theme={theme} options={ASEGURADORAS} />
+          <Select
+            label="Aseguradora"
+            name="aseguradora"
+            value={aseguradora}
+            onChange={(e) => {
+              const next = e.target.value;
+              setAseguradora(next);
+              if (folioLocked && !patient.folioPrefijo) {
+                const pref = prefixForInsurer(next);
+                setFolioPrefix(pref);
+                setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
+              }
+            }}
+            theme={theme}
+            options={ASEGURADORAS}
+          />
+
+          <FolioSerialFields
+            theme={theme}
+            prefix={folioPrefix}
+            serial={folioSerial}
+            locked={folioLocked}
+            onPrefixChange={setFolioPrefix}
+            onSerialChange={setFolioSerial}
+            onStartEdit={() => {
+              setFolioDraft({ prefix: folioPrefix, serial: folioSerial });
+              setFolioLocked(false);
+            }}
+            onSave={() => {
+              const serialReady = padFolioSerial(folioSerial);
+              const conflict = findFolioConflict(patients, {
+                prefix: folioPrefix,
+                serial: serialReady,
+                excludeId: patient.id,
+              });
+              if (conflict) {
+                setFolioConflict(conflict);
+                return;
+              }
+              setFolioSerial(serialReady);
+              setFolioLocked(true);
+            }}
+            onCancel={() => {
+              setFolioPrefix(folioDraft.prefix || folioPrefix);
+              setFolioSerial(folioDraft.serial || folioSerial);
+              setFolioLocked(true);
+            }}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Póliza" name="poliza" value={poliza} onChange={(e) => setPoliza(e.target.value)} theme={theme} />
@@ -182,6 +263,14 @@ export function PatientEditModal({ patient, theme, onClose, onSave }: Props) {
             </button>
           </div>
         </form>
+        {folioConflict && (
+          <FolioConflictDialog
+            theme={theme}
+            folio={composeFolio(folioPrefix, folioSerial)}
+            other={folioConflict}
+            onClose={() => setFolioConflict(null)}
+          />
+        )}
       </div>
     </div>
   );
