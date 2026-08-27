@@ -92,10 +92,10 @@ export function usePatientWorkflows({
         payload = {
           ...payload,
           hospitalizado: false,
-          camaId: null,
-          camaLabel: null,
-          areaId: null,
-          fechaAsignacionCama: null,
+          camaId: '',
+          camaLabel: '',
+          areaId: '',
+          fechaAsignacionCama: '',
         };
       }
 
