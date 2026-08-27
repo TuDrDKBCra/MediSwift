@@ -9,13 +9,15 @@ import {
 import { db } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Settings2, Building2, LayoutDashboard, Bell, Shield, Undo, RefreshCw } from '../constants/icons';
+import { AseguradorasAdminView } from './AseguradorasAdminView';
 
 interface Props {
   theme: Theme;
   onNotify: (msg: string, type: 'success' | 'error' | 'warning') => void;
+  isAdmin?: boolean;
 }
 
-export function GeneralSettingsView({ theme, onNotify }: Props) {
+export function GeneralSettingsView({ theme, onNotify, isAdmin }: Props) {
   const { config: globalConfig, loading, error } = useAppConfig();
   const [local, setLocal] = useState<AppConfig>(globalConfig);
   const [saving, setSaving] = useState(false);
@@ -55,7 +57,7 @@ export function GeneralSettingsView({ theme, onNotify }: Props) {
   }
 
   return (
-    <div className="max-w-3xl mx-auto pb-10 space-y-6">
+    <div className={`${isAdmin ? 'max-w-5xl' : 'max-w-3xl'} mx-auto pb-10 space-y-6`}>
       <div>
         <h2 className={`text-xl font-bold uppercase tracking-wide flex items-center gap-2 ${theme.text}`}>
           <Settings2 className="w-5 h-5 text-mdc-blue" strokeWidth={1.75} />
@@ -236,6 +238,25 @@ export function GeneralSettingsView({ theme, onNotify }: Props) {
           <span>Traer expedientes de AcheSwift</span>
         </button>
       </section>
+
+      {isAdmin && (
+        <section id="plantillas-aseguradoras" className="space-y-3">
+          <header className={`rounded-xl border px-4 py-3 flex items-center gap-2 ${theme.panel}`}>
+            <Shield className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+            <div>
+              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Plantillas de aseguradoras</h3>
+              <p className={`text-xs ${theme.muted}`}>
+                Catálogo de formatos en blanco. Los informes se siguen generando en Seguros con el paciente
+                seleccionado.
+              </p>
+            </div>
+          </header>
+          <AseguradorasAdminView
+            theme={theme}
+            onNotify={(msg, type) => onNotify(msg, type ?? 'success')}
+          />
+        </section>
+      )}
 
       <div className={`sticky bottom-4 flex flex-wrap justify-end gap-3 p-3 rounded-xl border backdrop-blur shadow-md ${theme.panel}`}>
         <button

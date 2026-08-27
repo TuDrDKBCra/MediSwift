@@ -28,9 +28,6 @@ const ReportsView = React.lazy(() =>
 const UsersAdminView = React.lazy(() =>
   import('../../views/UsersAdminView').then((m) => ({ default: m.UsersAdminView })),
 );
-const AseguradorasAdminView = React.lazy(() =>
-  import('../../views/AseguradorasAdminView').then((m) => ({ default: m.AseguradorasAdminView })),
-);
 const ServicePricesView = React.lazy(() =>
   import('../../views/ServicePricesView').then((m) => ({ default: m.ServicePricesView })),
 );
@@ -169,7 +166,6 @@ export function AppMainContent({
     canDeletePatient,
     canEditPatientDemographics,
     canManagePharmacy,
-    canManageFormats,
     canManageServicePrices,
     canManageUsers,
     canBroadcast,
@@ -314,7 +310,11 @@ export function AppMainContent({
       {activeSection === 'configuracion' && allowedSections.includes('configuracion') && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <Suspense fallback={<ViewLoader />}>
-            <GeneralSettingsView theme={theme} onNotify={triggerNotification} />
+            <GeneralSettingsView
+              theme={theme}
+              onNotify={triggerNotification}
+              isAdmin={isAdminAccount}
+            />
           </Suspense>
         </main>
       )}
@@ -349,7 +349,6 @@ export function AppMainContent({
             patients={patients}
             hasPatient={!!activePatient}
             patient={activePatient}
-            canManageFormats={canManageFormats}
             canManagePrices={canManageServicePrices}
             canOpenPatientInforme={
               !!effectiveRole && canAccessSection(effectiveRole, 'urgencias')
@@ -366,11 +365,6 @@ export function AppMainContent({
               onTabChange(tab);
             }}
           />
-          {canManageFormats && (
-            <Suspense fallback={<ViewLoader />}>
-              <AseguradorasAdminView theme={theme} onNotify={triggerNotification} />
-            </Suspense>
-          )}
           {canManageServicePrices && (
             <Suspense fallback={<ViewLoader />}>
               <ServicePricesView theme={theme} onNotify={triggerNotification} />

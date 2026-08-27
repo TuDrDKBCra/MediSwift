@@ -16,7 +16,6 @@ interface Props {
   patients: Patient[];
   hasPatient: boolean;
   patient?: Patient | null;
-  canManageFormats: boolean;
   canManagePrices: boolean;
   canOpenPatientInforme: boolean;
   canOpenPatientFinanzas: boolean;
@@ -33,7 +32,6 @@ export function SegurosHub({
   patients,
   hasPatient,
   patient,
-  canManageFormats,
   canManagePrices,
   canOpenPatientInforme,
   canOpenPatientFinanzas,
@@ -63,9 +61,9 @@ export function SegurosHub({
       <div className={`rounded-2xl border p-5 ${theme.panel}`}>
         <h2 className={`text-lg font-black ${theme.text}`}>Módulo Seguros</h2>
         <p className={`text-sm mt-1 ${theme.muted}`}>
-          Tres áreas distintas. No se mezclan: la <strong>clínica</strong> se atiende en Urgencias; aquí se
-          administran plantillas y, con paciente seleccionado, se trabaja <strong>cobranza</strong> o{' '}
-          <strong>informe de aseguradora</strong>.
+          Cobranza e <strong>informe de aseguradora</strong> (documentos que se generan con las plantillas
+          de cada compañía). La clínica se atiende en Urgencias. El catálogo de plantillas en blanco está en
+          Configuración general (solo administrador).
         </p>
         {hasPatient && patient ? (
           <p className={`text-sm mt-3 font-semibold text-mdc-teal`}>
@@ -212,15 +210,15 @@ export function SegurosHub({
         </div>
       </div>
 
-      {(canManageFormats || canManagePrices) && (
+      {canManagePrices && (
         <div className={`rounded-xl border p-4 ${theme.panelAlt}`}>
           <div className="flex items-center gap-2 mb-1">
             <Settings className="w-4 h-4 text-slate-500" strokeWidth={1.75} />
-            <span className={`text-sm font-bold ${theme.text}`}>Administración (solo personal autorizado)</span>
+            <span className={`text-sm font-bold ${theme.text}`}>Tarifas de servicios</span>
           </div>
           <p className={`text-xs ${theme.muted}`}>
-            Debajo de esta página: catálogo de plantillas de compañías y tarifas de servicios. No llenan el
-            expediente clínico del paciente.
+            Debajo: tabulador de precios por aseguradora. Las plantillas en blanco se administran en
+            Configuración general (solo administrador).
           </p>
         </div>
       )}
