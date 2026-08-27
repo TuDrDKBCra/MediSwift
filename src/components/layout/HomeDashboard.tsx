@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { Patient, Theme } from '../../types';
 import type { AppSection } from '../../constants/navigation';
@@ -6,7 +7,10 @@ import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
 import type { UserRole } from '../../types/auth';
 import { AlertTriangle, Users, ArrowRight } from '../../constants/icons';
-import { AgendaCalendar } from '../agenda/AgendaCalendar';
+
+const AgendaCalendar = lazy(() =>
+  import('../agenda/AgendaCalendar').then((m) => ({ default: m.AgendaCalendar })),
+);
 
 interface Props {
   theme: Theme;
@@ -94,13 +98,21 @@ export function HomeDashboard({
         </button>
       )}
 
-      <AgendaCalendar
-        theme={theme}
-        isDark={isDark}
-        patients={patients}
-        actorName={displayName}
-        onOpenPatient={onSelectPatient}
-      />
+      <Suspense
+        fallback={
+          <div className={`rounded-2xl border p-8 text-center text-sm ${theme.panel} ${theme.muted}`}>
+            Cargando agenda…
+          </div>
+        }
+      >
+        <AgendaCalendar
+          theme={theme}
+          isDark={isDark}
+          patients={patients}
+          actorName={displayName}
+          onOpenPatient={onSelectPatient}
+        />
+      </Suspense>
 
       <section aria-labelledby="modulos-heading">
         <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>
