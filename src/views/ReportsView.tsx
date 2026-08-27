@@ -32,6 +32,8 @@ interface Props {
   onSelectPatient: (id: string) => void;
 }
 
+type TimeFilter = 'today' | 'week' | 'month' | 'year' | 'all' | 'custom';
+
 export type AnalyticsTab =
   | 'cockpit'
   | 'triage'
@@ -51,7 +53,9 @@ export function ReportsView({
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('cockpit');
 
   // Filtros interactivos cruzados
-  const [timeFilter, setTimeFilter] = useState<'today' | 'week' | 'month' | 'year' | 'all'>('month');
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>('month');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const [insurerFilter, setInsurerFilter] = useState<string>('all');
   const [triageFilter, setTriageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -59,6 +63,20 @@ export function ReportsView({
   const [cobroFilter, setCobroFilter] = useState<CobroFilter>('all');
 
   // Lista única de aseguradoras presentes en el conjunto
+  const parseAdmissionDate = (fechaIngreso?: string): Date | null => {
+    if (!fechaIngreso) return null;
+    const raw = String(fechaIngreso).trim();
+    if (raw.includes('/')) {
+      const parts = raw.split('/');
+      if (parts.length >= 3) {
+        const d = new Date(Number(parts[2].slice(0, 4)), Number(parts[1]) - 1, Number(parts[0]));
+        return Number.isNaN(d.getTime()) ? null : d;
+      }
+    }
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
   const uniqueInsurers = useMemo(() => {
     const set = new Set<string>();
     patients.forEach((p) => {
@@ -74,19 +92,26 @@ export function ReportsView({
 
     return patients.filter((p) => {
       // 1. Filtro temporal
-      if (timeFilter !== 'all' && p.fechaIngreso) {
-        const parts = p.fechaIngreso.includes('/') ? p.fechaIngreso.split('/') : p.fechaIngreso.split('-');
-        if (parts.length === 3) {
-          const pDate = p.fechaIngreso.includes('/')
-            ? new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]))
-            : new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-          const diffDays = (now.getTime() - pDate.getTime()) / (1000 * 60 * 60 * 24);
-
-          if (timeFilter === 'today' && diffDays > 1) return false;
-          if (timeFilter === 'week' && diffDays > 7) return false;
-          if (timeFilter === 'month' && diffDays > 30) return false;
-          if (timeFilter === 'year' && diffDays > 365) return false;
+      const pDate = parseAdmissionDate(p.fechaIngreso);
+      if (timeFilter === 'custom') {
+        if (pDate) {
+          if (customFrom) {
+            const from = new Date(`${customFrom}T00:00:00`);
+            if (!Number.isNaN(from.getTime()) && pDate < from) return false;
+          }
+          if (customTo) {
+            const to = new Date(`${customTo}T23:59:59.999`);
+            if (!Number.isNaN(to.getTime()) && pDate > to) return false;
+          }
+        } else if (customFrom || customTo) {
+          return false;
         }
+      } else if (timeFilter !== 'all' && pDate) {
+        const diffDays = (now.getTime() - pDate.getTime()) / (1000 * 60 * 60 * 24);
+        if (timeFilter === 'today' && diffDays > 1) return false;
+        if (timeFilter === 'week' && diffDays > 7) return false;
+        if (timeFilter === 'month' && diffDays > 30) return false;
+        if (timeFilter === 'year' && diffDays > 365) return false;
       }
 
       // 2. Filtro de Aseguradora
@@ -110,7 +135,7 @@ export function ReportsView({
 
       return true;
     });
-  }, [patients, timeFilter, insurerFilter, triageFilter, statusFilter, searchQuery, cobroFilter]);
+  }, [patients, timeFilter, customFrom, customTo, insurerFilter, triageFilter, statusFilter, searchQuery, cobroFilter]);
 
   // Balance financiero y métricas globales
   const financialMetrics = useMemo(() => {
@@ -184,6 +209,8 @@ export function ReportsView({
 
   const handleResetFilters = () => {
     setTimeFilter('month');
+    setCustomFrom('');
+    setCustomTo('');
     setInsurerFilter('all');
     setTriageFilter('all');
     setStatusFilter('all');
@@ -191,8 +218,14 @@ export function ReportsView({
     setCobroFilter('all');
   };
 
+  const periodLabel =
+    timeFilter === 'custom' && (customFrom || customTo)
+      ? `Personalizado ${customFrom || '…'} a ${customTo || '…'}`
+      : `Filtro ${timeFilter}`;
+
   const hasActiveFilters =
     timeFilter !== 'month' ||
+    Boolean(customFrom || customTo) ||
     insurerFilter !== 'all' ||
     triageFilter !== 'all' ||
     statusFilter !== 'all' ||
@@ -226,7 +259,7 @@ export function ReportsView({
                   filteredPatients,
                   medStock,
                   financialMetrics,
-                  `Filtro ${timeFilter} - ${filteredPatients.length} pacientes`,
+                  `${periodLabel} - ${filteredPatients.length} pacientes`,
                 )
               }
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition transform active:scale-95"
@@ -256,13 +289,26 @@ export function ReportsView({
             </label>
             <select
               value={timeFilter}
-              onChange={(e) => setTimeFilter(e.target.value as any)}
-              className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
+              onChange={(e) => {
+                const next = e.target.value as TimeFilter;
+                setTimeFilter(next);
+                if (next === 'custom' && !customFrom && !customTo) {
+                  const today = new Date();
+                  const pad = (n: number) => String(n).padStart(2, '0');
+                  const isoDay = (d: Date) =>
+                    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+                  const from = new Date(today.getFullYear(), today.getMonth(), 1);
+                  setCustomFrom(isoDay(from));
+                  setCustomTo(isoDay(today));
+                }
+              }}
+              className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 min-h-[40px] focus:ring-2 focus:ring-mdc-teal"
             >
               <option value="today">Hoy (24 hrs)</option>
               <option value="week">Últimos 7 días</option>
               <option value="month">Este mes (30 días)</option>
               <option value="year">Este año</option>
+              <option value="custom">Rango personalizado…</option>
               <option value="all">Histórico completo</option>
             </select>
           </div>
@@ -360,6 +406,32 @@ export function ReportsView({
             </div>
           </div>
         </div>
+
+        {timeFilter === 'custom' && (
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
+            <label className="block">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Desde</span>
+              <input
+                type="date"
+                value={customFrom}
+                max={customTo || undefined}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="mt-1 w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 min-h-[40px] focus:ring-2 focus:ring-mdc-teal"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Hasta</span>
+              <input
+                type="date"
+                value={customTo}
+                min={customFrom || undefined}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="mt-1 w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 min-h-[40px] focus:ring-2 focus:ring-mdc-teal"
+              />
+            </label>
+          </div>
+        )}
 
         {/* Indicador de Filtros Activos */}
         {hasActiveFilters && (
