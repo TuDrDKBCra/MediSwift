@@ -10,6 +10,7 @@ import { AnalyticsPharmacySupply } from '../components/analytics/AnalyticsPharma
 import { AnalyticsQualityAudit } from '../components/analytics/AnalyticsQualityAudit';
 import { AnalyticsExportTools } from '../components/analytics/AnalyticsExportTools';
 import { ClinicalEngine } from '../services/clinicalEngine';
+import { matchesCobro, matchesPatientQuery, type CobroFilter, COBRO_FILTER_LABEL } from '../utils/patientSearch';
 import {
   BarChart3,
   Activity,
@@ -55,6 +56,7 @@ export function ReportsView({
   const [triageFilter, setTriageFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [cobroFilter, setCobroFilter] = useState<CobroFilter>('all');
 
   // Lista única de aseguradoras presentes en el conjunto
   const uniqueInsurers = useMemo(() => {
@@ -103,24 +105,12 @@ export function ReportsView({
         return false;
       }
 
-      // 5. Búsqueda por texto (Nombre, CIE-10, Diagnóstico, Folio)
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchName = p.nombre.toLowerCase().includes(q);
-        const matchFolio = p.id.toLowerCase().includes(q);
-        const matchDx =
-          typeof p.diagnostico === 'string'
-            ? p.diagnostico.toLowerCase().includes(q)
-            : typeof p.notaMedica === 'string'
-            ? p.notaMedica.toLowerCase().includes(q)
-            : false;
-        const matchCie = (p.historiaClinicaNom004?.codigoCie10 || '').toLowerCase().includes(q);
-        if (!matchName && !matchFolio && !matchDx && !matchCie) return false;
-      }
+      if (!matchesPatientQuery(p, searchQuery)) return false;
+      if (!matchesCobro(p, cobroFilter)) return false;
 
       return true;
     });
-  }, [patients, timeFilter, insurerFilter, triageFilter, statusFilter, searchQuery]);
+  }, [patients, timeFilter, insurerFilter, triageFilter, statusFilter, searchQuery, cobroFilter]);
 
   // Balance financiero y métricas globales
   const financialMetrics = useMemo(() => {
@@ -198,6 +188,7 @@ export function ReportsView({
     setTriageFilter('all');
     setStatusFilter('all');
     setSearchQuery('');
+    setCobroFilter('all');
   };
 
   const hasActiveFilters =
@@ -205,6 +196,7 @@ export function ReportsView({
     insurerFilter !== 'all' ||
     triageFilter !== 'all' ||
     statusFilter !== 'all' ||
+    cobroFilter !== 'all' ||
     searchQuery.trim() !== '';
 
   return (
@@ -256,7 +248,7 @@ export function ReportsView({
         </div>
 
         {/* 2. Barra de Filtros Cruzados Multidimensionales */}
-        <div className="mt-5 pt-4 border-t border-slate-700/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="mt-5 pt-4 border-t border-slate-700/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           {/* Rango Temporal */}
           <div>
             <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
@@ -334,15 +326,32 @@ export function ReportsView({
             </select>
           </div>
 
+          <div>
+            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
+              Cuentas / cobro
+            </label>
+            <select
+              value={cobroFilter}
+              onChange={(e) => setCobroFilter(e.target.value as CobroFilter)}
+              className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
+            >
+              {(Object.keys(COBRO_FILTER_LABEL) as CobroFilter[]).map((c) => (
+                <option key={c} value={c}>
+                  {COBRO_FILTER_LABEL[c]}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Búsqueda */}
           <div>
             <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
-              Búsqueda Clínica
+              Búsqueda
             </label>
             <div className="relative">
               <input
                 type="text"
-                placeholder="Nombre, CIE-10, Folio..."
+                placeholder="Nombre, folio, póliza, aseguradora…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs rounded-xl pl-8 pr-3 py-2 focus:ring-2 focus:ring-mdc-teal placeholder-slate-500"

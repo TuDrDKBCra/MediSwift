@@ -1,8 +1,19 @@
+import { useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import { Wallet, Shield, Settings, FileText, ArrowRight } from '../constants/icons';
+import { PatientSearchFilters } from './patients/PatientSearchFilters';
+import {
+  applyPatientFilters,
+  uniqueInsurers,
+  financeSnapshot,
+  formatMoneyMx,
+  EMPTY_PATIENT_FILTERS,
+  type PatientFilterState,
+} from '../utils/patientSearch';
 
 interface Props {
   theme: Theme;
+  patients: Patient[];
   hasPatient: boolean;
   patient?: Patient | null;
   canManageFormats: boolean;
@@ -11,6 +22,7 @@ interface Props {
   canOpenPatientFinanzas: boolean;
   onOpenPatientTab: (tab: 'informe' | 'finanzas' | 'nota' | 'nom004') => void;
   onGoUrgencias: () => void;
+  onSelectPatient: (id: string) => void;
 }
 
 /**
@@ -18,6 +30,7 @@ interface Props {
  */
 export function SegurosHub({
   theme,
+  patients,
   hasPatient,
   patient,
   canManageFormats,
@@ -26,9 +39,27 @@ export function SegurosHub({
   canOpenPatientFinanzas,
   onOpenPatientTab,
   onGoUrgencias,
+  onSelectPatient,
 }: Props) {
+  const [filters, setFilters] = useState<PatientFilterState>({
+    ...EMPTY_PATIENT_FILTERS,
+    cobro: 'pendiente',
+  });
+  const insurers = useMemo(() => uniqueInsurers(patients), [patients]);
+  const filtered = useMemo(() => applyPatientFilters(patients, filters), [patients, filters]);
+  const pendingCount = useMemo(
+    () => applyPatientFilters(patients, { ...EMPTY_PATIENT_FILTERS, cobro: 'pendiente' }).length,
+    [patients],
+  );
+
+  const openFinanzas = (id: string) => {
+    onSelectPatient(id);
+    onGoUrgencias();
+    onOpenPatientTab('finanzas');
+  };
+
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="max-w-5xl space-y-4">
       <div className={`rounded-2xl border p-5 ${theme.panel}`}>
         <h2 className={`text-lg font-black ${theme.text}`}>Módulo Seguros</h2>
         <p className={`text-sm mt-1 ${theme.muted}`}>
@@ -104,6 +135,81 @@ export function SegurosHub({
             Ir a nota médica <ArrowRight className="w-3.5 h-3.5" />
           </span>
         </button>
+      </div>
+
+      <div className={`rounded-2xl border p-4 sm:p-5 ${theme.panel}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+          <h3 className={`text-base font-black ${theme.text}`}>Cuentas y aseguradoras</h3>
+          <p className={`text-xs ${theme.muted}`}>
+            {pendingCount} con saldo pendiente · {filtered.length} visibles
+          </p>
+        </div>
+        <PatientSearchFilters
+          theme={theme}
+          filters={filters}
+          insurers={insurers}
+          onChange={setFilters}
+          compact
+        />
+        <div className="mt-3 overflow-x-auto">
+          {filtered.length === 0 ? (
+            <p className={`text-sm py-6 text-center ${theme.muted}`}>
+              Nadie coincide con estos filtros. Pruebe «Todo cobro» o quite la aseguradora.
+            </p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className={`text-left text-[10px] uppercase ${theme.muted} border-b ${theme.border}`}>
+                  <th className="py-2 pr-3">Paciente</th>
+                  <th className="py-2 pr-3">Aseguradora</th>
+                  <th className="py-2 pr-3">Trámite</th>
+                  <th className="py-2 pr-3">Saldo</th>
+                  <th className="py-2 text-right"> </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.slice(0, 80).map((p) => {
+                  const snap = financeSnapshot(p);
+                  return (
+                    <tr key={p.id} className={`border-b ${theme.border}`}>
+                      <td className="py-2 pr-3">
+                        <button
+                          type="button"
+                          className="font-bold text-left text-mdc-teal"
+                          onClick={() => onSelectPatient(p.id)}
+                        >
+                          {p.nombre}
+                        </button>
+                        <span className={`block text-[11px] font-mono ${theme.muted}`}>{p.id}</span>
+                      </td>
+                      <td className={`py-2 pr-3 text-xs ${theme.muted}`}>{p.aseguradora || 'Particular'}</td>
+                      <td className={`py-2 pr-3 text-xs ${theme.muted}`}>{snap.tramite || '—'}</td>
+                      <td className="py-2 pr-3 text-xs font-bold">
+                        {snap.hasAccount ? (
+                          <span className={snap.pending ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700'}>
+                            {formatMoneyMx(snap.saldoPorPagar)}
+                          </span>
+                        ) : (
+                          <span className={theme.muted}>Sin cuenta</span>
+                        )}
+                      </td>
+                      <td className="py-2 text-right">
+                        <button
+                          type="button"
+                          className="text-xs font-bold text-amber-700 dark:text-amber-300"
+                          disabled={!canOpenPatientFinanzas}
+                          onClick={() => openFinanzas(p.id)}
+                        >
+                          Cobranza
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
 
       {(canManageFormats || canManagePrices) && (

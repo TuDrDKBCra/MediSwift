@@ -343,6 +343,7 @@ export function AppMainContent({
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content} space-y-6`}>
           <SegurosHub
             theme={theme}
+            patients={patients}
             hasPatient={!!activePatient}
             patient={activePatient}
             canManageFormats={canManageFormats}
@@ -356,6 +357,7 @@ export function AppMainContent({
               !!effectiveRole && getAllowedTabs(effectiveRole).includes('finanzas')
             }
             onGoUrgencias={() => onNavigate('urgencias')}
+            onSelectPatient={nav.selectPatient}
             onOpenPatientTab={(tab) => {
               onNavigate('urgencias');
               onTabChange(tab);

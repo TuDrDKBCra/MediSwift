@@ -4,9 +4,18 @@ import { HisPanel } from '../components/ui/HisPanel';
 import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
-import { STATUS_CONFIG, ALL_PATIENT_ESTADOS } from '../constants/patientStatus';
-import { Users, Trash2, AlertTriangle, X, Bed, Search, Download, RotateCcw } from '../constants/icons';
+import { STATUS_CONFIG } from '../constants/patientStatus';
+import { Users, Trash2, AlertTriangle, X, Bed, Download, RotateCcw } from '../constants/icons';
 import { HospitalBedMap } from '../components/census/HospitalBedMap';
+import { PatientSearchFilters } from '../components/patients/PatientSearchFilters';
+import {
+  applyPatientFilters,
+  uniqueInsurers,
+  financeSnapshot,
+  formatMoneyMx,
+  EMPTY_PATIENT_FILTERS,
+  type PatientFilterState,
+} from '../utils/patientSearch';
 
 interface Props {
   patients: Patient[];
@@ -34,31 +43,21 @@ export function PatientsView({
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewMode, setViewMode] = useState<'camas' | 'directorio' | 'papelera'>('directorio');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Filtrado de pacientes en tiempo real
+  const insurers = useMemo(() => uniqueInsurers(patients), [patients]);
+
   const filteredPatients = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return patients.filter((p) => {
-      const diagStr = typeof p.diagnostico === 'string' ? p.diagnostico : '';
-      const aseguradoraStr = typeof p.aseguradora === 'string' ? p.aseguradora : '';
-      const matchesSearch =
-        !q ||
-        (p.nombre || '').toLowerCase().includes(q) ||
-        (p.id || '').toLowerCase().includes(q) ||
-        aseguradoraStr.toLowerCase().includes(q) ||
-        diagStr.toLowerCase().includes(q);
-
-      const matchesStatus = statusFilter === 'all' || p.estado === statusFilter;
-      const inPapelera = Boolean(p.anulado);
-      if (viewMode === 'papelera') return inPapelera && matchesSearch;
-      if (inPapelera) return false;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [patients, searchQuery, statusFilter, viewMode]);
+    if (viewMode === 'papelera') {
+      return applyPatientFilters(
+        patients.filter((p) => p.anulado),
+        { ...filters, estado: 'all' },
+        { includeAnulados: true },
+      );
+    }
+    return applyPatientFilters(patients, filters);
+  }, [patients, filters, viewMode]);
 
   // Manejo de multiselección
   const allFilteredSelected =
@@ -217,42 +216,9 @@ export function PatientsView({
           title="Directorio e Historial de Pacientes"
           subtitle={`${filteredPatients.length} de ${patients.length} registros mostrados`}
         >
-          {/* Barra de Filtros y Búsqueda */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mb-4">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Buscar por nombre, folio, aseguradora o diagnóstico…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full text-xs rounded-xl pl-9 pr-4 py-2.5 border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
+          <div className="mb-4 space-y-3">
+            <PatientSearchFilters theme={theme} filters={filters} insurers={insurers} onChange={setFilters} />
             <div className="flex items-center gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className={`text-xs font-bold rounded-xl px-3 py-2.5 border ${theme.input}`}
-              >
-                <option value="all">Todos los estados ({patients.length})</option>
-                {ALL_PATIENT_ESTADOS.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-
               {canDelete && filteredPatients.length > 0 && (
                 <button
                   type="button"
@@ -409,6 +375,17 @@ export function PatientsView({
                       <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Aseguradora</span>
                       <span className="font-semibold truncate block">{p.aseguradora || 'Particular'}</span>
                     </div>
+                    <div>
+                      <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Cobro</span>
+                      {(() => {
+                        const snap = financeSnapshot(p);
+                        if (!snap.hasAccount) return <span className={theme.muted}>Sin cuenta</span>;
+                        if (snap.pending) {
+                          return <span className="font-bold text-amber-700">Pendiente {formatMoneyMx(snap.saldoPorPagar)}</span>;
+                        }
+                        return <span className="font-semibold text-emerald-700">Al corriente</span>;
+                      })()}
+                    </div>
                   </div>
                 </div>
               );
@@ -440,6 +417,7 @@ export function PatientsView({
                   <th className="py-2.5 pr-3">Cama / Ubicación</th>
                   <th className="py-2.5 pr-3">Estado</th>
                   <th className="py-2.5 pr-3">Aseguradora</th>
+                  <th className="py-2.5 pr-3">Cobro</th>
                   {canDelete && <th className="py-2.5 text-right">Acciones</th>}
                 </tr>
               </thead>
@@ -510,6 +488,20 @@ export function PatientsView({
                       </td>
                       <td onClick={() => openFromList(p.id)} className={`py-2.5 pr-3 text-xs font-medium cursor-pointer ${theme.muted}`}>
                         {p.aseguradora || 'Particular'}
+                      </td>
+                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer text-xs">
+                        {(() => {
+                          const snap = financeSnapshot(p);
+                          if (!snap.hasAccount) return <span className={theme.muted}>Sin cuenta</span>;
+                          if (snap.pending) {
+                            return (
+                              <span className="font-bold text-amber-700 dark:text-amber-300">
+                                Pendiente {formatMoneyMx(snap.saldoPorPagar)}
+                              </span>
+                            );
+                          }
+                          return <span className="font-semibold text-emerald-700 dark:text-emerald-400">Al corriente</span>;
+                        })()}
                       </td>
                       {(canDelete || viewMode === 'papelera') && (
                         <td className="py-2.5 text-right">
