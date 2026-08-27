@@ -212,25 +212,28 @@ export function GeneralSettingsView({ theme, onNotify }: Props) {
         </div>
 
         <p className={`text-xs leading-relaxed ${theme.muted}`}>
-          Todos los expedientes clínicos, somatometría, notas NOM-004 y diagnósticos CIE-10 capturados en Ache-Swift se sincronizan automáticamente con Medi-Swift sin pérdida de datos. Puede forzar una reconciliación masiva de toda la base de datos en cualquier momento:
+          Trae a MediSwift las historias de AcheSwift (nube, este navegador y el respaldo del hospital). Empareja por folio o por el mismo nombre, aunque la fecha de nacimiento venga vacía.
         </p>
 
         <button
           type="button"
           onClick={async () => {
-            onNotify('Iniciando reconciliación de base de datos Ache-Swift…', 'warning');
+            onNotify('Trayendo expedientes de AcheSwift…', 'warning');
             try {
               const { AcheSwiftSyncService } = await import('../services/acheSwiftSyncService');
               const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db);
-              onNotify(`✅ Reconciliación completada: ${res.imported} importados, ${res.updated} actualizados (${res.total} total).`, 'success');
+              onNotify(
+                `AcheSwift: ${res.imported} nuevos, ${res.updated} actualizados, ${res.skipped} sin cambio.`,
+                'success',
+              );
             } catch (err) {
-              onNotify('Error al reconciliar la base de datos.', 'error');
+              onNotify('Error al traer expedientes de AcheSwift.', 'error');
             }
           }}
           className="his-btn-primary text-xs font-bold px-4 py-2.5 flex items-center gap-2 shadow-xs"
         >
           <RefreshCw className="w-4 h-4" />
-          <span>Sincronizar y Reconciliar Toda la Base de Datos AS ↔ MS</span>
+          <span>Traer expedientes de AcheSwift</span>
         </button>
       </section>
 

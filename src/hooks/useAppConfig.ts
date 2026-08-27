@@ -135,6 +135,32 @@ export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): 
   };
 }
 
+const FONT_STYLESHEETS: Record<FontFamily, string> = {
+  inter: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
+  roboto: 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap',
+  nunito: 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap',
+  atkinson: 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap',
+  'source-sans': 'https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap',
+  'open-sans': 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap',
+  lato: 'https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap',
+  manrope: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap',
+  'dm-sans': 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap',
+  jetbrains: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap',
+};
+
+function applyFontStylesheet(family: FontFamily): void {
+  if (typeof document === 'undefined') return;
+  const href = FONT_STYLESHEETS[family] || FONT_STYLESHEETS.inter;
+  let el = document.getElementById('app-font-stylesheet') as HTMLLinkElement | null;
+  if (!el) {
+    el = document.createElement('link');
+    el.id = 'app-font-stylesheet';
+    el.rel = 'stylesheet';
+    document.head.appendChild(el);
+  }
+  if (el.getAttribute('href') !== href) el.setAttribute('href', href);
+}
+
 export function applyAppConfigToDom(config: AppConfig): void {
   const root = document.documentElement;
   root.setAttribute('data-theme-preset', config.themePreset);
@@ -147,6 +173,7 @@ export function applyAppConfigToDom(config: AppConfig): void {
   else root.classList.remove('reduce-motion');
   if (config.compactHeader) root.classList.add('compact-header');
   else root.classList.remove('compact-header');
+  applyFontStylesheet(config.fontFamily);
 }
 
 export function useAppConfig() {

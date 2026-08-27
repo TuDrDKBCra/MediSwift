@@ -225,15 +225,25 @@ export interface AcheSwiftFormData {
   [key: string]: unknown;
 }
 
-export type ImportMatchReason = 'id' | 'name_dob' | 'new';
+export type ImportMatchReason = 'id' | 'name_dob' | 'name' | 'new';
+
+/** Quita acentos y unifica espacios para comparar nombres de expediente. */
+export function normalizePersonName(nombre?: string): string {
+  return (nombre || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
 
 export function nameDobKey(nombre?: string, dob?: string | null): string {
-  return `${(nombre || '').trim().toLowerCase()}|${String(dob || '').slice(0, 10)}`;
+  return `${normalizePersonName(nombre)}|${String(dob || '').slice(0, 10)}`;
 }
 
 /**
  * Empareja una historia de AcheSwift con un paciente MediSwift.
- * Mismo id/folio, o mismo nombre + fecha de nacimiento. Sin DOB no se fusiona por nombre.
+ * Prioridad: mismo id/folio → nombre + fecha de nacimiento → nombre único (sin DOB).
  */
 export function resolveImportedPatientId(opts: {
   incomingId: string;
@@ -241,6 +251,7 @@ export function resolveImportedPatientId(opts: {
   fechaNacimiento?: string;
   existingIds: { has: (id: string) => boolean };
   nameDobIndex: Map<string, string>;
+  nameIndex?: Map<string, string>;
 }): { targetId: string; reason: ImportMatchReason } {
   const incomingId = String(opts.incomingId || '').trim();
   if (incomingId && opts.existingIds.has(incomingId)) {
@@ -250,6 +261,11 @@ export function resolveImportedPatientId(opts: {
   if ((opts.nombre || '').trim() && dob) {
     const existing = opts.nameDobIndex.get(nameDobKey(opts.nombre, dob));
     if (existing) return { targetId: existing, reason: 'name_dob' };
+  }
+  const nameKey = normalizePersonName(opts.nombre);
+  if (nameKey && opts.nameIndex) {
+    const existing = opts.nameIndex.get(nameKey);
+    if (existing) return { targetId: existing, reason: 'name' };
   }
   return { targetId: incomingId, reason: 'new' };
 }

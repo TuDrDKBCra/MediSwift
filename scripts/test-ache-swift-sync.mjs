@@ -22,6 +22,7 @@ import {
   normalizeReceta,
   resolveImportedPatientId,
   nameDobKey,
+  normalizePersonName,
 } from '../src/utils/acheSwiftAdapter.ts';
 import {
   indexCie10Catalog,
@@ -1336,9 +1337,10 @@ async function runAcheSwiftSyncTestSuite() {
   setModule('UNI', 'Expediente único — fusión e identidad');
   setTier('Tier 1: Feature Coverage');
 
-  await runTest('TC-UNI01', 'Mismo id fusiona; nombre+DOB fusiona; sin DOB no fusiona', () => {
+  await runTest('TC-UNI01', 'Mismo id fusiona; nombre+DOB fusiona; nombre único sin DOB fusiona', () => {
     const existingIds = new Set(['MC-1']);
     const nameDobIndex = new Map([[nameDobKey('Juan Pérez', '1990-01-15'), 'MC-1']]);
+    const nameIndex = new Map([[normalizePersonName('Juan Pérez'), 'MC-1']]);
 
     const byId = resolveImportedPatientId({
       incomingId: 'MC-1',
@@ -1346,6 +1348,7 @@ async function runAcheSwiftSyncTestSuite() {
       fechaNacimiento: '2000-01-01',
       existingIds,
       nameDobIndex,
+      nameIndex,
     });
     assertEqual(byId.reason, 'id', 'id gana aunque el nombre difiera');
     assertEqual(byId.targetId, 'MC-1', 'target es el id existente');
@@ -1356,19 +1359,43 @@ async function runAcheSwiftSyncTestSuite() {
       fechaNacimiento: '1990-01-15',
       existingIds,
       nameDobIndex,
+      nameIndex,
     });
     assertEqual(byName.reason, 'name_dob', 'mismo nombre y fecha fusionan');
     assertEqual(byName.targetId, 'MC-1', 'se reutiliza el expediente');
 
-    const noDob = resolveImportedPatientId({
+    const noDobUnique = resolveImportedPatientId({
       incomingId: 'FOLIO-2',
-      nombre: 'Juan Pérez',
+      nombre: 'García García Efrén',
       fechaNacimiento: '',
       existingIds,
       nameDobIndex,
+      nameIndex: new Map([['garcia garcia efren', 'MC-1']]),
     });
-    assertEqual(noDob.reason, 'new', 'sin fecha de nacimiento no se fusiona por nombre');
-    assertEqual(noDob.targetId, 'FOLIO-2', 'se crea expediente nuevo');
+    assertEqual(noDobUnique.reason, 'name', 'nombre único sin fecha fusiona el expediente');
+    assertEqual(noDobUnique.targetId, 'MC-1', 'se reutiliza el expediente por nombre');
+
+    const accentMatch = resolveImportedPatientId({
+      incomingId: 'FOLIO-3',
+      nombre: 'Garcia Garcia Efren',
+      fechaNacimiento: '',
+      existingIds,
+      nameDobIndex,
+      nameIndex: new Map([['garcia garcia efren', 'MC-1']]),
+    });
+    assertEqual(accentMatch.reason, 'name', 'acentos no impiden el empareje');
+    assertEqual(accentMatch.targetId, 'MC-1', 'García y Garcia son la misma persona');
+
+    const noDobUnknown = resolveImportedPatientId({
+      incomingId: 'FOLIO-4',
+      nombre: 'Paciente Nuevo',
+      fechaNacimiento: '',
+      existingIds,
+      nameDobIndex,
+      nameIndex,
+    });
+    assertEqual(noDobUnknown.reason, 'new', 'nombre desconocido crea expediente');
+    assertEqual(noDobUnknown.targetId, 'FOLIO-4', 'folio de AcheSwift se conserva');
   });
 
   await runTest('TC-UNI02', 'Payload crudo se conserva y vacío no pisa dato HIS', () => {

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;700&family=Manrope:wght@400;600;700&family=Nunito:wght@400;600;700&family=Open+Sans:wght@400;600;700&family=Roboto:wght@400;500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link id="app-font-stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="icon" type="image/svg+xml" href="/mediswift-icon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -15,11 +15,52 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="MediSwift" />
     <meta name="description" content="MediSwift Hospital — Sistema HIS Urgencias" />
-    <meta name="theme-color" content="#1a2e4a" />
+    <meta name="theme-color" content="#0f1f33" />
     <meta name="application-name" content="MediSwift" />
     <title>MediSwift HIS</title>
   </head>
   <body>
+    <div id="boot-splash" role="status" aria-live="polite" aria-label="Iniciando MediSwift">
+      <style>
+        #boot-splash {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: #0f1f33;
+          color: #f8fafc;
+          font-family: system-ui, sans-serif;
+        }
+        #boot-splash .boot-inner { display: flex; flex-direction: column; align-items: center; }
+        #boot-splash .boot-mark {
+          width: 96px; height: 96px; margin-bottom: 24px;
+          border-radius: 9999px; background: #fff;
+          display: flex; align-items: center; justify-content: center;
+          box-shadow: 0 8px 24px rgba(13, 148, 136, 0.28);
+        }
+        #boot-splash .boot-mark img { width: 72px; height: auto; }
+        #boot-splash h1 { font-size: 1.5rem; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
+        #boot-splash p { margin: 8px 0 0; color: #2dd4bf; font-weight: 500; }
+        #boot-splash .boot-spin {
+          width: 24px; height: 24px; margin-top: 24px;
+          border: 2.5px solid rgba(45, 212, 191, 0.25);
+          border-top-color: #2dd4bf;
+          border-radius: 9999px;
+          animation: boot-spin 0.8s linear infinite;
+        }
+        @keyframes boot-spin { to { transform: rotate(360deg); } }
+      </style>
+      <div class="boot-inner">
+        <div class="boot-mark">
+          <img src="/mediswift-icon.svg" alt="" width="72" height="72" />
+        </div>
+        <h1>MediSwift</h1>
+        <p>Iniciando sistema…</p>
+        <div class="boot-spin" aria-hidden="true"></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

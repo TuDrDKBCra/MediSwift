@@ -3,7 +3,7 @@ import { BrandLogo } from './BrandLogo';
 
 export function SplashScreen() {
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center bg-[var(--his-content)] text-[var(--his-text)]">
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#0f1f33] text-slate-50">
       <div className="flex flex-col items-center">
         <div className="w-24 h-24 mb-6 relative">
           <div className="absolute inset-0 bg-mdc-teal/20 rounded-full animate-ping" />
@@ -12,8 +12,8 @@ export function SplashScreen() {
           </div>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">MediSwift</h1>
-        <p className="text-mdc-teal mt-2 font-medium">Iniciando sistema…</p>
-        <Loader2 className="w-6 h-6 text-mdc-teal animate-spin mt-6" aria-hidden />
+        <p className="text-[#2dd4bf] mt-2 font-medium">Iniciando sistema…</p>
+        <Loader2 className="w-6 h-6 text-[#2dd4bf] animate-spin mt-6" aria-hidden />
       </div>
     </div>
   );

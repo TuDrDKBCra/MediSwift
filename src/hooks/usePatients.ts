@@ -165,6 +165,9 @@ export function usePatients(user: User | null) {
           converted.id = patientId;
           patientMapRef.current.set(patientId, converted);
           changed = true;
+          void AcheSwiftSyncService.saveAcheSwiftPayloadDirectly(db, patientId, asData).catch((err) => {
+            console.warn('Persistir HC AcheSwift en /patients:', err);
+          });
         });
         if (changed) {
           setPatients(sortPatients(Array.from(patientMapRef.current.values())));

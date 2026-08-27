@@ -6,6 +6,7 @@ import {
   acheSwiftToMediSwiftPatient,
   mediSwiftToAcheSwiftFormData,
   nameDobKey,
+  normalizePersonName,
   resolveImportedPatientId,
 } from '../utils/acheSwiftAdapter.ts';
 import { stripUndefined } from '../utils/firestore.ts';
@@ -246,11 +247,28 @@ export class AcheSwiftSyncService {
 
     const patientMap = new Map<string, Patient>();
     const nameDobIndex = new Map<string, string>();
+    const nameIndex = new Map<string, string>();
+    const nameAmbiguous = new Set<string>();
     const indexPatient = (p: Patient) => {
+      if (!p?.id) return;
       patientMap.set(p.id, p);
-      const key = nameDobKey(p.nombre, p.fechaNacimiento);
-      if (p.nombre && String(p.fechaNacimiento || '').slice(0, 10)) nameDobIndex.set(key, p.id);
+      const dobKey = nameDobKey(p.nombre, p.fechaNacimiento);
+      if (p.nombre && String(p.fechaNacimiento || '').slice(0, 10)) nameDobIndex.set(dobKey, p.id);
+      const nk = normalizePersonName(p.nombre);
+      if (!nk || nameAmbiguous.has(nk)) return;
+      const prev = nameIndex.get(nk);
+      if (!prev) nameIndex.set(nk, p.id);
+      else if (prev !== p.id) {
+        nameIndex.delete(nk);
+        nameAmbiguous.add(nk);
+      }
     };
+    try {
+      const live = await getDocs(collection(db, 'patients'));
+      live.forEach((d) => indexPatient({ id: d.id, ...d.data() } as Patient));
+    } catch (err) {
+      console.warn('Reconcile: no se pudieron leer /patients', err);
+    }
     existingPatients.forEach(indexPatient);
 
     const ingest = async (asFormData: AcheSwiftFormData, fallbackId: string) => {
@@ -266,6 +284,7 @@ export class AcheSwiftSyncService {
         fechaNacimiento: preview.fechaNacimiento || String(asFormData.fnac || asFormData.fechaNacimiento || ''),
         existingIds: patientMap,
         nameDobIndex,
+        nameIndex,
       });
       if (!targetId) {
         skipped += 1;
@@ -279,7 +298,10 @@ export class AcheSwiftSyncService {
       }
       const incomingRev = Number(asFormData.rev || 0);
       const existingRev = Number(existingP?.rev || existingP?.acheSwift?.rev || 0);
-      if (existed && existingP?.acheSwift?.data && incomingRev && existingRev && incomingRev <= existingRev) {
+      const hasClinical = Boolean(
+        existingP?.acheSwift?.data && Object.keys(existingP.acheSwift.data).length > 0,
+      );
+      if (existed && hasClinical && incomingRev && existingRev && incomingRev <= existingRev) {
         skipped += 1;
         return;
       }
@@ -305,6 +327,25 @@ export class AcheSwiftSyncService {
       }
     } catch (err) {
       console.error('Error during hc_pacientes_global reconciliation:', err);
+    }
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/ache-swift/data/recovered-hc-backup.json');
+        if (res.ok) {
+          const json = (await res.json()) as { historial?: Array<Record<string, unknown>> };
+          const list = Array.isArray(json?.historial) ? json.historial : [];
+          for (const item of list) {
+            if (item?.papelera) continue;
+            const data = ((item.data as AcheSwiftFormData) || (item as AcheSwiftFormData));
+            const id = String(item.id || data.folio || data.id || '').trim();
+            if (!id) continue;
+            await ingest({ ...data, id, folio: data.folio || id }, id);
+          }
+        }
+      } catch (err) {
+        console.warn('Reconcile: backup AcheSwift no disponible', err);
+      }
     }
 
     if (typeof localStorage !== 'undefined') {
