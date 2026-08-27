@@ -45,11 +45,15 @@ export function useAppNavigation({
   // Preferred landing
   useEffect(() => {
     if (!effectiveRole || landingApplied) return;
+    if (selectedPatientId) {
+      setLandingApplied(true);
+      return;
+    }
     if (defaultLanding && canAccessSection(effectiveRole, defaultLanding)) {
       setActiveSection(defaultLanding);
     }
     setLandingApplied(true);
-  }, [effectiveRole, defaultLanding, landingApplied]);
+  }, [effectiveRole, defaultLanding, landingApplied, selectedPatientId]);
 
   // Clinical Tab access guard and normalization
   useEffect(() => {

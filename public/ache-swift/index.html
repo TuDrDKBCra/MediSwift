@@ -62,7 +62,14 @@
   html.embed-hc .toast {
     display: none !important;
   }
+  html.embed-hc .wrap,
+  html.embed-hc #app_shell,
+  html.embed-hc body.app-view-menu .wrap,
+  html.embed-hc body.app-view-menu #app_shell {
+    display: block !important;
+  }
   html.embed-hc #print-area {
+    display: block !important;
     max-width: 210mm;
     margin: 20px auto 40px;
     background: #fff;
@@ -6346,12 +6353,22 @@ function restoreToolsPanelState() {
   if (!collapsed) ensureToolsPanelVisible();
 }
 
+function isEmbedHc() {
+  try {
+    return document.documentElement.classList.contains('embed-hc') ||
+      new URLSearchParams(location.search).get('embed') === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
 function setAppView(view, opts) {
   opts = opts || {};
   // PAPELERA_VIEW_EXIT
   try { if (typeof cerrarPapelera === 'function') cerrarPapelera(); } catch (e) {}
   const allowed = { menu: 1, documento: 1, recepcion: 1, config: 1 };
-  const next = allowed[view] ? view : 'documento';
+  let next = allowed[view] ? view : 'documento';
+  if (isEmbedHc() && next !== 'documento') next = 'documento';
 
   // PC fijado en recepción: no salir de la cola sin admin
   if (typeof esPcRecepcion === 'function' && esPcRecepcion() && next !== 'recepcion') {
@@ -11611,7 +11628,7 @@ function mergePatientEntriesBatch(entries, opts) {
         requestAnimationFrame(() => renderHistorial());
       }
     }
-    if (!opts.skipRemoteForm && lastNormalized) {
+    if (!opts.skipRemoteForm && lastNormalized && !(typeof isEmbedHc === 'function' && isEmbedHc())) {
       try { applyRemotePatientToOpenForm(lastNormalized); } catch (e) {}
     }
   }
@@ -15161,6 +15178,9 @@ window.pushLocalHistorialToCloud = pushLocalHistorialToCloud;
 /** Arranque multi-PC: pull + listener + push local + settings */
 async function bootstrapCloudSync() {
   try {
+    if (typeof isEmbedHc === 'function' ? isEmbedHc() : document.documentElement.classList.contains('embed-hc')) {
+      return;
+    }
     if (typeof ensureAcheSwiftFirebaseConfig === 'function') ensureAcheSwiftFirebaseConfig();
     if (!getFirebaseConfigStored()) return;
     setCloudStatus(navigator.onLine ? 'conectando' : 'offline');
@@ -16435,6 +16455,7 @@ function initMediSwiftBridge() {
 
   window.addEventListener('storage', (e) => {
     if (e.key === 'ache_swift_patient_payload' && e.newValue) {
+      if (typeof isEmbedHc === 'function' && isEmbedHc()) return;
       try {
         const payload = JSON.parse(e.newValue);
         cargarPayloadMediSwift(payload, { silent: true, source: 'storage' });
@@ -16717,11 +16738,12 @@ window.addEventListener('DOMContentLoaded', () => {
   } catch (e) {}
   if (getFirebaseConfigStored()) {
     setCloudStatus(navigator.onLine ? 'conectando' : 'offline');
-    if (navigator.onLine && typeof bootstrapCloudSync === 'function') {
+    const embed = typeof isEmbedHc === 'function' && isEmbedHc();
+    if (navigator.onLine && !embed && typeof bootstrapCloudSync === 'function') {
       bootstrapCloudSync().catch(() => {
         try { startColaListenerIfNeeded(); } catch (e2) {}
       });
-    } else if (navigator.onLine) {
+    } else if (navigator.onLine && !embed) {
       try { startColaListenerIfNeeded(); } catch (e) {}
     }
   } else {

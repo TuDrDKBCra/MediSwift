@@ -88,7 +88,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
 
   useEffect(() => {
     seedPayload(patient, profile);
-  }, [patient.id, patient.rev, profile?.nombre]);
+  }, [patient.id, profile?.nombre]);
 
   useEffect(() => {
     const key = `ms_hc_view_${patient.id}`;
