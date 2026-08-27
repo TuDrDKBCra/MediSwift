@@ -78,6 +78,7 @@ export interface AppMainContentProps {
   onDeletePatient: () => void;
   onDeletePatientDirect: (id: string) => Promise<void>;
   onDeletePatientsBulk?: (ids: string[]) => Promise<void>;
+  onRestorePatient?: (id: string) => Promise<void>;
   onSavePatient: (updatedPatient: Partial<Patient> & { id: string }) => Promise<void>;
   onUpdateMed: (med: any) => Promise<void>;
   onImportMeds: (meds: any[]) => Promise<void>;
@@ -90,6 +91,7 @@ export interface AppMainContentProps {
   onDeleteAnnouncement: (id: string) => Promise<void>;
   onNewPatient: () => void;
   triggerNotification: (text: string, type?: Notification['type']) => void;
+  onImportAcheSwift?: () => Promise<{ imported: number; updated: number; total: number }>;
 }
 
 export function AppMainContent({
@@ -117,6 +119,7 @@ export function AppMainContent({
   onDeletePatient,
   onDeletePatientDirect,
   onDeletePatientsBulk,
+  onRestorePatient,
   onSavePatient,
   onUpdateMed,
   onImportMeds,
@@ -129,6 +132,7 @@ export function AppMainContent({
   onDeleteAnnouncement,
   onNewPatient,
   triggerNotification,
+  onImportAcheSwift,
 }: AppMainContentProps) {
   const {
     activeSection,
@@ -261,6 +265,8 @@ export function AppMainContent({
               onSelect={onSelectPatient}
               onDeletePatient={onDeletePatientDirect}
               onDeletePatientsBulk={onDeletePatientsBulk}
+              onRestorePatient={onRestorePatient}
+              onImportAcheSwift={onImportAcheSwift}
             />
           </Suspense>
         </main>

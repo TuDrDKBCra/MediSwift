@@ -15,8 +15,7 @@ import {
   makeClinicalEvent,
   appendClinicalEvent,
 } from '../utils/clinicalEvents';
-import { ClipboardList, FileText, Calendar, AlertTriangle, Download } from '../constants/icons';
-import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
+import { ClipboardList, FileText, Calendar, AlertTriangle } from '../constants/icons';
 import type { UserProfile } from '../types/auth';
 
 interface Props {
@@ -38,7 +37,6 @@ export function PatientVisitHub({
   onOpenTab,
   onSave,
   actorName,
-  profile,
 }: Props) {
   const [panel, setPanel] = useState<'actual' | 'historial' | 'acciones'>('actual');
   const [altaMotivo, setAltaMotivo] = useState(patient.altaMotivo ?? 'alta_domicilio');
@@ -104,34 +102,6 @@ export function PatientVisitHub({
           </button>
         </div>
       )}
-
-      <div className={`px-4 py-2 border-b flex flex-wrap gap-2 items-center ${theme.border} ${theme.panelAlt}`}>
-        <button
-          type="button"
-          onClick={() => downloadHistoriaClinicaDocx(patient, profile)}
-          className="his-btn-primary text-xs min-h-[40px]"
-        >
-          <Download className="w-4 h-4" strokeWidth={1.75} />
-          HC hospitalaria (Word)
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenTab('informe')}
-          className="his-btn-secondary text-xs min-h-[40px]"
-        >
-          Informe aseguradora (PDF)
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenTab('finanzas')}
-          className="his-btn-secondary text-xs min-h-[40px]"
-        >
-          Cobranza
-        </button>
-        <span className={`text-[11px] ${theme.muted} basis-full sm:basis-auto`}>
-          HC = clínica · Informe = siniestro · Cobranza = dinero
-        </span>
-      </div>
 
       {needsAlta && !hasAltaEvent && patient.estado === 'Hospitalizado' && (
         <div className="px-4 py-2 bg-red-600/15 text-red-800 dark:text-red-200 text-xs font-semibold border-b border-red-300">

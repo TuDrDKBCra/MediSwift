@@ -1,26 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
-import { HisPanel } from './ui/HisPanel';
 import {
-  Stethoscope,
-  ExternalLink,
-  Download,
   FileText,
+  Download,
+  Printer,
+  Menu,
   CheckCircle,
-  Clock,
-  Shield,
-  Activity,
   AlertTriangle,
   User,
 } from '../constants/icons';
-import { openAcheSwiftWindow } from './clinical/AcheSwiftLauncher';
 import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
 import { ResumenClinicoModal } from './ResumenClinicoModal';
-import { ageLabel } from '../utils/patientAge';
-import { formatReceptionDateTime } from '../utils/datetime';
-import { prioridadStyles } from '../theme/hospitalTheme';
 import { parseNotaFromPatient } from '../types/nom004';
+import { mediSwiftToAcheSwiftFormData, acheSwiftToMediSwiftPatient } from '../utils/acheSwiftAdapter';
+import { AcheSwiftSyncService, type AcheSwiftSyncMessage } from '../services/acheSwiftSyncService';
+import {
+  appendAudit,
+  actorFromProfile,
+  auditActionLabel,
+  formatAuditWhen,
+} from '../utils/auditLog';
+import { makeClinicalEvent, appendClinicalEvent } from '../utils/clinicalEvents';
 
 interface Props {
   patient: Patient;
@@ -30,190 +31,339 @@ interface Props {
   profile?: UserProfile | null;
 }
 
-/**
- * Pestaña de Historia Clínica y Nota Médica.
- * Al cambiar a esta sección, abre automáticamente la Web App oficial de Ache-Swift
- * y proporciona un centro de control ligero, fluido y conectado en tiempo real.
- */
-export const NotaMedicaTab = ({ patient, theme, profile }: Props) => {
-  const [showResumenModal, setShowResumenModal] = useState(false);
-  const [lastOpenedAt, setLastOpenedAt] = useState<string | null>(null);
+const DOC_TIPOS = [
+  { id: 'hc', label: 'Historia clínica' },
+  { id: 'hc_ped', label: 'Pediátrica' },
+  { id: 'hc_rn', label: 'Recién nacido' },
+  { id: 'evol', label: 'Evolución' },
+  { id: 'interconsulta', label: 'Interconsulta' },
+] as const;
 
-  // Apertura automática de la Web App de Ache-Swift al entrar o cambiar a esta sección
+function seedPayload(patient: Patient, profile?: UserProfile | null) {
+  const payload = {
+    ...mediSwiftToAcheSwiftFormData(patient),
+    medicoTratante: profile?.nombre || '',
+    cedulaTratante: profile?.cedulaProfesional || '',
+  };
+  try {
+    const json = JSON.stringify(payload);
+    sessionStorage.setItem('ache_swift_patient_payload', json);
+    localStorage.setItem('ache_swift_patient_payload', json);
+    sessionStorage.setItem('hc_staff_authenticated', 'true');
+    localStorage.setItem('hc_staff_authenticated', 'true');
+  } catch {
+    /* ignore quota */
+  }
+  return payload;
+}
+
+function postToPaper(win: Window | null, msg: Record<string, unknown>) {
+  try {
+    win?.postMessage(msg, '*');
+  } catch {
+    /* iframe not ready */
+  }
+}
+
+/**
+ * Historia clínica embebida: hoja AcheSwift dentro del expediente, sin ventana aparte.
+ */
+export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Props) => {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [docTipo, setDocTipo] = useState<string>('hc');
+  const [confirmNew, setConfirmNew] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [iframeError, setIframeError] = useState(false);
+  const [showResumenModal, setShowResumenModal] = useState(false);
+  const [showBitacora, setShowBitacora] = useState(false);
+
+  const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id)}&nombre=${encodeURIComponent(patient.nombre)}`;
+
   useEffect(() => {
-    openAcheSwiftWindow(patient, profile);
-    setLastOpenedAt(new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    seedPayload(patient, profile);
+  }, [patient.id, patient.rev, profile?.nombre]);
+
+  useEffect(() => {
+    const key = `ms_hc_view_${patient.id}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      return;
+    }
+    const bitacora = appendAudit(patient, {
+      ...actorFromProfile(profile),
+      action: 'consulta',
+      detalle: 'Abrió la historia clínica',
+    });
+    onSave({ id: patient.id, bitacora });
+    // Solo al abrir este folio en la sesión.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient.id]);
 
-  const handleManualOpen = () => {
-    openAcheSwiftWindow(patient, profile);
-    setLastOpenedAt(new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  const pushPatientIntoPaper = useCallback(() => {
+    const payload = seedPayload(patient, profile);
+    postToPaper(iframeRef.current?.contentWindow ?? null, {
+      type: 'MEDISWIFT_PATIENT_UPDATED',
+      patientId: patient.id,
+      payload,
+    });
+  }, [patient, profile]);
+
+  useEffect(() => {
+    const unsub = AcheSwiftSyncService.subscribe((msg: AcheSwiftSyncMessage) => {
+      if (msg.type !== 'ACHE_SWIFT_DATA_SAVED' || !msg.payload) return;
+      const targetId = String(msg.patientId || '').trim();
+      if (targetId && targetId !== patient.id) return;
+      setSaveState('saving');
+      try {
+        const converted = acheSwiftToMediSwiftPatient(msg.payload, patient);
+        converted.id = patient.id;
+        const at = new Date().toISOString();
+        const actor = actorFromProfile(profile);
+        converted.notaFirma = {
+          nombre: actor.actorNombre,
+          cedula: actor.actorCedula,
+          at,
+          uid: actor.actorUid,
+        };
+        if (converted.acheSwift?.data) {
+          converted.acheSwift.data.medico_nombre = actor.actorNombre;
+          converted.acheSwift.data.medico_cedula = actor.actorCedula || '';
+        }
+        converted.bitacora = appendAudit(patient, {
+          ...actor,
+          action: 'nota',
+          detalle: `Guardó nota clínica (${docTipo})`,
+        });
+        const ev = makeClinicalEvent({
+          type: docTipo === 'evol' ? 'nota_evolucion' : 'historia_clinica',
+          createdBy: actor.actorNombre,
+          body: actor.actorCedula
+            ? `Firmada por ${actor.actorNombre} · Céd. ${actor.actorCedula}`
+            : `Firmada por ${actor.actorNombre}`,
+        });
+        converted.eventosClinicos = appendClinicalEvent(converted, ev);
+        converted.historiaClinicaCompleta = true;
+        onSave({ ...converted, id: patient.id });
+        setSaveState('saved');
+        window.setTimeout(() => setSaveState('idle'), 2500);
+      } catch {
+        setSaveState('error');
+      }
+    });
+    return unsub;
+  }, [patient, onSave]);
+
+  const handleTipoChange = (value: string) => {
+    setDocTipo(value);
+    postToPaper(iframeRef.current?.contentWindow ?? null, {
+      type: 'ACHE_SWIFT_SET_DOC_TIPO',
+      value,
+    });
   };
 
-  const { fecha, hora } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
+  const handleConfirmNew = () => {
+    setConfirmNew(false);
+    postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_NEW_DOC' });
+  };
+
+  const alergias = patient.historiaClinicaNom004?.alergias || patient.acheSwift?.data?.alergias_lista;
 
   return (
-    <div className="max-w-4xl space-y-5">
-      <HisPanel
-        title="Historia Clínica Digital — Web App Ache-Swift"
-        subtitle="NOM-004-SSA3-2012 · Apertura directa y sincronización en tiempo real con MediSwift"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => downloadHistoriaClinicaDocx(patient, profile)}
-              className="his-btn-secondary text-xs flex items-center gap-1.5 min-h-[40px]"
-              title="Descargar expediente clínico en formato Word (.docx)"
-            >
-              <Download className="w-4 h-4" />
-              <span>Expediente (Word)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowResumenModal(true)}
-              className="his-btn-secondary text-xs flex items-center gap-1.5 min-h-[40px]"
-              title="Abrir visor de resumen SOAP para derechohabiencia"
-            >
-              <FileText className="w-4 h-4" />
-              <span>Resumen SOAP</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleManualOpen}
-              className="his-btn-primary text-xs flex items-center gap-1.5 min-h-[40px] shadow-md"
-              title="Abrir la Web App oficial de Ache-Swift en ventana emergente"
-            >
-              <Stethoscope className="w-4 h-4" />
-              <span>Abrir Ache-Swift</span>
-              <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-            </button>
-          </div>
-        }
+    <div className="flex flex-col h-full min-h-0 bg-slate-200/80 dark:bg-slate-900">
+      <div
+        className={`flex flex-wrap items-center gap-2 px-3 py-2 border-b shrink-0 ${theme.panel} ${theme.border}`}
       >
-        {/* Banner Principal de Lanzamiento */}
-        <div className="p-6 rounded-2xl bg-gradient-to-br from-[#081b33] via-mdc-navy to-[#0c2a4d] border border-blue-500/30 text-white shadow-lg space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <div className="p-3 rounded-2xl bg-mdc-teal/20 text-mdc-teal border border-mdc-teal/40 shrink-0 shadow-inner">
-                <Stethoscope className="w-8 h-8" strokeWidth={2} />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-lg font-black tracking-tight text-white">
-                    Ache-Swift · Historia Clínica Digital
-                  </h3>
-                  <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/40">
-                    NOM-004 Oficial
-                  </span>
-                  <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/40">
-                    Sincronización Firestore
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300 max-w-xl leading-relaxed">
-                  La historia clínica se gestiona en la Web App dedicada de Ache-Swift, manteniendo la fluidez total de MediSwift y sincronizando notas, diagnósticos CIE-10/11 y recetas en tiempo real.
-                </p>
-              </div>
-            </div>
+        <label className="flex items-center gap-2 text-xs font-semibold min-w-0">
+          <span className={theme.muted}>Nota</span>
+          <select
+            value={docTipo}
+            onChange={(e) => handleTipoChange(e.target.value)}
+            disabled={readOnly}
+            className="text-xs rounded-lg border px-2 py-1.5 min-h-[36px] bg-white dark:bg-slate-800"
+            aria-label="Tipo de nota (cambia la vista, no crea un documento)"
+          >
+            {DOC_TIPOS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
 
-            <button
-              type="button"
-              onClick={handleManualOpen}
-              className="px-5 py-3 rounded-xl bg-gradient-to-r from-teal-500 to-mdc-blue hover:from-teal-400 hover:to-sky-400 active:scale-95 text-white font-black text-sm shadow-xl transition flex items-center justify-center gap-2 shrink-0 border border-white/20"
-            >
-              <Stethoscope className="w-5 h-5" />
-              <span>Abrir Web App Ache-Swift</span>
-              <ExternalLink className="w-4 h-4" />
-            </button>
-          </div>
+        <button
+          type="button"
+          disabled={readOnly}
+          onClick={() => setConfirmNew(true)}
+          className="his-btn-secondary text-xs min-h-[36px] px-3"
+        >
+          Nueva nota
+        </button>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-700/60 text-xs">
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60">
-              <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-200">Sincronización Activa</div>
-                <div className="text-[10px] text-slate-400">Colección /patients & /hc_pacientes_global</div>
-              </div>
-            </div>
+        <span className={`inline-flex items-center gap-1.5 text-xs ${theme.muted} min-w-0`} title="Médico firmante de esta nota">
+          <User className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate font-semibold">
+            {profile?.nombre || patient.notaFirma?.nombre || 'Médico de sesión'}
+            {profile?.cedulaProfesional || patient.notaFirma?.cedula
+              ? ` · Céd. ${profile?.cedulaProfesional || patient.notaFirma?.cedula}`
+              : ''}
+          </span>
+        </span>
 
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60">
-              <Clock className="w-4 h-4 text-teal-400 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-200">Última Apertura</div>
-                <div className="text-[10px] text-slate-400">{lastOpenedAt ? `Hoy a las ${lastOpenedAt}` : 'Iniciando…'}</div>
-              </div>
-            </div>
+        <div className="flex-1" />
 
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60">
-              <Shield className="w-4 h-4 text-amber-400 shrink-0" />
-              <div>
-                <div className="font-bold text-slate-200">Médico Firmante</div>
-                <div className="text-[10px] text-slate-400 truncate max-w-[150px]">{profile?.nombre || 'Personal Médico'}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tarjeta Resumen del Paciente Activo */}
-        <div className={`p-4 rounded-2xl border ${theme.panelAlt} ${theme.border} space-y-3`}>
-          <div className="flex items-center justify-between gap-2 border-b pb-2 border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <User className="w-4 h-4 text-mdc-blue" />
-              <h4 className={`text-xs font-black uppercase tracking-wider ${theme.text}`}>
-                Ficha del Paciente Vinculado a Ache-Swift
-              </h4>
-            </div>
-            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${prioridadStyles[patient.prioridad]}`}>
-              {patient.prioridad}
+        <span className={`text-[11px] ${theme.muted} hidden sm:inline`}>
+          {saveState === 'saving' && 'Guardando…'}
+          {saveState === 'saved' && (
+            <span className="inline-flex items-center gap-1 text-emerald-600">
+              <CheckCircle className="w-3.5 h-3.5" /> Guardado
             </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div>
-              <span className={`block text-[10px] font-bold uppercase ${theme.muted}`}>Nombre Completo</span>
-              <span className="font-bold text-slate-900 dark:text-white truncate block">{patient.nombre}</span>
-            </div>
-            <div>
-              <span className={`block text-[10px] font-bold uppercase ${theme.muted}`}>Folio de Expediente</span>
-              <span className="font-mono font-bold text-mdc-blue block">{patient.id}</span>
-            </div>
-            <div>
-              <span className={`block text-[10px] font-bold uppercase ${theme.muted}`}>Edad / Sexo</span>
-              <span className="font-bold text-slate-900 dark:text-white block">
-                {ageLabel(patient)} · {patient.sexo === 'M' ? 'Masc.' : patient.sexo === 'F' ? 'Fem.' : '—'}
-              </span>
-            </div>
-            <div>
-              <span className={`block text-[10px] font-bold uppercase ${theme.muted}`}>Ingreso</span>
-              <span className="font-semibold text-slate-700 dark:text-slate-300 block">{fecha} {hora}</span>
-            </div>
-          </div>
-
-          {Boolean(patient.alergias) && (
-            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center gap-2 text-xs">
-              <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
-              <span className="font-bold text-red-700 dark:text-red-300">
-                Alergias registradas: {Array.isArray(patient.alergias) ? patient.alergias.join(', ') : String(patient.alergias)}
-              </span>
-            </div>
           )}
+          {saveState === 'error' && 'No se pudo guardar'}
+        </span>
 
-          {patient.signosVitales && (
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
-              <div className="text-[10px] font-black uppercase text-slate-500 mb-1.5 flex items-center gap-1">
-                <Activity className="w-3 h-3 text-rose-500" />
-                <span>Últimos Signos Vitales Vinculados</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs">
-                <div><span className="text-slate-400 text-[10px]">T/A:</span> <span className="font-bold">{patient.signosVitales.ta || '—'}</span></div>
-                <div><span className="text-slate-400 text-[10px]">FC:</span> <span className="font-bold">{patient.signosVitales.fc ? `${patient.signosVitales.fc} lpm` : '—'}</span></div>
-                <div><span className="text-slate-400 text-[10px]">FR:</span> <span className="font-bold">{patient.signosVitales.fr ? `${patient.signosVitales.fr} rpm` : '—'}</span></div>
-                <div><span className="text-slate-400 text-[10px]">Temp:</span> <span className="font-bold">{patient.signosVitales.temp ? `${patient.signosVitales.temp} °C` : '—'}</span></div>
-                <div><span className="text-slate-400 text-[10px]">SatO₂:</span> <span className="font-bold">{patient.signosVitales.satO2 ? `${patient.signosVitales.satO2} %` : '—'}</span></div>
-              </div>
+        <button
+          type="button"
+          onClick={() => postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_PRINT' })}
+          className="his-btn-secondary text-xs min-h-[36px] px-3 inline-flex items-center gap-1.5"
+          title="Imprimir / vista previa"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Imprimir</span>
+        </button>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            className="his-btn-secondary text-xs min-h-[36px] px-2.5 inline-flex items-center gap-1"
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+          >
+            <Menu className="w-4 h-4" />
+            <span className="hidden sm:inline">Más</span>
+          </button>
+          {moreOpen && (
+            <div
+              className={`absolute right-0 mt-1 z-20 min-w-[200px] rounded-lg border shadow-lg py-1 ${theme.panel} ${theme.border}`}
+              role="menu"
+            >
+              <button
+                type="button"
+                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2"
+                onClick={() => {
+                  setMoreOpen(false);
+                  downloadHistoriaClinicaDocx(patient, profile);
+                }}
+              >
+                <Download className="w-3.5 h-3.5" /> Expediente Word
+              </button>
+              <button
+                type="button"
+                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setShowResumenModal(true);
+                }}
+              >
+                <FileText className="w-3.5 h-3.5" /> Resumen SOAP
+              </button>
+              <button
+                type="button"
+                disabled={readOnly}
+                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                onClick={() => {
+                  setMoreOpen(false);
+                  postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_RELLENAR_NEG' });
+                }}
+              >
+                Rellenar NEG en vacíos
+              </button>
+              <button
+                type="button"
+                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setShowBitacora((v) => !v);
+                }}
+              >
+                Bitácora NOM-024
+              </button>
             </div>
           )}
         </div>
-      </HisPanel>
+      </div>
+
+      {alergias ? (
+        <div className="px-3 py-1.5 text-xs font-semibold bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200 border-b border-red-200 shrink-0 flex items-center gap-2">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          Alergias: {String(alergias)}
+        </div>
+      ) : null}
+
+      {showBitacora && (
+        <div className={`shrink-0 max-h-48 overflow-y-auto border-b px-3 py-2 text-xs ${theme.panel} ${theme.border}`}>
+          <p className={`font-bold mb-1.5 ${theme.text}`}>Bitácora NOM-024</p>
+          {(patient.bitacora ?? []).length === 0 ? (
+            <p className={theme.muted}>Aún no hay movimientos registrados.</p>
+          ) : (
+            <ul className="space-y-1">
+              {(patient.bitacora ?? []).slice(0, 30).map((e) => (
+                <li key={e.id} className="flex flex-wrap gap-x-2">
+                  <span className="font-mono text-[10px] opacity-70">{formatAuditWhen(e.at)}</span>
+                  <span className="font-semibold">{auditActionLabel(e.action)}</span>
+                  <span>{e.actorNombre}</span>
+                  {e.actorCedula ? <span className={theme.muted}>Céd. {e.actorCedula}</span> : null}
+                  <span className={theme.muted}>{e.detalle}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {iframeError ? (
+        <div className={`m-4 p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
+          <p className={`text-sm font-semibold ${theme.text}`}>No se pudo cargar la historia clínica.</p>
+          <button type="button" className="his-btn-primary mt-3 text-xs" onClick={() => setIframeError(false)}>
+            Reintentar
+          </button>
+        </div>
+      ) : (
+        <iframe
+          key={patient.id}
+          ref={iframeRef}
+          title={`Historia clínica de ${patient.nombre}`}
+          src={paperSrc}
+          className="flex-1 w-full min-h-0 border-0 bg-slate-200"
+          onLoad={() => {
+            setIframeError(false);
+            pushPatientIntoPaper();
+          }}
+          onError={() => setIframeError(true)}
+        />
+      )}
+
+      {confirmNew && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+          <div className={`max-w-sm w-full rounded-xl p-5 shadow-xl ${theme.panel}`}>
+            <h3 className={`font-bold text-sm ${theme.text}`}>¿Crear una nota nueva?</h3>
+            <p className={`text-xs mt-2 ${theme.muted}`}>
+              Esto abre un documento nuevo. Para solo cambiar la vista use el menú de tipo de nota.
+            </p>
+            <div className="flex justify-end gap-2 mt-4">
+              <button type="button" className="his-btn-secondary text-xs" onClick={() => setConfirmNew(false)}>
+                Cancelar
+              </button>
+              <button type="button" className="his-btn-primary text-xs" onClick={handleConfirmNew}>
+                Crear
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showResumenModal && (
         <ResumenClinicoModal

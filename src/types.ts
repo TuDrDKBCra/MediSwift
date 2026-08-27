@@ -65,7 +65,52 @@ export interface Patient {
   hospitalizaciones?: Hospitalizacion[];
   receta?: string | RecetaItem[];
   finanzas?: Finanzas;
+  /** Bitácora NOM-024: quién consultó, editó, anuló o restauró. */
+  bitacora?: AuditEntry[];
+  /** Soft-delete: el expediente no se borra; queda anulado con rastro. */
+  anulado?: boolean;
+  anuladoAt?: string;
+  anuladoPor?: string;
+  anuladoMotivo?: string;
+  /** Médico que firma la última nota clínica guardada. */
+  notaFirma?: NotaFirma;
+  /**
+   * Formulario completo de AcheSwift (no proyectar a HIS = no perder campos).
+   * Fuente de verdad clínica junto con las proyecciones HIS.
+   */
+  acheSwift?: {
+    data: Record<string, unknown>;
+    rev: number;
+    savedAt: string;
+    source: 'ache-swift' | 'medi-swift' | 'import';
+  };
   [key: string]: unknown;
+}
+
+export type AuditAction =
+  | 'alta'
+  | 'consulta'
+  | 'edicion'
+  | 'nota'
+  | 'anulacion'
+  | 'restauracion';
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  action: AuditAction;
+  actorNombre: string;
+  actorUid?: string;
+  actorRol?: string;
+  actorCedula?: string;
+  detalle: string;
+}
+
+export interface NotaFirma {
+  nombre: string;
+  cedula?: string;
+  at: string;
+  uid?: string;
 }
 
 export interface RecetaItem {

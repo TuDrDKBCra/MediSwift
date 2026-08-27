@@ -1,5 +1,5 @@
 import type { AppSection } from '../../constants/navigation';
-import { APP_SECTIONS } from '../../constants/navigation';
+import { APP_SECTIONS, PRIMARY_NAV } from '../../constants/navigation';
 
 interface Props {
   activeSection: AppSection;
@@ -9,17 +9,8 @@ interface Props {
   onSectionChange: (s: AppSection) => void;
 }
 
-/** Orden priorizado para acceso rápido en móvil (urgencias primero). */
-const MOBILE_PRIORITY: AppSection[] = [
-  'inicio',
-  'urgencias',
-  'pacientes',
-  'farmacia',
-  'comunicacion',
-  'aseguradoras',
-  'reportes',
-  'usuarios',
-];
+/** Misma cáscara que el menú de escritorio (sin duplicar Chat / Reportes / Usuarios). */
+const MOBILE_PRIORITY: AppSection[] = PRIMARY_NAV;
 
 export function MobileBottomNav({
   activeSection,

@@ -64,7 +64,7 @@ export const HIS_MODULE_GROUPS: {
   {
     id: 'clinica',
     label: 'Atención médica',
-    hint: 'Signos, nota, estudios, receta e historia clínica',
+    hint: 'Signos, historia clínica (AcheSwift), estudios y receta',
   },
   {
     id: 'cobranza',
@@ -80,10 +80,9 @@ export const HIS_MODULE_GROUPS: {
 
 export const MODULOS_HIS = [
   { id: 'signos', label: 'Signos vitales', iconKey: 'signos', group: 'clinica' as const, shortcut: '1' },
-  { id: 'nota', label: 'Historia clínica (Ache-Swift)', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
+  { id: 'nota', label: 'Historia clínica', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
   { id: 'solicitudes', label: 'Solicitudes', iconKey: 'solicitudes', group: 'clinica' as const, shortcut: '3' },
   { id: 'receta', label: 'Receta', iconKey: 'receta', group: 'clinica' as const, shortcut: '4' },
-  { id: 'nom004', label: 'Expediente / HC', iconKey: 'nom004', group: 'clinica' as const, shortcut: '5' },
-  { id: 'finanzas', label: 'Finanzas y cobranza', iconKey: 'finanzas', group: 'cobranza' as const, shortcut: '6' },
-  { id: 'informe', label: 'Informe aseguradora', iconKey: 'informe', group: 'seguros' as const, shortcut: '7' },
+  { id: 'finanzas', label: 'Cobranza', iconKey: 'finanzas', group: 'cobranza' as const, shortcut: '5' },
+  { id: 'informe', label: 'Informe aseguradora', iconKey: 'informe', group: 'seguros' as const, shortcut: '6' },
 ] as const;

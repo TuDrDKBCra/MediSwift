@@ -1,19 +1,12 @@
 import { useState } from 'react';
 import type { Patient } from '../../types';
-import type { UserProfile, ClinicalTabId } from '../../types/auth';
+import type { UserProfile } from '../../types/auth';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatBirthDate, formatReceptionDateTime } from '../../utils/datetime';
 import { ageLabel } from '../../utils/patientAge';
 import { PatientScanLinks } from '../PatientScanLinks';
 import {
   Pencil,
-  Activity,
-  FileText,
-  Pill,
-  FlaskConical,
-  Wallet,
-  Shield,
-  Zap,
   Trash2,
   ArrowRight,
   Clock,
@@ -24,7 +17,7 @@ import {
   X,
   Check,
 } from '../../constants/icons';
-import { AcheSwiftLauncher, openAcheSwiftWindow } from '../clinical/AcheSwiftLauncher';
+import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
 import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
 import { useBedContext } from '../../contexts/BedContext';
 import { HOSPITAL_CLINICAL_AREAS } from '../../types/beds';
@@ -41,13 +34,12 @@ interface Props {
   canDelete: boolean;
   canEditDemographics?: boolean;
   profile?: UserProfile | null;
-  activeTab?: string;
-  allowedTabs?: ClinicalTabId[];
-  onTabChange?: (tab: string) => void;
   onStatusChange: (estado: Patient['estado']) => void;
   onDelete: () => void;
   onEditDemographics?: () => void;
   onOpenHistoriaClinica?: () => void;
+  /** Banner corto al editar historia clínica: nombre, estado, sin herramientas extra. */
+  compact?: boolean;
 }
 
 export function PatientBanner({
@@ -57,13 +49,11 @@ export function PatientBanner({
   canDelete,
   canEditDemographics,
   profile,
-  activeTab,
-  allowedTabs = [],
-  onTabChange,
   onStatusChange,
   onDelete,
   onEditDemographics,
   onOpenHistoriaClinica,
+  compact,
 }: Props) {
   const [showCalculators, setShowCalculators] = useState(false);
   const [showBedModal, setShowBedModal] = useState(false);
@@ -116,15 +106,6 @@ export function PatientBanner({
     { label: 'Siniestro', value: patient.siniestro || '—' },
   ];
 
-  const quickPills = [
-    { id: 'signos', label: 'Signos', icon: Activity, color: 'text-rose-400' },
-    { id: 'nota', label: 'Historia Clínica', icon: FileText, color: 'text-blue-400' },
-    { id: 'receta', label: 'Receta', icon: Pill, color: 'text-emerald-400' },
-    { id: 'solicitudes', label: 'Estudios', icon: FlaskConical, color: 'text-cyan-400' },
-    { id: 'finanzas', label: 'Finanzas', icon: Wallet, color: 'text-amber-400' },
-    { id: 'informe', label: 'Aseguradora', icon: Shield, color: 'text-purple-400' },
-  ];
-
   return (
     <div className="his-banner-data border-b shrink-0" role="region" aria-label="Datos del paciente">
       {/* Barra superior con paciente, estado y herramientas */}
@@ -142,6 +123,8 @@ export function PatientBanner({
             {statusInfo.stepNumber ? `${statusInfo.stepNumber}. ` : ''}{patient.estado}
           </span>
           {/* Botón interactivo de cama asignada */}
+          <span className="text-[11px] font-mono text-slate-300 hidden sm:inline">{patient.id}</span>
+          {!compact && (
           <button
             type="button"
             onClick={() => setShowBedModal(true)}
@@ -160,9 +143,11 @@ export function PatientBanner({
               <span className="text-slate-300 font-normal text-[11px]">({currentBed?.room || patient.habitacion})</span>
             )}
           </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {!compact && (
           <button
             type="button"
             onClick={() => setShowCalculators(true)}
@@ -172,12 +157,15 @@ export function PatientBanner({
             <Calculator className="w-3.5 h-3.5" />
             <span>Calculadoras</span>
           </button>
+          )}
 
+          {!compact && (
           <AcheSwiftLauncher
             patient={patient}
             profile={profile}
             onOpenIntegrated={onOpenHistoriaClinica}
           />
+          )}
 
           {canEditDemographics && onEditDemographics && (
             <button
@@ -228,7 +216,7 @@ export function PatientBanner({
       </div>
 
       {/* Barra de Transición de Estatus & Flujo Rápido (1 clic para avanzar según orden solicitado) */}
-      {canChangeStatus && (
+      {canChangeStatus && !compact && (
         <div className="bg-[#081524] px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/60">
           <div className="flex items-center gap-2 text-xs">
             <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 flex items-center gap-1">
@@ -283,44 +271,10 @@ export function PatientBanner({
         </div>
       )}
 
-      {/* Barra de Acciones Rápidas (Ergonomía de Ratón Fitts's Law) */}
-      {onTabChange && (
-        <div className="bg-[#0b1b2d] px-4 lg:px-6 py-1.5 flex items-center gap-1.5 overflow-x-auto border-b border-slate-700/50">
-          <span className="text-[10px] uppercase font-black tracking-wider text-slate-400 flex items-center gap-1 shrink-0 pr-2 border-r border-slate-700">
-            <Zap className="w-3 h-3 text-amber-400" />
-            Acceso Rápido:
-          </span>
-          {quickPills.map((pill) => {
-            const Icon = pill.icon;
-            const isSelected = activeTab === pill.id;
-            const isAllowed = allowedTabs.length === 0 || allowedTabs.includes(pill.id as ClinicalTabId);
-            if (!isAllowed) return null;
-
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => {
-                  onTabChange(pill.id);
-                  if (pill.id === 'nota') {
-                    openAcheSwiftWindow(patient, profile);
-                  }
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all shrink-0 ${
-                  isSelected
-                    ? 'bg-mdc-blue text-white shadow-sm ring-1 ring-white/30'
-                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : pill.color}`} />
-                <span>{pill.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {/* El menú de módulos clínicos vive en HisModuleNav (un solo sitio). */}
 
       {/* Ficha técnica con datos del paciente */}
+      {!compact && (
       <div
         className={`px-4 lg:px-6 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs border-b ${
           isDark
@@ -355,6 +309,7 @@ export function PatientBanner({
 
         <PatientScanLinks patient={patient} />
       </div>
+      )}
 
       {showCalculators && (
         <ClinicalCalculatorsModal

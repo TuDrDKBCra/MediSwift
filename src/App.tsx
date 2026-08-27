@@ -33,6 +33,8 @@ import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { LOCKED_IDENTITY_KEY } from './constants/session';
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
+import { db } from './lib/firebase';
+import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
 
 const IDENTITY_KEY = 'mediswift_session_identity';
 
@@ -56,7 +58,7 @@ export default function App() {
   } = useAuth();
 
   const { activePrices } = useServicePrices(!!user);
-  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk } = usePatients(user);
+  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk, restorePatient } = usePatients(user);
   const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(user);
 
   const [loginLoading, setLoginLoading] = useState(false);
@@ -132,7 +134,7 @@ export default function App() {
     onHardLogout: handleLogout,
   });
 
-  const { handleSavePatient, handleDeletePatient, handleDeletePatientsBulk } = usePatientWorkflows({
+  const { handleSavePatient, handleDeletePatient, handleDeletePatientsBulk, handleRestorePatient } = usePatientWorkflows({
     user,
     profile,
     patients,
@@ -141,6 +143,7 @@ export default function App() {
     savePatient,
     deletePatient,
     deletePatientsBulk,
+    restorePatient,
     triggerNotification,
     setSelectedPatientId: nav.setSelectedPatientId,
     setShowDeleteConfirmation: modals.setShowDeleteConfirmation,
@@ -274,7 +277,7 @@ export default function App() {
         <Header
           connectionStatus={status}
           connectionError={connectionError}
-          patientCount={patients.length}
+          patientCount={patients.filter((p) => !p.anulado).length}
           themeMode={mode}
           activeSection={activeSection}
           allowedSections={allowedSections}
@@ -335,6 +338,7 @@ export default function App() {
             onDeletePatient={() => modals.setShowDeleteConfirmation(true)}
             onDeletePatientDirect={handleDeletePatient}
             onDeletePatientsBulk={handleDeletePatientsBulk}
+            onRestorePatient={handleRestorePatient}
             onSavePatient={handleSavePatient}
             onUpdateMed={updateMed}
             onImportMeds={importMeds}
@@ -355,6 +359,20 @@ export default function App() {
             }}
             onNewPatient={() => modals.setShowReceptionModal(true)}
             triggerNotification={triggerNotification}
+            onImportAcheSwift={async () => {
+              triggerNotification('Importando historias de AcheSwift…', 'warning');
+              try {
+                const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, patients);
+                triggerNotification(
+                  `AcheSwift: ${res.imported} nuevos, ${res.updated} actualizados (${res.total} en total).`,
+                  'success',
+                );
+                return res;
+              } catch {
+                triggerNotification('No se pudieron importar las historias de AcheSwift.', 'error');
+                return { imported: 0, updated: 0, total: 0 };
+              }
+            }}
           />
         </div>
 

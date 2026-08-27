@@ -31,8 +31,64 @@
     opacity: 0 !important;
     pointer-events: none !important;
   }
+
+  /* Editor embebido en MediSwift: solo la hoja clínica */
+  html.embed-hc, html.embed-hc body {
+    background: #d5dee8 !important;
+    overflow: auto !important;
+    height: auto !important;
+    min-height: 100%;
+  }
+  html.embed-hc .app-left-rail,
+  html.embed-hc #his_patient_bar,
+  html.embed-hc .top-nav-return-bar,
+  html.embed-hc .rail-reopen-fab,
+  html.embed-hc #btn_rail_reopen,
+  html.embed-hc #historial_panel,
+  html.embed-hc #recepcion_panel,
+  html.embed-hc #config_panel,
+  html.embed-hc #fab_quick,
+  html.embed-hc .fab-quick,
+  html.embed-hc header.toolbar,
+  html.embed-hc .skip-link,
+  html.embed-hc #cmd_palette,
+  html.embed-hc #papelera_panel,
+  html.embed-hc #hospital_security_gate_modal,
+  html.embed-hc .doc-context-bar,
+  html.embed-hc #his_work_panel,
+  html.embed-hc .his-work-panel,
+  html.embed-hc [data-menu-section="pendientes"],
+  html.embed-hc #toast,
+  html.embed-hc .toast {
+    display: none !important;
+  }
+  html.embed-hc #print-area {
+    max-width: 210mm;
+    margin: 20px auto 40px;
+    background: #fff;
+    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.12);
+    padding: 16mm 14mm 20mm;
+    min-height: 297mm;
+    border-radius: 2px;
+  }
+  @media (max-width: 800px) {
+    html.embed-hc #print-area {
+      max-width: none;
+      margin: 10px;
+      padding: 14px 12px 24px;
+      min-height: auto;
+    }
+  }
 </style>
 <script>
+  try {
+    if (new URLSearchParams(location.search).get('embed') === '1') {
+      document.documentElement.classList.add('embed-hc');
+      document.addEventListener('DOMContentLoaded', function () {
+        document.body.classList.add('embed-hc');
+      });
+    }
+  } catch (e) {}
   try {
     sessionStorage.setItem('hc_staff_authenticated', 'true');
     localStorage.setItem('hc_staff_authenticated', 'true');
@@ -16350,8 +16406,21 @@ function initMediSwiftBridge() {
   window.addEventListener('message', (event) => {
     try {
       const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-      if (data && data.type === 'MEDISWIFT_PATIENT_UPDATED' && data.payload) {
+      if (!data || !data.type) return;
+      if (data.type === 'MEDISWIFT_PATIENT_UPDATED' && data.payload) {
         cargarPayloadMediSwift(data.payload, { silent: true, source: 'postMessage' });
+      }
+      if (data.type === 'ACHE_SWIFT_SET_DOC_TIPO' && data.value && typeof onLeftRailTipoDocChange === 'function') {
+        onLeftRailTipoDocChange(data.value);
+      }
+      if (data.type === 'ACHE_SWIFT_NEW_DOC' && typeof abrirNuevoDocumento === 'function') {
+        abrirNuevoDocumento();
+      }
+      if (data.type === 'ACHE_SWIFT_PRINT') {
+        window.print();
+      }
+      if (data.type === 'ACHE_SWIFT_RELLENAR_NEG' && typeof rellenarVacios === 'function') {
+        rellenarVacios();
       }
     } catch (e) {}
   });
@@ -16400,6 +16469,12 @@ function cargarPayloadMediSwift(payload, opts) {
   opts = opts || {};
 
   const data = {};
+  const rawForm = (payload.data && typeof payload.data === 'object') ? payload.data : payload;
+  if (rawForm && typeof rawForm === 'object') {
+    Object.keys(rawForm).forEach((k) => {
+      if (rawForm[k] !== undefined && rawForm[k] !== null && rawForm[k] !== '') data[k] = rawForm[k];
+    });
+  }
   if (payload.nombre) {
     data.nombre = payload.nombre;
     const parts = payload.nombre.trim().split(/\s+/);
@@ -16490,6 +16565,9 @@ function emitirSincronizacionMediSwift(opts) {
     }
     if (window.opener && !window.opener.closed) {
       window.opener.postMessage(syncMsg, '*');
+    }
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(syncMsg, '*');
     }
     localStorage.setItem('ache_swift_patient_payload', JSON.stringify(formData));
     sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify(formData));

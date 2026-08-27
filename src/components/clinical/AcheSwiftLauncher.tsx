@@ -67,8 +67,13 @@ export function AcheSwiftLauncher({
   profile,
   className = '',
   variant = 'button',
+  onOpenIntegrated,
 }: Props) {
   const handlePopOut = () => {
+    if (onOpenIntegrated) {
+      onOpenIntegrated();
+      return;
+    }
     openAcheSwiftWindow(patient, profile);
   };
 

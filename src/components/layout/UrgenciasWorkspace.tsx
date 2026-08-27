@@ -89,9 +89,11 @@ export function UrgenciasWorkspace({
   onPharmacyRequest,
   onNewPatient,
 }: UrgenciasWorkspaceProps) {
+  const hcFocus = activeTab === 'nota';
+
   return (
     <>
-      {isSidebarOpen && (
+      {isSidebarOpen && !hcFocus && (
         <button
           type="button"
           className="fixed inset-0 bg-black/40 z-30 lg:hidden"
@@ -99,6 +101,7 @@ export function UrgenciasWorkspace({
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
+      {!hcFocus && (
       <PatientSidebar
         theme={theme}
         patients={filteredPatients}
@@ -116,6 +119,7 @@ export function UrgenciasWorkspace({
         }}
         onClose={() => setIsSidebarOpen(false)}
       />
+      )}
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {activePatient ? (
@@ -127,27 +131,31 @@ export function UrgenciasWorkspace({
               canDelete={canDeletePatient}
               canEditDemographics={canEditPatientDemographics}
               profile={uiProfile}
-              activeTab={activeTab}
-              allowedTabs={allowedTabs}
-              onTabChange={onTabChange}
               onEditDemographics={onEditDemographics}
               onStatusChange={onStatusChange}
               onDelete={onDeletePatient}
               onOpenHistoriaClinica={() => onTabChange('nota')}
+              compact={hcFocus}
             />
             {allowedTabs.length > 0 ? (
-              <div className="flex flex-col lg:flex-row flex-1 overflow-hidden min-h-0">
+              <div className={`flex flex-1 overflow-hidden min-h-0 ${hcFocus ? 'flex-col' : 'flex-col lg:flex-row'}`}>
                 <HisModuleNav
                   activeTab={activeTab}
                   allowedTabs={allowedTabs}
                   onTabChange={onTabChange}
                   missingHistoriaClinica={!hasHistoriaClinicaInicial(activePatient)}
+                  strip={hcFocus}
                 />
                 <main
                   id={`panel-${activeTab}`}
                   role="tabpanel"
-                  className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-6 ${theme.content}`}
+                  className={
+                    hcFocus
+                      ? 'flex-1 min-h-0 overflow-hidden p-0 flex flex-col'
+                      : `flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-6 ${theme.content}`
+                  }
                 >
+                  {!hcFocus && (
                   <PatientVisitHub
                     patient={activePatient}
                     theme={theme}
@@ -158,6 +166,7 @@ export function UrgenciasWorkspace({
                     onOpenTab={(tab) => onTabChange(normalizeClinicalTab(tab) ?? tab)}
                     onSave={onSavePatient}
                   />
+                  )}
                   {activeTab === 'signos' && (
                     <SignosVitalesTab
                       patient={activePatient}
@@ -168,6 +177,7 @@ export function UrgenciasWorkspace({
                     />
                   )}
                   {activeTab === 'nota' && (
+                    <div className="flex-1 min-h-0 flex flex-col">
                     <NotaMedicaTab
                       patient={activePatient}
                       onSave={onSavePatient}
@@ -175,6 +185,7 @@ export function UrgenciasWorkspace({
                       readOnly={tabReadOnly}
                       profile={uiProfile}
                     />
+                    </div>
                   )}
                   {activeTab === 'solicitudes' && (
                     <SolicitudesTab

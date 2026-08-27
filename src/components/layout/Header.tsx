@@ -1,7 +1,7 @@
 import type { ConnectionStatus } from '../../hooks/useAuth';
 import type { ThemeMode } from '../../hooks/useThemeMode';
 import type { AppSection } from '../../constants/navigation';
-import { APP_SECTIONS } from '../../constants/navigation';
+import { APP_SECTIONS, PRIMARY_NAV } from '../../constants/navigation';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
 import { BrandLogo } from '../BrandLogo';
@@ -73,7 +73,9 @@ export function Header({
         ? 'Conectando'
         : 'Sin conexión';
 
-  const visibleSections = APP_SECTIONS.filter((s) => allowedSections.includes(s.id));
+  const visibleSections = APP_SECTIONS.filter(
+    (s) => PRIMARY_NAV.includes(s.id) && allowedSections.includes(s.id),
+  );
   const showSidebarToggle =
     activeSection === 'urgencias' && allowedSections.includes('urgencias');
 
@@ -188,6 +190,9 @@ export function Header({
           onOpenAppearance={onOpenAppearance}
           onOpenGeneralSettings={onOpenGeneralSettings}
           onOpenShortcuts={onOpenShortcuts}
+          allowedSections={allowedSections}
+          onOpenModule={onSectionChange}
+          unreadMessages={unreadMessages}
         />
       </div>
     </header>

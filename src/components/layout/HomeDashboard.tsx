@@ -26,24 +26,21 @@ interface Props {
 
 const SECTION_HINTS: Partial<Record<AppSection, string>> = {
   inicio: 'Panel principal',
-  urgencias: 'Cola y atención clínica',
-  pacientes: 'Expedientes e historial',
+  urgencias: 'Cola y atención del turno',
+  pacientes: 'Directorio e historias (incluye AcheSwift)',
   farmacia: 'Inventario y despacho',
-  aseguradoras: 'Cobranza e informe de compañía (separados de la clínica)',
+  aseguradoras: 'Cobranza e informe de compañía',
   reportes: 'Indicadores',
   comunicacion: 'Chat y anuncios',
   usuarios: 'Cuentas del personal',
 };
 
-/** Orden pensado para el flujo de un turno de urgencias. */
+/** Módulos de trabajo del Inicio: el mismo menú de la barra, sin repetir. */
 const WORK_ORDER: AppSection[] = [
   'urgencias',
   'pacientes',
   'farmacia',
-  'comunicacion',
   'aseguradoras',
-  'reportes',
-  'usuarios',
 ];
 
 export function HomeDashboard({

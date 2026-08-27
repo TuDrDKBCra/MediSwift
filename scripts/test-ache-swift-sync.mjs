@@ -20,6 +20,8 @@ import {
   acheSwiftToMediSwiftPatient,
   mediSwiftToAcheSwiftFormData,
   normalizeReceta,
+  resolveImportedPatientId,
+  nameDobKey,
 } from '../src/utils/acheSwiftAdapter.ts';
 import {
   indexCie10Catalog,
@@ -33,6 +35,7 @@ import {
   hasHistoriaClinicaInicial,
   groupEventsByDay,
 } from '../src/utils/clinicalEvents.ts';
+import { appendAudit, isAnulado, activePatients, actorFromProfile } from '../src/utils/auditLog.ts';
 import {
   SomatometryEngine,
 } from '../src/services/clinicalEngine/somatometry.ts';
@@ -1328,6 +1331,137 @@ async function runAcheSwiftSyncTestSuite() {
     assertEqual(patient.nombre, 'María José Peña-Gómez & Cía. "El Ángel"', 'Nombre con comillas y ampersand');
     assert(patient.historiaClinicaNom004?.motivoConsulta.includes('38.5 °C'), 'Símbolo de grados centígrados');
     assert(patient.historiaClinicaNom004?.motivoConsulta.includes('µg/mL'), 'Letra griega micro');
+  });
+
+  setModule('UNI', 'Expediente único — fusión e identidad');
+  setTier('Tier 1: Feature Coverage');
+
+  await runTest('TC-UNI01', 'Mismo id fusiona; nombre+DOB fusiona; sin DOB no fusiona', () => {
+    const existingIds = new Set(['MC-1']);
+    const nameDobIndex = new Map([[nameDobKey('Juan Pérez', '1990-01-15'), 'MC-1']]);
+
+    const byId = resolveImportedPatientId({
+      incomingId: 'MC-1',
+      nombre: 'Otro Nombre',
+      fechaNacimiento: '2000-01-01',
+      existingIds,
+      nameDobIndex,
+    });
+    assertEqual(byId.reason, 'id', 'id gana aunque el nombre difiera');
+    assertEqual(byId.targetId, 'MC-1', 'target es el id existente');
+
+    const byName = resolveImportedPatientId({
+      incomingId: 'FOLIO-NUEVO',
+      nombre: 'Juan Pérez',
+      fechaNacimiento: '1990-01-15',
+      existingIds,
+      nameDobIndex,
+    });
+    assertEqual(byName.reason, 'name_dob', 'mismo nombre y fecha fusionan');
+    assertEqual(byName.targetId, 'MC-1', 'se reutiliza el expediente');
+
+    const noDob = resolveImportedPatientId({
+      incomingId: 'FOLIO-2',
+      nombre: 'Juan Pérez',
+      fechaNacimiento: '',
+      existingIds,
+      nameDobIndex,
+    });
+    assertEqual(noDob.reason, 'new', 'sin fecha de nacimiento no se fusiona por nombre');
+    assertEqual(noDob.targetId, 'FOLIO-2', 'se crea expediente nuevo');
+  });
+
+  await runTest('TC-UNI02', 'Payload crudo se conserva y vacío no pisa dato HIS', () => {
+    const existing = acheSwiftToMediSwiftPatient({
+      folio: 'MC-KEEP',
+      nombre: 'Ana López',
+      fnac: '1988-04-02',
+      curp: 'LOAA880402MDFXXX01',
+      ahf_dm: 'madre',
+      finanzas: undefined,
+    });
+    existing.finanzas = { montoInicial: 500, numeroAutorizacion: 'A1', estadoTramite: 'En revisión', cargos: [], abonos: [] };
+
+    const incoming = acheSwiftToMediSwiftPatient(
+      {
+        folio: 'MC-KEEP',
+        nombre: 'Ana López',
+        padecimiento: 'Dolor de rodilla',
+        curp: 'LOAA880402MDFXXX01',
+        ahf_dm: 'madre',
+      },
+      existing,
+    );
+
+    assertEqual(incoming.acheSwift?.data?.curp, 'LOAA880402MDFXXX01', 'CURP crudo persistido');
+    assertEqual(incoming.acheSwift?.data?.ahf_dm, 'madre', 'AHF crudo persistido');
+    assertEqual(incoming.finanzas?.montoInicial, 500, 'finanzas HIS no se borran');
+
+    const roundTrip = mediSwiftToAcheSwiftFormData(incoming);
+    assertEqual(roundTrip.curp, 'LOAA880402MDFXXX01', 'CURP sobrevive el viaje de vuelta');
+    assertEqual(roundTrip.ahf_dm, 'madre', 'ahf_dm sobrevive el viaje de vuelta');
+    assert(String(roundTrip.padecimiento || '').includes('Dolor'), 'padecimiento proyectado');
+  });
+
+  await runTest('TC-UNI03', 'Campo extra de AcheSwift no se pierde al proyectar HIS', () => {
+    const p = acheSwiftToMediSwiftPatient({
+      folio: 'MC-X',
+      nombre: 'Test Extra',
+      religion: 'Católica',
+      ocupacion: 'Maestra',
+      hemotipo: 'O+',
+    });
+    const back = mediSwiftToAcheSwiftFormData(p);
+    assertEqual(back.religion, 'Católica', 'religión');
+    assertEqual(back.ocupacion, 'Maestra', 'ocupación');
+    assertEqual(back.hemotipo, 'O+', 'hemotipo');
+  });
+
+  await runTest('TC-NOM024-01', 'Bitácora acumula y no pierde entradas previas', () => {
+    const p = acheSwiftToMediSwiftPatient({ folio: 'MC-AUD', nombre: 'Ana Audit' });
+    const one = appendAudit(p, {
+      action: 'alta',
+      actorNombre: 'Dra. Prueba',
+      actorCedula: '12345678',
+      detalle: 'Alta de expediente en recepción',
+    });
+    p.bitacora = one;
+    const two = appendAudit(p, {
+      action: 'nota',
+      actorNombre: 'Dra. Prueba',
+      actorCedula: '12345678',
+      detalle: 'Guardó nota clínica',
+    });
+    assertEqual(two.length, 2, 'dos movimientos');
+    assertEqual(two[0].action, 'nota', 'el más reciente va primero');
+    assertEqual(two[1].action, 'alta', 'se conserva el alta');
+    assertEqual(two[0].actorCedula, '12345678', 'cédula en la firma de bitácora');
+  });
+
+  await runTest('TC-NOM024-02', 'Anulado no aparece en lista activa; se puede restaurar', () => {
+    const a = { id: '1', anulado: true };
+    const b = { id: '2', anulado: false };
+    const c = { id: '3' };
+    assert(isAnulado(a), 'marcado anulado');
+    assert(!isAnulado(b), 'activo');
+    assert(!isAnulado(c), 'sin campo es activo');
+    const active = activePatients([a, b, c]);
+    assertEqual(active.length, 2, 'solo activos');
+    assertEqual(active[0].id, '2', 'b activo');
+  });
+
+  await runTest('TC-NOM024-03', 'actorFromProfile toma nombre y cédula', () => {
+    const actor = actorFromProfile({
+      uid: 'u1',
+      email: 'a@mediswift.com',
+      nombre: 'Dr. José Luis',
+      role: 'medico',
+      cedulaProfesional: '9876543',
+      activo: true,
+    });
+    assertEqual(actor.actorNombre, 'Dr. José Luis', 'nombre');
+    assertEqual(actor.actorCedula, '9876543', 'cédula');
+    assertEqual(actor.actorUid, 'u1', 'uid');
   });
 
   await runTest('TC-ADV05', 'Recuperación de payload JSON corrupto en Storage', () => {

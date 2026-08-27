@@ -3,6 +3,7 @@ import type { ThemeMode } from '../hooks/useThemeMode';
 import type { UserProfile } from '../types/auth';
 import type { SessionIdentity } from '../types/comms';
 import { ROLE_LABELS } from '../constants/permissions';
+import { APP_SECTIONS, SECONDARY_NAV, type AppSection } from '../constants/navigation';
 import {
   Sun,
   Moon,
@@ -34,6 +35,9 @@ interface Props {
   onOpenShortcuts?: () => void;
   onOpenPresentation?: () => void;
   onOpenStatus?: () => void;
+  allowedSections?: AppSection[];
+  onOpenModule?: (section: AppSection) => void;
+  unreadMessages?: number;
 }
 
 export function UserAccountMenu({
@@ -52,6 +56,9 @@ export function UserAccountMenu({
   onOpenShortcuts,
   onOpenPresentation,
   onOpenStatus,
+  allowedSections = [],
+  onOpenModule,
+  unreadMessages = 0,
 }: Props) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -145,6 +152,33 @@ export function UserAccountMenu({
                 Estado de Plataforma & Roadmap
               </button>
             )}
+
+            {onOpenModule &&
+              SECONDARY_NAV.filter((id) => allowedSections.includes(id)).map((id) => {
+                const s = APP_SECTIONS.find((x) => x.id === id);
+                if (!s) return null;
+                const Icon = s.icon;
+                const badge = id === 'comunicacion' && unreadMessages > 0;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      close();
+                      onOpenModule(id);
+                    }}
+                    className="menu-item"
+                  >
+                    <Icon className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                    <span className="flex-1">{s.label}</span>
+                    {badge ? (
+                      <span className="min-w-[18px] h-[18px] rounded-full bg-mdc-teal text-mdc-navy text-[10px] font-bold flex items-center justify-center px-1">
+                        {unreadMessages > 9 ? '9+' : unreadMessages}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
 
             {onRolePreview && (
               <button type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">

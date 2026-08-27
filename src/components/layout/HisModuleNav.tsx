@@ -9,9 +9,11 @@ interface Props {
   onTabChange: (id: string) => void;
   /** Resalta "Nota médica" si falta historia clínica inicial. */
   missingHistoriaClinica?: boolean;
+  /** Tira horizontal compacta (p. ej. al editar HC) en lugar del rail de escritorio. */
+  strip?: boolean;
 }
 
-export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHistoriaClinica }: Props) {
+export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHistoriaClinica, strip }: Props) {
   const tabs = MODULOS_HIS.filter((t) => allowedTabs.includes(t.id as ClinicalTabId));
 
   if (!tabs.length) return null;
@@ -79,6 +81,20 @@ export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHisto
     if (id === 'cobranza') return 'text-amber-300';
     return 'text-sky-300';
   };
+
+  if (strip) {
+    return (
+      <nav
+        className="shrink-0 bg-mdc-navy border-b border-slate-700 overflow-x-auto"
+        role="tablist"
+        aria-label="Áreas del expediente del paciente"
+      >
+        <div className="flex min-w-max px-1">
+          {tabs.map((tab) => renderTab(tab, true))}
+        </div>
+      </nav>
+    );
+  }
 
   return (
     <>

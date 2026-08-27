@@ -13,7 +13,7 @@ export type AppSection =
   | 'apariencia'
   | 'configuracion';
 
-/** Módulos del menú principal (Apariencia y Configuración se abren desde el menú de usuario). */
+/** Módulos del HIS (Apariencia y Configuración se abren desde el menú de usuario). */
 export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; shortLabel?: string }[] = [
   { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', icon: NAV_ICONS.inicio },
   { id: 'urgencias', label: 'Urgencias', shortLabel: 'Urg.', icon: NAV_ICONS.urgencias },
@@ -24,6 +24,18 @@ export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; sh
   { id: 'comunicacion', label: 'Comunicación', shortLabel: 'Chat', icon: NAV_ICONS.comunicacion },
   { id: 'usuarios', label: 'Usuarios', shortLabel: 'Usr.', icon: NAV_ICONS.usuarios },
 ];
+
+/** Barra principal: un solo menú, sin duplicar Chat / Reportes / Usuarios. */
+export const PRIMARY_NAV: AppSection[] = [
+  'inicio',
+  'urgencias',
+  'pacientes',
+  'farmacia',
+  'aseguradoras',
+];
+
+/** Módulos secundarios: menú de cuenta. */
+export const SECONDARY_NAV: AppSection[] = ['comunicacion', 'reportes', 'usuarios'];
 
 export const ACCOUNT_SECTIONS: { id: AppSection; label: string; icon: LucideIcon }[] = [
   { id: 'apariencia', label: 'Apariencia', icon: NAV_ICONS.apariencia },

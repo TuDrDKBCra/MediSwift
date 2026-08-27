@@ -5,6 +5,8 @@ import {
   type AcheSwiftFormData,
   acheSwiftToMediSwiftPatient,
   mediSwiftToAcheSwiftFormData,
+  nameDobKey,
+  resolveImportedPatientId,
 } from '../utils/acheSwiftAdapter.ts';
 import { stripUndefined } from '../utils/firestore.ts';
 
@@ -225,41 +227,84 @@ export class AcheSwiftSyncService {
   public static async reconcileAllAcheSwiftPatients(
     db: Firestore,
     existingPatients: Patient[] = []
-  ): Promise<{ imported: number; updated: number; total: number }> {
-    if (!db) return { imported: 0, updated: 0, total: 0 };
+  ): Promise<{ imported: number; updated: number; skipped: number; total: number }> {
+    if (!db) return { imported: 0, updated: 0, skipped: 0, total: 0 };
     let imported = 0;
     let updated = 0;
+    let skipped = 0;
+
+    const patientMap = new Map<string, Patient>();
+    const nameDobIndex = new Map<string, string>();
+    const indexPatient = (p: Patient) => {
+      patientMap.set(p.id, p);
+      const key = nameDobKey(p.nombre, p.fechaNacimiento);
+      if (p.nombre && String(p.fechaNacimiento || '').slice(0, 10)) nameDobIndex.set(key, p.id);
+    };
+    existingPatients.forEach(indexPatient);
+
+    const ingest = async (asFormData: AcheSwiftFormData, fallbackId: string) => {
+      const incomingId = String(asFormData.folio || asFormData.id || fallbackId).trim();
+      if (!incomingId) {
+        skipped += 1;
+        return;
+      }
+      const preview = acheSwiftToMediSwiftPatient(asFormData, patientMap.get(incomingId));
+      const { targetId, reason } = resolveImportedPatientId({
+        incomingId,
+        nombre: preview.nombre,
+        fechaNacimiento: preview.fechaNacimiento || String(asFormData.fnac || asFormData.fechaNacimiento || ''),
+        existingIds: patientMap,
+        nameDobIndex,
+      });
+      if (!targetId) {
+        skipped += 1;
+        return;
+      }
+      const existed = patientMap.has(targetId);
+      const merged = acheSwiftToMediSwiftPatient(asFormData, patientMap.get(targetId));
+      merged.id = targetId;
+      if (merged.acheSwift) merged.acheSwift.source = existed ? 'ache-swift' : 'import';
+      if (reason === 'name_dob' && incomingId !== targetId) {
+        // Historia con otro folio: se fusiona, no se duplica.
+      }
+      await setDoc(doc(db, 'patients', merged.id), stripUndefined(merged as unknown as Record<string, unknown>), { merge: true });
+      indexPatient(merged);
+      if (existed) updated += 1;
+      else imported += 1;
+    };
 
     try {
-      const globalCol = collection(db, 'hc_pacientes_global');
-      const snap = await getDocs(globalCol);
-      const patientMap = new Map<string, Patient>();
-      existingPatients.forEach((p) => patientMap.set(p.id, p));
-
+      const snap = await getDocs(collection(db, 'hc_pacientes_global'));
       for (const d of snap.docs) {
         const raw = d.data() as Record<string, unknown>;
         const asFormData: AcheSwiftFormData = (raw.data as AcheSwiftFormData) || (raw as AcheSwiftFormData);
-        const patientId = String(raw.folio || raw.id || d.id);
-        const existing = patientMap.get(patientId);
-
-        const convertedPatient = acheSwiftToMediSwiftPatient(asFormData, existing);
-        convertedPatient.id = patientId;
-
-        const targetDocRef = doc(db, 'patients', patientId);
-        const sanitized = stripUndefined(convertedPatient);
-        await setDoc(targetDocRef, sanitized, { merge: true });
-
-        if (existing) {
-          updated++;
-        } else {
-          imported++;
-        }
+        await ingest({ ...asFormData, id: String(raw.folio || raw.id || d.id) }, d.id);
       }
     } catch (err) {
-      console.error('Error during full database reconciliation:', err);
+      console.error('Error during hc_pacientes_global reconciliation:', err);
     }
 
-    return { imported, updated, total: imported + updated };
+    if (typeof localStorage !== 'undefined') {
+      for (const k of ['hc_historial', 'hc_historial_v1']) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const list = JSON.parse(raw) as Array<Record<string, unknown>>;
+          if (!Array.isArray(list)) continue;
+          for (const item of list) {
+            if (item?.papelera) continue;
+            const data = ((item.data as AcheSwiftFormData) || (item as AcheSwiftFormData));
+            const id = String(item.id || data.folio || data.id || '').trim();
+            if (!id) continue;
+            await ingest({ ...data, id, folio: data.folio || id }, id);
+          }
+        } catch (err) {
+          console.warn('Error importing local AcheSwift historial', k, err);
+        }
+      }
+    }
+
+    return { imported, updated, skipped, total: imported + updated };
   }
 }
 

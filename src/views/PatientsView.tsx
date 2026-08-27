@@ -5,7 +5,7 @@ import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
 import { STATUS_CONFIG, ALL_PATIENT_ESTADOS } from '../constants/patientStatus';
-import { Users, Trash2, AlertTriangle, X, Bed, Search } from '../constants/icons';
+import { Users, Trash2, AlertTriangle, X, Bed, Search, Download, RotateCcw } from '../constants/icons';
 import { HospitalBedMap } from '../components/census/HospitalBedMap';
 
 interface Props {
@@ -15,6 +15,8 @@ interface Props {
   onSelect: (id: string) => void;
   onDeletePatient?: (patientId: string) => Promise<void>;
   onDeletePatientsBulk?: (patientIds: string[]) => Promise<void>;
+  onRestorePatient?: (patientId: string) => Promise<void>;
+  onImportAcheSwift?: () => Promise<{ imported: number; updated: number; total: number }>;
 }
 
 export function PatientsView({
@@ -24,11 +26,14 @@ export function PatientsView({
   onSelect,
   onDeletePatient,
   onDeletePatientsBulk,
+  onRestorePatient,
+  onImportAcheSwift,
 }: Props) {
   const [deletingPatient, setDeletingPatient] = useState<Patient | null>(null);
+  const [importingAche, setImportingAche] = useState(false);
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [viewMode, setViewMode] = useState<'camas' | 'directorio'>('directorio');
+  const [viewMode, setViewMode] = useState<'camas' | 'directorio' | 'papelera'>('directorio');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -47,10 +52,13 @@ export function PatientsView({
         diagStr.toLowerCase().includes(q);
 
       const matchesStatus = statusFilter === 'all' || p.estado === statusFilter;
+      const inPapelera = Boolean(p.anulado);
+      if (viewMode === 'papelera') return inPapelera && matchesSearch;
+      if (inPapelera) return false;
 
       return matchesSearch && matchesStatus;
     });
-  }, [patients, searchQuery, statusFilter]);
+  }, [patients, searchQuery, statusFilter, viewMode]);
 
   // Manejo de multiselección
   const allFilteredSelected =
@@ -127,14 +135,36 @@ export function PatientsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-            Censo de Pacientes y Camas
+            Pacientes
           </h1>
           <p className={`text-xs ${theme.muted}`}>
-            {patients.length} pacientes registrados en el sistema hospitalario
+            {patients.filter((p) => !p.anulado).length} expedientes activos
+            {patients.some((p) => p.anulado) ? ` · ${patients.filter((p) => p.anulado).length} en papelera` : ''}
+            {' · '}Historias de AcheSwift se muestran aquí (sin duplicar)
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-1 border border-slate-300 dark:border-slate-700 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start">
+        {onImportAcheSwift && (
+          <button
+            type="button"
+            disabled={importingAche}
+            onClick={async () => {
+              setImportingAche(true);
+              try {
+                await onImportAcheSwift();
+              } finally {
+                setImportingAche(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-mdc-teal/15 text-mdc-teal border border-mdc-teal/40 hover:bg-mdc-teal/25 disabled:opacity-60"
+          >
+            <Download className="w-4 h-4" strokeWidth={1.75} />
+            {importingAche ? 'Importando…' : 'Traer historias de AcheSwift'}
+          </button>
+        )}
+
+        <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-1 border border-slate-300 dark:border-slate-700">
           <button
             type="button"
             onClick={() => setViewMode('directorio')}
@@ -159,11 +189,24 @@ export function PatientsView({
             <Bed className="w-4 h-4" />
             <span>Mapa de Camas</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('papelera')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              viewMode === 'papelera'
+                ? 'bg-amber-700 text-white shadow'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Papelera</span>
+          </button>
+        </div>
         </div>
       </div>
 
       {viewMode === 'camas' ? (
-        <HospitalBedMap patients={patients} theme={theme} canDelete={canDelete} onSelectPatient={onSelect} />
+        <HospitalBedMap patients={patients.filter((p) => !p.anulado)} theme={theme} canDelete={canDelete} onSelectPatient={onSelect} />
       ) : (
         <HisPanel
           title="Directorio e Historial de Pacientes"
@@ -240,7 +283,7 @@ export function PatientsView({
                     {selectedIds.size} paciente(s) seleccionado(s)
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Privilegio de Administrador: eliminación simultánea de expedientes
+                    Privilegio de Administrador: anulación simultánea (papelera, no se destruyen)
                   </p>
                 </div>
               </div>
@@ -259,7 +302,7 @@ export function PatientsView({
                   className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-md transition flex items-center gap-1.5"
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>Eliminar Seleccionados ({selectedIds.size})</span>
+                  <span>Anular seleccionados ({selectedIds.size})</span>
                 </button>
               </div>
             </div>
@@ -318,7 +361,20 @@ export function PatientsView({
                       </div>
                     </div>
 
-                    {canDelete && (
+                    {viewMode === 'papelera' && onRestorePatient ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onRestorePatient(p.id);
+                        }}
+                        className="p-2 rounded-xl text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 border border-teal-200 dark:border-teal-800 shrink-0"
+                        title={`Restaurar expediente de ${p.nombre}`}
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      canDelete && (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -326,10 +382,11 @@ export function PatientsView({
                           setDeletingPatient(p);
                         }}
                         className="p-2 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 shrink-0"
-                        title={`Eliminar expediente de ${p.nombre}`}
+                        title={`Anular expediente de ${p.nombre}`}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+                      )
                     )}
                   </div>
 
@@ -449,19 +506,35 @@ export function PatientsView({
                       <td onClick={() => onSelect(p.id)} className={`py-2.5 pr-3 text-xs font-medium cursor-pointer ${theme.muted}`}>
                         {p.aseguradora || 'Particular'}
                       </td>
-                      {canDelete && (
+                      {(canDelete || viewMode === 'papelera') && (
                         <td className="py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeletingPatient(p);
-                            }}
-                            className="p-1.5 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 transition cursor-pointer"
-                            title={`Eliminar expediente de ${p.nombre} (Solo Administrador)`}
-                          >
-                            <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-                          </button>
+                          {viewMode === 'papelera' && onRestorePatient ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void onRestorePatient(p.id);
+                              }}
+                              className="p-1.5 rounded-lg text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 border border-teal-200 dark:border-teal-800 transition cursor-pointer"
+                              title={`Restaurar expediente de ${p.nombre}`}
+                            >
+                              <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
+                            </button>
+                          ) : (
+                            canDelete && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeletingPatient(p);
+                              }}
+                              className="p-1.5 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 transition cursor-pointer"
+                              title={`Anular expediente de ${p.nombre} (Solo Administrador)`}
+                            >
+                              <Trash2 className="w-4 h-4" strokeWidth={1.75} />
+                            </button>
+                            )
+                          )}
                         </td>
                       )}
                     </tr>
@@ -502,10 +575,10 @@ export function PatientsView({
 
                 <div className="space-y-1">
                   <h3 id="delete-patient-title" className="text-base font-black text-slate-900 dark:text-white">
-                    ¿Eliminar expediente del paciente?
+                    ¿Anular este expediente?
                   </h3>
                   <p className={`text-xs ${theme.muted}`}>
-                    Esta acción es exclusiva del Administrador o usuarios con privilegio delegado. Eliminará permanentemente el registro clínico, notas y cargos asociados a este folio.
+                    No se destruye. Pasa a papelera con fecha, quién lo anuló y el resto de la bitácora NOM-024. Se puede restaurar después.
                   </p>
                 </div>
 
@@ -540,7 +613,7 @@ export function PatientsView({
                     className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs shadow transition flex items-center gap-1.5"
                   >
                     <Trash2 className="w-4 h-4" />
-                    <span>{isDeleting ? 'Eliminando…' : 'Sí, eliminar expediente'}</span>
+                    <span>{isDeleting ? 'Anulando…' : 'Sí, anular expediente'}</span>
                   </button>
                 </div>
               </div>
@@ -563,10 +636,10 @@ export function PatientsView({
                     </div>
                     <div>
                       <h3 id="bulk-delete-title" className="text-base font-black text-slate-900 dark:text-white">
-                        ¿Eliminar {selectedIds.size} pacientes seleccionados?
+                        ¿Anular {selectedIds.size} expedientes?
                       </h3>
                       <p className={`text-xs ${theme.muted}`}>
-                        Privilegio de Administrador: Eliminación permanente en masa
+                        Van a papelera con rastro NOM-024. No se destruyen.
                       </p>
                     </div>
                   </div>
@@ -581,11 +654,11 @@ export function PatientsView({
 
                 <div className="space-y-2">
                   <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 p-3 rounded-xl border border-amber-500/20 font-medium">
-                    ⚠️ Esta acción eliminará simultáneamente los expedientes, notas NOM-004 e historias clínicas seleccionadas de la base de datos de MediSwift y Ache-Swift, y liberará automáticamente cualquier cama asignada.
+                    ⚠️ Los expedientes se anulan y quedan en papelera (quién, cuándo). Se pueden restaurar. No se borra el historial clínico.
                   </p>
 
                   <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 pt-1">
-                    Lista de pacientes a eliminar ({selectedPatientsList.length}):
+                    Lista de expedientes a anular ({selectedPatientsList.length}):
                   </h5>
                 </div>
 
@@ -624,7 +697,7 @@ export function PatientsView({
                     className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-black text-xs shadow-lg transition flex items-center gap-2"
                   >
                     <Trash2 className="w-4 h-4" />
-                    <span>{isDeleting ? 'Eliminando en masa…' : `Sí, eliminar ${selectedIds.size} pacientes`}</span>
+                    <span>{isDeleting ? 'Anulando…' : `Sí, anular ${selectedIds.size}`}</span>
                   </button>
                 </div>
               </div>

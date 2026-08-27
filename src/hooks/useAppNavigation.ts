@@ -9,6 +9,7 @@ import {
   canAccessSection,
   normalizeClinicalTab,
 } from '../constants/permissions';
+import { isAnulado } from '../utils/auditLog';
 
 export interface UseAppNavigationOptions {
   effectiveRole: UserRole | null;
@@ -87,6 +88,7 @@ export function useAppNavigation({
   const filteredPatients = useMemo(() => {
     const q = searchQuery.toLowerCase();
     return patients.filter((p) => {
+      if (isAnulado(p)) return false;
       const match =
         (p.nombre || '').toLowerCase().includes(q) ||
         (p.id || '').toLowerCase().includes(q) ||

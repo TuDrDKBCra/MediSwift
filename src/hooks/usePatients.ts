@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { collection, doc, setDoc, onSnapshot, deleteDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, setDoc, onSnapshot, writeBatch, serverTimestamp, deleteField } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import type { Patient } from '../types';
@@ -8,6 +8,8 @@ import type { UserProfile } from '../types/auth';
 import { firestoreErrorMessage, stripUndefined } from '../utils/firestore';
 import { AcheSwiftSyncService } from '../services/acheSwiftSyncService';
 import { acheSwiftToMediSwiftPatient, mediSwiftToAcheSwiftFormData, type AcheSwiftFormData } from '../utils/acheSwiftAdapter';
+import { appendAudit, actorFromProfile } from '../utils/auditLog';
+import type { AuditAction } from '../types';
 
 const PRIORITY_ORDER = { Rojo: 1, Amarillo: 2, Verde: 3 } as const;
 
@@ -78,11 +80,13 @@ export function usePatients(user: User | null) {
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
   const patientMapRef = useRef<Map<string, Patient>>(new Map());
+  const didReconcileRef = useRef(false);
 
   useEffect(() => {
     if (!user) {
       setPatients([]);
       setLoading(false);
+      didReconcileRef.current = false;
       return;
     }
 
@@ -125,6 +129,13 @@ export function usePatients(user: User | null) {
         setPatients(sortPatients(Array.from(patientMapRef.current.values())));
         setSyncError(null);
         setLoading(false);
+        if (!didReconcileRef.current) {
+          didReconcileRef.current = true;
+          const snapshotPatients = Array.from(patientMapRef.current.values());
+          AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, snapshotPatients).catch((err) => {
+            console.warn('Auto-reconcile AcheSwift:', err);
+          });
+        }
       },
       (err) => {
         console.error('Firestore patients:', err);
@@ -218,6 +229,7 @@ export function usePatients(user: User | null) {
       if (!user) throw new Error('Sin sesión activa. Vuelva a iniciar sesión.');
       if (!updatedPatient.id?.trim()) throw new Error('Paciente sin identificador.');
 
+      const existing = patientMapRef.current.get(updatedPatient.id);
       const auditFields = audit
         ? {
             lastModifiedBy: audit.identity?.staffNombre ?? audit.profile.nombre,
@@ -228,10 +240,30 @@ export function usePatients(user: User | null) {
           }
         : {};
 
+      const providedBitacora = updatedPatient.bitacora;
+      const onlyBitacora =
+        Object.keys(updatedPatient).every((k) => k === 'id' || k === 'bitacora') &&
+        Array.isArray(providedBitacora);
+
+      let bitacora = providedBitacora;
+      if (audit && !onlyBitacora && !providedBitacora) {
+        const isNew = !existing;
+        const action: AuditAction = isNew ? 'alta' : 'edicion';
+        bitacora = appendAudit(existing, {
+          ...actorFromProfile(audit.profile),
+          actorNombre: audit.identity?.staffNombre ?? audit.profile.nombre,
+          action,
+          detalle: isNew
+            ? 'Alta de expediente en recepción'
+            : 'Actualizó el expediente',
+        });
+      }
+
       const rev = Date.now();
       const payload = stripUndefined({
         ...updatedPatient,
         ...auditFields,
+        ...(bitacora ? { bitacora } : {}),
         rev,
         updatedAt: serverTimestamp(),
       } as Record<string, unknown>);
@@ -244,6 +276,7 @@ export function usePatients(user: User | null) {
           ...patientMapRef.current.get(updatedPatient.id),
           ...updatedPatient,
           ...auditFields,
+          ...(bitacora ? { bitacora } : {}),
           rev,
         } as Patient;
         AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev);
@@ -256,7 +289,9 @@ export function usePatients(user: User | null) {
 
       // Actualización optimista
       setPatients((prev) => {
-        const next = prev.map((p) => (p.id === updatedPatient.id ? { ...p, ...updatedPatient, rev } : p));
+        const next = prev.map((p) =>
+          p.id === updatedPatient.id ? { ...p, ...updatedPatient, ...(bitacora ? { bitacora } : {}), rev } : p,
+        );
         return sortPatients(next);
       });
     },
@@ -264,31 +299,78 @@ export function usePatients(user: User | null) {
   );
 
   const deletePatient = useCallback(
-    async (id: string) => {
+    async (
+      id: string,
+      meta?: { actorNombre?: string; actorUid?: string; motivo?: string },
+    ) => {
       if (!user) throw new Error('Sin sesión activa. Vuelva a iniciar sesión.');
+      const existing = patientMapRef.current.get(id);
+      if (!existing) throw new Error('Expediente no encontrado.');
+      const at = new Date().toISOString();
+      const actorNombre = meta?.actorNombre || 'Personal';
+      const bitacora = appendAudit(existing, {
+        action: 'anulacion',
+        actorNombre,
+        actorUid: meta?.actorUid || user.uid,
+        detalle: meta?.motivo || 'Expediente anulado (no se destruyó el registro)',
+      });
+      const patch: Partial<Patient> = {
+        anulado: true,
+        anuladoAt: at,
+        anuladoPor: actorNombre,
+        anuladoMotivo: meta?.motivo || 'Anulado por el usuario',
+        bitacora,
+      };
       try {
-        await deleteDoc(doc(db, 'patients', id));
-        try {
-          await deleteDoc(doc(db, 'hc_pacientes_global', id));
-        } catch (e) {}
-        try {
-          await deleteDoc(doc(db, 'cola_recepcion', id));
-        } catch (e) {}
-        ['hc_historial', 'hc_historial_v1'].forEach((k) => {
-          try {
-            const raw = localStorage.getItem(k);
-            if (raw) {
-              const list = (JSON.parse(raw) as { id: string }[]).filter((x) => String(x.id) !== String(id));
-              localStorage.setItem(k, JSON.stringify(list));
-            }
-          } catch (e) {}
-        });
-        patientMapRef.current.delete(id);
-        setPatients((prev) => prev.filter((p) => p.id !== id));
+        await setDoc(doc(db, 'patients', id), stripUndefined({ ...patch, rev: Date.now() }), { merge: true });
+        const merged = { ...existing, ...patch } as Patient;
+        patientMapRef.current.set(id, merged);
+        setPatients((prev) => prev.map((p) => (p.id === id ? merged : p)));
       } catch (err) {
-        console.error('deletePatient failed:', err);
+        console.error('deletePatient (anular) failed:', err);
         throw new Error(firestoreErrorMessage(err));
       }
+    },
+    [user],
+  );
+
+  const restorePatient = useCallback(
+    async (id: string, meta?: { actorNombre?: string; actorUid?: string }) => {
+      if (!user) throw new Error('Sin sesión activa. Vuelva a iniciar sesión.');
+      const existing = patientMapRef.current.get(id);
+      if (!existing) throw new Error('Expediente no encontrado.');
+      const actorNombre = meta?.actorNombre || 'Personal';
+      const bitacora = appendAudit(existing, {
+        action: 'restauracion',
+        actorNombre,
+        actorUid: meta?.actorUid || user.uid,
+        detalle: 'Restauró el expediente anulado',
+      });
+      const patch: Partial<Patient> = {
+        anulado: false,
+        anuladoAt: undefined,
+        anuladoPor: undefined,
+        anuladoMotivo: undefined,
+        bitacora,
+      };
+      await setDoc(
+        doc(db, 'patients', id),
+        {
+          anulado: false,
+          anuladoAt: deleteField(),
+          anuladoPor: deleteField(),
+          anuladoMotivo: deleteField(),
+          bitacora,
+          rev: Date.now(),
+        },
+        { merge: true },
+      );
+      const merged = { ...existing, ...patch, anulado: false } as Patient;
+      delete merged.anuladoAt;
+      delete merged.anuladoPor;
+      delete merged.anuladoMotivo;
+      patientMapRef.current.set(id, merged);
+      setPatients((prev) => prev.map((p) => (p.id === id ? merged : p)));
     },
     [user],
   );
@@ -303,26 +385,38 @@ export function usePatients(user: User | null) {
       for (let i = 0; i < ids.length; i += BATCH_SIZE) {
         const chunk = ids.slice(i, i + BATCH_SIZE);
         const batch = writeBatch(db);
+        const at = new Date().toISOString();
         for (const id of chunk) {
-          batch.delete(doc(db, 'patients', id));
-          batch.delete(doc(db, 'hc_pacientes_global', id));
-          batch.delete(doc(db, 'cola_recepcion', id));
+          const existing = patientMapRef.current.get(id);
+          const bitacora = appendAudit(existing, {
+            action: 'anulacion',
+            actorNombre: user.email || 'Personal',
+            actorUid: user.uid,
+            detalle: 'Anulación masiva (el registro se conserva)',
+          });
+          batch.set(
+            doc(db, 'patients', id),
+            stripUndefined({
+              anulado: true,
+              anuladoAt: at,
+              anuladoPor: user.email || 'Personal',
+              anuladoMotivo: 'Anulación masiva',
+              bitacora,
+              rev: Date.now(),
+            }),
+            { merge: true },
+          );
         }
         await batch.commit();
       }
 
-      ['hc_historial', 'hc_historial_v1'].forEach((k) => {
-        try {
-          const raw = localStorage.getItem(k);
-          if (raw) {
-            const list = (JSON.parse(raw) as { id: string }[]).filter((x) => !ids.includes(String(x.id)));
-            localStorage.setItem(k, JSON.stringify(list));
-          }
-        } catch (e) {}
-      });
-
-      ids.forEach((id) => patientMapRef.current.delete(id));
-      setPatients((prev) => prev.filter((p) => !ids.includes(p.id)));
+      setPatients((prev) =>
+        prev.map((p) =>
+          ids.includes(p.id)
+            ? { ...p, anulado: true, anuladoAt: new Date().toISOString(), anuladoMotivo: 'Anulación masiva' }
+            : p,
+        ),
+      );
     },
     [user],
   );
@@ -334,5 +428,6 @@ export function usePatients(user: User | null) {
     savePatient,
     deletePatient,
     deletePatientsBulk,
+    restorePatient,
   };
 }

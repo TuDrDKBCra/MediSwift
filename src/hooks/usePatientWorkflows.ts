@@ -20,8 +20,15 @@ export interface UsePatientWorkflowsOptions {
     patient: Partial<Patient> & { id: string },
     audit?: { profile: UserProfile; identity: SessionIdentity | null },
   ) => Promise<void>;
-  deletePatient: (patientId: string) => Promise<void>;
+  deletePatient: (
+    patientId: string,
+    meta?: { actorNombre?: string; actorUid?: string; motivo?: string },
+  ) => Promise<void>;
   deletePatientsBulk?: (patientIds: string[]) => Promise<void>;
+  restorePatient?: (
+    patientId: string,
+    meta?: { actorNombre?: string; actorUid?: string },
+  ) => Promise<void>;
   triggerNotification: (text: string, type?: Notification['type']) => void;
   setSelectedPatientId: (id: string | null) => void;
   setShowDeleteConfirmation: (show: boolean) => void;
@@ -37,6 +44,7 @@ export function usePatientWorkflows({
   savePatient,
   deletePatient,
   deletePatientsBulk,
+  restorePatient,
   triggerNotification,
   setSelectedPatientId,
   setShowDeleteConfirmation,
@@ -96,9 +104,12 @@ export function usePatientWorkflows({
 
       setIsSaving(true);
       try {
+        const silent = Object.keys(updatedPatient).every((k) => k === 'id' || k === 'bitacora');
         await savePatient(payload, { profile, identity: sessionIdentity });
         setLastSavedId(updatedPatient.id);
-        triggerNotification(`Guardado: ${updatedPatient.nombre ?? current?.nombre ?? 'Paciente'}`);
+        if (!silent) {
+          triggerNotification(`Guardado: ${updatedPatient.nombre ?? current?.nombre ?? 'Paciente'}`);
+        }
       } catch (e) {
         console.error(e);
         const offline = typeof navigator !== 'undefined' && !navigator.onLine;
@@ -120,16 +131,20 @@ export function usePatientWorkflows({
   const handleDeletePatient = useCallback(
     async (patientId: string) => {
       try {
-        await deletePatient(patientId);
-        triggerNotification('Paciente eliminado');
+        await deletePatient(patientId, {
+          actorNombre: profile?.nombre,
+          actorUid: profile?.uid,
+          motivo: 'Anulado desde el expediente',
+        });
+        triggerNotification('Expediente anulado. Queda en papelera con rastro.');
         setSelectedPatientId(null);
       } catch (e) {
         console.error(e);
-        triggerNotification('Error al eliminar', 'error');
+        triggerNotification('Error al anular el expediente', 'error');
       }
       setShowDeleteConfirmation(false);
     },
-    [deletePatient, triggerNotification, setSelectedPatientId, setShowDeleteConfirmation],
+    [deletePatient, triggerNotification, setSelectedPatientId, setShowDeleteConfirmation, profile],
   );
 
   const handleDeletePatientsBulk = useCallback(
@@ -137,20 +152,38 @@ export function usePatientWorkflows({
       if (!deletePatientsBulk) return;
       try {
         await deletePatientsBulk(patientIds);
-        triggerNotification(`${patientIds.length} paciente(s) eliminado(s) correctamente`);
+        triggerNotification(`${patientIds.length} expediente(s) anulados (se conservan en papelera)`);
         setSelectedPatientId(null);
       } catch (e) {
         console.error(e);
-        triggerNotification('Error al eliminar pacientes seleccionados', 'error');
+        triggerNotification('Error al anular los expedientes seleccionados', 'error');
       }
     },
     [deletePatientsBulk, triggerNotification, setSelectedPatientId],
+  );
+
+  const handleRestorePatient = useCallback(
+    async (patientId: string) => {
+      if (!restorePatient) return;
+      try {
+        await restorePatient(patientId, {
+          actorNombre: profile?.nombre,
+          actorUid: profile?.uid,
+        });
+        triggerNotification('Expediente restaurado');
+      } catch (e) {
+        console.error(e);
+        triggerNotification('Error al restaurar', 'error');
+      }
+    },
+    [restorePatient, triggerNotification, profile],
   );
 
   return {
     handleSavePatient,
     handleDeletePatient,
     handleDeletePatientsBulk,
+    handleRestorePatient,
     isSaving,
     lastSavedId,
   };

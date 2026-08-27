@@ -225,6 +225,57 @@ export interface AcheSwiftFormData {
   [key: string]: unknown;
 }
 
+export type ImportMatchReason = 'id' | 'name_dob' | 'new';
+
+export function nameDobKey(nombre?: string, dob?: string | null): string {
+  return `${(nombre || '').trim().toLowerCase()}|${String(dob || '').slice(0, 10)}`;
+}
+
+/**
+ * Empareja una historia de AcheSwift con un paciente MediSwift.
+ * Mismo id/folio, o mismo nombre + fecha de nacimiento. Sin DOB no se fusiona por nombre.
+ */
+export function resolveImportedPatientId(opts: {
+  incomingId: string;
+  nombre: string;
+  fechaNacimiento?: string;
+  existingIds: { has: (id: string) => boolean };
+  nameDobIndex: Map<string, string>;
+}): { targetId: string; reason: ImportMatchReason } {
+  const incomingId = String(opts.incomingId || '').trim();
+  if (incomingId && opts.existingIds.has(incomingId)) {
+    return { targetId: incomingId, reason: 'id' };
+  }
+  const dob = String(opts.fechaNacimiento || '').slice(0, 10);
+  if ((opts.nombre || '').trim() && dob) {
+    const existing = opts.nameDobIndex.get(nameDobKey(opts.nombre, dob));
+    if (existing) return { targetId: existing, reason: 'name_dob' };
+  }
+  return { targetId: incomingId, reason: 'new' };
+}
+
+function attachAcheSwiftPayload(
+  patient: Patient,
+  asData: AcheSwiftFormData,
+  source: NonNullable<Patient['acheSwift']>['source'],
+): Patient {
+  const prev = (patient.acheSwift?.data || {}) as Record<string, unknown>;
+  const incoming = { ...asData } as Record<string, unknown>;
+  const data: Record<string, unknown> = { ...prev };
+  for (const [k, v] of Object.entries(incoming)) {
+    if (v === undefined || v === null || v === '') continue;
+    data[k] = v;
+  }
+  const rev = Number(asData.rev || patient.acheSwift?.rev || Date.now());
+  patient.acheSwift = {
+    data,
+    rev,
+    savedAt: new Date().toISOString(),
+    source,
+  };
+  return patient;
+}
+
 /**
  * Separa un nombre completo en partes: Paterno, Materno y Nombres
  */
@@ -547,10 +598,13 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
 
   const resolvedDx = String(asData.dx || asData.diagnostico || finalNom004.diagnostico || existing?.diagnostico || '').trim();
 
-  return {
+  const assembledNombre =
+    nombre && nombre !== 'Paciente sin nombre' ? nombre : existing?.nombre || nombre || 'Paciente';
+
+  const merged: Patient = {
     ...(existing || {}),
     id,
-    nombre: nombre || existing?.nombre || 'Paciente',
+    nombre: assembledNombre,
     edad: edadNum,
     sexo: sexoVal || existing?.sexo || undefined,
     fechaNacimiento: (asData.fnac || asData.fechaNacimiento) ? String(asData.fnac || asData.fechaNacimiento) : existing?.fechaNacimiento || undefined,
@@ -573,6 +627,7 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     identificacionScan: asData.identificacionScan || existing?.identificacionScan,
     paseMedicoScan: asData.paseMedicoScan || existing?.paseMedicoScan,
   };
+  return attachAcheSwiftPayload(merged, asData, existing?.acheSwift ? 'ache-swift' : 'import');
 }
 
 /**
@@ -582,6 +637,7 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
   const hc = nom004 || patient.historiaClinicaNom004 || ({} as NotaMedicaNom004);
   const sv = patient.signosVitales || {};
   const names = splitFullName(patient.nombre);
+  const preserved = { ...((patient.acheSwift?.data || {}) as AcheSwiftFormData) };
 
   // Formatear receta para Ache-Swift
   let recetaAs: AcheSwiftFormData['receta'] = undefined;
@@ -601,7 +657,8 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
   const ped = hc.pediatrico;
 
   const result: AcheSwiftFormData = {
-    id: String(patient.id || ''),
+    ...preserved,
+    id: String(patient.id || preserved.id || ''),
     folio: String(patient.id || ''),
     nombre: String(patient.nombre || ''),
     nombres: String(names.nombres || ''),
@@ -610,9 +667,9 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     edad: patient.edad,
     genero: patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : '',
     sexo: patient.sexo || '',
-    fnac: String(patient.fechaNacimiento || ''),
-    fechaNacimiento: String(patient.fechaNacimiento || ''),
-    curp: '',
+    fnac: String(patient.fechaNacimiento || preserved.fnac || ''),
+    fechaNacimiento: String(patient.fechaNacimiento || preserved.fechaNacimiento || ''),
+    curp: String(preserved.curp || ''),
     expediente: String(patient.aseguradora || 'Particular'),
     aseguradora: String(patient.aseguradora || 'Particular'),
     n_poliza: String(patient.poliza || ''),
