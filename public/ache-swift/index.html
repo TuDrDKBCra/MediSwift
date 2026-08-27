@@ -15144,7 +15144,7 @@ function startPacientesListenerIfNeeded() {
 
 /** Sube expedientes locales que falten o estén desactualizados en la nube */
 async function pushLocalHistorialToCloud(limit) {
-  limit = limit || 150;
+  limit = limit || 500;
   if (!getFirebaseConfigStored()) return 0;
   const hist = typeof getHistorial === 'function' ? getHistorial() : [];
   let n = 0;
@@ -15181,7 +15181,7 @@ async function bootstrapCloudSync() {
     }
     // Empujar locales a la nube para que otros PCs los vean
     try {
-      const up = await pushLocalHistorialToCloud(120);
+      const up = await pushLocalHistorialToCloud(500);
       if (up > 0) console.log('[HC] push local→nube', up);
     } catch (e) {}
     setCloudStatus('conectado');

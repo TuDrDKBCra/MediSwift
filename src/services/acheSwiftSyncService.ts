@@ -10,6 +10,7 @@ import {
   resolveImportedPatientId,
 } from '../utils/acheSwiftAdapter.ts';
 import { stripUndefined } from '../utils/firestore.ts';
+import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase.ts';
 
 export const ACHE_SWIFT_CHANNEL_NAME = 'ache_swift_mediswift_bridge';
 
@@ -138,6 +139,10 @@ export class AcheSwiftSyncService {
       });
 
       await setDoc(docRef, cloudPayload, { merge: true });
+      const bridge = await getAcheSwiftBridge();
+      if (bridge?.db) {
+        await setDoc(doc(bridge.db, 'hc_pacientes_global', patient.id), cloudPayload, { merge: true });
+      }
     } catch (err) {
       console.warn('Error syncing patient to hc_pacientes_global:', err);
     }
@@ -318,16 +323,44 @@ export class AcheSwiftSyncService {
       }
     };
 
-    try {
-      const snap = await getDocs(collection(db, 'hc_pacientes_global'));
-      for (const d of snap.docs) {
-        const raw = d.data() as Record<string, unknown>;
-        const asFormData: AcheSwiftFormData = (raw.data as AcheSwiftFormData) || (raw as AcheSwiftFormData);
-        await ingest({ ...asFormData, id: String(raw.folio || raw.id || d.id) }, d.id);
+    const buckets = new Map<string, AcheSwiftFormData[]>();
+    const queue = (asFormData: AcheSwiftFormData, fallbackId: string) => {
+      const incomingId = String(asFormData.folio || asFormData.id || fallbackId).trim();
+      if (!incomingId) {
+        skipped += 1;
+        return;
       }
-    } catch (err) {
-      console.error('Error during hc_pacientes_global reconciliation:', err);
-    }
+      const preview = acheSwiftToMediSwiftPatient({ ...asFormData, id: incomingId }, null);
+      const key = normalizePersonName(preview.nombre) || incomingId;
+      const list = buckets.get(key) ?? [];
+      list.push({ ...asFormData, id: incomingId, folio: asFormData.folio || incomingId });
+      buckets.set(key, list);
+    };
+
+    const pullHcGlobal = async (source: Firestore | null | undefined) => {
+      if (!source) return;
+      try {
+        const snap = await getDocs(collection(source, 'hc_pacientes_global'));
+        for (const d of snap.docs) {
+          const raw = d.data() as Record<string, unknown>;
+          const nested = (raw.data as AcheSwiftFormData) || {};
+          const asFormData: AcheSwiftFormData = {
+            ...raw,
+            ...nested,
+            id: String(nested.id || raw.folio || raw.id || d.id),
+            folio: String(nested.folio || raw.folio || raw.id || d.id),
+            nombre: String(nested.nombre || raw.nombre || ''),
+          };
+          queue(asFormData, d.id);
+        }
+      } catch (err) {
+        console.error('Error during hc_pacientes_global reconciliation:', err);
+      }
+    };
+
+    await pullHcGlobal(db);
+    const bridge = await getAcheSwiftBridge();
+    await pullHcGlobal(bridge?.db ?? null);
 
     if (typeof fetch === 'function') {
       try {
@@ -340,7 +373,7 @@ export class AcheSwiftSyncService {
             const data = ((item.data as AcheSwiftFormData) || (item as AcheSwiftFormData));
             const id = String(item.id || data.folio || data.id || '').trim();
             if (!id) continue;
-            await ingest({ ...data, id, folio: data.folio || id }, id);
+            queue({ ...data, id, folio: data.folio || id, nombre: data.nombre || String(item.nombre || '') }, id);
           }
         }
       } catch (err) {
@@ -360,12 +393,18 @@ export class AcheSwiftSyncService {
             const data = ((item.data as AcheSwiftFormData) || (item as AcheSwiftFormData));
             const id = String(item.id || data.folio || data.id || '').trim();
             if (!id) continue;
-            await ingest({ ...data, id, folio: data.folio || id }, id);
+            queue({ ...data, id, folio: data.folio || id, nombre: data.nombre || String(item.nombre || '') }, id);
           }
         } catch (err) {
           console.warn('Error importing local AcheSwift historial', k, err);
         }
       }
+    }
+
+    for (const list of buckets.values()) {
+      list.sort((a, b) => Number(b.rev || 0) - Number(a.rev || 0));
+      const latest = list[0];
+      await ingest(latest, String(latest.id || latest.folio || ''));
     }
 
     return { imported, updated, skipped, total: imported + updated };
