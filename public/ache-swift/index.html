@@ -11750,6 +11750,10 @@ function saveToHistorial() {
         ? (AcheExpediente.tipoLabelForSave(data) || 'Consentimiento informado')
         : 'Consentimiento informado';
     }
+    const embedFolio = (document.documentElement.classList.contains('embed-hc')
+      ? (new URLSearchParams(location.search).get('folio') || '')
+      : '').trim();
+    if (embedFolio && currentDocHistorialId == null) currentDocHistorialId = embedFolio;
     const isNew = currentDocHistorialId == null;
     const id = isNew ? Date.now() : currentDocHistorialId;
     currentDocHistorialId = id;
@@ -15224,7 +15228,11 @@ async function syncPatientToCloud(entry, opts) {
     };
     await mods.setDoc(mods.doc(db, 'hc_pacientes_global', docId), payload, { merge: true });
 
-    // Sincronizar simultáneamente con la colección principal de MediSwift /patients
+    if (document.documentElement.classList.contains('embed-hc')) {
+      return { ok: true, embed: true };
+    }
+
+    // Fuera de embed: espejo hacia /patients (MediSwift es el escritor en la hoja embebida)
     try {
       const d = entry.data || {};
       const mediDoc = {
@@ -16530,12 +16538,18 @@ function cargarPayloadMediSwift(payload, opts) {
   if (hc.pronostico) data.pronostico = hc.pronostico;
   if (hc.tratamientoPlan || hc.plan_tratamiento) data.plan_tratamiento = hc.tratamientoPlan || hc.plan_tratamiento;
 
+  const folio = String(payload.folio || payload.id || '').trim();
+  if (folio) {
+    data.folio = folio;
+    data.id = folio;
+    try { currentDocHistorialId = folio; } catch (e) {}
+  }
+
   if (typeof setFormData === 'function') {
     setFormData(data);
   }
 
-  const folio = payload.folio || payload.id || '';
-  if (!opts.silent) {
+  if (!opts.silent && !document.documentElement.classList.contains('embed-hc')) {
     toast(`🟢 Sincronizado con Medi-Swift ${folio ? `· Folio ${folio}` : ''}`);
   }
 }
@@ -16545,12 +16559,19 @@ function emitirSincronizacionMediSwift(opts) {
   try {
     syncNombreCompleto();
     const formData = typeof getFormData === 'function' ? getFormData() : {};
-    let folio = formData.folio || '';
+    let folio = formData.folio || formData.id || (typeof currentDocHistorialId !== 'undefined' && currentDocHistorialId) || '';
     if (!folio) {
       try {
         const stored = sessionStorage.getItem('ache_swift_patient_payload') || localStorage.getItem('ache_swift_patient_payload');
-        if (stored) folio = JSON.parse(stored).id || '';
+        if (stored) folio = JSON.parse(stored).id || JSON.parse(stored).folio || '';
       } catch (e) {}
+    }
+    if (!folio) {
+      folio = (new URLSearchParams(location.search).get('folio') || '').trim();
+    }
+    if (folio) {
+      formData.folio = folio;
+      formData.id = folio;
     }
 
     const syncMsg = {

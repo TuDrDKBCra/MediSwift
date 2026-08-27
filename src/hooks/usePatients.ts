@@ -415,13 +415,20 @@ export function usePatients(user: User | null) {
         await batch.commit();
       }
 
-      setPatients((prev) =>
-        prev.map((p) =>
-          ids.includes(p.id)
-            ? { ...p, anulado: true, anuladoAt: new Date().toISOString(), anuladoMotivo: 'Anulación masiva' }
-            : p,
-        ),
-      );
+      const atDone = new Date().toISOString();
+      ids.forEach((id) => {
+        const existing = patientMapRef.current.get(id);
+        if (!existing) return;
+        const merged = {
+          ...existing,
+          anulado: true,
+          anuladoAt: atDone,
+          anuladoPor: user.email || 'Personal',
+          anuladoMotivo: 'Anulación masiva',
+        } as Patient;
+        patientMapRef.current.set(id, merged);
+      });
+      setPatients(sortPatients(Array.from(patientMapRef.current.values())));
     },
     [user],
   );

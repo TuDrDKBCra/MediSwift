@@ -1417,6 +1417,23 @@ async function runAcheSwiftSyncTestSuite() {
     assertEqual(back.hemotipo, 'O+', 'hemotipo');
   });
 
+  await runTest('TC-UNI04', 'Proyección HIS vacía no borra motivo de acheSwift.data', () => {
+    const p = acheSwiftToMediSwiftPatient({
+      folio: 'MC-KEEP-MOTIVO',
+      nombre: 'Paciente Motivo',
+      motivo: 'Dolor torácico de 2 horas',
+      padecimiento: 'Inicio súbito en reposo',
+    });
+    p.historiaClinicaNom004 = {
+      ...p.historiaClinicaNom004,
+      motivoConsulta: '',
+      padecimientoActual: '',
+    };
+    const back = mediSwiftToAcheSwiftFormData(p);
+    assertEqual(back.motivo, 'Dolor torácico de 2 horas', 'motivo conservado');
+    assertEqual(back.padecimiento, 'Inicio súbito en reposo', 'padecimiento conservado');
+  });
+
   await runTest('TC-NOM024-01', 'Bitácora acumula y no pierde entradas previas', () => {
     const p = acheSwiftToMediSwiftPatient({ folio: 'MC-AUD', nombre: 'Ana Audit' });
     const one = appendAudit(p, {

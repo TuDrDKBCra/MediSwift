@@ -127,7 +127,7 @@ export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpe
           <button
             type="button"
             className="his-btn-secondary text-xs"
-            onClick={() => onOpenClinical?.('nom004')}
+            onClick={() => onOpenClinical?.('nota')}
           >
             Ir a expediente / HC hospitalaria
           </button>

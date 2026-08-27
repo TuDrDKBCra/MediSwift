@@ -260,7 +260,7 @@ export class AcheSwiftSyncService {
         return;
       }
       const preview = acheSwiftToMediSwiftPatient(asFormData, patientMap.get(incomingId));
-      const { targetId, reason } = resolveImportedPatientId({
+      const { targetId } = resolveImportedPatientId({
         incomingId,
         nombre: preview.nombre,
         fechaNacimiento: preview.fechaNacimiento || String(asFormData.fnac || asFormData.fechaNacimiento || ''),
@@ -272,16 +272,28 @@ export class AcheSwiftSyncService {
         return;
       }
       const existed = patientMap.has(targetId);
-      const merged = acheSwiftToMediSwiftPatient(asFormData, patientMap.get(targetId));
-      merged.id = targetId;
-      if (merged.acheSwift) merged.acheSwift.source = existed ? 'ache-swift' : 'import';
-      if (reason === 'name_dob' && incomingId !== targetId) {
-        // Historia con otro folio: se fusiona, no se duplica.
+      const existingP = patientMap.get(targetId);
+      if (existingP?.anulado) {
+        skipped += 1;
+        return;
       }
-      await setDoc(doc(db, 'patients', merged.id), stripUndefined(merged as unknown as Record<string, unknown>), { merge: true });
-      indexPatient(merged);
-      if (existed) updated += 1;
-      else imported += 1;
+      const incomingRev = Number(asFormData.rev || 0);
+      const existingRev = Number(existingP?.rev || existingP?.acheSwift?.rev || 0);
+      if (existed && existingP?.acheSwift?.data && incomingRev && existingRev && incomingRev <= existingRev) {
+        skipped += 1;
+        return;
+      }
+      try {
+        const merged = acheSwiftToMediSwiftPatient(asFormData, existingP);
+        merged.id = targetId;
+        if (merged.acheSwift) merged.acheSwift.source = existed ? 'ache-swift' : 'import';
+        await setDoc(doc(db, 'patients', merged.id), stripUndefined(merged as unknown as Record<string, unknown>), { merge: true });
+        indexPatient(merged);
+        if (existed) updated += 1;
+        else imported += 1;
+      } catch {
+        skipped += 1;
+      }
     };
 
     try {

@@ -57,10 +57,11 @@ export function HomeDashboard({
   const [showPresentationModal, setShowPresentationModal] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
 
-  const waitingTriage = patients.filter((p) => p.estado === 'Espera Triage').length;
-  const inConsult = patients.filter((p) => p.estado === 'En Consulta').length;
-  const urgentRed = patients.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta').length;
-  const totalActive = patients.filter((p) => p.estado !== 'Alta').length;
+  const live = patients.filter((p) => !p.anulado);
+  const waitingTriage = live.filter((p) => p.estado === 'Espera Triage').length;
+  const inConsult = live.filter((p) => p.estado === 'En Consulta').length;
+  const urgentRed = live.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta').length;
+  const totalActive = live.filter((p) => p.estado !== 'Alta').length;
 
   const byId = new Map(APP_SECTIONS.map((s) => [s.id, s]));
   const tiles = WORK_ORDER.map((id) => byId.get(id)).filter(

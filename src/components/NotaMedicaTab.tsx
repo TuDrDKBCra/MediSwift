@@ -80,6 +80,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   const [moreOpen, setMoreOpen] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [iframeError, setIframeError] = useState(false);
+  const [iframeGen, setIframeGen] = useState(0);
   const [showResumenModal, setShowResumenModal] = useState(false);
   const [showBitacora, setShowBitacora] = useState(false);
 
@@ -119,6 +120,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   useEffect(() => {
     let idleTimer: number | undefined;
     const unsub = AcheSwiftSyncService.subscribe((msg: AcheSwiftSyncMessage) => {
+      if (readOnly) return;
       if (msg.type !== 'ACHE_SWIFT_DATA_SAVED' || !msg.payload) return;
       const targetId = String(msg.patientId || '').trim();
       if (targetId && targetId !== patient.id) return;
@@ -158,7 +160,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
       unsub();
       if (idleTimer) window.clearTimeout(idleTimer);
     };
-  }, [patient, onSave, profile, docTipo]);
+  }, [patient, onSave, profile, docTipo, readOnly]);
 
   const handleTipoChange = (value: string) => {
     setDocTipo(value);
@@ -331,17 +333,24 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
       {iframeError ? (
         <div className={`m-4 p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
           <p className={`text-sm font-semibold ${theme.text}`}>No se pudo cargar la historia clínica.</p>
-          <button type="button" className="his-btn-primary mt-3 text-xs" onClick={() => setIframeError(false)}>
+          <button
+            type="button"
+            className="his-btn-primary mt-3 text-xs"
+            onClick={() => {
+              setIframeError(false);
+              setIframeGen((n) => n + 1);
+            }}
+          >
             Reintentar
           </button>
         </div>
       ) : (
         <iframe
-          key={patient.id}
+          key={`${patient.id}-${iframeGen}`}
           ref={iframeRef}
-          title={`Historia clínica de ${patient.nombre}`}
+          title={`Historia clínica de ${patient.nombre || 'paciente'}`}
           src={paperSrc}
-          className="flex-1 w-full min-h-0 border-0 bg-slate-200"
+          className={`flex-1 w-full min-h-0 border-0 bg-slate-200 ${readOnly ? 'pointer-events-none opacity-90' : ''}`}
           onLoad={() => {
             setIframeError(false);
             pushPatientIntoPaper();
