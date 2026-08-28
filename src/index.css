@@ -495,6 +495,28 @@
     padding: 0.2rem 0.45rem;
     font-size: 0.7rem;
   }
+  .agenda-calendar .fc .fc-icon {
+    font-family: inherit !important;
+  }
+  .agenda-calendar .fc .fc-icon-chevron-left::before {
+    content: "‹";
+    font-size: 1.5em;
+    font-weight: 800;
+    font-family: inherit;
+  }
+  .agenda-calendar .fc .fc-icon-chevron-right::before {
+    content: "›";
+    font-size: 1.5em;
+    font-weight: 800;
+    font-family: inherit;
+  }
+  .agenda-calendar .fc .fc-prev-button,
+  .agenda-calendar .fc .fc-next-button {
+    font-size: 1.35rem;
+    line-height: 1;
+    min-width: 2.25rem;
+    font-family: inherit;
+  }
   .agenda-calendar .fc .fc-col-header-cell-cushion,
   .agenda-calendar .fc .fc-daygrid-day-number {
     color: var(--his-text);

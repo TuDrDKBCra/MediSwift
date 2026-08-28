@@ -104,11 +104,11 @@ export function Header({
         <button
           type="button"
           onClick={goHome}
-          className="flex items-center rounded-lg px-0.5 py-0.5 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
+          className="flex items-center rounded-lg px-0.5 py-0.5 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
           aria-label={`${BRAND_NAME}: ir a Inicio`}
           title="Ir a Inicio"
         >
-          <BrandLogo className="h-11 sm:h-12 lg:h-14 max-w-[min(52vw,18rem)]" alt="" onDark />
+          <BrandLogo className="h-11 sm:h-12 lg:h-14 max-w-[min(52vw,18rem)]" alt="" plain />
         </button>
       </div>
 

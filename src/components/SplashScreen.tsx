@@ -4,10 +4,8 @@ export function SplashScreen() {
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#0f1f33] text-slate-50">
       <div className="flex flex-col items-center splash-enter">
-        <div className="w-48 h-48 sm:w-56 sm:h-56 mb-7 relative splash-breathe">
-          <div className="relative w-full h-full bg-white rounded-full shadow-[0_8px_32px_rgba(0,106,106,0.35)] flex items-center justify-center p-5">
-            <BrandLogo className="h-36 sm:h-44" />
-          </div>
+        <div className="mb-7 splash-breathe">
+          <BrandLogo className="h-24 sm:h-32 max-w-[min(86vw,22rem)]" plain />
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">MediSwift</h1>
         <p className="text-[#2dd4bf] mt-2 font-medium">Iniciando sistema…</p>

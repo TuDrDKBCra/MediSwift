@@ -232,12 +232,15 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
             center: 'title',
             right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
           }}
+          buttonIcons={false}
           buttonText={{
             today: 'Hoy',
             month: 'Mes',
             week: 'Semana',
             day: 'Día',
             list: 'Lista',
+            prev: '‹',
+            next: '›',
           }}
           height="100%"
           expandRows
