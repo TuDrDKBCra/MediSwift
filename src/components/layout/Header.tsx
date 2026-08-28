@@ -79,32 +79,41 @@ export function Header({
   const showSidebarToggle =
     activeSection === 'urgencias' && allowedSections.includes('urgencias');
 
+  const goHome = () => {
+    if (allowedSections.includes('inicio')) onSectionChange('inicio');
+  };
+
   return (
     <header
-      className="h-app-header min-h-12 bg-mdc-navy text-white flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-5 shrink-0 border-b border-slate-600 pt-[env(safe-area-inset-top,0px)]"
+      className="h-app-header min-h-14 sm:min-h-16 bg-mdc-navy text-white flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-4 shrink-0 border-b border-slate-600 pt-[env(safe-area-inset-top,0px)]"
       role="banner"
     >
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+      <h1 className="sr-only">{BRAND_NAME}</h1>
+      <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
         {showSidebarToggle && (
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="p-2.5 rounded-lg hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="p-2 rounded-lg hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label="Abrir o cerrar lista de pacientes"
           >
             <Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden />
           </button>
         )}
 
-        <BrandLogo className="h-8 sm:h-9" onDark />
-        <div className="min-w-0 border-l border-slate-600 pl-2 hidden sm:block max-w-[10rem] lg:max-w-none">
-          <h1 className="text-xs sm:text-sm font-bold tracking-wide truncate">{BRAND_NAME}</h1>
-          <p className="text-[10px] text-slate-300 truncate hidden lg:block">HIS Urgencias</p>
-        </div>
+        <button
+          type="button"
+          onClick={goHome}
+          className="flex items-center rounded-lg px-0.5 py-0.5 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
+          aria-label={`${BRAND_NAME}: ir a Inicio`}
+          title="Ir a Inicio"
+        >
+          <BrandLogo className="h-11 sm:h-12 lg:h-14 max-w-[min(52vw,18rem)]" alt="" onDark />
+        </button>
       </div>
 
       <nav
-        className="hidden md:flex items-center gap-0.5 text-xs flex-1 min-w-0 overflow-x-auto mx-2 py-1 no-scrollbar"
+        className="hidden md:flex items-center justify-center gap-0.5 text-xs flex-1 min-w-0 overflow-x-auto mx-1 lg:mx-3 py-1 no-scrollbar"
         aria-label="Módulos del sistema"
       >
         {visibleSections.map((s) => {
@@ -143,7 +152,7 @@ export function Header({
 
       <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         <div
-          className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-100 px-2 py-1 rounded-lg bg-slate-800/60 border border-slate-600"
+          className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-200 px-2 py-1 rounded-lg"
           title={connectionError ?? statusLabel}
           role="status"
           aria-live="polite"
@@ -158,7 +167,7 @@ export function Header({
             }`}
             aria-hidden
           />
-          <span className="whitespace-nowrap">
+          <span className="whitespace-nowrap hidden lg:inline">
             {statusLabel}
             {showPatientCount ? ` · ${patientCount} pac.` : ''}
           </span>
