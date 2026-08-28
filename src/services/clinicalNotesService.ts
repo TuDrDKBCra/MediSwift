@@ -1,0 +1,171 @@
+import {
+  arrayUnion,
+  collection,
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { stripUndefined } from '../utils/firestore';
+import type {
+  ClinicalAddendum,
+  ClinicalNoteKind,
+  ClinicalNoteRecord,
+  ConsentimientoInformado,
+} from '../types/clinicalNote';
+
+function notesCol(patientId: string) {
+  return collection(db, 'patients', patientId, 'clinicalNotes');
+}
+
+function consentsCol(patientId: string) {
+  return collection(db, 'patients', patientId, 'consentimientos');
+}
+
+export function subscribeClinicalNotes(
+  patientId: string,
+  onData: (notes: ClinicalNoteRecord[]) => void,
+): () => void {
+  return onSnapshot(notesCol(patientId), (snap) => {
+    const notes = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ClinicalNoteRecord));
+    notes.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    onData(notes);
+  });
+}
+
+export function subscribeConsentimientos(
+  patientId: string,
+  onData: (items: ConsentimientoInformado[]) => void,
+): () => void {
+  return onSnapshot(consentsCol(patientId), (snap) => {
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ConsentimientoInformado));
+    items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    onData(items);
+  });
+}
+
+export async function upsertDraftNote(input: {
+  patientId: string;
+  kind: ClinicalNoteKind;
+  title: string;
+  body: string;
+  autorNombre: string;
+  autorCedula?: string;
+  autorUid?: string;
+  existingDraftId?: string;
+}): Promise<string> {
+  const id = input.existingDraftId || `nt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', id);
+  const payload: Partial<ClinicalNoteRecord> = {
+    id,
+    patientId: input.patientId,
+    kind: input.kind,
+    status: 'borrador',
+    title: input.title,
+    body: input.body,
+    autorNombre: input.autorNombre,
+    autorCedula: input.autorCedula,
+    autorUid: input.autorUid,
+    addenda: [],
+    updatedAt: new Date().toISOString(),
+  };
+  if (!input.existingDraftId) {
+    payload.createdAt = new Date().toISOString();
+  }
+  await setDoc(ref, stripUndefined({ ...payload, updatedAtServer: serverTimestamp() }), { merge: true });
+  return id;
+}
+
+export async function closeClinicalNote(input: {
+  patientId: string;
+  noteId: string;
+  body?: string;
+  autorNombre: string;
+  autorCedula?: string;
+  autorUid?: string;
+}): Promise<void> {
+  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId);
+  const now = new Date().toISOString();
+  await updateDoc(
+    ref,
+    stripUndefined({
+      status: 'cerrada',
+      closedAt: now,
+      updatedAt: now,
+      autorNombre: input.autorNombre,
+      autorCedula: input.autorCedula,
+      autorUid: input.autorUid,
+      ...(input.body != null ? { body: input.body } : {}),
+    }),
+  );
+}
+
+export async function createClosedNote(input: {
+  patientId: string;
+  kind: ClinicalNoteKind;
+  title: string;
+  body: string;
+  autorNombre: string;
+  autorCedula?: string;
+  autorUid?: string;
+}): Promise<string> {
+  const id = `nt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const now = new Date().toISOString();
+  await setDoc(
+    doc(db, 'patients', input.patientId, 'clinicalNotes', id),
+    stripUndefined({
+      id,
+      patientId: input.patientId,
+      kind: input.kind,
+      status: 'cerrada',
+      title: input.title,
+      body: input.body,
+      createdAt: now,
+      closedAt: now,
+      updatedAt: now,
+      autorNombre: input.autorNombre,
+      autorCedula: input.autorCedula,
+      autorUid: input.autorUid,
+      addenda: [],
+    }),
+  );
+  return id;
+}
+
+export async function appendNoteAddendum(input: {
+  patientId: string;
+  noteId: string;
+  autorNombre: string;
+  autorCedula?: string;
+  autorUid?: string;
+  texto: string;
+}): Promise<void> {
+  const entry: ClinicalAddendum = {
+    id: `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    at: new Date().toISOString(),
+    autorNombre: input.autorNombre,
+    autorCedula: input.autorCedula,
+    autorUid: input.autorUid,
+    texto: input.texto,
+  };
+  await updateDoc(doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId), {
+    addenda: arrayUnion(entry),
+    updatedAt: entry.at,
+  });
+}
+
+export async function saveConsentimiento(docu: ConsentimientoInformado): Promise<void> {
+  await setDoc(
+    doc(db, 'patients', docu.patientId, 'consentimientos', docu.id),
+    stripUndefined({ ...docu, updatedAt: serverTimestamp() }),
+    { merge: true },
+  );
+}
+
+export function kindFromDocTipo(docTipo: string): ClinicalNoteKind {
+  if (docTipo === 'evol') return 'evolucion';
+  if (docTipo === 'interconsulta') return 'interconsulta';
+  return 'historia_clinica';
+}

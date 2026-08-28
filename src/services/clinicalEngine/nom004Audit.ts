@@ -5,7 +5,8 @@ import type { Nom004AuditResult, Nom004CheckItem } from './types';
 
 export class Nom004AuditEngine {
   /**
-   * Realiza una auditoría de completitud y cumplimiento normativo NOM-004-SSA3-2012 / NOM-024-SSA3-2010
+   * Realiza una auditoría de completitud de la nota de consulta (NOM-004-SSA3-2012).
+   * El score no equivale a certificación DGIS ni a apego pleno de la norma.
    */
   static auditExpediente(
     patient: Patient,
@@ -199,7 +200,7 @@ export class Nom004AuditEngine {
     const sugerencias: string[] = [];
     if (!hasCie10) sugerencias.push('Asigne el código CIE-10 correspondiente para validez aseguradora.');
     if (!hasVitals) sugerencias.push('Capture los signos vitales del paciente para fundamentar el criterio clínico.');
-    if (!hasPronostico) sugerencias.push('Incluya el pronóstico (NOM-004 párrafo 5.4.1).');
+    if (!hasPronostico) sugerencias.push('Incluya el pronóstico (NOM-004 numeral 6.1 / 8.2).');
 
     return {
       score,

@@ -9,10 +9,20 @@ import {
   CheckCircle,
   AlertTriangle,
   User,
+  Lock,
 } from '../constants/icons';
 import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
 import { ResumenClinicoModal } from './ResumenClinicoModal';
-import { parseNotaFromPatient } from '../types/nom004';
+import { parseNotaFromPatient, compileNotaMedicaText } from '../types/nom004';
+import type { ClinicalNoteRecord } from '../types/clinicalNote';
+import {
+  appendNoteAddendum,
+  closeClinicalNote,
+  createClosedNote,
+  kindFromDocTipo,
+  subscribeClinicalNotes,
+  upsertDraftNote,
+} from '../services/clinicalNotesService';
 import { mediSwiftToAcheSwiftFormData, acheSwiftToMediSwiftPatient } from '../utils/acheSwiftAdapter';
 import { AcheSwiftSyncService, type AcheSwiftSyncMessage } from '../services/acheSwiftSyncService';
 import {
@@ -83,8 +93,23 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   const [iframeGen, setIframeGen] = useState(0);
   const [showResumenModal, setShowResumenModal] = useState(false);
   const [showBitacora, setShowBitacora] = useState(false);
+  const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
+  const [noteBusy, setNoteBusy] = useState(false);
 
   const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id || '')}&nombre=${encodeURIComponent(patient.nombre || '')}`;
+
+  useEffect(() => {
+    return subscribeClinicalNotes(patient.id, setNotes);
+  }, [patient.id]);
+
+  const kind = kindFromDocTipo(docTipo);
+  const draftNote = notes.find((n) => n.status === 'borrador' && n.kind === kind);
+  const closedNotes = notes.filter((n) => n.status === 'cerrada' && n.kind === kind);
+  const latestClosed = closedNotes[0];
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+
+
 
   useEffect(() => {
     seedPayload(patient, profile);
@@ -146,7 +171,61 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           detalle: `Guardó nota clínica (${docTipo})`,
         });
         converted.historiaClinicaCompleta = true;
-        void Promise.resolve(onSave({ ...converted, id: patient.id }))
+        const snapshot = compileNotaMedicaText(
+          parseNotaFromPatient(
+            converted.historiaClinicaNom004,
+            typeof converted.notaMedica === 'string' ? converted.notaMedica : '',
+          ),
+        );
+        const liveNotes = notesRef.current;
+        const liveKind = kindFromDocTipo(docTipo);
+        const liveDraft = liveNotes.find((n) => n.status === 'borrador' && n.kind === liveKind);
+        const liveClosed = liveNotes.find((n) => n.status === 'cerrada' && n.kind === liveKind);
+        const persistLegal = async () => {
+          if (liveDraft) {
+            await upsertDraftNote({
+              patientId: patient.id,
+              existingDraftId: liveDraft.id,
+              kind: liveKind,
+              title: DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Nota clínica',
+              body: snapshot || liveDraft.body,
+              autorNombre: actor.actorNombre,
+              autorCedula: actor.actorCedula,
+              autorUid: actor.actorUid,
+            });
+            converted.notaCerrada = false;
+            return;
+          }
+          if (liveClosed) {
+            await appendNoteAddendum({
+              patientId: patient.id,
+              noteId: liveClosed.id,
+              autorNombre: actor.actorNombre,
+              autorCedula: actor.actorCedula,
+              autorUid: actor.actorUid,
+              texto: snapshot || 'Addendum de nota cerrada',
+            });
+            converted.notaCerrada = true;
+            converted.bitacora = appendAudit(patient, {
+              ...actor,
+              action: 'nota',
+              detalle: `Addendum a nota cerrada (${docTipo}) — NOM-004 5.10`,
+            });
+            return;
+          }
+          await upsertDraftNote({
+            patientId: patient.id,
+            kind: liveKind,
+            title: DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Nota clínica',
+            body: snapshot,
+            autorNombre: actor.actorNombre,
+            autorCedula: actor.actorCedula,
+            autorUid: actor.actorUid,
+          });
+          converted.notaCerrada = false;
+        };
+        void persistLegal()
+          .then(() => Promise.resolve(onSave({ ...converted, id: patient.id })))
           .then(() => {
             setSaveState('saved');
             idleTimer = window.setTimeout(() => setSaveState('idle'), 2500);
@@ -172,7 +251,97 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
 
   const handleConfirmNew = () => {
     setConfirmNew(false);
-    postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_NEW_DOC' });
+    const actor = actorFromProfile(profile);
+    const snapshot = compileNotaMedicaText(
+      parseNotaFromPatient(
+        patient.historiaClinicaNom004,
+        typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+      ),
+    );
+    void (async () => {
+      if (draftNote) {
+        await closeClinicalNote({
+          patientId: patient.id,
+          noteId: draftNote.id,
+          body: snapshot || draftNote.body,
+          autorNombre: actor.actorNombre,
+          autorCedula: actor.actorCedula,
+          autorUid: actor.actorUid,
+        });
+      } else if (snapshot.trim()) {
+        await createClosedNote({
+          patientId: patient.id,
+          kind,
+          title: DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Nota clínica',
+          body: snapshot,
+          autorNombre: actor.actorNombre,
+          autorCedula: actor.actorCedula,
+          autorUid: actor.actorUid,
+        });
+      }
+      onSave({
+        id: patient.id,
+        notaCerrada: false,
+        bitacora: appendAudit(patient, {
+          ...actor,
+          action: 'nota',
+          detalle: 'Cerró la nota previa e inició una nueva (5.10)',
+        }),
+      });
+      postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_NEW_DOC' });
+    })().catch(() => setSaveState('error'));
+  };
+
+  const handleCloseAndSign = () => {
+    if (readOnly || noteBusy) return;
+    const actor = actorFromProfile(profile);
+    const snapshot = compileNotaMedicaText(
+      parseNotaFromPatient(
+        patient.historiaClinicaNom004,
+        typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+      ),
+    );
+    setNoteBusy(true);
+    void (async () => {
+      if (draftNote) {
+        await closeClinicalNote({
+          patientId: patient.id,
+          noteId: draftNote.id,
+          body: snapshot || draftNote.body,
+          autorNombre: actor.actorNombre,
+          autorCedula: actor.actorCedula,
+          autorUid: actor.actorUid,
+        });
+      } else {
+        await createClosedNote({
+          patientId: patient.id,
+          kind,
+          title: DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Nota clínica',
+          body: snapshot,
+          autorNombre: actor.actorNombre,
+          autorCedula: actor.actorCedula,
+          autorUid: actor.actorUid,
+        });
+      }
+      onSave({
+        id: patient.id,
+        notaCerrada: true,
+        notaFirma: {
+          nombre: actor.actorNombre,
+          cedula: actor.actorCedula,
+          at: new Date().toISOString(),
+          uid: actor.actorUid,
+        },
+        historiaClinicaCompleta: true,
+        bitacora: appendAudit(patient, {
+          ...actor,
+          action: 'nota',
+          detalle: 'Cerró y firmó la nota clínica (NOM-004 5.10–5.11)',
+        }),
+      });
+    })()
+      .catch(() => setSaveState('error'))
+      .finally(() => setNoteBusy(false));
   };
 
   const alergias = patient.historiaClinicaNom004?.alergias || patient.acheSwift?.data?.alergias_lista;
@@ -206,6 +375,17 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           className="his-btn-secondary text-xs min-h-[36px] px-3"
         >
           Nueva nota
+        </button>
+
+        <button
+          type="button"
+          disabled={readOnly || noteBusy}
+          onClick={handleCloseAndSign}
+          className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1"
+          title="Cierra la nota vigente. Lo que sigue es addendum, no tachadura (NOM-004 5.10)"
+        >
+          <Lock className="w-3.5 h-3.5" />
+          Cerrar y firmar
         </button>
 
         <span className={`inline-flex items-center gap-1.5 text-xs ${theme.muted} min-w-0`} title="Médico firmante de esta nota">
@@ -306,6 +486,22 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
         <div className="px-3 py-1.5 text-xs font-semibold bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200 border-b border-red-200 shrink-0 flex items-center gap-2">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           Alergias: {String(alergias)}
+        </div>
+      ) : null}
+
+      {latestClosed && !draftNote ? (
+        <div className="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100 border-b border-emerald-200 shrink-0 flex items-center gap-2">
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+          Nota cerrada el {latestClosed.closedAt ? new Date(latestClosed.closedAt).toLocaleString('es-MX') : '—'}{' '}
+          · {latestClosed.autorNombre}
+          {latestClosed.autorCedula ? ` · Céd. ${latestClosed.autorCedula}` : ''}. Guardar ahora crea addendum (5.10).
+          {latestClosed.addenda?.length ? ` Addenda: ${latestClosed.addenda.length}.` : ''}
+        </div>
+      ) : null}
+
+      {draftNote ? (
+        <div className={`px-3 py-1 text-[11px] shrink-0 border-b ${theme.border} ${theme.muted}`}>
+          Borrador abierto — pulse «Cerrar y firmar» para inmutabilidad NOM-004 5.10–5.11.
         </div>
       ) : null}
 

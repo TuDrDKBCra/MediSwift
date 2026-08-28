@@ -2,8 +2,139 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function userData() {
+      return get(userPath()).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn()
+        && exists(userPath())
+        && userData().activo == true;
+    }
+
+    function isAdmin() {
+      return isActiveUser() && userData().role in ['administradora', 'director'];
+    }
+
+    function clinicalWriter() {
+      return isActiveUser() && userData().role in [
+        'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
+        'coordinadora_seguros', 'administradora', 'director', 'farmacia'
+      ];
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == uid;
+      allow update: if isAdmin()
+        || (isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.activo == resource.data.activo);
+      allow delete: if false;
+    }
+
+    match /patients/{patientId} {
+      allow read: if isActiveUser();
+      allow create: if clinicalWriter();
+      allow update: if clinicalWriter();
+      allow delete: if false;
+
+      match /clinicalNotes/{noteId} {
+        allow read: if isActiveUser();
+        allow create: if clinicalWriter()
+          && request.resource.data.status in ['borrador', 'cerrada'];
+        allow update: if clinicalWriter() && (
+          (resource.data.status == 'borrador'
+            && request.resource.data.status in ['borrador', 'cerrada'])
+          || (
+            resource.data.status == 'cerrada'
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['addenda', 'updatedAt'])
+            && request.resource.data.addenda.size() == resource.data.addenda.size() + 1
+          )
+        );
+        allow delete: if false;
+      }
+
+      match /consentimientos/{consentId} {
+        allow read: if isActiveUser();
+        allow create: if clinicalWriter()
+          && request.resource.data.status in ['borrador', 'cerrada'];
+        allow update: if clinicalWriter() && resource.data.status == 'borrador';
+        allow delete: if false;
+      }
+    }
+
+    match /beds/{id} {
+      allow read: if isActiveUser();
+      allow write: if clinicalWriter();
+    }
+
+    match /staff/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin() || (isActiveUser() && userData().role in ['administradora', 'director', 'medico']);
+    }
+
+    match /meds/{id} {
+      allow read: if isActiveUser();
+      allow write: if isActiveUser() && userData().role in ['farmacia', 'administradora', 'director', 'enfermeria'];
+    }
+
+    match /med_stock_movements/{id} {
+      allow read: if isActiveUser();
+      allow create: if isActiveUser();
+      allow update, delete: if isAdmin();
+    }
+
+    match /pharmacy_requests/{id} {
+      allow read: if isActiveUser();
+      allow create, update: if clinicalWriter();
+      allow delete: if isAdmin();
+    }
+
+    match /agenda/{id} {
+      allow read: if isActiveUser();
+      allow write: if clinicalWriter();
+    }
+
+    match /announcements/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+
+    match /chat_messages/{id} {
+      allow read: if isActiveUser();
+      allow create: if isActiveUser();
+      allow update, delete: if isAdmin() || (isActiveUser() && resource.data.fromUid == request.auth.uid);
+    }
+
+    match /presence/{uid} {
+      allow read: if isActiveUser();
+      allow write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    match /settings/{docId} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+
+    match /hc_pacientes_global/{id} {
+      allow read: if isActiveUser();
+      allow write: if clinicalWriter();
+    }
+
+    match /cola_recepcion/{id} {
+      allow read: if isActiveUser();
+      allow write: if clinicalWriter();
     }
   }
 }

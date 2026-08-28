@@ -83,6 +83,7 @@ export const MODULOS_HIS = [
   { id: 'nota', label: 'Historia clínica', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
   { id: 'solicitudes', label: 'Solicitudes', iconKey: 'solicitudes', group: 'clinica' as const, shortcut: '3' },
   { id: 'receta', label: 'Receta', iconKey: 'receta', group: 'clinica' as const, shortcut: '4' },
-  { id: 'finanzas', label: 'Cobranza', iconKey: 'finanzas', group: 'cobranza' as const, shortcut: '5' },
-  { id: 'informe', label: 'Informe aseguradora', iconKey: 'informe', group: 'seguros' as const, shortcut: '6' },
+  { id: 'consentimiento', label: 'Consentimiento 10.1', iconKey: 'consentimiento', group: 'clinica' as const, shortcut: '5' },
+  { id: 'finanzas', label: 'Cobranza', iconKey: 'finanzas', group: 'cobranza' as const, shortcut: '6' },
+  { id: 'informe', label: 'Informe aseguradora', iconKey: 'informe', group: 'seguros' as const, shortcut: '7' },
 ] as const;

@@ -99,6 +99,7 @@ export const MODULE_ICONS: Record<string, LucideIcon> = {
   nota: FileText,
   solicitudes: FlaskConical,
   receta: Pill,
+  consentimiento: ShieldCheck,
   nom004: ClipboardList,
   finanzas: Wallet,
   informe: Shield,

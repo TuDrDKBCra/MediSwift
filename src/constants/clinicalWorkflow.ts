@@ -7,6 +7,7 @@ export type ClinicalEventType =
   | 'nota_ingreso_urgencias'
   | 'nota_ingreso_hospitalizacion'
   | 'nota_alta'
+  | 'consentimiento'
   | 'signos'
   | 'receta'
   | 'finanzas'
@@ -41,6 +42,7 @@ export const CLINICAL_EVENT_LABELS: Record<ClinicalEventType, string> = {
   nota_ingreso_urgencias: 'Nota de ingreso a urgencias',
   nota_ingreso_hospitalizacion: 'Nota de ingreso a hospitalización',
   nota_alta: 'Nota de alta',
+  consentimiento: 'Consentimiento informado (10.1)',
   signos: 'Signos vitales',
   receta: 'Receta',
   finanzas: 'Finanzas / cobranza',
@@ -95,6 +97,12 @@ export const FOLLOW_UP_ACTIONS: {
     label: 'Historia clínica (NOM-004)',
     description: 'Nota médica inicial estructurada',
     tab: 'nota',
+  },
+  {
+    id: 'consentimiento',
+    label: 'Consentimiento informado',
+    description: 'NOM-004 numeral 10.1 — un consentimiento por acto',
+    tab: 'consentimiento',
   },
 ];
 
