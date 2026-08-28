@@ -42,8 +42,8 @@ export function AppBanners({
           className="px-4 py-1.5 bg-mdc-teal text-mdc-navy text-xs font-semibold text-center"
           role="status"
         >
-          Modo demostración — acceso completo al HIS. Use el menú de cuenta → Vista previa de rol
-          para simular otros perfiles.
+          <span className="hidden sm:inline">Modo demostración — acceso completo al HIS. Use el menú de cuenta → Vista previa de rol para simular otros perfiles.</span>
+          <span className="sm:hidden">Modo demostración</span>
         </div>
       )}
 

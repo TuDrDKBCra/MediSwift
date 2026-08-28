@@ -108,7 +108,7 @@ export function Header({
           aria-label={`${BRAND_NAME}: ir a Inicio`}
           title="Ir a Inicio"
         >
-          <BrandLogo className="h-11 sm:h-12 lg:h-14 max-w-[min(52vw,18rem)]" alt="" plain />
+          <BrandLogo className="h-10 sm:h-11 lg:h-14 max-w-[min(42vw,11rem)] lg:max-w-[18rem]" alt="" plain />
         </button>
       </div>
 
@@ -128,15 +128,17 @@ export function Header({
               key={s.id}
               type="button"
               onClick={() => onSectionChange(s.id)}
-              className={`relative flex items-center gap-1.5 px-3 py-2 rounded-lg transition min-h-[40px] shrink-0 ${
+              className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-2 rounded-lg transition min-h-[44px] shrink-0 ${
                 active
                   ? 'bg-mdc-blue text-white font-semibold shadow-sm'
                   : 'text-slate-100 hover:text-white hover:bg-slate-700'
               }`}
               aria-current={active ? 'page' : undefined}
+              aria-label={s.label}
+              title={s.label}
             >
               <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
-              <span>{s.label}</span>
+              <span className="hidden lg:inline">{s.label}</span>
               {badge ? (
                 <span
                   className="ml-0.5 min-w-[18px] h-[18px] rounded-full bg-mdc-teal text-mdc-navy text-[10px] font-bold flex items-center justify-center px-1"

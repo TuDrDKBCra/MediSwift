@@ -139,7 +139,7 @@ export function UrgenciasCensusPanel({
   );
 
   return (
-    <section className={`rounded-2xl border p-3 space-y-2 h-full min-h-0 overflow-hidden ${theme.panel}`} aria-label="Camas y consulta">
+    <section className={`rounded-2xl border p-3 space-y-2 ${theme.panel}`} aria-label="Camas y consulta">
       {showBeds && (
         <>
           <div>
@@ -155,7 +155,7 @@ export function UrgenciasCensusPanel({
         </>
       )}
 
-      {showConsult && !compact && (
+      {showConsult && (
         <div>
           <h3 className={`text-xs font-black uppercase tracking-wide mb-2 ${theme.text}`}>
             En consulta · {inConsult.length}

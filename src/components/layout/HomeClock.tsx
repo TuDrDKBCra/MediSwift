@@ -34,7 +34,7 @@ export function HomeClock({ theme }: Props) {
   return (
     <div className={`flex items-center gap-3 rounded-2xl border px-3 py-2 ${theme.panel}`}>
       <div
-        className="relative w-14 h-14 shrink-0 rounded-full border-2 border-mdc-teal bg-slate-50 dark:bg-slate-800 shadow-inner"
+        className="relative w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-full border-2 border-mdc-teal bg-slate-50 dark:bg-slate-800 shadow-inner hidden sm:block"
         aria-hidden
       >
         <span className="absolute left-1/2 top-1 w-0.5 h-1.5 -translate-x-1/2 rounded-full bg-mdc-teal" />

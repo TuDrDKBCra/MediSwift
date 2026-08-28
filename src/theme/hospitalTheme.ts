@@ -16,18 +16,18 @@ export const BRAND = {
 } as const;
 
 export const lightTheme: Theme = {
-  bg: 'bg-slate-100',
-  panel: 'bg-white border-slate-200/90 shadow-sm text-slate-950 rounded-2xl',
-  panelAlt: 'bg-slate-50/80 border-slate-200 text-slate-900 rounded-xl',
-  input: 'bg-white border-slate-300 text-slate-950 placeholder:text-slate-500 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 font-medium rounded-xl transition',
+  bg: 'bg-slate-200',
+  panel: 'bg-white border-slate-400 shadow-sm text-slate-950 rounded-2xl',
+  panelAlt: 'bg-slate-100 border-slate-400 text-slate-950 rounded-xl',
+  input: 'bg-white border-slate-400 text-slate-950 placeholder:text-slate-600 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/25 font-medium rounded-xl transition',
   text: 'text-slate-950',
-  muted: 'text-slate-600',
+  muted: 'text-slate-700',
   accent: 'bg-[#006a6a] hover:bg-[#004f4f] text-white font-bold rounded-full shadow-sm transition',
   accentGreen: 'bg-[#006a6a] hover:bg-[#004f4f] text-white font-bold rounded-full shadow-sm transition',
-  header: 'bg-white/95 backdrop-blur-md border-slate-200/80',
-  border: 'border-slate-200',
-  textAccent: 'text-teal-700 font-bold',
-  content: 'bg-slate-100',
+  header: 'bg-white border-slate-400',
+  border: 'border-slate-400',
+  textAccent: 'text-teal-800 font-bold',
+  content: 'bg-slate-200',
   surface: 'bg-white',
 };
 
