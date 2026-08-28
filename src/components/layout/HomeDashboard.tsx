@@ -10,6 +10,7 @@ import type { UserRole } from '../../types/auth';
 import { AlertTriangle, Users, ArrowRight } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeWorklist } from './HomeWorklist';
+import { HomeClock } from './HomeClock';
 import { buildDashboardWorklist } from '../../utils/dashboardWorklist';
 
 const AgendaCalendar = lazy(() =>
@@ -74,7 +75,7 @@ export function HomeDashboard({
 
   return (
     <div className="max-w-[96rem] mx-auto p-3 sm:p-4 lg:p-5 space-y-4 pb-8">
-      <header className="flex flex-wrap items-center justify-between gap-2 px-1" aria-label="Bienvenida">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-1" aria-label="Bienvenida">
         <div className="min-w-0">
           <h1 className={`text-lg sm:text-xl font-black ${theme.text}`}>{BRAND_NAME}</h1>
           <p className={`text-xs sm:text-sm ${theme.muted}`}>
@@ -83,6 +84,7 @@ export function HomeDashboard({
             {ROLE_LABELS[role]}
           </p>
         </div>
+        <HomeClock theme={theme} />
       </header>
 
       {primaryUrgent && (
@@ -103,9 +105,27 @@ export function HomeDashboard({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-7 space-y-4 min-w-0">
+        <div className="lg:col-span-8 min-w-0 order-2 lg:order-1">
+          <Suspense
+            fallback={
+              <div className={`rounded-2xl border p-6 text-center text-sm ${theme.panel} ${theme.muted}`}>
+                Cargando agenda…
+              </div>
+            }
+          >
+            <AgendaCalendar
+              theme={theme}
+              isDark={isDark}
+              patients={patients}
+              actorName={displayName}
+              onOpenPatient={onSelectPatient}
+            />
+          </Suspense>
+        </div>
+
+        <aside className="lg:col-span-4 min-w-0 order-1 lg:order-2 space-y-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-4.5rem)] lg:overflow-y-auto">
           {allowedSections.includes('urgencias') && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <StatCard theme={theme} label="En espera" value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600' : 'text-teal-600'} icon={Users} />
               <StatCard theme={theme} label="En consulta" value={inConsult} accent="text-mdc-teal" icon={Users} />
               <StatCard theme={theme} label="Activos" value={totalActive} accent="text-mdc-blue dark:text-sky-400" icon={Users} />
@@ -127,7 +147,7 @@ export function HomeDashboard({
             <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>
               Módulos
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
               {tiles.map((section) => {
                 const Icon = section.icon;
                 const badge =
@@ -139,7 +159,7 @@ export function HomeDashboard({
                     key={section.id}
                     type="button"
                     onClick={() => onNavigate(section.id)}
-                    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl border min-h-[52px] text-left ${theme.panel} ${
+                    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl border min-h-[48px] text-left ${theme.panel} ${
                       section.id === 'urgencias' && waitingTriage > 0 ? 'ring-2 ring-red-500' : ''
                     }`}
                   >
@@ -155,26 +175,7 @@ export function HomeDashboard({
               })}
             </div>
           </section>
-        </div>
-
-        <div className="lg:col-span-5 min-w-0">
-          <Suspense
-            fallback={
-              <div className={`rounded-2xl border p-6 text-center text-sm ${theme.panel} ${theme.muted}`}>
-                Cargando agenda…
-              </div>
-            }
-          >
-            <AgendaCalendar
-              theme={theme}
-              isDark={isDark}
-              patients={patients}
-              actorName={displayName}
-              onOpenPatient={onSelectPatient}
-              compact
-            />
-          </Suspense>
-        </div>
+        </aside>
       </div>
     </div>
   );

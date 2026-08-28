@@ -137,7 +137,7 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
     const now = Date.now();
     return visible
       .filter((e) => e.status !== 'cancelada' && e.status !== 'realizada' && new Date(e.end).getTime() >= now)
-      .slice(0, 5);
+      .slice(0, 8);
   }, [visible]);
 
   return (
@@ -147,9 +147,7 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
           <Calendar className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
           <div className="min-w-0">
             <h2 className={`text-sm font-black ${theme.text}`}>Agenda</h2>
-            {!compact && (
-              <p className={`text-xs ${theme.muted}`}>Arrastre para reagendar · pulse un hueco para crear</p>
-            )}
+            <p className={`text-xs ${theme.muted}`}>Mes · arrastre para reagendar · pulse un hueco para crear</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -219,16 +217,20 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
         </div>
       )}
 
-      <div className={`agenda-calendar px-2 sm:px-3 py-2 ${isDark ? 'agenda-calendar-dark' : ''}`}>
+      <div
+        className={`agenda-calendar px-2 sm:px-3 py-2 ${compact ? 'h-[min(64vh,640px)] min-h-[440px]' : 'h-[min(78vh,840px)] min-h-[580px]'} ${
+          isDark ? 'agenda-calendar-dark' : ''
+        }`}
+      >
         {loading && <p className={`text-center text-xs py-6 ${theme.muted}`}>Cargando agenda…</p>}
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
           locale={esLocale}
-          initialView={compact ? 'timeGridDay' : 'timeGridWeek'}
+          initialView="dayGridMonth"
           headerToolbar={{
             left: 'prev,next today',
             center: 'title',
-            right: compact ? 'timeGridDay,timeGridWeek,listWeek' : 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
           }}
           buttonText={{
             today: 'Hoy',
@@ -237,7 +239,8 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
             day: 'Día',
             list: 'Lista',
           }}
-          height={compact ? 380 : 520}
+          height="100%"
+          expandRows
           nowIndicator
           selectable
           selectMirror
@@ -257,7 +260,7 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
         />
       </div>
 
-      {!compact && upcoming.length > 0 && (
+      {upcoming.length > 0 && (
         <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-700">
           <p className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>Próximas</p>
           <ul className="space-y-1.5">

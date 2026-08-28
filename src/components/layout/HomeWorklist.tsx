@@ -44,7 +44,7 @@ export function HomeWorklist({ theme, items, onNavigate }: Props) {
               <button
                 type="button"
                 onClick={() => onNavigate(item.section)}
-                className="w-full text-left px-4 py-2.5 min-h-[48px] flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                className="w-full text-left px-3 py-2 min-h-[44px] flex items-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50"
               >
                 <Icon
                   className={`w-4 h-4 shrink-0 ${item.urgency === 'high' ? 'text-red-600' : 'text-mdc-teal'}`}

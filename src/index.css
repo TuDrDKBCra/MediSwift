@@ -455,6 +455,10 @@
   /* ========================================================================= */
   /* GOOGLE MATERIAL DESIGN 3 (MD3) TOKENS & UTILITIES                         */
   /* ========================================================================= */
+  .agenda-calendar {
+    display: flex;
+    flex-direction: column;
+  }
   .agenda-calendar .fc {
     --fc-border-color: var(--his-border);
     --fc-button-bg-color: var(--md-sys-color-primary, #006a6a);
@@ -466,10 +470,16 @@
     --fc-page-bg-color: transparent;
     --fc-neutral-bg-color: var(--his-panel-header);
     font-family: inherit;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+  .agenda-calendar .fc .fc-daygrid-day-frame {
+    min-height: 5.75rem;
   }
   .agenda-calendar .fc .fc-toolbar-title {
-    font-size: 0.95rem;
+    font-size: 1.05rem;
     font-weight: 800;
     color: var(--his-text);
   }
