@@ -14,6 +14,7 @@ import { NotaMedicaTab } from '../NotaMedicaTab';
 import { SolicitudesTab } from '../SolicitudesTab';
 import { RecetaTab } from '../RecetaTab';
 import { Nom004Tab } from '../Nom004Tab';
+import { ConsentimientoTab } from '../ConsentimientoTab';
 import { FinanzasTab } from '../FinanzasTab';
 import { InformeAseguradoraTab } from '../InformeAseguradoraTab';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
@@ -232,6 +233,15 @@ export function UrgenciasWorkspace({
                   )}
                   {activeTab === 'nom004' && (
                     <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
+                  )}
+                  {activeTab === 'consentimiento' && (
+                    <ConsentimientoTab
+                      patient={activePatient}
+                      theme={theme}
+                      readOnly={tabReadOnly}
+                      profile={uiProfile}
+                      onSave={onSavePatient}
+                    />
                   )}
                   {activeTab === 'finanzas' && (
                     <FinanzasTab

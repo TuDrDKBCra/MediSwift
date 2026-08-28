@@ -16,6 +16,7 @@ export type ClinicalTabId =
   | 'solicitudes'
   | 'receta'
   | 'nom004'
+  | 'consentimiento'
   | 'finanzas'
   | 'informe';
 

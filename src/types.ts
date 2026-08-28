@@ -80,6 +80,8 @@ export interface Patient {
   anuladoMotivo?: string;
   /** Médico que firma la última nota clínica guardada. */
   notaFirma?: NotaFirma;
+  /** true cuando la nota vigente está cerrada (NOM-004 5.10–5.11). */
+  notaCerrada?: boolean;
   /**
    * Formulario completo de AcheSwift (no proyectar a HIS = no perder campos).
    * Fuente de verdad clínica junto con las proyecciones HIS.
