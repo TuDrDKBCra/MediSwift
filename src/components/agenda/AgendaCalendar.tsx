@@ -23,6 +23,8 @@ interface Props {
   actorName: string;
   onOpenPatient?: (id: string) => void;
   compact?: boolean;
+  /** Ocupa el alto del contenedor (pantalla de Inicio sin scroll). */
+  fill?: boolean;
 }
 
 const KINDS: Array<AgendaKind | 'todas'> = ['todas', 'cirugia', 'cita', 'recordatorio'];
@@ -39,7 +41,7 @@ function newDraft(start: Date, end: Date, kind: AgendaKind = 'cita'): AgendaEven
   };
 }
 
-export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatient, compact }: Props) {
+export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatient, compact, fill }: Props) {
   const { events, loading, error, saveEvent, moveEvent, postponeEvent, deleteEvent } = useAgenda(true);
   const [kindFilter, setKindFilter] = useState<AgendaKind | 'todas'>('todas');
   const [editing, setEditing] = useState<AgendaEvent | null>(null);
@@ -141,13 +143,15 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
   }, [visible]);
 
   return (
-    <section className={`rounded-2xl border overflow-hidden ${theme.panel}`} aria-label="Agenda hospitalaria">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-700">
+    <section className={`rounded-2xl border overflow-hidden ${theme.panel} ${fill ? 'h-full min-h-0 flex flex-col' : ''}`} aria-label="Agenda hospitalaria">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-700 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Calendar className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
           <div className="min-w-0">
             <h2 className={`text-sm font-black ${theme.text}`}>Agenda</h2>
-            <p className={`text-xs ${theme.muted}`}>Mes · arrastre para reagendar · pulse un hueco para crear</p>
+            {!fill && (
+              <p className={`text-xs ${theme.muted}`}>Mes · arrastre para reagendar · pulse un hueco para crear</p>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -218,9 +222,13 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
       )}
 
       <div
-        className={`agenda-calendar px-2 sm:px-3 py-2 ${compact ? 'h-[min(64vh,640px)] min-h-[440px]' : 'h-[min(78vh,840px)] min-h-[580px]'} ${
-          isDark ? 'agenda-calendar-dark' : ''
-        }`}
+        className={`agenda-calendar px-3 sm:px-4 py-2 ${
+          fill
+            ? 'flex-1 min-h-0'
+            : compact
+              ? 'h-[min(52vh,480px)] min-h-[380px]'
+              : 'h-[min(58vh,560px)] min-h-[440px]'
+        } ${isDark ? 'agenda-calendar-dark' : ''}`}
       >
         {loading && <p className={`text-center text-xs py-6 ${theme.muted}`}>Cargando agenda…</p>}
         <FullCalendar
@@ -263,7 +271,7 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
         />
       </div>
 
-      {upcoming.length > 0 && (
+      {!fill && upcoming.length > 0 && (
         <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-700">
           <p className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>Próximas</p>
           <ul className="space-y-1.5">

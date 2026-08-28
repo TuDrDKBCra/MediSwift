@@ -139,14 +139,16 @@ export function UrgenciasCensusPanel({
   );
 
   return (
-    <section className={`rounded-2xl border p-4 space-y-4 ${theme.panel}`} aria-label="Camas y consulta">
+    <section className={`rounded-2xl border p-3 space-y-2 h-full min-h-0 overflow-hidden ${theme.panel}`} aria-label="Camas y consulta">
       {showBeds && (
         <>
           <div>
             <h2 className={`text-sm font-black ${theme.text}`}>Camas · disponibilidad</h2>
-            <p className={`text-[11px] ${theme.muted}`}>
-              Verde libre · rojo ocupada · ámbar limpieza · violeta reservada · gris mantenimiento
-            </p>
+            {!compact && (
+              <p className={`text-[11px] ${theme.muted}`}>
+                Verde libre · rojo ocupada · ámbar limpieza · violeta reservada · gris mantenimiento
+              </p>
+            )}
           </div>
           <AreaBoard title="Urgencias" beds={urgBeds} onSelectPatient={onSelectPatient} />
           <AreaBoard title="Hospitalización" beds={hospBeds} onSelectPatient={onSelectPatient} />

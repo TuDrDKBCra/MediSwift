@@ -23,7 +23,7 @@ const ICONS: Record<string, typeof DollarSign> = {
 export function HomeWorklist({ theme, items, onNavigate }: Props) {
   if (items.length === 0) {
     return (
-      <section className={`rounded-2xl border px-4 py-3 ${theme.panel}`}>
+      <section className={`rounded-2xl border px-3 py-2.5 shrink-0 ${theme.panel}`}>
         <h2 className={`text-sm font-black ${theme.text}`}>Pendiente a primera vista</h2>
         <p className={`text-xs mt-1 ${theme.muted}`}>No hay cobros, consumibles ni trámites atrasados.</p>
       </section>
@@ -31,20 +31,19 @@ export function HomeWorklist({ theme, items, onNavigate }: Props) {
   }
 
   return (
-    <section className={`rounded-2xl border ${theme.panel}`} aria-label="Pendiente a primera vista">
-      <div className="px-4 pt-3 pb-2">
+    <section className={`rounded-2xl border shrink-0 ${theme.panel}`} aria-label="Pendiente a primera vista">
+      <div className="px-3 pt-2.5 pb-1.5">
         <h2 className={`text-sm font-black ${theme.text}`}>Pendiente a primera vista</h2>
-        <p className={`text-[11px] ${theme.muted}`}>Cobranza, farmacia, honorarios y trámites por cerrar</p>
       </div>
-      <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+      <ul className="grid grid-cols-1 sm:grid-cols-2">
         {items.map((item) => {
           const Icon = ICONS[item.id] || ClipboardList;
           return (
-            <li key={item.id}>
+            <li key={item.id} className="border-t border-slate-200 dark:border-slate-700">
               <button
                 type="button"
                 onClick={() => onNavigate(item.section)}
-                className="w-full text-left px-3 py-2 min-h-[44px] flex items-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                className="w-full text-left px-3 py-2 min-h-[44px] flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
               >
                 <Icon
                   className={`w-4 h-4 shrink-0 ${item.urgency === 'high' ? 'text-red-600' : 'text-mdc-teal'}`}
@@ -52,7 +51,7 @@ export function HomeWorklist({ theme, items, onNavigate }: Props) {
                 />
                 <span className="min-w-0 flex-1">
                   <span className={`block text-sm font-bold ${theme.text}`}>{item.label}</span>
-                  <span className={`block text-[11px] ${theme.muted}`}>{item.hint}</span>
+                  <span className={`block text-[11px] truncate ${theme.muted}`}>{item.hint}</span>
                 </span>
                 <span className="text-right shrink-0">
                   <span className={`block text-sm font-black ${item.urgency === 'high' ? 'text-red-600' : theme.text}`}>

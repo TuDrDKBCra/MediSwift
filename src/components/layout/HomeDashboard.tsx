@@ -74,11 +74,11 @@ export function HomeDashboard({
   );
 
   return (
-    <div className="max-w-[96rem] mx-auto p-3 sm:p-4 lg:p-5 space-y-4 pb-8">
-      <header className="flex flex-wrap items-center justify-between gap-3 px-1" aria-label="Bienvenida">
+    <div className="h-full min-h-0 max-w-[88rem] mx-auto w-full px-3 lg:px-5 py-3 flex flex-col gap-3 overflow-hidden max-lg:overflow-y-auto">
+      <header className="flex flex-wrap items-center justify-between gap-3 shrink-0" aria-label="Bienvenida">
         <div className="min-w-0">
-          <h1 className={`text-lg sm:text-xl font-black ${theme.text}`}>{BRAND_NAME}</h1>
-          <p className={`text-xs sm:text-sm ${theme.muted}`}>
+          <h1 className={`text-base sm:text-lg font-black leading-tight ${theme.text}`}>{BRAND_NAME}</h1>
+          <p className={`text-xs ${theme.muted}`}>
             <span className="font-semibold text-mdc-teal">{displayName}</span>
             {' · '}
             {ROLE_LABELS[role]}
@@ -91,7 +91,7 @@ export function HomeDashboard({
         <button
           type="button"
           onClick={() => onNavigate('urgencias')}
-          className="w-full rounded-xl border-2 border-red-600 bg-red-600 hover:bg-red-700 text-white px-4 py-3 text-left shadow-md transition group"
+          className="shrink-0 w-full rounded-xl border-2 border-red-600 bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 text-left shadow-md transition group"
         >
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-bold">
@@ -104,11 +104,11 @@ export function HomeDashboard({
         </button>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-8 min-w-0 order-2 lg:order-1">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-7 min-w-0 min-h-0 h-full">
           <Suspense
             fallback={
-              <div className={`rounded-2xl border p-6 text-center text-sm ${theme.panel} ${theme.muted}`}>
+              <div className={`h-full rounded-2xl border p-6 text-center text-sm ${theme.panel} ${theme.muted}`}>
                 Cargando agenda…
               </div>
             }
@@ -119,13 +119,14 @@ export function HomeDashboard({
               patients={patients}
               actorName={displayName}
               onOpenPatient={onSelectPatient}
+              fill
             />
           </Suspense>
         </div>
 
-        <aside className="lg:col-span-4 min-w-0 order-1 lg:order-2 space-y-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-4.5rem)] lg:overflow-y-auto">
+        <aside className="lg:col-span-5 min-w-0 min-h-0 h-full flex flex-col gap-3 overflow-hidden">
           {allowedSections.includes('urgencias') && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="shrink-0 grid grid-cols-3 gap-2">
               <StatCard theme={theme} label="En espera" value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600' : 'text-teal-600'} icon={Users} />
               <StatCard theme={theme} label="En consulta" value={inConsult} accent="text-mdc-teal" icon={Users} />
               <StatCard theme={theme} label="Activos" value={totalActive} accent="text-mdc-blue dark:text-sky-400" icon={Users} />
@@ -137,17 +138,20 @@ export function HomeDashboard({
 
           <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
 
-          <UrgenciasCensusPanel
-            theme={theme}
-            patients={patients}
-            onSelectPatient={onSelectPatient || (() => undefined)}
-          />
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <UrgenciasCensusPanel
+              theme={theme}
+              patients={patients}
+              onSelectPatient={onSelectPatient || (() => undefined)}
+              compact
+            />
+          </div>
 
-          <section aria-labelledby="modulos-heading">
-            <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-2 ${theme.muted}`}>
+          <section className="shrink-0" aria-labelledby="modulos-heading">
+            <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-1.5 ${theme.muted}`}>
               Módulos
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {tiles.map((section) => {
                 const Icon = section.icon;
                 const badge =
@@ -159,12 +163,12 @@ export function HomeDashboard({
                     key={section.id}
                     type="button"
                     onClick={() => onNavigate(section.id)}
-                    className={`relative flex items-center gap-3 px-4 py-3 rounded-xl border min-h-[48px] text-left ${theme.panel} ${
+                    className={`relative flex items-center gap-2 px-3 py-2 rounded-xl border min-h-[44px] text-left ${theme.panel} ${
                       section.id === 'urgencias' && waitingTriage > 0 ? 'ring-2 ring-red-500' : ''
                     }`}
                   >
-                    <Icon className="w-5 h-5 text-mdc-teal shrink-0" strokeWidth={1.75} />
-                    <span className="text-sm font-semibold">{section.label}</span>
+                    <Icon className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
+                    <span className="text-xs font-semibold truncate">{section.label}</span>
                     {badge ? (
                       <span className="ml-auto min-w-[18px] h-[18px] rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center px-1">
                         {badgeCount > 9 ? '9+' : badgeCount}
@@ -195,7 +199,7 @@ function StatCard({
   icon: LucideIcon;
 }) {
   return (
-    <div className={`rounded-xl border px-3 py-2 min-w-[5.5rem] ${theme.panel}`} role="group" aria-label={`${label}: ${value}`}>
+    <div className={`rounded-xl border px-3 py-2 min-w-[4.5rem] ${theme.panel}`} role="group" aria-label={`${label}: ${value}`}>
       <div className="flex items-center gap-1.5">
         <Icon className={`w-3.5 h-3.5 ${accent}`} strokeWidth={1.75} aria-hidden />
         <span className={`text-[10px] uppercase font-bold ${theme.muted}`}>{label}</span>

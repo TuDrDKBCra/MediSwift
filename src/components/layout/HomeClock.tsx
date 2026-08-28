@@ -32,7 +32,7 @@ export function HomeClock({ theme }: Props) {
   const dateLabel = dateRaw.charAt(0).toUpperCase() + dateRaw.slice(1);
 
   return (
-    <div className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${theme.panel}`}>
+    <div className={`flex items-center gap-3 rounded-2xl border px-3 py-2 ${theme.panel}`}>
       <div
         className="relative w-14 h-14 shrink-0 rounded-full border-2 border-mdc-teal bg-slate-50 dark:bg-slate-800 shadow-inner"
         aria-hidden
