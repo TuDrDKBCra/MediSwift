@@ -1,7 +1,49 @@
+export function localDateISO(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function calendarDateParts(
+  raw?: string | Date | null,
+  fallbackNow = true,
+): { dd: string; mm: string; yyyy: string; yy: string } | null {
+  const fromLocal = (d: Date) => ({
+    dd: String(d.getDate()).padStart(2, '0'),
+    mm: String(d.getMonth() + 1).padStart(2, '0'),
+    yyyy: String(d.getFullYear()),
+    yy: String(d.getFullYear()).slice(-2),
+  });
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) return fromLocal(raw);
+  const value = String(raw || '').trim();
+  if (!value) return fallbackNow ? fromLocal(new Date()) : null;
+  const dmy = value.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})/);
+  if (dmy) {
+    const yyyy = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+    return { dd: dmy[1].padStart(2, '0'), mm: dmy[2].padStart(2, '0'), yyyy, yy: yyyy.slice(-2) };
+  }
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    const rest = value.slice(10);
+    if (!rest || /^T00:00:00(\.0+)?Z?$/.test(rest)) {
+      return { yyyy: iso[1], mm: iso[2], dd: iso[3], yy: iso[1].slice(-2) };
+    }
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return fromLocal(parsed);
+    return { yyyy: iso[1], mm: iso[2], dd: iso[3], yy: iso[1].slice(-2) };
+  }
+  const parsed = parseFlexibleDate(value);
+  if (parsed) return fromLocal(parsed);
+  return fallbackNow ? fromLocal(new Date()) : null;
+}
+
 export function parseFlexibleDate(raw?: string): Date | null {
   if (!raw) return null;
   const value = String(raw).trim();
   if (!value) return null;
+  const isoDay = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoDay) {
+    const d = new Date(Number(isoDay[1]), Number(isoDay[2]) - 1, Number(isoDay[3]));
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
   if (value.includes('/')) {
     const parts = value.split('/');
     if (parts.length >= 3) {

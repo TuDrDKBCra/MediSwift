@@ -3,6 +3,7 @@ import type { Patient } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import type { UserProfile } from '../types/auth';
 import { physicianFromProfile } from './print.ts';
+import { calendarDateParts } from './datetime.ts';
 
 export function splitPatientName(fullName: string): {
   nombres: string;
@@ -89,23 +90,14 @@ export function buildTratamientoCompleto(patient: Patient, hc?: NotaMedicaNom004
   return parts.join('\n\n');
 }
 
-export function ingresoDateParts(patient: Patient): { dd: string; mm: string; yy: string } {
-  const src = patient.fechaIngreso ? new Date(patient.fechaIngreso) : new Date();
-  const valid = !Number.isNaN(src.getTime()) ? src : new Date();
-  return {
-    dd: String(valid.getDate()).padStart(2, '0'),
-    mm: String(valid.getMonth() + 1).padStart(2, '0'),
-    yy: String(valid.getFullYear()).slice(-2),
-  };
+export function ingresoDateParts(patient: Patient): { dd: string; mm: string; yy: string; yyyy: string } {
+  const p = calendarDateParts(patient.fechaIngreso) || calendarDateParts(new Date())!;
+  return { dd: p.dd, mm: p.mm, yy: p.yy, yyyy: p.yyyy };
 }
 
-export function todayDateParts(): { dd: string; mm: string; yy: string } {
-  const today = new Date();
-  return {
-    dd: String(today.getDate()).padStart(2, '0'),
-    mm: String(today.getMonth() + 1).padStart(2, '0'),
-    yy: String(today.getFullYear()).slice(-2),
-  };
+export function todayDateParts(): { dd: string; mm: string; yy: string; yyyy: string } {
+  const p = calendarDateParts(new Date())!;
+  return { dd: p.dd, mm: p.mm, yy: p.yy, yyyy: p.yyyy };
 }
 
 

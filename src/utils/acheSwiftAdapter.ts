@@ -3,6 +3,7 @@ import type { NotaMedicaNom004, PediatricoInfo, SomatometriaInfo } from '../type
 import { compileNotaMedicaText } from '../types/nom004.ts';
 import { stripUndefined } from './firestore.ts';
 import { makeClinicalEvent, appendClinicalEvent, hasHistoriaClinicaInicial } from './clinicalEvents.ts';
+import { localDateISO } from './datetime.ts';
 
 /**
  * Interfaz de la estructura de datos nativa de Ache-Swift (form data y cloud data)
@@ -56,6 +57,9 @@ export interface AcheSwiftFormData {
   padecimiento?: string;
   padecimiento_actual?: string;
   padecimientoActual?: string;
+  padecimiento_informe?: string;
+  ic_resumen_clinico?: string;
+  rm_texto?: string;
 
   // Antecedentes Heredofamiliares
   ahf_dm?: string;
@@ -321,6 +325,42 @@ export function assembleFullName(data: AcheSwiftFormData): string {
   return 'Paciente sin nombre';
 }
 
+/** Padecimiento capturado en HC o en el informe (interconsulta / resumen / campo del formato). */
+export function extractPadecimiento(asData: AcheSwiftFormData): string {
+  const direct = [
+    asData.padecimiento,
+    asData.padecimiento_actual,
+    asData.padecimientoActual,
+    asData.padecimiento_informe,
+  ]
+    .map((v) => String(v || '').trim())
+    .find(Boolean);
+  if (direct) return direct;
+  const ic = String(asData.ic_resumen_clinico || '').trim();
+  if (ic) {
+    const m = ic.match(/PADECIMIENTO ACTUAL:\s*([\s\S]*?)(?:\n\n[A-ZÁÉÍÓÚÑÜ ]{4,}:|$)/i);
+    const block = (m?.[1] || '').trim();
+    if (block && !/se prellenar/i.test(block) && block !== '(Sin descripción de padecimiento capturada en HC)') {
+      return block;
+    }
+  }
+  return String(asData.rm_texto || '').trim();
+}
+
+function mergeNom004(incoming: NotaMedicaNom004, existing?: NotaMedicaNom004 | null): NotaMedicaNom004 {
+  if (!existing) return incoming;
+  const out: NotaMedicaNom004 = { ...existing };
+  (Object.keys(incoming) as (keyof NotaMedicaNom004)[]).forEach((key) => {
+    const val = incoming[key];
+    if (typeof val === 'string' && val.trim()) {
+      (out as unknown as Record<string, unknown>)[key] = val;
+    } else if (val && typeof val === 'object' && !Array.isArray(val)) {
+      (out as unknown as Record<string, unknown>)[key] = { ...((existing[key] as object) || {}), ...val };
+    }
+  });
+  return out;
+}
+
 /**
  * Convierte el formulario/documento de Ache-Swift a la estructura NOM-004 de Medi-Swift (11 Secciones)
  */
@@ -447,7 +487,7 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
 
   return {
     motivoConsulta: asData.motivo || asData.motivo_consulta || asData.motivoConsulta || '',
-    padecimientoActual: asData.padecimiento || asData.padecimiento_actual || asData.padecimientoActual || '',
+    padecimientoActual: extractPadecimiento(asData),
     antecedentesHeredofamiliares: ahf,
     antecedentesPersonalesNoPatologicos: apnp,
     antecedentesPersonalesPatologicos: app,
@@ -552,16 +592,28 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     eventosClinicos = appendClinicalEvent(existing || { id, nombre, fechaIngreso: '', prioridad: 'Verde', estado: 'En consulta', aseguradora: 'Particular', edad: edadNum }, evoEvent);
   }
 
-  // Preservar historia clínica inicial si ya existía y el documento actual es solo una nota de evolución
-  const finalNom004 =
-    isEvolution && existing?.historiaClinicaNom004 && hasHistoriaClinicaInicial(existing)
-      ? existing.historiaClinicaNom004
-      : nom004;
+  const isAuxDoc =
+    isEvolution ||
+    asData._doc_tipo === 'interconsulta_medica' ||
+    asData._doc_tipo === 'resumen_medico';
+  const padFromInforme = extractPadecimiento(asData);
+
+  let finalNom004: NotaMedicaNom004;
+  if (isAuxDoc && existing?.historiaClinicaNom004 && (isEvolution ? hasHistoriaClinicaInicial(existing) : true)) {
+    finalNom004 = { ...existing.historiaClinicaNom004 };
+    if (padFromInforme) finalNom004.padecimientoActual = padFromInforme;
+    if (nom004.diagnostico?.trim() && !finalNom004.diagnostico?.trim()) {
+      finalNom004.diagnostico = nom004.diagnostico;
+    }
+  } else {
+    finalNom004 = mergeNom004(nom004, existing?.historiaClinicaNom004);
+    if (padFromInforme) finalNom004.padecimientoActual = padFromInforme;
+  }
 
   const finalNotaMedica =
-    isEvolution && existing?.notaMedica && existing.historiaClinicaCompleta
+    isAuxDoc && existing?.notaMedica && existing.historiaClinicaCompleta && !padFromInforme
       ? existing.notaMedica
-      : notaMedicaCompiled;
+      : compileNotaMedicaText(finalNom004) || notaMedicaCompiled;
 
   // Determinar estado hospitalario y área
   const rawEstado = String(asData.estado || '').toLowerCase().trim();
@@ -590,7 +642,9 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
   }
 
   // Fecha y hora de recepción limpias
-  const rawFecha = String(asData.fecha_hc || asData.fecha || asData.fechaIngreso || asData.guardado_local || existing?.fechaIngreso || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  const rawFecha = String(
+    asData.fecha_hc || asData.fecha || asData.fechaIngreso || existing?.fechaIngreso || localDateISO(),
+  ).slice(0, 10);
   
   let rawHora = existing?.horaRecepcion ? String(existing.horaRecepcion) : '';
   if (!rawHora && asData.guardado_local) {
@@ -698,7 +752,7 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     aseguradora: keep(patient.aseguradora, preserved.aseguradora || 'Particular'),
     n_poliza: keep(patient.poliza, preserved.n_poliza),
     n_siniestro: keep(patient.siniestro, preserved.n_siniestro),
-    fecha_hc: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : new Date().toISOString().slice(0, 10),
+    fecha_hc: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : localDateISO(),
 
     pa: keep(sv.ta, preserved.pa || preserved.sv_ta),
     sv_ta: keep(sv.ta, preserved.sv_ta),
@@ -723,6 +777,7 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     motivoConsulta: keep(hc.motivoConsulta, preserved.motivoConsulta),
     padecimiento: keep(hc.padecimientoActual, preserved.padecimiento || preserved.padecimientoActual),
     padecimientoActual: keep(hc.padecimientoActual, preserved.padecimientoActual),
+    padecimiento_informe: keep(hc.padecimientoActual, preserved.padecimiento_informe),
     ahf_otros: keep(hc.antecedentesHeredofamiliares, preserved.ahf_otros),
     antecedentesHeredofamiliares: keep(hc.antecedentesHeredofamiliares, preserved.antecedentesHeredofamiliares),
     apnp_otros: keep(hc.antecedentesPersonalesNoPatologicos, preserved.apnp_otros),

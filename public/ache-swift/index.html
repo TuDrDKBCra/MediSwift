@@ -4405,6 +4405,8 @@
       </div>
       <button type="button" class="btn-ui muted" onclick="cerrarPreviewInforme()">✕ Cerrar</button>
     </div>
+    <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin:0 0 6px;">Padecimiento actual (se copia a la historia clínica)</label>
+    <textarea id="informe_padecimiento_hc" rows="3" style="width:100%;min-height:64px;margin-bottom:8px;border:1px solid #cbd5e1;border-radius:8px;padding:8px;font:inherit;" placeholder="Lo que escriba aquí pasa a la HC al cerrar, imprimir o descargar el informe."></textarea>
     <div style="flex:1;background:#e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:10px;border:1px solid #cbd5e1;">
       <iframe id="informe_preview_frame" title="Informe rellenado para impresión" style="width:100%;height:100%;border:none;background:#fff;"></iframe>
     </div>
@@ -5281,6 +5283,12 @@ service cloud.firestore {
         </select>
       </div>
     </div>
+    <div class="grid" style="margin-top:6px;">
+      <div class="field full">
+        <label>Padecimiento actual (informe → se copia a la historia clínica)</label>
+        <textarea name="padecimiento_informe" rows="3" class="auto-grow" placeholder="Describa el padecimiento en el informe; se guarda también en la HC." oninput="if(typeof syncPadecimientoInformeHc==='function')syncPadecimientoInformeHc('informe')"></textarea>
+      </div>
+    </div>
     <div class="grid g2" id="chubb_extra" style="display:none;">
       <div class="field"><label>Tipo de padecimiento</label>
         <select name="tipo_padecimiento">
@@ -5369,7 +5377,7 @@ service cloud.firestore {
   <div class="grid">
     <div class="field full">
       <label>Descripción del padecimiento actual</label>
-      <textarea name="padecimiento" rows="1"></textarea>
+      <textarea name="padecimiento" rows="1" oninput="if(typeof syncPadecimientoInformeHc==='function')syncPadecimientoInformeHc('hc')"></textarea>
     </div>
   </div>
 
@@ -6960,6 +6968,38 @@ function getFormData() {
   return data;
 }
 
+function leerPadecimientoActual() {
+  const names = ['padecimiento_informe', 'padecimiento', 'ic_resumen_clinico'];
+  for (const n of names) {
+    const el = document.querySelector('#print-area [name="' + n + '"]');
+    const v = el && String(el.value || '').trim();
+    if (v && !/se prellenar/i.test(v)) return v;
+  }
+  const modal = document.getElementById('informe_padecimiento_hc');
+  return modal && String(modal.value || '').trim() || '';
+}
+
+function aplicarPadecimientoAHc(texto) {
+  const t = String(texto || '').trim();
+  if (!t) return;
+  document.querySelectorAll('#print-area [name="padecimiento"]').forEach((el) => { el.value = t; });
+  document.querySelectorAll('#print-area [name="padecimiento_informe"]').forEach((el) => { el.value = t; });
+  const modal = document.getElementById('informe_padecimiento_hc');
+  if (modal && modal.value.trim() !== t) modal.value = t;
+  if (typeof emitirSincronizacionMediSwift === 'function') {
+    try { emitirSincronizacionMediSwift({ silent: true }); } catch (e) {}
+  }
+}
+
+function syncPadecimientoInformeHc(origen) {
+  const hc = document.querySelector('#doc_hc [name="padecimiento"]');
+  const inf = document.querySelector('#print-area [name="padecimiento_informe"]');
+  if (!hc || !inf) return;
+  if (origen === 'informe' && inf.value.trim()) hc.value = inf.value;
+  else if (origen === 'hc' && hc.value.trim()) inf.value = hc.value;
+}
+window.syncPadecimientoInformeHc = syncPadecimientoInformeHc;
+
 function setFormData(data) {
   if (!data) return;
   // Activar panel correcto ANTES de rellenar (evita pisar campos en paneles ocultos)
@@ -7018,6 +7058,12 @@ function setFormData(data) {
   if (typeof calcularEdad === 'function') calcularEdad();
   if (typeof actualizarEstadoCampoEdad === 'function') actualizarEstadoCampoEdad();
   try { if (typeof aplicarReglasGeneroGO === "function") aplicarReglasGeneroGO({ force: false }); } catch (e) {}
+  try {
+    if (typeof syncPadecimientoInformeHc === 'function') {
+      const inf = document.querySelector('#print-area [name="padecimiento_informe"]');
+      syncPadecimientoInformeHc(inf && inf.value.trim() ? 'informe' : 'hc');
+    }
+  } catch (e) {}
 }
 
 /* ===== Deshacer / Rehacer edición ===== */
@@ -7234,6 +7280,17 @@ function nowDatetimeLocalValue() {
   return now.toISOString().slice(0, 16);
 }
 
+/** Fecha de calendario en zona local (evita el +1 día de toISOString en Mexicali). */
+function localISODate(d) {
+  const x = d instanceof Date ? d : new Date();
+  if (isNaN(x.getTime())) {
+    const n = new Date();
+    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  }
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+}
+window.localISODate = localISODate;
+
 function nowTimeHHMM() {
   const now = new Date();
   return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
@@ -7298,13 +7355,13 @@ function precargarDatosNota(tipo, opts) {
   }
   if (tipo === 'evol') {
     const nf = panel.querySelector('[name="ne_fecha"]');
-    if (nf && !nf.value) nf.value = new Date().toISOString().slice(0, 10);
+    if (nf && !nf.value) nf.value = localISODate();
     const nh = panel.querySelector('[name="ne_hora"]');
     if (nh && (forceTime || !nh.value)) nh.value = nowTimeHHMM();
   }
   if (tipo === 'hc') {
     const fh = panel.querySelector('[name="fecha_hc"]');
-    if (fh && !fh.value) fh.value = new Date().toISOString().slice(0, 10);
+    if (fh && !fh.value) fh.value = localISODate();
   }
 
   try { if (typeof calcularEdad === 'function') calcularEdad(); } catch (e) {}
@@ -7681,7 +7738,7 @@ function setDocMode(mode, silent) {
   }
   if (next === 'evol') {
     const nf = document.querySelector('#doc_evol [name="ne_fecha"]');
-    if (nf && !nf.value) nf.value = new Date().toISOString().slice(0, 10);
+    if (nf && !nf.value) nf.value = localISODate();
     const nh = document.querySelector('#doc_evol [name="ne_hora"]');
     if (nh && !nh.value) nh.value = nowTimeHHMM();
   } else if (next === 'interconsulta') {
@@ -7693,7 +7750,7 @@ function setDocMode(mode, silent) {
   } else if (next === 'hc' || next === 'hc_ped' || next === 'hc_rn') {
     const panel = panels[next];
     const fh = panel && panel.querySelector('[name="fecha_hc"]');
-    if (fh && !fh.value) fh.value = new Date().toISOString().slice(0, 10);
+    if (fh && !fh.value) fh.value = localISODate();
   }
 
   try {
@@ -7912,7 +7969,7 @@ async function crearNuevoDocumento(tipo, opts) {
       ? AchePedRN.panelIdForMode(tipo)
       : 'doc_hc';
     const fh = document.querySelector('#' + pid + ' [name="fecha_hc"]');
-    if (fh) fh.value = new Date().toISOString().slice(0, 10);
+    if (fh) fh.value = localISODate();
   }
 
   setAppView('documento');
@@ -8236,7 +8293,7 @@ function reiniciar() {
     if (typeof renderCIETags === 'function') renderCIETags();
   }
 
-  const today = new Date().toISOString().slice(0,10);
+  const today = localISODate();
   const fh = document.querySelector('[name="fecha_hc"]');
   if (fh && !keep.has('fecha_hc')) fh.value = today;
 
@@ -9092,7 +9149,7 @@ async function generarPdfHcBytes(options = {}) {
     const fecha = (docMode === 'evol'
       ? (document.querySelector('[name="ne_fecha"]')?.value || '')
       : (document.querySelector('[name="fecha_hc"]')?.value || ''))
-      || new Date().toISOString().slice(0, 10);
+      || localISODate();
     const prefix = docMode === 'evol' ? 'NotaEvol' : 'HC';
     const filename = `${prefix}_${nombre}_${fecha}.pdf`;
 
@@ -9127,7 +9184,7 @@ async function generarPDF() {
     const fecha = (docMode === 'evol'
       ? (document.querySelector('[name="ne_fecha"]')?.value || '')
       : (document.querySelector('[name="fecha_hc"]')?.value || ''))
-      || new Date().toISOString().slice(0, 10);
+      || localISODate();
     const prefix = docMode === 'evol' ? 'NotaEvol' : 'HC';
     const filename = `${prefix}_${nombre}_${fecha}.pdf`;
 
@@ -9255,7 +9312,7 @@ async function generarPaqueteEntrega() {
 
     const mergedBytes = await mergePdfBytes(parts);
     const nombreSafe = (nombreCompletoDesdeForm() || 'Paciente').replace(/\s+/g, '_').slice(0, 30);
-    const fecha = new Date().toISOString().slice(0, 10);
+    const fecha = localISODate();
     const filename = `Paquete_Entrega_${nombreSafe}_${fecha}.pdf`;
 
     downloadBytes(mergedBytes, filename);
@@ -9287,7 +9344,7 @@ function exportarBackup() {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `Backup_HCI_MedicaCiudad_${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `Backup_HCI_MedicaCiudad_${localISODate()}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast('✅ Respaldo JSON descargado');
@@ -9455,7 +9512,7 @@ function buildExportData() {
       lugar_emision: 'MEXICALI BC'
     },
     clinica: {
-      fecha_hc: g('fecha_hc'), motivo: g('motivo'), padecimiento: g('padecimiento'),
+      fecha_hc: g('fecha_hc'), motivo: g('motivo'), padecimiento: g('padecimiento') || g('padecimiento_informe') || g('ic_resumen_clinico'),
       diagnosticos: g('dx'), plan: g('plan'), estudios: g('estudios'),
       app: appResumen,
       apnp: apnpResumen,
@@ -9820,11 +9877,13 @@ function splitDateJS(s) {
   for (const sep of ['-', '/', '.']) {
     if (s.includes(sep)) {
       const parts = s.split(sep);
-      if (parts.length === 3) {
+      if (parts.length >= 3) {
         let d, m, y;
         if (parts[0].length === 4) { y = parts[0]; m = parts[1]; d = parts[2]; }
         else { d = parts[0]; m = parts[1]; y = parts[2]; }
-        return [d.padStart(2,'0').slice(0,2), m.padStart(2,'0').slice(0,2), String(y).slice(-2)];
+        y = String(y).replace(/T.*$/, '');
+        if (y.length === 2) y = (Number(y) > 50 ? '19' : '20') + y;
+        return [d.padStart(2, '0').slice(0, 2), m.padStart(2, '0').slice(0, 2), String(y).slice(0, 4)];
       }
     }
   }
@@ -9870,7 +9929,7 @@ async function fillQualitasPdf(data, pdfBytes) {
   let nombre = [ap_pat, ap_mat, nombres_p].filter(Boolean).join(' ') || (pac.nombre || '');
   const sexo = (pac.genero || pac.sexo || '').toLowerCase();
   const fo = splitDateJS(aseg.fecha_ocurrido || clin.fecha_hc || '');
-  const fe = splitDateJS(aseg.fecha_emision || new Date().toISOString().slice(0,10));
+  const fe = splitDateJS(aseg.fecha_emision || localISODate());
   const fa = splitDateJS(aseg.fecha_atencion || clin.fecha_hc || '');
   const cin = (aseg.cinematica || '').toLowerCase();
   let resumen = clin.padecimiento || clin.motivo || '';
@@ -10206,7 +10265,7 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
   };
   return {
     id: docId,
-    fecha: mDoc.fechaIngreso ? String(mDoc.fechaIngreso).slice(0, 10) : new Date().toISOString().slice(0, 10),
+    fecha: mDoc.fechaIngreso ? String(mDoc.fechaIngreso).slice(0, 10) : localISODate(),
     nombre: mDoc.nombre || 'Paciente',
     edad: d.edad,
     genero: d.genero,
@@ -10403,10 +10462,14 @@ function openInformePreviewModal(bytes, filename) {
   }
 
   setOverlayOpen('informe_preview_modal', true);
+  const padBox = document.getElementById('informe_padecimiento_hc');
+  if (padBox) padBox.value = leerPadecimientoActual();
   try { if (typeof setAppView === 'function' && currentAppView !== 'documento') setAppView('documento'); } catch (e) {}
 }
 
 function cerrarPreviewInforme() {
+  const padBox = document.getElementById('informe_padecimiento_hc');
+  if (padBox && padBox.value.trim()) aplicarPadecimientoAHc(padBox.value);
   const frame = document.getElementById('informe_preview_frame');
   if (frame) {
     if (frame.src && frame.src.startsWith('blob:')) {
@@ -10418,6 +10481,8 @@ function cerrarPreviewInforme() {
 }
 
 function imprimirPreviewInforme() {
+  const padBox = document.getElementById('informe_padecimiento_hc');
+  if (padBox && padBox.value.trim()) aplicarPadecimientoAHc(padBox.value);
   const frame = document.getElementById('informe_preview_frame');
   if (frame && frame.contentWindow) {
     try {
@@ -10430,6 +10495,8 @@ function imprimirPreviewInforme() {
 }
 
 function descargarPreviewInforme() {
+  const padBox = document.getElementById('informe_padecimiento_hc');
+  if (padBox && padBox.value.trim()) aplicarPadecimientoAHc(padBox.value);
   if (currentPreviewInformeBytes && currentPreviewInformeFilename) {
     downloadBytes(currentPreviewInformeBytes, currentPreviewInformeFilename);
     saveToHistorial();
@@ -10916,8 +10983,13 @@ async function generarInformeAseg(opts = {}) {
   }
 
   const data = buildExportData();
+  const padInforme = leerPadecimientoActual();
+  if (padInforme) {
+    data.clinica.padecimiento = padInforme;
+    aplicarPadecimientoAHc(padInforme);
+  }
   const nombreSafe = (data.paciente.nombre || 'Paciente').replace(/\s+/g, '_').replace(/[^\w\-]/g, '').slice(0, 30);
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = localISODate();
 
   toast('Generando informe para ' + nomAseg + '…');
 
@@ -11578,7 +11650,7 @@ function mergePatientEntriesBatch(entries, opts) {
     const normalized = Object.assign({}, entry, {
       id,
       nombre,
-      fecha: entry.fecha || (data && (data.fecha_hc || data.ne_fecha)) || new Date().toISOString().slice(0, 10),
+      fecha: entry.fecha || (data && (data.fecha_hc || data.ne_fecha)) || localISODate(),
       edad: entry.edad || (data && data.edad) || '',
       genero: entry.genero || (data && data.genero) || '',
       aseguradora: entry.aseguradora || (data && (data.aseguradora || data.expediente)) || '',
@@ -11679,7 +11751,7 @@ function mergePatientEntryToLocalHistorial(entry, opts) {
     const normalized = Object.assign({}, entry, {
       id,
       nombre,
-      fecha: entry.fecha || (data && (data.fecha_hc || data.ne_fecha)) || new Date().toISOString().slice(0, 10),
+      fecha: entry.fecha || (data && (data.fecha_hc || data.ne_fecha)) || localISODate(),
       edad: entry.edad || (data && data.edad) || '',
       genero: entry.genero || (data && data.genero) || '',
       aseguradora: entry.aseguradora || (data && (data.aseguradora || data.expediente)) || '',
@@ -11777,7 +11849,7 @@ function saveToHistorial() {
     const rev = Date.now();
     const entry = {
       id: id,
-      fecha: data.fecha_hc || data.ne_fecha || data.ci_fecha || new Date().toISOString().slice(0, 10),
+      fecha: data.fecha_hc || data.ne_fecha || data.ci_fecha || localISODate(),
       nombre: nombre,
       edad: data.edad || '',
       genero: data.genero || '',
@@ -12483,7 +12555,7 @@ async function crearNotaDesdePanel() {
   if (modeOk === 'hc' || modeOk === 'hc_ped' || modeOk === 'hc_rn') {
     const pid = (window.AchePedRN && AchePedRN.panelIdForMode) ? AchePedRN.panelIdForMode(modeOk) : 'doc_hc';
     const fh = document.querySelector('#' + pid + ' [name="fecha_hc"]');
-    if (fh) fh.value = new Date().toISOString().slice(0, 10);
+    if (fh) fh.value = localISODate();
   }
   selectedNoteId = null;
   selectedPatientKey = patientKeyFromNombre(nombre);
@@ -12502,7 +12574,7 @@ async function crearNotaDesdePanel() {
 }
 
 function fechaLargaES(iso, hora) {
-  if (!iso) iso = new Date().toISOString().slice(0, 10);
+  if (!iso) iso = localISODate();
   const d = new Date(String(iso).slice(0, 10) + 'T12:00:00');
   if (isNaN(d.getTime())) return String(iso) + (hora ? (' ' + hora) : '');
   try {
@@ -12805,7 +12877,7 @@ function generarResumenMedico(mode) {
   const medNombre = g('med_nombre') || '';
   const medCed = g('med_cedula') || '';
   const medEsp = g('med_caracter') || 'Médico General';
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = localISODate();
   const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + fecha + '.pdf';
 
   if (mode === 'download') {
@@ -13018,7 +13090,7 @@ function actualizarHintFiltrosHistorial() {
 }
 
 function filtrarHoyHistorial() {
-  const hoyStr = new Date().toISOString().slice(0, 10);
+  const hoyStr = localISODate();
   const d = document.getElementById('desde_filter_hist');
   const h = document.getElementById('hasta_filter_hist');
   if (d) d.value = hoyStr;
@@ -13688,7 +13760,7 @@ function reiniciarSinConfirm() {
     if (typeof renderCIETags === 'function') renderCIETags();
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localISODate();
   const fh = document.querySelector('[name="fecha_hc"]');
   if (fh && !keep.has('fecha_hc')) fh.value = today;
 
@@ -13954,7 +14026,7 @@ function patientColaKey(nombre, fecha) {
 function entryFechaKey(item) {
   if (item && item.data && item.data.fecha_hc) return String(item.data.fecha_hc).slice(0, 10);
   if (item && item.publicado) return String(item.publicado).slice(0, 10);
-  return new Date().toISOString().slice(0, 10);
+  return localISODate();
 }
 
 /** Fusiona publicaciones del mismo paciente/día en una sola fila de vista. */
@@ -14019,7 +14091,7 @@ function getColaAgrupada() {
 }
 
 function findOpenColaEntryForPatient(nombre, fechaHc) {
-  const key = patientColaKey(nombre, fechaHc || new Date().toISOString().slice(0, 10));
+  const key = patientColaKey(nombre, fechaHc || localISODate());
   const cola = getColaRecepcion();
   return cola.find(x => {
     if (!x) return false;
@@ -15229,7 +15301,7 @@ async function syncPatientToCloud(entry, opts) {
     const rev = Number(entry.rev) || Date.now();
     const payload = {
       id: docId,
-      fecha: entry.fecha || new Date().toISOString().slice(0, 10),
+      fecha: entry.fecha || localISODate(),
       nombre: entry.nombre || '',
       edad: entry.edad || '',
       genero: entry.genero || '',
@@ -15541,7 +15613,7 @@ async function confirmarPublicar() {
   }
 
   const medNombre = (data.med_nombre || data.medico_nombre || '').trim();
-  const fechaKey = (data.fecha_hc || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  const fechaKey = (data.fecha_hc || localISODate()).slice(0, 10);
   const nowIso = new Date().toISOString();
 
   // Reutilizar entrada del mismo paciente/día (evita filas duplicadas)
@@ -15734,7 +15806,7 @@ function onColaSoundToggle() {
 
 function getColaFiltrada(colaRaw) {
   const f = getUiPrefs().colaFilters || {};
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localISODate();
 
   return colaRaw.filter(item => {
     if (f.estado && f.estado !== 'all' && item.estado !== f.estado) return false;
@@ -15757,7 +15829,7 @@ function getColaParaVista() {
 
 function updateRecepcionStats(colaRaw) {
   const list = Array.isArray(colaRaw) ? colaRaw : (typeof getColaAgrupada === 'function' ? getColaAgrupada() : []);
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = localISODate();
   let pend = 0, hoyN = 0;
   list.forEach((item) => {
     if ((item.estado || 'pendiente') === 'pendiente') pend++;
@@ -16041,7 +16113,7 @@ async function buildInformePdfForItem(item) {
   else outBytes = await fillChubbPdf(exportData, tpl);
 
   const nombreSafe = (item.paciente || 'Paciente').replace(/\s+/g, '_').replace(/[^\w\-]/g, '').slice(0, 30);
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = localISODate();
   const fname = `Informe_${tipo === 'qualitas' ? 'Qualitas' : 'CHUBB'}_${nombreSafe}_${fecha}.pdf`;
   return { bytes: outBytes, filename: fname, tipo };
 }
@@ -16716,7 +16788,7 @@ window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => { syncPlantillasDesdeNube(true).catch(() => {}); }, 800);
   }
 
-  const today = new Date().toISOString().slice(0,10);
+  const today = localISODate();
   const fh = document.querySelector('[name="fecha_hc"]');
   if (fh && !fh.value) fh.value = today;
 

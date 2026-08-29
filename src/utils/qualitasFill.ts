@@ -13,6 +13,7 @@ import {
   splitPatientName,
   todayDateParts,
 } from './pdfFormHelpers.ts';
+import { calendarDateParts } from './datetime.ts';
 
 /**
  * Plantilla oficial: public/pdfs/qualitas_informe.pdf
@@ -54,18 +55,8 @@ function setField(form: PDFForm, name: string, value: string | undefined | null,
 }
 
 function datePartsFromIso(iso?: string): { dd: string; mm: string; yyyy: string } | null {
-  if (!iso?.trim()) return null;
-  try {
-    const d = new Date(iso.includes('T') ? iso : `${iso}T12:00:00`);
-    if (Number.isNaN(d.getTime())) return null;
-    return {
-      dd: String(d.getDate()).padStart(2, '0'),
-      mm: String(d.getMonth() + 1).padStart(2, '0'),
-      yyyy: String(d.getFullYear()),
-    };
-  } catch {
-    return null;
-  }
+  const p = calendarDateParts(iso, false);
+  return p ? { dd: p.dd, mm: p.mm, yyyy: p.yyyy } : null;
 }
 
 export async function fillQualitasPdf(
@@ -79,18 +70,8 @@ export async function fillQualitasPdf(
   const hc = patient.historiaClinicaNom004;
   const { nombres, apellidoPaterno, apellidoMaterno } = splitPatientName(patient.nombre);
   const fullName = [apellidoPaterno, apellidoMaterno, nombres].filter(Boolean).join(' ').trim() || patient.nombre;
-  const today = todayDateParts();
-  const todayFull = {
-    dd: today.dd,
-    mm: today.mm,
-    yyyy: String(new Date().getFullYear()),
-  };
-  const atencion = ingresoDateParts(patient);
-  const atencionFull = {
-    dd: atencion.dd,
-    mm: atencion.mm,
-    yyyy: String(new Date(patient.fechaIngreso || Date.now()).getFullYear()),
-  };
+  const todayFull = todayDateParts();
+  const atencionFull = ingresoDateParts(patient);
   const nac = datePartsFromIso(patient.fechaNacimiento);
   const medico = physicianFields(profile);
   const sexo = patientSexo(patient);
