@@ -144,6 +144,56 @@ export function useInsurerFormats(enabled: boolean) {
     [insurers, saveInsurers],
   );
 
+  const updateFormatPatch = useCallback(
+    async (insurerId: string, formatId: string, patch: Partial<InsurerConfig['formatos'][number]>) => {
+      const next = insurers.map((ins) =>
+        ins.id !== insurerId
+          ? ins
+          : {
+              ...ins,
+              formatos: ins.formatos.map((f) => (f.id === formatId ? { ...f, ...patch } : f)),
+            },
+      );
+      await saveInsurers(next);
+    },
+    [insurers, saveInsurers],
+  );
+
+  const uploadPdfBytes = useCallback(
+    async (
+      insurerId: string,
+      formatId: string,
+      bytes: Uint8Array,
+      fileName: string,
+      extra?: Partial<InsurerConfig['formatos'][number]>,
+    ) => {
+      const storagePath = `aseguradoras/${insurerId}/${formatId}/plantilla.pdf`;
+      const storageRef = ref(storage, storagePath);
+      await uploadBytes(storageRef, bytes, { contentType: 'application/pdf' });
+      const url = await getDownloadURL(storageRef);
+      const next = insurers.map((ins) =>
+        ins.id !== insurerId
+          ? ins
+          : {
+              ...ins,
+              formatos: ins.formatos.map((f) =>
+                f.id !== formatId
+                  ? f
+                  : {
+                      ...f,
+                      pdfUrl: url,
+                      pdfFileName: fileName,
+                      pdfStoragePath: storagePath,
+                      ...extra,
+                    },
+              ),
+            },
+      );
+      await saveInsurers(next);
+    },
+    [insurers, saveInsurers],
+  );
+
   return {
     insurers,
     loading,
@@ -152,5 +202,7 @@ export function useInsurerFormats(enabled: boolean) {
     addFormat,
     removeFormat,
     uploadTemplate,
+    updateFormatPatch,
+    uploadPdfBytes,
   };
 }

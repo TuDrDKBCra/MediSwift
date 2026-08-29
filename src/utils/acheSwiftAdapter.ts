@@ -4,6 +4,7 @@ import { compileNotaMedicaText } from '../types/nom004.ts';
 import { stripUndefined } from './firestore.ts';
 import { makeClinicalEvent, appendClinicalEvent, hasHistoriaClinicaInicial } from './clinicalEvents.ts';
 import { localDateISO } from './datetime.ts';
+import { applyInformeToHc, extractInformeClinical } from './informeHcMap.ts';
 
 /**
  * Interfaz de la estructura de datos nativa de Ache-Swift (form data y cloud data)
@@ -596,22 +597,18 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     isEvolution ||
     asData._doc_tipo === 'interconsulta_medica' ||
     asData._doc_tipo === 'resumen_medico';
-  const padFromInforme = extractPadecimiento(asData);
+  const fromInforme = extractInformeClinical(asData);
+  const informeHasClinica = Object.values(fromInforme).some((v) => typeof v === 'string' && v.trim());
 
   let finalNom004: NotaMedicaNom004;
   if (isAuxDoc && existing?.historiaClinicaNom004 && (isEvolution ? hasHistoriaClinicaInicial(existing) : true)) {
-    finalNom004 = { ...existing.historiaClinicaNom004 };
-    if (padFromInforme) finalNom004.padecimientoActual = padFromInforme;
-    if (nom004.diagnostico?.trim() && !finalNom004.diagnostico?.trim()) {
-      finalNom004.diagnostico = nom004.diagnostico;
-    }
+    finalNom004 = applyInformeToHc(existing.historiaClinicaNom004, fromInforme);
   } else {
-    finalNom004 = mergeNom004(nom004, existing?.historiaClinicaNom004);
-    if (padFromInforme) finalNom004.padecimientoActual = padFromInforme;
+    finalNom004 = applyInformeToHc(mergeNom004(nom004, existing?.historiaClinicaNom004), fromInforme);
   }
 
   const finalNotaMedica =
-    isAuxDoc && existing?.notaMedica && existing.historiaClinicaCompleta && !padFromInforme
+    isAuxDoc && existing?.notaMedica && existing.historiaClinicaCompleta && !informeHasClinica
       ? existing.notaMedica
       : compileNotaMedicaText(finalNom004) || notaMedicaCompiled;
 

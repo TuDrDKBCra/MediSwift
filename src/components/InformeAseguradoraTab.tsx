@@ -8,6 +8,8 @@ import { findInsurerForPatient, formatsWithPdf } from '../utils/insurerMatch';
 import { Shield, FileText, Download, AlertTriangle, CheckCircle2, XCircle } from '../constants/icons';
 import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
 import { fillChubbPdf } from '../utils/chubbFill';
+import { fillMappedPdf } from '../utils/fillMappedPdf';
+import type { PdfFieldBinding } from '../utils/informeHcMap';
 import { isOnlyHistoriaClinicaInsurer } from '../constants/aseguradoras';
 import { openFilePreview, openUrlPreview } from '../utils/filePreview';
 import { InsurerValidator } from '../utils/insurerValidator';
@@ -69,16 +71,26 @@ export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpe
     if (!insurer || !isAutoFillable || readOnly) return;
     setGenerating(true);
     try {
-      let pdfUrl = QUALITAS_TEMPLATE_URL;
-      if (isChubb) pdfUrl = '/pdfs/chubb_informe.pdf';
-      else if (isQualitas) pdfUrl = QUALITAS_TEMPLATE_URL;
+      const mappedFmt = (insurer?.formatos || []).find((f) => f.pdfUrl && (f.fieldMap || []).length > 0);
+      let pdfUrl = mappedFmt?.pdfUrl || QUALITAS_TEMPLATE_URL;
+      if (!mappedFmt) {
+        if (isChubb) pdfUrl = '/pdfs/chubb_informe.pdf';
+        else if (isQualitas) pdfUrl = QUALITAS_TEMPLATE_URL;
+      }
 
       const res = await fetch(pdfUrl);
       if (!res.ok) throw new Error(`No se encontró la plantilla (${res.status})`);
       const arrayBuffer = await res.arrayBuffer();
 
       let filledPdfBytes: Uint8Array;
-      if (isQualitas) {
+      if (mappedFmt?.fieldMap?.length) {
+        filledPdfBytes = await fillMappedPdf(
+          arrayBuffer,
+          patient,
+          profile,
+          mappedFmt.fieldMap as PdfFieldBinding[],
+        );
+      } else if (isQualitas) {
         filledPdfBytes = await fillQualitasPdf(arrayBuffer, patient, profile);
       } else if (isChubb) {
         filledPdfBytes = await fillChubbPdf(arrayBuffer, patient, profile);
@@ -258,6 +270,49 @@ export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpe
                     ? 'Generando informe…'
                     : `Autollenar informe PDF (${insurer?.nombre})`}
                 </button>
+              </div>
+            )}
+
+            {insurer?.formatos.some((f) => f.pdfUrl && (f.fieldMap || []).length > 0) && (
+              <div className="p-4 rounded-lg border mb-4 space-y-2">
+                <p className={`text-xs ${theme.muted}`}>
+                  Plantillas con mapa de campos asignado por administradora. Se rellenan con la HC de{' '}
+                  <strong>{patient.nombre}</strong>.
+                </p>
+                {insurer.formatos
+                  .filter((f) => f.pdfUrl && (f.fieldMap || []).length > 0)
+                  .map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      disabled={generating || readOnly}
+                      className="his-btn-secondary text-xs w-full justify-center"
+                      onClick={async () => {
+                        setGenerating(true);
+                        try {
+                          const res = await fetch(f.pdfUrl!);
+                          const buf = await res.arrayBuffer();
+                          const filled = await fillMappedPdf(
+                            buf,
+                            patient,
+                            profile,
+                            (f.fieldMap || []) as PdfFieldBinding[],
+                          );
+                          openFilePreview({
+                            blob: new Blob([filled as BlobPart], { type: 'application/pdf' }),
+                            filename: `${patient.nombre} - ${f.nombre}.pdf`,
+                            title: `${f.nombre} — ${patient.nombre}`,
+                          });
+                        } catch (e) {
+                          alert(e instanceof Error ? e.message : 'No se pudo rellenar la plantilla.');
+                        } finally {
+                          setGenerating(false);
+                        }
+                      }}
+                    >
+                      Autollenar «{f.nombre}» según mapa HC
+                    </button>
+                  ))}
               </div>
             )}
 

@@ -6980,12 +6980,33 @@ function leerPadecimientoActual() {
 }
 
 function aplicarPadecimientoAHc(texto) {
-  const t = String(texto || '').trim();
+  aplicarInformeClinicoAHc({ padecimiento: texto });
+}
+
+function setFormFieldValue(name, value) {
+  const t = String(value || '').trim();
   if (!t) return;
-  document.querySelectorAll('#print-area [name="padecimiento"]').forEach((el) => { el.value = t; });
-  document.querySelectorAll('#print-area [name="padecimiento_informe"]').forEach((el) => { el.value = t; });
+  document.querySelectorAll('#print-area [name="' + name + '"]').forEach((el) => {
+    el.value = t;
+  });
+}
+
+function aplicarInformeClinicoAHc(clin) {
+  clin = clin || {};
+  setFormFieldValue('padecimiento', clin.padecimiento);
+  setFormFieldValue('padecimiento_informe', clin.padecimiento);
+  setFormFieldValue('motivo', clin.motivo);
+  setFormFieldValue('plan', clin.plan);
+  setFormFieldValue('plan_tratamiento', clin.plan || clin.plan_tratamiento);
+  setFormFieldValue('dx', clin.diagnosticos || clin.dx);
+  setFormFieldValue('diagnostico', clin.diagnosticos || clin.diagnostico);
+  setFormFieldValue('cie10', clin.cie10);
+  setFormFieldValue('estudios', clin.estudios);
+  setFormFieldValue('pronostico', clin.pronostico);
   const modal = document.getElementById('informe_padecimiento_hc');
-  if (modal && modal.value.trim() !== t) modal.value = t;
+  if (modal && clin.padecimiento && modal.value.trim() !== String(clin.padecimiento).trim()) {
+    modal.value = clin.padecimiento;
+  }
   if (typeof emitirSincronizacionMediSwift === 'function') {
     try { emitirSincronizacionMediSwift({ silent: true }); } catch (e) {}
   }
@@ -9513,7 +9534,8 @@ function buildExportData() {
     },
     clinica: {
       fecha_hc: g('fecha_hc'), motivo: g('motivo'), padecimiento: g('padecimiento') || g('padecimiento_informe') || g('ic_resumen_clinico'),
-      diagnosticos: g('dx'), plan: g('plan'), estudios: g('estudios'),
+      diagnosticos: g('dx') || g('diagnostico'), plan: g('plan') || g('plan_tratamiento'), estudios: g('estudios'),
+      pronostico: g('pronostico'),
       app: appResumen,
       apnp: apnpResumen,
       go: [g('go_g'), g('go_p'), g('go_c'), g('go_a')].filter(Boolean).join(' ') || '',
@@ -10984,10 +11006,16 @@ async function generarInformeAseg(opts = {}) {
 
   const data = buildExportData();
   const padInforme = leerPadecimientoActual();
-  if (padInforme) {
-    data.clinica.padecimiento = padInforme;
-    aplicarPadecimientoAHc(padInforme);
-  }
+  if (padInforme) data.clinica.padecimiento = padInforme;
+  aplicarInformeClinicoAHc({
+    padecimiento: data.clinica.padecimiento,
+    motivo: data.clinica.motivo,
+    plan: data.clinica.plan,
+    diagnosticos: data.clinica.diagnosticos,
+    estudios: data.clinica.estudios,
+    cie10: (data.aseguradora && data.aseguradora.cie10) || '',
+    pronostico: data.clinica.pronostico || '',
+  });
   const nombreSafe = (data.paciente.nombre || 'Paciente').replace(/\s+/g, '_').replace(/[^\w\-]/g, '').slice(0, 30);
   const fecha = localISODate();
 

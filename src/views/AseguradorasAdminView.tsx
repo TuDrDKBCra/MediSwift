@@ -1,8 +1,13 @@
 import { useRef, useState } from 'react';
 import type { Theme } from '../types';
+import type { FormatTemplate } from '../types/settings';
+import type { PdfFieldBinding } from '../utils/informeHcMap';
 import { HisPanel } from '../components/ui/HisPanel';
 import { useInsurerFormats } from '../hooks/useInsurerFormats';
-import { Shield, Plus, Upload, Download, Trash2, Pencil, FileText } from '../constants/icons';
+import { PdfFormFieldEditor } from '../components/insurance/PdfFormFieldEditor';
+import { Shield, Plus, Upload, Download, Trash2, Pencil, FileText, Settings2 } from '../constants/icons';
+import { getBlob, ref as storageRef } from 'firebase/storage';
+import { storage } from '../lib/firebase';
 
 interface Props {
   theme: Theme;
@@ -10,7 +15,15 @@ interface Props {
 }
 
 export function AseguradorasAdminView({ theme, onNotify }: Props) {
-  const { insurers, loading, updateFormatName, addFormat, removeFormat, uploadTemplate } = useInsurerFormats(true);
+  const {
+    insurers,
+    loading,
+    updateFormatName,
+    addFormat,
+    removeFormat,
+    uploadTemplate,
+    uploadPdfBytes,
+  } = useInsurerFormats(true);
   const [selectedId, setSelectedId] = useState<string>('');
   const [newFormatName, setNewFormatName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -19,6 +32,12 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
   const docxRef = useRef<HTMLInputElement>(null);
   const [uploadTarget, setUploadTarget] = useState<{ insurerId: string; formatId: string; kind: 'pdf' | 'docx' } | null>(null);
+  const [editor, setEditor] = useState<{
+    format: FormatTemplate;
+    bytes: Uint8Array;
+    map: PdfFieldBinding[];
+  } | null>(null);
+  const [savingMap, setSavingMap] = useState(false);
 
   const selected = insurers.find((i) => i.id === (selectedId || insurers[0]?.id)) ?? insurers[0];
 
@@ -34,6 +53,17 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
     try {
       await uploadTemplate(selected.id, uploadTarget.formatId, file, uploadTarget.kind);
       onNotify(`Plantilla ${uploadTarget.kind.toUpperCase()} cargada`);
+      if (uploadTarget.kind === 'pdf') {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        const fmt =
+          selected.formatos.find((f) => f.id === uploadTarget.formatId) ||
+          ({ id: uploadTarget.formatId, nombre: file.name } as FormatTemplate);
+        setEditor({
+          format: { ...fmt, pdfFileName: file.name },
+          bytes: buf,
+          map: (fmt.fieldMap || []) as PdfFieldBinding[],
+        });
+      }
     } catch {
       onNotify('Error al subir el archivo. Verifique Firebase Storage.', 'error');
     } finally {
@@ -70,7 +100,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
 
       <HisPanel
         title="Administración de plantillas (Seguros)"
-        subtitle="Catálogo de formatos en blanco por compañía. No es la captura clínica ni la cobranza del paciente."
+        subtitle="Catálogo de formatos. Solo administradora puede mapear y editar campos rellenables del PDF según la HC."
       >
         {loading ? (
           <p className={theme.muted}>Cargando configuración…</p>
@@ -201,6 +231,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                           ) : (
                             <p className={`text-xs mb-2 ${theme.muted}`}>Sin archivo PDF</p>
                           )}
+                          <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             disabled={uploading === `${f.id}-pdf`}
@@ -210,6 +241,35 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                             <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
                             {uploading === `${f.id}-pdf` ? 'Subiendo…' : f.pdfUrl ? 'Reemplazar PDF' : 'Adjuntar PDF'}
                           </button>
+                          {f.pdfUrl && (
+                            <button
+                              type="button"
+                              className="his-btn-secondary text-xs"
+                              onClick={async () => {
+                                try {
+                                  let buf: Uint8Array;
+                                  if (f.pdfStoragePath) {
+                                    const blob = await getBlob(storageRef(storage, f.pdfStoragePath));
+                                    buf = new Uint8Array(await blob.arrayBuffer());
+                                  } else {
+                                    const res = await fetch(f.pdfUrl!);
+                                    buf = new Uint8Array(await res.arrayBuffer());
+                                  }
+                                  setEditor({
+                                    format: f,
+                                    bytes: buf,
+                                    map: (f.fieldMap || []) as PdfFieldBinding[],
+                                  });
+                                } catch {
+                                  onNotify('No se pudo abrir el PDF para mapear campos', 'error');
+                                }
+                              }}
+                            >
+                              <Settings2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              Campos y HC
+                            </button>
+                          )}
+                          </div>
                         </div>
 
                         <div className={`p-3 rounded border ${theme.panelAlt}`}>
@@ -246,6 +306,37 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           </>
         )}
       </HisPanel>
+
+      {editor && selected && (
+        <PdfFormFieldEditor
+          theme={theme}
+          format={editor.format}
+          pdfBytes={editor.bytes}
+          fieldMap={editor.map}
+          saving={savingMap}
+          onChangeBytes={(bytes) => setEditor((e) => (e ? { ...e, bytes } : e))}
+          onChangeMap={(map) => setEditor((e) => (e ? { ...e, map } : e))}
+          onClose={() => setEditor(null)}
+          onSave={async () => {
+            setSavingMap(true);
+            try {
+              await uploadPdfBytes(
+                selected.id,
+                editor.format.id,
+                editor.bytes,
+                editor.format.pdfFileName || 'plantilla.pdf',
+                { fieldMap: editor.map },
+              );
+              onNotify('Mapa de campos y PDF guardados');
+              setEditor(null);
+            } catch {
+              onNotify('No se pudo guardar el mapa de campos', 'error');
+            } finally {
+              setSavingMap(false);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
