@@ -24,6 +24,10 @@ service cloud.firestore {
       return isActiveUser() && userData().role in ['administradora', 'director'];
     }
 
+    function isAdministradora() {
+      return isActiveUser() && userData().role == 'administradora';
+    }
+
     function clinicalWriter() {
       return isActiveUser() && userData().role in [
         'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
@@ -56,13 +60,21 @@ service cloud.firestore {
           (resource.data.status == 'borrador'
             && request.resource.data.status in ['borrador', 'cerrada'])
           || (
+            resource.data.createdAtServer is timestamp
+            && request.time < resource.data.createdAtServer + duration.value(30, 'm')
+          )
+          || isAdmin()
+          || (
             resource.data.status == 'cerrada'
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['addenda', 'updatedAt'])
             && request.resource.data.addenda.size() == resource.data.addenda.size() + 1
           )
         );
-        allow delete: if false;
+        allow delete: if isAdministradora()
+          || (clinicalWriter()
+            && resource.data.createdAtServer is timestamp
+            && request.time < resource.data.createdAtServer + duration.value(30, 'm'));
       }
 
       match /consentimientos/{consentId} {

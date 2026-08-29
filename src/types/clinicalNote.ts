@@ -20,6 +20,14 @@ export interface ClinicalAddendum {
   texto: string;
 }
 
+export interface ClinicalNoteRevision {
+  at: string;
+  autorNombre: string;
+  autorCedula?: string;
+  autorUid?: string;
+  detalle: string;
+}
+
 export interface ClinicalNoteRecord {
   id: string;
   patientId: string;
@@ -34,6 +42,10 @@ export interface ClinicalNoteRecord {
   autorCedula?: string;
   autorUid?: string;
   addenda: ClinicalAddendum[];
+  revisions?: ClinicalNoteRevision[];
+  deleted?: boolean;
+  deletedAt?: string;
+  deletedBy?: string;
 }
 
 export type ConsentFirmanteRol = 'paciente' | 'tutor' | 'representante';

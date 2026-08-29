@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
+import type { ClinicalEvent } from '../types/clinical';
 import type { ClinicalEventType } from '../constants/clinicalWorkflow';
 import {
   ALTA_MOTIVOS,
@@ -17,6 +18,14 @@ import {
 } from '../utils/clinicalEvents';
 import { ClipboardList, FileText, Calendar, AlertTriangle } from '../constants/icons';
 import type { UserProfile } from '../types/auth';
+import { appendAudit, actorFromProfile } from '../utils/auditLog';
+import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
+import { ClinicalPdfEngine } from '../utils/clinicalPdfEngine';
+import { parseNotaFromPatient, compileNotaMedicaText } from '../types/nom004';
+import { ClinicalDocRow } from './clinical/ClinicalDocRow';
+import { subscribeClinicalNotes, hardDeleteNote, softDeleteNoteInGrace, updateNoteInGrace } from '../services/clinicalNotesService';
+import type { ClinicalNoteRecord } from '../types/clinicalNote';
+import { canHardDeleteDocument } from '../utils/documentLock';
 
 interface Props {
   patient: Patient;
@@ -37,10 +46,20 @@ export function PatientVisitHub({
   onOpenTab,
   onSave,
   actorName,
+  profile,
 }: Props) {
   const [panel, setPanel] = useState<'actual' | 'historial' | 'acciones'>('actual');
   const [altaMotivo, setAltaMotivo] = useState(patient.altaMotivo ?? 'alta_domicilio');
   const [showAltaMotivoSelector, setShowAltaMotivoSelector] = useState(false);
+  const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
+  const [editing, setEditing] = useState<{ kind: 'event' | 'note'; id: string; title: string; body: string } | null>(
+    null,
+  );
+  const isAdmin = profile?.role === 'administradora';
+  const actor = actorFromProfile(profile);
+
+  useEffect(() => subscribeClinicalNotes(patient.id, setNotes), [patient.id]);
+
   const missingHc = !hasHistoriaClinicaInicial(patient);
   const needsAlta = requiresAltaNote(patient);
   const hasAltaEvent = (patient.eventosClinicos ?? []).some((e) => e.type === 'nota_alta');
@@ -80,6 +99,58 @@ export function PatientVisitHub({
     onSave(patch);
     const action = FOLLOW_UP_ACTIONS.find((a) => a.id === type);
     if (action?.tab) onOpenTab(action.tab);
+  };
+
+  const visibleEvents = (list: ClinicalEvent[]) =>
+    list.filter((e) => !e.deleted || isAdmin);
+
+  const previewEvent = async (e: ClinicalEvent) => {
+    if (e.type === 'historia_clinica' && patient.historiaClinicaNom004) {
+      try {
+        await ClinicalPdfEngine.exportAndPreviewPdf(
+          patient,
+          parseNotaFromPatient(patient.historiaClinicaNom004, typeof patient.notaMedica === 'string' ? patient.notaMedica : ''),
+          profile,
+        );
+        return;
+      } catch {
+        /* fallback HTML */
+      }
+    }
+    openPrintableClinicalPopup(patient, {
+      title: e.title,
+      kindLabel: CLINICAL_EVENT_LABELS[e.type],
+      body: e.body || compileNotaMedicaText(parseNotaFromPatient(patient.historiaClinicaNom004, typeof patient.notaMedica === 'string' ? patient.notaMedica : '')) || 'Documento registrado en el expediente.',
+      createdAt: e.createdAt,
+      author: e.createdBy || actor.actorNombre,
+      revisions: e.revisions,
+      lockedLabel: e.deleted ? 'Documento marcado como eliminado (huella conservada).' : undefined,
+    });
+  };
+
+  const previewNote = (n: ClinicalNoteRecord) => {
+    openPrintableClinicalPopup(patient, {
+      title: n.title,
+      body: n.body || 'Sin contenido.',
+      createdAt: n.createdAt,
+      author: n.autorNombre,
+      authorCedula: n.autorCedula,
+      addenda: n.addenda,
+      revisions: n.revisions?.map((r) => ({ at: r.at, actorNombre: r.autorNombre, detalle: r.detalle })),
+      lockedLabel: n.deleted ? 'Documento marcado como eliminado (huella conservada).' : undefined,
+    });
+  };
+
+  const saveEventPatch = (next: ClinicalEvent[]) => {
+    onSave({
+      id: patient.id,
+      eventosClinicos: next,
+      bitacora: appendAudit(patient, {
+        ...actor,
+        action: 'edicion',
+        detalle: 'Cambio en documento clínico (ventana de 30 minutos)',
+      }),
+    });
   };
 
   return (
@@ -139,28 +210,82 @@ export function PatientVisitHub({
             <p className={`text-sm ${theme.muted}`}>
               Resumen de lo solicitado en esta visita (desde el ingreso).
             </p>
-            {visitEvents.length === 0 ? (
+            {visitEvents.filter((e) => !e.deleted || isAdmin).length === 0 &&
+            notes.filter((n) => !n.deleted || isAdmin).length === 0 ? (
               <p className={`text-sm ${theme.muted}`}>Aún no hay documentos en esta atención.</p>
             ) : (
               <ul className="space-y-2">
-                {visitEvents.map((e) => (
-                  <li
+                {visibleEvents(visitEvents).map((e) => (
+                  <ClinicalDocRow
                     key={e.id}
-                    className={`flex flex-wrap items-start justify-between gap-2 p-3 rounded-lg border ${theme.border} ${theme.panelAlt}`}
-                  >
-                    <div>
-                      <p className={`text-sm font-semibold ${theme.text}`}>{e.title}</p>
-                      <p className={`text-[11px] ${theme.muted}`}>
-                        {CLINICAL_EVENT_LABELS[e.type]}
-                        {e.altaMotivo ? ` · ${altaMotivoLabel(e.altaMotivo)}` : ''}
-                      </p>
-                      {e.body && <p className={`text-xs mt-1 ${theme.muted}`}>{e.body}</p>}
-                    </div>
-                    <time className={`text-[11px] font-mono ${theme.muted}`}>
-                      {new Date(e.createdAt).toLocaleString('es-MX')}
-                    </time>
-                  </li>
+                    theme={theme}
+                    title={e.title}
+                    subtitle={`${CLINICAL_EVENT_LABELS[e.type]}${e.altaMotivo ? ` · ${altaMotivoLabel(e.altaMotivo)}` : ''} · ${new Date(e.createdAt).toLocaleString('es-MX')}`}
+                    createdAt={e.createdAt}
+                    isAdmin={isAdmin}
+                    canWrite={canWrite && !readOnly}
+                    deleted={e.deleted}
+                    onView={() => void previewEvent(e)}
+                    onEdit={() => setEditing({ kind: 'event', id: e.id, title: e.title, body: e.body || '' })}
+                    onDelete={() => {
+                      if (!confirm('¿Eliminar este documento? Quedará huella en la bitácora (30 min).')) return;
+                      saveEventPatch(
+                        (patient.eventosClinicos ?? []).map((x) =>
+                          x.id === e.id
+                            ? {
+                                ...x,
+                                deleted: true,
+                                deletedAt: new Date().toISOString(),
+                                deletedBy: actor.actorNombre,
+                                revisions: [
+                                  ...(x.revisions || []),
+                                  {
+                                    at: new Date().toISOString(),
+                                    actorNombre: actor.actorNombre,
+                                    detalle: 'Eliminación con huella (30 min)',
+                                  },
+                                ],
+                              }
+                            : x,
+                        ),
+                      );
+                    }}
+                    onHardDelete={() => {
+                      if (!canHardDeleteDocument(!!isAdmin)) return;
+                      if (!confirm('¿Eliminar por completo? Solo administradora. No se puede deshacer.')) return;
+                      saveEventPatch((patient.eventosClinicos ?? []).filter((x) => x.id !== e.id));
+                    }}
+                  />
                 ))}
+                {notes
+                  .filter((n) => !n.deleted || isAdmin)
+                  .map((n) => (
+                    <ClinicalDocRow
+                      key={n.id}
+                      theme={theme}
+                      title={n.title}
+                      subtitle={`${n.kind} · ${n.autorNombre} · ${new Date(n.createdAt).toLocaleString('es-MX')}`}
+                      createdAt={n.createdAt}
+                      isAdmin={isAdmin}
+                      canWrite={canWrite && !readOnly}
+                      deleted={n.deleted}
+                      onView={() => previewNote(n)}
+                      onEdit={() => setEditing({ kind: 'note', id: n.id, title: n.title, body: n.body })}
+                      onDelete={() => {
+                        if (!confirm('¿Eliminar este documento? Quedará huella (30 min).')) return;
+                        void softDeleteNoteInGrace({
+                          patientId: patient.id,
+                          noteId: n.id,
+                          autorNombre: actor.actorNombre,
+                          autorUid: actor.actorUid,
+                        });
+                      }}
+                      onHardDelete={() => {
+                        if (!confirm('¿Eliminar por completo? Solo administradora.')) return;
+                        void hardDeleteNote(patient.id, n.id);
+                      }}
+                    />
+                  ))}
               </ul>
             )}
           </div>
@@ -297,18 +422,49 @@ export function PatientVisitHub({
                     })}
                   </h4>
                   <ul className="space-y-2 border-l-2 border-mdc-teal/40 pl-3">
-                    {items.map((e) => (
-                      <li key={e.id} className="text-sm">
-                        <span className={`font-semibold ${theme.text}`}>{e.title}</span>
-                        <span className={`block text-[11px] ${theme.muted}`}>
-                          {new Date(e.createdAt).toLocaleTimeString('es-MX', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                          {e.createdBy ? ` · ${e.createdBy}` : ''}
-                          {e.altaMotivo ? ` · ${altaMotivoLabel(e.altaMotivo)}` : ''}
-                        </span>
-                      </li>
+                    {visibleEvents(items).map((e) => (
+                      <ClinicalDocRow
+                        key={e.id}
+                        theme={theme}
+                        title={e.title}
+                        subtitle={`${new Date(e.createdAt).toLocaleTimeString('es-MX', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}${e.createdBy ? ` · ${e.createdBy}` : ''}${e.altaMotivo ? ` · ${altaMotivoLabel(e.altaMotivo)}` : ''}`}
+                        createdAt={e.createdAt}
+                        isAdmin={isAdmin}
+                        canWrite={canWrite && !readOnly}
+                        deleted={e.deleted}
+                        onView={() => void previewEvent(e)}
+                        onEdit={() => setEditing({ kind: 'event', id: e.id, title: e.title, body: e.body || '' })}
+                        onDelete={() => {
+                          if (!confirm('¿Eliminar este documento? Quedará huella (30 min).')) return;
+                          saveEventPatch(
+                            (patient.eventosClinicos ?? []).map((x) =>
+                              x.id === e.id
+                                ? {
+                                    ...x,
+                                    deleted: true,
+                                    deletedAt: new Date().toISOString(),
+                                    deletedBy: actor.actorNombre,
+                                    revisions: [
+                                      ...(x.revisions || []),
+                                      {
+                                        at: new Date().toISOString(),
+                                        actorNombre: actor.actorNombre,
+                                        detalle: 'Eliminación con huella (30 min)',
+                                      },
+                                    ],
+                                  }
+                                : x,
+                            ),
+                          );
+                        }}
+                        onHardDelete={() => {
+                          if (!confirm('¿Eliminar por completo? Solo administradora.')) return;
+                          saveEventPatch((patient.eventosClinicos ?? []).filter((x) => x.id !== e.id));
+                        }}
+                      />
                     ))}
                   </ul>
                 </div>
@@ -317,6 +473,70 @@ export function PatientVisitHub({
           </div>
         )}
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className={`w-full max-w-lg rounded-2xl border p-4 shadow-xl ${theme.panel}`}>
+            <h3 className={`text-sm font-black ${theme.text}`}>Editar documento (30 min)</h3>
+            <p className={`text-[11px] mb-2 ${theme.muted}`}>Quedará huella en la bitácora. Tras 30 minutos no se podrá editar.</p>
+            <input
+              className={`w-full min-h-[40px] rounded-lg border px-3 mb-2 ${theme.input}`}
+              value={editing.title}
+              onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+            />
+            <textarea
+              className={`w-full min-h-[160px] rounded-lg border px-3 py-2 ${theme.input}`}
+              value={editing.body}
+              onChange={(e) => setEditing({ ...editing, body: e.target.value })}
+            />
+            <div className="flex justify-end gap-2 mt-3">
+              <button type="button" className="his-btn-secondary text-xs" onClick={() => setEditing(null)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="his-btn-primary text-xs"
+                onClick={() => {
+                  if (editing.kind === 'event') {
+                    saveEventPatch(
+                      (patient.eventosClinicos ?? []).map((x) =>
+                        x.id === editing.id
+                          ? {
+                              ...x,
+                              title: editing.title,
+                              body: editing.body,
+                              revisions: [
+                                ...(x.revisions || []),
+                                {
+                                  at: new Date().toISOString(),
+                                  actorNombre: actor.actorNombre,
+                                  detalle: 'Edición del contenido (30 min)',
+                                },
+                              ],
+                            }
+                          : x,
+                      ),
+                    );
+                  } else {
+                    void updateNoteInGrace({
+                      patientId: patient.id,
+                      noteId: editing.id,
+                      body: editing.body,
+                      title: editing.title,
+                      autorNombre: actor.actorNombre,
+                      autorCedula: actor.actorCedula,
+                      autorUid: actor.actorUid,
+                    });
+                  }
+                  setEditing(null);
+                }}
+              >
+                Guardar con huella
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

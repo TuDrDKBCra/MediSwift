@@ -1,6 +1,7 @@
 import {
   arrayUnion,
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   serverTimestamp,
@@ -74,7 +75,15 @@ export async function upsertDraftNote(input: {
   if (!input.existingDraftId) {
     payload.createdAt = new Date().toISOString();
   }
-  await setDoc(ref, stripUndefined({ ...payload, updatedAtServer: serverTimestamp() }), { merge: true });
+  await setDoc(
+    ref,
+    stripUndefined({
+      ...payload,
+      updatedAtServer: serverTimestamp(),
+      ...(!input.existingDraftId ? { createdAtServer: serverTimestamp() } : {}),
+    }),
+    { merge: true },
+  );
   return id;
 }
 
@@ -129,9 +138,65 @@ export async function createClosedNote(input: {
       autorCedula: input.autorCedula,
       autorUid: input.autorUid,
       addenda: [],
+      createdAtServer: serverTimestamp(),
     }),
   );
   return id;
+}
+
+export async function updateNoteInGrace(input: {
+  patientId: string;
+  noteId: string;
+  body: string;
+  title?: string;
+  autorNombre: string;
+  autorCedula?: string;
+  autorUid?: string;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  await updateDoc(
+    doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId),
+    stripUndefined({
+      body: input.body,
+      ...(input.title ? { title: input.title } : {}),
+      updatedAt: now,
+      revisions: arrayUnion({
+        at: now,
+        autorNombre: input.autorNombre,
+        autorCedula: input.autorCedula,
+        autorUid: input.autorUid,
+        detalle: 'Edición del documento dentro de los 30 minutos',
+      }),
+    }),
+  );
+}
+
+export async function softDeleteNoteInGrace(input: {
+  patientId: string;
+  noteId: string;
+  autorNombre: string;
+  autorUid?: string;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  await updateDoc(
+    doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId),
+    stripUndefined({
+      deleted: true,
+      deletedAt: now,
+      deletedBy: input.autorNombre,
+      updatedAt: now,
+      revisions: arrayUnion({
+        at: now,
+        autorNombre: input.autorNombre,
+        autorUid: input.autorUid,
+        detalle: 'Eliminación (huella) dentro de los 30 minutos',
+      }),
+    }),
+  );
+}
+
+export async function hardDeleteNote(patientId: string, noteId: string): Promise<void> {
+  await deleteDoc(doc(db, 'patients', patientId, 'clinicalNotes', noteId));
 }
 
 export async function appendNoteAddendum(input: {

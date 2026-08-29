@@ -19,10 +19,16 @@ import {
   appendNoteAddendum,
   closeClinicalNote,
   createClosedNote,
+  hardDeleteNote,
   kindFromDocTipo,
+  softDeleteNoteInGrace,
   subscribeClinicalNotes,
+  updateNoteInGrace,
   upsertDraftNote,
 } from '../services/clinicalNotesService';
+import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
+import { ClinicalDocRow } from './clinical/ClinicalDocRow';
+import { ClinicalPdfEngine } from '../utils/clinicalPdfEngine';
 import { mediSwiftToAcheSwiftFormData, acheSwiftToMediSwiftPatient } from '../utils/acheSwiftAdapter';
 import { AcheSwiftSyncService, type AcheSwiftSyncMessage } from '../services/acheSwiftSyncService';
 import {
@@ -95,6 +101,8 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   const [showBitacora, setShowBitacora] = useState(false);
   const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
   const [noteBusy, setNoteBusy] = useState(false);
+  const [editNote, setEditNote] = useState<ClinicalNoteRecord | null>(null);
+  const isAdmin = profile?.role === 'administradora';
 
   const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id || '')}&nombre=${encodeURIComponent(patient.nombre || '')}`;
 
@@ -505,6 +513,69 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
         </div>
       ) : null}
 
+      {notes.filter((n) => !n.deleted || isAdmin).length > 0 ? (
+        <div className={`shrink-0 max-h-40 overflow-y-auto border-b px-3 py-2 ${theme.panel} ${theme.border}`}>
+          <p className={`text-[10px] font-bold uppercase mb-1.5 ${theme.muted}`}>Documentos de esta nota (click = formato de impresión)</p>
+          <ul className="space-y-1.5">
+            {notes
+              .filter((n) => !n.deleted || isAdmin)
+              .map((n) => (
+                <ClinicalDocRow
+                  key={n.id}
+                  theme={theme}
+                  title={n.title}
+                  subtitle={`${n.status} · ${n.autorNombre} · ${new Date(n.createdAt).toLocaleString('es-MX')}`}
+                  createdAt={n.createdAt}
+                  isAdmin={isAdmin}
+                  canWrite={!readOnly}
+                  deleted={n.deleted}
+                  onView={() => {
+                    if (n.kind === 'historia_clinica' && patient.historiaClinicaNom004) {
+                      void ClinicalPdfEngine.exportAndPreviewPdf(
+                        patient,
+                        parseNotaFromPatient(
+                          patient.historiaClinicaNom004,
+                          typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+                        ),
+                        profile,
+                      );
+                      return;
+                    }
+                    openPrintableClinicalPopup(patient, {
+                      title: n.title,
+                      body: n.body,
+                      createdAt: n.createdAt,
+                      author: n.autorNombre,
+                      authorCedula: n.autorCedula,
+                      addenda: n.addenda,
+                      revisions: n.revisions?.map((r) => ({
+                        at: r.at,
+                        actorNombre: r.autorNombre,
+                        detalle: r.detalle,
+                      })),
+                    });
+                  }}
+                  onEdit={() => setEditNote(n)}
+                  onDelete={() => {
+                    if (!confirm('¿Eliminar este documento? Quedará huella (30 min).')) return;
+                    const actor = actorFromProfile(profile);
+                    void softDeleteNoteInGrace({
+                      patientId: patient.id,
+                      noteId: n.id,
+                      autorNombre: actor.actorNombre,
+                      autorUid: actor.actorUid,
+                    });
+                  }}
+                  onHardDelete={() => {
+                    if (!confirm('¿Eliminar por completo? Solo administradora.')) return;
+                    void hardDeleteNote(patient.id, n.id);
+                  }}
+                />
+              ))}
+          </ul>
+        </div>
+      ) : null}
+
       {showBitacora && (
         <div className={`shrink-0 max-h-48 overflow-y-auto border-b px-3 py-2 text-xs ${theme.panel} ${theme.border}`}>
           <p className={`font-bold mb-1.5 ${theme.text}`}>Bitácora NOM-024</p>
@@ -586,6 +657,43 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           theme={theme}
           profile={profile}
         />
+      )}
+
+      {editNote && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className={`w-full max-w-lg rounded-2xl border p-4 shadow-xl ${theme.panel}`}>
+            <h3 className={`text-sm font-black ${theme.text}`}>Editar nota (30 min)</h3>
+            <textarea
+              className={`mt-2 w-full min-h-[180px] rounded-lg border px-3 py-2 ${theme.input}`}
+              value={editNote.body}
+              onChange={(e) => setEditNote({ ...editNote, body: e.target.value })}
+            />
+            <div className="flex justify-end gap-2 mt-3">
+              <button type="button" className="his-btn-secondary text-xs" onClick={() => setEditNote(null)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="his-btn-primary text-xs"
+                onClick={() => {
+                  const actor = actorFromProfile(profile);
+                  void updateNoteInGrace({
+                    patientId: patient.id,
+                    noteId: editNote.id,
+                    body: editNote.body,
+                    title: editNote.title,
+                    autorNombre: actor.actorNombre,
+                    autorCedula: actor.actorCedula,
+                    autorUid: actor.actorUid,
+                  });
+                  setEditNote(null);
+                }}
+              >
+                Guardar con huella
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

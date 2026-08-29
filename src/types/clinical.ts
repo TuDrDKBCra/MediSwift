@@ -1,5 +1,11 @@
 import type { AltaMotivo, ClinicalEventType } from '../constants/clinicalWorkflow';
 
+export interface ClinicalEventRevision {
+  at: string;
+  actorNombre: string;
+  detalle: string;
+}
+
 export interface ClinicalEvent {
   id: string;
   type: ClinicalEventType;
@@ -11,6 +17,11 @@ export interface ClinicalEvent {
   hospitalizacionId?: string;
   altaMotivo?: AltaMotivo;
   dayKey?: string;
+  /** Huella de ediciones/borrados en la ventana de 30 minutos. */
+  revisions?: ClinicalEventRevision[];
+  deleted?: boolean;
+  deletedAt?: string;
+  deletedBy?: string;
 }
 
 export interface Hospitalizacion {
