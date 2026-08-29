@@ -21,6 +21,9 @@ export interface AgendaEvent {
   createdAt?: string;
   updatedAt?: string;
   postponeReason?: string;
+  /** Médico tratante de una cita de consulta. */
+  clinicianName?: string;
+  clinicianSpecialty?: string;
   /** Nombre de la intervención (p. ej. colecistectomía). */
   interventionName?: string;
   surgeonName?: string;

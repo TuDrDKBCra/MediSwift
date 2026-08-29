@@ -11,6 +11,7 @@ import { AlertTriangle, Users, ArrowRight } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeWorklist } from './HomeWorklist';
 import { HomeClock } from './HomeClock';
+import { HomeDailyItinerary } from './HomeDailyItinerary';
 import { buildDashboardWorklist } from '../../utils/dashboardWorklist';
 
 const AgendaCalendar = lazy(() =>
@@ -76,7 +77,7 @@ export function HomeDashboard({
   const [mobilePane, setMobilePane] = useState<'ops' | 'agenda'>('ops');
 
   const opsPanel = (
-    <aside className="min-w-0 flex flex-col gap-3">
+    <aside className="min-w-0 flex flex-col gap-3 h-full min-h-0 max-lg:h-auto">
       {allowedSections.includes('urgencias') && (
         <div className="grid grid-cols-3 gap-2">
           <StatCard theme={theme} label="En espera" value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600' : 'text-teal-600'} icon={Users} />
@@ -88,8 +89,11 @@ export function HomeDashboard({
         </div>
       )}
 
+      <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} />
+
       <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
 
+      <div className="lg:hidden shrink-0 space-y-3">
       <UrgenciasCensusPanel
         theme={theme}
         patients={patients}
@@ -130,6 +134,7 @@ export function HomeDashboard({
           })}
         </div>
       </section>
+      </div>
     </aside>
   );
 
@@ -216,7 +221,7 @@ export function HomeDashboard({
 
       <div className="flex-1 min-h-0 hidden lg:grid lg:grid-cols-12 gap-4 items-start overflow-hidden">
         <div className="lg:col-span-7 min-w-0 min-h-0 h-full">{agendaPanel}</div>
-        <div className="lg:col-span-5 min-w-0 overflow-y-auto">{opsPanel}</div>
+        <div className="lg:col-span-5 min-w-0 min-h-0 h-full overflow-hidden">{opsPanel}</div>
       </div>
 
       <div className="flex-1 min-h-0 lg:hidden overflow-hidden">

@@ -91,6 +91,7 @@ import {
   MoreHorizontal,
   Share2,
   Smartphone,
+  Scissors,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -136,6 +137,7 @@ export {
   Pill,
   Wallet,
   ClipboardList,
+  Scissors,
   Users,
   Package,
   BarChart3,

@@ -129,6 +129,36 @@ export function AgendaEventModal({
             />
           </label>
 
+          {draft.kind === 'cita' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block text-xs font-bold uppercase tracking-wide">
+                <span className={theme.muted}>Médico/a tratante</span>
+                <input
+                  className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
+                  value={draft.clinicianName || ''}
+                  onChange={(e) => patch({ clinicianName: e.target.value })}
+                  placeholder="Dr. / Dra. que atiende la consulta"
+                />
+              </label>
+              <label className="block text-xs font-bold uppercase tracking-wide">
+                <span className={theme.muted}>Especialidad</span>
+                <input
+                  list="cita-especialidades"
+                  className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
+                  value={draft.clinicianSpecialty || ''}
+                  onChange={(e) => patch({ clinicianSpecialty: e.target.value })}
+                  placeholder="Medicina general o especialidad"
+                />
+                <datalist id="cita-especialidades">
+                  <option value="Medicina general" />
+                  {ESPECIALIDADES.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              </label>
+            </div>
+          )}
+
           {draft.kind === 'cirugia' && (
             <div className={`rounded-xl border p-3 space-y-3 ${theme.panelAlt}`}>
               <p className={`text-[10px] font-bold uppercase tracking-wide ${theme.muted}`}>Datos de la intervención</p>
@@ -226,7 +256,22 @@ export function AgendaEventModal({
                       className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
                       onClick={() => {
                         setPatientQuery(p.nombre);
-                        patch({ patientId: p.id, patientNombre: p.nombre, title: draft.title || p.nombre });
+                        patch({
+                          patientId: p.id,
+                          patientNombre: p.nombre,
+                          title: draft.title || p.nombre,
+                          ...(draft.kind === 'cita'
+                            ? {
+                                clinicianName: draft.clinicianName || p.medicoAtencion,
+                                clinicianSpecialty: draft.clinicianSpecialty || p.especialidad,
+                              }
+                            : draft.kind === 'cirugia'
+                              ? {
+                                  surgeonName: draft.surgeonName || p.medicoAtencion,
+                                  surgeonSpecialty: draft.surgeonSpecialty || p.especialidad,
+                                }
+                              : {}),
+                        });
                       }}
                     >
                       {p.nombre}

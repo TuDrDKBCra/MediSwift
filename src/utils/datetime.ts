@@ -1,3 +1,26 @@
+export function parseFlexibleDate(raw?: string): Date | null {
+  if (!raw) return null;
+  const value = String(raw).trim();
+  if (!value) return null;
+  if (value.includes('/')) {
+    const parts = value.split('/');
+    if (parts.length >= 3) {
+      const d = new Date(Number(parts[2].slice(0, 4)), Number(parts[1]) - 1, Number(parts[0]));
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function isSameLocalDay(a: Date, b = new Date()): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
 export function formatReceptionDateTime(fechaIngreso: string, horaRecepcion?: string) {
   try {
     const d = new Date(fechaIngreso);

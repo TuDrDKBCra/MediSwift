@@ -36,6 +36,8 @@ function fromDoc(id: string, raw: Record<string, unknown>): AgendaEvent {
     createdAt: raw.createdAt ? String(raw.createdAt) : undefined,
     updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
     postponeReason: raw.postponeReason ? String(raw.postponeReason) : undefined,
+    clinicianName: raw.clinicianName ? String(raw.clinicianName) : undefined,
+    clinicianSpecialty: raw.clinicianSpecialty ? String(raw.clinicianSpecialty) : undefined,
     interventionName: raw.interventionName ? String(raw.interventionName) : undefined,
     surgeonName: raw.surgeonName ? String(raw.surgeonName) : undefined,
     surgeonSpecialty: raw.surgeonSpecialty ? String(raw.surgeonSpecialty) : undefined,
