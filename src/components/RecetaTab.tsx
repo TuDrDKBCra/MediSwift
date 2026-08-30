@@ -15,7 +15,9 @@ import {
   Sparkles,
   Pill,
   BookOpen,
+  ExternalLink,
 } from '../constants/icons';
+import { openClinicalPrintWindow } from '../utils/clinicalPrintViewer';
 import { VademecumViewerModal } from './pharmacy/VademecumViewerModal';
 import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
@@ -258,6 +260,34 @@ export const RecetaTab = ({
                 saveLabel="Guardar receta"
                 extra={
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openClinicalPrintWindow({
+                          documentTitle: 'RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA',
+                          documentSubtitle: 'Dispensación Intrahospitalaria y Ambulatoria · NOM-004-SSA3-2012',
+                          badge: 'RECETA MÉDICA',
+                          patient,
+                          profile,
+                          timestamp: new Date(),
+                          sections: [
+                            {
+                              title: 'INDICACIONES Y MEDICAMENTOS PRESCRITOS',
+                              content: receta || 'Sin medicamentos prescritos.',
+                              items: structuredItems.map((r, i) => ({
+                                label: `${i + 1}. ${r.medicamento}`,
+                                value: `${r.indicacion}${r.cantidad && r.cantidad > 1 ? ` (Cantidad: ${r.cantidad})` : ''}`,
+                              })),
+                            },
+                          ],
+                        });
+                      }}
+                      className="his-btn-primary flex items-center gap-1.5 min-h-[44px] bg-gradient-to-r from-teal-600 to-blue-600 font-bold text-xs shadow-xs"
+                      title="Abrir receta en nueva ventana con membrete, timestamp y firma digital"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      <span>Abrir en Nueva Ventana</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setShowVademecum(true)}

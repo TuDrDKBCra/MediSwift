@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   User,
   Lock,
+  ExternalLink,
 } from '../constants/icons';
 import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
 import { ResumenClinicoModal } from './ResumenClinicoModal';
@@ -27,6 +28,7 @@ import {
   upsertDraftNote,
 } from '../services/clinicalNotesService';
 import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
+import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
 import { ClinicalDocRow } from './clinical/ClinicalDocRow';
 import { ClinicalPdfEngine } from '../utils/clinicalPdfEngine';
 import { mediSwiftToAcheSwiftFormData, acheSwiftToMediSwiftPatient } from '../utils/acheSwiftAdapter';
@@ -37,6 +39,7 @@ import {
   auditActionLabel,
   formatAuditWhen,
 } from '../utils/auditLog';
+import { syncPatientFinanzas } from '../services/billingEngine';
 
 
 interface Props {
@@ -48,11 +51,14 @@ interface Props {
 }
 
 const DOC_TIPOS = [
-  { id: 'hc', label: 'Historia clínica' },
+  { id: 'hc', label: 'Historia clínica (NOM-004)' },
   { id: 'hc_ped', label: 'Pediátrica' },
   { id: 'hc_rn', label: 'Recién nacido' },
-  { id: 'evol', label: 'Evolución' },
+  { id: 'evol', label: 'Evolución (SOAP)' },
   { id: 'interconsulta', label: 'Interconsulta' },
+  { id: 'urgencias', label: 'Ingreso / Urgencias' },
+  { id: 'qx', label: 'Nota Quirúrgica' },
+  { id: 'egreso', label: 'Egreso / Alta' },
 ] as const;
 
 function seedPayload(patient: Patient, profile?: UserProfile | null) {
@@ -331,6 +337,13 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           autorUid: actor.actorUid,
         });
       }
+      const withSigned: Patient = {
+        ...patient,
+        notaCerrada: true,
+        historiaClinicaCompleta: true,
+      };
+      const synced = syncPatientFinanzas(withSigned);
+
       onSave({
         id: patient.id,
         notaCerrada: true,
@@ -341,6 +354,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           uid: actor.actorUid,
         },
         historiaClinicaCompleta: true,
+        finanzas: synced.finanzas,
         bitacora: appendAudit(patient, {
           ...actor,
           action: 'nota',
@@ -350,6 +364,84 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
     })()
       .catch(() => setSaveState('error'))
       .finally(() => setNoteBusy(false));
+  };
+
+  const handleOpenInNewWindow = () => {
+    const parsed = parseNotaFromPatient(
+      patient.historiaClinicaNom004,
+      typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+    );
+    const sv = patient.signosVitales;
+    const actor = actorFromProfile(profile);
+
+    const docTypeLabel = DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Historia Clínica';
+
+    const sections: ClinicalPrintSection[] = [
+      {
+        title: '1. SIGNOS VITALES Y SOMATOMETRÍA',
+        items: [
+          { label: 'T/A', value: sv?.ta ? `${sv.ta} mmHg` : undefined },
+          { label: 'FC', value: sv?.fc ? `${sv.fc} lpm` : undefined },
+          { label: 'FR', value: sv?.fr ? `${sv.fr} rpm` : undefined },
+          { label: 'Temp', value: sv?.temp ? `${sv.temp} °C` : undefined },
+          { label: 'SatO2', value: sv?.satO2 ? `${sv.satO2} %` : undefined },
+          { label: 'Glucosa', value: sv?.glucosa ? `${sv.glucosa} mg/dL` : undefined },
+          { label: 'Peso', value: parsed.somatometria?.peso ? `${parsed.somatometria.peso} kg` : undefined },
+          { label: 'Talla', value: parsed.somatometria?.talla ? `${parsed.somatometria.talla} cm` : undefined },
+          { label: 'IMC', value: parsed.somatometria?.imc ? `${parsed.somatometria.imc} kg/m²` : undefined },
+        ],
+      },
+    ];
+
+    if (parsed.motivoConsulta) sections.push({ title: '2. MOTIVO DE CONSULTA', content: String(parsed.motivoConsulta) });
+    if (parsed.padecimientoActual) sections.push({ title: '3. PADECIMIENTO ACTUAL', content: String(parsed.padecimientoActual) });
+    if (parsed.antecedentesHeredofamiliares) sections.push({ title: '4. ANTECEDENTES HEREDO-FAMILIARES', content: String(parsed.antecedentesHeredofamiliares) });
+    if (parsed.antecedentesPersonalesNoPatologicos) sections.push({ title: '5. ANTECEDENTES PERSONALES NO PATOLÓGICOS', content: String(parsed.antecedentesPersonalesNoPatologicos) });
+    if (parsed.antecedentesPersonalesPatologicos) sections.push({ title: '6. ANTECEDENTES PERSONALES PATOLÓGICOS', content: String(parsed.antecedentesPersonalesPatologicos) });
+    if (parsed.antecedentesGinecoObstetricos) sections.push({ title: '7. ANTECEDENTES GINECO-OBSTÉTRICOS', content: String(parsed.antecedentesGinecoObstetricos) });
+    if (parsed.interrogatorioAparatosSistemas) sections.push({ title: '8. INTERROGATORIO POR APARATOS Y SISTEMAS', content: String(parsed.interrogatorioAparatosSistemas) });
+    if (parsed.exploracionFisica) sections.push({ title: '9. EXPLORACIÓN FÍSICA SEGMENTARIA', content: String(parsed.exploracionFisica) });
+    if (parsed.estudiosAuxiliares) sections.push({ title: '10. RESULTADOS DE ESTUDIOS AUXILIARES DE DIAGNÓSTICO', content: String(parsed.estudiosAuxiliares) });
+
+    sections.push({
+      title: '11. DIAGNÓSTICO(S) CLÍNICO(S) Y PRONÓSTICO',
+      items: [
+        { label: 'Diagnóstico Principal', value: parsed.diagnostico ? String(parsed.diagnostico) : patient.diagnostico ? String(patient.diagnostico) : 'Por determinar' },
+        { label: 'Código CIE-10', value: parsed.codigoCie10 ? String(parsed.codigoCie10) : '—' },
+        { label: 'Pronóstico', value: parsed.pronostico ? String(parsed.pronostico) : 'Reservado a evolución' },
+      ],
+    });
+
+    if (parsed.tratamientoPlan) sections.push({ title: '12. PLAN DE TRATAMIENTO E INDICACIONES MÉDICAS', content: String(parsed.tratamientoPlan) });
+
+    openClinicalPrintWindow({
+      documentTitle:
+        docTipo === 'evol'
+          ? 'NOTA DE EVOLUCIÓN CLÍNICA (SOAP)'
+          : docTipo === 'interconsulta'
+          ? 'SOLICITUD Y NOTA DE INTERCONSULTA MÉDICA'
+          : docTipo === 'hc_ped'
+          ? 'HISTORIA CLÍNICA PEDIÁTRICA'
+          : docTipo === 'hc_rn'
+          ? 'HISTORIA CLÍNICA DE RECIÉN NACIDO'
+          : docTipo === 'urgencias'
+          ? 'NOTA DE INGRESO Y URGENCIAS'
+          : docTipo === 'qx'
+          ? 'NOTA QUIRÚRGICA (PRE/POSTOPERATORIA)'
+          : docTipo === 'egreso'
+          ? 'NOTA DE EGRESO Y ALTA HOSPITALARIA'
+          : 'HISTORIA CLÍNICA GENERAL (NOM-004)',
+      documentSubtitle: 'Norma Oficial Mexicana NOM-004-SSA3-2012 / NOM-024-SSA3-2012',
+      badge: docTypeLabel.toUpperCase(),
+      patient,
+      profile,
+      timestamp: new Date(),
+      authorName: actor.actorNombre,
+      authorCedula: actor.actorCedula,
+      authorSpecialty: profile?.especialidad || 'Medicina General / Urgencias',
+      sections,
+      addenda: latestClosed?.addenda,
+    });
   };
 
   const alergias = patient.historiaClinicaNom004?.alergias || patient.acheSwift?.data?.alergias_lista;
@@ -394,6 +486,16 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
         >
           <Lock className="w-3.5 h-3.5" />
           Cerrar y firmar
+        </button>
+
+        <button
+          type="button"
+          onClick={handleOpenInNewWindow}
+          className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 shadow-xs"
+          title="Abre el formato actual diligenciado en una nueva ventana con membrete, timestamp oficial y firma digital"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+          <span>Abrir en Nueva Ventana</span>
         </button>
 
         <span className={`inline-flex items-center gap-1.5 text-xs ${theme.muted} min-w-0`} title="Médico firmante de esta nota">

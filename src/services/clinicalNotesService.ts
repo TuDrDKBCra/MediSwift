@@ -232,5 +232,8 @@ export async function saveConsentimiento(docu: ConsentimientoInformado): Promise
 export function kindFromDocTipo(docTipo: string): ClinicalNoteKind {
   if (docTipo === 'evol') return 'evolucion';
   if (docTipo === 'interconsulta') return 'interconsulta';
+  if (docTipo === 'urgencias') return 'urgencias';
+  if (docTipo === 'ingreso') return 'ingreso';
+  if (docTipo === 'egreso') return 'egreso';
   return 'historia_clinica';
 }

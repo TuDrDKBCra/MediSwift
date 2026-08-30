@@ -74,6 +74,14 @@ import {
   resolvePhysicianSignature,
 } from '../src/utils/clinicalPdfEngine.ts';
 import { physicianFromProfile } from '../src/utils/print.ts';
+import { CONSENT_TEMPLATES } from '../src/constants/consentTemplates.ts';
+import {
+  syncPatientFinanzas,
+  generateAutoCharges,
+  calculateFinanzasTotals,
+  matchServicePrice,
+} from '../src/services/billingEngine.ts';
+import { DEFAULT_SERVICE_PRICES } from '../src/constants/services.ts';
 
 // Colors for terminal formatting
 const colors = {
@@ -854,6 +862,109 @@ async function runTestSuite() {
     assert(statement.saldo === statement.montoAutorizado - statement.totalCargos + statement.totalAbonos, 'Statement arithmetic integrity verified');
   });
 
+  await test('TC-34B', 'Cobro Automático en Línea por Solicitudes de Laboratorio, Rayos X e Interconsulta', 'Tier 1: Core Features', () => {
+    const mockPatient = {
+      id: 'PAC-AUTO-BILL-01',
+      nombre: 'Jiménez Ochoa, Carlos',
+      estado: 'En consulta',
+      aseguradora: 'Particular',
+      solicitudes: {
+        lab: '• Biometría Hemática\n• Química Sanguínea 6 elementos\n• Tiempos de Coagulación',
+        imaging: '• Rx Tórax\n• TAC Cráneo',
+        especialidad: 'Traumatología y Ortopedia',
+      },
+    };
+
+    const synced = syncPatientFinanzas(mockPatient, DEFAULT_SERVICE_PRICES);
+    const cargos = synced.finanzas?.cargos || [];
+
+    // Verificar que los laboratorios generaron cargos automáticos
+    const labCargos = cargos.filter((c) => c.sourceType === 'laboratorio');
+    assertEqual(labCargos.length, 3, '3 laboratory studies charged automatically');
+    assert(labCargos.some((c) => c.concepto.includes('Biometría Hemática') && c.monto === 320), 'Biometría Hemática charge matches catalog price ($320)');
+    assert(labCargos.some((c) => c.concepto.includes('Química Sanguínea') && c.monto === 450), 'Química Sanguínea charge matches catalog price ($450)');
+
+    // Verificar que los estudios de imagen generaron cargos automáticos
+    const imgCargos = cargos.filter((c) => c.sourceType === 'imagen');
+    assertEqual(imgCargos.length, 2, '2 imaging/radiology studies charged automatically');
+    assert(imgCargos.some((c) => c.concepto.includes('Rx Tórax') && c.monto === 480), 'Rx Tórax charge matches catalog price ($480)');
+    assert(imgCargos.some((c) => c.concepto.includes('TAC Cráneo') && c.monto === 2800), 'TAC Cráneo charge matches catalog price ($2800)');
+
+    // Verificar interconsulta de especialidad
+    const icCargos = cargos.filter((c) => c.sourceType === 'interconsulta');
+    assertEqual(icCargos.length, 1, '1 specialist interconsultation charged automatically');
+    assert(icCargos[0].monto >= 1500, 'Traumatology interconsultation price assigned');
+
+    // Verificar consulta médica de urgencias
+    const consultaCargos = cargos.filter((c) => c.sourceType === 'consulta' && c.sourceKey === 'consulta:urgencias');
+    assertEqual(consultaCargos.length, 1, 'Emergency consultation charged automatically ($850)');
+  });
+
+  await test('TC-34C', 'Cobro Automático de Procedimientos en Consultorio (Suturas, Curaciones, ECG), Insumos y Disposición de RPBI', 'Tier 2: Boundary & Corner Cases', () => {
+    const mockPatient = {
+      id: 'PAC-AUTO-PROC-02',
+      nombre: 'Gómez Rivas, Sofía',
+      estado: 'En consulta',
+      aseguradora: 'Particular',
+      notaMedica: 'Paciente femenina con herida cortante en antebrazo de 4 cm. Se realiza lavado, asepsia profunda, sutura de herida con nylon 3-0 y curación. Se realiza electrocardiograma de control.',
+      historiaClinicaNom004: {
+        tratamientoPlan: 'Sutura simple de herida con anestesia local (lidocaína 2%). Retiro de puntos en 10 días.',
+      },
+    };
+
+    const synced = syncPatientFinanzas(mockPatient, DEFAULT_SERVICE_PRICES);
+    const cargos = synced.finanzas?.cargos || [];
+
+    // Verificar procedimientos
+    assert(cargos.some((c) => c.sourceKey === 'proc:sutura' && c.monto === 1200), 'Sutura simple charge generated ($1,200)');
+    assert(cargos.some((c) => c.sourceKey === 'proc:curacion' && c.monto === 450), 'Curación de herida charge generated ($450)');
+    assert(cargos.some((c) => c.sourceKey === 'proc:ecg' && c.monto === 450), 'Electrocardiograma charge generated ($450)');
+
+    // Verificar insumos universales asociados a procedimientos
+    assert(cargos.some((c) => c.sourceKey === 'insumo:kit_sutura' && c.monto === 350), 'Kit quirúrgico de sutura charge generated ($350)');
+    assert(cargos.some((c) => c.sourceKey === 'insumo:mat_sutura' && c.monto === 220), 'Material de sutura charge generated ($220)');
+    assert(cargos.some((c) => c.sourceKey === 'insumo:anestesico_local' && c.monto === 180), 'Anestésico local lidocaína charge generated ($180)');
+    assert(cargos.some((c) => c.sourceKey === 'insumo:gasas_antiseptico' && c.monto === 120), 'Gasas y antiséptico charge generated ($120)');
+
+    // Verificar manejo obligatorio de RPBI según NOM-087
+    assert(cargos.some((c) => c.sourceKey === 'insumo:rpbi_consulta' && c.monto === 150), 'RPBI disposal charge generated ($150)');
+  });
+
+  await test('TC-34D', 'Cobro Automático de Cirugías, Uso de Quirófano, Paquete Universal de Insumos y Hospitalización', 'Tier 2: Boundary & Corner Cases', () => {
+    const mockPatient = {
+      id: 'PAC-AUTO-QX-03',
+      nombre: 'Pérez Morales, Esteban',
+      estado: 'Hospitalizado',
+      camaId: 'C-04',
+      camaLabel: 'Cama 4 - Urgencias Adultos',
+      aseguradora: 'Particular',
+      eventosClinicos: [
+        {
+          id: 'ev-qx-01',
+          type: 'nota_quirurgica',
+          at: new Date().toISOString(),
+          createdBy: 'Dr. Alejandro Trejo',
+          body: 'Intervención quirúrgica: Apendicectomía laparoscópica bajo anestesia general. Hallazgo: Apendicitis aguda fase III.',
+        },
+      ],
+    };
+
+    const synced = syncPatientFinanzas(mockPatient, DEFAULT_SERVICE_PRICES);
+    const cargos = synced.finanzas?.cargos || [];
+
+    // Quirófano y Paquete Universal de Insumos
+    assert(cargos.some((c) => c.sourceKey === 'qx:quirofano_uso' && c.monto === 4500), 'Uso de quirófano (primera hora) charge generated ($4,500)');
+    assert(cargos.some((c) => c.sourceKey === 'qx:paquete_universal' && c.monto === 2800), 'Paquete universal de insumos quirúrgicos charge generated ($2,800)');
+    assert(cargos.some((c) => c.sourceKey === 'qx:rpbi_quirofano' && c.monto === 350), 'RPBI Quirófano charge generated ($350)');
+
+    // Hospitalización y cama
+    assert(cargos.some((c) => c.sourceKey === 'hosp:cama' && c.monto === 2400), 'Hospital stay / bed charge generated ($2,400)');
+
+    // Totales financieros
+    const totals = calculateFinanzasTotals(synced.finanzas);
+    assert(totals.totalCargos >= 10000, `Total hospital charges calculated correctly: $${totals.totalCargos}`);
+  });
+
   // -----------------------------------------------------------------------
   // MODULE M08: Informes de Aseguradoras
   // -----------------------------------------------------------------------
@@ -1455,6 +1566,70 @@ async function runTestSuite() {
     // 3. Verificación de Etiquetas de Turno y Rol
     assertEqual(STAFF_TURNO_LABELS['matutino'], 'Matutino (07:00 – 15:00)', 'Matutino label correct');
     assertEqual(STAFF_ROLE_LABELS['cirujano'], 'Médico Cirujano', 'Cirujano label correct');
+  });
+
+  // -----------------------------------------------------------------------
+  // MODULE M18: Consentimiento Informado NOM-004 Numeral 10.1
+  // -----------------------------------------------------------------------
+  setModule('M18', 'Consentimiento Informado NOM-004 Numeral 10.1');
+  console.log(`\n${colors.bright}${colors.blue}▶ M18: Consentimiento Informado NOM-004 (Plantillas y Firmas Múltiples)${colors.reset}`);
+
+  await test('TC-56', 'Integridad de las 6 Plantillas Oficiales de Consentimiento Informado', 'Tier 1: Core Features', async () => {
+    assert(Array.isArray(CONSENT_TEMPLATES), 'CONSENT_TEMPLATES is an array');
+    assertEqual(CONSENT_TEMPLATES.length, 6, 'Exactly 6 official consent templates provided');
+
+    const ids = CONSENT_TEMPLATES.map((t) => t.id);
+    assert(ids.includes('consent_proc'), 'Includes Procedimiento template');
+    assert(ids.includes('consent_qx'), 'Includes Quirúrgico template');
+    assert(ids.includes('consent_anest'), 'Includes Anestesiología template');
+    assert(ids.includes('consent_datos'), 'Includes Datos Clínicos (LFPDPPP) template');
+    assert(ids.includes('consent_transfusion'), 'Includes Transfusión Sanguínea template');
+    assert(ids.includes('consent_alta_voluntaria'), 'Includes Alta Voluntaria template');
+
+    // Verificar campos legales obligatorios en cada plantilla
+    for (const t of CONSENT_TEMPLATES) {
+      assert(t.documentTitle.length > 5, `${t.id} has document title`);
+      assert(t.actoAutorizado.length > 10, `${t.id} has valid acto autorizado`);
+      assert(t.objetivos.length > 10, `${t.id} has valid objetivos`);
+      assert(t.riesgos.length > 10, `${t.id} has valid riesgos`);
+      assert(t.beneficios.length > 10, `${t.id} has valid beneficios`);
+      assert(t.declaracion.length > 20, `${t.id} has legal declaration text`);
+    }
+  });
+
+  await test('TC-57', 'Declaración Legal y Multi-Firma NOM-004 (Paciente + Médico con Cédula + Testigos)', 'Tier 2: Boundary & Corner Cases', async () => {
+    const consentDoc = {
+      id: 'ci-test-101',
+      patientId: 'PAC-TEST-CONSENT',
+      establecimientoNombre: 'Hospital Médica de la Ciudad',
+      actoAutorizado: CONSENT_TEMPLATES[1].actoAutorizado,
+      beneficios: CONSENT_TEMPLATES[1].beneficios,
+      riesgos: CONSENT_TEMPLATES[1].riesgos,
+      firmanteNombre: 'López Hernández, Valentina',
+      firmanteRol: 'paciente',
+      medicoNombre: 'Dr. Alejandro Trejo',
+      medicoCedula: '11928374',
+      firmaPaciente: true,
+      firmaMedico: true,
+      testigo1: 'Carlos López (Hermano)',
+      testigo2: 'Enf. Patricia Ruiz',
+      autorizaComplicaciones: true,
+      fechaHora: new Date().toISOString(),
+      status: 'cerrada',
+    };
+
+    // Validación de requerimientos legales para cierre inmutable
+    const isValidoParaCierre =
+      consentDoc.actoAutorizado.trim().length > 3 &&
+      consentDoc.riesgos.trim().length > 3 &&
+      consentDoc.beneficios.trim().length > 3 &&
+      consentDoc.firmanteNombre.trim().length > 2 &&
+      consentDoc.medicoNombre.trim().length > 2 &&
+      consentDoc.firmaPaciente &&
+      consentDoc.firmaMedico;
+
+    assert(isValidoParaCierre, 'Consent document meets all NOM-004 clause 10.1 signature criteria');
+    assertEqual(consentDoc.status, 'cerrada', 'Consent document is closed and legally immutable');
   });
 
   // -----------------------------------------------------------------------

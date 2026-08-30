@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
 import { HisPanel } from './ui/HisPanel';
@@ -9,7 +9,8 @@ import { formatBirthDate } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { PatientScanLinks } from './PatientScanLinks';
 import { ResumenClinicoModal } from './ResumenClinicoModal';
-import { FileText, Download, Printer } from '../constants/icons';
+import { FileText, Download, Printer, ExternalLink } from '../constants/icons';
+import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
 
 interface Props {
   patient: Patient;
@@ -39,13 +40,17 @@ const DataPoint: React.FC<{ label: string; value?: string | number | null; theme
   </div>
 );
 
-export const Nom004Tab = ({ patient, theme, profile }: Props) => {
+export function Nom004Tab({ patient, theme, profile }: Props) {
   const printRef = useRef<HTMLDivElement>(null);
   const [showResumenModal, setShowResumenModal] = useState(false);
-  const nota = parseNotaFromPatient(
-    patient.historiaClinicaNom004,
-    typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
-  );
+
+  const nota = useMemo(() => {
+    return parseNotaFromPatient(
+      patient.historiaClinicaNom004,
+      typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+    );
+  }, [patient.historiaClinicaNom004, patient.notaMedica]);
+
   const {
     nombre,
     fechaNacimiento,
@@ -63,6 +68,76 @@ export const Nom004Tab = ({ patient, theme, profile }: Props) => {
     PdfExportService.generateAndOpenPdf(patient, 'hospital', profile);
   };
 
+  const handleOpenInNewWindow = () => {
+    const sections: ClinicalPrintSection[] = [
+      {
+        title: '1. SIGNOS VITALES Y SOMATOMETRÍA',
+        items: [
+          { label: 'T/A', value: signosVitales?.ta ? `${signosVitales.ta} mmHg` : undefined },
+          { label: 'FC', value: signosVitales?.fc ? `${signosVitales.fc} lpm` : undefined },
+          { label: 'FR', value: signosVitales?.fr ? `${signosVitales.fr} rpm` : undefined },
+          { label: 'Temp', value: signosVitales?.temp ? `${signosVitales.temp} °C` : undefined },
+          { label: 'SatO2', value: signosVitales?.satO2 ? `${signosVitales.satO2} %` : undefined },
+          { label: 'Glucosa', value: signosVitales?.glucosa ? `${signosVitales.glucosa} mg/dL` : undefined },
+          { label: 'Peso', value: nota.somatometria?.peso ? `${nota.somatometria.peso} kg` : undefined },
+          { label: 'Talla', value: nota.somatometria?.talla ? `${nota.somatometria.talla} cm` : undefined },
+          { label: 'IMC', value: nota.somatometria?.imc ? `${nota.somatometria.imc} kg/m²` : undefined },
+        ],
+      },
+    ];
+
+    if (nota.motivoConsulta) sections.push({ title: '2. MOTIVO DE CONSULTA', content: String(nota.motivoConsulta) });
+    if (nota.padecimientoActual) sections.push({ title: '3. PADECIMIENTO ACTUAL', content: String(nota.padecimientoActual) });
+    if (nota.antecedentesHeredofamiliares) sections.push({ title: '4. ANTECEDENTES HEREDO-FAMILIARES', content: String(nota.antecedentesHeredofamiliares) });
+    if (nota.antecedentesPersonalesNoPatologicos) sections.push({ title: '5. ANTECEDENTES PERSONALES NO PATOLÓGICOS', content: String(nota.antecedentesPersonalesNoPatologicos) });
+    if (nota.antecedentesPersonalesPatologicos) sections.push({ title: '6. ANTECEDENTES PERSONALES PATOLÓGICOS', content: String(nota.antecedentesPersonalesPatologicos) });
+    if (nota.antecedentesGinecoObstetricos) sections.push({ title: '7. ANTECEDENTES GINECO-OBSTÉTRICOS', content: String(nota.antecedentesGinecoObstetricos) });
+    if (nota.interrogatorioAparatosSistemas) sections.push({ title: '8. INTERROGATORIO POR APARATOS Y SISTEMAS', content: String(nota.interrogatorioAparatosSistemas) });
+    if (nota.exploracionFisica) sections.push({ title: '9. EXPLORACIÓN FÍSICA SEGMENTARIA', content: String(nota.exploracionFisica) });
+    if (nota.estudiosAuxiliares || solicitudes?.lab || solicitudes?.imaging) {
+      sections.push({
+        title: '10. ESTUDIOS AUXILIARES Y SOLICITUDES',
+        content: nota.estudiosAuxiliares ? String(nota.estudiosAuxiliares) : undefined,
+        items: [
+          ...(solicitudes?.lab ? [{ label: 'Laboratorio', value: String(solicitudes.lab) }] : []),
+          ...(solicitudes?.imaging ? [{ label: 'Imagenología', value: String(solicitudes.imaging) }] : []),
+        ],
+      });
+    }
+
+    sections.push({
+      title: '11. DIAGNÓSTICO(S) CLÍNICO(S) Y PRONÓSTICO',
+      items: [
+        { label: 'Diagnóstico Principal', value: nota.diagnostico ? String(nota.diagnostico) : patient.diagnostico ? String(patient.diagnostico) : 'Por determinar' },
+        { label: 'Código CIE-10', value: nota.codigoCie10 ? String(nota.codigoCie10) : '—' },
+        { label: 'Pronóstico', value: nota.pronostico ? String(nota.pronostico) : 'Reservado a evolución' },
+      ],
+    });
+
+    if (nota.tratamientoPlan) sections.push({ title: '12. PLAN DE TRATAMIENTO E INDICACIONES MÉDICAS', content: String(nota.tratamientoPlan) });
+    if (receta) {
+      sections.push({
+        title: '13. RECETA FARMACOLÓGICA ASOCIADA',
+        content:
+          typeof receta === 'string'
+            ? receta
+            : Array.isArray(receta)
+            ? receta.map((r, i) => `${i + 1}. ${r.medicamento} — ${r.indicacion}`).join('\n')
+            : undefined,
+      });
+    }
+
+    openClinicalPrintWindow({
+      documentTitle: 'HISTORIA CLÍNICA HOSPITALARIA COMPLETA (NOM-004)',
+      documentSubtitle: 'Norma Oficial Mexicana NOM-004-SSA3-2012 / NOM-024-SSA3-2012',
+      badge: 'EXPEDIENTE CLÍNICO',
+      patient,
+      profile,
+      timestamp: new Date(),
+      sections,
+    });
+  };
+
   return (
     <div className="space-y-5">
       <HisPanel
@@ -72,8 +147,17 @@ export const Nom004Tab = ({ patient, theme, profile }: Props) => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={handleOpenInNewWindow}
+              className="his-btn-primary min-h-[44px] flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 shadow-xs font-bold"
+              title="Abrir el formato completo diligenciado en una nueva ventana con membrete, timestamp oficial y firma digital"
+            >
+              <ExternalLink className="w-4 h-4" />
+              <span>Abrir en Nueva Ventana</span>
+            </button>
+            <button
+              type="button"
               onClick={() => downloadHistoriaClinicaDocx(patient, profile, nota)}
-              className="his-btn-primary min-h-[44px] flex items-center gap-1.5"
+              className="his-btn-secondary min-h-[44px] flex items-center gap-1.5"
               title="Historia clínica hospitalaria en Word con los datos capturados"
             >
               <Download className="w-4 h-4" strokeWidth={1.75} />

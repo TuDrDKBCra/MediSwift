@@ -5,12 +5,14 @@ import { hasSolicitudesData } from '../utils/sectionData';
 import type { Patient, Theme, Solicitudes } from '../types';
 import { TextArea, Select } from './forms';
 import { HisPanel } from './ui/HisPanel';
-import { ESTUDIOS_LAB, ESTUDIOS_IMAGEN, ESPECIALIDADES } from '../constants/catalogs';
+import { ESTUDIOS_LAB, ESTUDIOS_IMAGEN, getActiveEspecialidades } from '../constants/catalogs';
 import { printClinicalDocument, physicianFromProfile, escapeHtml } from '../utils/print';
+import { openClinicalPrintWindow } from '../utils/clinicalPrintViewer';
 import type { UserProfile } from '../types/auth';
 import { logoUrl } from '../assets/brand';
-import { Printer, Zap, AlertTriangle } from '../constants/icons';
+import { Printer, Zap, AlertTriangle, ExternalLink, Stethoscope } from '../constants/icons';
 import { EMERGENCY_ORDER_BUNDLES, type EmergencyBundle } from '../constants/clinicalMacros';
+import { syncPatientFinanzas } from '../services/billingEngine';
 
 interface Props {
   patient: Patient;
@@ -110,7 +112,17 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Pr
       imaging: studiesToText(imgList),
     };
     setSolicitudes(updated);
-    onSave({ id: patient.id, solicitudes: updated });
+
+    const withUpdated: Patient = {
+      ...patient,
+      solicitudes: updated,
+    };
+    const synced = syncPatientFinanzas(withUpdated);
+    onSave({
+      id: patient.id,
+      solicitudes: updated,
+      finanzas: synced.finanzas,
+    });
     return updated;
   };
 
@@ -147,17 +159,103 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Pr
     );
   };
 
-  const printAll = () => {
+  const [especialidadesOptions, setEspecialidadesOptions] = useState<string[]>(() => getActiveEspecialidades());
+
+  useEffect(() => {
+    const handleSpecChange = (e: Event) => {
+      const customEv = e as CustomEvent<string[]>;
+      if (Array.isArray(customEv.detail)) {
+        setEspecialidadesOptions(customEv.detail);
+      } else {
+        setEspecialidadesOptions(getActiveEspecialidades());
+      }
+    };
+    window.addEventListener('mediswift_especialidades_changed', handleSpecChange);
+    return () => window.removeEventListener('mediswift_especialidades_changed', handleSpecChange);
+  }, []);
+
+  const openInterconsultaWindow = () => {
     const s = syncAndSave();
-    printClinicalDocument(
-      'Solicitudes Médicas — Laboratorio e Imagenología',
-      buildPatientFields(patient) +
-        (s.especialidad ? `<div class="section"><div class="section-title">Interconsulta</div><p><strong>${escapeHtml(s.especialidad)}</strong></p></div>` : '') +
-      buildStudiesSection('Laboratorio', labList, s.labNotas) +
-      buildStudiesSection('Imagenología / Radiología', imgList, s.imagingNotas),
-      logoUrl,
-      physician,
-    );
+    openClinicalPrintWindow({
+      documentTitle: 'SOLICITUD DE INTERCONSULTA MÉDICA',
+      documentSubtitle: 'Norma Oficial Mexicana NOM-004-SSA3-2012 · Cláusula 6.3',
+      badge: 'INTERCONSULTA',
+      patient,
+      profile,
+      timestamp: new Date(),
+      sections: [
+        {
+          title: '1. SERVICIO Y ESPECIALIDAD SOLICITADA',
+          items: [
+            { label: 'Especialidad Interconsultada', value: s.especialidad || 'No especificada (General)' },
+            { label: 'Carácter / Prioridad', value: patient.prioridad === 'Rojo' ? 'URGENTE / CÓDIGO ROJO' : patient.prioridad === 'Amarillo' ? 'PRIORITARIA' : 'ORDINARIA' },
+            { label: 'Cama / Ubicación Actual', value: `${patient.cama || 'Consulta Externa'} (${patient.area || 'Urgencias'})` },
+            { label: 'Médico Solicitante', value: profile?.nombre || 'Médico Tratante' },
+          ],
+        },
+        {
+          title: '2. MOTIVO DE INTERCONSULTA Y RESUMEN CLÍNICO',
+          content:
+            (typeof patient.notaMedica === 'string' ? patient.notaMedica : '') ||
+            patient.historiaClinicaNom004?.padecimientoActual ||
+            'Se solicita valoración por especialidad médica para coadyuvancia en diagnóstico y plan terapéutico.',
+        },
+        {
+          title: '3. SIGNOS VITALES AL MOMENTO DE LA SOLICITUD',
+          items: [
+            { label: 'T/A', value: patient.signosVitales?.ta ? `${patient.signosVitales.ta} mmHg` : 'N/A' },
+            { label: 'FC', value: patient.signosVitales?.fc ? `${patient.signosVitales.fc} lpm` : 'N/A' },
+            { label: 'FR', value: patient.signosVitales?.fr ? `${patient.signosVitales.fr} rpm` : 'N/A' },
+            { label: 'Temp', value: patient.signosVitales?.temp ? `${patient.signosVitales.temp} °C` : 'N/A' },
+            { label: 'SatO2', value: patient.signosVitales?.satO2 ? `${patient.signosVitales.satO2} %` : 'N/A' },
+            { label: 'Glucosa', value: patient.signosVitales?.glucosa ? `${patient.signosVitales.glucosa} mg/dL` : 'N/A' },
+          ],
+        },
+        {
+          title: '4. ESTUDIOS COMPLEMENTARIOS SOLICITADOS / DISPONIBLES',
+          items: [
+            { label: 'Laboratorio', value: s.lab || 'Sin estudios solicitados' },
+            { label: 'Imagenología', value: s.imaging || 'Sin estudios solicitados' },
+          ],
+        },
+      ],
+    });
+  };
+
+  const openFullOrdersWindow = () => {
+    const s = syncAndSave();
+    openClinicalPrintWindow({
+      documentTitle: 'ÓRDENES MÉDICAS Y SOLICITUDES CLÍNICAS',
+      documentSubtitle: 'Laboratorio, Imagenología e Interconsultas · NOM-004-SSA3-2012',
+      badge: 'ÓRDENES CLÍNICAS',
+      patient,
+      profile,
+      timestamp: new Date(),
+      sections: [
+        ...(s.especialidad
+          ? [
+              {
+                title: 'INTERCONSULTA MÉDICA SOLICITADA',
+                items: [{ label: 'Especialidad', value: s.especialidad }],
+              },
+            ]
+          : []),
+        {
+          title: 'ESTUDIOS DE LABORATORIO',
+          items: labList.map((st) => ({ label: '•', value: st })),
+          content: s.labNotas ? `Indicaciones / Notas: ${s.labNotas}` : undefined,
+        },
+        {
+          title: 'ESTUDIOS DE IMAGENOLOGÍA Y RADIOLOGÍA',
+          items: imgList.map((st) => ({ label: '•', value: st })),
+          content: s.imagingNotas ? `Indicaciones / Notas: ${s.imagingNotas}` : undefined,
+        },
+      ],
+    });
+  };
+
+  const printAll = () => {
+    openFullOrdersWindow();
   };
 
   const handleApplyBundle = (bundle: EmergencyBundle) => {
@@ -235,14 +333,41 @@ export const SolicitudesTab = ({ patient, onSave, theme, readOnly, profile }: Pr
           />
         }
       >
-        <div className="mb-5">
+        <div className="mb-6 p-4 rounded-xl border border-teal-500/30 bg-gradient-to-r from-teal-900/20 via-blue-900/15 to-transparent">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2">
+              <div className="p-2 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400">
+                <Stethoscope className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                  Interconsulta Médica Especializada (NOM-004 Cláusula 6.3)
+                </h4>
+                <p className={`text-[11px] ${theme.muted}`}>
+                  Solicite valoración y diagnóstico por especialistas del hospital o red médica.
+                </p>
+              </div>
+            </div>
+            {solicitudes.especialidad && (
+              <button
+                type="button"
+                onClick={openInterconsultaWindow}
+                className="his-btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5 shadow-xs font-bold"
+                title="Abrir solicitud de interconsulta diligenciada en nueva ventana para firma e impresión"
+              >
+                <span>↗ Abrir Interconsulta en Nueva Ventana</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
           <Select
-            label="Interconsulta / Especialidad"
+            label="Servicio / Especialidad Solicitada"
             name="especialidad"
             value={solicitudes.especialidad || ''}
             onChange={handleChange}
             theme={theme}
-            options={['', ...ESPECIALIDADES]}
+            options={['', ...especialidadesOptions]}
             readOnly={fieldsLocked}
           />
         </div>

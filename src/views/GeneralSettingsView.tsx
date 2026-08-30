@@ -10,6 +10,7 @@ import { db } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Settings2, Building2, LayoutDashboard, Bell, Shield, Undo, RefreshCw } from '../constants/icons';
 import { AseguradorasAdminView } from './AseguradorasAdminView';
+import { EspecialidadesAdminPanel } from '../components/admin/EspecialidadesAdminPanel';
 
 interface Props {
   theme: Theme;
@@ -238,6 +239,9 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin }: Props) {
           <span>Traer expedientes de AcheSwift</span>
         </button>
       </section>
+
+      {/* Gestión de Cartera de Servicios y Especialidades de Interconsulta */}
+      <EspecialidadesAdminPanel theme={theme} onNotify={onNotify} />
 
       {isAdmin && (
         <section id="plantillas-aseguradoras" className="space-y-3">

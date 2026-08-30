@@ -1,8 +1,8 @@
-import type { Patient } from '../types';
-import type { NotaMedicaNom004 } from '../types/nom004';
-import type { UserProfile } from '../types/auth';
-import type { AcheSwiftFormData } from './acheSwiftAdapter';
-import { calendarDateParts, localDateISO } from './datetime';
+import type { Patient } from '../types.ts';
+import type { NotaMedicaNom004 } from '../types/nom004.ts';
+import type { UserProfile } from '../types/auth.ts';
+import type { AcheSwiftFormData } from './acheSwiftAdapter.ts';
+import { calendarDateParts, localDateISO } from './datetime.ts';
 import {
   buildResumenMedico,
   buildTratamientoCompleto,
@@ -10,8 +10,8 @@ import {
   patientSexo,
   physicianFields,
   splitPatientName,
-} from './pdfFormHelpers';
-import { BRAND_LOCATION, BRAND_NAME } from '../constants/brandMeta';
+} from './pdfFormHelpers.ts';
+import { BRAND_LOCATION, BRAND_NAME } from '../constants/brandMeta.ts';
 
 /** Origen clínico o de ficha que se puede volcar a un campo del PDF. */
 export type HcSourceKey =

@@ -6,7 +6,15 @@ import { parsePharmacyExcel } from '../utils/pharmacyImport';
 import { Upload, Search, AlertTriangle, Package, Printer } from '../constants/icons';
 import { PharmacyRequestsPanel } from '../components/pharmacy/PharmacyRequestsPanel';
 import type { PharmacyRequest } from '../types/pharmacy';
-import { INVENTORY_DOC_ID, BRAND_NAME } from '../constants/brandMeta';
+import { INVENTORY_DOC_ID } from '../constants/brandMeta';
+import {
+  HOSPITAL_NAME,
+  HOSPITAL_TAGLINE,
+  HOSPITAL_ADDRESS,
+  HOSPITAL_PHONE,
+  HOSPITAL_LOGO_BASE64,
+  HOSPITAL_LEGAL_NOTE,
+} from '../constants/hospitalBranding';
 import { openUrlPreview } from '../utils/filePreview';
 import { escapeHtml } from '../utils/print';
 
@@ -283,28 +291,80 @@ export function PharmacyView({
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Reporte de Inventario de Farmacia — ${BRAND_NAME}</title>
+  <title>Reporte de Inventario de Farmacia — ${HOSPITAL_NAME}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #0f172a; }
-    .header { text-align: center; border-bottom: 2px solid #0077b6; padding-bottom: 12px; margin-bottom: 16px; }
-    .title { font-size: 16pt; font-weight: 800; color: #0077b6; }
-    .stats { display: flex; justify-content: space-around; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; color: #0f172a; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2.5px solid #1F4E79;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+      gap: 14px;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hosp-logo {
+      height: 52px;
+      width: auto;
+      max-width: 190px;
+      object-fit: contain;
+      display: block;
+    }
+    .hosp-info h1 {
+      font-size: 13pt;
+      font-weight: 900;
+      color: #1F4E79;
+      margin: 0;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+    .hosp-info p {
+      font-size: 8pt;
+      color: #475569;
+      margin: 2px 0 0 0;
+      font-weight: 600;
+    }
+    .header-right { text-align: right; }
+    .title { font-size: 12pt; font-weight: 800; color: #0f172a; text-transform: uppercase; }
+    .stats { display: flex; justify-content: space-around; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 16px; }
     .stat-item { text-align: center; }
-    .stat-val { font-size: 14pt; font-weight: 800; color: #0077b6; }
-    .stat-lbl { font-size: 8pt; color: #64748b; text-transform: uppercase; }
-    table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
-    th { text-align: left; background: #f1f5f9; padding: 6px 8px; border-bottom: 2px solid #cbd5e1; font-size: 7.5pt; text-transform: uppercase; }
-    td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
-    .badge-vencido { color: #dc2626; font-weight: bold; }
-    .badge-alerta { color: #d97706; font-weight: bold; }
+    .stat-val { font-size: 13pt; font-weight: 800; color: #1F4E79; }
+    .stat-lbl { font-size: 7.5pt; color: #64748b; text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; font-size: 8pt; }
+    th { text-align: left; background: #f1f5f9; padding: 5px 6px; border-bottom: 2px solid #cbd5e1; font-size: 7pt; text-transform: uppercase; }
+    td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; }
+    .badge-vencido { color: #dc2626; font-weight: bold; background: #fee2e2; }
+    .badge-alerta { color: #d97706; font-weight: bold; background: #fef3c7; }
+    .doc-footer-static {
+      margin-top: 24px;
+      padding-top: 8px;
+      border-top: 1.5px solid #1F4E79;
+      text-align: center;
+      font-size: 8pt;
+      color: #475569;
+      line-height: 1.4;
+    }
     @media print { body { padding: 0; } }
   </style>
 </head>
 <body>
   <div class="header">
-    <div style="font-size:8pt;color:#2ec4b6;font-weight:700;text-transform:uppercase;">${BRAND_NAME} — Farmacia Hospitalaria</div>
-    <div class="title">Reporte General de Inventario y Control de Caducidades</div>
-    <div style="font-size:8pt;color:#64748b;margin-top:4px;">Generado el ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')} · Umbral de alerta: ≤${alertDaysThreshold} días</div>
+    <div class="header-left">
+      <img src="${HOSPITAL_LOGO_BASE64}" alt="${HOSPITAL_NAME}" class="hosp-logo" />
+      <div class="hosp-info">
+        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
+        <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="title">Inventario de Farmacia y Caducidades</div>
+      <div style="font-size:7.5pt;color:#64748b;margin-top:2px;">Emisión: ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')} · Alerta: ≤${alertDaysThreshold} días</div>
+    </div>
   </div>
 
   <div class="stats">
@@ -345,6 +405,12 @@ export function PharmacyView({
       }).join('')}
     </tbody>
   </table>
+
+  <footer class="doc-footer-static">
+    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
+    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+  </footer>
 
   <script>window.onload = () => { window.print(); }</script>
 </body>

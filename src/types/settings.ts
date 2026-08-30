@@ -3,7 +3,10 @@ export type ServiceCategory =
   | 'laboratorio'
   | 'imagen'
   | 'procedimiento'
+  | 'quirofano'
   | 'hospitalizacion'
+  | 'insumo'
+  | 'farmacia'
   | 'otro';
 
 export interface ServicePrice {
@@ -13,6 +16,8 @@ export interface ServicePrice {
   precio: number;
   preciosPorAseguradora?: Record<string, number>;
   activo: boolean;
+  descripcion?: string;
+  codigo?: string;
 }
 
 export interface FormatTemplate {
@@ -35,10 +40,13 @@ export interface InsurerConfig {
 }
 
 export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
-  consulta: 'Consulta',
-  laboratorio: 'Laboratorio',
-  imagen: 'Imagenología',
-  procedimiento: 'Procedimiento',
-  hospitalizacion: 'Hospitalización',
-  otro: 'Otro',
+  consulta: 'Consulta / Interconsulta',
+  laboratorio: 'Laboratorio Clínico',
+  imagen: 'Imagenología y Rayos X',
+  procedimiento: 'Procedimientos y Curaciones',
+  quirofano: 'Quirófano y Cirugía',
+  hospitalizacion: 'Hospitalización y Cama',
+  insumo: 'Materiales e Insumos / RPBI',
+  farmacia: 'Farmacia y Medicamentos',
+  otro: 'Otros Servicios',
 };

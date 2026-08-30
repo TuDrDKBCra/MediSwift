@@ -1,0 +1,613 @@
+import type { Patient, Finanzas, CargoItem } from '../types';
+import type { ServicePrice } from '../types/settings';
+import { DEFAULT_SERVICE_PRICES } from '../constants/services';
+import { resolveServicePrice } from '../utils/insurerPriceResolver';
+
+function slug(str: string): string {
+  return str
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Parsea una cadena de texto multilínea de estudios a un arreglo de nombres limpios.
+ */
+export function parseStudiesList(text?: string): string[] {
+  if (!text) return [];
+  return text
+    .split('\n')
+    .map((l) => l.replace(/^[•\-\d.)\s]+/, '').trim())
+    .filter(Boolean);
+}
+
+function cleanTokens(str: string): string[] {
+  return str
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 1);
+}
+
+/**
+ * Busca un servicio en el tarifario activo o en el tarifario por defecto,
+ * aplicando precios de convenio según la aseguradora del paciente.
+ */
+export function matchServicePrice(
+  query: string,
+  servicePrices: ServicePrice[] = DEFAULT_SERVICE_PRICES,
+  insurerName?: string,
+): { precio: number; nombre: string; categoria: string; isCustom: boolean } {
+  const pool = servicePrices.length > 0 ? servicePrices : DEFAULT_SERVICE_PRICES;
+  const qTokens = cleanTokens(query);
+  const qNorm = qTokens.join(' ');
+
+  // 1. Coincidencia directa exacta
+  let found = pool.find(
+    (s) => s.activo && (cleanTokens(s.id).join(' ') === qNorm || cleanTokens(s.nombre).join(' ') === qNorm),
+  );
+
+  // 2. Coincidencia por subcadena
+  if (!found) {
+    found = pool.find(
+      (s) =>
+        s.activo &&
+        (cleanTokens(s.nombre).join(' ').includes(qNorm) || qNorm.includes(cleanTokens(s.nombre).join(' '))),
+    );
+  }
+
+  // 3. Coincidencia por puntuación de tokens compartidos
+  if (!found && qTokens.length > 0) {
+    let bestScore = 0;
+    let bestMatch: ServicePrice | null = null;
+
+    for (const svc of pool) {
+      if (!svc.activo) continue;
+      const sTokens = new Set([...cleanTokens(svc.nombre), ...cleanTokens(svc.id)]);
+      let matches = 0;
+      for (const t of qTokens) {
+        if (sTokens.has(t)) matches++;
+      }
+      const score = matches / Math.max(qTokens.length, 1);
+      if (score > bestScore && matches >= (qTokens.length >= 2 ? 2 : 1)) {
+        bestScore = score;
+        bestMatch = svc;
+      }
+    }
+
+    if (bestMatch && bestScore >= 0.3) {
+      found = bestMatch;
+    }
+  }
+
+  if (found) {
+    const resolved = resolveServicePrice(found, insurerName);
+    return {
+      precio: resolved.precio,
+      nombre: found.nombre,
+      categoria: found.categoria,
+      isCustom: resolved.isCustom,
+    };
+  }
+
+  // 4. Tarifas de respaldo razonables por categoría
+  if (qNorm.includes('rx') || qNorm.includes('radiografia')) {
+    return { precio: 480, nombre: query, categoria: 'imagen', isCustom: false };
+  }
+  if (qNorm.includes('tac') || qNorm.includes('tomografia')) {
+    return { precio: 2800, nombre: query, categoria: 'imagen', isCustom: false };
+  }
+  if (qNorm.includes('usg') || qNorm.includes('ultrasonido')) {
+    return { precio: 1200, nombre: query, categoria: 'imagen', isCustom: false };
+  }
+  if (qNorm.includes('lab') || qNorm.includes('biometria') || qNorm.includes('quimica')) {
+    return { precio: 450, nombre: query, categoria: 'laboratorio', isCustom: false };
+  }
+  if (qNorm.includes('interconsulta')) {
+    return { precio: 1500, nombre: query, categoria: 'consulta', isCustom: false };
+  }
+
+  return { precio: 350, nombre: query, categoria: 'otro', isCustom: false };
+}
+
+/**
+ * Genera todos los cargos automáticos derivados de la atención médica del paciente:
+ * - Laboratorios solicitados
+ * - Rayos X y estudios de imagen solicitados
+ * - Interconsultas de especialidad
+ * - Consulta de urgencias y triage
+ * - Procedimientos en consultorio (suturas, curaciones, ECG, férulas, sondas, etc.)
+ * - Insumos asociados (material de sutura, anestésicos, apósitos, soluciones, etc.)
+ * - Manejo de RPBI (NOM-087)
+ * - Quirófano, tiempos quirúrgicos y paquetes de insumos
+ * - Hospitalización y estancia
+ */
+export function generateAutoCharges(
+  patient: Patient,
+  servicePrices: ServicePrice[] = DEFAULT_SERVICE_PRICES,
+): CargoItem[] {
+  const charges: CargoItem[] = [];
+  const insurer = patient.aseguradora;
+  const now = new Date().toISOString();
+
+  // A. Laboratorio Clínico
+  const labStudies = parseStudiesList(patient.solicitudes?.lab);
+  for (const study of labStudies) {
+    const matched = matchServicePrice(study, servicePrices, insurer);
+    charges.push({
+      id: `charge-lab-${slug(study)}`,
+      concepto: `Lab: ${matched.nombre}`,
+      monto: matched.precio,
+      categoria: 'laboratorio',
+      cantidad: 1,
+      precioUnitario: matched.precio,
+      autoGenerated: true,
+      sourceType: 'laboratorio',
+      sourceKey: `lab:${slug(study)}`,
+      fecha: now,
+    });
+  }
+
+  // B. Imagenología y Rayos X
+  const imgStudies = parseStudiesList(patient.solicitudes?.imaging);
+  for (const study of imgStudies) {
+    const matched = matchServicePrice(study, servicePrices, insurer);
+    charges.push({
+      id: `charge-img-${slug(study)}`,
+      concepto: `Imagen: ${matched.nombre}`,
+      monto: matched.precio,
+      categoria: 'imagen',
+      cantidad: 1,
+      precioUnitario: matched.precio,
+      autoGenerated: true,
+      sourceType: 'imagen',
+      sourceKey: `img:${slug(study)}`,
+      fecha: now,
+    });
+  }
+
+  // C. Interconsulta Médica Especializada
+  if (patient.solicitudes?.especialidad && patient.solicitudes.especialidad.trim() !== '') {
+    const esp = patient.solicitudes.especialidad.trim();
+    const query = `Interconsulta ${esp}`;
+    const matched = matchServicePrice(query, servicePrices, insurer);
+    charges.push({
+      id: `charge-ic-${slug(esp)}`,
+      concepto: `Interconsulta Especializada: ${esp}`,
+      monto: matched.precio > 0 ? matched.precio : 1500,
+      categoria: 'consulta',
+      cantidad: 1,
+      precioUnitario: matched.precio > 0 ? matched.precio : 1500,
+      autoGenerated: true,
+      sourceType: 'interconsulta',
+      sourceKey: `interconsulta:${slug(esp)}`,
+      fecha: now,
+    });
+  }
+
+  // D. Consulta de Urgencias / Valoración Médica Inicial
+  const isEnAtencion =
+    patient.estado !== 'Registrado' ||
+    Boolean(patient.signosVitales?.ta) ||
+    Boolean(patient.historiaClinicaCompleta);
+
+  if (isEnAtencion) {
+    const matched = matchServicePrice('Consulta de urgencias', servicePrices, insurer);
+    charges.push({
+      id: 'charge-consulta-urgencias',
+      concepto: 'Consulta de urgencias / Valoración médica inicial',
+      monto: matched.precio > 0 ? matched.precio : 850,
+      categoria: 'consulta',
+      cantidad: 1,
+      precioUnitario: matched.precio > 0 ? matched.precio : 850,
+      autoGenerated: true,
+      sourceType: 'consulta',
+      sourceKey: 'consulta:urgencias',
+      fecha: now,
+    });
+  }
+
+  // E. Hospitalización y Estancia en Cama
+  if (patient.estado === 'Hospitalizado' || patient.hospitalizado || patient.camaId) {
+    const matched = matchServicePrice('Cama de hospitalización general 24h', servicePrices, insurer);
+    charges.push({
+      id: 'charge-cama-hosp',
+      concepto: `Estancia hospitalaria en cama (${patient.camaLabel || patient.camaId || 'General'})`,
+      monto: matched.precio > 0 ? matched.precio : 2400,
+      categoria: 'hospitalizacion',
+      cantidad: 1,
+      precioUnitario: matched.precio > 0 ? matched.precio : 2400,
+      autoGenerated: true,
+      sourceType: 'hospitalizacion',
+      sourceKey: 'hosp:cama',
+      fecha: now,
+    });
+  }
+
+  // F. Análisis de Texto Clínico para Procedimientos en Consultorio, Insumos y Cirugías
+  const clinicalText = [
+    patient.notaMedica || '',
+    patient.historiaClinicaNom004?.tratamientoPlan || '',
+    patient.historiaClinicaNom004?.motivoConsulta || '',
+    ...(patient.eventosClinicos || []).map((e) => `${e.type} ${e.body || ''}`),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  let hasProcedure = false;
+
+  // 1. Suturas e Insumos de Sutura
+  if (clinicalText.includes('sutura') || clinicalText.includes('afrontamiento') || clinicalText.includes('herida suturada')) {
+    hasProcedure = true;
+    const isComplex = clinicalText.includes('compleja') || clinicalText.includes('facial') || clinicalText.includes('planos');
+    const suturaPrice = matchServicePrice(isComplex ? 'Sutura compleja o facial' : 'Sutura simple menor a 5cm', servicePrices, insurer);
+    charges.push({
+      id: 'charge-proc-sutura',
+      concepto: isComplex ? 'Sutura compleja / Facial por planos' : 'Sutura simple de herida (<5 cm)',
+      monto: suturaPrice.precio,
+      categoria: 'procedimiento',
+      cantidad: 1,
+      precioUnitario: suturaPrice.precio,
+      autoGenerated: true,
+      sourceType: 'procedimiento',
+      sourceKey: 'proc:sutura',
+      fecha: now,
+    });
+
+    // Insumos vinculados a sutura
+    const kitSutura = matchServicePrice('Kit de sutura estéril', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-kit-sutura',
+      concepto: 'Insumos: Kit quirúrgico de sutura estéril',
+      monto: kitSutura.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: kitSutura.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'insumo:kit_sutura',
+      fecha: now,
+    });
+
+    const matSutura = matchServicePrice('Material de sutura por unidad', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-material-sutura',
+      concepto: 'Insumos: Material de sutura (hebra con aguja atraumática)',
+      monto: matSutura.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: matSutura.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'insumo:mat_sutura',
+      fecha: now,
+    });
+
+    const anest = matchServicePrice('Anestésico local lidocaína 2%', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-anestesico-local',
+      concepto: 'Insumos: Anestésico local (Lidocaína 2%)',
+      monto: anest.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: anest.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'insumo:anestesico_local',
+      fecha: now,
+    });
+  }
+
+  // 2. Curación de Herida / Quemadura
+  if (clinicalText.includes('curacion') || clinicalText.includes('curación') || clinicalText.includes('debridacion') || clinicalText.includes('debridación')) {
+    hasProcedure = true;
+    const curacion = matchServicePrice('Curación menor de herida', servicePrices, insurer);
+    charges.push({
+      id: 'charge-proc-curacion',
+      concepto: 'Curación de herida, asepsia y vendaje',
+      monto: curacion.precio,
+      categoria: 'procedimiento',
+      cantidad: 1,
+      precioUnitario: curacion.precio,
+      autoGenerated: true,
+      sourceType: 'procedimiento',
+      sourceKey: 'proc:curacion',
+      fecha: now,
+    });
+
+    const gasas = matchServicePrice('Paquete de gasas estériles y antiséptico', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-gasas-antiseptico',
+      concepto: 'Insumos: Paquete de gasas estériles y solución antiséptica',
+      monto: gasas.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: gasas.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'insumo:gasas_antiseptico',
+      fecha: now,
+    });
+  }
+
+  // 3. Electrocardiograma (ECG)
+  if (clinicalText.includes('electrocardiograma') || clinicalText.includes('ecg') || clinicalText.includes('ekg')) {
+    hasProcedure = true;
+    const ecg = matchServicePrice('Electrocardiograma 12 derivaciones', servicePrices, insurer);
+    charges.push({
+      id: 'charge-proc-ecg',
+      concepto: 'Electrocardiograma (ECG 12 derivaciones e interpretación)',
+      monto: ecg.precio,
+      categoria: 'procedimiento',
+      cantidad: 1,
+      precioUnitario: ecg.precio,
+      autoGenerated: true,
+      sourceType: 'procedimiento',
+      sourceKey: 'proc:ecg',
+      fecha: now,
+    });
+  }
+
+  // 4. Inmovilización / Férula
+  if (clinicalText.includes('ferula') || clinicalText.includes('férula') || clinicalText.includes('inmovilizacion') || clinicalText.includes('inmovilización')) {
+    hasProcedure = true;
+    const ferula = matchServicePrice('Inmovilización con férula', servicePrices, insurer);
+    charges.push({
+      id: 'charge-proc-ferula',
+      concepto: 'Inmovilización de extremidad con férula',
+      monto: ferula.precio,
+      categoria: 'procedimiento',
+      cantidad: 1,
+      precioUnitario: ferula.precio,
+      autoGenerated: true,
+      sourceType: 'procedimiento',
+      sourceKey: 'proc:ferula',
+      fecha: now,
+    });
+
+    const venda = matchServicePrice('Venda elástica de compresión', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-venda',
+      concepto: 'Insumos: Venda elástica de compresión',
+      monto: venda.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: venda.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'insumo:venda',
+      fecha: now,
+    });
+  }
+
+  // 5. Sondaje Foley / Vesical
+  if (clinicalText.includes('foley') || clinicalText.includes('sonda vesical')) {
+    hasProcedure = true;
+    const foley = matchServicePrice('Instalación de sonda foley', servicePrices, insurer);
+    charges.push({
+      id: 'charge-proc-foley',
+      concepto: 'Instalación de sonda vesical (Foley)',
+      monto: foley.precio,
+      categoria: 'procedimiento',
+      cantidad: 1,
+      precioUnitario: foley.precio,
+      autoGenerated: true,
+      sourceType: 'procedimiento',
+      sourceKey: 'proc:sonda_foley',
+      fecha: now,
+    });
+
+    const kitFoley = matchServicePrice('Equipo para sonda foley', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-kit-foley',
+      concepto: 'Insumos: Kit integral para sonda Foley (sonda, bolsa colectora, lubricante)',
+      monto: kitFoley.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: kitFoley.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'insumo:kit_foley',
+      fecha: now,
+    });
+  }
+
+  // 6. Nebulizaciones
+  if (clinicalText.includes('nebulizacion') || clinicalText.includes('nebulización') || clinicalText.includes('micronebulizador')) {
+    hasProcedure = true;
+    const neb = matchServicePrice('Nebulización asistida', servicePrices, insurer);
+    charges.push({
+      id: 'charge-proc-neb',
+      concepto: 'Nebulización asistida con oxígeno medicinal',
+      monto: neb.precio,
+      categoria: 'procedimiento',
+      cantidad: 1,
+      precioUnitario: neb.precio,
+      autoGenerated: true,
+      sourceType: 'procedimiento',
+      sourceKey: 'proc:nebulizacion',
+      fecha: now,
+    });
+
+    const masc = matchServicePrice('Mascarilla o puntas nasales', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-masc-neb',
+      concepto: 'Insumos: Mascarilla de nebulización / Puntas de oxígeno',
+      monto: masc.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: masc.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'insumo:mascarilla_neb',
+      fecha: now,
+    });
+  }
+
+  // 7. Manejo y Disposición de RPBI por Procedimiento
+  if (hasProcedure) {
+    const rpbi = matchServicePrice('Manejo y disposición de RPBI consulta', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-rpbi-consulta',
+      concepto: 'Manejo y Disposición de RPBI (NOM-087)',
+      monto: rpbi.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: rpbi.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'insumo:rpbi_consulta',
+      fecha: now,
+    });
+  }
+
+  // 8. Cirugía e Intervenciones en Quirófano
+  const isSurgery =
+    clinicalText.includes('cirugía') ||
+    clinicalText.includes('cirugia') ||
+    clinicalText.includes('quirófano') ||
+    clinicalText.includes('quirofano') ||
+    clinicalText.includes('laparoscop') ||
+    clinicalText.includes('apendicectom') ||
+    clinicalText.includes('colecistectom') ||
+    clinicalText.includes('cesárea') ||
+    clinicalText.includes('cesarea') ||
+    clinicalText.includes('osteosíntesis') ||
+    clinicalText.includes('osteosintesis');
+
+  if (isSurgery) {
+    const qxTime = matchServicePrice('Uso de quirófano primera hora', servicePrices, insurer);
+    charges.push({
+      id: 'charge-qx-tiempo',
+      concepto: 'Uso de Quirófano (Derecho de sala y monitoreo)',
+      monto: qxTime.precio,
+      categoria: 'quirofano',
+      cantidad: 1,
+      precioUnitario: qxTime.precio,
+      autoGenerated: true,
+      sourceType: 'quirofano',
+      sourceKey: 'qx:quirofano_uso',
+      fecha: now,
+    });
+
+    const qxPaquete = matchServicePrice('Paquete universal básico de quirófano', servicePrices, insurer);
+    charges.push({
+      id: 'charge-qx-paquete-insumos',
+      concepto: 'Paquete Universal de Insumos de Quirófano (Bulto, campos, batas, gasas con trama)',
+      monto: qxPaquete.precio,
+      categoria: 'quirofano',
+      cantidad: 1,
+      precioUnitario: qxPaquete.precio,
+      autoGenerated: true,
+      sourceType: 'quirofano',
+      sourceKey: 'qx:paquete_universal',
+      fecha: now,
+    });
+
+    const qxRpbi = matchServicePrice('Manejo y disposición de RPBI quirófano', servicePrices, insurer);
+    charges.push({
+      id: 'charge-insumo-rpbi-quirofano',
+      concepto: 'Manejo y Disposición de RPBI (Quirófano / Patológicos)',
+      monto: qxRpbi.precio,
+      categoria: 'insumo',
+      cantidad: 1,
+      precioUnitario: qxRpbi.precio,
+      autoGenerated: true,
+      sourceType: 'insumo',
+      sourceKey: 'qx:rpbi_quirofano',
+      fecha: now,
+    });
+  }
+
+  return charges;
+}
+
+/**
+ * Fusiona los cargos existentes con los cargos automáticos generados:
+ * - Conserva 100% de los cargos manuales agregados por el personal.
+ * - Actualiza o inserta cargos automáticos.
+ * - Elimina cargos automáticos cuya fuente haya sido deseleccionada (p. ej. estudio de laboratorio quitado).
+ */
+export function mergeFinanzasAutoCharges(
+  currentFinanzas: Finanzas | undefined,
+  autoCharges: CargoItem[],
+): Finanzas {
+  const baseFinanzas: Finanzas = currentFinanzas || {
+    montoInicial: 0,
+    numeroAutorizacion: '',
+    estadoTramite: 'En revisión',
+    cargos: [],
+    abonos: [],
+  };
+
+  const existingCargos = baseFinanzas.cargos || [];
+
+  // Separar los cargos que fueron agregados manualmente
+  const manualCargos = existingCargos.filter((c) => !c.autoGenerated && c.sourceType !== 'laboratorio' && c.sourceType !== 'imagen' && c.sourceType !== 'interconsulta');
+
+  // Mapear cargos automáticos ya existentes para preservar ID o fecha si aplica
+  const mergedAuto: CargoItem[] = autoCharges.map((newAuto) => {
+    const existing = existingCargos.find(
+      (e) => e.sourceKey === newAuto.sourceKey || (e.autoGenerated && e.concepto === newAuto.concepto),
+    );
+    if (existing) {
+      return {
+        ...newAuto,
+        id: existing.id || newAuto.id,
+        fecha: existing.fecha || newAuto.fecha,
+      };
+    }
+    return newAuto;
+  });
+
+  return {
+    ...baseFinanzas,
+    cargos: [...manualCargos, ...mergedAuto],
+  };
+}
+
+/**
+ * Sincroniza integralmente la cuenta financiera del paciente con sus solicitudes,
+ * procedimientos y estancia hospitalaria.
+ */
+export function syncPatientFinanzas(
+  patient: Patient,
+  servicePrices: ServicePrice[] = DEFAULT_SERVICE_PRICES,
+): Patient {
+  const autoCharges = generateAutoCharges(patient, servicePrices);
+  const nextFinanzas = mergeFinanzasAutoCharges(patient.finanzas, autoCharges);
+
+  return {
+    ...patient,
+    finanzas: nextFinanzas,
+  };
+}
+
+/**
+ * Calcula los totales de la cuenta financiera del paciente.
+ */
+export function calculateFinanzasTotals(finanzas?: Finanzas): {
+  totalCargos: number;
+  totalAbonos: number;
+  montoAutorizado: number;
+  saldoRestante: number;
+} {
+  const cargos = finanzas?.cargos || [];
+  const abonos = finanzas?.abonos || [];
+
+  const totalCargos = cargos.reduce((sum, c) => sum + Number(c.monto || 0), 0);
+  const totalAbonos = abonos.reduce((sum, a) => sum + Number(a.monto || 0), 0);
+  const montoAutorizado = Number(finanzas?.montoInicial || 0);
+  const saldoRestante = montoAutorizado - totalCargos + totalAbonos;
+
+  return {
+    totalCargos,
+    totalAbonos,
+    montoAutorizado,
+    saldoRestante,
+  };
+}

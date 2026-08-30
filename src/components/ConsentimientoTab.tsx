@@ -14,7 +14,11 @@ import {
 } from '../services/clinicalNotesService';
 import { makeClinicalEvent, appendClinicalEvent } from '../utils/clinicalEvents';
 import { useAppConfig } from '../hooks/useAppConfig';
-import { ShieldCheck } from '../constants/icons';
+import { ShieldCheck, Printer, ExternalLink, FileText, CheckCircle } from '../constants/icons';
+import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
+import { CONSENT_TEMPLATES, type ConsentTemplate } from '../constants/consentTemplates';
+import { HOSPITAL_NAME } from '../constants/hospitalBranding';
+import { syncPatientFinanzas } from '../services/billingEngine';
 
 interface Props {
   patient: Patient;
@@ -27,15 +31,25 @@ interface Props {
 export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }: Props) {
   const { config } = useAppConfig();
   const [items, setItems] = useState<ConsentimientoInformado[]>([]);
-  const [form, setForm] = useState<ConsentimientoInformado>(() =>
-    emptyConsentimiento(
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('consent_proc');
+  const [form, setForm] = useState<ConsentimientoInformado>(() => {
+    const base = emptyConsentimiento(
       patient.id,
-      config.hospitalDisplayName,
+      config.hospitalDisplayName || HOSPITAL_NAME,
       profile?.nombre || '',
       profile?.cedulaProfesional,
       profile?.uid,
-    ),
-  );
+    );
+    const initialTpl = CONSENT_TEMPLATES[0];
+    return {
+      ...base,
+      actoAutorizado: initialTpl.actoAutorizado,
+      riesgos: initialTpl.riesgos,
+      beneficios: initialTpl.beneficios,
+      alternativas: initialTpl.alternativas,
+      contingencias: initialTpl.contingencias,
+    };
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +61,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
     setForm((prev) => ({
       ...prev,
       patientId: patient.id,
-      establecimientoNombre: prev.establecimientoNombre || config.hospitalDisplayName,
+      establecimientoNombre: prev.establecimientoNombre || config.hospitalDisplayName || HOSPITAL_NAME,
       medicoNombre: profile?.nombre || prev.medicoNombre,
       medicoCedula: profile?.cedulaProfesional || prev.medicoCedula,
       medicoUid: profile?.uid || prev.medicoUid,
@@ -57,6 +71,33 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
 
   const patch = (partial: Partial<ConsentimientoInformado>) =>
     setForm((p) => ({ ...p, ...partial }));
+
+  const activeTemplate = useMemo(() => {
+    return CONSENT_TEMPLATES.find((t) => t.id === selectedTemplateId) || CONSENT_TEMPLATES[0];
+  }, [selectedTemplateId]);
+
+  const applyTemplate = (tpl: ConsentTemplate) => {
+    setSelectedTemplateId(tpl.id);
+    patch({
+      actoAutorizado: tpl.actoAutorizado,
+      riesgos: tpl.riesgos,
+      beneficios: tpl.beneficios,
+      alternativas: tpl.alternativas,
+      contingencias: tpl.contingencias,
+    });
+  };
+
+  const loadBlankTemplate = () => {
+    patch({
+      actoAutorizado: '',
+      riesgos: '',
+      beneficios: '',
+      alternativas: '',
+      contingencias: '',
+      firmaPaciente: false,
+      firmaMedico: false,
+    });
+  };
 
   const canClose = useMemo(() => {
     return (
@@ -88,21 +129,34 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
         const ev = makeClinicalEvent({
           type: 'consentimiento',
           createdBy: payload.medicoNombre,
-          body: `Consentimiento 10.1: ${payload.actoAutorizado}`,
+          body: `Consentimiento 10.1 (${activeTemplate.label}): ${payload.actoAutorizado.slice(0, 60)}…`,
         });
+        const nextEvents = appendClinicalEvent(patient, ev);
+        const withEvents: Patient = {
+          ...patient,
+          eventosClinicos: nextEvents,
+        };
+        const synced = syncPatientFinanzas(withEvents);
         onSave({
           id: patient.id,
-          eventosClinicos: appendClinicalEvent(patient, ev),
+          eventosClinicos: nextEvents,
+          finanzas: synced.finanzas,
         });
-        setForm(
-          emptyConsentimiento(
-            patient.id,
-            config.hospitalDisplayName,
-            profile?.nombre || '',
-            profile?.cedulaProfesional,
-            profile?.uid,
-          ),
+        const fresh = emptyConsentimiento(
+          patient.id,
+          config.hospitalDisplayName || HOSPITAL_NAME,
+          profile?.nombre || '',
+          profile?.cedulaProfesional,
+          profile?.uid,
         );
+        setForm({
+          ...fresh,
+          actoAutorizado: activeTemplate.actoAutorizado,
+          riesgos: activeTemplate.riesgos,
+          beneficios: activeTemplate.beneficios,
+          alternativas: activeTemplate.alternativas,
+          contingencias: activeTemplate.contingencias,
+        });
       } else {
         setForm(payload);
       }
@@ -113,13 +167,113 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
     }
   };
 
+  const openConsentWindow = (c: ConsentimientoInformado, templateTitle?: string) => {
+    const docTitle = templateTitle || activeTemplate.documentTitle || 'CONSENTIMIENTO INFORMADO (NOM-004-SSA3-2012 NUMERAL 10.1)';
+    const sections: ClinicalPrintSection[] = [
+      {
+        title: '1. ACTO O PROCEDIMIENTO MÉDICO-QUIRÚRGICO AUTORIZADO',
+        content: c.actoAutorizado || 'Procedimiento clínico a criterio del médico tratante.',
+      },
+      {
+        title: '2. OBJETIVOS Y BENEFICIOS ESPERADOS',
+        content: c.beneficios || 'Recuperación clínica, control de la patología y alivio sintomático.',
+      },
+      {
+        title: '3. RIESGOS INHERENTES Y POSIBLES COMPLICACIONES',
+        content: c.riesgos || 'Explicados verbalmente al paciente/familiar conforme a la lex artis médica.',
+      },
+    ];
+
+    if (c.alternativas && c.alternativas.trim()) {
+      sections.push({
+        title: '4. PROCEDIMIENTOS ALTERNATIVOS',
+        content: c.alternativas,
+      });
+    }
+
+    if (c.contingencias && c.contingencias.trim()) {
+      sections.push({
+        title: '5. PLAN DE ATENCIÓN ANTE CONTINGENCIAS O URGENCIAS',
+        content: c.contingencias,
+      });
+    }
+
+    openClinicalPrintWindow({
+      documentTitle: docTitle,
+      documentSubtitle: `${c.establecimientoNombre || config.hospitalDisplayName || HOSPITAL_NAME} · Folio: ${patient.id}`,
+      badge: 'NOM-004 NUMERAL 10.1',
+      patient,
+      profile,
+      timestamp: c.fechaHora || new Date(),
+      authorName: c.medicoNombre || profile?.nombre || 'Médico Tratante',
+      authorCedula: c.medicoCedula || profile?.cedulaProfesional || '',
+      authorSpecialty: profile?.especialidad || 'Medicina General / Urgencias',
+      sections,
+      isConsent: true,
+      consentDeclaration: activeTemplate.declaracion,
+      patientSignatureName: c.firmanteNombre || patient.nombre,
+      patientSignatureRole: c.firmanteRol === 'paciente' ? 'Paciente' : c.firmanteRol === 'tutor' ? 'Tutor / Familiar' : 'Representante Legal',
+      patientSignatureParentesco: c.parentesco,
+      patientSigned: Boolean(c.firmaPaciente),
+      physicianSigned: Boolean(c.firmaMedico),
+      testigo1: c.testigo1,
+      testigo2: c.testigo2,
+      autorizaComplicaciones: c.autorizaComplicaciones ?? true,
+    });
+  };
+
   return (
     <div className="space-y-4">
+      {/* Selector de Plantillas Oficiales */}
       <HisPanel
-        title="Consentimiento informado"
-        subtitle="NOM-004-SSA3-2012 numeral 10.1 — un documento por acto o procedimiento. No reutilizar el de ingreso."
+        title="Formatos de Consentimiento Informado"
+        subtitle="NOM-004-SSA3-2012 numeral 10.1 — Seleccione una plantilla predefinida o capture un consentimiento personalizado."
       >
+        <div className="mb-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+            Plantillas oficiales disponibles:
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {CONSENT_TEMPLATES.map((tpl) => {
+              const isSelected = selectedTemplateId === tpl.id;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => applyTemplate(tpl)}
+                  className={`p-2.5 rounded-xl border text-left flex flex-col justify-between transition-all duration-150 ${
+                    isSelected
+                      ? 'bg-blue-50/80 border-blue-600 text-blue-950 dark:bg-blue-950/40 dark:border-blue-500 dark:text-blue-200 shadow-sm ring-1 ring-blue-500'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1.5">
+                    <span className="text-xl leading-none">{tpl.icon}</span>
+                    {isSelected && <CheckCircle className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
+                  </div>
+                  <div className="text-xs font-bold leading-tight">{tpl.label}</div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">{tpl.category}</div>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex items-center justify-between text-xs">
+            <span className="text-slate-500 dark:text-slate-400 italic">
+              Plantilla activa: <strong>{activeTemplate.documentTitle}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={loadBlankTemplate}
+              className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline inline-flex items-center gap-1"
+            >
+              <FileText className="w-3 h-3" />
+              <span>Limpiar / Formato en Blanco</span>
+            </button>
+          </div>
+        </div>
+
         {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <Input
             label="Establecimiento"
@@ -140,81 +294,79 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             placeholder="Opcional"
           />
         </div>
+
         <div className="mt-3">
           <Input
-            label="Acto autorizado"
+            label="Acto o Procedimiento Autorizado"
             name="actoAutorizado"
             value={form.actoAutorizado}
             onChange={(e) => patch({ actoAutorizado: e.target.value })}
             theme={theme}
             readOnly={readOnly}
             required
-            placeholder="Ej. sutura de herida, endoscopia, cirugía menor…"
+            placeholder="Ej. Intervención quirúrgica, endoscopia, anestesia, transfusión…"
           />
         </div>
+
         <div className="mt-3 space-y-3">
           <TextArea
-            label="Riesgos"
-            name="riesgos"
-            value={form.riesgos}
-            onChange={(e) => patch({ riesgos: e.target.value })}
-            theme={theme}
-            readOnly={readOnly}
-            rows={3}
-          />
-          <TextArea
-            label="Beneficios"
+            label="Objetivos y Beneficios Esperados"
             name="beneficios"
             value={form.beneficios}
             onChange={(e) => patch({ beneficios: e.target.value })}
             theme={theme}
-            readOnly={readOnly}
             rows={2}
+            readOnly={readOnly}
+            placeholder="Beneficios esperados del acto…"
           />
           <TextArea
-            label="Alternativas"
+            label="Riesgos Inherentes y Posibles Complicaciones"
+            name="riesgos"
+            value={form.riesgos}
+            onChange={(e) => patch({ riesgos: e.target.value })}
+            theme={theme}
+            rows={2}
+            readOnly={readOnly}
+            placeholder="Riesgos inherentes y posibles complicaciones…"
+          />
+          <TextArea
+            label="Procedimientos Alternativos"
             name="alternativas"
             value={form.alternativas}
             onChange={(e) => patch({ alternativas: e.target.value })}
             theme={theme}
+            rows={1}
             readOnly={readOnly}
-            rows={2}
+            placeholder="Opcional: alternativas viables…"
           />
           <TextArea
-            label="Contingencias / complicaciones"
+            label="Plan ante Contingencias o Urgencias Intraoperatorias"
             name="contingencias"
             value={form.contingencias}
             onChange={(e) => patch({ contingencias: e.target.value })}
             theme={theme}
+            rows={1}
             readOnly={readOnly}
-            rows={2}
+            placeholder="Opcional: conducta ante contingencias derivadas…"
           />
         </div>
-        <label className={`mt-3 flex items-center gap-2 text-sm ${theme.text}`}>
-          <input
-            type="checkbox"
-            checked={form.autorizaComplicaciones}
-            disabled={readOnly}
-            onChange={(e) => patch({ autorizaComplicaciones: e.target.checked })}
-          />
-          Autoriza la atención de complicaciones derivadas del acto
-        </label>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label className={`block text-sm font-semibold ${theme.muted}`}>Quién firma</label>
+            <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>Rol firmante</label>
             <select
-              className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 ${theme.input}`}
               value={form.firmanteRol}
               disabled={readOnly}
               onChange={(e) => patch({ firmanteRol: e.target.value as ConsentFirmanteRol })}
+              className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
             >
               <option value="paciente">Paciente</option>
-              <option value="tutor">Tutor</option>
+              <option value="tutor">Tutor / Familiar</option>
               <option value="representante">Representante legal</option>
             </select>
           </div>
           <Input
-            label="Nombre de quien autoriza"
+            label="Nombre del firmante"
             name="firmanteNombre"
             value={form.firmanteNombre}
             onChange={(e) => patch({ firmanteNombre: e.target.value })}
@@ -222,57 +374,68 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             readOnly={readOnly}
             required
           />
-          {form.firmanteRol !== 'paciente' && (
-            <Input
-              label="Parentesco"
-              name="parentesco"
-              value={form.parentesco || ''}
-              onChange={(e) => patch({ parentesco: e.target.value })}
-              theme={theme}
-              readOnly={readOnly}
-            />
-          )}
           <Input
-            label="Testigo 1"
+            label="Parentesco (si no es paciente)"
+            name="parentesco"
+            value={form.parentesco || ''}
+            onChange={(e) => patch({ parentesco: e.target.value })}
+            theme={theme}
+            readOnly={readOnly}
+            placeholder="Madre, cónyuge, tutor legal..."
+          />
+        </div>
+
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <Input
+            label="Testigo 1 (opcional)"
             name="testigo1"
             value={form.testigo1 || ''}
             onChange={(e) => patch({ testigo1: e.target.value })}
             theme={theme}
             readOnly={readOnly}
+            placeholder="Nombre completo y parentesco"
           />
           <Input
-            label="Testigo 2"
+            label="Testigo 2 (opcional)"
             name="testigo2"
             value={form.testigo2 || ''}
             onChange={(e) => patch({ testigo2: e.target.value })}
             theme={theme}
             readOnly={readOnly}
+            placeholder="Nombre completo y parentesco"
           />
         </div>
-        <div className={`mt-4 text-sm ${theme.muted}`}>
-          Médico: <strong className={theme.text}>{form.medicoNombre || '—'}</strong>
-          {form.medicoCedula ? ` · Céd. ${form.medicoCedula}` : ''}
-        </div>
-        <div className="mt-3 flex flex-col gap-2">
-          <label className={`flex items-center gap-2 text-sm ${theme.text}`}>
+
+        <div className="mt-4 space-y-2 text-xs">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.autorizaComplicaciones}
+              disabled={readOnly}
+              onChange={(e) => patch({ autorizaComplicaciones: e.target.checked })}
+            />
+            <span>Autoriza atención de contingencias / urgencias derivadas del acto (NOM-004 10.1.1.7)</span>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer font-semibold text-emerald-800 dark:text-emerald-300">
             <input
               type="checkbox"
               checked={form.firmaPaciente}
               disabled={readOnly}
               onChange={(e) => patch({ firmaPaciente: e.target.checked })}
             />
-            El paciente o representante firmó este acto
+            <span>El paciente o familiar otorga su consentimiento informado tras haber recibido la explicación</span>
           </label>
-          <label className={`flex items-center gap-2 text-sm ${theme.text}`}>
+          <label className="flex items-center gap-2 cursor-pointer font-semibold text-teal-800 dark:text-teal-300">
             <input
               type="checkbox"
               checked={form.firmaMedico}
               disabled={readOnly}
               onChange={(e) => patch({ firmaMedico: e.target.checked })}
             />
-            El médico firmante (cédula de sesión) certifica la explicación del acto
+            <span>El médico tratante (con cédula profesional) certifica la explicación del acto</span>
           </label>
         </div>
+
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
@@ -292,33 +455,57 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             <ShieldCheck className="w-4 h-4" />
             Cerrar y firmar (10.1)
           </button>
+          <button
+            type="button"
+            onClick={() => openConsentWindow(form, activeTemplate.documentTitle)}
+            className="his-btn-secondary min-h-[44px] inline-flex items-center gap-1.5 font-bold"
+            title="Visualizar e imprimir formato oficial membretado en nueva ventana"
+          >
+            <ExternalLink className="w-4 h-4 text-blue-600" />
+            <span>↗ Abrir en Nueva Ventana</span>
+          </button>
         </div>
       </HisPanel>
 
-      <HisPanel title="Consentimientos del expediente" subtitle="Cerrados = inmutables. Un renglón por acto.">
+      {/* Lista de Consentimientos Registrados en el Expediente */}
+      <HisPanel title="Consentimientos Informados del Expediente" subtitle="Cerrados = inmutables (NOM-004). Visualice o imprima cualquier consentimiento emitido.">
         {items.length === 0 ? (
-          <p className={`text-sm ${theme.muted}`}>Aún no hay consentimientos en este folio.</p>
+          <p className={`text-sm ${theme.muted}`}>Aún no hay consentimientos registrados en este folio de expediente.</p>
         ) : (
           <ul className="space-y-2">
             {items.map((c) => (
-              <li key={c.id} className={`rounded-lg border px-3 py-2 text-sm ${theme.border}`}>
-                <div className="flex justify-between gap-2">
-                  <span className={`font-semibold ${theme.text}`}>{c.actoAutorizado || 'Sin acto'}</span>
-                  <span
-                    className={
-                      c.status === 'cerrada'
-                        ? 'text-[10px] font-black uppercase text-emerald-700'
-                        : 'text-[10px] font-black uppercase text-amber-700'
-                    }
-                  >
-                    {c.status}
-                  </span>
+              <li key={c.id} className={`rounded-lg border p-3 text-sm flex flex-wrap items-center justify-between gap-2 ${theme.border}`}>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className={`font-semibold ${theme.text}`}>{c.actoAutorizado || 'Consentimiento Clínico'}</span>
+                    <span
+                      className={
+                        c.status === 'cerrada'
+                          ? 'text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      }
+                    >
+                      {c.status === 'cerrada' ? '✓ CERRADO Y FIRMADO' : 'BORRADOR'}
+                    </span>
+                  </div>
+                  <p className={`text-xs mt-1 ${theme.muted}`}>
+                    📅 {new Date(c.fechaHora).toLocaleString('es-MX')} · 👤 {c.firmanteNombre} ({c.firmanteRol}{c.parentesco ? ` - ${c.parentesco}` : ''}) ·{' '}
+                    ✍️ {c.medicoNombre}
+                    {c.medicoCedula ? ` · Céd. ${c.medicoCedula}` : ''}
+                  </p>
                 </div>
-                <p className={theme.muted}>
-                  {new Date(c.fechaHora).toLocaleString('es-MX')} · {c.firmanteNombre} ({c.firmanteRol}) ·{' '}
-                  {c.medicoNombre}
-                  {c.medicoCedula ? ` · Céd. ${c.medicoCedula}` : ''}
-                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openConsentWindow(c)}
+                    className="his-btn-secondary text-xs px-3 py-1.5 flex items-center gap-1.5"
+                    title="Abrir este consentimiento en formato imprimible en nueva ventana"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Imprimir</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

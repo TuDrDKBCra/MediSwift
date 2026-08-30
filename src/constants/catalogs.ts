@@ -20,14 +20,105 @@ export const ESTUDIOS_IMAGEN = [
   'USG Abdominal',
 ] as const;
 
-export const ESPECIALIDADES = [
-  'Traumatología',
-  'Neurocirugía',
+/** Especialidades nativas activas por defecto en el formato de AcheSwift */
+export const ESPECIALIDADES_ACTIVAS_DEFAULT: string[] = [
   'Cirugía General',
+  'Traumatología y Ortopedia',
   'Medicina Interna',
-  'Ortopedia',
-  'Anestesiología',
-] as const;
+  'Ginecología y Obstetricia',
+  'Cardiología',
+  'Pediatría',
+  'Terapia Intensiva (UCI)',
+  'Nutrición Clínica',
+  'Psicología Clínica',
+];
+
+export interface EspecialidadItem {
+  id: string;
+  nombre: string;
+  categoria: 'clinica' | 'quirurgica' | 'pediatria_materno' | 'criticos_apoyo';
+  descripcion?: string;
+}
+
+/** Catálogo exhaustivo de especialidades y subespecialidades hospitalarias */
+export const ESPECIALIDADES_CATALOGO_COMPLETO: EspecialidadItem[] = [
+  // Especialidades Clínicas
+  { id: 'med_interna', nombre: 'Medicina Interna', categoria: 'clinica' },
+  { id: 'cardiologia', nombre: 'Cardiología', categoria: 'clinica' },
+  { id: 'neumologia', nombre: 'Neumología', categoria: 'clinica' },
+  { id: 'nefrologia', nombre: 'Nefrología', categoria: 'clinica' },
+  { id: 'gastroenterologia', nombre: 'Gastroenterología', categoria: 'clinica' },
+  { id: 'neurologia', nombre: 'Neurología', categoria: 'clinica' },
+  { id: 'endocrinologia', nombre: 'Endocrinología', categoria: 'clinica' },
+  { id: 'reumatologia', nombre: 'Reumatología', categoria: 'clinica' },
+  { id: 'infectologia', nombre: 'Infectología', categoria: 'clinica' },
+  { id: 'hematologia', nombre: 'Hematología', categoria: 'clinica' },
+  { id: 'oncologia_med', nombre: 'Oncología Médica', categoria: 'clinica' },
+  { id: 'dermatologia', nombre: 'Dermatología', categoria: 'clinica' },
+  { id: 'psiquiatria', nombre: 'Psiquiatría', categoria: 'clinica' },
+  { id: 'geriatria', nombre: 'Geriatría', categoria: 'clinica' },
+
+  // Especialidades Quirúrgicas
+  { id: 'cirugia_gral', nombre: 'Cirugía General', categoria: 'quirurgica' },
+  { id: 'traumatologia', nombre: 'Traumatología y Ortopedia', categoria: 'quirurgica' },
+  { id: 'neurocirugia', nombre: 'Neurocirugía', categoria: 'quirurgica' },
+  { id: 'urologia', nombre: 'Urología', categoria: 'quirurgica' },
+  { id: 'cirugia_plastica', nombre: 'Cirugía Plástica y Reconstructiva', categoria: 'quirurgica' },
+  { id: 'angiologia', nombre: 'Angiología y Cirugía Vascular', categoria: 'quirurgica' },
+  { id: 'oftalmologia', nombre: 'Oftalmología', categoria: 'quirurgica' },
+  { id: 'otorrino', nombre: 'Otorrinolaringología', categoria: 'quirurgica' },
+  { id: 'cirugia_onco', nombre: 'Cirugía Oncológica', categoria: 'quirurgica' },
+  { id: 'coloproctologia', nombre: 'Coloproctología', categoria: 'quirurgica' },
+  { id: 'cirugia_cardio', nombre: 'Cirugía Cardiovascular', categoria: 'quirurgica' },
+
+  // Pediatría y Materno-Infantil
+  { id: 'pediatria', nombre: 'Pediatría', categoria: 'pediatria_materno' },
+  { id: 'neonatologia', nombre: 'Neonatología', categoria: 'pediatria_materno' },
+  { id: 'cirugia_ped', nombre: 'Cirugía Pediátrica', categoria: 'pediatria_materno' },
+  { id: 'terapia_ped', nombre: 'Terapia Intensiva Pediátrica', categoria: 'pediatria_materno' },
+  { id: 'ginecologia_obs', nombre: 'Ginecología y Obstetricia', categoria: 'pediatria_materno' },
+  { id: 'materno_fetal', nombre: 'Medicina Materno-Fetal', categoria: 'pediatria_materno' },
+  { id: 'reproduccion', nombre: 'Biología de la Reproducción', categoria: 'pediatria_materno' },
+
+  // Servicios de Apoyo y Críticos
+  { id: 'uci', nombre: 'Terapia Intensiva (UCI)', categoria: 'criticos_apoyo' },
+  { id: 'urgencias', nombre: 'Urgencias Médicas', categoria: 'criticos_apoyo' },
+  { id: 'anestesiologia', nombre: 'Anestesiología', categoria: 'criticos_apoyo' },
+  { id: 'nutricion', nombre: 'Nutrición Clínica', categoria: 'criticos_apoyo' },
+  { id: 'psicologia', nombre: 'Psicología Clínica', categoria: 'criticos_apoyo' },
+  { id: 'rehabilitacion', nombre: 'Medicina Física y Rehabilitación', categoria: 'criticos_apoyo' },
+  { id: 'inhaloterapia', nombre: 'Inhaloterapia', categoria: 'criticos_apoyo' },
+  { id: 'trabajo_social', nombre: 'Trabajo Social', categoria: 'criticos_apoyo' },
+  { id: 'paliativos', nombre: 'Algología y Cuidados Paliativos', categoria: 'criticos_apoyo' },
+];
+
+const ESPECIALIDADES_STORAGE_KEY = 'mediswift_especialidades_activas_v1';
+
+export function getActiveEspecialidades(): string[] {
+  try {
+    const raw = localStorage.getItem(ESPECIALIDADES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    /* fallback to defaults */
+  }
+  return [...ESPECIALIDADES_ACTIVAS_DEFAULT];
+}
+
+export function saveActiveEspecialidades(list: string[]): void {
+  try {
+    localStorage.setItem(ESPECIALIDADES_STORAGE_KEY, JSON.stringify(list));
+    // Emitir evento para actualización inmediata en todas las vistas abiertas
+    window.dispatchEvent(new CustomEvent('mediswift_especialidades_changed', { detail: list }));
+  } catch {
+    /* ignore storage quota */
+  }
+}
+
+/** Especialidades compatibles hacia atrás */
+export const ESPECIALIDADES = ESPECIALIDADES_ACTIVAS_DEFAULT;
 
 /** Aseguradoras / convenios activos en el hospital. */
 export const ASEGURADORAS = [

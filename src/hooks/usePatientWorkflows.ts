@@ -9,6 +9,7 @@ import {
   makeClinicalEvent,
   appendClinicalEvent,
 } from '../utils/clinicalEvents';
+import { syncPatientFinanzas } from '../services/billingEngine';
 
 export interface UsePatientWorkflowsOptions {
   user: User | null;
@@ -118,6 +119,21 @@ export function usePatientWorkflows({
           { ...current, ...payload } as Patient,
           ev,
         );
+      }
+
+      // Si no viene finanzas explícito y hay cambios clínicos o de estado, mantener finanzas sincronizado
+      const fullPatient: Patient = { ...current, ...payload } as Patient;
+      if (
+        !payload.finanzas &&
+        (payload.solicitudes ||
+          payload.estado ||
+          payload.camaId ||
+          payload.historiaClinicaCompleta ||
+          payload.eventosClinicos ||
+          current?.solicitudes)
+      ) {
+        const synced = syncPatientFinanzas(fullPatient);
+        payload.finanzas = synced.finanzas;
       }
 
       setIsSaving(true);
