@@ -262,9 +262,9 @@ export function UrgenciasWorkspace({
                 <div className="flex items-center gap-3 min-w-0">
                   <BrandLogo className="h-10 shrink-0" alt="" />
                   <div>
-                    <h2 className={`text-base font-black ${theme.text}`}>Urgencias</h2>
+                    <h2 className={`text-base font-black ${theme.text}`}>Admisión</h2>
                     <p className={`text-xs ${theme.muted}`}>
-                      Cola de atención. El tablero de camas y pendientes está en Inicio.
+                      Cola de atención y recepción de pacientes. El tablero de camas y pendientes está en Inicio.
                     </p>
                   </div>
                 </div>

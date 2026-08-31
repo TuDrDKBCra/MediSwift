@@ -16,7 +16,7 @@ export type AppSection =
 /** Módulos del HIS (Apariencia y Configuración se abren desde el menú de usuario). */
 export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; shortLabel?: string }[] = [
   { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', icon: NAV_ICONS.inicio },
-  { id: 'urgencias', label: 'Urgencias', shortLabel: 'Urg.', icon: NAV_ICONS.urgencias },
+  { id: 'urgencias', label: 'Admisión', shortLabel: 'Admisión', icon: NAV_ICONS.urgencias },
   { id: 'pacientes', label: 'Pacientes', shortLabel: 'Pac.', icon: NAV_ICONS.pacientes },
   { id: 'farmacia', label: 'Farmacia', shortLabel: 'Farm.', icon: NAV_ICONS.farmacia },
   { id: 'aseguradoras', label: 'Seguros y Finanzas', shortLabel: 'Seg. y Fin.', icon: NAV_ICONS.aseguradoras },
