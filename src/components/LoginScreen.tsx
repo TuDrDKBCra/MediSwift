@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent, type KeyboardEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent, type KeyboardEvent } from 'react';
 import { BrandLogo } from './BrandLogo';
 import {
   Stethoscope,
@@ -45,6 +45,16 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   });
   const [capsLockActive, setCapsLockActive] = useState(false);
   const { canInstall, install, isIos, installed } = usePwaInstall();
+  const usernameInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (username.trim()) {
+      passwordInputRef.current?.focus();
+    } else {
+      usernameInputRef.current?.focus();
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -120,6 +130,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   <User className="w-4 h-4" />
                 </div>
                 <input
+                  ref={usernameInputRef}
                   id="login-username"
                   type="text"
                   autoComplete="username"
@@ -154,6 +165,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <input
+                  ref={passwordInputRef}
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"

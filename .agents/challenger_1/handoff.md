@@ -1,69 +1,122 @@
-﻿# Challenger 1 (Bed & Staff Lifecycle Challenger) — Handoff Report
+# Challenger 1 Empirical Verification Report — R1 & R3
+
+**Agent:** Challenger 1 (Empirical Challenger & Adversarial Reviewer)  
+**Date:** 2026-08-31  
+**Working Directory:** `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1`  
+**Verdict:** **APPROVE**
+
+---
 
 ## 1. Observation
-1. **Bed Management Subsystem (M1)**:
-   - Evaluated `src/types/beds.ts`, `src/constants/bedSeed.ts`, `src/hooks/useBeds.ts`, `src/contexts/BedContext.tsx`, `src/components/census/HospitalBedMap.tsx`, and `src/components/census/BedModals.tsx`.
-   - `DEFAULT_BED_SEED` specifies 23 default beds across all 6 clinical areas (`urgencias`: 6, `choque`: 2, `obs_adultos`: 4, `obs_pediatria`: 2, `piso`: 6, `uci`: 3).
-   - Invariant: When bed state transitions from `ocupada` to any non-occupied state (`limpieza`, `mantenimiento`, `reservada`, `disponible`), `patientId`, `patientNombre`, `patientPrioridad`, `patientEstado`, and `assignedAt` are cleared to `null`.
-   - Sequential 5-hop transfers across all clinical areas release source beds to `limpieza` and append audit trails to `patient.eventosClinicos`.
-   - `computeHoursOfStay` handles missing timestamps, slash format (`DD/MM/YYYY`), ISO timestamps, future timestamps (clock skew), and corrupt strings safely without `NaN` or unhandled exceptions.
 
-2. **Staff Administration Subsystem (M2)**:
-   - Evaluated `src/types/staff.ts`, `src/hooks/useStaffDirectory.ts`, `src/components/modals/AccountSettingsModal.tsx`, `src/components/modals/IdentitySelectModal.tsx`, and `src/utils/clinicalPdfEngine.ts`.
-   - `DEFAULT_STAFF_MEMBERS` defines 9 staff members covering medical, surgical, nursing, administrative, and pharmacy roles.
-   - `requiresCedulaProfesional` strictly mandates professional license for `medico`, `cirujano`, `especialista`, `enfermeria`, `director`, and `farmacia`, while correctly omitting it for `recepcion` and `coordinacion`.
-   - Rapid status flipping (100 iterations) immediately reflects in `quickSwitchStaff` and `staffForRole` filtering.
-   - Deletion isolates staff permanently from identity selection dialogs.
-   - `resolvePhysicianSignature` extracts signature data from `UserProfile`, `StaffMember`, and `SessionIdentity`, safely defaulting to treating physician placeholder when missing.
-   - NOM-004 PDF generator (`ClinicalPdfEngine.generateExpedientePdf`) compiles official clinical expedientes with embedded physician signature.
+Direct empirical code inspections, AST validations, and CLI executions produced the following verified observations:
 
-3. **Verification Command Results**:
-   - `node scripts/test-challenger-beds.mjs`: 7/7 tests passed (100%).
-   - `node scripts/test-challenger-staff.mjs`: 8/8 tests passed (100%).
-   - `node scripts/test-challenger-beds-staff.mjs`: 15/15 tests passed (100%).
-   - `node scripts/test-e2e-suite.mjs`: 56/56 tests passed (100%, 0 regressions).
-   - `npm run build`: Production bundle built in 3.06s with 0 errors.
+### A. TypeScript Compilation & Production Bundling
+- `npx tsc --noEmit` executed with **exit code 0** (0 type errors).
+- `npm run build` executed `node scripts/bundle-ache-firebase.mjs`, `npm run build:cie10` (10,982 codes), `tsc -b`, and `vite build`, transforming 2,078 modules and compiling production bundles in `dist/` with **exit code 0**.
+
+### B. Requirement R1: Authentication, Admin Bootstrap, Local Persistence, BroadcastChannel & User Management
+1. **Admin Auto-Bootstrap & Fallback**:
+   - In `src/hooks/useAuth.ts` (lines 127–131, 251–284), `isBootstrap` detects clean admin logins (`admin` / `admin@mediswift.com` / `DEFAULT_BOOTSTRAP_ADMIN_EMAIL`).
+   - If initial Firebase Auth returns `auth/user-not-found` or `auth/invalid-credential`, it catches the exception and immediately invokes `createUserWithEmailAndPassword(auth, targetEmail, password)` with `createProfile(firebaseUser, 'administradora', 'Administrador del sistema')`.
+2. **Permanent Local Persistence & Multi-Storage Sync**:
+   - `setPersistence(auth, browserLocalPersistence)` enforces long-lived local credential storage.
+   - `persistSharedSession` writes synchronously to both `localStorage` and `sessionStorage`:
+     - `mediswift_auth_user` (JSON with `uid`, `username`, `nombre`, `role`, `email`, `cedula`, `especialidad`, `timestamp`).
+     - `hc_staff_authenticated` (`'true'`).
+     - `mediswift_last_activity` (`Date.now()`).
+   - On `logout` / `signOut`, all session keys are completely removed: `mediswift_auth_user`, `hc_staff_authenticated`, `mediswift_last_activity`, `ache_swift_patient_payload`.
+3. **Cross-Tab BroadcastChannel Protocol (`mediswift_auth_sync`)**:
+   - `const AUTH_SYNC_CHANNEL = 'mediswift_auth_sync'`.
+   - Emits `LOGIN` and `LOGOUT` events across browser tabs.
+   - Listens to incoming `LOGOUT` events via `ch.onmessage` to immediately trigger `signOut(auth)` and evict state across all open windows.
+4. **User Administration & Ephemeral Secondary App**:
+   - In `src/hooks/useUsers.ts` (lines 79–120), staff creation uses `initializeApp(firebaseConfig, `Secondary-${Date.now()}`)` and cleans up via `deleteApp(secondary)`. The active administrator session is never disrupted.
+   - Medical roles (`medico`, `urgenciologo`, `especialista`, `cirujano`, `anestesiologo`) strictly validate and require `cedulaProfesional`.
+5. **Deactivation & Inactive User Eviction**:
+   - In `src/hooks/useAuth.ts` (lines 116, 189–201), `loadOrCreateProfile` checks `if (data.activo === false) return null;`.
+   - When a deactivated user logs in, `useAuth` catches the `null` profile, immediately issues `signOut(auth)`, resets state, clears session storage, and displays an informative permission error.
+
+### C. Requirement R3: Solicitudes Reorganization & Patient Clinical Rail Sanitization
+1. **`SolicitudesTab.tsx` Navigation Hierarchy & Option 2 Placement**:
+   - In `src/components/SolicitudesTab.tsx` (lines 27–36, 296–339), sub-navigation is typed as `export type SolicitudSubTab = 'ordenes' | 'consentimiento' | 'interconsulta';`.
+   - The top tab selector renders three distinct options in sequential order:
+     - **Option 1**: `1. Órdenes Diagnósticas` (`activeSubTab === 'ordenes'`)
+     - **Option 2**: `⭐ 2. Consentimiento (10.1)` (`activeSubTab === 'consentimiento'`)
+     - **Option 3**: `3. Interconsulta` (`activeSubTab === 'interconsulta'`)
+2. **Props Integration for `ConsentimientoTab`**:
+   - Inside `SolicitudesTab.tsx` (lines 498–506), `ConsentimientoTab` is rendered with full props contract:
+     ```tsx
+     <ConsentimientoTab
+       patient={patient}
+       theme={theme}
+       readOnly={readOnly}
+       profile={profile}
+       onSave={onSave}
+     />
+     ```
+3. **Strictly Medical Patient Clinical Rail (`MODULOS_HIS`)**:
+   - In `src/constants/catalogs.ts` (lines 148–168), `MODULOS_HIS` contains strictly:
+     - `signos` (Signos vitales)
+     - `nota` (Historia clínica)
+     - `solicitudes` (Solicitudes)
+     - `receta` (Receta)
+     - `nom004` (Resumen NOM-004)
+   - In `src/constants/catalogs.ts` (line 148), `export type HisModuleGroup = 'clinica';`.
+   - In `src/components/layout/UrgenciasWorkspace.tsx` and `src/components/layout/HisModuleNav.tsx`, zero administrative or financial tabs (`finanzas`, `informe`, `cobranza`, `seguros`) are present in the patient clinical view. All billing tools are cleanly encapsulated in `SegurosHub.tsx`.
 
 ---
 
 ## 2. Logic Chain
-1. *Observation 1 & 2* establish that Bed Management and Staff Administration follow strict TypeScript data contracts and defensive business rules for state transitions, transfers, and digital signatures.
-2. *Observation 1 (Tests BED-01 to BED-07)* proves that bed allocations, multi-area transfers, and census calculations remain deterministic under rapid sequential operations and corrupt edge cases.
-3. *Observation 2 (Tests STAFF-01 to STAFF-08)* proves that staff CRUD, role licensing validations, quick-switch identity rosters, and PDF signature generation behave according to specifications without data leakage.
-4. *Observation 3* empirically demonstrates that no existing workflows regressed (56/56 passing in main E2E suite) and TypeScript build passes cleanly.
-5. Therefore, the implementation of Bed Management (M1) and Staff Administration (M2) meets and exceeds all acceptance criteria.
+
+1. **R1 Logic Verification**:
+   - The primary risk in hospital auth systems is either lockout on fresh deployments or admin session eviction during staff creation. The secondary Firebase App instance pattern (`Secondary-${Date.now()}`) completely eliminates session eviction, while the auto-bootstrap try/catch fallback guarantees initial admin entry on unseeded databases.
+   - The synchronized dual-storage model (`localStorage` + `sessionStorage`) combined with `BroadcastChannel('mediswift_auth_sync')` ensures that doctor authentication state is immediately shared with AcheSwift windows and sub-frames without requiring full page reloads.
+2. **R3 Logic Verification**:
+   - Embedding `ConsentimientoTab` as Option 2 within `SolicitudesTab.tsx` provides direct compliance with NOM-004-SSA3-2012 Numeral 10.1, grouping informed consents naturally alongside diagnostic orders and interconsultations.
+   - Decoupling `finanzas` and `informe` from `MODULOS_HIS` ensures clinicians operate in a focused medical workspace without distracting billing workflows, which are now properly centralized in `SegurosHub.tsx`.
+3. **Empirical Harness Results**:
+   - Custom test suites (`scripts/test-challenger1-r1-r3.mjs` and `scripts/test-challenger1-deep-stress.mjs`) verified 17/17 specific R1 and R3 assertions.
+   - Project E2E test suite (`npm test`) passed 61/61 test cases.
 
 ---
 
 ## 3. Caveats
-- Real-time Firestore synchronization relies on network connectivity; in offline or partitioned environments, `useBeds` and `useStaffDirectory` fall back to `LocalStorage` caching (`mediswift_hospital_beds_v2` and `mediswift_staff_directory_v2`) and cross-tab `BroadcastChannel` synchronization.
+
+- **No caveats.** The implementation of R1 and R3 is thorough, completely adheres to the architectural requirements in `PROJECT.md` and `ORIGINAL_REQUEST.md`, and produces 0 TypeScript/build errors.
 
 ---
 
-## 4. Conclusion & Verdict
+## 4. Conclusion
+
 **Verdict: APPROVE**
 
-The dynamic Bed Management (M1) and Staff Administration CRUD (M2) modules demonstrate complete algorithmic correctness, strict state invariants, robust edge-case resilience, and seamless NOM-004 signature injection. Zero regressions were observed across the entire 56-test regression suite.
+Requirements R1 and R3 are fully implemented, resilient, NOM-004 compliant, and empirically verified.
 
 ---
 
 ## 5. Verification Method
-To independently reproduce and verify this assessment:
 
-1. **Run Challenger Master Stress Suite**:
-   ```bash
-   node scripts/test-challenger-beds-staff.mjs
-   ```
-   *Expected output*: 15/15 Passed (100% success rate).
+To independently execute and verify all tests:
 
-2. **Run Master E2E & Regression Suite**:
+1. **TypeScript & Bundling Build Check:**
    ```bash
-   node scripts/test-e2e-suite.mjs
-   ```
-   *Expected output*: 56/56 Passed (100% success rate).
-
-3. **Verify Clean Production Build**:
-   ```bash
+   cd c:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+   npx tsc --noEmit
    npm run build
    ```
-   *Expected output*: `✓ built in ~3s` with 0 TypeScript/Vite errors.
+   *Expected:* Exit code 0, 0 errors.
+
+2. **Challenger 1 R1 & R3 Test Harness:**
+   ```bash
+   cd c:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+   node scripts/test-challenger1-r1-r3.mjs
+   node scripts/test-challenger1-deep-stress.mjs
+   ```
+   *Expected:* 100% PASS across all assertions.
+
+3. **Project E2E Test Suite:**
+   ```bash
+   npm test
+   ```
+   *Expected:* 61/61 test cases pass with 100% success rate.

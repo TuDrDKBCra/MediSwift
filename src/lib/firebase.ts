@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, setPersistence, browserSessionPersistence } from 'firebase/auth';
+import { getAuth, setPersistence, browserLocalPersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
@@ -17,12 +17,11 @@ export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
 /** 
- * Persistencia de sesión de navegador (browserSessionPersistence):
- * La sesión se mantiene ÚNICAMENTE mientras la pestaña o ventana del navegador esté abierta.
- * Al cerrar la pestaña/ventana o navegador, la sesión se cierra automáticamente.
+ * Persistencia local de sesión (browserLocalPersistence):
+ * Mantiene la sesión iniciada para evitar tener que registrarse o reingresar credenciales repetidamente.
  */
-void setPersistence(auth, browserSessionPersistence).catch((err) => {
-  console.warn('No se pudo aplicar persistencia de sesión por pestaña:', err);
+void setPersistence(auth, browserLocalPersistence).catch((err) => {
+  console.warn('No se pudo aplicar persistencia de sesión local:', err);
 });
 
 export const db = getFirestore(app);

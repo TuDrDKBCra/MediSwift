@@ -276,7 +276,7 @@ export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpe
             {insurer?.formatos.some((f) => f.pdfUrl && (f.fieldMap || []).length > 0) && (
               <div className="p-4 rounded-lg border mb-4 space-y-2">
                 <p className={`text-xs ${theme.muted}`}>
-                  Plantillas con mapa de campos asignado por administradora. Se rellenan con la HC de{' '}
+                  Plantillas con mapa de campos asignado por administrador. Se rellenan con la HC de{' '}
                   <strong>{patient.nombre}</strong>.
                 </p>
                 {insurer.formatos

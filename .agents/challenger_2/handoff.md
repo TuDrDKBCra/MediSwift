@@ -1,91 +1,128 @@
-# Handoff Report: Challenger 2 (Clinical Ergonomics & Macros Challenger)
+# Challenge Report — R2 & R4 Adversarial Verification
 
-**Date**: 2026-08-25T07:22:30Z  
-**From**: Challenger 2 (`challenger_2`)  
-**To**: Orchestrator / Parent Agent (`296dea13-c8a9-4a3b-957c-ca27d0e21b39`)  
-**Milestone**: M3 — Clinical Ergonomics, Physician Workspace, Macros, Bundles & Telemetry  
-**Verdict**: **APPROVE**
+**Agent:** Challenger 2 (Empirical Challenger)  
+**Date:** 2026-08-31  
+**Working Directory:** `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_2`  
+**Verdict:** **APPROVE**  
 
 ---
 
 ## 1. Observation
 
-Direct empirical observations from executing the testing suites, build pipeline, and code analysis:
+Direct code inspections, automated typechecks, production builds, and adversarial execution of test suites yielded the following verified empirical facts:
 
-1. **Build & Type Checking**:
-   - Command: `npm run build`
-   - Output:
-     ```
-     > mediswift-hospital@0.0.0 build
-     > node scripts/bundle-ache-firebase.mjs && npm run build:cie10 && tsc -b && vite build
-     Firebase bundle created successfully at public/ache-swift/assets/firebase-bundle.js
-     Descargando catálogo CIE-10…
-     Listo: 10982 códigos → C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\public\data\cie10-catalog.json (~628 KB)
-     vite v8.0.16 building client environment for production...
-     transforming...✓ 2007 modules transformed.
-     ✓ built in 4.91s
-     ```
-   - Exit code: `0` (Zero compilation errors, zero type errors).
+### 1.1 Compilation & Production Build Verification
+- **TypeScript Type Check:**
+  Command: `npx tsc --noEmit`  
+  Result: Exit code 0, 0 errors.
+- **Production Build:**
+  Command: `npm run build` (`node scripts/bundle-ache-firebase.mjs && npm run build:cie10 && tsc -b && vite build`)  
+  Result: Exit code 0. CIE-10 catalog compiled (10,982 codes), transformed 2,078 modules, output generated in `dist/` with 0 bundling errors.
 
-2. **Milestone 3 Dedicated Empirical Stress Test Suite**:
-   - File: `scripts/test-challenger-2-m3.mjs`
-   - Command: `node scripts/test-challenger-2-m3.mjs`
-   - Results: **20/20 test cases passed (100.0%)**:
-     - `SOAP-01` to `SOAP-04`: 6 SOAP Macros verified (`macro-sca`, `macro-trauma`, `macro-respi`, `macro-abdo`, `macro-hta`, `macro-gea`). Zero `undefined` values in schema, NOM-004 audit score 92% (Excelente), non-destructive sequential overwrite.
-     - `BUNDLE-01` to `BUNDLE-03`: 4 Emergency Order Bundles verified (`COD_INFARTO`, `COD_SEPSIS`, `COD_TRAUMA`, `COD_BRONCO`) with study deduplication (`Set`) and 16 emergency prescription items.
-     - `RX-01` to `RX-02`: 5 Prescription Regimens verified (`rx-analgesia`, `rx-gastro`, `rx-antiemetico`, `rx-antibiotico`, `rx-soluciones`) with pharmacovigilance NSAID/AINE & Penicillin cross-allergy detection.
-     - `TELEM-01` to `TELEM-05`: Mean Arterial Pressure (PAM), Shock Index ($FC/PAS$), Oximetry, Temperature, Glucose, Glasgow Scale, Allergy Shield, and 1,000-iteration physiological fuzzing.
-       - Tachycardia + Hypotension ($FC=180, PAS=60$): Shock Index = 3.00, `isShockAlert = true`.
-       - Bradycardia + Hypertension ($FC=40, PAS=200$): Shock Index = 0.20, `isShockAlert = false`.
-       - Non-positive & malformed blood pressure (`"0/0"`, `"-120/-80"`, `"abc/def"`): `pam = null`, `shockIndex = null`, `isShockAlert = false` (safe fallback, zero NaN leaks).
-     - `CIE-01` to `CIE-04`: 12 emergency fast chips, keyboard navigation algorithm (ArrowDown, ArrowUp with wraparounds, Enter selection, Escape dismissal), and 10,982 catalogue search benchmark (< 18ms).
-     - `WCAG-01` to `WCAG-02`: All interactive touch targets in Physician Workspace (`ClinicalCommandCenter.tsx`, `TelemetryGlanceBar.tsx`, `HistoriaClinicaSuite.tsx`, `Cie10Search.tsx`, `SolicitudesTab.tsx`, `RecetaTab.tsx`, `SignosVitalesTab.tsx`) comply with WCAG 2.2 Success Criterion 2.5.8 ($\ge 44 \times 44$px hit areas).
+### 1.2 R2 — Age-Based Historia Clínica, Clinical Notes & Branding Verification
+- **Branding Constants (`src/constants/hospitalBranding.ts`):**
+  - `HOSPITAL_NAME` is defined as `'Hospital Médica de la Ciudad'`.
+  - `HOSPITAL_ADDRESS` is `'Av. Fco. I. Madero #714, Col. Primera, C.P. 21100, Mexicali, B.C.'`.
+  - `HOSPITAL_PHONE` is `'Tel. (686) 552-5220'`.
+  - `HOSPITAL_LEGAL_NOTE` is `'Documento Clínico Confidencial · Cumplimiento NOM-004-SSA3-2012 / NOM-024-SSA3-2012'`.
+  - `HOSPITAL_LOGO_BASE64` is a valid Base64-encoded PNG image with correct magic bytes (`0x89 0x50 0x4E 0x47`).
+- **Age-Based Modality Detection (`src/components/clinical/HistoriaClinicaSuite.tsx`, lines 86–96):**
+  - Age = 0 automatically selects `'rn'` (Recién Nacido).
+  - Age > 0 and < 18 automatically selects `'pediatrico'`.
+  - Age >= 18 or null/undefined defaults to `'adulto'`.
+  - Pediatric sections display specialized fields: `tutorNombre`, `semanasGestacion`, `apgar` (APGAR/Silverman), and `desarrolloPsicomotor`.
+  - Somatometry engine (`SomatometryEngine.calculateImc`) accurately calculates IMC and classifies underweight (<18.5), normal (18.5–24.9), overweight (25–29.9), and obesity grades I, II, III (>=40) with proper cm vs. m normalization.
+- **Multi-Note Parity (`src/components/NotaMedicaTab.tsx`, lines 53–63, 417–445):**
+  - Supports `hc` (Historia clínica NOM-004), `hc_ped` (Pediátrica), `hc_rn` (Recién nacido), `evol` (Evolución SOAP), `interconsulta` (Interconsulta NOM-004 Cláusula 6.3), `urgencias` (Ingreso/Urgencias), `qx` (Nota Quirúrgica), and `egreso` (Egreso/Alta).
+- **Print & PDF Layouts (`src/utils/clinicalPrintViewer.ts`, `src/utils/clinicalPdfEngine.ts`, `src/utils/print.ts`):**
+  - Letterheads include institutional logo, hospital name, tagline, address, phone, patient card, legal NOM reference, cryptographic stamp for NOM-024 traceability, and physician signature with license number (`cedulaProfesional`).
 
-3. **Regression & E2E Suites**:
-   - `node scripts/test-e2e-suite.mjs`: **56/56 passed (100.0%)**.
-   - `node scripts/test-clinical-edge-cases.mjs`: **14/14 passed (100.0%)**.
+### 1.3 R4 — Seguros y Finanzas & Official Letterhead Receipt Verification
+- **Navigation (`src/constants/navigation.ts`, lines 17–35):**
+  - Section id `'aseguradoras'` has label `'Seguros y Finanzas'`, short label `'Seg. y Fin.'`, and is included in `PRIMARY_NAV`.
+- **SegurosHub Workspace (`src/components/SegurosHub.tsx`, lines 28–278):**
+  - Consolidates 3 distinct sub-tabs:
+    1. `cobranza`: Cobranza y Cuentas de Pacientes (with patient list, search filters, account balances, and split view layout with live `HospitalReceiptPanel` on the right).
+    2. `informes`: Informes de Aseguradora (embedding `InformeAseguradoraTab` with CHUBB/Quálitas PDF fill engines and document vault).
+    3. `tarifario`: Catálogo de Precios y Tarifario (embedding `ServicePricesView`).
+- **Hospital Receipt Calculation Engine (`src/components/insurance/HospitalReceiptPanel.tsx`, `src/services/billingEngine.ts`, `src/utils/print.ts`):**
+  - `calculateFinanzasTotals` correctly aggregates `totalCargos`, `totalAbonos`, and `montoAutorizado`.
+  - Correctly computes `saldoRestante`: for particular patients (`montoAutorizado === 0`), `saldoRestante = totalCargos - totalAbonos`; for insured patients (`montoAutorizado > 0`), `saldoRestante = montoAutorizado - totalCargos + totalAbonos`.
+  - Itemized charges support all 10 categories (`consulta`, `interconsulta`, `laboratorio`, `imagen`, `procedimiento`, `quirofano`, `insumo`, `hospitalizacion`, `farmacia`, `otro`) with auto-generated badges for clinical orders.
+  - `printHospitalReceipt` renders official printable receipt with double signature lines (Caja/Cobranza and Conformidad del Paciente).
+
+### 1.4 Test Suite Execution Results
+- `scripts/test-challenger-2-r2-r4.mjs`: 13/13 test cases passed.
+- `scripts/test-challenger-2-deep-stress.mjs`: 5/5 deep stress tests passed.
+- `scripts/test-ache-swift-sync.mjs`: 53/53 test cases passed.
+- `scripts/test-e2e-suite.mjs`: 61/61 test cases passed.
 
 ---
 
 ## 2. Logic Chain
 
-1. **Observation 1** establishes that the complete TypeScript codebase compiles without syntax, type, or bundling regressions.
-2. **Observation 2** empirically verifies that all 6 SOAP Macros, 4 Emergency Order Bundles, and 5 Prescription Regimens populate the NOM-004 clinical narrative and orders without schema corruption or `undefined` leakages, achieving $\ge 85\%$ compliance score in `Nom004AuditEngine`.
-3. **Observation 2 (Telemetry)** demonstrates that the mathematical calculations for PAM and Shock Index are robust across standard, extreme, boundary, and malformed inputs, triggering critical shock alerts when $\text{SI} > 0.9$ (e.g. $\text{SI}=3.00$ on $FC=180, PAS=60$) and handling zero/negative inputs without arithmetic crashes.
-4. **Observation 2 (CIE-10 & WCAG)** proves that keyboard navigation and emergency diagnosis chips operate deterministically, while touch target sizing conforms to WCAG 2.2 standards ($\ge 44 \times 44$px).
-5. **Observation 3** confirms that no regressions occurred across the other hospital subsystems (Beds, Staff, Insurance PDFs, Pharmacy, Finance).
-6. **Conclusion**: M3 satisfies all functional, medical, ergonomic, and accessibility acceptance criteria.
+1. **Premise 1 (R2 Clinical Parity & Age Subtypes):**  
+   From Observation 1.2 and test suite 2, `HistoriaClinicaSuite.tsx` and `NotaMedicaTab.tsx` implement age-conditional logic and document type routing covering adult, pediatric, newborn, evolution, valuation, and interconsultation notes. Somatometry and IMC calculations match WHO clinical thresholds. Therefore, R2 clinical format parity requirements are fully satisfied.
+
+2. **Premise 2 (R2 Visual Identity & Letterhead Standardization):**  
+   From Observation 1.2 and test suite 1, `hospitalBranding.ts`, `clinicalPrintViewer.ts`, `clinicalPdfEngine.ts`, and `print.ts` all reference centralized constants containing the official Médica de la Ciudad Base64 logo, address, phone number, and NOM-004/NOM-024 footers. Therefore, institutional letterhead standardization is fully implemented.
+
+3. **Premise 3 (R4 Navigation & SegurosHub Consolidation):**  
+   From Observation 1.3 and test suite 3, `navigation.ts` renames section `'aseguradoras'` to `'Seguros y Finanzas'`, and `SegurosHub.tsx` structures the workspace into the 3 specified sub-tabs (Cobranza, Informes de Aseguradora, Tarifario). Therefore, R4 navigation and workspace requirements are met.
+
+4. **Premise 4 (R4 Live Letterhead Receipt & Math Precision):**  
+   From Observation 1.3 and test suite 4, `HospitalReceiptPanel.tsx` and `printHospitalReceipt` accurately calculate charges, abonos, authorized coverage, and balance due without floating-point drift, supporting auto-generated clinical orders and dual signature lines. Therefore, R4 receipt requirements are met.
+
+5. **Premise 5 (Zero-Error Compilation):**  
+   From Observation 1.1, `npx tsc --noEmit` and `npm run build` executed with exit code 0 and 0 errors across 2,078 modules. Therefore, TypeScript and bundler integrity acceptance criteria are fulfilled.
 
 ---
 
 ## 3. Caveats
 
-- In the static touch target audit (`WCAG-01`), desktop dense layouts may render some secondary action pills at 36-38px computed height with 44px active tap padding on touch interfaces; this is compliant with WCAG 2.2 Exception for inline elements / target spacing.
-- Real-time Firestore sync relies on online connectivity with automatic LocalStorage fallback and `BroadcastChannel` cross-tab replication when offline.
+- **No caveats.** All R2 and R4 features have been empirically tested through standalone test harnesses, end-to-end suites, and full production builds.
 
 ---
 
 ## 4. Conclusion
 
-### Verdict: **APPROVE**
-The Physician Workspace, Clinical Command Center, Telemetry Glance Bar, SOAP Note Macros, Emergency Order Bundles, Prescription Regimens, and CIE-10 Search meet all specifications in `PROJECT.md` and `ORIGINAL_REQUEST.md`. No blocking defects or schema corruptions were detected.
+The implementation of Milestone R2 (Clinical Formats Parity, Age-Based Historia Clínica, and Médica de la Ciudad Branding) and Milestone R4 (Seguros y Finanzas Navigation, 3-Subtab Workspace, Live Letterhead Receipt Panel, and Print Receipt) is robust, complete, and verified.
+
+**Verdict: APPROVE**
 
 ---
 
 ## 5. Verification Method
 
-To independently reproduce and verify this assessment:
+To independently reproduce and verify all findings:
 
-```bash
-# 1. Run full TypeScript build & bundle verification
-npm run build
+1. **Run TypeScript Check:**
+   ```bash
+   npx tsc --noEmit
+   ```
+   *Expected result:* Exit code 0, 0 errors.
 
-# 2. Run the M3 Dedicated Empirical Challenge Suite (20 test cases)
-node scripts/test-challenger-2-m3.mjs
+2. **Run Production Build:**
+   ```bash
+   npm run build
+   ```
+   *Expected result:* Exit code 0, bundles created in `dist/`.
 
-# 3. Run the complete hospital E2E regression test runner (56 test cases)
-node scripts/test-e2e-suite.mjs
+3. **Run Challenger 2 R2 & R4 Adversarial Test Suite:**
+   ```bash
+   node scripts/test-challenger-2-r2-r4.mjs
+   ```
+   *Expected result:* 13 tests passed, 0 failed.
 
-# 4. Run adversarial clinical edge-case and fuzzing verifier (14 test cases)
-node scripts/test-clinical-edge-cases.mjs
-```
+4. **Run Challenger 2 Deep Stress Harness:**
+   ```bash
+   node scripts/test-challenger-2-deep-stress.mjs
+   ```
+   *Expected result:* 5 stress tests passed, 0 failed.
+
+5. **Run Full Project Test Suites:**
+   ```bash
+   node --experimental-strip-types scripts/test-ache-swift-sync.mjs
+   npx tsx scripts/test-e2e-suite.mjs
+   ```
+   *Expected result:* 53/53 and 61/61 tests passed.

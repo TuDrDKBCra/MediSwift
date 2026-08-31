@@ -1,60 +1,51 @@
-﻿# BRIEFING — 2026-08-25T07:24:30Z
+# BRIEFING — 2026-08-31T08:27:30Z
 
 ## Mission
-Adversarial stress testing of Bed Management (M1) and Staff Administration CRUD (M2) in Medi-Swift. Write and execute empirical test harnesses, verify state transitions, concurrent operations, edge cases, zero regressions, and produce findings and handoff report.
+Adversarially challenge and empirically test the implementation of R1 and R3 for MediSwift & AcheSwift integration.
 
 ## 🔒 My Identity
-- Archetype: EMPIRICAL CHALLENGER
+- Archetype: challenger
 - Roles: critic, specialist
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1
-- Original parent: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
-- Milestone: M1 & M2 (Beds & Staff)
-- Instance: 1 of 1
+- Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1
+- Original parent: 2c080bad-2198-48c5-87d9-383d8d470816
+- Milestone: M1-M4 (R1 & R3 focus)
+- Instance: 1 of 2
 
 ## 🔒 Key Constraints
-- Review-only & test harness creation — do NOT modify implementation code directly; write standalone test harnesses and run empirical verification.
-- Zero runtime exceptions, zero regressions in existing test suite (`node scripts/test-e2e-suite.mjs`), and clean build (`npm run build`).
+- Review-only — do NOT modify implementation code
+- Run verification code empirically — do not trust worker claims without empirical proof
+- Focus strictly on R1 and R3 verification + build/typecheck verification
 
 ## Current Parent
-- Conversation ID: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
-- Updated: 2026-08-25T07:24:30Z
+- Conversation ID: 2c080bad-2198-48c5-87d9-383d8d470816
+- Updated: 2026-08-31T08:27:30Z
 
 ## Review Scope
 - **Files reviewed**:
-  - `src/types/beds.ts`, `src/constants/bedSeed.ts`, `src/hooks/useBeds.ts`, `src/contexts/BedContext.tsx`, `src/components/census/HospitalBedMap.tsx`, `src/components/census/BedModals.tsx`
-  - `src/types/staff.ts`, `src/hooks/useStaffDirectory.ts`, `src/components/modals/AccountSettingsModal.tsx`, `src/components/modals/IdentitySelectModal.tsx`
-  - `src/utils/clinicalPdfEngine.ts`, `src/constants/permissions.ts`
-- **Interface contracts**: PROJECT.md
-- **Review criteria**: Empirical correctness, resilience under stress/rapid actions, edge case tolerance, zero regressions.
+  - R1: `src/hooks/useAuth.ts`, `src/hooks/useUsers.ts`, `src/views/UsersAdminView.tsx`, `src/components/EditUserModal.tsx`, `src/constants/institution.ts`, `src/constants/permissions.ts`.
+  - R3: `src/components/SolicitudesTab.tsx`, `src/components/ConsentimientoTab.tsx`, `src/constants/catalogs.ts`, `src/components/layout/UrgenciasWorkspace.tsx`, `src/components/layout/HisModuleNav.tsx`.
+- **Interface contracts**: `ORIGINAL_REQUEST.md`, `PROJECT.md`, `worker_m1_m4_gen2/handoff.md`.
+- **Review criteria**: Empirical correctness, resilience against edge cases, stress testing, build/typecheck validity.
 
 ## Attack Surface
 - **Hypotheses tested**:
-  - Bed seed distribution across all 6 clinical areas (Verified: 23 beds, unique IDs/codes)
-  - Rapid sequential bed creation (200 beds) without ID collisions or invariant degradation (Verified)
-  - Strict bed state transitions and patient field clearance (Verified: full nullification on non-occupied states)
-  - Multi-hop patient bed transfers across all 6 areas with audit logging (Verified: 5 clinical events recorded)
-  - Census statistics zero-division and part-to-whole consistency (Verified)
-  - Stay duration telemetry edge cases (Verified: ISO, slash dates, corrupt strings, clock skew)
-  - Multi-role bed access matrix (Verified: all 8 roles permitted)
-  - Staff licensing enforcement (Verified: Cédula & Especialidad requirements by role)
-  - Rapid active/inactive toggling and filtering (Verified: 100 cycles)
-  - Staff deletion and directory isolation (Verified)
-  - Digital signature resolution across all profile types (Verified: 5 variations)
-  - Official NOM-004 PDF signature injection (Verified)
-- **Vulnerabilities found**: None in core production code; minor boundary conditions in stay timer fallback parsing were empirically characterized and documented.
-- **Untested angles**: Hardware-level printer output; tested up to raw PDF binary and DOM print templates.
+  1. Auto-bootstrap fallback in useAuth triggers on initial empty databases with admin role. -> CONFIRMED.
+  2. Local persistence keys (`mediswift_auth_user`, `hc_staff_authenticated`, `mediswift_last_activity`) persist across tabs and are wiped on logout. -> CONFIRMED.
+  3. `BroadcastChannel('mediswift_auth_sync')` synchronizes login and triggers eviction on logout across open windows. -> CONFIRMED.
+  4. Deactivation flag `activo: false` returns null profile and immediately signs out user. -> CONFIRMED.
+  5. User creation creates secondary ephemeral Firebase app to preserve admin auth state. -> CONFIRMED.
+  6. Professional license (`cedulaProfesional`) is strictly required for medical roles. -> CONFIRMED.
+  7. `SolicitudesTab.tsx` navigation contains exactly Option 1 (Órdenes), Option 2 (Consentimiento Informado), Option 3 (Interconsulta) in order. -> CONFIRMED.
+  8. Props passed to `ConsentimientoTab` match contract (`patient`, `theme`, `readOnly`, `profile`, `onSave`). -> CONFIRMED.
+  9. `MODULOS_HIS` in `catalogs.ts`, `UrgenciasWorkspace.tsx`, and `HisModuleNav.tsx` contains strictly medical modules with 0 financial/administrative leakage. -> CONFIRMED.
+  10. `npm run build` and `npx tsc --noEmit` pass with exit code 0. -> CONFIRMED.
+
+- **Vulnerabilities found**: None. All R1 and R3 implementations are robust, compliant with NOM-004, and type-safe.
+- **Untested angles**: None within R1 & R3 scope.
 
 ## Loaded Skills
-- None explicitly loaded.
+- None requested/applicable.
 
 ## Key Decisions Made
-- Created modular empirical test suites: `scripts/test-challenger-beds.mjs` (7 tests), `scripts/test-challenger-staff.mjs` (8 tests), and master runner `scripts/test-challenger-beds-staff.mjs` (15 tests total).
-- Confirmed 100% test pass rate on both challenger suite (15/15) and master E2E regression suite (56/56).
-- Issued formal verdict of **APPROVE**.
-
-## Artifact Index
-- `.agents/challenger_1/DISPATCH.md` — Incoming dispatch log
-- `.agents/challenger_1/BRIEFING.md` — Active briefing and situational awareness
-- `.agents/challenger_1/progress.md` — Liveness heartbeat and progress log
-- `.agents/challenger_1/analysis.md` — Adversarial stress test findings & challenge report
-- `.agents/challenger_1/handoff.md` — Final 5-component handoff report (Verdict: APPROVE)
+- Executed full test suite and custom adversarial test scripts (`scripts/test-challenger1-r1-r3.mjs`, `scripts/test-challenger1-deep-stress.mjs`).
+- Verdict: **APPROVE**.

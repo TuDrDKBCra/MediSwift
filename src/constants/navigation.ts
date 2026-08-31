@@ -19,7 +19,7 @@ export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; sh
   { id: 'urgencias', label: 'Urgencias', shortLabel: 'Urg.', icon: NAV_ICONS.urgencias },
   { id: 'pacientes', label: 'Pacientes', shortLabel: 'Pac.', icon: NAV_ICONS.pacientes },
   { id: 'farmacia', label: 'Farmacia', shortLabel: 'Farm.', icon: NAV_ICONS.farmacia },
-  { id: 'aseguradoras', label: 'Seguros', shortLabel: 'Seg.', icon: NAV_ICONS.aseguradoras },
+  { id: 'aseguradoras', label: 'Seguros y Finanzas', shortLabel: 'Seg. y Fin.', icon: NAV_ICONS.aseguradoras },
   { id: 'reportes', label: 'Reportes', shortLabel: 'Rep.', icon: NAV_ICONS.reportes },
   { id: 'comunicacion', label: 'Comunicación', shortLabel: 'Chat', icon: NAV_ICONS.comunicacion },
   { id: 'usuarios', label: 'Usuarios', shortLabel: 'Usr.', icon: NAV_ICONS.usuarios },

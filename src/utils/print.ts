@@ -1,4 +1,4 @@
-import type { Patient } from '../types';
+import type { Patient, Finanzas } from '../types';
 import {
   HOSPITAL_NAME,
   HOSPITAL_TAGLINE,
@@ -1035,6 +1035,331 @@ export function printAccountStatement(
     <div class="total-row" style="font-size:12pt;color:#1F4E79;">
       <span>Saldo Restante / Por Liquidar:</span>
       <span style="font-family:monospace;">$${saldoRestante.toFixed(2)} MXN</span>
+    </div>
+  </div>
+
+  <footer class="doc-footer-static">
+    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
+    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+  </footer>
+
+  <script>window.onload = () => { window.print(); }<\/script>
+</body>
+</html>`);
+  win.document.close();
+}
+
+/**
+ * Imprime el Recibo Oficial / Nota de Cobro Membretada del Hospital Médica de la Ciudad.
+ */
+export function printHospitalReceipt(
+  patient: Patient,
+  finanzasOverride?: Finanzas,
+  logoUrl?: string,
+) {
+  const win = window.open('', '_blank');
+  if (!win) {
+    alert('Permite ventanas emergentes para imprimir el recibo.');
+    return;
+  }
+
+  const finanzas = finanzasOverride || patient.finanzas || { montoInicial: 0, numeroAutorizacion: '', estadoTramite: 'En revisión', cargos: [], abonos: [] };
+  const totalCargos = (finanzas.cargos || []).reduce((s, c) => s + Number(c.monto || 0), 0);
+  const totalAbonos = (finanzas.abonos || []).reduce((s, a) => s + Number(a.monto || 0), 0);
+  const montoAutorizado = Number(finanzas.montoInicial || 0);
+  const saldoRestante = montoAutorizado > 0 ? (montoAutorizado - totalCargos + totalAbonos) : (totalCargos - totalAbonos);
+  const logoImg = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = `<img src="${logoImg}" alt="${HOSPITAL_NAME}" class="hosp-logo" />`;
+  const formattedDate = new Date().toLocaleString('es-MX', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+  });
+
+  win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Recibo Oficial de Cobro — ${escapeHtml(patient.nombre)}</title>
+  <style>
+    @page { margin: 1cm; size: letter portrait; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #0f172a;
+      margin: 0;
+      padding: 16px;
+      font-size: 9.5pt;
+      line-height: 1.4;
+      background: #fff;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2.5px solid #1F4E79;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      gap: 14px;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hosp-logo {
+      height: 52px;
+      width: auto;
+      max-width: 190px;
+      object-fit: contain;
+      display: block;
+    }
+    .hosp-info h1 {
+      font-size: 13pt;
+      font-weight: 900;
+      color: #1F4E79;
+      margin: 0;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+    .hosp-info p {
+      font-size: 7.5pt;
+      color: #475569;
+      margin: 2px 0 0 0;
+      font-weight: 600;
+    }
+    .recibo-badge {
+      text-align: right;
+    }
+    .recibo-badge h2 {
+      font-size: 11pt;
+      font-weight: 800;
+      color: #1F4E79;
+      margin: 0;
+      text-transform: uppercase;
+    }
+    .recibo-badge p {
+      font-size: 7.5pt;
+      color: #64748b;
+      margin: 1px 0 0;
+      font-weight: 600;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .meta-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 8.5pt;
+      background: #f8fafc;
+    }
+    .meta-box-title {
+      font-size: 7.5pt;
+      font-weight: 800;
+      color: #1F4E79;
+      text-transform: uppercase;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 3px;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+    .field { display: flex; gap: 8px; margin-bottom: 3px; }
+    .lbl { color: #64748b; min-width: 120px; font-weight: 600; }
+    .val { font-weight: 700; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 8.5pt; }
+    th {
+      text-align: left;
+      background: #f1f5f9;
+      padding: 5px 8px;
+      border-bottom: 2px solid #cbd5e1;
+      font-size: 7.5pt;
+      text-transform: uppercase;
+      color: #1F4E79;
+      font-weight: 800;
+    }
+    td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; }
+    .amount { text-align: right; font-family: monospace; font-weight: bold; }
+    .cat-badge {
+      font-size: 7pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .total-box {
+      margin-top: 14px;
+      background: #f8fafc;
+      border: 2px solid #1F4E79;
+      border-radius: 6px;
+      padding: 10px 14px;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9pt;
+      font-weight: bold;
+      margin-bottom: 3px;
+    }
+    .total-row.grand {
+      font-size: 11.5pt;
+      color: #1F4E79;
+      border-top: 1.5px solid #cbd5e1;
+      padding-top: 6px;
+      margin-top: 6px;
+    }
+    .sign-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-top: 26px;
+      text-align: center;
+      page-break-inside: avoid;
+    }
+    .sign-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .sign-line {
+      border-top: 1.5px solid #0f172a;
+      width: 220px;
+      margin: 0 auto 4px;
+    }
+    .sign-title { font-size: 8.5pt; font-weight: 800; color: #0f172a; }
+    .sign-subtitle { font-size: 7.5pt; color: #64748b; }
+    .doc-footer-static {
+      margin-top: 20px;
+      padding-top: 6px;
+      border-top: 1.5px solid #1F4E79;
+      text-align: center;
+      font-size: 7.5pt;
+      color: #475569;
+      line-height: 1.3;
+      page-break-inside: avoid;
+    }
+    @media print {
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-left">
+      ${logo}
+      <div class="hosp-info">
+        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
+        <p>${escapeHtml(HOSPITAL_TAGLINE)} · ${escapeHtml(HOSPITAL_ADDRESS)} · Tel. ${escapeHtml(HOSPITAL_PHONE)}</p>
+      </div>
+    </div>
+    <div class="recibo-badge">
+      <h2>Recibo Oficial de Cobro</h2>
+      <p>Folio: REC-${escapeHtml(patient.id)}</p>
+      <p>Emisión: ${escapeHtml(formattedDate)}</p>
+    </div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="meta-box">
+      <div class="meta-box-title">Identificación del Paciente</div>
+      <div class="field"><span class="lbl">Nombre completo:</span> <span class="val">${escapeHtml(patient.nombre)}</span></div>
+      <div class="field"><span class="lbl">Folio Expediente:</span> <span class="val" style="font-family:monospace;">${escapeHtml(patient.id)}</span></div>
+      <div class="field"><span class="lbl">Edad / Sexo:</span> <span class="val">${patient.edad || '—'} años · ${patient.sexo || '—'}</span></div>
+      <div class="field"><span class="lbl">Fecha de Ingreso:</span> <span class="val">${escapeHtml(patient.fechaIngreso || '—')}</span></div>
+    </div>
+    <div class="meta-box">
+      <div class="meta-box-title">Convenio y Cobertura</div>
+      <div class="field"><span class="lbl">Aseguradora / Tarifa:</span> <span class="val">${escapeHtml(patient.aseguradora || 'Particular')}</span></div>
+      <div class="field"><span class="lbl">Póliza / Siniestro:</span> <span class="val">${escapeHtml(patient.poliza || '—')} / ${escapeHtml(patient.siniestro || '—')}</span></div>
+      <div class="field"><span class="lbl">No. Autorización:</span> <span class="val" style="font-family:monospace;">${escapeHtml(finanzas.numeroAutorizacion || '—')}</span></div>
+      <div class="field"><span class="lbl">Estatus de Trámite:</span> <span class="val">${escapeHtml(finanzas.estadoTramite || 'En revisión')}</span></div>
+    </div>
+  </div>
+
+  <div class="meta-box" style="margin-bottom:12px;">
+    <div class="meta-box-title">Desglose de Servicios, Procedimientos y Cargos</div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:30px;">#</th>
+          <th style="width:110px;">Categoría</th>
+          <th>Concepto / Procedimiento / Insumo</th>
+          <th style="text-align:right;width:100px;">Importe (MXN)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${(finanzas.cargos || []).map((c, idx) => {
+          const cat = c.categoria || c.sourceType || 'Servicio';
+          const catLabel = cat === 'laboratorio' ? 'Laboratorio'
+            : cat === 'imagen' ? 'Imagenología'
+            : cat === 'consulta' || cat === 'interconsulta' ? 'Consulta'
+            : cat === 'procedimiento' ? 'Procedimiento'
+            : cat === 'quirofano' ? 'Quirófano'
+            : cat === 'insumo' ? 'Insumos'
+            : cat === 'hospitalizacion' ? 'Habitación'
+            : cat === 'farmacia' ? 'Farmacia'
+            : 'General';
+
+          return `
+          <tr>
+            <td style="width:30px;color:#64748b;font-weight:600;">${idx + 1}</td>
+            <td><span class="cat-badge">${escapeHtml(catLabel)}</span></td>
+            <td><strong>${escapeHtml(c.concepto)}</strong>${c.autoGenerated ? ' <span style="font-size:7pt;color:#2563eb;font-weight:600;">[Órdenes Médicas]</span>' : ''}</td>
+            <td class="amount">$${Number(c.monto).toFixed(2)}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;padding:12px;">Sin cargos registrados en esta cuenta</td></tr>'}
+      </tbody>
+    </table>
+  </div>
+
+  ${(finanzas.abonos || []).length > 0 ? `
+  <div class="meta-box" style="margin-bottom:12px;">
+    <div class="meta-box-title">Historial de Pagos y Abonos Recibidos en Caja</div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:30px;">#</th>
+          <th>Fecha / Referencia / Concepto</th>
+          <th style="text-align:right;width:120px;">Abono (MXN)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${(finanzas.abonos || []).map((a, idx) => `
+          <tr>
+            <td style="width:30px;color:#64748b;">${idx + 1}</td>
+            <td>${escapeHtml(a.fecha || 'Pago en caja')}</td>
+            <td class="amount" style="color:#059669;">-$${Number(a.monto).toFixed(2)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  </div>` : ''}
+
+  <div class="total-box">
+    ${montoAutorizado > 0 ? `<div class="total-row"><span style="color:#475569;">Monto Autorizado (Carta Garantía / Convenio):</span> <span>$${montoAutorizado.toFixed(2)} MXN</span></div>` : ''}
+    <div class="total-row"><span style="color:#475569;">Total Cargos Hospitalarios:</span> <span>$${totalCargos.toFixed(2)} MXN</span></div>
+    <div class="total-row"><span style="color:#059669;">Total Abonos / Anticipos Recibidos:</span> <span style="color:#059669;">-$${totalAbonos.toFixed(2)} MXN</span></div>
+    <div class="total-row grand">
+      <span>Saldo Restante / Por Liquidar:</span>
+      <span style="font-family:monospace;">$${saldoRestante.toFixed(2)} MXN</span>
+    </div>
+  </div>
+
+  <div class="sign-row">
+    <div class="sign-box">
+      <div class="sign-line"></div>
+      <div class="sign-title">Caja / Cobranza Hospitalaria</div>
+      <div class="sign-subtitle">${escapeHtml(HOSPITAL_NAME)}</div>
+    </div>
+    <div class="sign-box">
+      <div class="sign-line"></div>
+      <div class="sign-title">Firma de Conformidad del Paciente / Responsable</div>
+      <div class="sign-subtitle">${escapeHtml(patient.nombre)}</div>
     </div>
   </div>
 

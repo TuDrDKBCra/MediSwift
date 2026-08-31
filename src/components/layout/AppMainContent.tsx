@@ -28,9 +28,6 @@ const ReportsView = React.lazy(() =>
 const UsersAdminView = React.lazy(() =>
   import('../../views/UsersAdminView').then((m) => ({ default: m.UsersAdminView })),
 );
-const ServicePricesView = React.lazy(() =>
-  import('../../views/ServicePricesView').then((m) => ({ default: m.ServicePricesView })),
-);
 const AppCustomizerView = React.lazy(() =>
   import('../../views/AppCustomizerView').then((m) => ({ default: m.AppCustomizerView })),
 );
@@ -343,7 +340,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'aseguradoras' && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content} space-y-6`}>
+        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content} space-y-4`}>
           <SegurosHub
             theme={theme}
             patients={patients}
@@ -364,12 +361,11 @@ export function AppMainContent({
               onNavigate('urgencias');
               onTabChange(tab);
             }}
+            onSavePatient={onSavePatient}
+            servicePrices={servicePrices}
+            profile={uiProfile}
+            onNotify={triggerNotification}
           />
-          {canManageServicePrices && (
-            <Suspense fallback={<ViewLoader />}>
-              <ServicePricesView theme={theme} onNotify={triggerNotification} />
-            </Suspense>
-          )}
         </main>
       )}
     </div>

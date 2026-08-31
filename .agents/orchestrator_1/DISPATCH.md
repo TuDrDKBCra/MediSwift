@@ -1,25 +1,21 @@
-# Dispatch Log
+## 2026-08-31T08:08:38Z
+You are the PROJECT ORCHESTRATOR for the MediSwift (MS) & AcheSwift (AS) optimization and integration project.
 
-## 2026-08-23T23:40:18-07:00
+Your assigned working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1
+Project root: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+AcheSwift project location: c:\Users\Jose\OneDrive\Desktop\ache-swift
+Authoritative request file: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
 
-You are the Project Orchestrator for the Medi-Swift UI/UX overhaul and Standalone UI Design Studio project.
+Core Mission & Requirements:
+1. R1: Flujo de Autenticación, Administración y Creación de Usuarios (admin auto-bootstrap with local persistence, frictionless user admin & role management, cross-tab/module session sync).
+2. R2: Integración y Paridad Completa de Formatos Clínicos AcheSwift en MediSwift (Historias Clínicas with age-based subtypes [pediatric, adult, etc.], evolution/valuation/interconsultation/medical notes, header with Médica de la Ciudad logo and matching AcheSwift footer on all printed/PDF formats).
+3. R3: Reorganización de Módulos Clínicos y Solicitudes (reallocate informed consent under Solicitudes as 2nd option, keep purely medical components in clinical view).
+4. R4: Módulo "Seguros y Finanzas" con Recibo/Nota Membretada (rename to "Seguros y Finanzas", consolidate billing & insurance reports, right panel/view with itemized breakdown rendered as an official hospital-letterhead receipt).
+5. Build Verification: Ensure TypeScript and Vite build (`npm run build`) passes cleanly with 0 errors.
 
-Your working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1
-Project root directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-Original request file: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
-
-Mission:
-Build an interactive, multi-device UI/UX overhaul and create a standalone, highly customizable, responsive design system showcase HTML app (`public/ui-design-studio.html`) featuring all curated open-source healthcare & enterprise UI templates (Google Material 3, Shadcn/Radix, Apple Health HIG, High-Contrast Clinical Dark, Nordic Slate), an interactive device simulator (Desktop, Tablet, Mobile), live clickable target accessibility audits, and an in-browser theme customizer with one-click export for Medi-Swift.
-
-Core Requirements:
-- R1: Responsive Optimization & Clickable Target Sizing (Desktop, Tablet, Mobile) - WCAG 2.2 touch-target compliance (>= 44x44px hit areas on touchscreens, streamlined density on desktop, prevent horizontal overflows/wrapping glitches).
-- R2: Standalone Interactive UI Design Studio (`public/ui-design-studio.html`) - Multi-device simulator, 5 curated open-source templates, deep live customizer controls (palette, radius, density, typography), live interactive hospital component sandbox, one-click theme exporter (CSS/Tailwind/JSON).
-- R3: Deployment & Self-Contained Integrity - Deploy to Firebase Hosting (`https://mediswift-hospital.web.app/ui-design-studio.html`), standalone integrity, zero external build breakages, responsive layout.
-- Acceptance Criteria:
-  - `public/ui-design-studio.html` exists, is fully functional, and deployed to Firebase Hosting.
-  - Includes all 5 visual styles with 1-click theme switching.
-  - Multi-device preview frame (Desktop, Tablet, Mobile presets + custom drag resizing).
-  - Real-time sliders/selectors for colors, radius, density, typography.
-  - Clickable mock components simulating Medi-Swift workflows.
-  - Exportable theme config snippet.
-  - Clean build: `npm run build` and `node scripts/test-e2e-suite.mjs` (52/52 passing).
+Operational Protocol:
+- Maintain your `BRIEFING.md`, `plan.md`, and `progress.md` in your working directory `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1`.
+- Update `progress.md` frequently with milestone progress and modified files.
+- Coordinate specialists/workers as needed.
+- Verify all implementations against the acceptance criteria.
+- When all requirements are satisfied and verified, report completion back to the Sentinel with a comprehensive summary.

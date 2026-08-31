@@ -144,8 +144,8 @@ export const ESTADOS_PACIENTE = [
   'Alta',
 ] as const;
 
-/** Grupo visual del menú lateral del paciente (evita mezclar clínica con cobranza/seguros). */
-export type HisModuleGroup = 'clinica' | 'cobranza' | 'seguros';
+/** Grupo visual del menú lateral del paciente (expediente clínico médico puro). */
+export type HisModuleGroup = 'clinica';
 
 export const HIS_MODULE_GROUPS: {
   id: HisModuleGroup;
@@ -154,18 +154,8 @@ export const HIS_MODULE_GROUPS: {
 }[] = [
   {
     id: 'clinica',
-    label: 'Atención médica',
-    hint: 'Signos, historia clínica (AcheSwift), estudios y receta',
-  },
-  {
-    id: 'cobranza',
-    label: 'Cobranza',
-    hint: 'Montos, autorizaciones económicas y cargos',
-  },
-  {
-    id: 'seguros',
-    label: 'Informe de aseguradora',
-    hint: 'PDF de siniestro (CHUBB / Quálitas). No es la HC del hospital',
+    label: 'Atención Médica',
+    hint: 'Signos vitales, historia clínica, solicitudes (con consentimiento), receta y resumen NOM-004',
   },
 ];
 
@@ -174,7 +164,5 @@ export const MODULOS_HIS = [
   { id: 'nota', label: 'Historia clínica', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
   { id: 'solicitudes', label: 'Solicitudes', iconKey: 'solicitudes', group: 'clinica' as const, shortcut: '3' },
   { id: 'receta', label: 'Receta', iconKey: 'receta', group: 'clinica' as const, shortcut: '4' },
-  { id: 'consentimiento', label: 'Consentimiento 10.1', iconKey: 'consentimiento', group: 'clinica' as const, shortcut: '5' },
-  { id: 'finanzas', label: 'Cobranza', iconKey: 'finanzas', group: 'cobranza' as const, shortcut: '6' },
-  { id: 'informe', label: 'Informe aseguradora', iconKey: 'informe', group: 'seguros' as const, shortcut: '7' },
+  { id: 'nom004', label: 'Resumen NOM-004', iconKey: 'nom004', group: 'clinica' as const, shortcut: '5' },
 ] as const;

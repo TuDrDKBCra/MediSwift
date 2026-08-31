@@ -1,16 +1,14 @@
-# Progress — Explorer Survey 3 (Firestore/Storage Sync & Clinical Integrity)
+# Progress Log - Explorer 3
 
-Last visited: 2026-08-24T15:54:15Z
+Last visited: 2026-08-31T08:13:30Z
 
-## Status
-- [x] Initialized DISPATCH.md and BRIEFING.md
-- [x] Read ORIGINAL_REQUEST.md and extracted all R1, R2, R3 requirements
-- [x] Scanned MediSwift codebase & schemas (`src/services/acheSwiftSyncService.ts`, `src/utils/acheSwiftAdapter.ts`, `src/types/*`, `src/services/firebase.ts`, patient viewer/dashboards)
-- [x] Scanned Ache-Swift clinical data structures & persistence mechanism (expediente, SOAP notes, vital signs, CIE-10, prescriptions, attachments, `public/ache-swift/index.html`, `his-system.js`, `expediente-hub.js`, etc.)
-- [x] Performed detailed field-by-field schema discrepancy & mapping analysis
-- [x] Analyzed real-time bidirectional Firestore sync (`/patients/{patientId}`, subcollections, storage) and conflict resolution
-- [x] Verified NOM-004-SSA3-2012 clinical integrity requirements
-- [x] Audited redundant/obsolete files in `public/ache-swift/` for R1 performance optimization
-- [x] Formulated recommendations for implementation and programmatic test strategies
-- [x] Generated comprehensive final `handoff.md` report (5-component Handoff Protocol)
-- [x] Sent completion notification to parent orchestrator
+- [x] Initialized DISPATCH.md, BRIEFING.md, progress.md
+- [x] Read ORIGINAL_REQUEST.md
+- [x] Survey MediSwift build infrastructure (package.json, vite.config.ts, tsconfig.json, dependencies, types)
+- [x] Survey MediSwift navigation, insurance, billing, reports, receipt components
+- [x] Survey AcheSwift insurance, billing, reports, receipt components
+- [x] Consolidate R4 architectural plan: navigation rename to "Seguros y Finanzas", sub-modules (Cobranza, Informes de Aseguradora, Recibo Membretado), right sidebar design
+- [x] Document TypeScript/Build blockers, lucide icons, export utilities, PDF/print styling
+- [x] Produce survey_r4_build.md
+- [x] Produce handoff.md
+- [x] Send message to orchestrator

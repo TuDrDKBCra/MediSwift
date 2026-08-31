@@ -90,7 +90,7 @@ export function AppCustomizerView({ theme, onNotify }: Props) {
       onNotify(
         e instanceof Error
           ? `No se pudo guardar: ${e.message}`
-          : 'Error al guardar. Verifique permisos de administradora/director y reglas Firestore.',
+          : 'Error al guardar. Verifique permisos de administrador/director y reglas Firestore.',
         'error',
       );
     } finally {

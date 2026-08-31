@@ -252,7 +252,7 @@ export function PatientVisitHub({
                     }}
                     onHardDelete={() => {
                       if (!canHardDeleteDocument(!!isAdmin)) return;
-                      if (!confirm('¿Eliminar por completo? Solo administradora. No se puede deshacer.')) return;
+                      if (!confirm('¿Eliminar por completo? Solo administrador. No se puede deshacer.')) return;
                       saveEventPatch((patient.eventosClinicos ?? []).filter((x) => x.id !== e.id));
                     }}
                   />
@@ -281,7 +281,7 @@ export function PatientVisitHub({
                         });
                       }}
                       onHardDelete={() => {
-                        if (!confirm('¿Eliminar por completo? Solo administradora.')) return;
+                        if (!confirm('¿Eliminar por completo? Solo administrador.')) return;
                         void hardDeleteNote(patient.id, n.id);
                       }}
                     />
@@ -461,7 +461,7 @@ export function PatientVisitHub({
                           );
                         }}
                         onHardDelete={() => {
-                          if (!confirm('¿Eliminar por completo? Solo administradora.')) return;
+                          if (!confirm('¿Eliminar por completo? Solo administrador.')) return;
                           saveEventPatch((patient.eventosClinicos ?? []).filter((x) => x.id !== e.id));
                         }}
                       />

@@ -1,43 +1,45 @@
-# BRIEFING — 2026-08-24T15:54:30Z
+# BRIEFING — 2026-08-31T08:13:30Z
 
 ## Mission
-Conduct a comprehensive file tree inventory and cleanup audit of the Ache-Swift application (`public/ache-swift/` and related scripts/configs).
+Survey and deeply analyze R1 (Auth & User Management & Cross-tab sync) and R3 (Clinical Modules Reorganization, Informed Consent repositioning in Solicitudes, Clinical View cleanup) for MediSwift and AcheSwift.
 
 ## 🔒 My Identity
 - Archetype: explorer
-- Roles: surveyor, auditor, investigator
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1
-- Original parent: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Milestone: Inventory and Cleanup Audit
+- Roles: investigator, analyzer, synthesizer
+- Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1
+- Original parent: 2c080bad-2198-48c5-87d9-383d8d470816
+- Milestone: survey_r1_r3
 
 ## 🔒 Key Constraints
-- Read-only investigation — do NOT implement deletions or code changes in source code
-- Produce structured report in handoff.md
-- Verify all file references and risk analysis before recommending deletions
+- Read-only investigation — do NOT implement changes in source code
+- Maintain evidence chains with exact line numbers and paths
+- Produce survey_r1_r3.md and handoff.md in own folder
 
 ## Current Parent
-- Conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Updated: 2026-08-24T15:54:30Z
+- Conversation ID: 2c080bad-2198-48c5-87d9-383d8d470816
+- Updated: 2026-08-31T08:13:30Z
 
 ## Investigation State
 - **Explored paths**:
-  - `public/ache-swift/` (all 77 files & subdirectories)
-  - `public/templates/`
-  - Root directory scripts and configs
-  - `src/` integration points (`AcheSwiftLauncher.tsx`, `useAcheSwiftSync.ts`, `acheSwiftSyncService.ts`, `acheSwiftAdapter.ts`)
-  - Full test suite execution (52/52 passing)
+  - `src/lib/firebase.ts`, `src/lib/acheSwiftFirebase.ts`
+  - `src/hooks/useAuth.ts`, `src/hooks/useUsers.ts`, `src/hooks/useAppNavigation.ts`, `src/hooks/useInsurerFormats.ts`
+  - `src/views/UsersAdminView.tsx`, `src/components/EditUserModal.tsx`, `src/components/LoginScreen.tsx`
+  - `src/constants/institution.ts`, `src/constants/permissions.ts`, `src/constants/navigation.ts`, `src/constants/catalogs.ts`, `src/constants/clinicalWorkflow.ts`, `src/constants/consentTemplates.ts`
+  - `src/components/SolicitudesTab.tsx`, `src/components/ConsentimientoTab.tsx`, `src/components/NotaMedicaTab.tsx`, `src/components/FinanzasTab.tsx`, `src/components/InformeAseguradoraTab.tsx`, `src/components/SegurosHub.tsx`
+  - `src/components/layout/HisModuleNav.tsx`, `src/components/layout/UrgenciasWorkspace.tsx`, `src/components/layout/AppMainContent.tsx`
+  - `ache-swift/session-profile.js`, `ache-swift/index.html`, `ache-swift/firestore.rules`
+  - `firestore.rules` (MediSwift)
 - **Key findings**:
-  - `public/ache-swift/` contains 77 files totalling 5.30 MB.
-  - 36 files (3.09 MB / 61% of folder volume) in `public/ache-swift/` are obsolete backups, Google Docs artifacts, generator scripts with broken paths, and unused icon candidate galleries.
-  - Core active files identified: `index.html`, 8 modular JS files (`his-system.js`, `resumen-engine.js`, `consulta-flow.js`, `session-profile.js`, `hc-ped-rn.js`, `medicos-catalog.js`, `expediente-hub.js`, `quality-suite.js`), `sw.js`, `manifest.webmanifest`, `favicon.png`, `cie10-catalog-es.json`, `ai-preview.html`, and 16 PWA icon assets in `icons/`.
-  - Repo root contains 46 dead files and temporary binary files (~15.2 MB) including 4 x 3.4 MB docx files, 39 scratch fix scripts, and temporary text dumps.
-  - `public/templates/` contains 105 dead files (~27.2 MB) of unzipped docx debug folders (`_raw`, `_unzip`) and redundant templates.
-  - Zero active runtime dependencies on the obsolete files; risk of breaking changes upon deletion is 0.0%.
-- **Unexplored areas**: None for survey scope.
+  - R1: Auth persistence is robust; bootstrap works seamlessly via catch-and-create in `useAuth.ts`; user creation uses isolated secondary Firebase app; cross-tab sync uses dual-channel BroadcastChannel + storage events.
+  - R3: `ConsentimientoTab` is fully featured and ready to be integrated as Option 2 inside `SolicitudesTab.tsx`. `finanzas` and `informe` will be removed from the patient clinical rail and kept in the top-level "Seguros y Finanzas" module.
+- **Unexplored areas**: None for R1 & R3 scope.
 
 ## Key Decisions Made
-- Cataloged complete inventory with exact file paths, byte sizes, and references.
-- Formulated 4-category audit: Keep (Core & Tooling), Delete (Ache-Swift obsolete), Delete (Root temporary/scratch), Delete (Templates debug dumps).
+- Completed deep dive and generated comprehensive report `survey_r1_r3.md` and 5-component `handoff.md`.
+- Verified project build baseline (`npm run build` exits 0).
 
 ## Artifact Index
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\handoff.md — Comprehensive file tree inventory & cleanup audit report
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\DISPATCH.md` — Dispatch log
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\progress.md` — Liveness heartbeat
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\survey_r1_r3.md` — Detailed technical report
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\handoff.md` — 5-component handoff report

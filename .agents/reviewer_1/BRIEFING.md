@@ -1,59 +1,58 @@
-# BRIEFING — 2026-08-25T07:21:00Z
+# BRIEFING — 2026-08-31T08:27:00Z
 
 ## Mission
-Comprehensive quality and adversarial review of Milestone 1 (Dynamic Hospital Bed Management) and Milestone 2 (Staff & Subaccount Administration CRUD) in Medi-Swift.
+Comprehensive code review & adversarial critique for R1 (Authentication, Admin Auto-Bootstrap, User Management, Session Persistence & Sync with AcheSwift) and R3 (Clinical Modules & Solicitudes Reorganization).
 
 ## 🔒 My Identity
-- Archetype: reviewer_and_adversarial_critic
+- Archetype: reviewer & critic
 - Roles: reviewer, critic
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1
-- Original parent: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
-- Milestone: M1 & M2 Review
+- Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1
+- Original parent: 2c080bad-2198-48c5-87d9-383d8d470816
+- Milestone: Review & Adversarial Stress Test (R1 & R3)
 - Instance: 1 of 1
 
 ## 🔒 Key Constraints
 - Review-only — do NOT modify implementation code
-- Check integrity violations: hardcoded cheats, facade logic, bypasses, self-certifying fakes
-- Evidence-based findings with concrete file paths, line numbers, and reproductions
+- Check integrity violations (hardcoding, facade implementations, bypassed tasks, fabricated outputs)
+- Issue clear verdict: APPROVE or REQUEST_CHANGES
 
 ## Current Parent
-- Conversation ID: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
-- Updated: 2026-08-25T07:21:00Z
+- Conversation ID: 2c080bad-2198-48c5-87d9-383d8d470816
+- Updated: 2026-08-31T08:27:00Z
 
 ## Review Scope
-- **Files to review**:
-  - M1: `src/types/beds.ts`, `src/constants/bedSeed.ts`, `src/hooks/useBeds.ts`, `src/contexts/BedContext.tsx`, `src/components/census/HospitalBedMap.tsx`, `src/components/census/BedModals.tsx`, `src/components/layout/PatientBanner.tsx`, `src/views/PatientsView.tsx`, `src/App.tsx`
-  - M2: `src/types/staff.ts`, `src/hooks/useStaffDirectory.ts`, `src/components/modals/AccountSettingsModal.tsx`, `src/components/modals/StaffAdminModals.tsx`, `src/components/modals/IdentitySelectModal.tsx`, `src/utils/clinicalPdfEngine.ts`, `src/utils/print.ts`
-- **Interface contracts**: `PROJECT.md`, `ORIGINAL_REQUEST.md`
-- **Review criteria**: Correctness, completeness, architectural soundness, security/integrity, adversarial robustness, WCAG/NOM compliance
+- **Files reviewed**:
+  - R1: `src/hooks/useAuth.ts`, `src/hooks/useUsers.ts`, `src/views/UsersAdminView.tsx`, `src/components/EditUserModal.tsx`, `firestore.rules`, `public/ache-swift/index.html`
+  - R3: `src/components/SolicitudesTab.tsx`, `src/constants/catalogs.ts`, `src/components/layout/UrgenciasWorkspace.tsx`, `src/components/layout/HisModuleNav.tsx`, `src/components/ConsentimientoTab.tsx`
+- **Interface contracts**: `PROJECT.md`, `.agents/ORIGINAL_REQUEST.md`
+- **Review criteria**: correctness, style, conformance, security, session sync, build & type-check status
 
 ## Review Checklist
 - **Items reviewed**:
-  - M1 Bed types, default seed (23 beds across 6 clinical areas), useBeds hook, BedContext provider, HospitalBedMap, BedModals, PatientBanner, PatientsView, App.tsx
-  - M2 Staff types, default seed (9 profiles), useStaffDirectory hook, AccountSettingsModal, StaffAdminModals, IdentitySelectModal, ClinicalPdfEngine, print.ts
-  - Automated tests: `npm run build` (0 errors), `node scripts/test-e2e-suite.mjs` (56/56 passing), `node .agents/reviewer_1/verify_m1_m2.mjs` (10/10 passing)
+  - Auto-bootstrap admin account creation and local persistence (`src/hooks/useAuth.ts`)
+  - Active/inactive user blocking (`src/hooks/useAuth.ts`, `firestore.rules`)
+  - User creation via secondary Firebase App instance (`src/hooks/useUsers.ts`, `src/views/UsersAdminView.tsx`, `src/components/EditUserModal.tsx`)
+  - Cross-tab `BroadcastChannel('mediswift_auth_sync')` & storage sync between MediSwift and AcheSwift (`useAuth.ts`, `public/ache-swift/index.html`)
+  - SolicitudesTab 3-option sub-tab selector with Consentimiento as Option 2 (`src/components/SolicitudesTab.tsx`, `src/components/ConsentimientoTab.tsx`)
+  - Pure medical patient clinical rail sanitization (`src/constants/catalogs.ts`, `src/components/layout/UrgenciasWorkspace.tsx`, `src/components/layout/HisModuleNav.tsx`)
+  - TypeScript type check (`npx tsc --noEmit`) and Vite production build (`npm run build`)
 - **Verdict**: APPROVE
-- **Unverified claims**: None. All core claims verified with executable tests and code inspection.
+- **Unverified claims**: None. All claims verified with independent executions and file views.
 
 ## Attack Surface
 - **Hypotheses tested**:
-  - Bed state machine integrity (clearing patient references on unassign/maintenance/cleaning) -> Passed
-  - Patient bed transfer audit trail (`eventosClinicos` logging) -> Passed
-  - Division by zero in census occupancy calculations -> Passed
-  - Corrupt or future stay duration dates -> Passed
-  - Strict validation of Cédula Profesional for medical/nursing staff -> Passed
-  - Dynamic signature extraction from UserProfile / StaffMember / SessionIdentity -> Passed
-  - True PDF generation with `pdf-lib` and official NOM-004 layout -> Passed
-- **Vulnerabilities found**: None. Real business logic with dual-persistence and BroadcastChannel cross-tab synchronization.
-- **Untested angles**: None.
+  - Admin bootstrap bypass attempt with non-admin username on clean DB -> Handled safely (only admin/bootstrap patterns trigger auto-create).
+  - Inactive user token persistence & Firestore security rules -> Handled safely (`activo: false` returns null profile, triggers immediate signOut, and is blocked by `isActiveUser()` in Firestore rules).
+  - Secondary App session pollution during staff creation -> Handled safely (isolated secondary app with cleanup in `finally`).
+  - Option ordering in SolicitudesTab sub-tab selector -> Verified: 1. Órdenes, 2. Consentimiento (10.1), 3. Interconsulta.
+  - Financial/administrative tab presence in patient clinical rail -> Verified: Completely removed from `MODULOS_HIS` and `UrgenciasWorkspace`.
+- **Vulnerabilities found**: None.
+- **Untested angles**: None within R1 & R3 scope.
 
 ## Key Decisions Made
-- Issued formal **APPROVE** verdict for Milestone 1 and Milestone 2.
-- Created independent verification suite `.agents/reviewer_1/verify_m1_m2.mjs`.
+- Confirmed zero errors in TypeScript and Vite build.
+- Issued APPROVE verdict for R1 and R3.
 
 ## Artifact Index
-- `.agents/reviewer_1/BRIEFING.md` — Working state and identity
-- `.agents/reviewer_1/progress.md` — Liveness and task progress
-- `.agents/reviewer_1/verify_m1_m2.mjs` — Reviewer independent verification suite
-- `.agents/reviewer_1/analysis.md` — Detailed review analysis
-- `.agents/reviewer_1/handoff.md` — Formal review handoff report with verdict (APPROVE)
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1\handoff.md` — Final review and challenge report
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1\progress.md` — Liveness and progress tracking

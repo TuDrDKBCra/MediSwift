@@ -101,8 +101,8 @@ export const FOLLOW_UP_ACTIONS: {
   {
     id: 'consentimiento',
     label: 'Consentimiento informado',
-    description: 'NOM-004 numeral 10.1 — un consentimiento por acto',
-    tab: 'consentimiento',
+    description: 'NOM-004 numeral 10.1 — dentro de Solicitudes',
+    tab: 'solicitudes',
   },
 ];
 

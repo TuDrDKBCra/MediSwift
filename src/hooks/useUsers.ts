@@ -9,7 +9,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { db, firebaseConfig } from '../lib/firebase';
 import type { UserProfile, UserProfileInput } from '../types/auth';
 import { requiresCedulaProfesional } from '../constants/permissions';
@@ -84,16 +84,37 @@ export function useUsers(enabled: boolean) {
       const username = data.username?.trim().toLowerCase() || emailToUsername(email);
 
       try {
-        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, data.password);
-        await setDoc(doc(db, 'users', cred.user.uid), {
-          ...toFirestoreProfile({ ...data, username, activo: true }),
-          uid: cred.user.uid,
-          email,
-          username,
-          createdAt: new Date().toISOString(),
-          updatedAt: serverTimestamp(),
-        });
-        return cred.user.uid;
+        let uid = '';
+        try {
+          const cred = await createUserWithEmailAndPassword(secondaryAuth, email, data.password);
+          uid = cred.user.uid;
+        } catch (err: unknown) {
+          const code = (err as { code?: string }).code;
+          if (code === 'auth/email-already-in-use') {
+            try {
+              const signinCred = await signInWithEmailAndPassword(secondaryAuth, email, data.password);
+              uid = signinCred.user.uid;
+            } catch {
+              throw new Error('Ese nombre de usuario ya está registrado en el sistema. Ingrese con la contraseña correcta o seleccione otro nombre.');
+            }
+          } else {
+            throw err;
+          }
+        }
+
+        await setDoc(
+          doc(db, 'users', uid),
+          {
+            ...toFirestoreProfile({ ...data, username, activo: true }),
+            uid,
+            email,
+            username,
+            createdAt: new Date().toISOString(),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+        return uid;
       } finally {
         await deleteApp(secondary);
       }

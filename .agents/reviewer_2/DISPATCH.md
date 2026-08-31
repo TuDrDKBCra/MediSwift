@@ -23,3 +23,24 @@ Tasks:
 4. Output your detailed review report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\analysis.md` and structured handoff with clear verdict (APPROVE or REQUEST_CHANGES) to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\handoff.md`.
 Send message to parent when done.
 </USER_REQUEST>
+
+## 2026-08-31T08:23:42Z
+<USER_REQUEST>
+You are Reviewer 2 for the MediSwift & AcheSwift integration project.
+Your assigned working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2
+Authoritative request file: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
+Project plan: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
+Worker handoff: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m1_m4_gen2\handoff.md
+
+Mission: Conduct a comprehensive code review focusing on:
+1. R2 (AcheSwift Clinical Formats Parity & Institutional Branding):
+   - Review `src/components/clinical/HistoriaClinicaSuite.tsx`, `src/components/NotaMedicaTab.tsx`, `src/constants/hospitalBranding.ts`, `src/utils/clinicalPrintViewer.ts`, `src/utils/clinicalPdfEngine.ts`, `src/utils/printDocumentPopup.ts`.
+   - Verify age-based Historia Clínica modalities (adult, pediatric, newborn), evolution/valuation/interconsultation notes, and institutional Médica de la Ciudad logo header and AcheSwift-matching footer across print and PDF views.
+2. R4 (Seguros y Finanzas & Official Hospital Letterhead Receipt):
+   - Review `src/constants/navigation.ts`, `src/components/SegurosHub.tsx`, `src/components/insurance/HospitalReceiptPanel.tsx`, `src/utils/print.ts` (`printHospitalReceipt`).
+   - Verify section rename to 'Seguros y Finanzas', 3-subtab workspace (Cobranza, Informes de Aseguradora, Tarifario), live right-sidebar receipt panel with real-time price calculations, and print template.
+3. Verification:
+   - Run type checks and build verification to ensure 0 errors.
+
+Write your review report to c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\handoff.md with an explicit verdict: APPROVE or REQUEST_CHANGES. Send a completion message to the orchestrator.
+</USER_REQUEST>

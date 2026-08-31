@@ -14,9 +14,6 @@ import { NotaMedicaTab } from '../NotaMedicaTab';
 import { SolicitudesTab } from '../SolicitudesTab';
 import { RecetaTab } from '../RecetaTab';
 import { Nom004Tab } from '../Nom004Tab';
-import { ConsentimientoTab } from '../ConsentimientoTab';
-import { FinanzasTab } from '../FinanzasTab';
-import { InformeAseguradoraTab } from '../InformeAseguradoraTab';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 
 export interface UrgenciasWorkspaceProps {
@@ -80,7 +77,7 @@ export function UrgenciasWorkspace({
   senderName,
   medStock,
   medStockLoading,
-  servicePrices,
+  servicePrices: _servicePrices,
   setIsSidebarOpen,
   setSearchQuery,
   setStatusFilter,
@@ -235,30 +232,13 @@ export function UrgenciasWorkspace({
                     <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
                   )}
                   {activeTab === 'consentimiento' && (
-                    <ConsentimientoTab
-                      patient={activePatient}
-                      theme={theme}
-                      readOnly={tabReadOnly}
-                      profile={uiProfile}
-                      onSave={onSavePatient}
-                    />
-                  )}
-                  {activeTab === 'finanzas' && (
-                    <FinanzasTab
+                    <SolicitudesTab
                       patient={activePatient}
                       onSave={onSavePatient}
                       theme={theme}
                       readOnly={tabReadOnly}
-                      servicePrices={servicePrices}
-                    />
-                  )}
-                  {(activeTab === 'informe' || activeTab === 'aseguradoras') && (
-                    <InformeAseguradoraTab
-                      patient={activePatient}
-                      theme={theme}
-                      readOnly={tabReadOnly}
                       profile={uiProfile}
-                      onOpenClinical={(tab) => onTabChange(tab)}
+                      initialSubTab="consentimiento"
                     />
                   )}
                 </main>

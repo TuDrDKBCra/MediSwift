@@ -1,94 +1,76 @@
-# BRIEFING — 2026-08-24T00:25:50-07:00
+# BRIEFING — 2026-08-31T08:29:30Z
 
 ## Mission
-Build an interactive, multi-device UI/UX overhaul and create a standalone, highly customizable, responsive design system showcase HTML app (`public/ui-design-studio.html`) featuring 5 curated open-source templates, multi-device simulator, accessibility audits, live component sandbox, and theme exporter for Medi-Swift.
+Orchestrate end-to-end integration and optimization of MediSwift (MS) & AcheSwift (AS) hospital system covering Authentication/User Admin (R1), Clinical Format Parity & Institutional Branding (R2), Module & Request Reorganization (R3), and Seguros y Finanzas with Letterhead Receipt (R4), ensuring clean build verification.
 
 ## 🔒 My Identity
-- Archetype: orchestrator
+- Archetype: project_orchestrator
 - Roles: orchestrator, user_liaison, human_reporter, successor
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1
-- Original parent: Sentinel
-- Original parent conversation ID: 7f27d558-d72b-48f5-b40e-fa04759431d0
+- Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1
+- Original parent: Sentinel / Parent Agent
+- Original parent conversation ID: 3af1e0a1-16ae-479f-9374-40ca65d58df8
 
 ## 🔒 My Workflow
-- **Pattern**: Project Pattern (Dual Track: Implementation Track + E2E Testing Track)
-- **Scope document**: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
-1. **Decompose**: Survey codebase via 3 Explorers / Spec Miners, map architecture and feature inventory in PROJECT.md, decompose into milestones.
+- **Pattern**: Project Orchestrator
+- **Scope document**: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
+1. **Decompose**: Survey codebase across MediSwift and AcheSwift, build feature inventory, group into milestones (R1-R4 + E2E/Build).
 2. **Dispatch & Execute**:
-   - Implementation Track: Milestone sub-orchestrators iterating Explorer -> Worker -> Reviewer -> Challenger -> Auditor -> Gate.
-   - E2E Testing Track: Test infra & Tier 1-4 suite -> TEST_READY.md.
-   - Final Milestone: Pass 100% E2E tests + Tier 5 Adversarial Coverage Hardening.
-3. **On failure**:
-   - Retry -> Replace -> Skip -> Redistribute -> Redesign -> Escalate.
-4. **Succession**: At 16 spawns, write handoff.md, spawn successor.
+   - Direct iteration loop: Explorer -> Worker -> Reviewers (2) -> Challengers (2) -> Auditor -> Gate check.
+3. **On failure**: Retry -> Replace -> Skip -> Redistribute -> Redesign -> Escalate.
+4. **Succession**: At 16 subagent spawns or context limits, write handoff.md, cancel crons, spawn successor.
 - **Work items**:
-  1. Survey & Architecture Mapping [completed]
-  2. E2E Testing Track & Test Suite Setup (M0) [completed] -> TEST_READY.md published!
-  3. Milestone 1: Responsive Optimization & WCAG Target Sizing in Core App [completed]
-  4. Milestone 2 & 3: UI Design Studio Core Architecture, 5 Templates, Simulator, A11y & Sandbox [completed & gate passed]
-  5. Final Milestone: 100% E2E Verification & Firebase Deployment [completed]
-- **Current phase**: 4 (Project Complete)
-- **Current focus**: Report completion to Sentinel / Parent
+  1. Phase 0: Survey & Scope Mapping [done]
+  2. Milestone R1: Authentication & User Admin Flow [done]
+  3. Milestone R2: AcheSwift Clinical Format Parity & Header/Footer Branding [done]
+  4. Milestone R3: Clinical Modules & Solicitudes Reorganization [done]
+  5. Milestone R4: Seguros y Finanzas & Official Letterhead Receipt [done]
+  6. Final Milestone: End-to-End Build & Visual Verification [done]
+- **Current phase**: Complete / Synthesis & Reporting
+- **Current focus**: Final Human Reporting to Sentinel and User
 
 ## 🔒 Key Constraints
 - NEVER write, modify, or create source code files directly.
-- NEVER run build/test commands yourself — require workers to do so.
-- NEVER investigate or explore the problem at the code level — dispatch Explorers for technical investigation.
-- Audit is a binary veto — forensic auditor check required for all iterations.
-- Never reuse a subagent after it has delivered its handoff.
+- NEVER run build/test commands directly — dispatch workers/reviewers/challengers to do so.
+- Read and adhere to ORIGINAL_REQUEST.md.
+- Zero tolerance for mock implementations or cheating — forensic auditor binary veto.
+- All printed and PDF formats must feature Médica de la Ciudad logo header and AcheSwift-matching footer.
+- Clean build: `npm run build` must succeed with 0 errors.
 
 ## Current Parent
-- Conversation ID: 7f27d558-d72b-48f5-b40e-fa04759431d0
-- Updated: 2026-08-23T23:40:18-07:00
+- Conversation ID: 3af1e0a1-16ae-479f-9374-40ca65d58df8
+- Updated: 2026-08-31T08:29:30Z
 
 ## Key Decisions Made
-- Iteration 2 Gate passed unanimously (2 Reviewers APPROVE, 2 Challengers APPROVE, Forensic Auditor CLEAN).
-- All 27 inventoried features marked DONE in PROJECT.md.
-- Master handoff.md generated.
+- All milestones M1, M2, M3, M4, M5 completed, reviewed, challenged, audited (CLEAN), and gate PASSED.
+- Zero errors across TypeScript compiler and Vite production bundler.
 
 ## Team Roster
 | Agent | Type | Work Item | Status | Conv ID |
 |-------|------|-----------|--------|---------|
-| explorer_survey_1 | teamwork_preview_explorer | Survey codebase & build pipeline | completed | e872fe98-e217-490d-ab1d-7cf80b0e1d8c |
-| spec_miner_survey_2 | teamwork_preview_spec_miner | Spec 5 design systems & customizer | completed | 64be63d0-ad96-4aea-9619-15850895e996 |
-| spec_miner_survey_3 | teamwork_preview_spec_miner | Spec simulator, WCAG 2.2 a11y & sandbox | completed | 546e6f60-31ea-47f1-8763-b61b7fecf349 |
-| test_writer_m0 | teamwork_preview_test_writer | Create E2E test suite & TEST_READY.md | completed | 90d2e8bd-4ed0-4802-b04a-cc57fdc6316d |
-| explorer_m2_1 | teamwork_preview_explorer | Plan Theme Engine & 5 Templates | completed | a4b5b2e2-f122-43c3-9ad5-33ea60664dc5 |
-| explorer_m2_2 | teamwork_preview_explorer | Plan Simulator & WCAG 2.2 A11y Engine | completed | 7fd4d99d-75c0-4e35-9b78-357987b81e42 |
-| explorer_m2_3 | teamwork_preview_explorer | Plan Sandbox Components & Exporters | completed | aaf7895c-c67d-4f9a-98e2-0fb006617db2 |
-| worker_m2_m3 | teamwork_preview_worker | Implement public/ui-design-studio.html | completed (rejected) | b10b74c2-45e5-4186-b227-40e72412b053 |
-| reviewer_1 | teamwork_preview_reviewer | Review Theme Engine & Design Quality | completed (REQ_CHANGES) | 0d8004b1-91cf-4365-86c1-30a0ef17b7f9 |
-| reviewer_2 | teamwork_preview_reviewer | Review WCAG 2.2 & Medical Sandbox | completed (REQ_CHANGES) | da6bca38-3fc8-46f4-8de2-7f4f69f1ccb0 |
-| challenger_1 | teamwork_preview_challenger | Stress Test Token Combinatorics & API | completed (FAILED) | f1338748-324c-497a-9bf3-d067d39e31d8 |
-| challenger_2 | teamwork_preview_challenger | Tier 5 Adversarial Coverage Hardening | completed (FAILED) | 3b122a33-469c-44bf-b0a8-df40e207abd6 |
-| auditor_1 | teamwork_preview_auditor | Forensic Integrity Audit & Hard Veto Check | completed (VIOLATION) | e1161fcb-e849-490c-a53d-b277a69d02ba |
-| explorer_iter2 | teamwork_preview_explorer | Audit Remediation Plan | completed | 3af96e65-9647-47e5-8bba-3f8d141935c7 |
-| worker_iter2 | teamwork_preview_worker | Clean Re-implementation & Test Refactor | completed | 08cc8970-acb7-4da7-a49b-9e82ef99eee3 |
-| reviewer_iter2_1 | teamwork_preview_reviewer | Review Theme Engine & Design Quality (Iter 2) | completed (APPROVE) | a39bf8b0-5eef-46d4-9463-774ca850db65 |
-| reviewer_iter2_2 | teamwork_preview_reviewer | Review WCAG 2.2 & Medical Sandbox (Iter 2) | completed (APPROVE) | a4af9e00-7f22-4c2b-a5b9-e5c7901f3dd6 |
-| challenger_iter2_1 | teamwork_preview_challenger | Stress Test Combinatorics & API (Iter 2) | completed (APPROVE) | 3cf5e2c4-7599-4295-83f4-26a1ecacca84 |
-| challenger_iter2_2 | teamwork_preview_challenger | Tier 5 Adversarial Coverage Hardening (Iter 2) | completed (APPROVE) | 017d689c-79d3-447b-be5b-f1a5086fbc51 |
-| auditor_iter2_1 | teamwork_preview_auditor | Forensic Integrity Re-Audit (Iter 2) | completed (CLEAN) | 4a7d0c16-3757-498a-a7ca-0b92d040f969 |
+| explorer_survey_1 | teamwork_preview_explorer | Survey R1 & R3 | completed | 784ecdfe-0bbc-47a2-8db6-514309f5e416 |
+| explorer_survey_2 | teamwork_preview_explorer | Survey R2 Formats | completed | ceef0f54-e9eb-4500-9e87-7b1a9e0a4a6b |
+| explorer_survey_3 | teamwork_preview_explorer | Survey R4 & Build | completed | 9226aa7f-3b39-4a2b-8101-36630fbdbb9f |
+| worker_m1_m4 | teamwork_preview_worker | Full Integration M1-M4 (failed network) | failed | 5cdfef9f-350c-4e00-992f-6348b8d4e745 |
+| worker_m1_m4_gen2 | teamwork_preview_worker | Full Integration M1-M4 & Build Gen2 | completed | 928e6e50-0c72-45b0-a66e-f7430fb5105a |
+| reviewer_1 | teamwork_preview_reviewer | Review R1 & R3 | approved | 8282b4fb-932c-49f8-b087-494a7b487176 |
+| reviewer_2 | teamwork_preview_reviewer | Review R2 & R4 | approved | e105894c-66d8-4ab6-8129-e7c74eac746e |
+| challenger_1 | teamwork_preview_challenger | Challenge R1 & R3 | approved | 29faf741-278c-49df-9c73-750da7ae0347 |
+| challenger_2 | teamwork_preview_challenger | Challenge R2 & R4 | approved | e72ac14f-e2b5-409d-84e2-fa8c4aba4393 |
+| auditor_1 | teamwork_preview_auditor | Forensic Integrity Audit | clean | b77ec455-3144-4cc3-a081-cead01f523d9 |
 
 ## Succession Status
-- Succession required: no (Project complete)
-- Spawn count: 20 / 16
+- Succession required: no
+- Spawn count: 10 / 16
 - Pending subagents: none
 - Predecessor: none
-- Successor: not needed
+- Successor: not required (mission complete)
 
 ## Active Timers
-- Heartbeat cron: task-13 (*/10 * * * *)
+- Heartbeat cron: 2c080bad-2198-48c5-87d9-383d8d470816/task-11 (to be stopped on finalization)
+- Safety timer: none
 
 ## Artifact Index
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\public\ui-design-studio.html — Standalone UI Design Studio Deliverable
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\dist\ui-design-studio.html — Built Distribution Asset for Firebase
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md — Global project specification & feature inventory
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_INFRA.md — E2E test framework specification
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_READY.md — E2E test suite readiness artifact
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\scripts\test-design-studio-e2e.mjs — Standalone E2E Test Suite (502 tests)
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\scripts\test-design-studio-adversarial.mjs — Adversarial Suite (24 tests)
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\scripts\challenge-design-studio-stress.mjs — Stress Suite (19 tests)
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\scripts\test-e2e-suite.mjs — Core HIS Test Suite (52 tests)
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1\GATE_STATUS.md — Gate status tracker (PASS)
-- C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1\handoff.md — Master Handoff Report
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md` — Original request
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md` — Project plan & feature inventory
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1\GATE_STATUS.md` — Gate status (PASS)
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\orchestrator_1\handoff.md` — Final orchestrator handoff

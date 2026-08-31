@@ -1,20 +1,19 @@
-## 2026-08-25T07:17:32Z
+## 2026-08-31T08:23:43Z
+<USER_REQUEST>
+You are the Forensic Auditor for the MediSwift & AcheSwift integration project.
+Your assigned working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1
+Authoritative request file: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
+Project plan: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
+Worker handoff: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m1_m4_gen2\handoff.md
 
-You are the Forensic Auditor (auditor_1).
-Your working directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1
-Project root: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-Original request file: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
-Master project specification: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
+Mission: Perform a strict, independent forensic integrity audit of the entire implementation across Milestones M1, M2, M3, and M4.
+Check for:
+1. No cheating, no fake or hardcoded mocks that bypass real logic.
+2. Authentic implementation of R1 (Authentication bootstrap, user admin, session persistence & sync).
+3. Authentic implementation of R2 (Age-based Historia Clínica subtypes, clinical notes, institutional branding & logos on headers/footers).
+4. Authentic implementation of R3 (Consentimiento Informado embedded as Option 2 in Solicitudes, sanitized medical patient rail).
+5. Authentic implementation of R4 (Seguros y Finanzas rename, consolidated 3-tab hub, live letterhead receipt with real calculation, printable receipt).
+6. Authentic compilation and build verification: Execute `npm run build` to confirm 0 errors.
 
-You MUST read ORIGINAL_REQUEST.md and PROJECT.md before auditing.
-
-Mission: Conduct a rigorous forensic integrity audit across the entire codebase and all 3 implemented milestones.
-Audit Checks:
-1. Hardcoded results / Cheating check: Verify that components, hooks, and test suites do NOT use hardcoded return values, dummy assertions, or artificial mock overrides in production runtime paths.
-2. Authentic Reactive State & Persistence: Verify that `useBeds` and `useStaffDirectory` implement genuine state mutations, authentic Firestore calls/listeners, authentic LocalStorage fallback, and authentic BroadcastChannel message handling.
-3. Authentic Clinical Logic: Verify that `ClinicalCommandCenter`, `TelemetryGlanceBar`, `HistoriaClinicaSuite`, `SignosVitalesTab`, `SolicitudesTab`, `RecetaTab`, and `clinicalPdfEngine.ts` execute real calculations (PAM, Shock Index, NOM-004 score), real allergy matching, real posology suggestions, and real WinAnsi PDF generation.
-4. Clean Build & Test Verification: Run `npm run build` and `node scripts/test-e2e-suite.mjs`.
-
-Provide a binary verdict: CLEAN or INTEGRITY VIOLATION.
-Output full audit report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1\analysis.md` and handoff report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1\handoff.md`.
-Send message to parent when done.
+Write your audit report to c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\auditor_1\handoff.md with an explicit verdict: CLEAN or INTEGRITY VIOLATION. Send a completion message to the orchestrator.
+</USER_REQUEST>

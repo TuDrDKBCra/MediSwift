@@ -46,7 +46,7 @@ export function AdminRolePreviewModal({ theme, users, current, onApply, onClose 
         </div>
 
         <p className={`text-sm mb-4 ${theme.muted}`}>
-          Simule la interfaz de otro rol o usuario sin cerrar sesión. Su cuenta sigue siendo administradora.
+          Simule la interfaz de otro rol o usuario sin cerrar sesión. Su cuenta sigue siendo administrador.
         </p>
 
         <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>Tipo de usuario</label>

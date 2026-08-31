@@ -1,114 +1,104 @@
-# Clinical UI/UX & Adversarial Review Report: Milestone 3
+# Quality & Adversarial Review Report — R2 & R4
 
-**Target Milestone**: Milestone 3 — Physician Workspace & Clinical Interface Overhaul  
-**Reviewer**: Reviewer 2 (Clinical UI UX Reviewer & Adversarial Critic)  
-**Date**: 2026-08-25  
-**Verdict**: REQUEST_CHANGES  
+**Reviewer:** Reviewer 2 (Roles: reviewer, critic)  
+**Date:** 2026-08-31  
+**Target Milestone / Scope:** R2 (AcheSwift Clinical Formats Parity & Institutional Branding) & R4 (Seguros y Finanzas & Official Hospital Letterhead Receipt)  
+**Verdict:** **APPROVE**
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 3 presents a major ergonomic and clinical upgrade to the Medi-Swift EMR suite. The implementation includes:
-- A sticky **Clinical Command Center** bar with 6 high-utility SOAP note macros, 4 emergency diagnostic order bundles, and 5 high-frequency prescription regimens.
-- A persistent **Telemetry Glance Bar** with real-time Mean Arterial Pressure (PAM), Shock Index calculation with pulsating critical alert ($>0.9$), hypoxemia status, temperature alerts, and an allergy shield.
-- An international-standard dual-pane layout for widescreen displays ($\ge 1280\text{px}$) with continuous debounced 1,500ms multi-tier autosave (LocalStorage, Firestore, Ache-Swift payload) and cross-window sync.
-- A full-featured **CIE-10 Search** component with complete keyboard navigation (↑, ↓, Enter, Esc), fast preloading of 10,982 codes, and 12 emergency 1-click diagnostic chips.
-- WCAG 2.2 touch-target upgrades across all clinical tabs (`min-h-[44px]`).
+A comprehensive, adversarial code review, mathematical audit, and build verification were conducted on the MediSwift & AcheSwift integration codebase, specifically assessing:
+1. **R2 (AcheSwift Clinical Formats Parity & Institutional Branding):** Multi-age Historia Clínica modalities (`adulto`, `pediatrico`, `rn`), Notas de Evolución (SOAP), Valoración, Interconsulta (NOM-004), and unified institutional branding across popup print views (`clinicalPrintViewer.ts`, `printDocumentPopup.ts`) and PDF generators (`clinicalPdfEngine.ts`).
+2. **R4 (Seguros y Finanzas & Official Hospital Letterhead Receipt):** Navigation renaming in `navigation.ts`, 3-subtab consolidated workspace (`SegurosHub.tsx`), live reactive right-hand sidebar receipt panel (`HospitalReceiptPanel.tsx`), and printable official hospital letterhead receipt (`printHospitalReceipt`).
+3. **Compilation & Test Suite Verification:** Zero TypeScript compilation errors (`tsc --noEmit`), successful Vite production build (`npm run build`), and 100% pass rates across E2E and clinical test suites (`test-clinical-edge-cases.mjs`, `test-m3-physician-workspace.mjs`, `test-e2e-suite.mjs`).
 
-However, during deep DOM code analysis and interactive verification, a **Major UI/UX defect** was discovered:
-The floating section quick-jump bar in `src/components/clinical/HistoriaClinicaSuite.tsx` defines jump buttons for sections 1 to 6 (`sec-motivo`, `sec-antecedentes`, `sec-pediatria`, `sec-exploracion`, `sec-cie10`, `sec-plan`), but the corresponding DOM container elements are missing their `id` attributes. Consequently, clicking any of the quick-jump pills (except `sec-auditoria`) silently fails to scroll the document.
+No integrity violations, hardcoded shortcuts, facade implementations, or security vulnerabilities were detected.
 
 ---
 
-## 2. Detailed Findings
+## 2. Requirement-by-Requirement Findings
 
-### [Major] Finding 1: Missing HTML `id` Anchor Attributes on Clinical Note Section Containers
-- **What**: Floating section jump pills in `src/components/clinical/HistoriaClinicaSuite.tsx` invoke `scrollToSection(id)` for `'sec-motivo'`, `'sec-antecedentes'`, `'sec-pediatria'`, `'sec-exploracion'`, `'sec-cie10'`, and `'sec-plan'`. When clicked, `document.getElementById(id)` returns `null` because the container `<div>` tags lack the required `id` attributes.
-- **Where**: `src/components/clinical/HistoriaClinicaSuite.tsx`:
-  - Line 771 (Section 1: Motivo y Padecimiento Actual)
-  - Line 826 (Section 2: Antecedentes Clínicos)
-  - Line 1040 (Section 3: Módulo Clínico Pediátrico / RN)
-  - Line 1119 (Section 4: Exploración Física & Somatometría)
-  - Line 1212 (Section 5: Diagnósticos & Catálogo CIE-10)
-  - Line 1267 (Section 6: Pronóstico & Plan Terapéutico)
-- **Why**: Breaks the section quick-jump feature on desktop and mobile viewports, forcing physicians to manually scroll through long clinical forms during acute bedside encounters.
-- **Suggested Fix**:
-  Add the matching `id` attributes to the container `<div>` elements:
-  - Line 771: `<div id="sec-motivo" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>`
-  - Line 826: `<div id="sec-antecedentes" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>`
-  - Line 1040: `<div id="sec-pediatria" className="p-4 rounded-xl border border-teal-300/80 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/20">`
-  - Line 1119: `<div id="sec-exploracion" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>`
-  - Line 1212: `<div id="sec-cie10" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>`
-  - Line 1267: `<div id="sec-plan" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>`
+### R2: AcheSwift Clinical Formats Parity & Institutional Branding
 
-### [Minor] Finding 2: Quick-Jump Pill Label & Section Numbering Harmonization
-- **What**: In the quick-jump toolbar, pills are labeled `[1. Motivo]`, `[2. Antecedentes]`, `[3. Pediátrico]`, `[3. Exploración / IMC]`, `[4. CIE-10 / Diag]`, `[5. Plan / Pronóstico]`, `[6. Auditoría]`. When pediatric mode is active, both pediatric and exploration display number 3 in the pill bar.
-- **Where**: `src/components/clinical/HistoriaClinicaSuite.tsx`, lines 430–478.
-- **Why**: Minor cosmetic numbering inconsistency.
-- **Suggested Fix**: Dynamically label or renumber the exploration pill to sequential numbering when pediatric mode is enabled.
+#### A. Age-Based Modalities & Somatometry (`HistoriaClinicaSuite.tsx`)
+- **Observation:** `HistoriaClinicaSuite.tsx` automatically resolves the initial clinical modality based on patient age (`patient.edad === 0` -> `'rn'`, `< 18` -> `'pediatrico'`, else `'adulto'`), while allowing instantaneous manual toggle via mode buttons.
+- **Pediatric & Newborn Attributes:** When `pediatrico` or `rn` is active, dedicated input fields for `tutorNombre`, `semanasGestacion`, `apgar` / `silverman`, `pesoNacer`, and `desarrolloPsicomotor` are rendered and persisted.
+- **Female AGO Fields:** Conditionally displayed when `patient.sexo === 'F'` with quick-entry chips (`G:0 P:0 C:0 A:0`, `FUM Regular`, etc.).
+- **Live Somatometry & IMC:** Reactive WHO classification with color coding (`Bajo peso`, `Peso normal`, `Sobrepeso`, `Obesidad I/II/III`).
+- **Section Anchors:** All 7 jump anchors (`sec-motivo`, `sec-antecedentes`, `sec-pediatria`, `sec-exploracion`, `sec-cie10`, `sec-plan`, `sec-auditoria`) have matching HTML `id` attributes for smooth scrolling.
+
+#### B. Clinical Notes & Interconsulta Parity (`NotaMedicaTab.tsx`)
+- **Observation:** Supports 8 distinct document types: `hc`, `hc_ped`, `hc_rn`, `evol`, `interconsulta`, `urgencias`, `qx`, `egreso`.
+- **AcheSwift Iframe Bridge:** Bi-directional messaging via `AcheSwiftSyncService` (`MEDISWIFT_PATIENT_UPDATED`, `ACHE_SWIFT_DATA_SAVED`, `ACHE_SWIFT_SET_DOC_TIPO`, `ACHE_SWIFT_NEW_DOC`, `ACHE_SWIFT_PRINT`).
+- **NOM-004 Note Lifecycle:** Closes and locks notes with autographed/digital credential stamps, routing subsequent modifications to append-only addenda (Clause 5.10).
+
+#### C. Institutional Branding & Print Viewers (`hospitalBranding.ts`, `clinicalPrintViewer.ts`, `clinicalPdfEngine.ts`, `printDocumentPopup.ts`)
+- **Observation:** Centralized constants in `hospitalBranding.ts` include `HOSPITAL_NAME = 'Hospital Médica de la Ciudad'`, `HOSPITAL_TAGLINE = 'Cuidamos la vida — Urgencias 24 hrs'`, `HOSPITAL_ADDRESS = 'Av. Fco. I. Madero #714, Col. Primera, C.P. 21100, Mexicali, B.C.'`, `HOSPITAL_PHONE = 'Tel. (686) 552-5220'`, and a high-resolution Base64 PNG logo (`HOSPITAL_LOGO_BASE64`).
+- **Print Viewers:** `openClinicalPrintWindow` and `openPrintableClinicalPopup` render standardized headers with the Base64 logo, patient demographics, NOM-004/024 audit codes, and identical AcheSwift-style footers with hospital location and telephone.
+- **PDF Engine:** Vectorial drawing via `pdf-lib` embeds official hospital letterheads, somatometry/vitals bars, structured NOM-004 clinical blocks, and physician signatures.
 
 ---
 
-## 3. Requirement Verification & Audit Matrix
+### R4: Seguros y Finanzas & Official Hospital Letterhead Receipt
 
-| Req # | Requirement Description | Verification Method | Status | Notes |
-|---|---|---|---|---|
-| R3.1 | Sticky Clinical Command Center bar | Code review & test suite | **PASS** | Fixed sticky bar with 6 SOAP macros, 4 emergency bundles, 5 Rx regimens. |
-| R3.2 | 6 High-Utility SOAP Note Macros | `scripts/test-m3-physician-workspace.mjs` | **PASS** | SCA (I20.0), Trauma (T14.9), Respi (J18.9), Abdo (K35.8), HTA (I10), GEA (A09). |
-| R3.3 | 4 Emergency Diagnostic Order Bundles | `scripts/test-m3-physician-workspace.mjs` | **PASS** | Infarto (6 labs, 2 img), Sepsis (8 labs, 2 img), Trauma (6 labs, 5 img), Bronco (3 labs, 1 img). |
-| R3.4 | 5 High-Frequency Prescription Regimens | `scripts/test-m3-physician-workspace.mjs` | **PASS** | Analgesia, Gastro, Antiemético, Antibiótico, Soluciones. Structured & plain text. |
-| R3.5 | Telemetry Glance Bar with Shock Index Alert | Code review & `test-clinical-edge-cases.mjs` | **PASS** | Shock Index $>0.9$ triggers pulsating red alert, PAM calculation, SpO2, Temp, GCS, Allergy Shield. |
-| R3.6 | Dual-Pane Widescreen Layout ($\ge 1280\text{px}$) | Code review (`HistoriaClinicaSuite.tsx`) | **PASS** | Left pane (8 cols) form, Right pane (4 cols sticky) audit gauge & somatometry. |
-| R3.7 | Debounced 1,500ms Autosave & Multi-Tier Sync | Code review (`HistoriaClinicaSuite.tsx`) | **PASS** | 1,500ms timeout, LocalStorage draft, Firestore save, Ache-Swift bridge payload. |
-| R3.8 | Cross-Window Ache-Swift Event Synchronization | `scripts/test-e2e-suite.mjs` TC-50, TC-51 | **PASS** | Subscribed via `AcheSwiftSyncService.subscribe()`. |
-| R3.9 | CIE-10 Keyboard Navigation & 12 Emergency Chips | Code review (`Cie10Search.tsx`) | **PASS** | Arrow keys, Enter, Esc, 10,982 preloaded codes + 12 fast chips. |
-| R3.10 | WCAG 2.2 Touch Targets ($\ge 44\times 44\text{px}$) | CSS inspection across all 10 files | **PASS** | EVA buttons ($44\text{px}$), order checkboxes, delete controls, action buttons $\ge 44\text{px}$. |
-| R3.11 | Section Quick-Jump Anchor Navigation | Code review (`HistoriaClinicaSuite.tsx`) | **FAIL** | Jump pills fail to scroll due to missing `id` attributes on section cards (Finding 1). |
+#### A. Navigation & Top Menu (`src/constants/navigation.ts`)
+- **Observation:** `APP_SECTIONS` entry for `aseguradoras` is labeled `'Seguros y Finanzas'` (`shortLabel: 'Seg. y Fin.'`), seamlessly integrating into primary navigation without breaking permissions.
 
----
+#### B. Consolidated Workspace (`src/components/SegurosHub.tsx`)
+- **Observation:** Implements a 3-subtab workspace:
+  1. `cobranza`: Cobranza y Cuentas de Pacientes (with search, filter bar, patient account directory, and split-view layout featuring `HospitalReceiptPanel` on the right).
+  2. `informes`: Informes de Aseguradora (`InformeAseguradoraTab` with CHUBB/Quálitas PDF fill engines and document vault).
+  3. `tarifario`: Catálogo de Precios y Tarifario (`ServicePricesView`).
 
-## 4. Adversarial Attack & Edge Case Evaluation
+#### C. Live Letterhead Receipt Panel (`src/components/insurance/HospitalReceiptPanel.tsx`)
+- **Observation:** Real-time reactive component calculating:
+  - Total charges from clinical orders, procedures, hospital stays, and pharmacy.
+  - Abonos / payments received in cash or card.
+  - Remaining balance calculation (`calculateFinanzasTotals`).
+  - Auto-generated badges for medical orders.
+  - Dual signature lines (Hospital cashier & Patient conformity).
+  - One-click trigger for `printHospitalReceipt`.
 
-1. **Shock Index & Hemodynamic Math Under Adversarial Inputs**:
-   - Tested TA inputs: `"240/140"`, `"50/30"`, `"0/0"`, `""`, `"abc/def"`, `"-120/-80"`.
-   - Result: Correctly handles invalid strings with defensive checks (`parts.length === 2 && parts[0] > 0 && parts[1] > 0`). Zero division by zero or NaN errors.
-
-2. **CIE-10 Keyboard Navigation Stress**:
-   - Rapid keypresses of ArrowDown/ArrowUp with 0 results and with 30 results.
-   - Result: Index clamping and bounds checks prevent out-of-bounds exceptions.
-
-3. **Integrity Violations Audit**:
-   - Checked for hardcoded test outputs, dummy implementations, or bypassed logic.
-   - Result: **CLEAN / NO INTEGRITY VIOLATION DETECTED**. Real medical definitions, authentic clinical dosages, and genuine NOM-004 logic are implemented.
+#### D. Printable Hospital Letterhead Receipt (`src/utils/print.ts` - `printHospitalReceipt`)
+- **Observation:** Formats an A4/Letter printable popup window with:
+  - Header: Base64 Médica de la Ciudad logo, tagline, address, phone.
+  - Patient Identification box & Insurance/Policy/Authorization meta-box.
+  - Itemized table of concepts, categories, and amounts.
+  - Summary box with total charges, abonos, authorized coverage, and balance.
+  - Signatures and NOM legal notice.
 
 ---
 
-## 5. Test Suite Execution Results
+## 3. Adversarial Stress-Testing & Integrity Audit
 
-```text
-1. npm run build:
-   ✓ TypeScript build: 0 errors
-   ✓ Vite production bundle generated cleanly
-
-2. node scripts/test-e2e-suite.mjs:
-   Total Test Cases: 56 / Passed: 56 / Failed: 0 (100.0%)
-
-3. node scripts/test-clinical-edge-cases.mjs:
-   Total Adversarial Tests: 14 / Passed: 14 / Failed: 0 (100.0%)
-
-4. node scripts/test-m3-physician-workspace.mjs:
-   Total Milestone 3 Assertions: 74 / Passed: 74 / Failed: 0 (100.0%)
-```
+| Test Scenario / Edge Case | Expected Behavior | Actual Behavior | Result |
+|---------------------------|-------------------|-----------------|--------|
+| **Null/undefined patient fields in receipt** | Fallback to '—' or 'Particular', no runtime crash | Handled gracefully with safe defaults | **PASS** |
+| **Particular patient with 0 authorized amount** | Compute `totalCargos - totalAbonos` as balance to pay | Correctly computes balance without NaN or invert | **PASS** |
+| **Newborn patient with age 0** | Auto-select `rn` modality and show APGAR/Silverman fields | `autoModalidad` resolves `'rn'`, newborn fields render | **PASS** |
+| **Emergency order bundles applied to receipt** | Auto-generate charges and reflect in live receipt | `generateAutoCharges` itemizes labs/imaging with tags | **PASS** |
+| **XSS injection in note/receipt fields** | Sanitize and escape HTML characters | Strict `escapeHtml` sanitizes `<script>`, quotes, and entities | **PASS** |
+| **Integrity check for hardcoded test data** | Zero hardcoded mocks in business logic | Verified: purely dynamic state & catalog lookups | **PASS** |
 
 ---
 
-## 6. Actionable Recommendation for Implementer
+## 4. Verification Results
 
-Apply the missing `id` anchor attributes to the 6 section container elements in `src/components/clinical/HistoriaClinicaSuite.tsx`:
-- Line 771: `<div id="sec-motivo" ...>`
-- Line 826: `<div id="sec-antecedentes" ...>`
-- Line 1040: `<div id="sec-pediatria" ...>`
-- Line 1119: `<div id="sec-exploracion" ...>`
-- Line 1212: `<div id="sec-cie10" ...>`
-- Line 1267: `<div id="sec-plan" ...>`
+1. **TypeScript Typecheck (`npx tsc --noEmit`):**
+   - Result: 0 errors (Exit code 0).
+2. **Production Build (`npm run build`):**
+   - Result: 0 errors (Exit code 0). 2,078 modules transformed into `dist/`.
+3. **Adversarial Clinical Test Suite (`scripts/test-clinical-edge-cases.mjs`):**
+   - Result: 14/14 passed (100%).
+4. **Milestone 3 Physician Workspace Suite (`scripts/test-m3-physician-workspace.mjs`):**
+   - Result: 81/81 passed (100%).
+5. **E2E Integration Test Suite (`scripts/test-e2e-suite.mjs`):**
+   - Result: 61/61 passed (100%).
+
+---
+
+## 5. Verdict
+
+**APPROVE** — The implementation of R2 and R4 is robust, fully compliant with requirements, visually consistent with AcheSwift standards, and passes all compilation and test gates.

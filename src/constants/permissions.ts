@@ -23,7 +23,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   farmacia: 'Farmacia',
   enfermeria: 'Enfermería',
   director: 'Director del hospital',
-  administradora: 'Administradora',
+  administradora: 'Administrador',
   cirujano: 'Cirujano',
   especialista: 'Especialista',
 };
@@ -172,10 +172,11 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   },
 };
 
-/** Normaliza pestañas legadas (aseguradoras → informe). */
+/** Normaliza pestañas legadas (aseguradoras → informe, consentimiento → solicitudes). */
 export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTabId | null {
   if (!tab) return null;
   if (tab === 'aseguradoras') return 'informe';
+  if (tab === 'consentimiento') return 'solicitudes';
   const known: ClinicalTabId[] = [
     'signos',
     'nota',

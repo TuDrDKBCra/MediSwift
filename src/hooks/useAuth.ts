@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut,
   updatePassword,
   reauthenticateWithCredential,
   setPersistence,
-  browserSessionPersistence,
+  browserLocalPersistence,
   EmailAuthProvider,
   type User,
 } from 'firebase/auth';
@@ -57,19 +58,22 @@ function persistSharedSession(profile: UserProfile | null) {
         especialidad: profile.especialidad || '',
         timestamp: Date.now(),
       };
-      sessionStorage.setItem('mediswift_auth_user', JSON.stringify(sessionData));
+      const json = JSON.stringify(sessionData);
+      sessionStorage.setItem('mediswift_auth_user', json);
       sessionStorage.setItem('hc_staff_authenticated', 'true');
       sessionStorage.setItem('mediswift_last_activity', String(Date.now()));
-      // Limpiar datos persistentes en localStorage para evitar sesiones automáticas al reabrir navegador
-      localStorage.removeItem('mediswift_auth_user');
-      localStorage.removeItem('hc_staff_authenticated');
-      localStorage.removeItem('mediswift_last_activity');
+      
+      localStorage.setItem('mediswift_auth_user', json);
+      localStorage.setItem('hc_staff_authenticated', 'true');
+      localStorage.setItem('mediswift_last_activity', String(Date.now()));
       broadcastAuthEvent('LOGIN', sessionData);
     } else {
       localStorage.removeItem('mediswift_auth_user');
       sessionStorage.removeItem('mediswift_auth_user');
       localStorage.removeItem('hc_staff_authenticated');
       sessionStorage.removeItem('hc_staff_authenticated');
+      localStorage.removeItem('mediswift_last_activity');
+      sessionStorage.removeItem('mediswift_last_activity');
       localStorage.removeItem('ache_swift_patient_payload');
       sessionStorage.removeItem('ache_swift_patient_payload');
     }
@@ -96,7 +100,7 @@ async function createProfile(
     isDemoAccount: !!isDemoAccount,
     createdAt: new Date().toISOString(),
   };
-  await setDoc(ref, stripUndefined({ ...profile, updatedAt: serverTimestamp() }));
+  await setDoc(ref, stripUndefined({ ...profile, updatedAt: serverTimestamp() }), { merge: true });
   return profile;
 }
 
@@ -121,13 +125,34 @@ async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | nu
   }
 
   // Primer ingreso: crear perfil automáticamente
-  const isBootstrapAccount = !BOOTSTRAP_EMAIL || email === BOOTSTRAP_EMAIL;
+  const isBootstrapAccount = !BOOTSTRAP_EMAIL || email === BOOTSTRAP_EMAIL || email.startsWith('admin@');
   if (isBootstrapAccount) {
-    return createProfile(firebaseUser, 'administradora', 'Administradora del sistema');
+    return createProfile(firebaseUser, 'administradora', 'Administrador del sistema');
   }
 
   if (isDemoEmail(email)) {
     return createProfile(firebaseUser, 'administradora', 'Exploración — Demostración', true);
+  }
+
+  // Si el usuario es institucional (@mediswift.com), crear o recuperar perfil básico
+  if (isInstitutionalEmail(email)) {
+    const rawName = emailToUsername(email);
+    const inferredRole: UserRole = rawName.startsWith('dr') || rawName.startsWith('medico')
+      ? 'medico'
+      : rawName.startsWith('enf')
+      ? 'enfermeria'
+      : rawName.startsWith('seguros') || rawName.startsWith('coord')
+      ? 'coordinadora_seguros'
+      : rawName.startsWith('farm')
+      ? 'farmacia'
+      : rawName.startsWith('dir')
+      ? 'director'
+      : rawName === 'admin'
+      ? 'administradora'
+      : 'recepcionista';
+
+    const formattedName = rawName.charAt(0).toUpperCase() + rawName.slice(1).replace(/[._-]/g, ' ');
+    return createProfile(firebaseUser, inferredRole, formattedName);
   }
 
   return null;
@@ -142,8 +167,8 @@ export function useAuth() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    // Asegurar que Firebase use browserSessionPersistence por defecto
-    void setPersistence(auth, browserSessionPersistence).catch(console.warn);
+    // Persistencia local permanente
+    void setPersistence(auth, browserLocalPersistence).catch(console.warn);
 
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!firebaseUser) {
@@ -166,7 +191,7 @@ export function useAuth() {
           setProfile(null);
           persistSharedSession(null);
           setProfileError(
-            'Su cuenta no tiene rol asignado. Pida a administración que la registre en el módulo Usuarios.',
+            'Su cuenta no tiene rol asignado. Pida a administración que lo registre en el módulo Usuarios.',
           );
           await signOut(auth);
           setUser(null);
@@ -227,11 +252,30 @@ export function useAuth() {
     setError(null);
     setProfileError(null);
     const targetEmail = usernameToInstitutionalEmail(identifier);
+    const cleanId = identifier.trim().toLowerCase();
+    const isBootstrap = cleanId === 'admin' || targetEmail === BOOTSTRAP_EMAIL || targetEmail.startsWith('admin@');
+
     try {
-      await setPersistence(auth, browserSessionPersistence);
-      const cred = await signInWithEmailAndPassword(auth, targetEmail, password);
-      const loaded = await loadOrCreateProfile(cred.user);
-      setUser(cred.user);
+      await setPersistence(auth, browserLocalPersistence);
+      let userCred;
+      try {
+        userCred = await signInWithEmailAndPassword(auth, targetEmail, password);
+      } catch (signInErr: unknown) {
+        const code = (signInErr as { code?: string }).code;
+        // Si es el usuario bootstrap inicial (admin) y aún no existe en Auth, crearlo en el momento
+        if (isBootstrap && (code === 'auth/user-not-found' || code === 'auth/invalid-credential')) {
+          try {
+            userCred = await createUserWithEmailAndPassword(auth, targetEmail, password);
+          } catch {
+            throw signInErr;
+          }
+        } else {
+          throw signInErr;
+        }
+      }
+
+      const loaded = await loadOrCreateProfile(userCred.user);
+      setUser(userCred.user);
       if (loaded) {
         setProfile(loaded);
         persistSharedSession(loaded);

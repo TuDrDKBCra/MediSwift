@@ -123,7 +123,7 @@ export function PdfFormFieldEditor({
           <h3 className={`text-sm font-black ${theme.text}`}>Campos rellenables · {format.nombre}</h3>
           <p className={`text-[11px] ${theme.muted}`}>
             Asigne cada recuadro del PDF a un dato de la historia clínica. Puede cambiar tamaño, letra, agregar o
-            quitar campos. Solo administradora.
+            quitar campos. Solo administrador.
           </p>
         </div>
         <div className="flex gap-2">

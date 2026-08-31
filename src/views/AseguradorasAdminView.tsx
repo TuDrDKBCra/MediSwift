@@ -100,7 +100,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
 
       <HisPanel
         title="Administración de plantillas (Seguros)"
-        subtitle="Catálogo de formatos. Solo administradora puede mapear y editar campos rellenables del PDF según la HC."
+        subtitle="Catálogo de formatos. Solo administrador puede mapear y editar campos rellenables del PDF según la HC."
       >
         {loading ? (
           <p className={theme.muted}>Cargando configuración…</p>

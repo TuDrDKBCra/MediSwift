@@ -65,7 +65,7 @@ export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   recepcionista: 'Recepción y Admisión',
   coordinadora_seguros: 'Coordinación de Seguros',
   director: 'Dirección Médica',
-  administradora: 'Administradora General',
+  administradora: 'Administrador General',
   cirujano: 'Médico Cirujano',
   especialista: 'Médico Especialista',
 };

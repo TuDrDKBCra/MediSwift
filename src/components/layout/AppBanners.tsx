@@ -54,7 +54,7 @@ export function AppBanners({
         >
           <span>
             Vista previa: {rolePreview.displayName} ({ROLE_LABELS[rolePreview.role]}) — cuenta
-            administradora activa
+            de administrador activa
           </span>
           <button
             type="button"

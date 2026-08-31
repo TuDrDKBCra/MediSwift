@@ -1,42 +1,37 @@
-# BRIEFING — 2026-08-24T15:55:00Z
+# BRIEFING — 2026-08-31T08:13:00Z
 
 ## Mission
-Analyze runtime performance, memory usage, and UI responsiveness bottlenecks in the Ache-Swift web application (`public/ache-swift/`) and produce an actionable optimization plan.
+Survey and deeply analyze clinical record formats, age-based HC subtypes, notes, branding (Médica de la Ciudad logo/header/footer), and print/PDF systems across AcheSwift and MediSwift for R2 parity.
 
 ## 🔒 My Identity
-- Archetype: explorer
-- Roles: surveyor, performance analyst, investigator
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_2
-- Original parent: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Milestone: Performance & Bottlenecks Survey
+- Archetype: Explorer
+- Roles: investigation, synthesis
+- Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_2
+- Original parent: 2c080bad-2198-48c5-87d9-383d8d470816
+- Milestone: Survey & Technical Planning (R2 Formats & Branding)
 
 ## 🔒 Key Constraints
-- Read-only investigation — do NOT implement modifications to source code
-- Focus on runtime performance, DOM manipulation, memory leaks, catalog indexing/search latency, asset sizing
-- Output comprehensive findings in handoff.md and report to parent
+- Read-only investigation — do NOT implement
+- Inspect both AcheSwift (c:\Users\Jose\OneDrive\Desktop\ache-swift) and MediSwift (c:\Users\Jose\Desktop\Proyectos\MedicaCiudad)
+- Deliver exhaustive technical mapping to survey_r2_formats.md and handoff.md
 
 ## Current Parent
-- Conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Updated: 2026-08-24T15:55:00Z
+- Conversation ID: 2c080bad-2198-48c5-87d9-383d8d470816
+- Updated: 2026-08-31T08:13:00Z
 
 ## Investigation State
-- **Explored paths**: `public/ache-swift/index.html`, `public/ache-swift/his-system.js`, `public/ache-swift/expediente-hub.js`, `public/ache-swift/consulta-flow.js`, `public/ache-swift/resumen-engine.js`, `public/ache-swift/medicos-catalog.js`, `public/ache-swift/session-profile.js`, `public/ache-swift/quality-suite.js`, `public/ache-swift/cie10-catalog-es.json`, `public/data/cie10-catalog.json`.
+- **Explored paths**:
+  - AcheSwift: `index.html`, `hc-ped-rn.js`, `consulta-flow.js`, `expediente-hub.js`, `his-system.js`, `resumen-engine.js`.
+  - MediSwift: `HistoriaClinicaSuite.tsx`, `NotaMedicaTab.tsx`, `Nom004Tab.tsx`, `SolicitudesTab.tsx`, `ConsentimientoTab.tsx`, `PatientVisitHub.tsx`, `acheSwiftAdapter.ts`, `clinicalPrintViewer.ts`, `clinicalPdfEngine.ts`, `print.ts`, `printDocumentPopup.ts`, `hospitalBranding.ts`, `PdfExportService.ts`.
 - **Key findings**:
-  1. CIE-10 search has zero debounce, linear scans across 15,000+ entries, run-time regex translation in render loop, and cascade fetch on short queries.
-  2. Textarea auto-grow produces layout thrashing on every keystroke (`scrollHeight` forced reflow).
-  3. `getHistorial()` performs repeated JSON parsing from `localStorage` without in-memory cache across 30+ sites.
-  4. Real-time Firestore sync executes an N+1 loop of disk writes and full DOM table reconstructions.
-  5. `index.html` is bloated to 945 KB (177 KB hardcoded JSON backup) and >3.2 MB of redundant `.bak` and unused option images exist.
-- **Unexplored areas**: None. All core runtime modules and assets have been surveyed.
+  - Full structural parity exists between AcheSwift's 5 document modes (`hc`, `hc_ped`, `hc_rn`, `evol`, `interconsulta`) and MediSwift's clinical suite.
+  - Complete schema mapping documented in `survey_r2_formats.md`.
+  - Official institutional branding (Médica de la Ciudad logo and footer with Mexicali address/phone) is unified across print viewers and PDF engines.
+- **Unexplored areas**: None for R2 scope.
 
 ## Key Decisions Made
-- Formulated a 4-phase concrete optimization plan covering:
-  - In-memory token/code indexing & debouncing for CIE-10.
-  - Asynchronous auto-grow via `requestAnimationFrame` and DOM event delegation.
-  - In-memory state cache for `historial` and batched Firestore snapshot processing.
-  - Pruning of 3.2 MB dead assets and deferred loading of PDF engines.
+- Generated complete technical survey report in `survey_r2_formats.md` and 5-component handoff report in `handoff.md`.
 
 ## Artifact Index
-- `.agents/explorer_survey_2/DISPATCH.md` — Incoming task logs
-- `.agents/explorer_survey_2/progress.md` — Liveness heartbeat and step tracking
-- `.agents/explorer_survey_2/handoff.md` — Final 5-component report
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_2\survey_r2_formats.md` — Comprehensive technical analysis of R2 formats, schemas, age-based logic, branding, and print styling
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_2\handoff.md` — 5-component handoff report

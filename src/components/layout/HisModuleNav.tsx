@@ -55,11 +55,7 @@ export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHisto
         title={
           warn
             ? 'Falta nota médica inicial / historia clínica'
-            : tab.id === 'informe'
-              ? 'PDF de informe de siniestro (no es historia clínica hospitalaria)'
-              : tab.id === 'finanzas'
-                ? 'Cobranza y autorizaciones económicas'
-                : undefined
+            : undefined
         }
       >
         {Icon && <Icon className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} shrink-0 opacity-80`} strokeWidth={1.75} />}
@@ -76,10 +72,8 @@ export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHisto
     );
   };
 
-  const groupAccent = (id: HisModuleGroup) => {
-    if (id === 'clinica') return 'text-mdc-teal';
-    if (id === 'cobranza') return 'text-amber-300';
-    return 'text-sky-300';
+  const groupAccent = (_id: HisModuleGroup) => {
+    return 'text-mdc-teal';
   };
 
   if (strip) {
@@ -109,7 +103,7 @@ export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHisto
             Expediente
           </span>
           <p className="text-[10px] text-slate-500 mt-1 leading-snug">
-            Clínica · Cobranza · Informe (separados)
+            Atención Médica y Expediente Clínico
           </p>
         </div>
 

@@ -669,7 +669,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
                     });
                   }}
                   onHardDelete={() => {
-                    if (!confirm('¿Eliminar por completo? Solo administradora.')) return;
+                    if (!confirm('¿Eliminar por completo? Solo administrador.')) return;
                     void hardDeleteNote(patient.id, n.id);
                   }}
                 />
