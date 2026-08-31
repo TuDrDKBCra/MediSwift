@@ -1,9 +1,15 @@
 import type { Patient } from '../types';
 import type { AgendaEvent } from '../types/agenda';
-import { parseFlexibleDate, isSameLocalDay } from './datetime';
+import { parseFlexibleDate, localDateISO } from './datetime';
 import { isAnulado } from './auditLog';
 
 export type DayVisitKind = 'consulta_general' | 'consulta_especialista' | 'urgencias' | 'quirofano';
+
+export interface DateFilterOptions {
+  mode: 'hoy' | 'ayer' | 'semana' | 'mes' | 'todos' | 'personalizado';
+  startDate?: string;
+  endDate?: string;
+}
 
 export interface DayVisit {
   id: string;
@@ -20,6 +26,7 @@ export interface DayVisit {
   location?: string;
   statusLabel?: string;
   source: 'patient' | 'agenda';
+  dateIso?: string;
 }
 
 export const DAY_VISIT_LABEL: Record<DayVisitKind, string> = {
@@ -50,7 +57,8 @@ function timeLabelFromDate(d: Date): string {
 }
 
 function patientTime(p: Patient): Date {
-  const base = parseFlexibleDate(p.fechaIngreso) || new Date();
+  const createdAtStr = typeof p.createdAt === 'string' ? p.createdAt : undefined;
+  const base = parseFlexibleDate(p.fechaIngreso) || parseFlexibleDate(createdAtStr) || new Date();
   if (p.horaRecepcion) {
     const m = p.horaRecepcion.match(/(\d{1,2}):(\d{2})/);
     if (m) {
@@ -74,10 +82,43 @@ function patientMotivo(p: Patient): string | undefined {
   return p.mecanismo?.trim() || undefined;
 }
 
-/** Hora a mostrar si la cita o la intervención tocan el día local. */
-function timeIfTouchesDay(iso: string | undefined, now: Date): Date | null {
+export function isDateInFilter(date: Date, options: DateFilterOptions = { mode: 'hoy' }): boolean {
+  const dIso = localDateISO(date);
+  const today = new Date();
+  const todayIso = localDateISO(today);
+
+  if (options.mode === 'hoy') {
+    return dIso === todayIso;
+  }
+  if (options.mode === 'ayer') {
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    return dIso === localDateISO(yesterday);
+  }
+  if (options.mode === 'semana') {
+    const sevenDaysAgo = new Date(today);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    return dIso >= localDateISO(sevenDaysAgo) && dIso <= todayIso;
+  }
+  if (options.mode === 'mes') {
+    const monthStart = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+    return dIso >= monthStart && dIso <= todayIso;
+  }
+  if (options.mode === 'personalizado') {
+    if (options.startDate && dIso < options.startDate) return false;
+    if (options.endDate && dIso > options.endDate) return false;
+    return true;
+  }
+  if (options.mode === 'todos') {
+    return true;
+  }
+  return dIso === todayIso;
+}
+
+/** Hora a mostrar si la cita o la intervención tocan la fecha filtrada. */
+function timeIfMatchesFilter(iso: string | undefined, filterOpts: DateFilterOptions): Date | null {
   const d = parseFlexibleDate(iso);
-  return d && isSameLocalDay(d, now) ? d : null;
+  return d && isDateInFilter(d, filterOpts) ? d : null;
 }
 
 const URGENCIAS_AREAS = new Set(['urgencias', 'choque', 'obs_adultos', 'obs_pediatria']);
@@ -101,12 +142,19 @@ function classifyWalkIn(p: Patient): DayVisitKind {
   return 'urgencias';
 }
 
-function isPatientToday(p: Patient, now = new Date()): boolean {
-  const d = parseFlexibleDate(p.fechaIngreso);
-  return !!d && isSameLocalDay(d, now);
+function isPatientInDateFilter(p: Patient, filterOpts: DateFilterOptions): boolean {
+  const createdAtStr = typeof p.createdAt === 'string' ? p.createdAt : undefined;
+  const d = parseFlexibleDate(p.fechaIngreso) || parseFlexibleDate(createdAtStr);
+  return !!d && isDateInFilter(d, filterOpts);
 }
 
-export function buildDailyItinerary(patients: Patient[], events: AgendaEvent[], now = new Date()): DayVisit[] {
+export function buildDailyItinerary(
+  patients: Patient[],
+  events: AgendaEvent[],
+  dateFilter: DateFilterOptions | Date = { mode: 'hoy' },
+): DayVisit[] {
+  const filterOpts: DateFilterOptions =
+    dateFilter instanceof Date ? { mode: 'hoy' } : dateFilter;
   const items: DayVisit[] = [];
   const linked = new Set<string>();
 
@@ -115,9 +163,9 @@ export function buildDailyItinerary(patients: Patient[], events: AgendaEvent[], 
 
     if (ev.kind === 'cirugia') {
       const start =
-        timeIfTouchesDay(ev.start, now) ||
-        timeIfTouchesDay(ev.interventionStart, now) ||
-        timeIfTouchesDay(ev.interventionEnd, now);
+        timeIfMatchesFilter(ev.start, filterOpts) ||
+        timeIfMatchesFilter(ev.interventionStart, filterOpts) ||
+        timeIfMatchesFilter(ev.interventionEnd, filterOpts);
       if (!start) continue;
       const linkedPatient = patients.find((p) => p.id === ev.patientId);
       const clinician = formatClinicianName(ev.surgeonName);
@@ -127,6 +175,7 @@ export function buildDailyItinerary(patients: Patient[], events: AgendaEvent[], 
         kind: 'quirofano',
         timeMs: start.getTime(),
         timeLabel: timeLabelFromDate(start),
+        dateIso: localDateISO(start),
         patientId: ev.patientId,
         patientName: ev.patientNombre || linkedPatient?.nombre || 'Paciente por confirmar',
         summary: procedure,
@@ -150,7 +199,7 @@ export function buildDailyItinerary(patients: Patient[], events: AgendaEvent[], 
     }
 
     if (ev.kind === 'cita') {
-      const start = timeIfTouchesDay(ev.start, now);
+      const start = timeIfMatchesFilter(ev.start, filterOpts);
       if (!start) continue;
       const linkedPatient = patients.find((p) => p.id === ev.patientId);
       const specialty = ev.clinicianSpecialty || linkedPatient?.especialidad;
@@ -162,6 +211,7 @@ export function buildDailyItinerary(patients: Patient[], events: AgendaEvent[], 
         kind,
         timeMs: start.getTime(),
         timeLabel: timeLabelFromDate(start),
+        dateIso: localDateISO(start),
         patientId: ev.patientId,
         patientName: ev.patientNombre || linkedPatient?.nombre || 'Paciente por confirmar',
         summary: ev.title || DAY_VISIT_LABEL[kind],
@@ -177,7 +227,7 @@ export function buildDailyItinerary(patients: Patient[], events: AgendaEvent[], 
   }
 
   for (const p of patients) {
-    if (isAnulado(p) || !isPatientToday(p, now)) continue;
+    if (isAnulado(p) || !isPatientInDateFilter(p, filterOpts)) continue;
     if (linked.has(`cita:${p.id}`)) continue;
     const t = patientTime(p);
     const motivo = patientMotivo(p);
@@ -191,6 +241,7 @@ export function buildDailyItinerary(patients: Patient[], events: AgendaEvent[], 
       kind,
       timeMs: t.getTime(),
       timeLabel: timeLabelFromDate(t),
+      dateIso: localDateISO(t),
       patientId: p.id,
       patientName: p.nombre || 'Sin nombre',
       summary: motivo || DAY_VISIT_LABEL[kind],
@@ -210,3 +261,4 @@ export function buildDailyItinerary(patients: Patient[], events: AgendaEvent[], 
   items.sort((a, b) => a.timeMs - b.timeMs);
   return items;
 }
+
