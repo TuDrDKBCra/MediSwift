@@ -84,7 +84,17 @@ export default function App() {
     patients,
     defaultLanding: appConfig.defaultLanding,
   });
-  const { activeSection, activePatient, selectPatient, setActiveSection, setIsSidebarOpen } = nav;
+  const {
+    activeSection,
+    activePatient,
+    selectPatient,
+    setActiveSection,
+    setIsSidebarOpen,
+    canGoBack,
+    canGoForward,
+    goBack,
+    goForward,
+  } = nav;
 
 
   const { users: allUsers } = useUsers(isAdminAccount);
@@ -298,6 +308,10 @@ export default function App() {
           pharmacyPending={pharmacyPending}
           isAdminAccount={isAdminAccount}
           canCreatePatient={permissions.canCreatePatient}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          onGoBack={goBack}
+          onGoForward={goForward}
           onSectionChange={setActiveSection}
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
           onNewPatient={() => modals.setShowReceptionModal(true)}

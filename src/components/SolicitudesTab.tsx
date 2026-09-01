@@ -11,7 +11,6 @@ import { openClinicalPrintWindow } from '../utils/clinicalPrintViewer';
 import type { UserProfile } from '../types/auth';
 import { logoUrl } from '../assets/brand';
 import {
-  Printer,
   Zap,
   AlertTriangle,
   ExternalLink,
@@ -23,6 +22,7 @@ import {
 import { EMERGENCY_ORDER_BUNDLES, type EmergencyBundle } from '../constants/clinicalMacros';
 import { syncPatientFinanzas } from '../services/billingEngine';
 import { ConsentimientoTab } from './ConsentimientoTab';
+import { ClinicalActionDropdown } from './clinical/ClinicalActionDropdown';
 
 export type SolicitudSubTab = 'ordenes' | 'consentimiento' | 'interconsulta';
 
@@ -244,42 +244,6 @@ export const SolicitudesTab = ({
     });
   };
 
-  const openFullOrdersWindow = () => {
-    const s = syncAndSave();
-    openClinicalPrintWindow({
-      documentTitle: 'ÓRDENES MÉDICAS Y SOLICITUDES CLÍNICAS',
-      documentSubtitle: 'Laboratorio, Imagenología e Interconsultas · NOM-004-SSA3-2012',
-      badge: 'ÓRDENES CLÍNICAS',
-      patient,
-      profile,
-      timestamp: new Date(),
-      sections: [
-        ...(s.especialidad
-          ? [
-              {
-                title: 'INTERCONSULTA MÉDICA SOLICITADA',
-                items: [{ label: 'Especialidad', value: s.especialidad }],
-              },
-            ]
-          : []),
-        {
-          title: 'ESTUDIOS DE LABORATORIO',
-          items: labList.map((st) => ({ label: '•', value: st })),
-          content: s.labNotas ? `Indicaciones / Notas: ${s.labNotas}` : undefined,
-        },
-        {
-          title: 'ESTUDIOS DE IMAGENOLOGÍA Y RADIOLOGÍA',
-          items: imgList.map((st) => ({ label: '•', value: st })),
-          content: s.imagingNotas ? `Indicaciones / Notas: ${s.imagingNotas}` : undefined,
-        },
-      ],
-    });
-  };
-
-  const printAll = () => {
-    openFullOrdersWindow();
-  };
-
   const handleApplyBundle = (bundle: EmergencyBundle) => {
     if (fieldsLocked) return;
     setLabSelected((prev) => Array.from(new Set([...prev, ...bundle.labStudies])));
@@ -388,17 +352,12 @@ export const SolicitudesTab = ({
                 onCancel={handleCancel}
                 onSave={handleSave}
                 extra={
-                  <>
-                    <button type="button" onClick={printLab} className="his-btn-print min-h-[44px]">
-                      <Printer className="w-4 h-4" strokeWidth={1.75} /> Lab
-                    </button>
-                    <button type="button" onClick={printImaging} className="his-btn-print min-h-[44px]">
-                      <Printer className="w-4 h-4" strokeWidth={1.75} /> Imagen
-                    </button>
-                    <button type="button" onClick={printAll} className="his-btn-print min-h-[44px]">
-                      <Printer className="w-4 h-4" strokeWidth={1.75} /> Todo
-                    </button>
-                  </>
+                  <ClinicalActionDropdown
+                    patient={patient}
+                    profile={profile}
+                    theme={theme}
+                    buttonLabel="Solicitudes y Notas"
+                  />
                 }
               />
             }

@@ -18,6 +18,7 @@ import {
   Check,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
+import { ClinicalActionDropdown } from '../clinical/ClinicalActionDropdown';
 import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
 import { useBedContext } from '../../contexts/BedContext';
 import { HOSPITAL_CLINICAL_AREAS } from '../../types/beds';
@@ -158,6 +159,14 @@ export function PatientBanner({
             <Calculator className="w-3.5 h-3.5" />
             <span>Calculadoras</span>
           </button>
+          )}
+
+          {!compact && (
+          <ClinicalActionDropdown
+            patient={patient}
+            profile={profile}
+            buttonLabel="Solicitudes y Notas"
+          />
           )}
 
           {!compact && (

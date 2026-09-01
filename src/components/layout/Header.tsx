@@ -5,7 +5,7 @@ import { APP_SECTIONS, PRIMARY_NAV } from '../../constants/navigation';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
 import { BrandLogo } from '../BrandLogo';
-import { Plus, Menu, SlidersHorizontal } from '../../constants/icons';
+import { Plus, Menu, SlidersHorizontal, ChevronLeft, ChevronRight } from '../../constants/icons';
 import { UserAccountMenu } from '../UserAccountMenu';
 import { BRAND_NAME } from '../../constants/brandMeta';
 
@@ -22,6 +22,10 @@ interface Props {
   pharmacyPending?: number;
   isAdminAccount?: boolean;
   canCreatePatient: boolean;
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  onGoBack?: () => void;
+  onGoForward?: () => void;
   onSectionChange: (s: AppSection) => void;
   onToggleSidebar: () => void;
   onNewPatient: () => void;
@@ -52,6 +56,10 @@ export function Header({
   pharmacyPending = 0,
   isAdminAccount = false,
   canCreatePatient,
+  canGoBack = false,
+  canGoForward = false,
+  onGoBack,
+  onGoForward,
   onSectionChange,
   onToggleSidebar,
   onNewPatient,
@@ -102,6 +110,30 @@ export function Header({
             <Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden />
           </button>
         )}
+
+        {/* Flechas de Navegación del Sistema (Retroceder / Avanzar) */}
+        <div className="flex items-center gap-0.5 bg-white/10 p-0.5 sm:p-1 rounded-xl border border-white/20">
+          <button
+            type="button"
+            onClick={onGoBack}
+            disabled={!canGoBack}
+            className="p-1.5 rounded-lg hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent transition text-white flex items-center justify-center min-w-[32px] min-h-[32px]"
+            title="Retroceder al menú previo (Alt + Flecha Izquierda)"
+            aria-label="Retroceder al menú previo"
+          >
+            <ChevronLeft className="w-4 h-4" strokeWidth={2.5} />
+          </button>
+          <button
+            type="button"
+            onClick={onGoForward}
+            disabled={!canGoForward}
+            className="p-1.5 rounded-lg hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent transition text-white flex items-center justify-center min-w-[32px] min-h-[32px]"
+            title="Volver hacia adelante (Alt + Flecha Derecha)"
+            aria-label="Volver hacia adelante"
+          >
+            <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
+          </button>
+        </div>
 
         <button
           type="button"

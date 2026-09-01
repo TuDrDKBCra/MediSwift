@@ -40,6 +40,7 @@ import {
   Trash2,
   Check,
 } from '../../constants/icons';
+import { ClinicalActionDropdown } from './ClinicalActionDropdown';
 import { AcheSwiftLauncher } from './AcheSwiftLauncher';
 import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
 import { acheSwiftToNom004 } from '../../utils/acheSwiftAdapter';
@@ -735,15 +736,14 @@ export function HistoriaClinicaSuite({
               <span>Autorellenar NEG</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setShowNom024Modal(true)}
-              className="py-1.5 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[#0B2F64] dark:text-blue-400 font-bold text-xs flex items-center gap-1.5 border border-slate-300 dark:border-slate-700 shadow-xs transition active:scale-95 min-h-[36px]"
-              title="Visualizar formatos clínicos oficiales NOM-024"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-400" />
-              <span>Formatos NOM-024</span>
-            </button>
+            {/* Botón Lista Desplegable Unificado: Solicitudes y Notas */}
+            <ClinicalActionDropdown
+              patient={patient}
+              profile={profile}
+              nota={nota}
+              theme={theme}
+              onOpenNom024Modal={() => setShowNom024Modal(true)}
+            />
 
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
               <ShieldCheck className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-400" />

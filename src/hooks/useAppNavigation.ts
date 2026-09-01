@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import type { Patient } from '../types';
 import type { AppSection } from '../constants/navigation';
 import type { ClinicalTabId, UserRole } from '../types/auth';
@@ -11,6 +11,12 @@ import {
 } from '../constants/permissions';
 import { isAnulado } from '../utils/auditLog';
 import { isInUrgenciasQueue } from '../constants/patientStatus';
+
+export interface NavigationHistoryEntry {
+  section: AppSection;
+  tab?: string;
+  patientId?: string | null;
+}
 
 export interface UseAppNavigationOptions {
   effectiveRole: UserRole | null;
@@ -26,19 +32,114 @@ export function useAppNavigation({
   patients,
   defaultLanding = 'inicio',
 }: UseAppNavigationOptions) {
-  const [activeSection, setActiveSection] = useState<AppSection>(defaultLanding);
+  const [activeSection, setActiveSectionState] = useState<AppSection>(defaultLanding);
   const [landingApplied, setLandingApplied] = useState(false);
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<string>('signos');
+  const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(null);
+  const [activeTab, setActiveTabState] = useState<string>('signos');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('Todos');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+
+  // Pila de historial de navegación para retroceder y avanzar
+  const [historyStack, setHistoryStack] = useState<NavigationHistoryEntry[]>([
+    { section: defaultLanding, tab: 'signos', patientId: null },
+  ]);
+  const [historyIndex, setHistoryIndex] = useState<number>(0);
+  const isNavigatingHistory = useRef<boolean>(false);
+
+  const pushHistory = useCallback((entry: NavigationHistoryEntry) => {
+    if (isNavigatingHistory.current) return;
+    setHistoryStack((prev) => {
+      const current = prev[historyIndex];
+      if (
+        current &&
+        current.section === entry.section &&
+        current.tab === entry.tab &&
+        current.patientId === entry.patientId
+      ) {
+        return prev;
+      }
+      const newStack = prev.slice(0, historyIndex + 1);
+      newStack.push(entry);
+      // Mantener un límite razonable de 50 entradas
+      if (newStack.length > 50) newStack.shift();
+      return newStack;
+    });
+    setHistoryIndex((prev) => Math.min(prev + 1, 49));
+  }, [historyIndex]);
+
+  const setActiveSection = useCallback((section: AppSection) => {
+    setActiveSectionState(section);
+    pushHistory({ section, tab: activeTab, patientId: selectedPatientId });
+  }, [activeTab, pushHistory, selectedPatientId]);
+
+  const setActiveTab = useCallback((tab: string) => {
+    setActiveTabState(tab);
+    pushHistory({ section: activeSection, tab, patientId: selectedPatientId });
+  }, [activeSection, pushHistory, selectedPatientId]);
+
+  const setSelectedPatientId = useCallback((patientId: string | null) => {
+    setSelectedPatientIdState(patientId);
+    pushHistory({ section: activeSection, tab: activeTab, patientId });
+  }, [activeSection, activeTab, pushHistory]);
+
+  const canGoBack = historyIndex > 0;
+  const canGoForward = historyIndex < historyStack.length - 1;
+
+  const goBack = useCallback(() => {
+    if (!canGoBack) return;
+    const prevIndex = historyIndex - 1;
+    const target = historyStack[prevIndex];
+    if (!target) return;
+
+    isNavigatingHistory.current = true;
+    setHistoryIndex(prevIndex);
+    setActiveSectionState(target.section);
+    if (target.tab) setActiveTabState(target.tab);
+    setSelectedPatientIdState(target.patientId ?? null);
+
+    setTimeout(() => {
+      isNavigatingHistory.current = false;
+    }, 50);
+  }, [canGoBack, historyIndex, historyStack]);
+
+  const goForward = useCallback(() => {
+    if (!canGoForward) return;
+    const nextIndex = historyIndex + 1;
+    const target = historyStack[nextIndex];
+    if (!target) return;
+
+    isNavigatingHistory.current = true;
+    setHistoryIndex(nextIndex);
+    setActiveSectionState(target.section);
+    if (target.tab) setActiveTabState(target.tab);
+    setSelectedPatientIdState(target.patientId ?? null);
+
+    setTimeout(() => {
+      isNavigatingHistory.current = false;
+    }, 50);
+  }, [canGoForward, historyIndex, historyStack]);
+
+  // Atajos de teclado (Alt+Left / Alt+Right)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goBack();
+      } else if (e.altKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        goForward();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [goBack, goForward]);
 
   // Section access guard
   useEffect(() => {
     if (!effectiveRole) return;
     if (!canAccessSection(effectiveRole, activeSection)) {
-      setActiveSection(getDefaultSection(effectiveRole));
+      setActiveSectionState(getDefaultSection(effectiveRole));
     }
   }, [effectiveRole, activeSection]);
 
@@ -50,7 +151,7 @@ export function useAppNavigation({
       return;
     }
     if (defaultLanding && canAccessSection(effectiveRole, defaultLanding)) {
-      setActiveSection(defaultLanding);
+      setActiveSectionState(defaultLanding);
     }
     setLandingApplied(true);
   }, [effectiveRole, defaultLanding, landingApplied, selectedPatientId]);
@@ -60,29 +161,32 @@ export function useAppNavigation({
     if (!effectiveRole) return;
     const normalized = normalizeClinicalTab(activeTab) ?? activeTab;
     if (normalized !== activeTab) {
-      setActiveTab(normalized);
+      setActiveTabState(normalized);
       return;
     }
     if (allowedTabs.length && !allowedTabs.includes(activeTab as ClinicalTabId)) {
-      setActiveTab(getDefaultTab(effectiveRole) ?? allowedTabs[0]);
+      setActiveTabState(getDefaultTab(effectiveRole) ?? allowedTabs[0]);
     }
   }, [effectiveRole, allowedTabs, activeTab]);
 
   const selectPatient = useCallback(
     (id: string) => {
-      setSelectedPatientId(id);
+      setSelectedPatientIdState(id);
       if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
-        setActiveSection('urgencias');
-        const tab = getDefaultTab(effectiveRole);
-        if (tab) setActiveTab(tab);
+        setActiveSectionState('urgencias');
+        const tab = getDefaultTab(effectiveRole) || 'signos';
+        setActiveTabState(tab);
+        pushHistory({ section: 'urgencias', tab, patientId: id });
+      } else {
+        pushHistory({ section: activeSection, tab: activeTab, patientId: id });
       }
     },
-    [effectiveRole],
+    [activeSection, activeTab, effectiveRole, pushHistory],
   );
 
   const navigateToSection = useCallback((section: AppSection) => {
     setActiveSection(section);
-  }, []);
+  }, [setActiveSection]);
 
   const activePatient = useMemo(
     () => patients.find((p) => p.id === selectedPatientId),
@@ -127,6 +231,10 @@ export function useAppNavigation({
     filteredPatients,
     resolvedTab,
     tabReadOnly,
+    canGoBack,
+    canGoForward,
+    goBack,
+    goForward,
   };
 }
 
