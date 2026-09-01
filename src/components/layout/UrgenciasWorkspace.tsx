@@ -177,11 +177,7 @@ export function UrgenciasWorkspace({
                 <main
                   id={`panel-${activeTab}`}
                   role="tabpanel"
-                  className={
-                    hcFocus
-                      ? 'flex-1 min-h-0 overflow-hidden p-0 flex flex-col'
-                      : `flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-6 ${theme.content}`
-                  }
+                  className={`flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-8 ${theme.content}`}
                 >
                   {!hcFocus && (
                   <PatientVisitHub
@@ -205,7 +201,7 @@ export function UrgenciasWorkspace({
                     />
                   )}
                   {activeTab === 'nota' && (
-                    <div className="flex-1 min-h-0 flex flex-col">
+                    <div className="w-full">
                       <HistoriaClinicaSuite
                         patient={activePatient}
                         onSave={onSavePatient}

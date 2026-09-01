@@ -16583,6 +16583,19 @@ function cargarPayloadMediSwiftInicial() {
       }
     }
 
+    const params = new URLSearchParams(window.location.search);
+    const targetDoc = params.get('tipo') || params.get('doc');
+    if (targetDoc) {
+      setTimeout(() => {
+        if (typeof onLeftRailTipoDocChange === 'function') {
+          onLeftRailTipoDocChange(targetDoc);
+        }
+        if (typeof cerrarNuevoDocumento === 'function') {
+          cerrarNuevoDocumento();
+        }
+      }, 400);
+    }
+
     if (payload) {
       setTimeout(() => {
         cargarPayloadMediSwift(payload, { silent: false, source: 'init' });

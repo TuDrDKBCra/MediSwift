@@ -647,7 +647,7 @@ export function HistoriaClinicaSuite({
         {/* =========================================================================
             PANEL LATERAL IZQUIERDO DE NAVEGACIÓN Y ACCIONES RÁPIDAS (3 COLS)
             ========================================================================= */}
-        <aside className="xl:col-span-3 space-y-4 xl:sticky xl:top-4">
+        <aside className="xl:col-span-3 space-y-3 xl:sticky xl:top-2 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto pr-1">
           
           {/* Card 1: Ficha Demográfica del Paciente */}
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
