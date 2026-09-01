@@ -1651,7 +1651,7 @@ export function printHojaIndicaciones(
   };
 
   const body = `
-    ${nom024Header('Hoja de Indicaciones Médicas', 'NOM-024-SSA3-2012 · Expediente Clínico', logo, patient.id)}
+    ${nom024Header('Hoja de Indicaciones Médicas', 'Expediente Clínico Hospitalario', logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">
@@ -1749,7 +1749,7 @@ export function printNotaEvolucion(
   ].filter(Boolean).join('  ·  ') : '';
 
   const body = `
-    ${nom024Header('Nota de Evolución Médica', 'NOM-024-SSA3-2012 · Hoja de Evolución Clínica', logo, patient.id)}
+    ${nom024Header('Nota de Evolución Médica', 'Evolución y Seguimiento Clínico', logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">
@@ -1816,7 +1816,7 @@ export function printNotaInterconsulta(
   };
 
   const body = `
-    ${nom024Header('Nota de Interconsulta', 'NOM-024-SSA3-2012 · Solicitud y Respuesta', logo, patient.id)}
+    ${nom024Header('Nota de Interconsulta', 'Solicitud y Valoración por Especialidad', logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">
@@ -1894,7 +1894,7 @@ export function printNotaValoracion(
     </div>` : '<div class="field-grid-3">' + ['T.A.','F.C.','F.R.','Temp.','SatO₂','Peso/Talla'].map(l => `<div><span class="field-label">${l}</span><div class="blank-line"></div></div>`).join('') + '</div>';
 
   const body = `
-    ${nom024Header('Nota de Valoración Inicial', 'NOM-024-SSA3-2012 · Historia Clínica de Ingreso', logo, patient.id)}
+    ${nom024Header('Nota de Valoración Inicial', 'Historia Clínica y Valoración de Ingreso', logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">
@@ -1985,7 +1985,7 @@ export function printNotaEgreso(
   }).join('') + '</div>';
 
   const body = `
-    ${nom024Header('Nota de Egreso / Alta Médica', 'NOM-024-SSA3-2012 · Documento de Alta', logo, patient.id)}
+    ${nom024Header('Nota de Egreso / Alta Médica', 'Resumen Clínico de Egreso Hospitalario', logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">
@@ -2046,7 +2046,7 @@ export function printConsentimientoInformado(
   const resp = o.nombreResponsable || patient.nombre;
 
   const body = `
-    ${nom024Header('Carta de Consentimiento Informado', 'NOM-024-SSA3-2012 · Autorización para Procedimiento Médico', logo, patient.id)}
+    ${nom024Header('Carta de Consentimiento Informado', 'Autorización para Procedimiento y Atención Médica', logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">
@@ -2137,7 +2137,7 @@ export function printHojaEnfermeria(
   }).join('') + '</div>';
 
   const body = `
-    ${nom024Header('Hoja de Enfermería · Kardex', 'NOM-024-SSA3-2012 · Registro de Actividades de Enfermería', logo, patient.id)}
+    ${nom024Header('Hoja de Enfermería · Kardex', 'Registro Clínico y Cuidados de Enfermería', logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">
@@ -2230,7 +2230,7 @@ export function printNotaQuirurgica(
   }).join('') + '</div>';
 
   const body = `
-    ${nom024Header(`Nota ${tipo}`, `NOM-024-SSA3-2012 · Quirófano y Anestesiología`, logo, patient.id)}
+    ${nom024Header(`Nota ${tipo}`, 'Quirófano y Anestesiología', logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">

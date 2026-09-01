@@ -345,7 +345,7 @@ export function FormatoEditorModal({
                   Editor y Visor de Formatos Clínicos Oficiales
                 </h2>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-extrabold uppercase border border-cyan-400/30">
-                  13 Formatos NOM-004 / NOM-024
+                  13 Formatos Oficiales
                 </span>
               </div>
               <p className="text-xs text-slate-300 truncate">

@@ -2,7 +2,6 @@
  * ============================================================================
  * SIRES - Hospital Médica de la Ciudad Mexicali
  * ARCHIVO MAESTRO DE PLANTILLAS Y FORMATOS CLÍNICOS PERMANENTES
- * Apego a NOM-004-SSA3-2012 y NOM-024-SSA3-2012
  * ============================================================================
  * Este archivo contiene los textos, cláusulas, títulos y campos predeterminados
  * de cada uno de los 13 formatos clínicos oficiales del hospital.
@@ -22,7 +21,6 @@ export interface ClinicalTemplateDef {
   category: 'solicitudes' | 'notas';
   title: string;
   subtitle: string;
-  norma: 'NOM-004-SSA3-2012' | 'NOM-024-SSA3-2012' | 'NOM-004 / NOM-024';
   icon: string;
   headerTitle: string;
   fields: ClinicalTemplateField[];
@@ -39,7 +37,6 @@ export const TEMPLATE_SOL_LAB: ClinicalTemplateDef = {
   category: 'solicitudes',
   title: 'Solicitud de Laboratorio Clínico',
   subtitle: 'Química sanguínea, BH, EGO, electrolitos, tiempos y reactivos',
-  norma: 'NOM-004 / NOM-024',
   icon: 'FlaskConical',
   headerTitle: 'SOLICITUD DE LABORATORIO CLÍNICO Y ANÁLISIS',
   fields: [
@@ -86,7 +83,6 @@ export const TEMPLATE_SOL_IMAGEN: ClinicalTemplateDef = {
   category: 'solicitudes',
   title: 'Solicitud de Imagenología y Rayos X',
   subtitle: 'Radiografías, ultrasonido Doppler, tomografía axial computada (TAC)',
-  norma: 'NOM-004 / NOM-024',
   icon: 'Activity',
   headerTitle: 'SOLICITUD DE ESTUDIOS DE IMAGENOLOGÍA Y RADIOLOGÍA',
   fields: [
@@ -131,9 +127,8 @@ export const TEMPLATE_SOL_IMAGEN: ClinicalTemplateDef = {
 export const TEMPLATE_SOL_INDICACIONES: ClinicalTemplateDef = {
   id: 'sol_indicaciones',
   category: 'solicitudes',
-  title: 'Hoja de Indicaciones Médicas (NOM-024)',
+  title: 'Hoja de Indicaciones Médicas',
   subtitle: 'Dieta, actividad física, soluciones IV, medicamentos y cuidados de enfermería',
-  norma: 'NOM-024-SSA3-2012',
   icon: 'ClipboardList',
   headerTitle: 'HOJA DE INDICACIONES MÉDICAS HOSPITALARIAS',
   fields: [
@@ -191,8 +186,7 @@ export const TEMPLATE_SOL_INTERCONSULTA: ClinicalTemplateDef = {
   id: 'sol_interconsulta',
   category: 'solicitudes',
   title: 'Solicitud de Interconsulta Médica',
-  subtitle: 'Interconsulta con formato oficial de especialidad NOM-024',
-  norma: 'NOM-024-SSA3-2012',
+  subtitle: 'Solicitud formal de valoración interdepartamental',
   icon: 'Stethoscope',
   headerTitle: 'SOLICITUD DE INTERCONSULTA MÉDICA HOSPITALARIA',
   fields: [
@@ -242,8 +236,7 @@ export const TEMPLATE_SOL_CONSENTIMIENTO: ClinicalTemplateDef = {
   id: 'sol_consentimiento',
   category: 'solicitudes',
   title: 'Carta de Consentimiento Informado',
-  subtitle: 'Autorización legal y bioética con testigos — NOM-004-SSA3-2012',
-  norma: 'NOM-004-SSA3-2012',
+  subtitle: 'Autorización legal y bioética para procedimientos y atención hospitalaria',
   icon: 'ShieldCheck',
   headerTitle: 'CARTA DE CONSENTIMIENTO INFORMADO PARA ATENCIÓN HOSPITALARIA',
   fields: [
@@ -308,7 +301,6 @@ export const TEMPLATE_SOL_ENFERMERIA: ClinicalTemplateDef = {
   category: 'solicitudes',
   title: 'Hoja de Enfermería / Kardex',
   subtitle: 'Registro de turno, administración horaria y cuidados generales',
-  norma: 'NOM-004-SSA3-2012',
   icon: 'FileText',
   headerTitle: 'HOJA DE REGISTRO CLÍNICO Y CUIDADOS DE ENFERMERÍA (KARDEX)',
   fields: [
@@ -357,7 +349,6 @@ export const TEMPLATE_NOTA_EVOLUCION: ClinicalTemplateDef = {
   category: 'notas',
   title: 'Nota de Evolución Médica (SOAP)',
   subtitle: 'Seguimiento diario con estructura Subjetivo, Objetivo, Análisis y Plan',
-  norma: 'NOM-004-SSA3-2012',
   icon: 'Activity',
   headerTitle: 'NOTA DE EVOLUCIÓN MÉDICA HOSPITALARIA (SOAP)',
   fields: [
@@ -416,7 +407,6 @@ export const TEMPLATE_NOTA_INGRESO: ClinicalTemplateDef = {
   category: 'notas',
   title: 'Nota de Valoración Inicial / Ingreso',
   subtitle: 'Historia clínica y valoración integral de primer contacto',
-  norma: 'NOM-004-SSA3-2012',
   icon: 'User',
   headerTitle: 'NOTA DE VALORACIÓN MÉDICA INICIAL / INGRESO HOSPITALARIO',
   fields: [
@@ -473,7 +463,6 @@ export const TEMPLATE_NOTA_EGRESO: ClinicalTemplateDef = {
   category: 'notas',
   title: 'Nota de Egreso / Alta Hospitalaria',
   subtitle: 'Resumen de estancia, procedimientos realizados y recomendaciones de alta',
-  norma: 'NOM-004-SSA3-2012',
   icon: 'Heart',
   headerTitle: 'NOTA DE EGRESO Y ALTA HOSPITALARIA',
   fields: [
@@ -541,7 +530,6 @@ export const TEMPLATE_NOTA_QUIRURGICA: ClinicalTemplateDef = {
   category: 'notas',
   title: 'Nota Quirúrgica / Preanestésica',
   subtitle: 'Clasificación ASA, cirujano, anestesiólogo, técnica y balance transoperatorio',
-  norma: 'NOM-004-SSA3-2012',
   icon: 'Activity',
   headerTitle: 'NOTA MÉDICA QUIRÚRGICA Y PROTOCOLO PREANESTÉSICO',
   fields: [
@@ -604,7 +592,6 @@ export const TEMPLATE_NOTA_RECETA: ClinicalTemplateDef = {
   category: 'notas',
   title: 'Receta Médica Oficial membretada',
   subtitle: 'Formato membretado media carta institucional (2 por hoja)',
-  norma: 'NOM-004-SSA3-2012',
   icon: 'FileText',
   headerTitle: 'RECETA MÉDICA INSTITUCIONAL',
   fields: [
@@ -646,7 +633,6 @@ export const TEMPLATE_NOTA_RESUMEN: ClinicalTemplateDef = {
   category: 'notas',
   title: 'Resumen Médico de Atención (Derechohabiencia)',
   subtitle: 'Constancia médica para aseguradora, empresa o derechohabiencia',
-  norma: 'NOM-004-SSA3-2012',
   icon: 'FileText',
   headerTitle: 'RESUMEN MÉDICO CLÍNICO DE ATENCIÓN HOSPITALARIA',
   fields: [
@@ -664,7 +650,7 @@ export const TEMPLATE_NOTA_RESUMEN: ClinicalTemplateDef = {
       id: 'cuerpoResumen',
       label: 'Cuerpo del Resumen Médico',
       defaultValue:
-        'Por medio de la presente se hace constar que el paciente estuvo bajo atención, vigilancia y tratamiento médico en esta unidad hospitalaria por cuadro clínico diagnosticado oportunamente, habiendo recibido manejo integral y alcanzado estabilidad hemodinámica satisfactoria.',
+        'Por medio de la presente se hace constar que el paciente estuvo bajo atención, vigilancia y tratamiento médico en esta unidad hospitalaria por cuadro clínico diagnosticado oportunamente, habiendo recibido manejo integral y alcanzando estabilidad hemodinámica satisfactoria.',
       isMultiline: true,
     },
     {
@@ -682,7 +668,7 @@ export const TEMPLATE_NOTA_RESUMEN: ClinicalTemplateDef = {
     titulo: 'RESUMEN MÉDICO CLÍNICO DE ATENCIÓN HOSPITALARIA',
     destinatario: 'A QUIEN CORRESPONDA / ASEGURADORA / EMPRESA / INSTITUCIÓN DE SALUD',
     cuerpoResumen:
-      'Por medio de la presente se hace constar que el paciente estuvo bajo atención, vigilancia y tratamiento médico en esta unidad hospitalaria por cuadro clínico diagnosticado oportunamente, habiendo recibido manejo integral y alcanzado estabilidad hemodinámica satisfactoria.',
+      'Por medio de la presente se hace constar que el paciente estuvo bajo atención, vigilancia y tratamiento médico en esta unidad hospitalaria por cuadro clínico diagnosticado oportunamente, habiendo recibido manejo integral y alcanzando estabilidad hemodinámica satisfactoria.',
     diasReposo: 'Se recomiendan 3 a 5 días de reposo médico a partir de la fecha de expedición.',
     observaciones: 'Documento expedido a solicitud de la parte interesada para los fines legales, administrativos o laborales que a su derecho convengan.',
   },
@@ -693,7 +679,6 @@ export const TEMPLATE_NOTA_TRIAGE: ClinicalTemplateDef = {
   category: 'notas',
   title: 'Evaluación Inicial de Triage',
   subtitle: 'Clasificación de gravedad, signos vitales, PAM e índice de choque',
-  norma: 'NOM-004-SSA3-2012',
   icon: 'Activity',
   headerTitle: 'EVALUACIÓN CLÍNICA INICIAL DE TRIAGE Y RECEPCIÓN DE URGENCIAS',
   fields: [
@@ -704,7 +689,7 @@ export const TEMPLATE_NOTA_TRIAGE: ClinicalTemplateDef = {
     },
     {
       id: 'nivelUrgencia',
-      label: 'Nivel de Gravedad / Clasificación Triage (Escala Manchester / RAC)',
+      label: 'Nivel de Gravedad / Clasificación Triage',
       defaultValue: 'Nivel III — Urgencia Relativa / Código Amarillo (Tiempo de atención estimado < 30 minutos)',
     },
     {

@@ -203,7 +203,7 @@ export const SolicitudesTab = ({
     const s = syncAndSave();
     openClinicalPrintWindow({
       documentTitle: 'SOLICITUD DE INTERCONSULTA MÉDICA',
-      documentSubtitle: 'Norma Oficial Mexicana NOM-004-SSA3-2012 · Cláusula 6.3',
+      documentSubtitle: 'Expediente Clínico Hospitalario',
       badge: 'INTERCONSULTA',
       patient,
       profile,
@@ -345,7 +345,7 @@ export const SolicitudesTab = ({
 
           <HisPanel
             title="Órdenes médicas de Laboratorio y Radiología"
-            subtitle="Estudios auxiliares de diagnóstico — NOM-004-SSA3-2012"
+            subtitle="Estudios auxiliares de diagnóstico clínico y gabinete"
             actions={
               <SectionLockActions
                 isLocked={lock.isLocked}
@@ -460,7 +460,7 @@ export const SolicitudesTab = ({
         </div>
       )}
 
-      {/* Opción 2: Consentimiento Informado (NOM-004 Numeral 10.1) ⭐ */}
+      {/* Opción 2: Consentimiento Informado ⭐ */}
       {activeSubTab === 'consentimiento' && (
         <ConsentimientoTab
           patient={patient}
@@ -471,11 +471,11 @@ export const SolicitudesTab = ({
         />
       )}
 
-      {/* Opción 3: Interconsulta Médica Especializada (NOM-004 Cláusula 6.3) */}
+      {/* Opción 3: Interconsulta Médica Especializada */}
       {activeSubTab === 'interconsulta' && (
         <HisPanel
           title="Interconsulta Médica Especializada"
-          subtitle="Norma Oficial Mexicana NOM-004-SSA3-2012 · Cláusula 6.3"
+          subtitle="Valoración diagnóstica y terapéutica interdepartamental"
           actions={
             <SectionLockActions
               isLocked={lock.isLocked}
@@ -507,7 +507,7 @@ export const SolicitudesTab = ({
                 </div>
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                    Solicitud Formal de Interconsulta Médica (NOM-004 Cláusula 6.3)
+                    Solicitud Formal de Interconsulta Médica
                   </h4>
                   <p className={`text-[11px] ${theme.muted}`}>
                     Solicite valoración diagnóstica y terapéutica por especialistas del cuerpo médico hospitalario.

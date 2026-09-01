@@ -365,7 +365,7 @@ export function ClinicalActionDropdown({
             <span className="text-[11px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400">
               Generador de Solicitudes y Notas
             </span>
-            <span className="text-[10px] font-mono text-slate-400">NOM-004 · NOM-024</span>
+            <span className="text-[10px] font-medium text-slate-400">13 Formatos</span>
           </div>
 
           {/* Grupo 1: SOLICITUDES Y ÓRDENES MÉDICAS */}
@@ -426,7 +426,7 @@ export function ClinicalActionDropdown({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate">Solicitud de Interconsulta Médica</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Interconsulta con formato oficial NOM-024</div>
+                <div className="text-[10px] font-normal text-slate-400 truncate">Valoración interdepartamental por especialista</div>
               </div>
             </button>
 
@@ -630,7 +630,7 @@ export function ClinicalActionDropdown({
                 className="w-full py-2 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[#0B2F64] dark:text-blue-400 border border-slate-200 dark:border-slate-700 text-xs font-black flex items-center justify-center gap-2 shadow-xs transition"
               >
                 <Printer className="w-4 h-4" />
-                <span>Explorar Todos los Formatos NOM-024 (8 Docs)</span>
+                <span>Explorar Todos los Formatos de Impresión</span>
               </button>
             )}
           </div>
