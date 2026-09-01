@@ -37,7 +37,6 @@ import {
   Info,
   Zap,
   BookOpen,
-  ChevronRight,
   Trash2,
   Check,
 } from '../../constants/icons';
@@ -641,281 +640,228 @@ export function HistoriaClinicaSuite({
         onOpenCalculators={() => setShowCalculatorsModal(true)}
       />
 
-      {/* 3. RESPONSIVE DUAL-PANE LAYOUT: LEFT SIDEBAR (3 COLS) + MAIN FORMS (9 COLS) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      {/* 3. CINTA Y PANEL SUPERIOR DE SECCIONES CLÍNICAS (STICKY TOP RIBBON) */}
+      <div className="sticky top-0 z-30 space-y-2.5 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md pb-3 pt-1 border-b border-slate-200 dark:border-slate-800 shadow-xs">
         
-        {/* =========================================================================
-            PANEL LATERAL IZQUIERDO DE NAVEGACIÓN Y ACCIONES RÁPIDAS (3 COLS)
-            ========================================================================= */}
-        <aside className="xl:col-span-3 space-y-3 xl:sticky xl:top-2 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto pr-1">
+        {/* Fila 1: Resumen del Paciente, Modalidad NOM-004, Auditoría y Herramientas Rápidas */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           
-          {/* Card 1: Ficha Demográfica del Paciente */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#0B2F64]/10 dark:bg-blue-900/30 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center font-bold text-sm shrink-0 border border-blue-200 dark:border-blue-800">
-                <User className="w-5 h-5" />
+          {/* Ficha Resumida del Paciente */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[#0B2F64]/10 dark:bg-blue-900/30 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center font-bold text-xs shrink-0 border border-blue-200 dark:border-blue-800">
+              <User className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-xs" title={patient.nombre}>
+                  {patient.nombre || 'Paciente'}
+                </span>
+                <span className="text-[10px] font-mono text-slate-400 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  {patient.id}
+                </span>
               </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-black text-slate-900 dark:text-white leading-tight truncate" title={patient.nombre}>
-                  {patient.nombre || 'Paciente sin nombre'}
-                </h2>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5 font-medium">
-                  <span>{ageLabel(patient)}</span>
-                  <span>•</span>
-                  <span>{patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : 'Sexo N/E'}</span>
-                  {(patient as any).tipoSangre && (
-                    <>
-                      <span>•</span>
-                      <span className="font-bold text-[#0B2F64] dark:text-blue-400">{(patient as any).tipoSangre}</span>
-                    </>
-                  )}
-                </div>
-                <div className="text-[10.5px] text-slate-600 dark:text-slate-300 mt-1 font-semibold flex items-center gap-1">
-                  <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                    {patient.aseguradora || 'Particular'}
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-semibold mt-0.5">
+                <span>{ageLabel(patient)}</span>
+                <span>•</span>
+                <span>{patient.sexo === 'M' ? 'Masc' : patient.sexo === 'F' ? 'Fem' : 'N/E'}</span>
+                {(patient as any).tipoSangre && (
+                  <>
+                    <span>•</span>
+                    <span className="font-bold text-[#0B2F64] dark:text-blue-400">{(patient as any).tipoSangre}</span>
+                  </>
+                )}
+                {alergiasTexto.trim().length > 0 && (
+                  <span className="text-red-600 dark:text-red-400 font-bold flex items-center gap-0.5 truncate max-w-[150px]">
+                    ⚠️ {alergiasTexto}
                   </span>
-                  <span className="text-[10px] text-slate-400 font-mono">Folio: {patient.id}</span>
-                </div>
+                )}
               </div>
-            </div>
-
-            {/* Chip de Alerta de Alergias */}
-            {alergiasTexto.trim().length > 0 && (
-              <div className="mt-3 p-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs font-bold flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-                <span className="truncate">Alergias: {alergiasTexto}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Card 2: Conmutador de Modalidad (Adulto | Pediátrico | Recién Nacido) */}
-          <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block px-1">
-              Modalidad Clínica NOM-004
-            </span>
-            <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
-              <button
-                type="button"
-                onClick={() => setModalidad('adulto')}
-                disabled={fieldsLocked}
-                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 ${
-                  modalidad === 'adulto'
-                    ? 'bg-[#0B2F64] text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>Adulto</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalidad('pediatrico')}
-                disabled={fieldsLocked}
-                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 ${
-                  modalidad === 'pediatrico'
-                    ? 'bg-[#1F4E79] text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Heart className="w-3.5 h-3.5" />
-                <span>Ped</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalidad('rn')}
-                disabled={fieldsLocked}
-                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 ${
-                  modalidad === 'rn'
-                    ? 'bg-[#2563eb] text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Baby className="w-3.5 h-3.5" />
-                <span>RN</span>
-              </button>
             </div>
           </div>
 
-          {/* Card 3: Botón Destacado «Autorellenar NEG (Interrogados y Negados)» */}
-          <div className="space-y-2">
+          {/* Modalidad NOM-004 */}
+          <div className="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setModalidad('adulto')}
+              disabled={fieldsLocked}
+              className={`py-1 px-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
+                modalidad === 'adulto'
+                  ? 'bg-[#0B2F64] text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>Adulto</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalidad('pediatrico')}
+              disabled={fieldsLocked}
+              className={`py-1 px-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
+                modalidad === 'pediatrico'
+                  ? 'bg-[#1F4E79] text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Heart className="w-3.5 h-3.5" />
+              <span>Ped</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalidad('rn')}
+              disabled={fieldsLocked}
+              className={`py-1 px-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
+                modalidad === 'rn'
+                  ? 'bg-[#2563eb] text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Baby className="w-3.5 h-3.5" />
+              <span>RN</span>
+            </button>
+          </div>
+
+          {/* Botones de Acción Rápida (Autorellenar NEG + NOM-024 + Herramientas) */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleAutorellenarNeg}
               disabled={fieldsLocked}
-              className="w-full py-3 px-3.5 rounded-2xl bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] hover:from-[#1F4E79] hover:to-[#1e40af] text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed min-h-[46px]"
-              title="Rellena en 1-click AHF, APNP, APP, Alergias e Interrogatorio con antecedentes negativos estándar sin sobreescribir datos existentes"
+              className="py-1.5 px-3 rounded-xl bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] hover:from-[#1F4E79] hover:to-[#1e40af] text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition active:scale-95 disabled:opacity-50 min-h-[36px]"
+              title="Rellena antecedentes negativos estándar en 1-click"
             >
-              <Sparkles className="w-4 h-4 text-blue-200" />
-              <span>Autorellenar NEG (Negados)</span>
+              <Sparkles className="w-3.5 h-3.5 text-blue-200" />
+              <span>Autorellenar NEG</span>
             </button>
+
             <button
               type="button"
               onClick={() => setShowNom024Modal(true)}
-              className="w-full py-2.5 px-3.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[#0B2F64] dark:text-blue-400 font-bold text-xs flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 shadow-xs transition transform active:scale-98 min-h-[42px]"
-              title="Imprimir cualquiera de los 8 documentos clínicos NOM-024 (Indicaciones, Evolución, Interconsulta, Egreso, etc.)"
+              className="py-1.5 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[#0B2F64] dark:text-blue-400 font-bold text-xs flex items-center gap-1.5 border border-slate-300 dark:border-slate-700 shadow-xs transition active:scale-95 min-h-[36px]"
+              title="Visualizar formatos clínicos oficiales NOM-024"
             >
-              <Printer className="w-4 h-4 text-[#0B2F64] dark:text-blue-400" />
-              <span>Formatos NOM-024 (8 Docs)</span>
+              <Printer className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-400" />
+              <span>Formatos NOM-024</span>
             </button>
-            {showNegFeedback && (
-              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold text-center animate-in fade-in flex items-center justify-center gap-1.5">
-                <Check className="w-3.5 h-3.5" />
-                <span>Antecedentes negativos aplicados correctamente</span>
-              </div>
-            )}
-          </div>
 
-          {/* Card 4: Barra Global de Progreso NOM-004 & Auditoría */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#0B2F64] dark:text-blue-400" />
-                Progreso NOM-004
-              </span>
-              <span className="text-xs font-mono font-black text-[#0B2F64] dark:text-blue-400">
-                {completedCount}/{activeNavItems.length} completas · {completionPercentage}%
-              </span>
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-400" />
+              <span>{completedCount}/{activeNavItems.length} ({completionPercentage}%)</span>
+              <button
+                type="button"
+                onClick={() => setShowAuditDetails((p) => !p)}
+                className="text-[11px] text-[#0B2F64] dark:text-blue-400 font-black hover:underline ml-1"
+              >
+                Auditoría {audit.score}%
+              </button>
             </div>
-            <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-200 dark:border-slate-700">
-              <div
-                className={`h-full transition-all duration-500 ${
-                  completionPercentage >= 90
-                    ? 'bg-emerald-500'
-                    : completionPercentage >= 50
-                    ? 'bg-blue-600'
-                    : 'bg-amber-500'
+
+            <button
+              type="button"
+              onClick={() => setShowCalculatorsModal(true)}
+              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-amber-500 border border-slate-200 dark:border-slate-700 shadow-xs transition"
+              title="Calculadoras Clínicas"
+            >
+              <Zap className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowVademecumModal(true)}
+              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-blue-600 border border-slate-200 dark:border-slate-700 shadow-xs transition"
+              title="Vademécum"
+            >
+              <BookOpen className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowResumenModal(true)}
+              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[#0B2F64] dark:text-blue-400 border border-slate-200 dark:border-slate-700 shadow-xs transition"
+              title="Resumen Clínico SOAP"
+            >
+              <FileText className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => downloadHistoriaClinicaDocx({ ...patient, historiaClinicaNom004: nota }, profile, nota)}
+              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-xs transition"
+              title="Descargar Docx Word"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Desglose de Auditoría NOM-004 */}
+        {showAuditDetails && (
+          <div className="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-md space-y-2 animate-in fade-in">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+              <span className="flex items-center gap-1.5">
+                <Info className="w-4 h-4 text-[#0B2F64] dark:text-blue-400" />
+                <span>Auditoría de Calidad del Expediente Clínico (NOM-004)</span>
+              </span>
+              <span className="font-mono text-[#0B2F64] dark:text-blue-400">{audit.score}% de cumplimiento</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-700 text-xs">
+              {audit.items.map((item) => (
+                <div key={item.id} className="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/60">
+                  <span className="truncate pr-2 text-slate-600 dark:text-slate-300">{item.label}</span>
+                  <span className={item.cumplido ? 'text-emerald-600 font-black' : 'text-rose-600 font-bold'}>
+                    {item.cumplido ? '✓' : '✗'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Feedback de Autorellenar NEG */}
+        {showNegFeedback && (
+          <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold text-center animate-in fade-in flex items-center justify-center gap-1.5">
+            <Check className="w-3.5 h-3.5" />
+            <span>Antecedentes negativos aplicados correctamente en todas las secciones</span>
+          </div>
+        )}
+
+        {/* CINTA HORIZONTAL DE 11 SECCIONES CLÍNICAS */}
+        <nav className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
+          {activeNavItems.map((sec) => {
+            const isActive = activeSectionId === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => scrollToSection(sec.id)}
+                className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[34px] ${
+                  isActive
+                    ? 'bg-[#0B2F64] text-white shadow-sm ring-2 ring-blue-400/40 font-black'
+                    : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/80 border border-slate-200/90 dark:border-slate-700'
                 }`}
-                style={{ width: `${completionPercentage}%` }}
-              />
-            </div>
-
-            {/* Score de Auditoría con Botón de Detalle */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 font-semibold">Cumplimiento Legal:</span>
-              <button
-                type="button"
-                onClick={() => setShowAuditDetails((prev) => !prev)}
-                className="text-xs font-bold text-[#0B2F64] dark:text-blue-400 hover:underline flex items-center gap-1"
               >
-                <span>{audit.score}% ({audit.aptoParaFirma ? '✓ Apto' : '⚠️ Pendiente'})</span>
-                <ChevronRight className={`w-3.5 h-3.5 transition-transform ${showAuditDetails ? 'rotate-90' : ''}`} />
+                <span className={`w-4 h-4 rounded-md flex items-center justify-center text-[10px] font-black shrink-0 ${
+                  isActive ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
+                }`}>
+                  {sec.num}
+                </span>
+                <span>{sec.shortLabel}</span>
+                {sec.isComplete ? (
+                  <CheckCircle className={`w-3.5 h-3.5 ${isActive ? 'text-emerald-300' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                ) : sec.isPartial ? (
+                  <div className={`w-2 h-2 rounded-full ${isActive ? 'bg-amber-300' : 'bg-amber-500'}`} />
+                ) : null}
               </button>
-            </div>
+            );
+          })}
+        </nav>
+      </div>
 
-            {showAuditDetails && (
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1 text-[11px] animate-in fade-in">
-                {audit.items.slice(0, 6).map((item) => (
-                  <div key={item.id} className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                    <span className="truncate pr-2">{item.label}</span>
-                    <span className={item.cumplido ? 'text-emerald-600 font-bold' : 'text-rose-600'}>
-                      {item.cumplido ? '✓' : '✗'}
-                    </span>
-                  </div>
-                ))}
-                {audit.sugerencias.length > 0 && (
-                  <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10.5px] flex items-center gap-1 mt-1">
-                    <Info className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{audit.sugerencias[0]}</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Card 5: Menú Vertical de 11 Secciones Clínicas con Scroll Spy */}
-          <nav className="p-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
-            <div className="px-3 py-1.5 text-[10.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center justify-between">
-              <span>Secciones Clínicas</span>
-              <span>11 Secciones</span>
-            </div>
-            <div className="space-y-0.5">
-              {activeNavItems.map((sec) => {
-                const isActive = activeSectionId === sec.id;
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => scrollToSection(sec.id)}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-between group min-h-[38px] ${
-                      isActive
-                        ? 'bg-[#0B2F64] text-white shadow-sm font-bold'
-                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <span className={`w-5 h-5 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 ${
-                        isActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                      }`}>
-                        {sec.num}
-                      </span>
-                      <span className="truncate">{sec.shortLabel}</span>
-                    </div>
-
-                    <div className="shrink-0 ml-1.5">
-                      {sec.isComplete ? (
-                        <CheckCircle className={`w-4 h-4 ${isActive ? 'text-emerald-300' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                      ) : sec.isPartial ? (
-                        <div className={`w-2.5 h-2.5 rounded-full ${isActive ? 'bg-amber-300' : 'bg-amber-500'}`} />
-                      ) : (
-                        <div className={`w-2.5 h-2.5 rounded-full border ${isActive ? 'border-slate-300' : 'border-slate-300 dark:border-slate-600'}`} />
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-
-          {/* Card 6: Accesos a Herramientas y Exportaciones */}
-          <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block px-1">
-              Herramientas Clínicas
-            </span>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowCalculatorsModal(true)}
-                className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition"
-              >
-                <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span className="truncate">Calculadoras</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowVademecumModal(true)}
-                className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span className="truncate">Vademécum</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowResumenModal(true)}
-                className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition"
-              >
-                <FileText className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-400 shrink-0" />
-                <span className="truncate">Resumen SOAP</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => downloadHistoriaClinicaDocx({ ...patient, historiaClinicaNom004: nota }, profile, nota)}
-                className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition"
-              >
-                <Download className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 shrink-0" />
-                <span className="truncate">Docx Word</span>
-              </button>
-            </div>
-          </div>
-        </aside>
-
-        {/* =========================================================================
-            PANEL PRINCIPAL: FORMULARIOS CLÍNICOS ESTRUCTURADOS (9 COLS)
-            ========================================================================= */}
-        <main className="xl:col-span-9 space-y-5">
-          <HisPanel
-            title="Hospital Médica de la Ciudad — Historia Clínica NOM-004"
+      {/* 4. FORMULARIOS CLÍNICOS ESTRUCTURADOS (ANCHO COMPLETO 100%) */}
+      <main className="space-y-5 w-full">
+        <HisPanel
+          title="Hospital Médica de la Ciudad — Historia Clínica NOM-004"
             subtitle={
               fieldsLocked && hasData
                 ? 'Expediente clínico guardado — pulse Editar para modificar'
@@ -1967,7 +1913,6 @@ export function HistoriaClinicaSuite({
             </div>
           </HisPanel>
         </main>
-      </div>
 
       {/* MODALES CLÍNICOS */}
       <ResumenClinicoModal
