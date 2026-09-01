@@ -15,6 +15,7 @@ import { SolicitudesTab } from '../SolicitudesTab';
 import { RecetaTab } from '../RecetaTab';
 import { Nom004Tab } from '../Nom004Tab';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
+import { ChevronRight } from '../../constants/icons';
 
 export interface UrgenciasWorkspaceProps {
   theme: Theme;
@@ -116,10 +117,22 @@ export function UrgenciasWorkspace({
         onStatusFilter={setStatusFilter}
         onSelect={(id) => {
           onSelectPatient(id);
-          setIsSidebarOpen(false);
         }}
         onClose={() => setIsSidebarOpen(false)}
       />
+      )}
+
+      {!isSidebarOpen && !hcFocus && (
+        <button
+          type="button"
+          onClick={() => setIsSidebarOpen(true)}
+          className="fixed left-0 top-28 z-30 bg-mdc-navy hover:bg-blue-800 text-white py-2 px-2 rounded-r-xl shadow-xl border border-l-0 border-cyan-400/50 flex items-center gap-1 text-xs font-bold transition-all"
+          title="Abrir lista de pacientes"
+          aria-label="Abrir lista de pacientes"
+        >
+          <ChevronRight className="w-4 h-4 text-cyan-300" />
+          <span className="hidden sm:inline">Pacientes</span>
+        </button>
       )}
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">

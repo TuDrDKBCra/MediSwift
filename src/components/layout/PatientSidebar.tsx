@@ -3,7 +3,7 @@ import { ESTADOS_PACIENTE } from '../../constants/catalogs';
 import { STATUS_CONFIG } from '../../constants/patientStatus';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatReceptionDateTime } from '../../utils/datetime';
-import { X } from '../../constants/icons';
+import { ChevronLeft } from '../../constants/icons';
 import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
@@ -44,15 +44,19 @@ export function PatientSidebar({
       aria-label="Cola de pacientes"
     >
       <div className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-200 border-slate-300'}`}>
-        <span className={`text-[10px] font-bold uppercase tracking-widest ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Cola de urgencias</span>
+        <span className={`text-[10px] font-bold uppercase tracking-widest ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+          Cola de urgencias ({patients.length})
+        </span>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="lg:hidden p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/50 transition"
-            aria-label="Cerrar panel de pacientes"
+            className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700/50 transition flex items-center gap-1 text-xs font-semibold"
+            aria-label="Colapsar panel de pacientes"
+            title="Colapsar panel de pacientes"
           >
-            <X className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4" />
+            <span className="text-[10px] hidden sm:inline">Colapsar</span>
           </button>
         )}
       </div>

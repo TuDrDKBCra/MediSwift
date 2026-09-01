@@ -76,7 +76,6 @@ export function useAppNavigation({
         const tab = getDefaultTab(effectiveRole);
         if (tab) setActiveTab(tab);
       }
-      setIsSidebarOpen(false);
     },
     [effectiveRole],
   );
