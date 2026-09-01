@@ -122,6 +122,11 @@ export function useSessionSecurity({
       const hiddenAt = hiddenAtRef.current;
       hiddenAtRef.current = null;
 
+      if (hiddenAt && Date.now() - hiddenAt >= HARD_LOGOUT_MS) {
+        performHardLogout();
+        return;
+      }
+
       if (hiddenAt && Date.now() - hiddenAt >= TAB_HIDDEN_LOCK_MS && softLockEnabled) {
         triggerSoftLock();
         return;

@@ -10,7 +10,7 @@ import { PatientSidebar } from './PatientSidebar';
 import { PatientVisitHub } from '../PatientVisitHub';
 import { BrandLogo } from '../BrandLogo';
 import { SignosVitalesTab } from '../SignosVitalesTab';
-import { NotaMedicaTab } from '../NotaMedicaTab';
+import { HistoriaClinicaSuite } from '../clinical/HistoriaClinicaSuite';
 import { SolicitudesTab } from '../SolicitudesTab';
 import { RecetaTab } from '../RecetaTab';
 import { Nom004Tab } from '../Nom004Tab';
@@ -193,13 +193,13 @@ export function UrgenciasWorkspace({
                   )}
                   {activeTab === 'nota' && (
                     <div className="flex-1 min-h-0 flex flex-col">
-                    <NotaMedicaTab
-                      patient={activePatient}
-                      onSave={onSavePatient}
-                      theme={theme}
-                      readOnly={tabReadOnly}
-                      profile={uiProfile}
-                    />
+                      <HistoriaClinicaSuite
+                        patient={activePatient}
+                        onSave={onSavePatient}
+                        theme={theme}
+                        readOnly={tabReadOnly}
+                        profile={uiProfile}
+                      />
                     </div>
                   )}
                   {activeTab === 'solicitudes' && (
