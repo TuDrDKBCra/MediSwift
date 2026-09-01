@@ -41,6 +41,7 @@ import {
   Check,
 } from '../../constants/icons';
 import { ClinicalActionDropdown } from './ClinicalActionDropdown';
+import { FormatoEditorModal } from './FormatoEditorModal';
 import { AcheSwiftLauncher } from './AcheSwiftLauncher';
 import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
 import { acheSwiftToNom004 } from '../../utils/acheSwiftAdapter';
@@ -88,6 +89,8 @@ export function HistoriaClinicaSuite({
   );
   const [showResumenModal, setShowResumenModal] = useState(false);
   const [showNom024Modal, setShowNom024Modal] = useState(false);
+  const [showFormatEditorModal, setShowFormatEditorModal] = useState(false);
+  const [formatEditorId, setFormatEditorId] = useState<string>('sol_lab');
   const [showCalculatorsModal, setShowCalculatorsModal] = useState(false);
   const [showVademecumModal, setShowVademecumModal] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -743,6 +746,10 @@ export function HistoriaClinicaSuite({
               nota={nota}
               theme={theme}
               onOpenNom024Modal={() => setShowNom024Modal(true)}
+              onOpenFormatEditor={(id) => {
+                if (id) setFormatEditorId(id);
+                setShowFormatEditorModal(true);
+              }}
             />
 
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
@@ -1931,6 +1938,16 @@ export function HistoriaClinicaSuite({
         theme={theme}
         profile={profile}
         nota={nota}
+      />
+
+      <FormatoEditorModal
+        isOpen={showFormatEditorModal}
+        onClose={() => setShowFormatEditorModal(false)}
+        patient={patient}
+        theme={theme}
+        profile={profile}
+        nota={nota}
+        initialFormatId={formatEditorId}
       />
 
       {showCalculatorsModal && (

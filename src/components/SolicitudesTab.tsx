@@ -23,6 +23,7 @@ import { EMERGENCY_ORDER_BUNDLES, type EmergencyBundle } from '../constants/clin
 import { syncPatientFinanzas } from '../services/billingEngine';
 import { ConsentimientoTab } from './ConsentimientoTab';
 import { ClinicalActionDropdown } from './clinical/ClinicalActionDropdown';
+import { FormatoEditorModal } from './clinical/FormatoEditorModal';
 
 export type SolicitudSubTab = 'ordenes' | 'consentimiento' | 'interconsulta';
 
@@ -87,6 +88,8 @@ export const SolicitudesTab = ({
 }: Props) => {
   const physician = physicianFromProfile(profile);
   const [activeSubTab, setActiveSubTab] = useState<SolicitudSubTab>(initialSubTab);
+  const [showFormatEditor, setShowFormatEditor] = useState(false);
+  const [formatEditorId, setFormatEditorId] = useState<string>('sol_lab');
 
   const [solicitudes, setSolicitudes] = useState<Solicitudes>(
     patient.solicitudes || { lab: '', imaging: '', especialidad: '', labNotas: '', imagingNotas: '' }
@@ -357,6 +360,10 @@ export const SolicitudesTab = ({
                     profile={profile}
                     theme={theme}
                     buttonLabel="Solicitudes y Notas"
+                    onOpenFormatEditor={(id) => {
+                      if (id) setFormatEditorId(id);
+                      setShowFormatEditor(true);
+                    }}
                   />
                 }
               />
@@ -597,6 +604,15 @@ export const SolicitudesTab = ({
           </div>
         </HisPanel>
       )}
+
+      <FormatoEditorModal
+        isOpen={showFormatEditor}
+        onClose={() => setShowFormatEditor(false)}
+        patient={patient}
+        theme={theme}
+        profile={profile}
+        initialFormatId={formatEditorId}
+      />
     </div>
   );
 };

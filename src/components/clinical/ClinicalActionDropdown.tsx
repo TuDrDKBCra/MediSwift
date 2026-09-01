@@ -39,6 +39,7 @@ interface Props {
   nota?: NotaMedicaNom004;
   theme?: Theme;
   onOpenNom024Modal?: () => void;
+  onOpenFormatEditor?: (formatId?: string) => void;
   className?: string;
   buttonLabel?: string;
 }
@@ -48,6 +49,7 @@ export function ClinicalActionDropdown({
   profile,
   nota,
   onOpenNom024Modal,
+  onOpenFormatEditor,
   className = '',
   buttonLabel = 'Solicitudes y Notas',
 }: Props) {
@@ -325,9 +327,13 @@ export function ClinicalActionDropdown({
         openAcheSwiftWindow(patient, profile, 'interconsulta');
         break;
 
-      // 4. MODAL NOM-024
+      // 4. MODAL NOM-024 Y EDITOR DE FORMATOS
       case 'open_nom024_modal':
         if (onOpenNom024Modal) onOpenNom024Modal();
+        break;
+
+      case 'open_format_editor':
+        if (onOpenFormatEditor) onOpenFormatEditor();
         break;
 
       default:
@@ -604,9 +610,20 @@ export function ClinicalActionDropdown({
             </div>
           </div>
 
-          {/* Footer del menú con acceso a modal completo */}
-          {onOpenNom024Modal && (
-            <div className="p-2 bg-slate-50 dark:bg-slate-800/60 sticky bottom-0">
+          {/* Footer del menú con acceso a modal completo y editor de formatos */}
+          <div className="p-2 bg-slate-50 dark:bg-slate-800/60 sticky bottom-0 space-y-1.5">
+            {onOpenFormatEditor && (
+              <button
+                type="button"
+                onClick={() => handleAction('open_format_editor')}
+                className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-2 shadow-xs transition"
+              >
+                <ClipboardList className="w-4 h-4" />
+                <span>⚙️ Editor de Plantillas y Textos (13 Formatos)</span>
+              </button>
+            )}
+
+            {onOpenNom024Modal && (
               <button
                 type="button"
                 onClick={() => handleAction('open_nom024_modal')}
@@ -615,8 +632,8 @@ export function ClinicalActionDropdown({
                 <Printer className="w-4 h-4" />
                 <span>Explorar Todos los Formatos NOM-024 (8 Docs)</span>
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>

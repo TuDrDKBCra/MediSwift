@@ -84,10 +84,13 @@ export function buildPrintToolbar(title: string): string {
   return `
   <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:8px;margin-bottom:16px;box-shadow:0 4px 12px rgba(0,0,0,0.2);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
     <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">Documento Generado</span>
+      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">Documento Clínico</span>
       <span style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(title)}</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px;shrink:0;">
+      <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;">
+        ✏️ Editar Texto
+      </button>
       <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;">
         🖨️ Imprimir
       </button>
@@ -95,7 +98,24 @@ export function buildPrintToolbar(title: string): string {
         ✖️ Cerrar
       </button>
     </div>
-  </div>`;
+  </div>
+  <div id="editAlert" class="no-print" style="display:none;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:8px 12px;border-radius:6px;font-size:11px;font-weight:600;margin-bottom:12px;font-family:-apple-system,sans-serif;">
+    💡 <strong>Modo de Edición Activo:</strong> Haga clic en cualquier texto, párrafo, tabla o diagnóstico para modificarlo o redactar su información personalizada antes de imprimir.
+  </div>
+  <script>
+    function toggleDocumentEditing() {
+      var isEditable = document.body.contentEditable === 'true';
+      document.body.contentEditable = isEditable ? 'false' : 'true';
+      var alertBox = document.getElementById('editAlert');
+      var btn = document.getElementById('toggleEditBtn');
+      if (alertBox) alertBox.style.display = isEditable ? 'none' : 'block';
+      if (btn) {
+        btn.innerHTML = isEditable ? '✏️ Editar Texto' : '💾 Finalizar Edición';
+        btn.style.background = isEditable ? '#1e293b' : '#059669';
+        btn.style.color = '#fff';
+      }
+    }
+  </script>`;
 }
 
 export function printClinicalDocument(

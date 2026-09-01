@@ -19,6 +19,7 @@ import {
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
 import { ClinicalActionDropdown } from '../clinical/ClinicalActionDropdown';
+import { FormatoEditorModal } from '../clinical/FormatoEditorModal';
 import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
 import { useBedContext } from '../../contexts/BedContext';
 import { HOSPITAL_CLINICAL_AREAS } from '../../types/beds';
@@ -59,6 +60,8 @@ export function PatientBanner({
 }: Props) {
   const [showCalculators, setShowCalculators] = useState(false);
   const [showBedModal, setShowBedModal] = useState(false);
+  const [showFormatEditor, setShowFormatEditor] = useState(false);
+  const [formatEditorId, setFormatEditorId] = useState<string>('sol_lab');
   const { beds, assignPatientToBed, transferPatientBed, unassignPatientFromBed } = useBedContext();
   const { fecha, hora } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
   const statusInfo = STATUS_CONFIG[patient.estado] || STATUS_CONFIG['Registrado'];
@@ -166,6 +169,10 @@ export function PatientBanner({
             patient={patient}
             profile={profile}
             buttonLabel="Solicitudes y Notas"
+            onOpenFormatEditor={(id) => {
+              if (id) setFormatEditorId(id);
+              setShowFormatEditor(true);
+            }}
           />
           )}
 
@@ -461,6 +468,14 @@ export function PatientBanner({
           </div>
         </div>
       )}
+
+      <FormatoEditorModal
+        isOpen={showFormatEditor}
+        onClose={() => setShowFormatEditor(false)}
+        patient={patient}
+        profile={profile}
+        initialFormatId={formatEditorId}
+      />
     </div>
   );
 }
