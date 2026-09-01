@@ -5,7 +5,7 @@ import { APP_SECTIONS, PRIMARY_NAV } from '../../constants/navigation';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
 import { BrandLogo } from '../BrandLogo';
-import { Plus, Menu } from '../../constants/icons';
+import { Plus, Menu, SlidersHorizontal } from '../../constants/icons';
 import { UserAccountMenu } from '../UserAccountMenu';
 import { BRAND_NAME } from '../../constants/brandMeta';
 
@@ -33,6 +33,7 @@ interface Props {
   canOpenAppearance?: boolean;
   canOpenGeneralSettings?: boolean;
   onOpenAppearance?: () => void;
+  onOpenAccessibility?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
   showPatientCount?: boolean;
@@ -62,6 +63,7 @@ export function Header({
   canOpenAppearance,
   canOpenGeneralSettings,
   onOpenAppearance,
+  onOpenAccessibility,
   onOpenGeneralSettings,
   onOpenShortcuts,
   showPatientCount = true,
@@ -175,6 +177,20 @@ export function Header({
           </span>
         </div>
 
+        {/* Acceso Rápido a Accesibilidad y Letra */}
+        {onOpenAccessibility && (
+          <button
+            type="button"
+            onClick={onOpenAccessibility}
+            className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-cyan-200 hover:text-white border border-cyan-400/40 hover:border-cyan-300 transition min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 shadow-sm"
+            aria-label="Ajustar tamaño de letra, contraste y accesibilidad"
+            title="Accesibilidad: tamaño de letra y contraste"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-cyan-300" strokeWidth={2} aria-hidden />
+            <span className="hidden xl:inline text-xs font-bold">Accesibilidad</span>
+          </button>
+        )}
+
         {activeSection === 'urgencias' && canCreatePatient && (
           <button
             type="button"
@@ -199,6 +215,7 @@ export function Header({
           canOpenAppearance={canOpenAppearance}
           canOpenGeneralSettings={canOpenGeneralSettings}
           onOpenAppearance={onOpenAppearance}
+          onOpenAccessibility={onOpenAccessibility}
           onOpenGeneralSettings={onOpenGeneralSettings}
           onOpenShortcuts={onOpenShortcuts}
           allowedSections={allowedSections}

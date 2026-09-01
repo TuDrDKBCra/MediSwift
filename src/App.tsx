@@ -30,12 +30,14 @@ import { AppSecurityBoundary } from './components/layout/AppSecurityBoundary';
 import { AppBanners } from './components/layout/AppBanners';
 import { AppMainContent } from './components/layout/AppMainContent';
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
+import { AccessibilityModal } from './components/modals/AccessibilityModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { LOCKED_IDENTITY_KEY } from './constants/session';
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
 import { db } from './lib/firebase';
 import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
+import { useUserAccessibility } from './hooks/useUserAccessibility';
 
 const IDENTITY_KEY = 'mediswift_session_identity';
 
@@ -107,6 +109,13 @@ export default function App() {
   } = useChat(user, senderName);
   const { announcements, latest: latestAnnouncement, broadcast, removeAnnouncement } = useAnnouncements(!!user);
   const { control, scheduleSuspension, cancelSuspension, isNoticePeriod, isSuspended } = useSystemControl(!!user);
+
+  const {
+    settings: a11ySettings,
+    updateSettings: updateA11ySettings,
+    resetToDefaults: resetA11yDefaults,
+  } = useUserAccessibility(uiProfile);
+  const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
 
   const triggerNotification = useCallback((text: string, type: Notification['type'] = 'success') => {
     setNotification({ text, type });
@@ -300,6 +309,7 @@ export default function App() {
           canOpenAppearance={allowedSections.includes('apariencia')}
           canOpenGeneralSettings={allowedSections.includes('configuracion')}
           onOpenAppearance={() => setActiveSection('apariencia')}
+          onOpenAccessibility={() => setIsAccessibilityModalOpen(true)}
           onOpenGeneralSettings={() => setActiveSection('configuracion')}
           onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
           showPatientCount={appConfig.showPatientCounter}
@@ -416,6 +426,17 @@ export default function App() {
           scheduleSuspension={scheduleSuspension}
           cancelSuspension={cancelSuspension}
           triggerNotification={triggerNotification}
+        />
+
+        <AccessibilityModal
+          isOpen={isAccessibilityModalOpen}
+          onClose={() => setIsAccessibilityModalOpen(false)}
+          theme={theme}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          settings={a11ySettings}
+          onUpdateSettings={updateA11ySettings}
+          onResetToDefaults={resetA11yDefaults}
         />
         </div>
       </BedProvider>

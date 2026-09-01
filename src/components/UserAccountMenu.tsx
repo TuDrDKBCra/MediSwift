@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   FileText,
   Download,
+  SlidersHorizontal,
 } from '../constants/icons';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 
@@ -33,6 +34,7 @@ interface Props {
   onLogout: () => void;
   onRolePreview?: () => void;
   onOpenAppearance?: () => void;
+  onOpenAccessibility?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
   onOpenPresentation?: () => void;
@@ -54,6 +56,7 @@ export function UserAccountMenu({
   onLogout,
   onRolePreview,
   onOpenAppearance,
+  onOpenAccessibility,
   onOpenGeneralSettings,
   onOpenShortcuts,
   onOpenPresentation,
@@ -153,6 +156,20 @@ export function UserAccountMenu({
               >
                 <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
                 Estado de Plataforma & Roadmap
+              </button>
+            )}
+
+            {onOpenAccessibility && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  onOpenAccessibility();
+                }}
+                className="menu-item text-cyan-200 font-bold"
+              >
+                <SlidersHorizontal className="w-4 h-4 text-cyan-400" strokeWidth={2} />
+                Accesibilidad y Pantalla
               </button>
             )}
 
