@@ -1,62 +1,47 @@
-## 2026-08-25T07:03:20Z
-<USER_REQUEST>
-You are the Physician UI UX Worker (worker_m3).
-Your working directory is: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m3
-Project root: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-Original request file: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
-Master project specification: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
-Survey analysis: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_physician_survey\analysis.md
+## 2026-08-31T22:22:43Z
 
-You MUST read ORIGINAL_REQUEST.md and PROJECT.md before writing code.
+<USER_REQUEST>
+You are Worker M3 on the Clinical History Redesign & Parity project.
+Your working directory is `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m3`.
+You MUST read `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md` and `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md` before starting.
+Also review Explorer 2's findings in `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_2\handoff.md`.
 
 MANDATORY INTEGRITY WARNING:
 DO NOT CHEAT. All implementations must be genuine. DO NOT hardcode test results, create dummy/facade implementations, or circumvent the intended task. A teamwork_preview_auditor will independently verify your work. Integrity violations WILL be detected and your work WILL be rejected.
 
-Mission: Implement Milestone 3 (Physician Workspace & Clinical Interface Overhaul).
-Your Exclusive File Ownership:
-- `src/components/clinical/ClinicalCommandCenter.tsx`
-- `src/components/clinical/TelemetryGlanceBar.tsx`
-- `src/components/clinical/HistoriaClinicaSuite.tsx`
-- `src/components/NotaMedicaTab.tsx`
-- `src/components/SignosVitalesTab.tsx`
-- `src/components/SolicitudesTab.tsx`
-- `src/components/RecetaTab.tsx`
-- `src/components/Nom004Tab.tsx`
-- `src/components/Cie10Search.tsx`
+Your write ownership (files you own exclusively):
+- `src/types.ts`
+- `src/utils/pdfFormHelpers.ts`
+- `src/utils/acheSwiftAdapter.ts`
+- `src/utils/chubbFill.ts`
+- `src/utils/qualitasFill.ts`
+- `src/utils/informeHcMap.ts`
+- `src/components/ReceptionModal.tsx`
+- `src/components/PatientEditModal.tsx`
 
-Key Implementation Details:
-1. Sticky Clinical Command Center (`src/components/clinical/ClinicalCommandCenter.tsx`):
-   - Fixed sticky top quick-action bar for doctors.
-   - 6 One-Click SOAP Note Macros:
-     1. Síndrome Coronario Agudo / Dolor Precordial (SCA)
-     2. Politrauma / Trauma Mayor
-     3. Neumonía / Infección Respiratoria Aguda Grave (IRAS)
-     4. Abdomen Agudo / Quirúrgico
-     5. Crisis Hipertensiva (Emergencia/Urgencia)
-     6. Gastroenteritis Aguda con Deshidratación
-   - 4 Emergency Diagnostic & Treatment Order Triggers:
-     1. Código Infarto (ECG, Troponinas, CPK-MB, Doble antiagregación, O2)
-     2. Código Sepsis / Choque (Lactato, Hemocultivos, BH, QS, Carga cristaloide, Antibiótico)
-     3. Código Trauma / TCE (TAC simple, Serie de trauma, Tipo y RH, Inmovilización)
-     4. Código Broncoespasmo (Nebulizaciones Salbutamol/Ipratropio, Hidrocortisona, O2)
-   - 5 High-Frequency Prescription Regimens (Analgesia, Gastroprotección, Antiemético, Antibioticoterapia, Soluciones IV).
-2. Telemetry Glance Bar (`src/components/clinical/TelemetryGlanceBar.tsx`):
-   - Persistent elevated status bar with Shock Index alert (> 0.9 pulsating warning), PAM, SpO2, Temp, Capillary Glycemia, Glasgow Coma Scale, and Allergy Shield.
-3. Clinical Ergonomics & Progressive Disclosure (`src/components/clinical/HistoriaClinicaSuite.tsx`, `src/components/NotaMedicaTab.tsx`):
-   - Dual-pane desktop layout (Note narrative on Left, Telemetry/Orders/Calculators on Right on >= 1280px).
-   - Floating section quick-jump pills: `[1. Motivo] [2. Antecedentes] [3. Exploración] [4. CIE-10] [5. Plan]`.
-   - Maintain debounced autosave (1,500ms), `localStorage` drafts, and `BroadcastChannel` cross-window sync with Ache-Swift.
-4. Fast CIE-10 Search & Decision Assist (`src/components/Cie10Search.tsx`):
-   - Keyboard-friendly navigation, instant search chips for emergency frequent diagnoses, and drug-drug allergy checks.
-5. WCAG 2.2 Touch Target Compliance & Material 3 Styling:
-   - Ensure all interactive buttons, chips, and selector controls have >= 44x44px hit targets for tablet ward rounds.
-   - Material 3 tonal surface containers, rounded-2xl cards, pill-shaped action buttons, and clear typographical hierarchy.
+Scope of Work for Milestone M3 (Strict Patient Name/Surname Discrete Fields & Mapping):
+1. In `src/types.ts`:
+   - Add discrete fields to `Patient` interface:
+     - `primerNombre?: string;`
+     - `segundoNombre?: string;`
+     - `apellidoPaterno?: string;`
+     - `apellidoMaterno?: string;`
+2. In `src/utils/pdfFormHelpers.ts`:
+   - Implement `parseMexicanFullName(input: string): StructuredName` (handling single names, 2 tokens [first, last], 3 tokens [first, pat, mat], 4+ tokens [first1 first2, pat, mat], compound particles like "de", "del", "de la", "san", "santa", "los", "las", and comma format "Apellidos, Nombres").
+   - Update `splitPatientName(fullName: string)` to return `{ nombres, apellidoPaterno, apellidoMaterno }` correctly without inverting names and surnames.
+   - Add `formatPatientFullName(p: Partial<Patient>): string`.
+3. In `src/utils/acheSwiftAdapter.ts`:
+   - Fix `splitFullName` and `assembleFullName` so they do NOT rotate or invert names/surnames in round-trip sync.
+   - Map `patient.apellidoPaterno` <-> `asData.apellido_paterno`, `patient.apellidoMaterno` <-> `asData.apellido_materno`, `patient.primerNombre + segundoNombre` <-> `asData.nombres`.
+4. In `src/utils/chubbFill.ts`, `src/utils/qualitasFill.ts`, and `src/utils/informeHcMap.ts`:
+   - Ensure insurer PDF fields ("Apellidos del Paciente" / "Nombre del Paciente") receive the proper respective fields without inversion.
+5. In `src/components/ReceptionModal.tsx` and `src/components/PatientEditModal.tsx`:
+   - Upgrade the patient demographic form to capture structured inputs: `primerNombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno`, with auto-derivation of `nombre`.
+6. Run verification commands in `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad`:
+   - `node scripts/test-ache-swift-sync.mjs`
+   - `npx tsc -b`
+   - `npm run build`
+   Ensure all finish with 0 errors.
 
-Verification:
-- Run `npm run build` to ensure clean TypeScript compilation with zero errors.
-- Run `node scripts/test-e2e-suite.mjs` to ensure all existing tests pass.
-- Run `node scripts/test-clinical-edge-cases.mjs` to ensure clinical calculators and edge case tests pass.
-
-Write your completion report to `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m3\handoff.md`.
-Send message to parent when complete.
+Write a complete report to `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m3\handoff.md` and send a completion message to parent with test outputs.
 </USER_REQUEST>

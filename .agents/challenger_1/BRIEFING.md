@@ -1,51 +1,50 @@
-# BRIEFING — 2026-08-31T08:27:30Z
+# BRIEFING — 2026-08-31T22:45:00Z
 
 ## Mission
-Adversarially challenge and empirically test the implementation of R1 and R3 for MediSwift & AcheSwift integration.
+Empirical stress-testing of Clinical History Redesign & Parity: Mexican Name Parser (30+ cases), Multi-Cycle MediSwift <-> AcheSwift Sync Drift (50 round-trips), 1-Click NEG non-destructive behavior, and Somatometry/BMI/PAM/Shock Index engine.
 
 ## 🔒 My Identity
-- Archetype: challenger
+- Archetype: Empirical Challenger
 - Roles: critic, specialist
 - Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_1
-- Original parent: 2c080bad-2198-48c5-87d9-383d8d470816
-- Milestone: M1-M4 (R1 & R3 focus)
+- Original parent: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Milestone: M6 / Challenger Validation
 - Instance: 1 of 2
 
 ## 🔒 Key Constraints
-- Review-only — do NOT modify implementation code
-- Run verification code empirically — do not trust worker claims without empirical proof
-- Focus strictly on R1 and R3 verification + build/typecheck verification
+- Review-only — do NOT modify implementation code directly unless reporting findings
+- Strictly empirical: write generator/oracles/stress harnesses and execute them
+- Standalone stress test in scripts/test-challenger-1-stress.mjs
+- Test suites execution: challenger stress, clinical parity suite, ache swift sync, tsc -b
 
 ## Current Parent
-- Conversation ID: 2c080bad-2198-48c5-87d9-383d8d470816
-- Updated: 2026-08-31T08:27:30Z
+- Conversation ID: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Updated: 2026-08-31T22:45:00Z
 
 ## Review Scope
-- **Files reviewed**:
-  - R1: `src/hooks/useAuth.ts`, `src/hooks/useUsers.ts`, `src/views/UsersAdminView.tsx`, `src/components/EditUserModal.tsx`, `src/constants/institution.ts`, `src/constants/permissions.ts`.
-  - R3: `src/components/SolicitudesTab.tsx`, `src/components/ConsentimientoTab.tsx`, `src/constants/catalogs.ts`, `src/components/layout/UrgenciasWorkspace.tsx`, `src/components/layout/HisModuleNav.tsx`.
-- **Interface contracts**: `ORIGINAL_REQUEST.md`, `PROJECT.md`, `worker_m1_m4_gen2/handoff.md`.
-- **Review criteria**: Empirical correctness, resilience against edge cases, stress testing, build/typecheck validity.
+- **Files to review**:
+  - src/utils/pdfFormHelpers.ts
+  - src/utils/acheSwiftAdapter.ts
+  - src/types/nom004.ts
+  - src/services/clinicalEngine/somatometry.ts
+  - src/components/clinical/HistoriaClinicaSuite.tsx
+  - src/theme/hospitalTheme.ts
+  - src/index.css
+- **Interface contracts**: PROJECT.md, TEST_READY.md, ORIGINAL_REQUEST.md
+- **Review criteria**: Empirical correctness, boundary robustness, 0% sync drift, non-destructive NEG, 0 build errors
 
 ## Attack Surface
 - **Hypotheses tested**:
-  1. Auto-bootstrap fallback in useAuth triggers on initial empty databases with admin role. -> CONFIRMED.
-  2. Local persistence keys (`mediswift_auth_user`, `hc_staff_authenticated`, `mediswift_last_activity`) persist across tabs and are wiped on logout. -> CONFIRMED.
-  3. `BroadcastChannel('mediswift_auth_sync')` synchronizes login and triggers eviction on logout across open windows. -> CONFIRMED.
-  4. Deactivation flag `activo: false` returns null profile and immediately signs out user. -> CONFIRMED.
-  5. User creation creates secondary ephemeral Firebase app to preserve admin auth state. -> CONFIRMED.
-  6. Professional license (`cedulaProfesional`) is strictly required for medical roles. -> CONFIRMED.
-  7. `SolicitudesTab.tsx` navigation contains exactly Option 1 (Órdenes), Option 2 (Consentimiento Informado), Option 3 (Interconsulta) in order. -> CONFIRMED.
-  8. Props passed to `ConsentimientoTab` match contract (`patient`, `theme`, `readOnly`, `profile`, `onSave`). -> CONFIRMED.
-  9. `MODULOS_HIS` in `catalogs.ts`, `UrgenciasWorkspace.tsx`, and `HisModuleNav.tsx` contains strictly medical modules with 0 financial/administrative leakage. -> CONFIRMED.
-  10. `npm run build` and `npx tsc --noEmit` pass with exit code 0. -> CONFIRMED.
-
-- **Vulnerabilities found**: None. All R1 and R3 implementations are robust, compliant with NOM-004, and type-safe.
-- **Untested angles**: None within R1 & R3 scope.
-
-## Loaded Skills
-- None requested/applicable.
+  1. Name parser failure on 30+ complex Mexican names (particles, hyphens, accents, comma inversion, mononyms, 4+ names)
+  2. Sync drift / rotation across 50 multi-cycle round-trips MediSwift <-> AcheSwift
+  3. Overwriting or data loss when applying 1-Click NEG to populated vs partial clinical notes
+  4. Calculation errors or crashes in Somatometry (0.5kg - 250kg, tallas, PAM, Shock Index > 0.9)
+- **Vulnerabilities found**: [TBD]
+- **Untested angles**: [TBD]
 
 ## Key Decisions Made
-- Executed full test suite and custom adversarial test scripts (`scripts/test-challenger1-r1-r3.mjs`, `scripts/test-challenger1-deep-stress.mjs`).
-- Verdict: **APPROVE**.
+- Building comprehensive standalone ES module scripts/test-challenger-1-stress.mjs with detailed assertions, metrics, and oracle checks.
+
+## Artifact Index
+- scripts/test-challenger-1-stress.mjs — Standalone stress test suite
+- .agents/challenger_1/handoff.md — Handoff report with final verdict

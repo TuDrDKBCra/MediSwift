@@ -1,14 +1,19 @@
-# Progress — Reviewer 2 (R2 & R4 Review)
+# Progress Tracker — Reviewer 2
 
-**Last visited:** 2026-08-31T08:29:00Z  
-**Current Status:** Review completed with verdict APPROVE. Generating handoff.md and sending completion message.
+Last visited: 2026-08-31T22:47:00Z
+Status: COMPLETED
 
-## Completed Subtasks
-- [x] Initial dispatch receipt and briefing update
-- [x] Investigate R2 files: `HistoriaClinicaSuite.tsx`, `NotaMedicaTab.tsx`, `hospitalBranding.ts`, `clinicalPrintViewer.ts`, `clinicalPdfEngine.ts`, `printDocumentPopup.ts`
-- [x] Investigate R4 files: `navigation.ts`, `SegurosHub.tsx`, `HospitalReceiptPanel.tsx`, `print.ts`
-- [x] Run build & typechecks (`npm run build` [2,078 modules, 0 errors], `npx tsc --noEmit` [0 errors])
-- [x] Perform adversarial edge case testing on receipts and clinical document rendering
-- [x] Write detailed analysis in `analysis.md`
-- [x] Write handoff report in `handoff.md` with APPROVE verdict
-- [ ] Send message to orchestrator
+## Steps
+1. [x] Receive dispatch, create DISPATCH.md and update BRIEFING.md.
+2. [x] Read ORIGINAL_REQUEST.md, PROJECT.md, TEST_READY.md, and worker handoffs.
+3. [x] Execute automated verification commands:
+   - `node scripts/test-clinical-parity-suite.mjs` (160/160 PASSED)
+   - `node scripts/test-ache-swift-sync.mjs` (54/54 PASSED)
+   - `npx tsc -b` (0 errors)
+   - `npm run build` (0 errors, Vite bundle built in 27.35s)
+4. [x] Review discrete patient name/surname fields (`primerNombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno`) across types, helpers, modals.
+5. [x] Verify insurer claim PDF mapping in `chubbFill.ts`, `qualitasFill.ts`, `informeHcMap.ts` (check for surname/name order).
+6. [x] Review somatometry / BMI (WHO classifications), PAM, Shock Index alert.
+7. [x] Review AcheSwift real-time bidirectional sync service and adapter.
+8. [x] Adversarial stress testing & integrity verification (no hardcoded test bypasses or facades).
+9. [x] Write final `handoff.md` with verdict APPROVE and send message to parent.

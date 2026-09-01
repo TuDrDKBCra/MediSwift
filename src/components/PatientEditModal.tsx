@@ -19,6 +19,7 @@ import {
   padFolioSerial,
   prefixForInsurer,
 } from '../utils/patientFolio';
+import { parseMexicanFullName, formatPatientFullName } from '../utils/pdfFormHelpers';
 
 export interface PatientEditPayload {
   updates: Partial<Patient> & { id: string };
@@ -35,7 +36,25 @@ interface Props {
 }
 
 export function PatientEditModal({ patient, patients = [], theme, onClose, onSave }: Props) {
-  const [nombre, setNombre] = useState(patient.nombre);
+  const initialParsed = useMemo(() => {
+    if (patient.primerNombre || patient.apellidoPaterno) {
+      return {
+        primerNombre: patient.primerNombre || '',
+        segundoNombre: patient.segundoNombre || '',
+        apellidoPaterno: patient.apellidoPaterno || '',
+        apellidoMaterno: patient.apellidoMaterno || '',
+        nombres: [patient.primerNombre, patient.segundoNombre].filter(Boolean).join(' '),
+        nombreCompleto: patient.nombre || '',
+      };
+    }
+    return parseMexicanFullName(patient.nombre || '');
+  }, [patient]);
+
+  const [primerNombre, setPrimerNombre] = useState(initialParsed.primerNombre);
+  const [segundoNombre, setSegundoNombre] = useState(initialParsed.segundoNombre);
+  const [apellidoPaterno, setApellidoPaterno] = useState(initialParsed.apellidoPaterno);
+  const [apellidoMaterno, setApellidoMaterno] = useState(initialParsed.apellidoMaterno);
+  const [nombre, setNombre] = useState(patient.nombre || initialParsed.nombreCompleto);
   const [fechaNacimiento, setFechaNacimiento] = useState(patient.fechaNacimiento ?? '');
   const [sexo, setSexo] = useState<'M' | 'F' | ''>((patient.sexo as 'M' | 'F') ?? '');
   const [aseguradora, setAseguradora] = useState(patient.aseguradora);
@@ -62,6 +81,41 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
     return ageFromBirthDate(fechaNacimiento) ?? patient.edad;
   }, [fechaNacimiento, patient.edad]);
 
+  const handleDiscreteNameChange = (updates: {
+    primerNombre?: string;
+    segundoNombre?: string;
+    apellidoPaterno?: string;
+    apellidoMaterno?: string;
+  }) => {
+    const nextPrimer = updates.primerNombre !== undefined ? updates.primerNombre : primerNombre;
+    const nextSegundo = updates.segundoNombre !== undefined ? updates.segundoNombre : segundoNombre;
+    const nextPaterno = updates.apellidoPaterno !== undefined ? updates.apellidoPaterno : apellidoPaterno;
+    const nextMaterno = updates.apellidoMaterno !== undefined ? updates.apellidoMaterno : apellidoMaterno;
+
+    if (updates.primerNombre !== undefined) setPrimerNombre(updates.primerNombre);
+    if (updates.segundoNombre !== undefined) setSegundoNombre(updates.segundoNombre);
+    if (updates.apellidoPaterno !== undefined) setApellidoPaterno(updates.apellidoPaterno);
+    if (updates.apellidoMaterno !== undefined) setApellidoMaterno(updates.apellidoMaterno);
+
+    const derived = [nextPrimer, nextSegundo, nextPaterno, nextMaterno]
+      .filter(Boolean)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' ');
+    setNombre(derived);
+  };
+
+  const handleNombreChange = (val: string) => {
+    setNombre(val);
+    if (val.trim()) {
+      const parsed = parseMexicanFullName(val);
+      setPrimerNombre(parsed.primerNombre);
+      setSegundoNombre(parsed.segundoNombre);
+      setApellidoPaterno(parsed.apellidoPaterno);
+      setApellidoMaterno(parsed.apellidoMaterno);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!nombre.trim() || submitting) return;
@@ -80,9 +134,17 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
       return;
     }
 
+    const canonicalNombre =
+      formatPatientFullName({ primerNombre, segundoNombre, apellidoPaterno, apellidoMaterno }) ||
+      nombre.trim();
+
     const updates: Partial<Patient> & { id: string } = withSyncedAge({
       id: patient.id,
-      nombre: nombre.trim(),
+      primerNombre: primerNombre.trim() || undefined,
+      segundoNombre: segundoNombre.trim() || undefined,
+      apellidoPaterno: apellidoPaterno.trim() || undefined,
+      apellidoMaterno: apellidoMaterno.trim() || undefined,
+      nombre: canonicalNombre,
       fechaNacimiento: fechaNacimiento || undefined,
       sexo: sexo || undefined,
       aseguradora,
@@ -131,7 +193,90 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input label="Nombre completo" name="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} theme={theme} required />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="edit-apellidoPaterno" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  Apellido Paterno <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="edit-apellidoPaterno"
+                  name="apellidoPaterno"
+                  type="text"
+                  value={apellidoPaterno}
+                  onChange={(e) => handleDiscreteNameChange({ apellidoPaterno: e.target.value })}
+                  required
+                  placeholder="Primer apellido"
+                  autoComplete="family-name"
+                  className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-apellidoMaterno" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  Apellido Materno
+                </label>
+                <input
+                  id="edit-apellidoMaterno"
+                  name="apellidoMaterno"
+                  type="text"
+                  value={apellidoMaterno}
+                  onChange={(e) => handleDiscreteNameChange({ apellidoMaterno: e.target.value })}
+                  placeholder="Segundo apellido (opcional)"
+                  className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="edit-primerNombre" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  Primer Nombre <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="edit-primerNombre"
+                  name="primerNombre"
+                  type="text"
+                  value={primerNombre}
+                  onChange={(e) => handleDiscreteNameChange({ primerNombre: e.target.value })}
+                  required
+                  placeholder="Nombre de pila"
+                  autoComplete="given-name"
+                  className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-segundoNombre" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  Segundo Nombre
+                </label>
+                <input
+                  id="edit-segundoNombre"
+                  name="segundoNombre"
+                  type="text"
+                  value={segundoNombre}
+                  onChange={(e) => handleDiscreteNameChange({ segundoNombre: e.target.value })}
+                  placeholder="Segundo nombre (opcional)"
+                  autoComplete="additional-name"
+                  className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="edit-nombre" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                Nombre completo canónico
+              </label>
+              <input
+                id="edit-nombre"
+                name="nombre"
+                type="text"
+                value={nombre}
+                onChange={(e) => handleNombreChange(e.target.value)}
+                required
+                placeholder="Nombre completo..."
+                className={`mt-1 block w-full rounded-lg border min-h-[40px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+              />
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

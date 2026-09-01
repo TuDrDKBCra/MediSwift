@@ -93,7 +93,7 @@ export function HomeDashboard({
 
       <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
 
-      <div className="lg:hidden shrink-0 space-y-3">
+      <div className="shrink-0 space-y-3">
       <UrgenciasCensusPanel
         theme={theme}
         patients={patients}
@@ -102,7 +102,7 @@ export function HomeDashboard({
         showConsult
       />
 
-      <section className="hidden md:block" aria-labelledby="modulos-heading">
+      <section aria-labelledby="modulos-heading">
         <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-1.5 ${theme.muted}`}>
           Módulos
         </h2>
@@ -122,10 +122,10 @@ export function HomeDashboard({
                   section.id === 'urgencias' && waitingTriage > 0 ? 'ring-2 ring-red-500' : ''
                 }`}
               >
-                <Icon className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
+                <Icon className="w-4 h-4 text-mdc-blue shrink-0" strokeWidth={1.75} />
                 <span className="text-xs font-semibold truncate">{section.label}</span>
                 {badge ? (
-                  <span className="ml-auto min-w-[18px] h-[18px] rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center px-1">
+                  <span className="ml-auto min-w-[18px] h-[18px] rounded-full bg-mdc-blue text-white text-[10px] font-bold flex items-center justify-center px-1">
                     {badgeCount > 9 ? '9+' : badgeCount}
                   </span>
                 ) : null}

@@ -27,6 +27,15 @@ export interface PatientDocumentScan {
   uploadedAt: string;
 }
 
+export interface StructuredName {
+  primerNombre: string;
+  segundoNombre: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+  nombres: string;
+  nombreCompleto: string;
+}
+
 export interface Patient {
   id: string;
   /** Prefijo de folio hospitalario: MDCXLS (aseguradora) o MDCXLA (consulta privada). */
@@ -35,6 +44,10 @@ export interface Patient {
   folioNumero?: string;
   /** Médico o profesionista que atiende la consulta actual. */
   medicoAtencion?: string;
+  primerNombre?: string;
+  segundoNombre?: string;
+  apellidoPaterno?: string;
+  apellidoMaterno?: string;
   nombre: string;
   fechaIngreso: string;
   horaRecepcion?: string;

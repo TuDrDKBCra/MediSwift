@@ -84,11 +84,11 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-[#0a1829] via-[#0f2847] to-[#081524] flex flex-col justify-between items-center p-4 sm:p-6 text-slate-100 selection:bg-mdc-teal selection:text-slate-900">
+    <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-[#0a1829] via-[#0f2847] to-[#081524] flex flex-col justify-between items-center p-4 sm:p-6 text-slate-100 selection:bg-blue-600 selection:text-white">
       {/* Top Banner / Hospital Header */}
       <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
         <BrandLogo className="h-20 sm:h-24 mx-auto mb-3 drop-shadow-md" onDark />
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/10 border border-teal-400/20 text-teal-300 text-xs font-bold uppercase tracking-widest mb-1.5 shadow-xs">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-400/20 text-blue-300 text-xs font-bold uppercase tracking-widest mb-1.5 shadow-xs">
           <Stethoscope className="w-3.5 h-3.5" strokeWidth={2} />
           <span>{BRAND_TAGLINE}</span>
         </div>
@@ -101,7 +101,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
         <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
           <div className="border-b border-slate-800 pb-4">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <Lock className="w-4 h-4 text-mdc-teal" />
+              <Lock className="w-4 h-4 text-blue-400" />
               Acceso al Sistema Hospitalario
             </h2>
             <p className="text-xs text-slate-400 mt-1">
@@ -139,7 +139,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-mdc-teal focus:border-mdc-teal transition min-h-[46px]"
+                  className="w-full pl-10 pr-4 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition min-h-[46px]"
                   placeholder="ej. dr.sanchez, recepcion, admin"
                 />
               </div>
@@ -174,7 +174,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   onChange={(e) => setPassword(e.target.value)}
                   onKeyDown={handleKeyDown}
                   onKeyUp={handleKeyDown}
-                  className="w-full pl-10 pr-12 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-mdc-teal focus:border-mdc-teal transition min-h-[46px]"
+                  className="w-full pl-10 pr-12 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition min-h-[46px]"
                   placeholder="••••••••"
                 />
                 <button
@@ -196,7 +196,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   type="checkbox"
                   checked={rememberUser}
                   onChange={(e) => setRememberUser(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-mdc-teal focus:ring-mdc-teal"
+                  className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500"
                 />
                 <span>Recordar mi usuario en este equipo</span>
               </label>
@@ -206,7 +206,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             <button
               type="submit"
               disabled={loading || !username.trim() || !password.trim()}
-              className="w-full mt-2 bg-gradient-to-r from-mdc-teal to-teal-400 hover:from-teal-400 hover:to-teal-300 disabled:opacity-50 text-slate-950 font-extrabold py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 min-h-[48px] text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
+              className="w-full mt-2 bg-gradient-to-r from-[#1F4E79] via-[#1e40af] to-[#2E75B6] hover:from-[#163a5f] hover:to-[#1F4E79] disabled:opacity-50 text-white font-extrabold py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 min-h-[48px] text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
@@ -234,13 +234,13 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                 <button
                   type="button"
                   onClick={() => void install()}
-                  className="w-full border border-teal-500/40 hover:border-teal-400 bg-teal-500/5 hover:bg-teal-500/10 text-teal-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] cursor-pointer"
+                  className="w-full border border-blue-500/40 hover:border-blue-400 bg-blue-500/5 hover:bg-blue-500/10 text-blue-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
                   Instalar en este dispositivo
                 </button>
               ) : (
-                <p className="text-mdc-teal text-xs font-semibold inline-flex items-center justify-center gap-2 w-full">
+                <p className="text-blue-400 text-xs font-semibold inline-flex items-center justify-center gap-2 w-full">
                   <Share2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
                   Compartir → Agregar a inicio
                 </p>
@@ -255,7 +255,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                 type="button"
                 disabled={loading}
                 onClick={() => onDemoLogin()}
-                className="w-full border border-teal-500/40 hover:border-teal-400 bg-teal-500/5 hover:bg-teal-500/10 text-teal-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] disabled:opacity-50 cursor-pointer"
+                className="w-full border border-blue-500/40 hover:border-blue-400 bg-blue-500/5 hover:bg-blue-500/10 text-blue-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] disabled:opacity-50 cursor-pointer"
               >
                 <Shield className="w-3.5 h-3.5" />
                 <span>Explorar en modo demostración (Demo)</span>
@@ -268,7 +268,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
       {/* Footer */}
       <footer className="w-full max-w-md pb-2 text-center text-[11px] text-slate-400 space-y-1">
         <p className="flex items-center justify-center gap-1.5 font-medium">
-          <Shield className="w-3.5 h-3.5 text-mdc-teal" />
+          <Shield className="w-3.5 h-3.5 text-blue-400" />
           Sistema seguro para Urgencias y Hospitalización · NOM-004 / NOM-024
         </p>
         <p className="text-slate-500">

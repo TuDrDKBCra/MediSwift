@@ -1,71 +1,78 @@
-# BRIEFING — 2026-08-31T08:25:00Z
+# BRIEFING — 2026-08-31T22:47:00Z
 
 ## Mission
-Comprehensive code review & adversarial critique for R2 (AcheSwift Clinical Formats Parity & Institutional Branding) and R4 (Seguros y Finanzas & Official Hospital Letterhead Receipt), plus TypeScript & Vite build verification.
+Reviewer 2 on Clinical History Redesign & Parity project: verify discrete patient name/surname fields, insurer claim PDF mapping (no inversion), somatometry/BMI WHO classifications, PAM, shock index alert, real-time AcheSwift sync bridge, run verification suite, and issue verdict.
 
 ## 🔒 My Identity
 - Archetype: reviewer_critic
 - Roles: reviewer, critic
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2
-- Original parent: 2c080bad-2198-48c5-87d9-383d8d470816
-- Milestone: Review of M1-M4 (specifically R2 & R4 in deep focus, plus build gate)
+- Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2
+- Original parent: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Milestone: Clinical History Redesign & Parity
 - Instance: 2 of 2
 
 ## 🔒 Key Constraints
 - Review-only — do NOT modify implementation code
-- Actively check for integrity violations (hardcoded test data, facades, shortcuts, self-certifying artifacts)
-- Verify WCAG 2.2 touch target compliance (>= 44x44px), Material 3 styling, responsiveness, clinical ergonomics
-- Verify R2: age-based Historia Clínica modalities (adult, pediatric, newborn), evolution/valuation/interconsultation notes, and institutional Médica de la Ciudad logo header and AcheSwift-matching footer across print and PDF views.
-- Verify R4: navigation rename to 'Seguros y Finanzas', 3-subtab workspace (Cobranza, Informes de Aseguradora, Tarifario), live right-sidebar receipt panel with real-time price calculations, and print template.
+- Actively check for integrity violations (hardcoded test data, dummy facades, shortcuts, fabricated logs, self-certifying work)
+- Verify discrete patient name/surname fields (`primerNombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno`) in types, forms, modals
+- Verify insurer claim PDF mapping in `src/utils/chubbFill.ts`, `src/utils/qualitasFill.ts`, and `src/utils/informeHcMap.ts` to ensure no surname/name inversion occurs
+- Verify somatometry/BMI auto-calculation with WHO classifications, PAM calculation, and shock index alert
+- Verify bidirectional AcheSwift synchronization bridge in `src/services/acheSwiftSyncService.ts` and `src/utils/acheSwiftAdapter.ts`
+- Run test suites: `node scripts/test-clinical-parity-suite.mjs`, `node scripts/test-ache-swift-sync.mjs`, `npx tsc -b`, `npm run build`
 
 ## Current Parent
-- Conversation ID: 2c080bad-2198-48c5-87d9-383d8d470816
-- Updated: 2026-08-31T08:25:00Z
+- Conversation ID: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Updated: 2026-08-31T22:47:00Z
 
 ## Review Scope
 - **Files to review**:
-  - R2:
-    - `src/components/clinical/HistoriaClinicaSuite.tsx`
-    - `src/components/NotaMedicaTab.tsx`
-    - `src/constants/hospitalBranding.ts`
-    - `src/utils/clinicalPrintViewer.ts`
-    - `src/utils/clinicalPdfEngine.ts`
-    - `src/utils/printDocumentPopup.ts`
-  - R4:
-    - `src/constants/navigation.ts`
-    - `src/components/SegurosHub.tsx`
-    - `src/components/insurance/HospitalReceiptPanel.tsx`
-    - `src/utils/print.ts` (`printHospitalReceipt`)
-- **Interface contracts**: PROJECT.md, ORIGINAL_REQUEST.md, worker_m1_m4_gen2/handoff.md
-- **Review criteria**: Correctness, integrity, visual identity parity, mathematical correctness of financial receipts, responsive layout, type safety, test execution
+  - `src/types.ts`
+  - `src/utils/pdfFormHelpers.ts`
+  - `src/components/ReceptionModal.tsx`
+  - `src/components/PatientEditModal.tsx`
+  - `src/utils/chubbFill.ts`
+  - `src/utils/qualitasFill.ts`
+  - `src/utils/informeHcMap.ts`
+  - `src/components/clinical/HistoriaClinicaSuite.tsx`
+  - `src/components/SignosVitalesTab.tsx`
+  - `src/components/clinical/TelemetryGlanceBar.tsx`
+  - `src/services/clinicalEngine/somatometry.ts`
+  - `src/services/acheSwiftSyncService.ts`
+  - `src/utils/acheSwiftAdapter.ts`
+  - `scripts/test-clinical-parity-suite.mjs`
+  - `scripts/test-ache-swift-sync.mjs`
+- **Interface contracts**: `PROJECT.md`, `ORIGINAL_REQUEST.md`, `TEST_READY.md`, worker handoffs
+- **Review criteria**: Correctness, integrity, adversarial robustness, clinical accuracy, data parity, schema alignment, build & test execution
 
 ## Review Checklist
 - **Items reviewed**:
-  - R2: `HistoriaClinicaSuite.tsx`, `NotaMedicaTab.tsx`, `hospitalBranding.ts`, `clinicalPrintViewer.ts`, `clinicalPdfEngine.ts`, `printDocumentPopup.ts`
-  - R4: `navigation.ts`, `SegurosHub.tsx`, `HospitalReceiptPanel.tsx`, `print.ts` (`printHospitalReceipt`), `billingEngine.ts`
-  - Build & Tests: `npx tsc --noEmit`, `npm run build`, `test-clinical-edge-cases.mjs`, `test-m3-physician-workspace.mjs`, `test-e2e-suite.mjs`
+  - Discrete name/surname fields in `types.ts`, `pdfFormHelpers.ts`, `ReceptionModal.tsx`, `PatientEditModal.tsx`: PASS (clean split, compound particles, zero cross-contamination)
+  - Insurer PDF mapping in `chubbFill.ts`, `qualitasFill.ts`, `informeHcMap.ts`: PASS (strict given name/surname segregation, zero inversion)
+  - Somatometry / BMI (WHO), PAM, Shock Index alert (>0.9): PASS (mathematically exact, clinical alerts in telemetry and forms)
+  - Real-time AcheSwift bidirectional sync bridge: PASS (3 BroadcastChannels, localStorage sync, monotonic revisions, zero loss of raw fields)
+  - Automated test runs:
+    - `node scripts/test-clinical-parity-suite.mjs`: 160/160 PASSED
+    - `node scripts/test-ache-swift-sync.mjs`: 54/54 PASSED
+    - `npx tsc -b`: 0 errors
+    - `npm run build`: 0 errors (built in 27.35s)
 - **Verdict**: APPROVE
-- **Unverified claims**: None. All verified with direct code inspection and automated test execution.
+- **Unverified claims**: None.
 
 ## Attack Surface
 - **Hypotheses tested**:
-  - Hardcoded test data / facades / shortcuts: None detected.
-  - Receipt panel reactive math and live breakdown: Verified.
-  - Age-based HC modalities (adult, pediatric, newborn): Verified.
-  - Base64 institutional logo and AcheSwift-matching footers across print & PDF: Verified.
-  - Zero TypeScript and bundler errors: Verified.
+  - Name parser with aristocratic particles, compound surnames, comma formats, and mononyms: PASS.
+  - Somatometry boundary cases (extreme neonate weight, severe obesity, cardiac arrest TA 0/0): PASS.
+  - Multi-cycle sync oscillation (100 round-trips): PASS (0 field corruption, monotonic revisions).
+  - Integrity audit: 0 hardcoded test bypasses, 0 facade implementations, genuine clinical algorithms throughout.
 - **Vulnerabilities found**: None.
 - **Untested angles**: None.
 
 ## Key Decisions Made
-- Confirmed full compliance of R2 and R4 against ORIGINAL_REQUEST.md and PROJECT.md.
+- Confirmed full compliance with all requirements of the Clinical History Redesign & Parity project.
 - Issued APPROVE verdict.
 
 ## Artifact Index
 - `.agents/reviewer_2/DISPATCH.md` — Incoming dispatch log
-- `.agents/reviewer_2/BRIEFING.md` — Active briefing
+- `.agents/reviewer_2/BRIEFING.md` — Working memory & briefing
 - `.agents/reviewer_2/progress.md` — Liveness & progress tracker
-- `.agents/reviewer_2/analysis.md` — Detailed review and critique report
-- `.agents/reviewer_2/handoff.md` — Structured verdict and handoff
-
-
+- `.agents/reviewer_2/handoff.md` — Structured verdict and handoff report

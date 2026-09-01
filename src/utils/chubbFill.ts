@@ -21,8 +21,15 @@ export async function fillChubbPdf(
   const pdfDoc = await PDFDocument.load(pdfBytes);
   const form = pdfDoc.getForm();
   const hc = patient.historiaClinicaNom004;
-  const { nombres, apellidoPaterno, apellidoMaterno } = splitPatientName(patient.nombre);
-  const apellidos = [apellidoPaterno, apellidoMaterno].filter(Boolean).join(' ');
+  const parsed = (patient.primerNombre || patient.apellidoPaterno)
+    ? {
+        nombres: [patient.primerNombre, patient.segundoNombre].filter(Boolean).map((s) => s?.trim()).filter(Boolean).join(' '),
+        apellidoPaterno: patient.apellidoPaterno || '',
+        apellidoMaterno: patient.apellidoMaterno || '',
+      }
+    : splitPatientName(patient.nombre);
+  const apellidos = [parsed.apellidoPaterno, parsed.apellidoMaterno].filter(Boolean).join(' ');
+  const nombres = parsed.nombres;
   const ingreso = ingresoDateParts(patient);
   const medico = physicianFields(profile);
 

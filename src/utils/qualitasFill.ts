@@ -5,12 +5,12 @@ import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
 import {
   buildResumenMedico,
   finalizeForm,
+  formatPatientFullName,
   formatSignosVitales,
   ingresoDateParts,
   patientSexo,
   physicianFields,
   sanitizeWinAnsi,
-  splitPatientName,
   todayDateParts,
 } from './pdfFormHelpers.ts';
 import { calendarDateParts } from './datetime.ts';
@@ -68,8 +68,7 @@ export async function fillQualitasPdf(
   const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const form = pdfDoc.getForm();
   const hc = patient.historiaClinicaNom004;
-  const { nombres, apellidoPaterno, apellidoMaterno } = splitPatientName(patient.nombre);
-  const fullName = [apellidoPaterno, apellidoMaterno, nombres].filter(Boolean).join(' ').trim() || patient.nombre;
+  const fullName = formatPatientFullName(patient) || patient.nombre;
   const todayFull = todayDateParts();
   const atencionFull = ingresoDateParts(patient);
   const nac = datePartsFromIso(patient.fechaNacimiento);

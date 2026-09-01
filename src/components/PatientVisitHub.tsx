@@ -16,13 +16,14 @@ import {
   makeClinicalEvent,
   appendClinicalEvent,
 } from '../utils/clinicalEvents';
-import { ClipboardList, FileText, Calendar, AlertTriangle } from '../constants/icons';
+import { ClipboardList, FileText, Calendar, AlertTriangle, Printer, Sparkles } from '../constants/icons';
 import type { UserProfile } from '../types/auth';
 import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
 import { ClinicalPdfEngine } from '../utils/clinicalPdfEngine';
 import { parseNotaFromPatient, compileNotaMedicaText } from '../types/nom004';
 import { ClinicalDocRow } from './clinical/ClinicalDocRow';
+import { Nom024PrintModal } from './clinical/Nom024PrintModal';
 import { subscribeClinicalNotes, hardDeleteNote, softDeleteNoteInGrace, updateNoteInGrace } from '../services/clinicalNotesService';
 import type { ClinicalNoteRecord } from '../types/clinicalNote';
 import { canHardDeleteDocument } from '../utils/documentLock';
@@ -51,6 +52,7 @@ export function PatientVisitHub({
   const [panel, setPanel] = useState<'actual' | 'historial' | 'acciones'>('actual');
   const [altaMotivo, setAltaMotivo] = useState(patient.altaMotivo ?? 'alta_domicilio');
   const [showAltaMotivoSelector, setShowAltaMotivoSelector] = useState(false);
+  const [showNom024Modal, setShowNom024Modal] = useState(false);
   const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
   const [editing, setEditing] = useState<{ kind: 'event' | 'note'; id: string; title: string; body: string } | null>(
     null,
@@ -293,6 +295,31 @@ export function PatientVisitHub({
 
         {panel === 'acciones' && (
           <div className="space-y-3">
+            {/* Banner destacado: Formatos Oficiales NOM-024 */}
+            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] text-white shadow-md flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-white/10 text-white">
+                  <Printer className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wide">
+                    Documentos Clínicos Oficiales NOM-024
+                  </h4>
+                  <p className="text-[11px] text-blue-100 font-medium">
+                    8 formatos membretados: Indicaciones, Evolución, Interconsulta, Egreso, Quirúrgica, Enfermería, etc.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNom024Modal(true)}
+                className="px-3.5 py-2 rounded-xl bg-white text-[#0B2F64] font-black text-xs hover:bg-blue-50 shadow-sm transition transform active:scale-98 flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                <span>Imprimir Formatos (8 Docs)</span>
+              </button>
+            </div>
+
             <p className={`text-sm ${theme.muted}`}>
               Para pacientes de reconsulta o seguimiento: elija el documento a generar. Se registra en el historial
               digital.
@@ -537,6 +564,15 @@ export function PatientVisitHub({
           </div>
         </div>
       )}
+
+      {/* Modal de Impresión Oficial NOM-024 */}
+      <Nom024PrintModal
+        isOpen={showNom024Modal}
+        onClose={() => setShowNom024Modal(false)}
+        patient={patient}
+        theme={theme}
+        profile={profile}
+      />
     </div>
   );
 }

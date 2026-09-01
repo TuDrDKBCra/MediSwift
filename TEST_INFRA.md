@@ -1,54 +1,42 @@
-# E2E Test Infra: Medi-Swift Bed Management, Staff CRUD, and Clinical Workspace
+# E2E Test Infra: Clinical History Redesign & MediSwift / AcheSwift Parity
 
 ## Test Philosophy
-- Opaque-box, requirement-driven, and regression-proof verification.
-- Validates data integrity, real-time persistence, clinical ergonomics, calculation correctness, and UI responsiveness.
-- Multi-tier structure:
-  - **Tier 1**: Feature Coverage (Isolated unit & component flows >= 5 per feature area).
-  - **Tier 2**: Boundary & Corner Cases (Extreme values, empty collections, rapid toggling, special characters).
-  - **Tier 3**: Cross-Feature Combinations (Bed reassignments + staff digital signatures + clinical note macros).
-  - **Tier 4**: Real-World Application Scenarios (End-to-end patient emergency admission, triage, bed transfer, SOAP note creation with macros, and discharge).
+- Requirement-driven, opaque-box testing based on `ORIGINAL_REQUEST.md`.
+- Zero tolerance for color discrepancies (no green/teal where navy/blue is required).
+- Zero tolerance for inverted or mixed patient names.
+- Zero tolerance for default arbitrary prefill.
+- Complete verification of 1-click «Autorellenar NEG», pediatric/neonatal rich fields, somatometry calculations, and live sync.
+- Mandatory 0 errors on `npm run build` and `tsc -b`.
 
----
-
-## Feature Inventory & Test Mapping
-| # | Feature | Requirement Source | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
-|---|---------|-------------------|:------:|:------:|:------:|:------:|
-| 1 | Dynamic Bed Model & Seed | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ | ✓ |
-| 2 | Bed CRUD (Add, Edit, Move, Delete) | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ | ✓ |
-| 3 | Multi-Area Coverage (Urgencias, Choque, Obs, Piso, UCI) | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ | ✓ |
-| 4 | Patient Assignment & Stay Timers | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ | ✓ |
-| 5 | Bed Equipment & Maintenance States | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ | ✓ |
-| 6 | Staff Subaccount Schema & Seed | ORIGINAL_REQUEST §R2 | 5 | 5 | ✓ | ✓ |
-| 7 | Staff CRUD (Add, Edit, Deactivate, Delete) | ORIGINAL_REQUEST §R2 | 5 | 5 | ✓ | ✓ |
-| 8 | Professional License & Specialties (Cédula) | ORIGINAL_REQUEST §R2 | 5 | 5 | ✓ | ✓ |
-| 9 | Real-Time Identity Sync & Signatures | ORIGINAL_REQUEST §R2 | 5 | 5 | ✓ | ✓ |
-| 10 | Clinical Command Center & SOAP Macros | ORIGINAL_REQUEST §R3 | 5 | 5 | ✓ | ✓ |
-| 11 | Emergency Order Bundles & Prescriptions | ORIGINAL_REQUEST §R3 | 5 | 5 | ✓ | ✓ |
-| 12 | Telemetry Glance Bar & Shock Alerts | ORIGINAL_REQUEST §R3 | 5 | 5 | ✓ | ✓ |
-| 13 | Fast CIE-10 Search & Decision Assist | ORIGINAL_REQUEST §R3 | 5 | 5 | ✓ | ✓ |
-| 14 | Material 3 Styling & WCAG 2.2 Touch Compliance | ORIGINAL_REQUEST §R3 | 5 | 5 | ✓ | ✓ |
-
----
+## Feature Inventory & Test Coverage Goals
+| # | Feature | Requirement Source | Tier 1 (Coverage) | Tier 2 (Boundaries) | Tier 3 (Interactions) |
+|---|---------|-------------------|:-----------------:|:-------------------:|:---------------------:|
+| 1 | Navy/Blue Palette | ORIGINAL_REQUEST §R1 | 5 cases | 5 cases | ✓ |
+| 2 | Subtype Styling | ORIGINAL_REQUEST §R1 | 5 cases | 5 cases | ✓ |
+| 3 | Left Sidebar Navigation | ORIGINAL_REQUEST §R2 | 5 cases | 5 cases | ✓ |
+| 4 | Section Status Badges | ORIGINAL_REQUEST §R2 | 5 cases | 5 cases | ✓ |
+| 5 | Clean Layout & Cards | ORIGINAL_REQUEST §R5 | 5 cases | 5 cases | ✓ |
+| 6 | Discrete Patient Fields | ORIGINAL_REQUEST §R3 | 5 cases | 5 cases | ✓ |
+| 7 | Deterministic Name Parser | ORIGINAL_REQUEST §R3 | 5 cases | 5 cases | ✓ |
+| 8 | Insurer PDF & Sync Safety | ORIGINAL_REQUEST §R3 | 5 cases | 5 cases | ✓ |
+| 9 | Clean Note Initialization | ORIGINAL_REQUEST §R4 | 5 cases | 5 cases | ✓ |
+| 10 | 1-Click 'Autorellenar NEG' | ORIGINAL_REQUEST §R4 | 5 cases | 5 cases | ✓ |
+| 11 | Pediatric & RN Subtypes | ORIGINAL_REQUEST §R1, §R5 | 5 cases | 5 cases | ✓ |
+| 12 | Somatometry & BMI Calc | ORIGINAL_REQUEST §R5 | 5 cases | 5 cases | ✓ |
+| 13 | Clinical Editing Tools | ORIGINAL_REQUEST §R5 | 5 cases | 5 cases | ✓ |
+| 14 | Real-Time Sync Bridge | ORIGINAL_REQUEST §R5 | 5 cases | 5 cases | ✓ |
+| 15 | Build & TypeScript 0 Errors | ORIGINAL_REQUEST §Acceptance | 5 cases | 5 cases | ✓ |
 
 ## Test Architecture
-- **Test Runner**: Node.js automated test runner (`scripts/test-e2e-suite.mjs`, `scripts/test-clinical-edge-cases.mjs`).
-- **Pass/Fail Semantics**: All test assertions must exit with code `0`. Any assertion failure produces a non-zero exit code.
-- **Build Verification**: `npm run build` verifies clean TypeScript compilation with zero type errors.
-
----
+- Test Suite Location: `scripts/test-clinical-parity-suite.mjs` / `tests/`
+- Test Runner Invocation: `node scripts/test-clinical-parity-suite.mjs`
+- Build & Typecheck Invocation: `npm run build` && `npx tsc -b`
 
 ## Real-World Application Scenarios (Tier 4)
-| # | Scenario | Features Exercised | Complexity |
-|---|----------|--------------------|------------|
-| 1 | Acute Coronary Syndrome (SCA) Emergency Workflow | Bed assignment in Choque -> SOAP note macro insertion -> Telemetry Shock index monitor -> Emergency order bundle -> Prescription generation with Cédula Profesional signature | High |
-| 2 | Pediatric Respiratory Distress (IRAS) Transfer | Patient admission in Urgencias -> Bed transfer to Observación Pediatría -> Weight-adjusted dosing calculation -> Digital signature update | High |
-| 3 | Shift Change & Multi-Subaccount Administration | Adding new physician subaccount in AccountSettingsModal -> Quick-switching active identity -> Verifying real-time signature update on medical notes and discharge recipe | High |
-| 4 | Surge Bed Management & Reconfiguration | Dynamic creation of temporary stretchers in Urgencias -> Equipment status update (O2 + Monitor) -> Patient assignment -> Bed status transition to cleaning upon discharge | High |
-
----
-
-## Coverage Thresholds
-- **Current Baseline**: 52 test cases passing across Modules M1-M15.
-- **Target Suite**: ≥ 70 test cases passing across Modules M1-M18.
-- **Clean Build**: TypeScript compilation with zero errors.
+| # | Scenario | Features Exercised | Target Outcome |
+|---|----------|--------------------|----------------|
+| 1 | Adult Routine Triage & Consultation | F1, F3, F4, F6, F7, F9, F10, F12, F13 | Complete adult record with 1-click NEG and BMI calc |
+| 2 | Pediatric High-Risk Evaluation | F2, F3, F4, F6, F7, F11, F13 | Pediatric history with milestones, vaccines, and legal guardian |
+| 3 | Neonatal Delivery & Vital Prophylaxis | F2, F3, F4, F6, F7, F11, F13 | RN history with APGAR 1/5/10, Silverman, Capurro, and screening |
+| 4 | Multi-Word Name Insurer Claim | F6, F7, F8, F13 | Insurer claim for "María del Carmen De la Rosa Montes" without name inversion |
+| 5 | Cross-Window Live Synchronization | F8, F14, F15 | Edit in MediSwift reflected immediately in AcheSwift without corruption |

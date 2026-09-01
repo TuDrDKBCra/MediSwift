@@ -16,6 +16,7 @@ import {
   hasBlockingDuplicate,
   type DuplicateCandidate,
 } from '../utils/patientDuplicateMatch';
+import { parseMexicanFullName, formatPatientFullName } from '../utils/pdfFormHelpers';
 import { Search } from '../constants/icons';
 import { FolioSerialFields } from './patients/FolioSerialFields';
 import { FolioConflictDialog } from './patients/FolioConflictDialog';
@@ -57,6 +58,10 @@ export const ReceptionModal: FC<Props> = ({
   theme,
 }) => {
   const { beds, assignPatientToBed } = useBedContext();
+  const [primerNombre, setPrimerNombre] = useState('');
+  const [segundoNombre, setSegundoNombre] = useState('');
+  const [apellidoPaterno, setApellidoPaterno] = useState('');
+  const [apellidoMaterno, setApellidoMaterno] = useState('');
   const [nombre, setNombre] = useState('');
   const [fechaNacimiento, setFechaNacimiento] = useState('');
   const [edad, setEdad] = useState('');
@@ -107,7 +112,19 @@ export const ReceptionModal: FC<Props> = ({
     setLinkedPatient(patient);
     setConfirmDifferentPerson(false);
     setSubmitError(null);
-    setNombre(patient.nombre || '');
+    const parsed = (patient.primerNombre || patient.apellidoPaterno)
+      ? {
+          primerNombre: patient.primerNombre || '',
+          segundoNombre: patient.segundoNombre || '',
+          apellidoPaterno: patient.apellidoPaterno || '',
+          apellidoMaterno: patient.apellidoMaterno || '',
+        }
+      : parseMexicanFullName(patient.nombre || '');
+    setPrimerNombre(parsed.primerNombre);
+    setSegundoNombre(parsed.segundoNombre);
+    setApellidoPaterno(parsed.apellidoPaterno);
+    setApellidoMaterno(parsed.apellidoMaterno);
+    setNombre(patient.nombre || formatPatientFullName(parsed));
     if (patient.fechaNacimiento) {
       const dob = String(patient.fechaNacimiento).slice(0, 10);
       setFechaNacimiento(dob);
@@ -125,8 +142,15 @@ export const ReceptionModal: FC<Props> = ({
     setFolioLocked(true);
   };
 
-  const handleNombreChange = (value: string) => {
+  const handleNombreChange = (value: string, parseToDiscrete = false) => {
     setNombre(value);
+    if (parseToDiscrete && value.trim()) {
+      const parsed = parseMexicanFullName(value);
+      setPrimerNombre(parsed.primerNombre);
+      setSegundoNombre(parsed.segundoNombre);
+      setApellidoPaterno(parsed.apellidoPaterno);
+      setApellidoMaterno(parsed.apellidoMaterno);
+    }
     if (linkedPatient && value.trim() !== (linkedPatient.nombre || '').trim()) {
       setLinkedPatient(null);
     }
@@ -134,10 +158,39 @@ export const ReceptionModal: FC<Props> = ({
     setHighlightIndex(0);
   };
 
+  const handleDiscreteNameChange = (updates: {
+    primerNombre?: string;
+    segundoNombre?: string;
+    apellidoPaterno?: string;
+    apellidoMaterno?: string;
+  }) => {
+    const nextPrimer = updates.primerNombre !== undefined ? updates.primerNombre : primerNombre;
+    const nextSegundo = updates.segundoNombre !== undefined ? updates.segundoNombre : segundoNombre;
+    const nextPaterno = updates.apellidoPaterno !== undefined ? updates.apellidoPaterno : apellidoPaterno;
+    const nextMaterno = updates.apellidoMaterno !== undefined ? updates.apellidoMaterno : apellidoMaterno;
+
+    if (updates.primerNombre !== undefined) setPrimerNombre(updates.primerNombre);
+    if (updates.segundoNombre !== undefined) setSegundoNombre(updates.segundoNombre);
+    if (updates.apellidoPaterno !== undefined) setApellidoPaterno(updates.apellidoPaterno);
+    if (updates.apellidoMaterno !== undefined) setApellidoMaterno(updates.apellidoMaterno);
+
+    const derived = [nextPrimer, nextSegundo, nextPaterno, nextMaterno]
+      .filter(Boolean)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' ');
+    handleNombreChange(derived, false);
+  };
+
   const handleIdDataExtracted = (data: import('../utils/ineOcrParser').ExtractedIdData) => {
     let count = 0;
     if (data.nombre) {
-      setNombre(data.nombre);
+      const parsed = parseMexicanFullName(data.nombre);
+      setPrimerNombre(parsed.primerNombre);
+      setSegundoNombre(parsed.segundoNombre);
+      setApellidoPaterno(parsed.apellidoPaterno);
+      setApellidoMaterno(parsed.apellidoMaterno);
+      setNombre(parsed.nombreCompleto || data.nombre);
       count++;
     }
     if (data.fechaNacimiento) {
@@ -229,11 +282,18 @@ export const ReceptionModal: FC<Props> = ({
     const selectedBed = selectedBedId ? beds.find((b) => b.id === selectedBedId) : null;
     const reusing = Boolean(linkedPatient);
     const patientId = linkedPatient?.id || generatePatientId();
+    const canonicalNombre =
+      formatPatientFullName({ primerNombre, segundoNombre, apellidoPaterno, apellidoMaterno }) ||
+      nombre.trim();
 
     const patient: Patient = {
       ...(linkedPatient || {}),
       id: patientId,
-      nombre: nombre.trim(),
+      primerNombre: primerNombre.trim() || undefined,
+      segundoNombre: segundoNombre.trim() || undefined,
+      apellidoPaterno: apellidoPaterno.trim() || undefined,
+      apellidoMaterno: apellidoMaterno.trim() || undefined,
+      nombre: canonicalNombre,
       fechaIngreso: new Date().toISOString(),
       horaRecepcion,
       prioridad,
@@ -320,38 +380,105 @@ export const ReceptionModal: FC<Props> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="nombre" className={`block text-sm font-semibold ${theme.muted}`}>
-              Nombre completo
-              <span className="text-red-500 ml-0.5" aria-hidden>*</span>
-            </label>
-            <div className="relative mt-1.5">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden />
-              <input
-                id="nombre"
-                name="nombre"
-                type="text"
-                value={nombre}
-                onChange={(e) => handleNombreChange(e.target.value)}
-                onKeyDown={handleMatchKeyDown}
-                required
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="Apellidos y nombre — se buscan expedientes existentes"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={matches.length > 0 && !linkedPatient}
-                aria-controls="reception-matches"
-                aria-activedescendant={
-                  matches[highlightIndex] ? `reception-match-${matches[highlightIndex].patient.id}` : undefined
-                }
-                className={`block w-full rounded-lg border shadow-sm sm:text-sm min-h-[44px] pl-9 pr-3 focus:ring-2 focus:ring-mdc-blue focus:border-mdc-blue ${theme.input}`}
-              />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="apellidoPaterno" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  Apellido Paterno <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="apellidoPaterno"
+                  name="apellidoPaterno"
+                  type="text"
+                  value={apellidoPaterno}
+                  onChange={(e) => handleDiscreteNameChange({ apellidoPaterno: e.target.value })}
+                  required
+                  placeholder="Primer apellido"
+                  autoComplete="family-name"
+                  className={`mt-1 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
+              <div>
+                <label htmlFor="apellidoMaterno" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  Apellido Materno
+                </label>
+                <input
+                  id="apellidoMaterno"
+                  name="apellidoMaterno"
+                  type="text"
+                  value={apellidoMaterno}
+                  onChange={(e) => handleDiscreteNameChange({ apellidoMaterno: e.target.value })}
+                  placeholder="Segundo apellido (opcional)"
+                  className={`mt-1 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
             </div>
-            <p className={`mt-1 text-[11px] ${theme.muted}`}>
-              Al escribir se comparan nombre, fecha de nacimiento, folio, póliza y siniestro para no repetir expediente.
-            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="primerNombre" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  Primer Nombre <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="primerNombre"
+                  name="primerNombre"
+                  type="text"
+                  value={primerNombre}
+                  onChange={(e) => handleDiscreteNameChange({ primerNombre: e.target.value })}
+                  required
+                  placeholder="Nombre de pila"
+                  autoComplete="given-name"
+                  className={`mt-1 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
+              <div>
+                <label htmlFor="segundoNombre" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  Segundo Nombre
+                </label>
+                <input
+                  id="segundoNombre"
+                  name="segundoNombre"
+                  type="text"
+                  value={segundoNombre}
+                  onChange={(e) => handleDiscreteNameChange({ segundoNombre: e.target.value })}
+                  placeholder="Segundo nombre (opcional)"
+                  autoComplete="additional-name"
+                  className={`mt-1 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="nombre" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                Búsqueda rápida / Nombre completo derivado
+              </label>
+              <div className="relative mt-1">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden />
+                <input
+                  id="nombre"
+                  name="nombre"
+                  type="text"
+                  value={nombre}
+                  onChange={(e) => handleNombreChange(e.target.value, true)}
+                  onKeyDown={handleMatchKeyDown}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="Pegar nombre completo o buscar coincidencias..."
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={matches.length > 0 && !linkedPatient}
+                  aria-controls="reception-matches"
+                  aria-activedescendant={
+                    matches[highlightIndex] ? `reception-match-${matches[highlightIndex].patient.id}` : undefined
+                  }
+                  className={`block w-full rounded-lg border shadow-sm sm:text-sm min-h-[40px] pl-9 pr-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                />
+              </div>
+              <p className={`mt-1 text-[11px] ${theme.muted}`}>
+                Sincronización bidireccional automática sin solapamiento ni inversión de campos.
+              </p>
+            </div>
 
             {linkedPatient && (
               <div className="mt-2 px-3 py-2.5 rounded-xl border border-teal-500/40 bg-teal-500/10 text-sm">

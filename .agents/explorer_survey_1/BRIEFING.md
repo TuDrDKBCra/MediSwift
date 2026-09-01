@@ -1,45 +1,47 @@
-# BRIEFING — 2026-08-31T08:13:30Z
+# BRIEFING — 2026-08-31T22:15:40Z
 
 ## Mission
-Survey and deeply analyze R1 (Auth & User Management & Cross-tab sync) and R3 (Clinical Modules Reorganization, Informed Consent repositioning in Solicitudes, Clinical View cleanup) for MediSwift and AcheSwift.
+Explore MediSwift and AcheSwift codebases to map all Clinical History components, color schemes (green vs institutional navy/blue), navigation structures (tabs vs left sidebar), and subtype handling (Adult, Pediatric, RN).
 
 ## 🔒 My Identity
 - Archetype: explorer
-- Roles: investigator, analyzer, synthesizer
+- Roles: investigation, synthesis
 - Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1
-- Original parent: 2c080bad-2198-48c5-87d9-383d8d470816
-- Milestone: survey_r1_r3
+- Original parent: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Milestone: Survey & Parity Analysis
 
 ## 🔒 Key Constraints
 - Read-only investigation — do NOT implement changes in source code
-- Maintain evidence chains with exact line numbers and paths
-- Produce survey_r1_r3.md and handoff.md in own folder
+- Deep analysis of both MediSwift and AcheSwift
+- Produce structured 5-component handoff report
 
 ## Current Parent
-- Conversation ID: 2c080bad-2198-48c5-87d9-383d8d470816
-- Updated: 2026-08-31T08:13:30Z
+- Conversation ID: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Updated: 2026-08-31T22:15:40Z
 
 ## Investigation State
 - **Explored paths**:
-  - `src/lib/firebase.ts`, `src/lib/acheSwiftFirebase.ts`
-  - `src/hooks/useAuth.ts`, `src/hooks/useUsers.ts`, `src/hooks/useAppNavigation.ts`, `src/hooks/useInsurerFormats.ts`
-  - `src/views/UsersAdminView.tsx`, `src/components/EditUserModal.tsx`, `src/components/LoginScreen.tsx`
-  - `src/constants/institution.ts`, `src/constants/permissions.ts`, `src/constants/navigation.ts`, `src/constants/catalogs.ts`, `src/constants/clinicalWorkflow.ts`, `src/constants/consentTemplates.ts`
-  - `src/components/SolicitudesTab.tsx`, `src/components/ConsentimientoTab.tsx`, `src/components/NotaMedicaTab.tsx`, `src/components/FinanzasTab.tsx`, `src/components/InformeAseguradoraTab.tsx`, `src/components/SegurosHub.tsx`
-  - `src/components/layout/HisModuleNav.tsx`, `src/components/layout/UrgenciasWorkspace.tsx`, `src/components/layout/AppMainContent.tsx`
-  - `ache-swift/session-profile.js`, `ache-swift/index.html`, `ache-swift/firestore.rules`
-  - `firestore.rules` (MediSwift)
+  - `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\components\clinical\HistoriaClinicaSuite.tsx`
+  - `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\theme\hospitalTheme.ts`
+  - `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\index.css`
+  - `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\types\nom004.ts`
+  - `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\utils\acheSwiftAdapter.ts`
+  - `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\src\utils\pdfFormHelpers.ts`
+  - `c:\Users\Jose\OneDrive\Desktop\ache-swift\index.html`
+  - `c:\Users\Jose\OneDrive\Desktop\ache-swift\hc-ped-rn.js`
 - **Key findings**:
-  - R1: Auth persistence is robust; bootstrap works seamlessly via catch-and-create in `useAuth.ts`; user creation uses isolated secondary Firebase app; cross-tab sync uses dual-channel BroadcastChannel + storage events.
-  - R3: `ConsentimientoTab` is fully featured and ready to be integrated as Option 2 inside `SolicitudesTab.tsx`. `finanzas` and `informe` will be removed from the patient clinical rail and kept in the top-level "Seguros y Finanzas" module.
-- **Unexplored areas**: None for R1 & R3 scope.
+  - Found all green/teal occurrences in MediSwift (`#006a6a`, `#10b981`, `mdc-teal`, `emerald`) vs AcheSwift/Médica de la Ciudad institutional navy palette (`#0B2F64`, `#0B1F3A`, `#1F4E79`, `#1e3a8a`, `#2563eb`).
+  - Mapped section navigation from horizontal top pills to structured 11-section left vertical sidebar with section status indicators and progress tracker.
+  - Identified critical split discrepancy in `pdfFormHelpers.ts` vs `acheSwiftAdapter.ts` and single-input limitation in `ReceptionModal.tsx` / `PatientEditModal.tsx`.
+  - Analyzed arbitrary auto-prefill elimination and defined 1-click «Autorellenar NEG» tool specification.
+  - Mapped Pediatric and Newborn (RN) feature parity requirements based on AcheSwift's `hc-ped-rn.js`.
+- **Unexplored areas**: None for initial survey.
 
 ## Key Decisions Made
-- Completed deep dive and generated comprehensive report `survey_r1_r3.md` and 5-component `handoff.md`.
-- Verified project build baseline (`npm run build` exits 0).
+- Completed survey and compiled full 5-component handoff report in `handoff.md`.
 
 ## Artifact Index
-- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\DISPATCH.md` — Dispatch log
-- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\progress.md` — Liveness heartbeat
-- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\survey_r1_r3.md` — Detailed technical report
-- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\handoff.md` — 5-component handoff report
+- `.agents/explorer_survey_1/DISPATCH.md` — Inbound request log
+- `.agents/explorer_survey_1/BRIEFING.md` — Situational awareness
+- `.agents/explorer_survey_1/progress.md` — Liveness & heartbeat
+- `.agents/explorer_survey_1/handoff.md` — Final survey report

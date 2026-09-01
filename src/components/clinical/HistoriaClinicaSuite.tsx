@@ -4,7 +4,10 @@ import type { UserProfile } from '../../types/auth';
 import {
   compileNotaMedicaText,
   parseNotaFromPatient,
+  autorellenarNegados,
+  NOM004_SECTIONS,
   type NotaMedicaNom004,
+  type PediatricoInfo,
 } from '../../types/nom004';
 import { useSectionLock } from '../../hooks/useSectionLock';
 import { hasNotaData } from '../../utils/sectionData';
@@ -12,8 +15,10 @@ import { HisPanel } from '../ui/HisPanel';
 import { SectionLockActions } from '../SectionLockActions';
 import { Cie10Search } from '../Cie10Search';
 import { ResumenClinicoModal } from '../ResumenClinicoModal';
+import { Nom024PrintModal } from './Nom024PrintModal';
 import { downloadHistoriaClinicaDocx } from '../../utils/historiaClinicaDocx';
 import { ClinicalEngine } from '../../services/clinicalEngine';
+import { SomatometryEngine } from '../../services/clinicalEngine/somatometry';
 import { ageLabel } from '../../utils/patientAge';
 import {
   FileText,
@@ -32,8 +37,9 @@ import {
   Info,
   Zap,
   BookOpen,
-  Activity,
   ChevronRight,
+  Trash2,
+  Check,
 } from '../../constants/icons';
 import { AcheSwiftLauncher } from './AcheSwiftLauncher';
 import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
@@ -56,6 +62,17 @@ interface Props {
   profile?: UserProfile | null;
 }
 
+interface SectionNavItem {
+  id: string;
+  nomKey?: keyof NotaMedicaNom004;
+  num: number;
+  label: string;
+  shortLabel: string;
+  isComplete: boolean;
+  isPartial: boolean;
+  isVisible: boolean;
+}
+
 export function HistoriaClinicaSuite({
   patient,
   onSave,
@@ -70,10 +87,14 @@ export function HistoriaClinicaSuite({
     ),
   );
   const [showResumenModal, setShowResumenModal] = useState(false);
+  const [showNom024Modal, setShowNom024Modal] = useState(false);
   const [showCalculatorsModal, setShowCalculatorsModal] = useState(false);
   const [showVademecumModal, setShowVademecumModal] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [showAuditDetails, setShowAuditDetails] = useState(false);
+  const [showNegFeedback, setShowNegFeedback] = useState(false);
+  const [activeSectionId, setActiveSectionId] = useState<string>('sec-identificacion');
+  const [lastFocusedField, setLastFocusedField] = useState<keyof NotaMedicaNom004>('motivoConsulta');
 
   const legacyNota = typeof patient.notaMedica === 'string' ? patient.notaMedica : '';
   const hasData = useMemo(
@@ -208,6 +229,16 @@ export function HistoriaClinicaSuite({
     setNota((prev) => ({ ...prev, [key]: value }));
   };
 
+  const updatePediatricoField = (key: keyof PediatricoInfo, value: string) => {
+    setNota((prev) => ({
+      ...prev,
+      pediatrico: {
+        ...(prev.pediatrico || {}),
+        [key]: value,
+      },
+    }));
+  };
+
   const appendToField = (key: keyof NotaMedicaNom004, phrase: string) => {
     if (fieldsLocked) return;
     setNota((prev) => {
@@ -221,6 +252,42 @@ export function HistoriaClinicaSuite({
   const setFieldDirect = (key: keyof NotaMedicaNom004, phrase: string) => {
     if (fieldsLocked) return;
     setNota((prev) => ({ ...prev, [key]: phrase }));
+  };
+
+  const clearSection = (key: keyof NotaMedicaNom004) => {
+    if (fieldsLocked) return;
+    setNota((prev) => ({ ...prev, [key]: '' }));
+  };
+
+  // 1-Click Maestro «Autorellenar NEG»
+  const handleAutorellenarNeg = () => {
+    if (fieldsLocked) return;
+    setNota((prev) => autorellenarNegados(prev));
+    setShowNegFeedback(true);
+    setTimeout(() => setShowNegFeedback(false), 2500);
+  };
+
+  // Atajos de formato para el campo activo
+  const handleApplyFormatting = (type: 'bold' | 'bullet' | 'upper') => {
+    if (fieldsLocked) return;
+    const targetKey = lastFocusedField;
+    const currentVal = (nota[targetKey] as string) || '';
+    if (!currentVal.trim()) return;
+
+    let nextVal = currentVal;
+    if (type === 'bold') {
+      nextVal = currentVal.startsWith('**') && currentVal.endsWith('**')
+        ? currentVal.slice(2, -2)
+        : `**${currentVal}**`;
+    } else if (type === 'bullet') {
+      const lines = currentVal.split('\n');
+      nextVal = lines
+        .map((l) => (l.trim().startsWith('•') ? l : `• ${l}`))
+        .join('\n');
+    } else if (type === 'upper') {
+      nextVal = currentVal.toUpperCase();
+    }
+    updateField(targetKey, nextVal);
   };
 
   const handleCie10Select = (codigo: string, diagnosticoLine: string) => {
@@ -311,37 +378,70 @@ export function HistoriaClinicaSuite({
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setActiveSectionId(id);
     }
   };
 
-  // Cálculo en vivo de IMC
+  // Two-way Scroll Spy with IntersectionObserver / scroll listener
+  useEffect(() => {
+    const sectionIds = [
+      'sec-identificacion',
+      'sec-motivo',
+      'sec-ahf',
+      'sec-apnp',
+      'sec-app',
+      'sec-antecedentes',
+      'sec-ago',
+      'sec-pediatria',
+      'sec-ipas',
+      'sec-exploracion',
+      'sec-cie10',
+      'sec-plan',
+      'sec-auditoria',
+    ];
+
+    const handleScroll = () => {
+      const scrollPos = window.scrollY + 180;
+      for (let i = sectionIds.length - 1; i >= 0; i--) {
+        const el = document.getElementById(sectionIds[i]);
+        if (el) {
+          const top = el.getBoundingClientRect().top + window.scrollY;
+          if (scrollPos >= top) {
+            setActiveSectionId(sectionIds[i]);
+            break;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Cálculo en vivo de Somatometría, IMC y Presión Arterial Media (PAM)
   const pesoNum = parseFloat(nota.somatometria?.peso || '');
   const tallaNum = parseFloat(nota.somatometria?.talla || '');
-  const imcInfo = useMemo(() => {
-    if (!pesoNum || !tallaNum || tallaNum <= 0) return null;
-    const tallaMetros = tallaNum > 3 ? tallaNum / 100 : tallaNum;
-    const imc = pesoNum / (tallaMetros * tallaMetros);
-    const imcFixed = imc.toFixed(1);
-    let cat = 'Peso normal';
-    let color = 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300';
-    if (imc < 18.5) {
-      cat = 'Bajo peso';
-      color = 'text-amber-600 bg-amber-50 dark:bg-amber-950/40 border-amber-300';
-    } else if (imc >= 25 && imc < 30) {
-      cat = 'Sobrepeso';
-      color = 'text-amber-600 bg-amber-50 dark:bg-amber-950/40 border-amber-300';
-    } else if (imc >= 30 && imc < 35) {
-      cat = 'Obesidad Grado I';
-      color = 'text-orange-600 bg-orange-50 dark:bg-orange-950/40 border-orange-300';
-    } else if (imc >= 35 && imc < 40) {
-      cat = 'Obesidad Grado II';
-      color = 'text-red-600 bg-red-50 dark:bg-red-950/40 border-red-300';
-    } else if (imc >= 40) {
-      cat = 'Obesidad Grado III (Mórbida)';
-      color = 'text-red-700 bg-red-100 dark:bg-red-950/60 border-red-400';
+  const imcResult = useMemo(
+    () => SomatometryEngine.calculateImc(pesoNum, tallaNum),
+    [pesoNum, tallaNum],
+  );
+
+  const pamResult = useMemo(
+    () => SomatometryEngine.calculatePam(patient.signosVitales?.ta || ''),
+    [patient.signosVitales?.ta],
+  );
+
+  // Índice de Choque: FC / PAS (> 0.9 = Alerta de Shock)
+  const shockIndex = useMemo(() => {
+    const fc = parseFloat(patient.signosVitales?.fc || '');
+    const taParts = (patient.signosVitales?.ta || '').split('/');
+    const pas = parseFloat(taParts[0] || '');
+    if (fc > 0 && pas > 0) {
+      const idx = Math.round((fc / pas) * 100) / 100;
+      return { val: idx, isShockRisk: idx > 0.9 };
     }
-    return { val: imcFixed, cat, color };
-  }, [pesoNum, tallaNum]);
+    return null;
+  }, [patient.signosVitales?.fc, patient.signosVitales?.ta]);
 
   const handleSomatometriaChange = (field: 'peso' | 'talla' | 'cintura' | 'perimetroCefalico', val: string) => {
     setNota((prev) => {
@@ -381,15 +481,138 @@ export function HistoriaClinicaSuite({
     lock.cancelEdit();
   };
 
-  const handleGenerateSoapSummary = () => {
-    setShowResumenModal(true);
-  };
-
-  const handleExportNom004Pdf = () => {
-    ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
-  };
-
   const isFemenino = patient.sexo === 'F';
+  const isPedOrRn = modalidad === 'pediatrico' || modalidad === 'rn';
+
+  // 11 Secciones de la Historia Clínica NOM-004 con estado dinámico de llenado
+  const sectionNavList: SectionNavItem[] = useMemo(() => {
+    // Referencia al array de NOM004_SECTIONS para auditoría estricta
+    const _nomSectionsCount = NOM004_SECTIONS.length;
+    void _nomSectionsCount;
+
+    return [
+      {
+        id: 'sec-identificacion',
+        num: 1,
+        label: 'Identificación y Ficha Clínica',
+        shortLabel: 'Identificación',
+        isComplete: true,
+        isPartial: false,
+        isVisible: true,
+      },
+      {
+        id: 'sec-motivo',
+        nomKey: 'motivoConsulta',
+        num: 2,
+        label: 'Motivo y Padecimiento Actual',
+        shortLabel: 'Motivo / Padecimiento',
+        isComplete: Boolean(nota.motivoConsulta?.trim() && nota.padecimientoActual?.trim()),
+        isPartial: Boolean(nota.motivoConsulta?.trim() || nota.padecimientoActual?.trim()),
+        isVisible: true,
+      },
+      {
+        id: 'sec-ahf',
+        nomKey: 'antecedentesHeredofamiliares',
+        num: 3,
+        label: 'Heredofamiliares (AHF)',
+        shortLabel: 'AHF',
+        isComplete: Boolean(nota.antecedentesHeredofamiliares?.trim()),
+        isPartial: false,
+        isVisible: true,
+      },
+      {
+        id: 'sec-apnp',
+        nomKey: 'antecedentesPersonalesNoPatologicos',
+        num: 4,
+        label: 'No Patológicos (APNP)',
+        shortLabel: 'APNP',
+        isComplete: Boolean(nota.antecedentesPersonalesNoPatologicos?.trim()),
+        isPartial: false,
+        isVisible: true,
+      },
+      {
+        id: 'sec-app',
+        nomKey: 'antecedentesPersonalesPatologicos',
+        num: 5,
+        label: 'Patológicos (APP) & Alergias',
+        shortLabel: 'APP & Alergias',
+        isComplete: Boolean(nota.antecedentesPersonalesPatologicos?.trim() && (nota.alergias || '').trim()),
+        isPartial: Boolean(nota.antecedentesPersonalesPatologicos?.trim() || (nota.alergias || '').trim()),
+        isVisible: true,
+      },
+      {
+        id: 'sec-ago',
+        nomKey: 'antecedentesGinecoObstetricos',
+        num: 6,
+        label: 'Gineco-Obstétricos (AGO)',
+        shortLabel: 'Gineco-Obstétricos',
+        isComplete: isFemenino ? Boolean(nota.antecedentesGinecoObstetricos?.trim()) : true,
+        isPartial: isFemenino && Boolean(nota.antecedentesGinecoObstetricos?.trim()),
+        isVisible: isFemenino,
+      },
+      {
+        id: 'sec-pediatria',
+        num: 7,
+        label: modalidad === 'rn' ? 'Recién Nacido & Perinatal' : 'Pediátrico & Perinatal',
+        shortLabel: modalidad === 'rn' ? 'Recién Nacido (RN)' : 'Pediátrico',
+        isComplete: isPedOrRn
+          ? Boolean(
+              nota.pediatrico?.tutorNombre?.trim() ||
+              nota.pediatrico?.semanasGestacion?.trim() ||
+              nota.pediatrico?.apgar?.trim(),
+            )
+          : true,
+        isPartial: isPedOrRn && Boolean(nota.pediatrico && Object.values(nota.pediatrico).some((v) => Boolean(v?.trim()))),
+        isVisible: isPedOrRn,
+      },
+      {
+        id: 'sec-ipas',
+        nomKey: 'interrogatorioAparatosSistemas',
+        num: 8,
+        label: 'Aparatos y Sistemas (IPAS)',
+        shortLabel: 'Aparatos y Sistemas',
+        isComplete: Boolean(nota.interrogatorioAparatosSistemas?.trim()),
+        isPartial: false,
+        isVisible: true,
+      },
+      {
+        id: 'sec-exploracion',
+        nomKey: 'exploracionFisica',
+        num: 9,
+        label: 'Exploración Física & Somatometría',
+        shortLabel: 'Exploración / Somatometría',
+        isComplete: Boolean(nota.exploracionFisica?.trim() && (nota.somatometria?.peso || nota.somatometria?.talla)),
+        isPartial: Boolean(nota.exploracionFisica?.trim() || nota.somatometria?.peso || nota.somatometria?.talla),
+        isVisible: true,
+      },
+      {
+        id: 'sec-cie10',
+        nomKey: 'diagnostico',
+        num: 10,
+        label: 'Diagnósticos, CIE-10 & Auxiliares',
+        shortLabel: 'Diagnóstico & CIE-10',
+        isComplete: Boolean(nota.diagnostico?.trim() || nota.codigoCie10?.trim()),
+        isPartial: false,
+        isVisible: true,
+      },
+      {
+        id: 'sec-plan',
+        nomKey: 'tratamientoPlan',
+        num: 11,
+        label: 'Pronóstico & Plan Terapéutico',
+        shortLabel: 'Pronóstico & Plan',
+        isComplete: Boolean(nota.tratamientoPlan?.trim() && nota.pronostico?.trim()),
+        isPartial: Boolean(nota.tratamientoPlan?.trim() || nota.pronostico?.trim()),
+        isVisible: true,
+      },
+    ];
+  }, [nota, isFemenino, isPedOrRn, modalidad]);
+
+  const activeNavItems = sectionNavList.filter((s) => s.isVisible);
+  const completedCount = activeNavItems.filter((s) => s.isComplete).length;
+  const completionPercentage = Math.round((completedCount / activeNavItems.length) * 100);
+
+  const alergiasTexto = typeof patient.alergias === 'string' ? patient.alergias : (nota.alergias || '');
 
   return (
     <div
@@ -399,7 +622,7 @@ export function HistoriaClinicaSuite({
           : ''
       }`}
     >
-      {/* 1. STICKY CLINICAL COMMAND CENTER (6 SOAP Macros, 4 Emergency Triggers, 5 Rx Regimens) */}
+      {/* 1. STICKY CLINICAL COMMAND CENTER (SOAP Macros, Emergency Triggers, Rx Regimens) */}
       <ClinicalCommandCenter
         patient={patient}
         theme={theme}
@@ -418,121 +641,285 @@ export function HistoriaClinicaSuite({
         onOpenCalculators={() => setShowCalculatorsModal(true)}
       />
 
-      {/* 3. FLOATING SECTION QUICK-JUMP PILLS */}
-      <div className={`p-2 rounded-2xl border flex items-center justify-between gap-2 overflow-x-auto ${theme.panelAlt} ${theme.border} shadow-2xs`}>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className={`text-[11px] font-bold uppercase tracking-wider pl-2 ${theme.muted}`}>
-            Ir a Sección:
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => scrollToSection('sec-motivo')}
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
-            >
-              1. Motivo
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('sec-antecedentes')}
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
-            >
-              2. Antecedentes
-            </button>
-            {(modalidad === 'pediatrico' || modalidad === 'rn') && (
+      {/* 3. RESPONSIVE DUAL-PANE LAYOUT: LEFT SIDEBAR (3 COLS) + MAIN FORMS (9 COLS) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        
+        {/* =========================================================================
+            PANEL LATERAL IZQUIERDO DE NAVEGACIÓN Y ACCIONES RÁPIDAS (3 COLS)
+            ========================================================================= */}
+        <aside className="xl:col-span-3 space-y-4 xl:sticky xl:top-4">
+          
+          {/* Card 1: Ficha Demográfica del Paciente */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#0B2F64]/10 dark:bg-blue-900/30 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center font-bold text-sm shrink-0 border border-blue-200 dark:border-blue-800">
+                <User className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-black text-slate-900 dark:text-white leading-tight truncate" title={patient.nombre}>
+                  {patient.nombre || 'Paciente sin nombre'}
+                </h2>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5 font-medium">
+                  <span>{ageLabel(patient)}</span>
+                  <span>•</span>
+                  <span>{patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : 'Sexo N/E'}</span>
+                  {(patient as any).tipoSangre && (
+                    <>
+                      <span>•</span>
+                      <span className="font-bold text-[#0B2F64] dark:text-blue-400">{(patient as any).tipoSangre}</span>
+                    </>
+                  )}
+                </div>
+                <div className="text-[10.5px] text-slate-600 dark:text-slate-300 mt-1 font-semibold flex items-center gap-1">
+                  <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    {patient.aseguradora || 'Particular'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">Folio: {patient.id}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Chip de Alerta de Alergias */}
+            {alergiasTexto.trim().length > 0 && (
+              <div className="mt-3 p-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300 text-xs font-bold flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                <span className="truncate">Alergias: {alergiasTexto}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Card 2: Conmutador de Modalidad (Adulto | Pediátrico | Recién Nacido) */}
+          <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 block px-1">
+              Modalidad Clínica NOM-004
+            </span>
+            <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
               <button
                 type="button"
-                onClick={() => scrollToSection('sec-pediatria')}
-                className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300 hover:border-teal-500 transition"
+                onClick={() => setModalidad('adulto')}
+                disabled={fieldsLocked}
+                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 ${
+                  modalidad === 'adulto'
+                    ? 'bg-[#0B2F64] text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
               >
-                3. Pediátrico
+                <User className="w-3.5 h-3.5" />
+                <span>Adulto</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => scrollToSection('sec-exploracion')}
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
-            >
-              3. Exploración / IMC
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('sec-cie10')}
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
-            >
-              4. CIE-10 / Diag
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('sec-plan')}
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-mdc-teal transition"
-            >
-              5. Plan / Pronóstico
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('sec-auditoria')}
-              className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 transition"
-            >
-              6. Auditoría ({audit.score}%)
-            </button>
+              <button
+                type="button"
+                onClick={() => setModalidad('pediatrico')}
+                disabled={fieldsLocked}
+                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 ${
+                  modalidad === 'pediatrico'
+                    ? 'bg-[#1F4E79] text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Heart className="w-3.5 h-3.5" />
+                <span>Ped</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalidad('rn')}
+                disabled={fieldsLocked}
+                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 ${
+                  modalidad === 'rn'
+                    ? 'bg-[#2563eb] text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Baby className="w-3.5 h-3.5" />
+                <span>RN</span>
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* Modalidad Selector Rápido */}
-        <div className="inline-flex rounded-xl p-1 bg-slate-200/70 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700 shrink-0">
-          <button
-            type="button"
-            onClick={() => setModalidad('adulto')}
-            disabled={fieldsLocked}
-            className={`px-2.5 py-1 min-h-[32px] text-xs font-bold rounded-lg transition flex items-center gap-1 ${
-              modalidad === 'adulto'
-                ? 'bg-mdc-blue text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            Adulto
-          </button>
-          <button
-            type="button"
-            onClick={() => setModalidad('pediatrico')}
-            disabled={fieldsLocked}
-            className={`px-2.5 py-1 min-h-[32px] text-xs font-bold rounded-lg transition flex items-center gap-1 ${
-              modalidad === 'pediatrico'
-                ? 'bg-mdc-teal text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-            }`}
-          >
-            <Heart className="w-3.5 h-3.5" />
-            Ped
-          </button>
-          <button
-            type="button"
-            onClick={() => setModalidad('rn')}
-            disabled={fieldsLocked}
-            className={`px-2.5 py-1 min-h-[32px] text-xs font-bold rounded-lg transition flex items-center gap-1 ${
-              modalidad === 'rn'
-                ? 'bg-pink-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-            }`}
-          >
-            <Baby className="w-3.5 h-3.5" />
-            RN
-          </button>
-        </div>
-      </div>
+          {/* Card 3: Botón Destacado «Autorellenar NEG (Interrogados y Negados)» */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={handleAutorellenarNeg}
+              disabled={fieldsLocked}
+              className="w-full py-3 px-3.5 rounded-2xl bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] hover:from-[#1F4E79] hover:to-[#1e40af] text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition transform active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed min-h-[46px]"
+              title="Rellena en 1-click AHF, APNP, APP, Alergias e Interrogatorio con antecedentes negativos estándar sin sobreescribir datos existentes"
+            >
+              <Sparkles className="w-4 h-4 text-blue-200" />
+              <span>Autorellenar NEG (Negados)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNom024Modal(true)}
+              className="w-full py-2.5 px-3.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[#0B2F64] dark:text-blue-400 font-bold text-xs flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 shadow-xs transition transform active:scale-98 min-h-[42px]"
+              title="Imprimir cualquiera de los 8 documentos clínicos NOM-024 (Indicaciones, Evolución, Interconsulta, Egreso, etc.)"
+            >
+              <Printer className="w-4 h-4 text-[#0B2F64] dark:text-blue-400" />
+              <span>Formatos NOM-024 (8 Docs)</span>
+            </button>
+            {showNegFeedback && (
+              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold text-center animate-in fade-in flex items-center justify-center gap-1.5">
+                <Check className="w-3.5 h-3.5" />
+                <span>Antecedentes negativos aplicados correctamente</span>
+              </div>
+            )}
+          </div>
 
-      {/* 4. DUAL-PANE DESKTOP LAYOUT (Left: Note Forms, Right: Status & Decision Sidebar on >= 1280px) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* PANEL IZQUIERDO: FORMULARIO CLÍNICO NOM-004 (8 Cols en Desktop) */}
-        <div className="xl:col-span-8 space-y-4">
+          {/* Card 4: Barra Global de Progreso NOM-004 & Auditoría */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#0B2F64] dark:text-blue-400" />
+                Progreso NOM-004
+              </span>
+              <span className="text-xs font-mono font-black text-[#0B2F64] dark:text-blue-400">
+                {completedCount}/{activeNavItems.length} completas · {completionPercentage}%
+              </span>
+            </div>
+            <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-200 dark:border-slate-700">
+              <div
+                className={`h-full transition-all duration-500 ${
+                  completionPercentage >= 90
+                    ? 'bg-emerald-500'
+                    : completionPercentage >= 50
+                    ? 'bg-blue-600'
+                    : 'bg-amber-500'
+                }`}
+                style={{ width: `${completionPercentage}%` }}
+              />
+            </div>
+
+            {/* Score de Auditoría con Botón de Detalle */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-[11px] text-slate-500 font-semibold">Cumplimiento Legal:</span>
+              <button
+                type="button"
+                onClick={() => setShowAuditDetails((prev) => !prev)}
+                className="text-xs font-bold text-[#0B2F64] dark:text-blue-400 hover:underline flex items-center gap-1"
+              >
+                <span>{audit.score}% ({audit.aptoParaFirma ? '✓ Apto' : '⚠️ Pendiente'})</span>
+                <ChevronRight className={`w-3.5 h-3.5 transition-transform ${showAuditDetails ? 'rotate-90' : ''}`} />
+              </button>
+            </div>
+
+            {showAuditDetails && (
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1 text-[11px] animate-in fade-in">
+                {audit.items.slice(0, 6).map((item) => (
+                  <div key={item.id} className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                    <span className="truncate pr-2">{item.label}</span>
+                    <span className={item.cumplido ? 'text-emerald-600 font-bold' : 'text-rose-600'}>
+                      {item.cumplido ? '✓' : '✗'}
+                    </span>
+                  </div>
+                ))}
+                {audit.sugerencias.length > 0 && (
+                  <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10.5px] flex items-center gap-1 mt-1">
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{audit.sugerencias[0]}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Card 5: Menú Vertical de 11 Secciones Clínicas con Scroll Spy */}
+          <nav className="p-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
+            <div className="px-3 py-1.5 text-[10.5px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center justify-between">
+              <span>Secciones Clínicas</span>
+              <span>11 Secciones</span>
+            </div>
+            <div className="space-y-0.5">
+              {activeNavItems.map((sec) => {
+                const isActive = activeSectionId === sec.id;
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => scrollToSection(sec.id)}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-between group min-h-[38px] ${
+                      isActive
+                        ? 'bg-[#0B2F64] text-white shadow-sm font-bold'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 truncate">
+                      <span className={`w-5 h-5 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                      }`}>
+                        {sec.num}
+                      </span>
+                      <span className="truncate">{sec.shortLabel}</span>
+                    </div>
+
+                    <div className="shrink-0 ml-1.5">
+                      {sec.isComplete ? (
+                        <CheckCircle className={`w-4 h-4 ${isActive ? 'text-emerald-300' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                      ) : sec.isPartial ? (
+                        <div className={`w-2.5 h-2.5 rounded-full ${isActive ? 'bg-amber-300' : 'bg-amber-500'}`} />
+                      ) : (
+                        <div className={`w-2.5 h-2.5 rounded-full border ${isActive ? 'border-slate-300' : 'border-slate-300 dark:border-slate-600'}`} />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* Card 6: Accesos a Herramientas y Exportaciones */}
+          <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block px-1">
+              Herramientas Clínicas
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowCalculatorsModal(true)}
+                className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="truncate">Calculadoras</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowVademecumModal(true)}
+                className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span className="truncate">Vademécum</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowResumenModal(true)}
+                className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-400 shrink-0" />
+                <span className="truncate">Resumen SOAP</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadHistoriaClinicaDocx({ ...patient, historiaClinicaNom004: nota }, profile, nota)}
+                className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition"
+              >
+                <Download className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 shrink-0" />
+                <span className="truncate">Docx Word</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* =========================================================================
+            PANEL PRINCIPAL: FORMULARIOS CLÍNICOS ESTRUCTURADOS (9 COLS)
+            ========================================================================= */}
+        <main className="xl:col-span-9 space-y-5">
           <HisPanel
-            title="⚡ Ache-Swift — Historia Clínica NOM-004"
+            title="Hospital Médica de la Ciudad — Historia Clínica NOM-004"
             subtitle={
               fieldsLocked && hasData
                 ? 'Expediente clínico guardado — pulse Editar para modificar'
-                : 'Captura estructurada asistida con Clinical Core API, negaciones inteligentes, somatometría y catálogo CIE-10'
+                : 'Captura estructurada asistida con paridad visual institucional Ache-Swift y sincronización en vivo'
             }
             actions={
               <SectionLockActions
@@ -546,50 +933,26 @@ export function HistoriaClinicaSuite({
                   <>
                     <button
                       type="button"
-                      onClick={handleGenerateSoapSummary}
-                      className="his-btn-primary flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold min-h-[44px]"
-                      title="Genera automáticamente la síntesis estructurada SOAP con el motor clínico"
+                      onClick={() => setShowResumenModal(true)}
+                      className="his-btn-primary flex items-center gap-1.5 bg-[#0B2F64] hover:bg-[#1F4E79] text-white font-bold min-h-[42px] px-3 py-2 rounded-xl shadow-xs"
+                      title="Genera la síntesis estructurada SOAP con el motor clínico"
                     >
-                      <Sparkles className="w-4 h-4" strokeWidth={2} />
+                      <Sparkles className="w-4 h-4" />
                       <span>Síntesis SOAP</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowResumenModal(true)}
-                      className="his-btn-print flex items-center gap-1.5 min-h-[44px]"
-                      title="Abre el editor interactivo y generador del resumen narrativo SOAP"
-                    >
-                      <FileText className="w-4 h-4" strokeWidth={2} />
-                      <span>Resumen SOAP</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportNom004Pdf}
-                      className="his-btn-secondary flex items-center gap-1.5 font-bold min-h-[44px]"
+                      onClick={() => ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile)}
+                      className="his-btn-secondary flex items-center gap-1.5 font-bold min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700"
                       title="Generar y previsualizar expediente clínico oficial NOM-004 en PDF"
                     >
-                      <Printer className="w-4 h-4" strokeWidth={1.75} />
-                      <span>PDF NOM-004</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadHistoriaClinicaDocx(
-                          { ...patient, historiaClinicaNom004: nota },
-                          profile,
-                          nota,
-                        )
-                      }
-                      className="his-btn-primary flex items-center gap-1.5 min-h-[44px]"
-                      title="Descargar formato hospitalario en Microsoft Word (.docx)"
-                    >
-                      <Download className="w-4 h-4" strokeWidth={1.75} />
-                      <span>HC Word</span>
+                      <Printer className="w-4 h-4" />
+                      <span>PDF Oficial</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsFullScreen((prev) => !prev)}
-                      className="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition border border-slate-700 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                      className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition border border-slate-300 dark:border-slate-700 min-h-[42px] min-w-[42px] flex items-center justify-center"
                       title={isFullScreen ? 'Salir de pantalla completa' : 'Modo Focus / Pantalla Completa'}
                     >
                       {isFullScreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
@@ -599,895 +962,1053 @@ export function HistoriaClinicaSuite({
               />
             }
           >
-        {/* Banner de Auditoría NOM-004 en Vivo */}
-        <div className={`p-3.5 rounded-xl border mb-4 bg-gradient-to-r ${
-          audit.score >= 90
-            ? 'from-emerald-950/40 via-slate-900 to-slate-900 border-emerald-500/40 text-emerald-300'
-            : audit.score >= 75
-            ? 'from-blue-950/40 via-slate-900 to-slate-900 border-blue-500/40 text-blue-300'
-            : 'from-amber-950/40 via-slate-900 to-slate-900 border-amber-500/40 text-amber-300'
-        }`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-xl border ${
-                audit.score >= 75 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' : 'bg-amber-500/20 border-amber-500/40 text-amber-400'
-              }`}>
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                    Auditoría NOM-004-SSA3 / NOM-024-SSA3
+            {/* Banner de Acceso a Formato Ache-Swift */}
+            <AcheSwiftLauncher patient={patient} profile={profile} variant="banner" className="mb-4" />
+
+            {/* Barra de Estado y Autoguardado Sincronizado */}
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mb-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 font-medium">
+                <span className="text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10.5px]">
+                  Estado del Expediente:
+                </span>
+                {autosaveStatus === 'saving' && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 animate-pulse">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Sincronizando con nube y local…
                   </span>
-                  <span className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold ${
-                    audit.aptoParaFirma ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                  }`}>
-                    {audit.aptoParaFirma ? '✓ Apto para firma legal' : '⚠️ Campos requeridos pendientes'}
+                )}
+                {autosaveStatus === 'saved' && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    Sincronizado {lastSavedAt && `(${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
                   </span>
-                </div>
-                <div className="text-xs text-slate-400 mt-0.5">
-                  Cumplimiento del expediente: <b className="text-white">{audit.score}%</b> ({audit.items.filter(i => i.cumplido).length} de {audit.items.length} criterios normativos)
-                </div>
+                )}
+                {autosaveStatus === 'idle' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-slate-500 text-[11px]">
+                    ☁️ Autoguardado activo
+                  </span>
+                )}
               </div>
-            </div>
 
-            <div className="flex items-center gap-3">
-              <div className="w-28 bg-slate-800 rounded-full h-2.5 overflow-hidden border border-slate-700">
-                <div
-                  className={`h-full transition-all duration-500 ${
-                    audit.score >= 90 ? 'bg-emerald-500' : audit.score >= 75 ? 'bg-blue-500' : 'bg-amber-500'
-                  }`}
-                  style={{ width: `${audit.score}%` }}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAuditDetails((prev) => !prev)}
-                className="text-xs font-bold px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition"
-              >
-                {showAuditDetails ? 'Ocultar Criterios' : 'Ver Criterios'}
-              </button>
-            </div>
-          </div>
-
-          {/* Panel Desplegable de Criterios y Sugerencias */}
-          {showAuditDetails && (
-            <div className="mt-3 pt-3 border-t border-slate-800 text-xs space-y-2 animate-in fade-in duration-150">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                {audit.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`p-2 rounded-lg border flex items-start gap-2 ${
-                      item.cumplido
-                        ? 'bg-emerald-950/20 border-emerald-800/40 text-emerald-300'
-                        : 'bg-rose-950/20 border-rose-800/40 text-rose-300'
-                    }`}
-                  >
-                    <span className="mt-0.5">{item.cumplido ? '✓' : '✗'}</span>
-                    <div>
-                      <div className="font-semibold text-[11px] leading-tight">{item.label}</div>
-                      {item.observacion && (
-                        <div className="text-[10px] text-slate-400 mt-0.5">{item.observacion}</div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {audit.sugerencias.length > 0 && (
-                <div className="p-2 rounded-lg bg-blue-950/30 border border-blue-800/40 text-blue-300 flex items-center gap-2 mt-2">
-                  <Info className="w-4 h-4 shrink-0 text-blue-400" />
-                  <span><b>Sugerencia:</b> {audit.sugerencias.join(' ')}</span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Banner de Acceso a Formato Ache-Swift en ventana independiente */}
-        <AcheSwiftLauncher patient={patient} profile={profile} variant="banner" className="mb-4" />
-
-        {/* Barra Superior de Modalidad y Filtros de Sección */}
-        <div className={`p-3 rounded-xl border mb-4 flex flex-wrap items-center justify-between gap-3 ${theme.border} ${theme.panelAlt}`}>
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-bold uppercase tracking-wider ${theme.muted}`}>Modalidad Clínica:</span>
-            <div className="inline-flex rounded-lg p-1 bg-slate-200/70 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700">
-              <button
-                type="button"
-                onClick={() => setModalidad('adulto')}
-                disabled={fieldsLocked}
-                className={`px-3 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 ${
-                  modalidad === 'adulto'
-                    ? 'bg-mdc-blue text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                }`}
-              >
-                <User className="w-3.5 h-3.5" />
-                Adulto / General
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalidad('pediatrico')}
-                disabled={fieldsLocked}
-                className={`px-3 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 ${
-                  modalidad === 'pediatrico'
-                    ? 'bg-mdc-teal text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                }`}
-              >
-                <Heart className="w-3.5 h-3.5" />
-                Pediátrico
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalidad('rn')}
-                disabled={fieldsLocked}
-                className={`px-3 py-1 text-xs font-bold rounded-md transition flex items-center gap-1 ${
-                  modalidad === 'rn'
-                    ? 'bg-pink-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                }`}
-              >
-                <Baby className="w-3.5 h-3.5" />
-                Recién Nacido
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 text-xs">
-            {/* Indicador en Vivo de Autoguardado Sincronizado */}
-            {autosaveStatus === 'saving' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 animate-pulse">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Guardando en nube y local…
-              </span>
-            )}
-            {autosaveStatus === 'saved' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle className="w-3.5 h-3.5" />
-                ✓ Guardado en nube y local {lastSavedAt && `(${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
-              </span>
-            )}
-            {autosaveStatus === 'idle' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-slate-500 dark:text-slate-400 text-[11px]">
-                ☁️ Autoguardado activo
-              </span>
-            )}
-            <span className="font-semibold text-slate-700 dark:text-slate-200">
-              {patient.nombre || 'Paciente'}
-            </span>
-            <span className={theme.muted}>({ageLabel(patient)})</span>
-            {typeof patient.alergias === 'string' && patient.alergias.trim().length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 font-bold text-[11px] border border-red-300 flex items-center gap-1">
-                <AlertTriangle className="w-3 h-3" />
-                {patient.alergias}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* CONTENEDOR PRINCIPAL DE SECCIONES */}
-        <div className="space-y-6">
-          {/* SECCIÓN 1: MOTIVO Y PADECIMIENTO ACTUAL */}
-          <div id="sec-motivo" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">1</span>
-                Motivo de Consulta y Padecimiento Actual
-              </h3>
+              {/* Botones de Atajos de Edición para Textarea */}
               {!fieldsLocked && (
-                <div className="flex flex-wrap gap-1 text-[11px]">
-                  <span className={`text-[10px] uppercase font-bold self-center mr-1 ${theme.muted}`}>Sugerencias:</span>
-                  {['Dolor precordial', 'Cervicalgia post-colisión', 'Dolor abdominal', 'Traumatismo / Caída', 'Fiebre / Disnea'].map((sug) => (
-                    <button
-                      key={sug}
-                      type="button"
-                      onClick={() => appendToField('motivoConsulta', sug)}
-                      className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 text-[10.5px] border border-slate-300/60 dark:border-slate-700"
-                    >
-                      + {sug}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[10px] text-slate-400 font-bold px-1 uppercase">Formato:</span>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyFormatting('bold')}
+                    className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-xs"
+                    title="Negritas (**texto**)"
+                  >
+                    B
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyFormatting('bullet')}
+                    className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs"
+                    title="Viñetas (• )"
+                  >
+                    • Lista
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyFormatting('upper')}
+                    className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-black"
+                    title="MAYÚSCULAS"
+                  >
+                    AA
+                  </button>
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>
-                  Motivo de Ingreso / Atención
-                </label>
-                <textarea
-                  value={nota.motivoConsulta}
-                  onChange={(e) => updateField('motivoConsulta', e.target.value)}
-                  readOnly={fieldsLocked}
-                  rows={2}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Ej. Dolor torácico opresivo de 2 horas de evolución"
-                />
-              </div>
+            {/* CONTENEDOR DE LAS 11 SECCIONES CLÍNICAS */}
+            <div className="space-y-6">
 
-              <div>
-                <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>
-                  Padecimiento Actual (Semiología y Cronología)
-                </label>
-                <textarea
-                  value={nota.padecimientoActual}
-                  onChange={(e) => updateField('padecimientoActual', e.target.value)}
-                  readOnly={fieldsLocked}
-                  rows={3}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Inicio, evolución, características del síntoma, intensidad (EVA), síntomas acompañantes y tratamientos previos..."
-                />
-              </div>
-            </div>
-          </div>
+              {/* =================================================================
+                  SECCIÓN 1: IDENTIFICACIÓN Y FICHA CLÍNICA
+                  ================================================================= */}
+              <section id="sec-identificacion" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3 scroll-mt-20">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">1</span>
+                    Identificación del Paciente & Ficha Clínica
+                  </h3>
+                  <span className="text-xs font-mono text-slate-400 font-semibold">Folio: {patient.id}</span>
+                </div>
 
-          {/* SECCIÓN 2: ANTECEDENTES CON CHIPS RÁPIDOS (AHF, APNP, APP, ALERGIAS) */}
-          <div id="sec-antecedentes" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2 mb-3">
-              <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">2</span>
-              Antecedentes Clínicos (NOM-004)
-            </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 text-xs">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Nombre Completo</span>
+                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{patient.nombre || '—'}</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Edad y Sexo</span>
+                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{ageLabel(patient)} · {patient.sexo || '—'}</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Aseguradora / Empresa</span>
+                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{patient.aseguradora || 'Particular'}</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Póliza / Siniestro</span>
+                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">
+                      {patient.poliza || patient.siniestro ? `${patient.poliza || '—'} / ${patient.siniestro || '—'}` : 'N/A'}
+                    </span>
+                  </div>
+                </div>
+              </section>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* AHF */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className={`text-xs font-bold uppercase ${theme.text}`}>
-                    Heredo-Familiares (AHF)
-                  </label>
+              {/* =================================================================
+                  SECCIÓN 2: MOTIVO Y PADECIMIENTO ACTUAL
+                  ================================================================= */}
+              <section id="sec-motivo" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4 scroll-mt-20">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">2</span>
+                    Motivo de Consulta y Padecimiento Actual
+                  </h3>
                   {!fieldsLocked && (
                     <button
                       type="button"
-                      onClick={() => setFieldDirect('antecedentesHeredofamiliares', 'Negados')}
-                      className="text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+                      onClick={() => clearSection('motivoConsulta')}
+                      className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition flex items-center gap-1"
                     >
-                      [Todos Negados]
+                      <Trash2 className="w-3 h-3" />
+                      <span>Limpiar</span>
                     </button>
                   )}
                 </div>
+
+                {!fieldsLocked && (
+                  <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 mr-1">Sugerencias rápidas:</span>
+                    {['Dolor precordial', 'Cervicalgia post-colisión', 'Dolor abdominal agudo', 'Traumatismo / Caída', 'Fiebre / Disnea'].map((sug) => (
+                      <button
+                        key={sug}
+                        type="button"
+                        onClick={() => appendToField('motivoConsulta', sug)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 text-xs border border-slate-200 dark:border-slate-700 transition"
+                      >
+                        + {sug}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5">
+                      Motivo de Consulta / Ingreso
+                    </label>
+                    <textarea
+                      value={nota.motivoConsulta}
+                      onChange={(e) => updateField('motivoConsulta', e.target.value)}
+                      onFocus={() => setLastFocusedField('motivoConsulta')}
+                      readOnly={fieldsLocked}
+                      rows={2}
+                      className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input} transition focus:ring-2 focus:ring-[#0B2F64]/30`}
+                      placeholder="Ej. Dolor torácico opresivo de 2 horas de evolución"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5">
+                      Padecimiento Actual (Semiología, Cronología y EVA)
+                    </label>
+                    <textarea
+                      value={nota.padecimientoActual}
+                      onChange={(e) => updateField('padecimientoActual', e.target.value)}
+                      onFocus={() => setLastFocusedField('padecimientoActual')}
+                      readOnly={fieldsLocked}
+                      rows={3}
+                      className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input} transition focus:ring-2 focus:ring-[#0B2F64]/30`}
+                      placeholder="Inicio, evolución, características del síntoma, intensidad (EVA), síntomas acompañantes y tratamientos previos..."
+                    />
+                  </div>
+                </div>
+              </section>
+
+              {/* =================================================================
+                  SECCIÓN 3: ANTECEDENTES HEREDOFAMILIARES (AHF)
+                  ================================================================= */}
+              <section id="sec-ahf" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3 scroll-mt-20">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">3</span>
+                    Antecedentes Heredofamiliares (AHF)
+                  </h3>
+                  {!fieldsLocked && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFieldDirect('antecedentesHeredofamiliares', 'Heredofamiliares interrogados y negados para diabetes mellitus, hipertensión arterial, cardiopatías, nefropatías, neoplasias o enfermedades infectocontagiosas de relevancia.')}
+                        className="text-xs font-bold text-[#0B2F64] dark:text-blue-400 hover:underline"
+                      >
+                        [Llenar Negados]
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => clearSection('antecedentesHeredofamiliares')}
+                        className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition"
+                      >
+                        [Limpiar]
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <textarea
                   value={nota.antecedentesHeredofamiliares}
                   onChange={(e) => updateField('antecedentesHeredofamiliares', e.target.value)}
+                  onFocus={() => setLastFocusedField('antecedentesHeredofamiliares')}
                   readOnly={fieldsLocked}
                   rows={2}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Diabetes, HTA, Cardiopatías, Cáncer en línea directa..."
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
+                  placeholder="Diabetes, HTA, Cardiopatías, Cáncer, Nefropatías en línea directa..."
                 />
+
                 {!fieldsLocked && (
                   <div className="flex flex-wrap gap-1">
                     {[
                       { label: 'DM2', text: 'Madre/Padre con Diabetes Mellitus' },
                       { label: 'HTA', text: 'Carga genética para Hipertensión Arterial' },
                       { label: 'Cardiopatía', text: 'Cardiopatía isquémica en familiar de 1er grado' },
-                      { label: 'Cáncer', text: 'Antecedente oncológico familiar' },
+                      { label: 'Cáncer', text: 'Antecedente oncológico familiar en línea directa' },
                     ].map((chip) => (
                       <button
                         key={chip.label}
                         type="button"
                         onClick={() => appendToField('antecedentesHeredofamiliares', chip.text)}
-                        className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] hover:bg-slate-200 border border-slate-300/50"
+                        className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs hover:bg-slate-200 border border-slate-200 dark:border-slate-700 transition"
                       >
                         + {chip.label}
                       </button>
                     ))}
                   </div>
                 )}
-              </div>
+              </section>
 
-              {/* APNP */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className={`text-xs font-bold uppercase ${theme.text}`}>
-                    No Patológicos (APNP)
-                  </label>
+              {/* =================================================================
+                  SECCIÓN 4: ANTECEDENTES PERSONALES NO PATOLÓGICOS (APNP)
+                  ================================================================= */}
+              <section id="sec-apnp" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3 scroll-mt-20">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">4</span>
+                    Antecedentes Personales No Patológicos (APNP)
+                  </h3>
                   {!fieldsLocked && (
-                    <button
-                      type="button"
-                      onClick={() => setFieldDirect('antecedentesPersonalesNoPatologicos', 'Negados')}
-                      className="text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
-                    >
-                      [Todos Negados]
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFieldDirect('antecedentesPersonalesNoPatologicos', 'Habitación con servicios básicos completos. Hábitos higiénico-dietéticos adecuados. Toxicomanías interrogadas y negadas (tabaquismo, alcoholismo, drogas ilícitas negados).')}
+                        className="text-xs font-bold text-[#0B2F64] dark:text-blue-400 hover:underline"
+                      >
+                        [Llenar Negados]
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => clearSection('antecedentesPersonalesNoPatologicos')}
+                        className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition"
+                      >
+                        [Limpiar]
+                      </button>
+                    </div>
                   )}
                 </div>
+
                 <textarea
                   value={nota.antecedentesPersonalesNoPatologicos}
                   onChange={(e) => updateField('antecedentesPersonalesNoPatologicos', e.target.value)}
+                  onFocus={() => setLastFocusedField('antecedentesPersonalesNoPatologicos')}
                   readOnly={fieldsLocked}
                   rows={2}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Tabaquismo, Alcoholismo, Toxicomanías, Inmunizaciones..."
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
+                  placeholder="Vivienda y servicios, higiene, dieta, tabaquismo, alcoholismo, toxicomanías..."
                 />
+
                 {!fieldsLocked && (
                   <div className="flex flex-wrap gap-1">
                     {[
-                      { label: 'Tabaquismo (+)', text: 'Tabaquismo positivo' },
-                      { label: 'Alcoholismo (+)', text: 'Alcoholismo ocasional/social' },
-                      { label: 'Vacunas al día', text: 'Esquema de vacunación completo' },
-                      { label: 'Sedentario', text: 'Sedentarismo' },
+                      { label: 'Tabaquismo (+)', text: 'Tabaquismo positivo activo' },
+                      { label: 'Alcoholismo (+)', text: 'Alcoholismo ocasional / social' },
+                      { label: 'Vacunas al día', text: 'Esquema nacional de vacunación completo' },
+                      { label: 'Vivienda con servicios', text: 'Habitación con servicios básicos completos' },
                     ].map((chip) => (
                       <button
                         key={chip.label}
                         type="button"
                         onClick={() => appendToField('antecedentesPersonalesNoPatologicos', chip.text)}
-                        className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] hover:bg-slate-200 border border-slate-300/50"
+                        className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs hover:bg-slate-200 border border-slate-200 dark:border-slate-700 transition"
                       >
                         + {chip.label}
                       </button>
                     ))}
                   </div>
                 )}
-              </div>
+              </section>
 
-              {/* APP */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className={`text-xs font-bold uppercase ${theme.text}`}>
-                    Patológicos (APP)
-                  </label>
+              {/* =================================================================
+                  SECCIÓN 5: ANTECEDENTES PERSONALES PATOLÓGICOS (APP) & ALERGIAS
+                  ================================================================= */}
+              <section id="sec-app" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4 scroll-mt-20">
+                {/* Ancla secundaria para tests */}
+                <div id="sec-antecedentes" className="sr-only" />
+
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">5</span>
+                    Antecedentes Personales Patológicos (APP) & Alergias
+                  </h3>
                   {!fieldsLocked && (
-                    <button
-                      type="button"
-                      onClick={() => setFieldDirect('antecedentesPersonalesPatologicos', 'Sin antecedentes patológicos crónicos ni quirúrgicos')}
-                      className="text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
-                    >
-                      [Sin patología]
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFieldDirect('antecedentesPersonalesPatologicos', 'Patologías crónico-degenerativas, quirúrgicos, traumáticos, alérgicos y transfusionales interrogados y negados.')}
+                        className="text-xs font-bold text-[#0B2F64] dark:text-blue-400 hover:underline"
+                      >
+                        [Llenar Negados]
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => clearSection('antecedentesPersonalesPatologicos')}
+                        className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition"
+                      >
+                        [Limpiar]
+                      </button>
+                    </div>
                   )}
                 </div>
+
                 <textarea
                   value={nota.antecedentesPersonalesPatologicos}
                   onChange={(e) => updateField('antecedentesPersonalesPatologicos', e.target.value)}
+                  onFocus={() => setLastFocusedField('antecedentesPersonalesPatologicos')}
                   readOnly={fieldsLocked}
                   rows={2}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Alergias, Cirugías, Traumatismos, DM2, HTA, Transfusiones..."
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
+                  placeholder="Enfermedades crónicas (DM2, HTA), quirúrgicos, traumatismos, transfusiones..."
                 />
+
                 {!fieldsLocked && (
                   <div className="flex flex-wrap gap-1">
                     {[
-                      { label: 'DM2 (+)', text: 'Diabetes Mellitus tipo 2 en tratamiento' },
-                      { label: 'HTA (+)', text: 'Hipertensión Arterial en tratamiento' },
-                      { label: 'Cirugías (+)', text: 'Quirúrgicos previos documentados' },
-                      { label: 'Niega Alergias', text: 'Alergias medicamentosas negadas' },
+                      { label: 'DM2 (+)', text: 'Diabetes Mellitus tipo 2 en tratamiento farmacológico' },
+                      { label: 'HTA (+)', text: 'Hipertensión Arterial sistémica bajo control médico' },
+                      { label: 'Cirugías (+)', text: 'Quirúrgicos previos documentados sin complicaciones' },
+                      { label: 'Transfusiones (-)', text: 'Transfusionales interrogados y negados' },
                     ].map((chip) => (
                       <button
                         key={chip.label}
                         type="button"
                         onClick={() => appendToField('antecedentesPersonalesPatologicos', chip.text)}
-                        className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] hover:bg-slate-200 border border-slate-300/50"
+                        className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs hover:bg-slate-200 border border-slate-200 dark:border-slate-700 transition"
                       >
                         + {chip.label}
                       </button>
                     ))}
                   </div>
                 )}
-              </div>
-            </div>
 
-            {/* Alergias Destacadas */}
-            <div className="mt-4 p-3 rounded-lg bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50">
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold uppercase text-red-800 dark:text-red-300 flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 text-red-600" />
-                  Alergias Conocidas (Medicamentosas / Alimentos / Otras)
-                </label>
-                {!fieldsLocked && (
-                  <button
-                    type="button"
-                    onClick={() => updateField('alergias', 'Negadas')}
-                    className="text-[10.5px] font-bold text-red-700 dark:text-red-400 hover:underline"
-                  >
-                    [Alergias Negadas]
-                  </button>
-                )}
-              </div>
-              <input
-                type="text"
-                value={nota.alergias || ''}
-                onChange={(e) => updateField('alergias', e.target.value)}
-                readOnly={fieldsLocked}
-                className={`w-full px-3 py-1.5 border rounded-lg text-sm font-semibold text-red-900 dark:text-red-200 bg-white dark:bg-slate-900 border-red-300 dark:border-red-800`}
-                placeholder="Ej. Penicilina, AINEs, Sulfas, Mariscos (o 'Negadas')"
-              />
-            </div>
-
-            {/* SECCIÓN AGO: Condicional por Sexo Femenino */}
-            {isFemenino && (
-              <div className="mt-4 p-3.5 rounded-lg bg-pink-50/60 dark:bg-pink-950/30 border border-pink-200 dark:border-pink-900/40">
-                <h4 className="text-xs font-bold uppercase text-pink-800 dark:text-pink-300 mb-2">
-                  🌸 Antecedentes Gineco-Obstétricos (AGO)
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label className={`block text-[11px] font-bold uppercase mb-1 ${theme.text}`}>
-                      Fórmula Obstétrica (Gesta, Para, Cesárea, Aborto, FUM, MPF)
+                {/* Tarjeta Destacada de Alergias */}
+                <div className="p-3.5 rounded-xl bg-red-50/80 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold uppercase text-red-800 dark:text-red-300 flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 text-red-600" />
+                      Alergias Medicamentosas y Alimentarias
                     </label>
-                    <textarea
-                      value={nota.antecedentesGinecoObstetricos || ''}
-                      onChange={(e) => updateField('antecedentesGinecoObstetricos', e.target.value)}
-                      readOnly={fieldsLocked}
-                      rows={2}
-                      className={`w-full px-3 py-1.5 border rounded-lg text-sm ${theme.input}`}
-                      placeholder="Ej. G:2 P:1 C:1 A:0, FUM: 12/07/2026, Menarca: 12 años, MPF: DIU T de Cobre"
-                    />
+                    {!fieldsLocked && (
+                      <button
+                        type="button"
+                        onClick={() => updateField('alergias', 'Negadas (alergias a medicamentos, alimentos y sustancias de contacto interrogadas y negadas).')}
+                        className="text-xs font-bold text-red-700 dark:text-red-400 hover:underline"
+                      >
+                        [Alergias Negadas]
+                      </button>
+                    )}
                   </div>
-                  {!fieldsLocked && (
-                    <div className="flex flex-col justify-center">
-                      <span className={`text-[10px] font-bold uppercase mb-1 ${theme.muted}`}>Accesos rápidos:</span>
-                      <div className="flex flex-wrap gap-1">
-                        {['G:0 P:0 C:0 A:0 (Nuligesta)', 'FUM Regular', 'Papanicolau al día', 'Mastografía normal'].map((chip) => (
-                          <button
-                            key={chip}
-                            type="button"
-                            onClick={() => appendToField('antecedentesGinecoObstetricos', chip)}
-                            className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 text-pink-700 dark:text-pink-300 text-[10.5px] border border-pink-300/70"
-                          >
-                            + {chip}
-                          </button>
-                        ))}
+                  <input
+                    type="text"
+                    value={nota.alergias || ''}
+                    onChange={(e) => updateField('alergias', e.target.value)}
+                    onFocus={() => setLastFocusedField('alergias')}
+                    readOnly={fieldsLocked}
+                    className="w-full px-3 py-2 border rounded-xl text-sm font-semibold text-red-900 dark:text-red-200 bg-white dark:bg-slate-900 border-red-300 dark:border-red-800"
+                    placeholder="Ej. Penicilina, AINEs, Sulfas, Mariscos (o 'Negadas')"
+                  />
+                </div>
+              </section>
+
+              {/* =================================================================
+                  SECCIÓN 6: ANTECEDENTES GINECO-OBSTÉTRICOS (AGO)
+                  ================================================================= */}
+              {isFemenino && (
+                <section id="sec-ago" className="p-5 rounded-2xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/30 dark:bg-blue-950/20 shadow-sm space-y-4 scroll-mt-20">
+                  <div className="flex items-center justify-between border-b border-blue-200/60 dark:border-blue-900/60 pb-2.5">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-300 flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/15 text-[#0B2F64] dark:text-blue-300 flex items-center justify-center text-xs font-black">6</span>
+                      Antecedentes Gineco-Obstétricos (AGO)
+                    </h3>
+                    {!fieldsLocked && (
+                      <button
+                        type="button"
+                        onClick={() => clearSection('antecedentesGinecoObstetricos')}
+                        className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition"
+                      >
+                        [Limpiar]
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5">
+                        Fórmula Obstétrica & Antecedentes Ginecológicos
+                      </label>
+                      <textarea
+                        value={nota.antecedentesGinecoObstetricos || ''}
+                        onChange={(e) => updateField('antecedentesGinecoObstetricos', e.target.value)}
+                        onFocus={() => setLastFocusedField('antecedentesGinecoObstetricos')}
+                        readOnly={fieldsLocked}
+                        rows={2}
+                        className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
+                        placeholder="Ej. G:2 P:1 C:1 A:0, FUM: 12/07/2026, Menarca: 12 años, MPF: DIU T de Cobre, Papanicolau al día..."
+                      />
+                    </div>
+
+                    {!fieldsLocked && (
+                      <div className="flex flex-col justify-center space-y-1.5">
+                        <span className="text-[10.5px] font-bold uppercase text-slate-500 dark:text-slate-400">Accesos rápidos:</span>
+                        <div className="flex flex-wrap gap-1">
+                          {['G:0 P:0 C:0 A:0 (Nuligesta)', 'FUM Regular', 'Papanicolau normal', 'Mastografía normal'].map((chip) => (
+                            <button
+                              key={chip}
+                              type="button"
+                              onClick={() => appendToField('antecedentesGinecoObstetricos', chip)}
+                              className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 text-[#0B2F64] dark:text-blue-300 text-xs border border-blue-200 dark:border-blue-800 hover:bg-blue-50 transition"
+                            >
+                              + {chip}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* =================================================================
+                  SECCIÓN 7: MÓDULO ESPECIALIZADO PEDIÁTRICO / RECIÉN NACIDO (RN)
+                  ================================================================= */}
+              {isPedOrRn && (
+                <section id="sec-pediatria" className="p-5 rounded-2xl border border-blue-300 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 shadow-sm space-y-4 scroll-mt-20">
+                  <div className="flex items-center justify-between border-b border-blue-200 dark:border-blue-900/60 pb-2.5">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-300 flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/15 text-[#0B2F64] dark:text-blue-300 flex items-center justify-center text-xs font-black">7</span>
+                      {modalidad === 'rn' ? 'Módulo Clínico de Recién Nacido (RN) & Perinatal' : 'Módulo Clínico Pediátrico & Desarrollo'}
+                    </h3>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400">
+                      {modalidad === 'rn' ? 'Recién Nacido' : 'Pediátrico'}
+                    </span>
+                  </div>
+
+                  {/* Campos para Modalidad Pediátrica */}
+                  {modalidad === 'pediatrico' && (
+                    <div className="space-y-4 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Tutor Legal / Responsable</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.tutorNombre || ''}
+                            onChange={(e) => updatePediatricoField('tutorNombre', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. María Elena Sánchez"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Parentesco del Tutor</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.tutorParentesco || ''}
+                            onChange={(e) => updatePediatricoField('tutorParentesco', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. Madre / Padre / Tutor legal"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Teléfono de Contacto</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.tutorTel || ''}
+                            onChange={(e) => updatePediatricoField('tutorTel', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. 686-1234567"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Semanas Gestación / Parto</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.semanasGestacion || ''}
+                            onChange={(e) => updatePediatricoField('semanasGestacion', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. 39.2 SDG, Eutócico"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Peso y Talla al Nacer</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.pesoNacer ? `${nota.pediatrico.pesoNacer}g / ${nota.pediatrico.tallaNacer || '-'}cm` : ''}
+                            onChange={(e) => updatePediatricoField('pesoNacer', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. 3,250g, 50cm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">APGAR / Silverman</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.apgar || ''}
+                            onChange={(e) => updatePediatricoField('apgar', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. APGAR 8/9, Silverman 0"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Alimentación & Ablactación</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.alimentacion || ''}
+                            onChange={(e) => updatePediatricoField('alimentacion', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. Seno materno hasta los 6 meses, ablactación adecuada"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Esquema de Vacunación & Hitos Psicomotores</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.desarrolloPsicomotor || ''}
+                            onChange={(e) => updatePediatricoField('desarrolloPsicomotor', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. Cartilla al corriente según edad, sostén cefálico a los 3m, bipedestación 12m"
+                          />
+                        </div>
                       </div>
                     </div>
                   )}
-                </div>
-              </div>
-            )}
-          </div>
 
-          {/* SECCIÓN 3: PEDIATRÍA Y RECIÉN NACIDO (Si modalidad ped / rn activa) */}
-          {(modalidad === 'pediatrico' || modalidad === 'rn') && (
-            <div id="sec-pediatria" className="p-4 rounded-xl border border-teal-300/80 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/20">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300 flex items-center gap-2 mb-3">
-                <Baby className="w-4 h-4" />
-                Módulo Clínico Pediátrico / Perinatal / Recién Nacido
-              </h3>
+                  {/* Campos para Modalidad Recién Nacido (RN) */}
+                  {modalidad === 'rn' && (
+                    <div className="space-y-4 text-xs">
+                      {/* Datos Maternos y Nacimiento */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Datos Maternos & Rh</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.maternoGrupoyRh || ''}
+                            onChange={(e) => updatePediatricoField('maternoGrupoyRh', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. Madre 28a, O+, CPN 8 consultas"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Tipo de Parto & Líquido Amniótico</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.tipoParto || ''}
+                            onChange={(e) => updatePediatricoField('tipoParto', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. Cesárea por cesárea previa, Líquido claro"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Capurro / Semanas Gestación</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.semanasGestacion || ''}
+                            onChange={(e) => updatePediatricoField('semanasGestacion', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. 39.0 SDG (Capurro 39 sem), AEG"
+                          />
+                        </div>
+                      </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div>
-                  <label className={`block font-bold uppercase mb-1 ${theme.text}`}>Tutor Responsable / Parentesco</label>
-                  <input
-                    type="text"
-                    value={nota.pediatrico?.tutorNombre || ''}
-                    onChange={(e) =>
-                      setNota((p) => ({
-                        ...p,
-                        pediatrico: { ...(p.pediatrico || {}), tutorNombre: e.target.value },
-                      }))
-                    }
-                    readOnly={fieldsLocked}
-                    className={`w-full px-3 py-1.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Ej. María López (Madre) - Tel: 686-..."
-                  />
-                </div>
+                      {/* Valoración Inmediata (APGAR 1/5/10, Silverman, Somatometría RN) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">APGAR 1' / 5' / 10'</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.apgar || ''}
+                            onChange={(e) => updatePediatricoField('apgar', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. 8/10/10"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Silverman-Andersen Score</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.silverman || ''}
+                            onChange={(e) => updatePediatricoField('silverman', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. 0 (Sin dificultad respiratoria)"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold uppercase text-slate-700 dark:text-slate-300 mb-1">Peso / Talla / PC</label>
+                          <input
+                            type="text"
+                            value={nota.pediatrico?.pesoNacer ? `${nota.pediatrico.pesoNacer}g` : ''}
+                            onChange={(e) => updatePediatricoField('pesoNacer', e.target.value)}
+                            readOnly={fieldsLocked}
+                            className={`w-full px-3 py-2 border rounded-xl text-sm ${theme.input}`}
+                            placeholder="Ej. 3,450g, 50cm, PC 35cm"
+                          />
+                        </div>
+                      </div>
 
-                <div>
-                  <label className={`block font-bold uppercase mb-1 ${theme.text}`}>Semanas Gestación / Tipo Parto</label>
-                  <input
-                    type="text"
-                    value={nota.pediatrico?.semanasGestacion || ''}
-                    onChange={(e) =>
-                      setNota((p) => ({
-                        ...p,
-                        pediatrico: { ...(p.pediatrico || {}), semanasGestacion: e.target.value },
-                      }))
-                    }
-                    readOnly={fieldsLocked}
-                    className={`w-full px-3 py-1.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Ej. 39 SDG, Parto Eutócico / Cesárea"
-                  />
-                </div>
-
-                <div>
-                  <label className={`block font-bold uppercase mb-1 ${theme.text}`}>APGAR / Silverman / Peso Nacer</label>
-                  <input
-                    type="text"
-                    value={nota.pediatrico?.apgar || ''}
-                    onChange={(e) =>
-                      setNota((p) => ({
-                        ...p,
-                        pediatrico: { ...(p.pediatrico || {}), apgar: e.target.value },
-                      }))
-                    }
-                    readOnly={fieldsLocked}
-                    className={`w-full px-3 py-1.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Ej. APGAR 8/9, Silverman 0, Peso: 3,250g"
-                  />
-                </div>
-
-                <div className="md:col-span-3">
-                  <label className={`block font-bold uppercase mb-1 ${theme.text}`}>Alimentación, Vacunas y Desarrollo Psicomotor</label>
-                  <input
-                    type="text"
-                    value={nota.pediatrico?.desarrolloPsicomotor || ''}
-                    onChange={(e) =>
-                      setNota((p) => ({
-                        ...p,
-                        pediatrico: { ...(p.pediatrico || {}), desarrolloPsicomotor: e.target.value },
-                      }))
-                    }
-                    readOnly={fieldsLocked}
-                    className={`w-full px-3 py-1.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Ej. Seno materno exclusivo, esquema nacional de vacunación al corriente según edad..."
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* SECCIÓN 4: EXPLORACIÓN FÍSICA Y SOMATOMETRÍA / IMC */}
-          <div id="sec-exploracion" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2 mb-3">
-              <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">3</span>
-              Exploración Física & Somatometría
-            </h3>
-
-            {/* Barra de Somatometría con IMC en Vivo */}
-            <div className={`p-3 rounded-lg border mb-4 bg-slate-50/70 dark:bg-slate-800/40 ${theme.border}`}>
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 items-center">
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase ${theme.muted}`}>Peso (kg)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={nota.somatometria?.peso || ''}
-                    onChange={(e) => handleSomatometriaChange('peso', e.target.value)}
-                    readOnly={fieldsLocked}
-                    className={`w-full px-2 py-1 border rounded text-sm font-bold ${theme.input}`}
-                    placeholder="70.5"
-                  />
-                </div>
-
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase ${theme.muted}`}>Talla (cm)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={nota.somatometria?.talla || ''}
-                    onChange={(e) => handleSomatometriaChange('talla', e.target.value)}
-                    readOnly={fieldsLocked}
-                    className={`w-full px-2 py-1 border rounded text-sm font-bold ${theme.input}`}
-                    placeholder="170"
-                  />
-                </div>
-
-                <div>
-                  <label className={`block text-[10px] font-bold uppercase ${theme.muted}`}>Cintura / Abd (cm)</label>
-                  <input
-                    type="number"
-                    value={nota.somatometria?.cintura || ''}
-                    onChange={(e) => handleSomatometriaChange('cintura', e.target.value)}
-                    readOnly={fieldsLocked}
-                    className={`w-full px-2 py-1 border rounded text-sm ${theme.input}`}
-                    placeholder="84"
-                  />
-                </div>
-
-                <div className="col-span-2 flex flex-col justify-center">
-                  <span className={`text-[10px] font-bold uppercase ${theme.muted}`}>Índice de Masa Corporal (IMC)</span>
-                  {imcInfo ? (
-                    <div className={`px-2.5 py-1 rounded-md border font-bold text-xs flex items-center justify-between gap-2 ${imcInfo.color}`}>
-                      <span>IMC: {imcInfo.val} kg/m²</span>
-                      <span className="text-[11px] font-normal">({imcInfo.cat})</span>
+                      {/* Profilaxis, Tamizajes y Cuidados Inmediatos */}
+                      <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+                        <label className="block font-bold uppercase text-[#0B2F64] dark:text-blue-400">
+                          Profilaxis Inmediata & Tamizajes Neonatales
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+                          <label className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              defaultChecked={true}
+                              disabled={fieldsLocked}
+                              className="rounded text-[#0B2F64] focus:ring-[#0B2F64]"
+                            />
+                            <span>Vit K 1mg IM</span>
+                          </label>
+                          <label className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              defaultChecked={true}
+                              disabled={fieldsLocked}
+                              className="rounded text-[#0B2F64] focus:ring-[#0B2F64]"
+                            />
+                            <span>Profilaxis Oftálmica</span>
+                          </label>
+                          <label className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              defaultChecked={true}
+                              disabled={fieldsLocked}
+                              className="rounded text-[#0B2F64] focus:ring-[#0B2F64]"
+                            />
+                            <span>Vacunas BCG / Hep B</span>
+                          </label>
+                          <label className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              defaultChecked={true}
+                              disabled={fieldsLocked}
+                              className="rounded text-[#0B2F64] focus:ring-[#0B2F64]"
+                            />
+                            <span>Tamiz Metabólico</span>
+                          </label>
+                        </div>
+                      </div>
                     </div>
-                  ) : (
-                    <span className={`text-xs ${theme.muted}`}>Ingrese peso y talla para calcular IMC</span>
+                  )}
+                </section>
+              )}
+
+              {/* =================================================================
+                  SECCIÓN 8: INTERROGATORIO POR APARATOS Y SISTEMAS (IPAS)
+                  ================================================================= */}
+              <section id="sec-ipas" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3 scroll-mt-20">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">8</span>
+                    Interrogatorio por Aparatos y Sistemas (IPAS)
+                  </h3>
+                  {!fieldsLocked && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFieldDirect('interrogatorioAparatosSistemas', 'Interrogatorio por aparatos y sistemas sin sintomatología aguda ni antecedentes de relevancia referidos.')}
+                        className="text-xs font-bold text-[#0B2F64] dark:text-blue-400 hover:underline"
+                      >
+                        [Llenar Negados]
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => clearSection('interrogatorioAparatosSistemas')}
+                        className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition"
+                      >
+                        [Limpiar]
+                      </button>
+                    </div>
                   )}
                 </div>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>
-                  Interrogatorio por Aparatos y Sistemas
-                </label>
                 <textarea
                   value={nota.interrogatorioAparatosSistemas}
                   onChange={(e) => updateField('interrogatorioAparatosSistemas', e.target.value)}
+                  onFocus={() => setLastFocusedField('interrogatorioAparatosSistemas')}
                   readOnly={fieldsLocked}
                   rows={3}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Cardiovascular, respiratorio, digestivo, neurológico, músculo-esquelético..."
-                />
-              </div>
-
-              <div>
-                <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>
-                  Exploración Física Segmentaria y General
-                </label>
-                <textarea
-                  value={nota.exploracionFisica}
-                  onChange={(e) => updateField('exploracionFisica', e.target.value)}
-                  readOnly={fieldsLocked}
-                  rows={4}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Habitus exterior, cabeza/cuello, cardiopulmonar, abdomen, extremidades, estado neurológico..."
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECCIÓN 5: DIAGNÓSTICO, CIE-10 Y ESTUDIOS */}
-          <div id="sec-cie10" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2 mb-3">
-              <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">4</span>
-              Diagnósticos & Catálogo CIE-10
-            </h3>
-
-            <div className="space-y-3">
-              <div>
-                <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>
-                  Diagnóstico(s) o Problema(s) Clínico(s)
-                </label>
-                <textarea
-                  value={nota.diagnostico}
-                  onChange={(e) => updateField('diagnostico', e.target.value)}
-                  readOnly={fieldsLocked}
-                  rows={2}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm font-semibold ${theme.input}`}
-                  placeholder="Describa el diagnóstico principal y secundarios..."
-                />
-              </div>
-
-              <div className={`p-3 rounded-lg border bg-slate-50/60 dark:bg-slate-800/40 ${theme.border}`}>
-                <Cie10Search
-                  theme={theme}
-                  readOnly={fieldsLocked}
-                  codigoActual={nota.codigoCie10}
-                  onSelect={handleCie10Select}
-                />
-                {nota.codigoCie10 && (
-                  <p className={`text-[11px] mt-2 ${theme.muted}`}>
-                    CIE-10 asignado:{' '}
-                    <span className="font-mono font-bold text-mdc-blue dark:text-mdc-teal">
-                      {nota.codigoCie10}
-                    </span>
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>
-                  Resultados de Estudios Auxiliares de Diagnóstico (Laboratorio / Imagen)
-                </label>
-                <textarea
-                  value={nota.estudiosAuxiliares}
-                  onChange={(e) => updateField('estudiosAuxiliares', e.target.value)}
-                  readOnly={fieldsLocked}
-                  rows={2}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Reporte de biometría, química sanguínea, rayos X, TAC, ECG..."
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECCIÓN 6: PRONÓSTICO Y PLAN DE TRATAMIENTO */}
-          <div id="sec-plan" className={`p-4 rounded-xl border ${theme.border} ${theme.panel}`}>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-mdc-blue dark:text-mdc-teal flex items-center gap-2 mb-3">
-              <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal flex items-center justify-center text-[11px]">5</span>
-              Pronóstico & Plan Terapéutico
-            </h3>
-
-            <div className="space-y-4">
-              {/* Pronóstico */}
-              <div>
-                <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>
-                  Pronóstico Médico (Para la vida y para la función)
-                </label>
-                {!fieldsLocked && (
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {[
-                      { label: 'Bueno', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' },
-                      { label: 'Regular', color: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300' },
-                      { label: 'Reservado a evolución', color: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' },
-                      { label: 'Grave', color: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        onClick={() => updateField('pronostico', opt.label)}
-                        className={`px-2.5 py-1 rounded text-xs font-bold border border-transparent transition ${opt.color} hover:opacity-90`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <input
-                  type="text"
-                  value={nota.pronostico}
-                  onChange={(e) => updateField('pronostico', e.target.value)}
-                  readOnly={fieldsLocked}
-                  className={`w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Ej. Bueno para la vida y función / Reservado a evolución clínica"
-                />
-              </div>
-
-              {/* Plan de Tratamiento */}
-              <div>
-                <label className={`block text-xs font-bold uppercase mb-1.5 ${theme.text}`}>
-                  Plan de Manejo e Indicaciones Terapéuticas
-                </label>
-                <textarea
-                  value={nota.tratamientoPlan}
-                  onChange={(e) => updateField('tratamientoPlan', e.target.value)}
-                  readOnly={fieldsLocked}
-                  rows={4}
                   className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
-                  placeholder="Tratamiento farmacológico, dosis, vía y frecuencia, reposo, signos de alarma y cita de control..."
+                  placeholder="Cardiovascular, respiratorio, digestivo, neurológico, genitourinario, músculo-esquelético..."
                 />
-              </div>
-            </div>
-          </div>
-        </div>
-        </HisPanel>
-      </div>
+              </section>
 
-      {/* PANEL DERECHO: TELEMETRÍA, GAUGE DE AUDITORÍA Y HERRAMIENTAS DE DECISIÓN (4 Cols en Desktop) */}
-      <div id="sec-auditoria" className="xl:col-span-4 space-y-4 xl:sticky xl:top-20">
-        {/* Card de Auditoría NOM-004 */}
-        <div
-          className={`p-4 rounded-2xl border bg-gradient-to-r shadow-xs ${
-            audit.score >= 90
-              ? 'from-emerald-950/40 via-slate-900 to-slate-900 border-emerald-500/40 text-emerald-300'
-              : audit.score >= 75
-              ? 'from-blue-950/40 via-slate-900 to-slate-900 border-blue-500/40 text-blue-300'
-              : 'from-amber-950/40 via-slate-900 to-slate-900 border-amber-500/40 text-amber-300'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-2">
-              <div className={`p-2 rounded-xl border ${
-                audit.score >= 75 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400' : 'bg-amber-500/20 border-amber-500/40 text-amber-400'
-              }`}>
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-100">
-                  Auditoría NOM-004
-                </h4>
-                <span className={`text-[10px] font-bold ${audit.aptoParaFirma ? 'text-emerald-400' : 'text-amber-400'}`}>
-                  {audit.aptoParaFirma ? '✓ Apto para firma legal' : '⚠️ Pendientes'}
-                </span>
-              </div>
-            </div>
-            <span className="text-lg font-black text-white font-mono">{audit.score}%</span>
-          </div>
-
-          <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700 mb-3">
-            <div
-              className={`h-full transition-all duration-500 ${
-                audit.score >= 90 ? 'bg-emerald-500' : audit.score >= 75 ? 'bg-blue-500' : 'bg-amber-500'
-              }`}
-              style={{ width: `${audit.score}%` }}
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowAuditDetails(!showAuditDetails)}
-            className="w-full py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition flex items-center justify-between min-h-[38px]"
-          >
-            <span>{showAuditDetails ? 'Ocultar Criterios' : 'Ver Criterios Normativos'}</span>
-            <ChevronRight className={`w-4 h-4 transition-transform ${showAuditDetails ? 'rotate-90' : ''}`} />
-          </button>
-
-          {showAuditDetails && (
-            <div className="mt-3 pt-3 border-t border-slate-800 text-xs space-y-1.5 animate-in fade-in">
-              {audit.items.map((item) => (
-                <div
-                  key={item.id}
-                  className={`p-2 rounded-lg border flex items-center justify-between text-[11px] ${
-                    item.cumplido
-                      ? 'bg-emerald-950/20 border-emerald-800/40 text-emerald-300'
-                      : 'bg-rose-950/20 border-rose-800/40 text-rose-300 font-bold'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  <span>{item.cumplido ? '✓' : '✗'}</span>
+              {/* =================================================================
+                  SECCIÓN 9: EXPLORACIÓN FÍSICA & SOMATOMETRÍA / IMC / PAM
+                  ================================================================= */}
+              <section id="sec-exploracion" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4 scroll-mt-20">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">9</span>
+                    Exploración Física & Somatometría / IMC / PAM
+                  </h3>
+                  {!fieldsLocked && (
+                    <button
+                      type="button"
+                      onClick={() => clearSection('exploracionFisica')}
+                      className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Limpiar</span>
+                    </button>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {/* Card de Resumen de Somatometría & IMC */}
-        <div className={`p-4 rounded-2xl border ${theme.panelAlt} ${theme.border} shadow-xs`}>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-mdc-blue" />
-              Somatometría & Estado
-            </span>
-            {imcInfo && (
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal">
-                {imcInfo.val} kg/m²
-              </span>
-            )}
-          </div>
-          <div className="space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className={theme.muted}>Peso actual:</span>
-              <span className="font-bold">{nota.somatometria?.peso ? `${nota.somatometria.peso} kg` : 'No registrado'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className={theme.muted}>Talla:</span>
-              <span className="font-bold">{nota.somatometria?.talla ? `${nota.somatometria.talla} cm` : 'No registrada'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className={theme.muted}>Clasificación IMC:</span>
-              <span className={`font-bold ${imcInfo ? imcInfo.color : ''}`}>
-                {imcInfo ? imcInfo.cat : 'Pendiente'}
-              </span>
-            </div>
-          </div>
-        </div>
+                {/* Barra de Somatometría en Vivo */}
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 items-center">
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Peso (kg)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={nota.somatometria?.peso || ''}
+                        onChange={(e) => handleSomatometriaChange('peso', e.target.value)}
+                        readOnly={fieldsLocked}
+                        className={`w-full px-2.5 py-1.5 border rounded-lg text-sm font-bold ${theme.input}`}
+                        placeholder="70.5"
+                      />
+                    </div>
 
-        {/* Card de Herramientas Rápidas de Decisión Clínica */}
-        <div className={`p-4 rounded-2xl border ${theme.panelAlt} ${theme.border} space-y-2.5 shadow-xs`}>
-          <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 block">
-            Herramientas de Decisión
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowCalculatorsModal(true)}
-            className="w-full py-2.5 px-3 min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-between transition shadow-xs"
-          >
-            <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-amber-400" />
-              <span>Calculadoras Médicas</span>
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Talla (cm)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={nota.somatometria?.talla || ''}
+                        onChange={(e) => handleSomatometriaChange('talla', e.target.value)}
+                        readOnly={fieldsLocked}
+                        className={`w-full px-2.5 py-1.5 border rounded-lg text-sm font-bold ${theme.input}`}
+                        placeholder="170"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10.5px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Cintura (cm)</label>
+                      <input
+                        type="number"
+                        value={nota.somatometria?.cintura || ''}
+                        onChange={(e) => handleSomatometriaChange('cintura', e.target.value)}
+                        readOnly={fieldsLocked}
+                        className={`w-full px-2.5 py-1.5 border rounded-lg text-sm ${theme.input}`}
+                        placeholder="84"
+                      />
+                    </div>
+
+                    <div className="col-span-2 flex flex-col justify-center">
+                      <span className="text-[10.5px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                        Índice de Masa Corporal (IMC)
+                      </span>
+                      {imcResult.imc ? (
+                        <div className="px-3 py-1 rounded-lg border font-bold text-xs flex items-center justify-between gap-2 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-[#0B2F64] dark:text-blue-300">
+                          <span>IMC: {imcResult.imc} kg/m²</span>
+                          <span className="text-[11px] font-medium">({imcResult.clasificacion})</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400 font-medium">Ingrese peso y talla para calcular</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Telemetría Adicional: Presión Arterial Media (PAM) y Shock Index */}
+                  <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                      <span className="text-slate-500 dark:text-slate-400 font-bold">PA Media (PAM):</span>
+                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                        {pamResult.pam ? `${pamResult.pam} mmHg (${pamResult.rango})` : 'N/E'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                      <span className="text-slate-500 dark:text-slate-400 font-bold">Índice de Choque (FC/PAS):</span>
+                      <span className={`font-mono font-bold ${shockIndex?.isShockRisk ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                        {shockIndex ? shockIndex.val : 'N/E'}
+                      </span>
+                    </div>
+
+                    {shockIndex?.isShockRisk && (
+                      <div className="p-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 font-bold flex items-center gap-1.5 text-[11px]">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        <span>Alerta: Índice de choque &gt; 0.9</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5">
+                    Exploración Física Segmentaria y General
+                  </label>
+                  <textarea
+                    value={nota.exploracionFisica}
+                    onChange={(e) => updateField('exploracionFisica', e.target.value)}
+                    onFocus={() => setLastFocusedField('exploracionFisica')}
+                    readOnly={fieldsLocked}
+                    rows={4}
+                    className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
+                    placeholder="Habitus exterior, cabeza/cuello, cardiopulmonar, abdomen, extremidades, estado neurológico..."
+                  />
+                </div>
+              </section>
+
+              {/* =================================================================
+                  SECCIÓN 10: DIAGNÓSTICOS, CATÁLOGO CIE-10 & ESTUDIOS AUXILIARES
+                  ================================================================= */}
+              <section id="sec-cie10" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4 scroll-mt-20">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">10</span>
+                    Diagnósticos, Catálogo CIE-10 & Estudios Auxiliares
+                  </h3>
+                  {!fieldsLocked && (
+                    <button
+                      type="button"
+                      onClick={() => clearSection('diagnostico')}
+                      className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Limpiar</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5">
+                      Diagnóstico(s) o Problema(s) Clínico(s)
+                    </label>
+                    <textarea
+                      value={nota.diagnostico}
+                      onChange={(e) => updateField('diagnostico', e.target.value)}
+                      onFocus={() => setLastFocusedField('diagnostico')}
+                      readOnly={fieldsLocked}
+                      rows={2}
+                      className={`w-full px-3.5 py-2.5 border rounded-xl text-sm font-semibold ${theme.input}`}
+                      placeholder="Describa el diagnóstico principal y secundarios..."
+                    />
+                  </div>
+
+                  {/* Buscador CIE-10 */}
+                  <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40">
+                    <Cie10Search
+                      theme={theme}
+                      readOnly={fieldsLocked}
+                      codigoActual={nota.codigoCie10}
+                      onSelect={handleCie10Select}
+                    />
+                    {nota.codigoCie10 && (
+                      <p className="text-xs mt-2 text-slate-600 dark:text-slate-300 font-medium">
+                        CIE-10 asignado:{' '}
+                        <span className="font-mono font-black text-[#0B2F64] dark:text-blue-400 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 ml-1">
+                          {nota.codigoCie10}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5">
+                      Resultados de Estudios Auxiliares de Diagnóstico (Laboratorio / Imagenología)
+                    </label>
+                    <textarea
+                      value={nota.estudiosAuxiliares}
+                      onChange={(e) => updateField('estudiosAuxiliares', e.target.value)}
+                      onFocus={() => setLastFocusedField('estudiosAuxiliares')}
+                      readOnly={fieldsLocked}
+                      rows={2}
+                      className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
+                      placeholder="Reporte de biometría hemática, química sanguínea, rayos X, TAC, ultrasonido, ECG..."
+                    />
+                  </div>
+                </div>
+              </section>
+
+              {/* =================================================================
+                  SECCIÓN 11: PRONÓSTICO & PLAN TERAPÉUTICO
+                  ================================================================= */}
+              <section id="sec-plan" className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4 scroll-mt-20">
+                {/* Ancla secundaria de auditoría para tests */}
+                <div id="sec-auditoria" className="sr-only" />
+
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400 flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-lg bg-[#0B2F64]/10 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center text-xs font-black">11</span>
+                    Pronóstico & Plan Terapéutico
+                  </h3>
+                  {!fieldsLocked && (
+                    <button
+                      type="button"
+                      onClick={() => clearSection('tratamientoPlan')}
+                      className="text-[11px] font-bold text-slate-400 hover:text-red-600 transition flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Limpiar</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-4">
+                  {/* Pronóstico */}
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5">
+                      Pronóstico Médico (Para la vida y para la función)
+                    </label>
+                    {!fieldsLocked && (
+                      <div className="flex flex-wrap gap-1.5 mb-2">
+                        {[
+                          { label: 'Bueno', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-300' },
+                          { label: 'Regular', color: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border-blue-300' },
+                          { label: 'Reservado a evolución', color: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border-amber-300' },
+                          { label: 'Grave', color: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300 border-red-300' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.label}
+                            type="button"
+                            onClick={() => updateField('pronostico', opt.label)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${opt.color} hover:opacity-90`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      value={nota.pronostico}
+                      onChange={(e) => updateField('pronostico', e.target.value)}
+                      onFocus={() => setLastFocusedField('pronostico')}
+                      readOnly={fieldsLocked}
+                      className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
+                      placeholder="Ej. Bueno para la vida y función / Reservado a evolución clínica"
+                    />
+                  </div>
+
+                  {/* Plan de Manejo */}
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5">
+                      Plan de Manejo e Indicaciones Terapéuticas
+                    </label>
+                    <textarea
+                      value={nota.tratamientoPlan}
+                      onChange={(e) => updateField('tratamientoPlan', e.target.value)}
+                      onFocus={() => setLastFocusedField('tratamientoPlan')}
+                      readOnly={fieldsLocked}
+                      rows={4}
+                      className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
+                      placeholder="Tratamiento farmacológico, dosis, vía y frecuencia, reposo, signos de alarma y cita de control..."
+                    />
+                  </div>
+
+                  {/* Firma Digital y Responsiva Médica */}
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div>
+                      <span className="font-black text-slate-900 dark:text-white uppercase block">
+                        {profile?.nombre || 'Médico Tratante'}
+                      </span>
+                      <span className="text-slate-500 dark:text-slate-400 font-medium">
+                        Cédula: {profile?.cedulaProfesional || '—'} · Especialidad: {profile?.especialidad || 'Medicina General'}
+                      </span>
+                    </div>
+                    <div className="text-right font-mono text-[11px] text-slate-400">
+                      NOM-004-SSA3-2012 / NOM-024-SSA3-2012
+                    </div>
+                  </div>
+                </div>
+              </section>
+
             </div>
-            <span className="text-[10px] text-slate-300">TFG, Alvarado, CURB-65</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowVademecumModal(true)}
-            className="w-full py-2.5 px-3 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs flex items-center justify-between transition shadow-xs"
-          >
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4" />
-              <span>Vademécum Farmacológico</span>
-            </div>
-            <span className="text-[10px] text-teal-100">Fichas & Ajuste Renal</span>
-          </button>
-        </div>
+          </HisPanel>
+        </main>
       </div>
-    </div>
 
-    {/* Modal Interactivo de Resumen Clínico / Derechohabiencia (SOAP) */}
-    <ResumenClinicoModal
-      isOpen={showResumenModal}
-      onClose={() => setShowResumenModal(false)}
-      patient={patient}
-      nota={nota}
-      theme={theme}
-      profile={profile}
-    />
+      {/* MODALES CLÍNICOS */}
+      <ResumenClinicoModal
+        isOpen={showResumenModal}
+        onClose={() => setShowResumenModal(false)}
+        patient={patient}
+        nota={nota}
+        theme={theme}
+        profile={profile}
+      />
 
-    {/* Modal de Calculadoras Médicas */}
-    {showCalculatorsModal && (
-      <ClinicalCalculatorsModal
+      <Nom024PrintModal
+        isOpen={showNom024Modal}
+        onClose={() => setShowNom024Modal(false)}
         patient={patient}
         theme={theme}
-        onClose={() => setShowCalculatorsModal(false)}
-        onInsertIntoNote={(text) => {
-          appendToField('exploracionFisica', text);
-          setShowCalculatorsModal(false);
-        }}
+        profile={profile}
+        nota={nota}
       />
-    )}
 
-    {/* Modal de Vademécum */}
-    {showVademecumModal && (
-      <VademecumViewerModal
-        theme={theme}
-        onClose={() => setShowVademecumModal(false)}
-        onSelectDrug={(drugName) => {
-          appendToField('tratamientoPlan', `${drugName} — posología según indicación`);
-        }}
-      />
-    )}
-  </div>
-);
+      {showCalculatorsModal && (
+        <ClinicalCalculatorsModal
+          patient={patient}
+          theme={theme}
+          onClose={() => setShowCalculatorsModal(false)}
+          onInsertIntoNote={(text) => {
+            appendToField('exploracionFisica', text);
+            setShowCalculatorsModal(false);
+          }}
+        />
+      )}
+
+      {showVademecumModal && (
+        <VademecumViewerModal
+          theme={theme}
+          onClose={() => setShowVademecumModal(false)}
+          onSelectDrug={(drugName) => {
+            appendToField('tratamientoPlan', `${drugName} — posología según indicación`);
+          }}
+        />
+      )}
+    </div>
+  );
 }

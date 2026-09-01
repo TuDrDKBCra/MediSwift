@@ -1,12 +1,13 @@
-# Progress — Explorer 2
+# Progress Heartbeat - Explorer 2
 
-Last visited: 2026-08-31T08:13:05Z
+Last visited: 2026-08-31T22:17:40Z
+Current Status: Survey complete. Report written to handoff.md. Sending summary message to parent.
 
-- [x] Initialized DISPATCH.md and BRIEFING.md
-- [x] Read ORIGINAL_REQUEST.md
-- [x] Survey AcheSwift clinical record structures, HC age subtypes, notes, branding, print CSS
-- [x] Survey MediSwift clinical record structures, notes, branding, print CSS
-- [x] Synthesize comparison, gaps, exact schema/component mappings
-- [x] Write `survey_r2_formats.md`
-- [x] Write `handoff.md` and update `BRIEFING.md`
-- [x] Send completion message to orchestrator
+## Checkpoints
+- [x] Initialized DISPATCH.md, BRIEFING.md, progress.md
+- [x] Explore MediSwift patient schemas, interfaces, forms, and name logic
+- [x] Explore AcheSwift patient schemas, interfaces, forms, and name logic
+- [x] Compare data contracts, synchronization bridges, and storage (Firestore, LocalStorage, BroadcastChannel)
+- [x] Identify exact buggy/inconsistent name parsing and field assignment locations
+- [x] Formulate precise mapping rules and helper functions for first names vs paternal/maternal surnames
+- [x] Write handoff.md and send message to parent

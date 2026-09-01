@@ -1,7 +1,12 @@
 export interface PediatricoInfo {
+  // Tutor y Datos Generales
   tutorNombre?: string;
   tutorParentesco?: string;
   tutorTel?: string;
+
+  // Antecedentes Perinatales (Pediatría)
+  gesta?: string;
+  cpn?: string;
   semanasGestacion?: string;
   tipoParto?: string;
   apgar?: string;
@@ -9,9 +14,52 @@ export interface PediatricoInfo {
   pesoNacer?: string;
   tallaNacer?: string;
   complicacionesPerinatales?: string;
+
+  // Alimentación y Desarrollo
   alimentacion?: string;
+  senoMaterno?: string;
+  ablactacion?: string;
   vacunacion?: string;
   desarrolloPsicomotor?: string;
+  escolaridad?: string;
+
+  // Datos Maternos (Recién Nacido)
+  maternoEdad?: string;
+  maternoGrupoyRh?: string;
+  maternoCpn?: string;
+  maternoPatologias?: string;
+
+  // Parto y Nacimiento (Recién Nacido)
+  nacimientoLugar?: string;
+  nacimientoHora?: string;
+  presentacion?: string;
+  liquidoAmniotico?: string;
+  clasificacionPeso?: string;
+  reanimacion?: string;
+
+  // Valoración Inmediata y Medidas (Recién Nacido)
+  apgar1Min?: string;
+  apgar5Min?: string;
+  apgar10Min?: string;
+  perimetroToracico?: string;
+  perimetroAbdominal?: string;
+  segmentoInferior?: string;
+  pie?: string;
+
+  // Tamizajes y Profilaxis (Recién Nacido)
+  vitaminaK?: string;
+  profilaxisOftalmica?: string;
+  vacunaBcg?: string;
+  vacunaHepB?: string;
+  tamizMetabolico?: string;
+  tamizAuditivo?: string;
+  tamizCardiaco?: string;
+
+  // Cuidados Inmediatos y Alimentación (Recién Nacido)
+  lactanciaMaterna?: string;
+  primeraMiccion?: string;
+  primerMeconio?: string;
+  alojamientoConjunto?: string;
 }
 
 export interface SomatometriaInfo {
@@ -76,6 +124,31 @@ export function emptyNotaNom004(): NotaMedicaNom004 {
     tipoModalidad: 'adulto',
     pediatrico: {},
   };
+}
+
+export function autorellenarNegados(nota: NotaMedicaNom004): NotaMedicaNom004 {
+  const updated = { ...nota };
+  if (!updated.antecedentesHeredofamiliares?.trim()) {
+    updated.antecedentesHeredofamiliares =
+      'Heredofamiliares interrogados y negados para diabetes mellitus, hipertensión arterial, cardiopatías, nefropatías, neoplasias o enfermedades infectocontagiosas de relevancia.';
+  }
+  if (!updated.antecedentesPersonalesNoPatologicos?.trim()) {
+    updated.antecedentesPersonalesNoPatologicos =
+      'Habitación con servicios básicos completos. Hábitos higiénico-dietéticos adecuados. Toxicomanías interrogadas y negadas (tabaquismo, alcoholismo, drogas ilícitas negados).';
+  }
+  if (!updated.antecedentesPersonalesPatologicos?.trim()) {
+    updated.antecedentesPersonalesPatologicos =
+      'Patologías crónico-degenerativas, quirúrgicos, traumáticos, alérgicos y transfusionales interrogados y negados.';
+  }
+  if (!updated.alergias?.trim()) {
+    updated.alergias =
+      'Negadas (alergias a medicamentos, alimentos y sustancias de contacto interrogadas y negadas).';
+  }
+  if (!updated.interrogatorioAparatosSistemas?.trim()) {
+    updated.interrogatorioAparatosSistemas =
+      'Interrogatorio por aparatos y sistemas sin sintomatología aguda ni antecedentes de relevancia referidos.';
+  }
+  return updated;
 }
 
 export function compileNotaMedicaText(nota: NotaMedicaNom004): string {

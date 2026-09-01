@@ -1,26 +1,22 @@
-## 2026-08-31T08:09:18Z
+## 2026-08-31T22:12:19Z
 
-You are Explorer 1 for the MediSwift & AcheSwift integration project.
-Your assigned working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1
-Authoritative request file: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
-MediSwift codebase: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-AcheSwift codebase: c:\Users\Jose\OneDrive\Desktop\ache-swift
+<USER_REQUEST>
+You are Explorer 1 on the Clinical History Redesign & Parity project.
+Your working directory is `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1`.
+You MUST read `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md` before starting.
 
-Mission: Survey and deeply analyze the codebase for:
-1. R1: Flujo de Autenticación, Administración y Creación de Usuarios:
-   - Investigate how authentication and session persistence currently work in MediSwift and AcheSwift (Firebase / Firestore / LocalStorage / Contexts).
-   - Investigate admin login auto-bootstrap mechanism for fresh databases or offline/local persistence.
-   - Investigate the admin user management module: creating users, editing, assigning roles, activating/deactivating users, Firestore permissions / rules or mock stores.
-   - Investigate cross-tab/module real-time session synchronization between MediSwift and AcheSwift windows/modules.
-2. R3: Reorganización de Módulos Clínicos y Solicitudes:
-   - Investigate current navigation, menu structure, and components in MediSwift.
-   - Investigate how "Consentimiento Informado" (informed consent) is currently rendered and routed.
-   - Analyze the "Solicitudes" section and how to reposition Informed Consent as the 2nd option in the Solicitudes selector.
-   - Analyze the Patient Clinical View to ensure it only retains strictly medical components.
+Your mission:
+Explore both workspaces:
+1) MediSwift: `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad`
+2) AcheSwift: `c:\Users\Jose\OneDrive\Desktop\ache-swift`
 
-Instructions:
-- Read c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md first.
-- Explore files in both c:\Users\Jose\Desktop\Proyectos\MedicaCiudad and c:\Users\Jose\OneDrive\Desktop\ache-swift.
-- Write your detailed technical findings and recommendations in c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\survey_r1_r3.md.
-- Write c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\handoff.md.
-- Send a completion message back to the orchestrator with your report path.
+Focus areas:
+1. Map all Clinical History (Historia Clínica) components, views, modals, sub-tabs, and routing in MediSwift and compare with AcheSwift.
+2. Investigate the current visual identity and color themes: Find all places where green accents, headers, buttons, or border colors (`emerald`, `green`, `teal`, `#10B981`, etc.) are used in Clinical History / Medical Records components in MediSwift, and determine the exact institutional navy/blue palette used in AcheSwift and Hospital Médica de la Ciudad (`#0B2F64`, `#1e40af`, `#2563eb`, `blue-900`, `indigo-900`, etc.).
+3. Investigate the current navigation for Clinical History sections (Identificación, Heredofamiliares, Personales No Patológicos, Patológicos, Padecimiento Actual, Interrogatorio por Aparatos y Sistemas, Exploración Física, Diagnósticos y Plan). Check how it is currently laid out (top tabs vs left sidebar) and how AcheSwift or modern clinical UI structures a left vertical sidebar with progress indicators and section completion status.
+4. Analyze how subtypes (Adulto, Pediátrico, Recién Nacido / RN) are handled across both codebases.
+
+Output:
+Write a comprehensive report to `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_1\handoff.md` and send a summary message to parent.
+Include exact file paths, component names, lines of interest, CSS classes, and concrete recommendations for achieving exact visual parity and sidebar navigation.
+</USER_REQUEST>

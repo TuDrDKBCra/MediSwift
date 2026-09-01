@@ -44,3 +44,24 @@ Mission: Conduct a comprehensive code review focusing on:
 
 Write your review report to c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\handoff.md with an explicit verdict: APPROVE or REQUEST_CHANGES. Send a completion message to the orchestrator.
 </USER_REQUEST>
+
+## 2026-08-31T22:42:42Z
+<USER_REQUEST>
+You are Reviewer 2 on the Clinical History Redesign & Parity project.
+Your working directory is `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2`.
+You MUST read `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md`, `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md`, `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_READY.md`, and all worker handoffs.
+
+Your mission:
+1. Review the discrete patient name/surname fields (`primerNombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno`) in `src/types.ts`, `src/utils/pdfFormHelpers.ts`, `src/components/ReceptionModal.tsx`, and `src/components/PatientEditModal.tsx`.
+2. Verify insurer claim PDF mapping in `src/utils/chubbFill.ts`, `src/utils/qualitasFill.ts`, and `src/utils/informeHcMap.ts` to ensure no surname/name inversion occurs.
+3. Review somatometry/BMI auto-calculation with WHO classifications, PAM calculation, and shock index alert.
+4. Review the real-time bidirectional synchronization bridge with AcheSwift in `src/services/acheSwiftSyncService.ts` and `src/utils/acheSwiftAdapter.ts`.
+5. Execute verification commands in `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad`:
+   - `node scripts/test-clinical-parity-suite.mjs`
+   - `node scripts/test-ache-swift-sync.mjs`
+   - `npx tsc -b`
+   - `npm run build`
+
+Output:
+Write your review report to `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_2\handoff.md` with an explicit verdict: `APPROVE` or `REQUEST_CHANGES`, and send a summary message to parent.
+</USER_REQUEST>

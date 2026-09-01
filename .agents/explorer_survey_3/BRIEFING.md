@@ -1,42 +1,41 @@
-# BRIEFING — 2026-08-31T08:13:30Z
+# BRIEFING — 2026-08-31T22:26:00Z
 
 ## Mission
-Survey and deeply analyze codebase for R4 (Módulo "Seguros y Finanzas" con Recibo/Nota Membretada) and Build Infrastructure / TypeScript verification across MediSwift and AcheSwift.
+Investigate Prefill/Defaults, Advanced Editing & Clinical Utilities, and Real-Time Sync Bridge across MediSwift and AcheSwift workspaces.
 
 ## 🔒 My Identity
 - Archetype: explorer
 - Roles: investigation, synthesis
 - Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_3
-- Original parent: 2c080bad-2198-48c5-87d9-383d8d470816
-- Milestone: Survey & Investigation Phase 1 Complete
+- Original parent: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Milestone: Explorer Survey Phase Complete
 
 ## 🔒 Key Constraints
-- Read-only investigation — do NOT modify application source code (only write to our .agents/explorer_survey_3 folder)
-- Ensure all findings are backed by concrete observations (file paths, line numbers, snippets)
-- Produce comprehensive survey_r4_build.md and handoff.md
+- Read-only investigation — do NOT implement changes in source code
+- Produce self-contained handoff.md with 5 components
+- Investigate both MediSwift and AcheSwift
 
 ## Current Parent
-- Conversation ID: 2c080bad-2198-48c5-87d9-383d8d470816
-- Updated: 2026-08-31T08:13:30Z
+- Conversation ID: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Updated: 2026-08-31T22:26:00Z
 
 ## Investigation State
 - **Explored paths**:
-  - `src/constants/navigation.ts`, `src/components/layout/Header.tsx`, `src/components/layout/MobileBottomNav.tsx`, `src/components/layout/AppMainContent.tsx`
-  - `src/components/SegurosHub.tsx`, `src/components/FinanzasTab.tsx`, `src/components/InformeAseguradoraTab.tsx`
-  - `src/views/ReportsView.tsx`, `src/views/ServicePricesView.tsx`, `src/views/AseguradorasAdminView.tsx`
-  - `src/services/billingEngine.ts`, `src/utils/insurerPriceResolver.ts`, `src/utils/print.ts`, `src/constants/hospitalBranding.ts`
-  - `ache-swift/index.html`, `ache-swift/hc-ped-rn.js`, `ache-swift/his-system.js`
-  - `package.json`, `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json`, `scripts/bundle-ache-firebase.mjs`, `scripts/build-cie10-catalog.mjs`
+  - `src/types/nom004.ts`, `src/components/clinical/HistoriaClinicaSuite.tsx`, `src/components/NotaMedicaTab.tsx`, `src/components/Nom004Tab.tsx`
+  - `src/services/clinicalEngine/*` (somatometry, summaryEngine, nom004Audit, clinicalPdfEngine)
+  - `src/utils/medicalCalculators.ts`, `src/utils/clinicalPrintViewer.ts`, `src/utils/resumenEngine.ts`, `src/utils/acheSwiftAdapter.ts`
+  - `src/services/acheSwiftSyncService.ts`, `src/hooks/useAcheSwiftSync.ts`
+  - `ache-swift/index.html`, `ache-swift/his-system.js`, `ache-swift/hc-ped-rn.js`, `ache-swift/expediente-hub.js`
 - **Key findings**:
-  - `APP_SECTIONS` in `src/constants/navigation.ts` should be renamed to `'Seguros y Finanzas'` with `shortLabel: 'Seg. y Fin.'` while keeping `id: 'aseguradoras'` for 100% permission and profile backward compatibility.
-  - `SegurosHub.tsx` can be upgraded to consolidate Cobranza (billing/accounts) and Informes de Aseguradora (insurer claims & pre-flight audit) in a unified workspace with sub-tabs.
-  - Right sidebar/panel `HospitalReceiptPanel` can be integrated directly with live reactive calculations using `calculateFinanzasTotals` and `billingEngine.ts`, rendered as a Médica de la Ciudad letterhead receipt with print trigger.
-  - Build pipeline (`npx tsc --noEmit` and `npm run build`) passed with 0 errors.
-- **Unexplored areas**: None for R4 and build scope.
+  1. Prefill: Default state should strictly open clean with empty strings; replace scattered chips with a unified 1-click «Autorellenar NEG» tool.
+  2. Clinical Utilities: Complete somatometry suite (BMI, MAP, vital sign triage alerts, APGAR, Silverman) and 6 specialized calculators (CKD-EPI, Cockcroft-Gault, Free Water Deficit, Body Surface, Alvarado, CURB-65) are audited and ready for direct insertion.
+  3. Real-Time Bridge: Discovered critical BroadcastChannel channel mismatch (`hc_medica_ciudad_lan` vs `ache_swift_mediswift_bridge`) and missing message listener in AcheSwift.
+- **Unexplored areas**: None for survey scope.
 
 ## Key Decisions Made
-- All findings, architectures, and implementation steps documented in `survey_r4_build.md` and `handoff.md`.
+- Fully documented 5-component handoff report at `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_3\handoff.md`.
 
 ## Artifact Index
-- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_3\survey_r4_build.md` — Detailed technical survey and architectural specifications for R4 and Build
-- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_3\handoff.md` — 5-component handoff report
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_3\handoff.md` — Comprehensive survey report
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_3\progress.md` — Progress tracker
+- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_3\DISPATCH.md` — Dispatch log

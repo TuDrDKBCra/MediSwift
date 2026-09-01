@@ -5,6 +5,7 @@ import { stripUndefined } from './firestore.ts';
 import { makeClinicalEvent, appendClinicalEvent, hasHistoriaClinicaInicial } from './clinicalEvents.ts';
 import { localDateISO } from './datetime.ts';
 import { applyInformeToHc, extractInformeClinical } from './informeHcMap.ts';
+import { parseMexicanFullName, formatPatientFullName } from './pdfFormHelpers.ts';
 
 /**
  * Interfaz de la estructura de datos nativa de Ache-Swift (form data y cloud data)
@@ -301,28 +302,25 @@ function attachAcheSwiftPayload(
  * Separa un nombre completo en partes: Paterno, Materno y Nombres
  */
 export function splitFullName(full: string): { nombres: string; paterno: string; materno: string } {
-  const clean = (full || '').trim();
-  if (!clean) return { nombres: '', paterno: '', materno: '' };
-
-  const parts = clean.split(/\s+/);
-  if (parts.length === 1) return { nombres: parts[0], paterno: '', materno: '' };
-  if (parts.length === 2) return { nombres: parts[0], paterno: parts[1], materno: '' };
-  if (parts.length === 3) return { nombres: parts[0], paterno: parts[1], materno: parts[2] };
-
-  // 4+ palabras: ej. Juan Carlos Pérez Gómez -> nombres: Juan Carlos, paterno: Pérez, materno: Gómez
-  const materno = parts.pop() || '';
-  const paterno = parts.pop() || '';
-  const nombres = parts.join(' ');
-  return { nombres, paterno, materno };
+  const parsed = parseMexicanFullName(full || '');
+  return {
+    nombres: parsed.nombres,
+    paterno: parsed.apellidoPaterno,
+    materno: parsed.apellidoMaterno,
+  };
 }
 
 /**
- * Reconstruye el nombre completo a partir de campos separados o completos
+ * Reconstruye el nombre completo a partir de campos separados o completos en orden natural
  */
 export function assembleFullName(data: AcheSwiftFormData): string {
   if (data.nombre && data.nombre.trim().length > 0) return data.nombre.trim();
-  const parts = [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean);
-  if (parts.length > 0) return parts.join(' ').trim();
+  const structured = [data.nombres, data.apellido_paterno, data.apellido_materno]
+    .filter(Boolean)
+    .map((s) => String(s).trim())
+    .filter(Boolean)
+    .join(' ');
+  if (structured) return structured;
   return 'Paciente sin nombre';
 }
 
@@ -667,12 +665,44 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
 
   const resolvedDx = String(asData.dx || asData.diagnostico || finalNom004.diagnostico || existing?.diagnostico || '').trim();
 
+  let primerNombre = existing?.primerNombre;
+  let segundoNombre = existing?.segundoNombre;
+  let apellidoPaterno = existing?.apellidoPaterno;
+  let apellidoMaterno = existing?.apellidoMaterno;
+
+  if (asData.apellido_paterno || asData.apellido_materno || asData.nombres) {
+    apellidoPaterno = asData.apellido_paterno?.trim() || '';
+    apellidoMaterno = asData.apellido_materno?.trim() || '';
+    const nomTokens = (asData.nombres || '').trim().split(/\s+/).filter(Boolean);
+    if (nomTokens.length > 1) {
+      primerNombre = nomTokens[0];
+      segundoNombre = nomTokens.slice(1).join(' ');
+    } else {
+      primerNombre = nomTokens[0] || '';
+      segundoNombre = undefined;
+    }
+  } else if (asData.nombre && asData.nombre.trim()) {
+    const parsed = parseMexicanFullName(asData.nombre);
+    primerNombre = parsed.primerNombre || undefined;
+    segundoNombre = parsed.segundoNombre || undefined;
+    apellidoPaterno = parsed.apellidoPaterno || undefined;
+    apellidoMaterno = parsed.apellidoMaterno || undefined;
+  }
+
   const assembledNombre =
-    nombre && nombre !== 'Paciente sin nombre' ? nombre : existing?.nombre || nombre || 'Paciente';
+    (asData.nombre && asData.nombre.trim()) ||
+    formatPatientFullName({ primerNombre, segundoNombre, apellidoPaterno, apellidoMaterno }) ||
+    nombre ||
+    existing?.nombre ||
+    'Paciente';
 
   const merged: Patient = {
     ...(existing || {}),
     id,
+    primerNombre: primerNombre || undefined,
+    segundoNombre: segundoNombre || undefined,
+    apellidoPaterno: apellidoPaterno || undefined,
+    apellidoMaterno: apellidoMaterno || undefined,
     nombre: assembledNombre,
     edad: edadNum,
     sexo: sexoVal || existing?.sexo || undefined,
@@ -705,7 +735,13 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
 export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedicaNom004): AcheSwiftFormData {
   const hc = nom004 || patient.historiaClinicaNom004 || ({} as NotaMedicaNom004);
   const sv = patient.signosVitales || {};
-  const names = splitFullName(patient.nombre);
+  const names = (patient.primerNombre || patient.apellidoPaterno)
+    ? {
+        nombres: [patient.primerNombre, patient.segundoNombre].filter(Boolean).map((s) => s?.trim()).filter(Boolean).join(' '),
+        paterno: patient.apellidoPaterno || '',
+        materno: patient.apellidoMaterno || '',
+      }
+    : splitFullName(patient.nombre);
   const preserved = { ...((patient.acheSwift?.data || {}) as AcheSwiftFormData) };
 
   // Formatear receta para Ache-Swift
@@ -735,7 +771,7 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     ...preserved,
     id: String(patient.id || preserved.id || ''),
     folio: String(patient.id || preserved.folio || ''),
-    nombre: String(patient.nombre || preserved.nombre || ''),
+    nombre: String(patient.nombre || formatPatientFullName(patient) || preserved.nombre || ''),
     nombres: String(names.nombres || preserved.nombres || ''),
     apellido_paterno: String(names.paterno || preserved.apellido_paterno || ''),
     apellido_materno: String(names.materno || preserved.apellido_materno || ''),

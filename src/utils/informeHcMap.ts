@@ -6,10 +6,10 @@ import { calendarDateParts, localDateISO } from './datetime.ts';
 import {
   buildResumenMedico,
   buildTratamientoCompleto,
+  formatPatientFullName,
   formatSignosVitales,
   patientSexo,
   physicianFields,
-  splitPatientName,
 } from './pdfFormHelpers.ts';
 import { BRAND_LOCATION, BRAND_NAME } from '../constants/brandMeta.ts';
 
@@ -186,9 +186,7 @@ export function resolveHcValue(
   const nac = calendarDateParts(patient.fechaNacimiento, false);
   const sexo = patientSexo(patient);
   const medico = physicianFields(profile);
-  const { nombres, apellidoPaterno, apellidoMaterno } = splitPatientName(patient.nombre);
-  const fullName =
-    [apellidoPaterno, apellidoMaterno, nombres].filter(Boolean).join(' ').trim() || patient.nombre;
+  const fullName = formatPatientFullName(patient) || patient.nombre;
 
   switch (key) {
     case 'nombre':

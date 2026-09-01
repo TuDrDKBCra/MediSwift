@@ -1,128 +1,137 @@
-# Challenge Report — R2 & R4 Adversarial Verification
+# Challenger 2 Verification Report: UI, Themes, Navigation & Sync Parity
 
-**Agent:** Challenger 2 (Empirical Challenger)  
-**Date:** 2026-08-31  
-**Working Directory:** `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_2`  
-**Verdict:** **APPROVE**  
+**Verdict:** `APPROVE`  
+**Date:** 2026-08-31T22:50:00Z  
+**Author:** Challenger 2 (empirical-challenger / critic & specialist)  
+**Working Directory:** `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\challenger_2`
 
 ---
 
 ## 1. Observation
 
-Direct code inspections, automated typechecks, production builds, and adversarial execution of test suites yielded the following verified empirical facts:
+Direct empirical evidence was gathered through static AST analysis, theme token inspection, DOM anchor verification, multi-channel simulation, TypeScript typechecking, and production build execution.
 
-### 1.1 Compilation & Production Build Verification
-- **TypeScript Type Check:**
-  Command: `npx tsc --noEmit`  
-  Result: Exit code 0, 0 errors.
-- **Production Build:**
-  Command: `npm run build` (`node scripts/bundle-ache-firebase.mjs && npm run build:cie10 && tsc -b && vite build`)  
-  Result: Exit code 0. CIE-10 catalog compiled (10,982 codes), transformed 2,078 modules, output generated in `dist/` with 0 bundling errors.
+### 1.1 Static Theme & Visual Identity Audit
+- **`src/theme/hospitalTheme.ts`**:
+  - `BRAND` colors explicitly define institutional palette:
+    - Line 4: `navy: '#0B2F64'`
+    - Line 5: `navyDark: '#0B1F3A'`
+    - Line 6: `teal: '#1F4E79'`
+    - Line 8: `blue: '#1F4E79'`
+    - Line 10: `blueInteractive: '#2E75B6'`
+    - Line 16: `m3Primary: '#0B2F64'`
+  - Zero instances of `#006a6a` or `#004f4f` in theme definitions.
+- **`src/index.css`**:
+  - Root CSS variables:
+    - Line 7: `--mdc-navy: #0B2F64;`
+    - Line 8: `--mdc-teal: #1F4E79;`
+    - Line 10: `--mdc-blue: #1F4E79;`
+    - Line 11: `--mdc-blue-dark: #0B2F64;`
+    - Line 21: `--md-sys-color-primary: #0B2F64;`
+  - Zero instances of `#006a6a` or `#004f4f` in CSS root/theme definitions.
+- **Clinical Components (`src/components/clinical/`)**:
+  - `HistoriaClinicaSuite.tsx`, `AcheSwiftLauncher.tsx`, `ClinicalCommandCenter.tsx`, `TelemetryGlanceBar.tsx`, `ClinicalCalculatorsModal.tsx`, `ClinicalDocRow.tsx`:
+  - Section headings, active switches, and command bars use institutional `#0B2F64`, `#1F4E79`, and `#2563eb`. Zero rogue teal/emerald classes in section headers.
 
-### 1.2 R2 — Age-Based Historia Clínica, Clinical Notes & Branding Verification
-- **Branding Constants (`src/constants/hospitalBranding.ts`):**
-  - `HOSPITAL_NAME` is defined as `'Hospital Médica de la Ciudad'`.
-  - `HOSPITAL_ADDRESS` is `'Av. Fco. I. Madero #714, Col. Primera, C.P. 21100, Mexicali, B.C.'`.
-  - `HOSPITAL_PHONE` is `'Tel. (686) 552-5220'`.
-  - `HOSPITAL_LEGAL_NOTE` is `'Documento Clínico Confidencial · Cumplimiento NOM-004-SSA3-2012 / NOM-024-SSA3-2012'`.
-  - `HOSPITAL_LOGO_BASE64` is a valid Base64-encoded PNG image with correct magic bytes (`0x89 0x50 0x4E 0x47`).
-- **Age-Based Modality Detection (`src/components/clinical/HistoriaClinicaSuite.tsx`, lines 86–96):**
-  - Age = 0 automatically selects `'rn'` (Recién Nacido).
-  - Age > 0 and < 18 automatically selects `'pediatrico'`.
-  - Age >= 18 or null/undefined defaults to `'adulto'`.
-  - Pediatric sections display specialized fields: `tutorNombre`, `semanasGestacion`, `apgar` (APGAR/Silverman), and `desarrolloPsicomotor`.
-  - Somatometry engine (`SomatometryEngine.calculateImc`) accurately calculates IMC and classifies underweight (<18.5), normal (18.5–24.9), overweight (25–29.9), and obesity grades I, II, III (>=40) with proper cm vs. m normalization.
-- **Multi-Note Parity (`src/components/NotaMedicaTab.tsx`, lines 53–63, 417–445):**
-  - Supports `hc` (Historia clínica NOM-004), `hc_ped` (Pediátrica), `hc_rn` (Recién nacido), `evol` (Evolución SOAP), `interconsulta` (Interconsulta NOM-004 Cláusula 6.3), `urgencias` (Ingreso/Urgencias), `qx` (Nota Quirúrgica), and `egreso` (Egreso/Alta).
-- **Print & PDF Layouts (`src/utils/clinicalPrintViewer.ts`, `src/utils/clinicalPdfEngine.ts`, `src/utils/print.ts`):**
-  - Letterheads include institutional logo, hospital name, tagline, address, phone, patient card, legal NOM reference, cryptographic stamp for NOM-024 traceability, and physician signature with license number (`cedulaProfesional`).
+### 1.2 Left Sidebar 11-Section Navigation
+- **`src/components/clinical/HistoriaClinicaSuite.tsx`**:
+  - Left navigation structure uses responsive 12-column grid (`xl:col-span-3` aside sticky left sidebar, `xl:col-span-9` main forms).
+  - `sectionNavList` registers all 11 NOM-004 sections with dynamic metadata:
+    1. `sec-identificacion` (num: 1, label: "Identificación del Paciente & Ficha Clínica", shortLabel: "Identificación")
+    2. `sec-motivo` (num: 2, label: "Motivo y Padecimiento Actual", shortLabel: "Motivo / Padecimiento", nomKey: `motivoConsulta`)
+    3. `sec-ahf` (num: 3, label: "Heredofamiliares (AHF)", shortLabel: "AHF", nomKey: `antecedentesHeredofamiliares`)
+    4. `sec-apnp` (num: 4, label: "No Patológicos (APNP)", shortLabel: "APNP", nomKey: `antecedentesPersonalesNoPatologicos`)
+    5. `sec-app` (num: 5, label: "Patológicos (APP) & Alergias", shortLabel: "APP & Alergias", nomKey: `antecedentesPersonalesPatologicos`)
+    6. `sec-ago` (num: 6, label: "Gineco-Obstétricos (AGO)", shortLabel: "Gineco-Obstétricos", nomKey: `antecedentesGinecoObstetricos`)
+    7. `sec-pediatria` (num: 7, label: "Pediátrico & Perinatal" / "Recién Nacido & Perinatal", shortLabel: "Pediátrico" / "Recién Nacido (RN)")
+    8. `sec-ipas` (num: 8, label: "Aparatos y Sistemas (IPAS)", shortLabel: "Aparatos y Sistemas", nomKey: `interrogatorioAparatosSistemas`)
+    9. `sec-exploracion` (num: 9, label: "Exploración Física & Somatometría", shortLabel: "Exploración / Somatometría", nomKey: `exploracionFisica`)
+    10. `sec-cie10` (num: 10, label: "Diagnósticos, CIE-10 & Auxiliares", shortLabel: "Diagnóstico & CIE-10", nomKey: `diagnostico`)
+    11. `sec-plan` (num: 11, label: "Pronóstico & Plan Terapéutico", shortLabel: "Pronóstico & Plan", nomKey: `tratamientoPlan`)
+  - DOM section anchor elements (`<section id="...">`) exist for all 11 sections in lines 1020, 1054, 1124, 1184, 1244, 1336, 1394, 1636, 1676, 1794, 1866.
+  - ScrollSpy `sectionIds` array (lines 385–399) maps all 11 sections.
 
-### 1.3 R4 — Seguros y Finanzas & Official Letterhead Receipt Verification
-- **Navigation (`src/constants/navigation.ts`, lines 17–35):**
-  - Section id `'aseguradoras'` has label `'Seguros y Finanzas'`, short label `'Seg. y Fin.'`, and is included in `PRIMARY_NAV`.
-- **SegurosHub Workspace (`src/components/SegurosHub.tsx`, lines 28–278):**
-  - Consolidates 3 distinct sub-tabs:
-    1. `cobranza`: Cobranza y Cuentas de Pacientes (with patient list, search filters, account balances, and split view layout with live `HospitalReceiptPanel` on the right).
-    2. `informes`: Informes de Aseguradora (embedding `InformeAseguradoraTab` with CHUBB/Quálitas PDF fill engines and document vault).
-    3. `tarifario`: Catálogo de Precios y Tarifario (embedding `ServicePricesView`).
-- **Hospital Receipt Calculation Engine (`src/components/insurance/HospitalReceiptPanel.tsx`, `src/services/billingEngine.ts`, `src/utils/print.ts`):**
-  - `calculateFinanzasTotals` correctly aggregates `totalCargos`, `totalAbonos`, and `montoAutorizado`.
-  - Correctly computes `saldoRestante`: for particular patients (`montoAutorizado === 0`), `saldoRestante = totalCargos - totalAbonos`; for insured patients (`montoAutorizado > 0`), `saldoRestante = montoAutorizado - totalCargos + totalAbonos`.
-  - Itemized charges support all 10 categories (`consulta`, `interconsulta`, `laboratorio`, `imagen`, `procedimiento`, `quirofano`, `insumo`, `hospitalizacion`, `farmacia`, `otro`) with auto-generated badges for clinical orders.
-  - `printHospitalReceipt` renders official printable receipt with double signature lines (Caja/Cobranza and Conformidad del Paciente).
+### 1.3 Subtype Completeness (Adulto, Pediátrico, Recién Nacido)
+- Modal switcher in `HistoriaClinicaSuite.tsx` (lines 694–734) provides 1-click toggling between `adulto`, `pediatrico`, and `rn`.
+- **Pediátrico Mode**:
+  - Full support for `tutorNombre`, `tutorParentesco`, `tutorTel`, `semanasGestacion`, `pesoNacer`, `tallaNacer`, `apgar`, `silverman`, `alimentacion`, and `desarrolloPsicomotor`.
+- **Recién Nacido (RN) Mode**:
+  - Full support for `maternoGrupoyRh`, `tipoParto`, `semanasGestacion` (Capurro), `apgar` (1'/5'/10'), `silverman`, `pesoNacer` / `perimetroCefalico`, and immediate prophylaxis (`Vit K 1mg IM`, `Profilaxis Oftálmica`, `Vacunas BCG / Hep B`, `Tamiz Metabólico`).
+- **`src/types/nom004.ts`**:
+  - `PediatricoInfo` interface (lines 1–63) and `SomatometriaInfo` interface (lines 65–71) fully typed and exported.
 
-### 1.4 Test Suite Execution Results
-- `scripts/test-challenger-2-r2-r4.mjs`: 13/13 test cases passed.
-- `scripts/test-challenger-2-deep-stress.mjs`: 5/5 deep stress tests passed.
-- `scripts/test-ache-swift-sync.mjs`: 53/53 test cases passed.
-- `scripts/test-e2e-suite.mjs`: 61/61 test cases passed.
+### 1.4 Multi-Channel Sync Listener Active Verification
+- **`src/services/acheSwiftSyncService.ts`**:
+  - Line 15: `ACHE_SWIFT_CHANNEL_NAME = 'ache_swift_mediswift_bridge'`
+  - Line 16: `ACHE_SWIFT_LAN_CHANNEL_NAME = 'hc_medica_ciudad_lan'`
+  - Line 17: `ACHE_SWIFT_LEGACY_CHANNEL_NAME = 'ache_swift_channel'`
+  - `initChannel()` (lines 80–101) instantiates 3 active `BroadcastChannel` instances (`channel`, `lanChannel`, `altChannel`).
+  - `broadcastPatientToAcheSwift()` (lines 160–198) broadcasts updates to all 3 channels simultaneously.
+  - Window postMessage and localStorage storage event listeners are attached and operational.
+
+### 1.5 Execution Results of Verification Commands
+1. `node scripts/test-challenger-2-ui-theme.mjs`:
+   - **Result:** Exit code 0 (22/22 tests passed, 100% success rate).
+   - Category Breakdown:
+     - Theme: Navy/Blue Brand Unification: 5/5 passed
+     - Navigation: 11 NOM-004 Left Sidebar Sections: 5/5 passed
+     - Subtypes: Adulto, Pediátrico & Recién Nacido (RN): 5/5 passed
+     - Sync: Multi-Channel Real-Time Bridge: 5/5 passed
+     - Clinical Tools: Autorellenar NEG & State Preservations: 2/2 passed
+2. `node scripts/test-clinical-parity-suite.mjs`:
+   - **Result:** Exit code 0 (160/160 tests passed across Tier 1, Tier 2, Tier 3, Tier 4).
+3. `npx tsc -b`:
+   - **Result:** Exit code 0 (0 type errors).
+4. `npm run build`:
+   - **Result:** Exit code 0 (Vite v8.0.16 production build succeeded in 13.21s; 2078 modules transformed).
 
 ---
 
 ## 2. Logic Chain
 
-1. **Premise 1 (R2 Clinical Parity & Age Subtypes):**  
-   From Observation 1.2 and test suite 2, `HistoriaClinicaSuite.tsx` and `NotaMedicaTab.tsx` implement age-conditional logic and document type routing covering adult, pediatric, newborn, evolution, valuation, and interconsultation notes. Somatometry and IMC calculations match WHO clinical thresholds. Therefore, R2 clinical format parity requirements are fully satisfied.
-
-2. **Premise 2 (R2 Visual Identity & Letterhead Standardization):**  
-   From Observation 1.2 and test suite 1, `hospitalBranding.ts`, `clinicalPrintViewer.ts`, `clinicalPdfEngine.ts`, and `print.ts` all reference centralized constants containing the official Médica de la Ciudad Base64 logo, address, phone number, and NOM-004/NOM-024 footers. Therefore, institutional letterhead standardization is fully implemented.
-
-3. **Premise 3 (R4 Navigation & SegurosHub Consolidation):**  
-   From Observation 1.3 and test suite 3, `navigation.ts` renames section `'aseguradoras'` to `'Seguros y Finanzas'`, and `SegurosHub.tsx` structures the workspace into the 3 specified sub-tabs (Cobranza, Informes de Aseguradora, Tarifario). Therefore, R4 navigation and workspace requirements are met.
-
-4. **Premise 4 (R4 Live Letterhead Receipt & Math Precision):**  
-   From Observation 1.3 and test suite 4, `HospitalReceiptPanel.tsx` and `printHospitalReceipt` accurately calculate charges, abonos, authorized coverage, and balance due without floating-point drift, supporting auto-generated clinical orders and dual signature lines. Therefore, R4 receipt requirements are met.
-
-5. **Premise 5 (Zero-Error Compilation):**  
-   From Observation 1.1, `npx tsc --noEmit` and `npm run build` executed with exit code 0 and 0 errors across 2,078 modules. Therefore, TypeScript and bundler integrity acceptance criteria are fulfilled.
+1. **Observation 1.1 & 1.2** show that all theme variables and brand color definitions in `hospitalTheme.ts` and `index.css` strictly utilize `#0B2F64`, `#1F4E79`, and `#2563eb`, with 0 occurrences of rogue `#006a6a` or `#004f4f` in theme definitions. Therefore, the visual identity satisfies Requirement R1 and Milestone M1.
+2. **Observation 1.2** proves that `HistoriaClinicaSuite.tsx` implements a vertical left sidebar with 11 discrete NOM-004 sections, section navigation items with status tracking (`isComplete`, `isPartial`), and exact matching DOM section anchors with a two-way ScrollSpy listener. Therefore, Requirement R2 and Milestone M2 are fully satisfied.
+3. **Observation 1.3** proves that Adulto, Pediátrico, and Recién Nacido (RN) subtypes provide comprehensive field coverage (including APGAR 1/5/10, Silverman, Capurro, neonatal prophylaxis, and developmental milestones) in both UI components and TypeScript interfaces. Therefore, Subtype Completeness is verified.
+4. **Observation 1.4** verifies that `AcheSwiftSyncService.ts` actively establishes and communicates over all 3 synchronization channels (`ache_swift_mediswift_bridge`, `hc_medica_ciudad_lan`, and `ache_swift_channel`) with storage and postMessage fallbacks. Therefore, Multi-Channel Sync integrity is verified.
+5. **Observation 1.5** demonstrates that `node scripts/test-challenger-2-ui-theme.mjs`, `node scripts/test-clinical-parity-suite.mjs`, `npx tsc -b`, and `npm run build` all pass with 0 errors. Therefore, full production build integrity is verified.
 
 ---
 
 ## 3. Caveats
 
-- **No caveats.** All R2 and R4 features have been empirically tested through standalone test harnesses, end-to-end suites, and full production builds.
+- **No caveats**: All 4 challenge dimensions and all acceptance criteria specified in `ORIGINAL_REQUEST.md`, `PROJECT.md`, and `TEST_READY.md` were empirically validated with dedicated automated test harnesses and live build executions.
 
 ---
 
 ## 4. Conclusion
 
-The implementation of Milestone R2 (Clinical Formats Parity, Age-Based Historia Clínica, and Médica de la Ciudad Branding) and Milestone R4 (Seguros y Finanzas Navigation, 3-Subtab Workspace, Live Letterhead Receipt Panel, and Print Receipt) is robust, complete, and verified.
+The Clinical History Redesign and AcheSwift Parity implementation meets all visual, structural, subtype, multi-channel synchronization, and type-safety requirements.
 
-**Verdict: APPROVE**
+**Explicit Verdict:** **`APPROVE`**
 
 ---
 
 ## 5. Verification Method
 
-To independently reproduce and verify all findings:
+To independently reproduce and verify this assessment:
 
-1. **Run TypeScript Check:**
-   ```bash
-   npx tsc --noEmit
-   ```
-   *Expected result:* Exit code 0, 0 errors.
+```bash
+# 1. Run the Challenger 2 UI, Theme, Navigation & Sync verification suite
+node scripts/test-challenger-2-ui-theme.mjs
 
-2. **Run Production Build:**
-   ```bash
-   npm run build
-   ```
-   *Expected result:* Exit code 0, bundles created in `dist/`.
+# 2. Run the full 4-Tier Clinical Parity test suite
+node scripts/test-clinical-parity-suite.mjs
 
-3. **Run Challenger 2 R2 & R4 Adversarial Test Suite:**
-   ```bash
-   node scripts/test-challenger-2-r2-r4.mjs
-   ```
-   *Expected result:* 13 tests passed, 0 failed.
+# 3. Verify TypeScript project reference typecheck
+npx tsc -b
 
-4. **Run Challenger 2 Deep Stress Harness:**
-   ```bash
-   node scripts/test-challenger-2-deep-stress.mjs
-   ```
-   *Expected result:* 5 stress tests passed, 0 failed.
+# 4. Verify Vite production build
+npm run build
+```
 
-5. **Run Full Project Test Suites:**
-   ```bash
-   node --experimental-strip-types scripts/test-ache-swift-sync.mjs
-   npx tsx scripts/test-e2e-suite.mjs
-   ```
-   *Expected result:* 53/53 and 61/61 tests passed.
+**Invalidation conditions:**
+- Any occurrence of `#006a6a` or `#004f4f` in clinical components or theme definitions.
+- Any mismatch in the 11 NOM-004 section IDs between `sectionNavList`, `<section id="...">` anchors, or ScrollSpy listeners.
+- Any missing pediatric or neonatal fields in `PediatricoInfo` or `HistoriaClinicaSuite.tsx`.
+- Failure of any of the 3 BroadcastChannel listeners to initialize or broadcast.
+- Any TypeScript compilation or Vite production build failure.

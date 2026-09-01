@@ -51,6 +51,8 @@ import {
   detectInsurerTemplate,
   splitPatientName,
   formatSignosVitales,
+  parseMexicanFullName,
+  formatPatientFullName,
 } from '../src/utils/pdfFormHelpers.ts';
 import {
   fillQualitasPdf,
@@ -463,7 +465,7 @@ async function runAcheSwiftSyncTestSuite() {
   setModule('M03', 'Alineación de Esquema NOM-004 y Adaptador Bidireccional (0 Pérdida de Datos)');
   console.log(`\n▶ ${colors.cyan}${currentModule}${colors.reset}`);
 
-  await runTest('TC-NOM01', 'Mapeo de Nombres y Desglose de Apellidos (splitFullName / assembleFullName)', () => {
+  await runTest('TC-NOM01', 'Mapeo de Nombres, Partículas Mexicanas y Desglose de Apellidos', () => {
     const s1 = splitFullName('Juan Carlos Pérez Gómez');
     assertEqual(s1.nombres, 'Juan Carlos', 'Nombres compuestos');
     assertEqual(s1.paterno, 'Pérez', 'Apellido paterno');
@@ -474,10 +476,43 @@ async function runAcheSwiftSyncTestSuite() {
       apellido_paterno: 'Hernández',
       apellido_materno: 'López',
     });
-    assertEqual(assembled, 'Hernández López María Elena', 'Reconstrucción con apellidos primero o nombre directo');
+    assertEqual(assembled, 'María Elena Hernández López', 'Reconstrucción en orden natural Nombres + Paterno + Materno');
 
     const direct = assembleFullName({ nombre: 'Roberto González' });
     assertEqual(direct, 'Roberto González', 'Preservación de campo nombre directo');
+
+    // Partículas y formatos complejos (parseMexicanFullName)
+    const p1 = parseMexicanFullName('María del Carmen De la Rosa Montes');
+    assertEqual(p1.nombres, 'María del Carmen', 'Partícula de nombre');
+    assertEqual(p1.primerNombre, 'María', 'Primer nombre');
+    assertEqual(p1.segundoNombre, 'del Carmen', 'Segundo nombre');
+    assertEqual(p1.apellidoPaterno, 'De la Rosa', 'Apellido compuesto De la Rosa');
+    assertEqual(p1.apellidoMaterno, 'Montes', 'Apellido materno Montes');
+
+    const p2 = parseMexicanFullName('Pérez Gómez, Juan Carlos');
+    assertEqual(p2.nombres, 'Juan Carlos', 'Formato coma nombres');
+    assertEqual(p2.apellidoPaterno, 'Pérez', 'Formato coma paterno');
+    assertEqual(p2.apellidoMaterno, 'Gómez', 'Formato coma materno');
+
+    const p3 = parseMexicanFullName('Juan San Martín López');
+    assertEqual(p3.nombres, 'Juan', 'Nombre simple con partícula en apellido');
+    assertEqual(p3.apellidoPaterno, 'San Martín', 'Apellido San Martín');
+    assertEqual(p3.apellidoMaterno, 'López', 'Apellido López');
+
+    // splitPatientName
+    const sp = splitPatientName('Juan Carlos Pérez Gómez');
+    assertEqual(sp.nombres, 'Juan Carlos', 'splitPatientName nombres');
+    assertEqual(sp.apellidoPaterno, 'Pérez', 'splitPatientName apellido paterno');
+    assertEqual(sp.apellidoMaterno, 'Gómez', 'splitPatientName apellido materno');
+
+    // formatPatientFullName
+    const f1 = formatPatientFullName({
+      primerNombre: 'Ana',
+      segundoNombre: 'Lucía',
+      apellidoPaterno: 'Martínez',
+      apellidoMaterno: 'Soto',
+    });
+    assertEqual(f1, 'Ana Lucía Martínez Soto', 'formatPatientFullName');
   });
 
   await runTest('TC-NOM02', 'Conversión completa de AcheSwiftFormData a NotaMedicaNom004 (11 secciones)', () => {
@@ -742,6 +777,31 @@ async function runAcheSwiftSyncTestSuite() {
     assertEqual(nom.somatometria?.imc, '24.69', 'IMC calculado automáticamente (80 / 1.8^2 = 24.69)');
     assertEqual(nom.somatometria?.cintura, '88', 'Cintura 88 cm');
     assertEqual(nom.somatometria?.perimetroCefalico, '57', 'Perímetro cefálico 57 cm');
+  });
+
+  await runTest('TC-NOM10', 'Estabilidad en Ciclos Múltiples de Sincronización (Zero Inversión / Oscilación)', () => {
+    let currentAs = {
+      folio: 'MC-STABLE-01',
+      nombres: 'María del Carmen',
+      apellido_paterno: 'De la Rosa',
+      apellido_materno: 'Montes',
+      edad: 42,
+    };
+
+    let currentPatient = null;
+    for (let cycle = 1; cycle <= 10; cycle++) {
+      currentPatient = acheSwiftToMediSwiftPatient(currentAs, currentPatient);
+      assertEqual(currentPatient.primerNombre, 'María', `Ciclo ${cycle}: primerNombre`);
+      assertEqual(currentPatient.segundoNombre, 'del Carmen', `Ciclo ${cycle}: segundoNombre`);
+      assertEqual(currentPatient.apellidoPaterno, 'De la Rosa', `Ciclo ${cycle}: apellidoPaterno`);
+      assertEqual(currentPatient.apellidoMaterno, 'Montes', `Ciclo ${cycle}: apellidoMaterno`);
+      assertEqual(currentPatient.nombre, 'María del Carmen De la Rosa Montes', `Ciclo ${cycle}: nombre completo`);
+
+      currentAs = mediSwiftToAcheSwiftFormData(currentPatient);
+      assertEqual(currentAs.nombres, 'María del Carmen', `Ciclo ${cycle} export: nombres`);
+      assertEqual(currentAs.apellido_paterno, 'De la Rosa', `Ciclo ${cycle} export: apellido_paterno`);
+      assertEqual(currentAs.apellido_materno, 'Montes', `Ciclo ${cycle} export: apellido_materno`);
+    }
   });
 
   // --------------------------------------------------------------------------

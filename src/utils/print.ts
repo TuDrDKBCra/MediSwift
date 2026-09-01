@@ -1,4 +1,6 @@
 import type { Patient, Finanzas } from '../types';
+import type { NotaMedicaNom004 } from '../types/nom004';
+import { emptyNotaNom004 } from '../types/nom004';
 import {
   HOSPITAL_NAME,
   HOSPITAL_TAGLINE,
@@ -1373,4 +1375,874 @@ export function printHospitalReceipt(
 </body>
 </html>`);
   win.document.close();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NOM-024-SSA3-2012  ·  DOCUMENTOS CLÍNICOS COMPLETOS CON MEMBRETE OFICIAL
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** CSS base compartido para todos los documentos NOM-024 */
+function nom024BaseStyles(): string {
+  return `
+    @page { margin: 1.2cm; size: letter portrait; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #0f172a; margin: 0; padding: 18px; font-size: 10.5pt; line-height: 1.45;
+    }
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 2.5px solid #1F4E79; padding-bottom: 9px; margin-bottom: 14px; gap: 12px;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .hosp-logo { height: 50px; width: auto; max-width: 180px; object-fit: contain; display: block; }
+    .hosp-info h1 {
+      font-size: 12.5pt; font-weight: 900; color: #1F4E79; margin: 0;
+      text-transform: uppercase; line-height: 1.15;
+    }
+    .hosp-info p { font-size: 7.5pt; color: #475569; margin: 2px 0 0; font-weight: 600; }
+    .header-right { text-align: right; min-width: 160px; }
+    .doc-title { font-size: 12pt; font-weight: 900; color: #0B2F64; text-transform: uppercase; margin: 0; }
+    .doc-subtitle { font-size: 7.5pt; color: #64748b; margin-top: 2px; }
+    .doc-folio { font-size: 8pt; color: #0f172a; font-weight: 700; margin-top: 3px; font-family: monospace; }
+    /* Bloque paciente */
+    .patient-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 14px;
+      background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px;
+      padding: 8px 12px; margin-bottom: 12px; font-size: 8.5pt;
+    }
+    .patient-bar .field { display: flex; flex-direction: column; }
+    .patient-bar .lbl { font-size: 7pt; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px; }
+    .patient-bar .val { font-weight: 800; color: #0f172a; }
+    /* Secciones */
+    .section { margin: 10px 0; }
+    .section-title {
+      font-size: 9pt; font-weight: 900; color: #1F4E79; text-transform: uppercase;
+      letter-spacing: .5px; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 3px; margin-bottom: 7px;
+    }
+    /* Líneas en blanco */
+    .blank-line {
+      border: none; border-bottom: 1px solid #94a3b8; height: 24px; width: 100%;
+      display: block; margin-bottom: 5px; background: transparent;
+    }
+    .blank-line-sm {
+      border: none; border-bottom: 1px solid #94a3b8; height: 20px;
+      display: inline-block; background: transparent;
+    }
+    .filled-text {
+      min-height: 24px; border-bottom: 1px solid #94a3b8; padding: 2px 4px;
+      font-size: 9.5pt; font-weight: 600; color: #0f172a; margin-bottom: 5px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    /* Grid de campos */
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+    .field-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 12px; }
+    .field-label { font-size: 8pt; font-weight: 700; color: #475569; margin-bottom: 1px; }
+    /* Tabla medicamentos */
+    table.rx-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-top: 4px; }
+    table.rx-table th {
+      background: #e2e8f0; padding: 4px 7px; text-align: left; font-weight: 800;
+      font-size: 7.5pt; text-transform: uppercase; color: #1F4E79; border-bottom: 1.5px solid #94a3b8;
+    }
+    table.rx-table td { padding: 5px 7px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    table.rx-table tr.blank td { border-bottom: 1px solid #94a3b8; height: 22px; }
+    /* Firma */
+    .sign-row { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 28px; }
+    .sign-box { text-align: center; }
+    .sign-space { height: 30px; }
+    .sign-rule { border-top: 1.5px solid #0f172a; width: 240px; margin: 0 auto 4px; }
+    .sign-name { font-size: 9.5pt; font-weight: 800; color: #0f172a; }
+    .sign-cedula { font-size: 8pt; color: #334155; font-weight: 600; }
+    .sign-specialty { font-size: 7.5pt; color: #64748b; text-transform: uppercase; }
+    .sign-hint { font-size: 8pt; color: #64748b; }
+    /* Pie */
+    .doc-footer {
+      margin-top: 20px; padding-top: 7px; border-top: 1.5px solid #1F4E79;
+      text-align: center; font-size: 7.5pt; color: #475569; line-height: 1.4;
+    }
+    .doc-footer strong { color: #0f172a; }
+    /* Checkbox */
+    .cb-row { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 9pt; margin-bottom: 5px; }
+    .cb-item { display: flex; align-items: center; gap: 5px; }
+    .cb-box { width: 13px; height: 13px; border: 1.5px solid #475569; display: inline-block; flex-shrink: 0; }
+    .cb-checked { background: #1F4E79; }
+    @media print { body { padding: 0; } .no-print { display: none !important; } }
+  `;
+}
+
+/** Membrete HTML común */
+function nom024Header(title: string, subtitle: string, logoSrc: string, patientId?: string): string {
+  const folio = patientId ? `<div class="doc-folio">Folio: ${escapeHtml(patientId)}</div>` : '';
+  const fecha = new Date().toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
+  return `
+  <div class="header">
+    <div class="header-left">
+      <img src="${logoSrc}" alt="${HOSPITAL_NAME}" class="hosp-logo" />
+      <div class="hosp-info">
+        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
+        <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
+        <p>${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="doc-title">${escapeHtml(title)}</div>
+      <div class="doc-subtitle">${escapeHtml(subtitle)}</div>
+      ${folio}
+      <div class="doc-subtitle" style="margin-top:2px;">Emisión: ${fecha}</div>
+    </div>
+  </div>`;
+}
+
+/** Barra de identificación del paciente */
+function nom024PatientBar(patient: Patient): string {
+  const edad = patient.edad ? `${patient.edad} años` : '___';
+  const sexo = patient.sexo || '___';
+  const ingreso = patient.fechaIngreso || '___';
+  const servicio = (patient as any).servicio || (patient as any).area || '___';
+  const aseg = patient.aseguradora || 'Particular';
+  const cama = (patient as any).cama || (patient as any).habitacion || '___';
+  return `
+  <div class="patient-bar">
+    <div class="field"><span class="lbl">Nombre completo</span><span class="val">${escapeHtml(patient.nombre)}</span></div>
+    <div class="field"><span class="lbl">Expediente / Folio</span><span class="val" style="font-family:monospace">${escapeHtml(patient.id)}</span></div>
+    <div class="field"><span class="lbl">Fecha de ingreso</span><span class="val">${escapeHtml(ingreso)}</span></div>
+    <div class="field"><span class="lbl">Edad / Sexo</span><span class="val">${escapeHtml(edad)} · ${escapeHtml(sexo)}</span></div>
+    <div class="field"><span class="lbl">Servicio / Área</span><span class="val">${escapeHtml(servicio)}</span></div>
+    <div class="field"><span class="lbl">Cama / Habitación</span><span class="val">${escapeHtml(cama)}</span></div>
+    <div class="field"><span class="lbl">Aseguradora</span><span class="val">${escapeHtml(aseg)}</span></div>
+    <div class="field"><span class="lbl">Póliza / Siniestro</span><span class="val">${escapeHtml(patient.poliza || '___')} / ${escapeHtml(patient.siniestro || '___')}</span></div>
+    <div class="field"><span class="lbl">Alergias</span><span class="val" style="color:#dc2626">${escapeHtml((patient as any).alergias || patient.antecedentes || '___')}</span></div>
+  </div>`;
+}
+
+/** Firma médico(s) con cédula */
+function nom024SignBlock(physician?: PrintPhysician, hint2?: string): string {
+  function box(ph: PrintPhysician | undefined, hint: string): string {
+    if (!ph) return `<div class="sign-box"><div class="sign-space"></div><div class="sign-rule"></div><div class="sign-hint">${hint}</div></div>`;
+    const cedula = ph.cedulaProfesional ? `<div class="sign-cedula">Cédula Prof.: ${escapeHtml(ph.cedulaProfesional)}</div>` : '';
+    const esp = ph.especialidad ? `<div class="sign-specialty">${escapeHtml(ph.especialidad)}</div>` : '';
+    return `<div class="sign-box"><div class="sign-space"></div><div class="sign-rule"></div><div class="sign-name">${escapeHtml(ph.nombre)}</div>${cedula}${esp}</div>`;
+  }
+  const b2 = hint2 ? box(undefined, hint2) : '';
+  return `<div class="sign-row">${box(physician, 'Nombre, firma y cédula del médico')}${b2}</div>`;
+}
+
+/** Pie de página institucional */
+function nom024Footer(): string {
+  return `
+  <footer class="doc-footer">
+    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:1px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+  </footer>`;
+}
+
+/** Genera una ventana de impresión estándar para documentos NOM-024 */
+function openNom024Win(title: string, bodyHtml: string): void {
+  const win = window.open('', '_blank', 'width=860,height=1100');
+  if (!win) { alert('Permite ventanas emergentes para imprimir.'); return; }
+  win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>${nom024BaseStyles()}</style>
+</head>
+<body>
+  ${bodyHtml}
+  <script>window.onload = () => { window.print(); }<\/script>
+</body>
+</html>`);
+  win.document.close();
+}
+
+// ─── T1.1 HOJA DE INDICACIONES MÉDICAS ────────────────────────────────────────
+/**
+ * NOM-024 · Hoja de Indicaciones Médicas
+ * Pre-llenada con datos del paciente; campos vacíos quedan como líneas en blanco.
+ */
+export function printHojaIndicaciones(
+  patient: Patient,
+  opts?: {
+    diagnostico?: string;
+    dieta?: string;
+    actividad?: string;
+    medicamentos?: Array<{ medicamento: string; dosis: string; via: string; frecuencia: string; }>;
+    laboratorio?: string;
+    gabinete?: string;
+    cuidadosEnfermeria?: string;
+    otrasIndicaciones?: string;
+    blankRows?: number; // filas en blanco adicionales en la tabla de medicamentos
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const blankRows = o.blankRows ?? 5;
+
+  const meds = (o.medicamentos || []).map((m, i) => `
+    <tr>
+      <td style="color:#64748b;font-weight:700;text-align:center">${i + 1}</td>
+      <td><span style="font-weight:700">${escapeHtml(m.medicamento)}</span></td>
+      <td>${escapeHtml(m.dosis)}</td>
+      <td>${escapeHtml(m.via)}</td>
+      <td>${escapeHtml(m.frecuencia)}</td>
+    </tr>`).join('');
+
+  const blankMedRows = Array.from({ length: blankRows }, (_, i) => `
+    <tr class="blank">
+      <td style="text-align:center;color:#94a3b8">${(o.medicamentos?.length || 0) + i + 1}</td>
+      <td></td><td></td><td></td><td></td>
+    </tr>`).join('');
+
+  const field = (label: string, val?: string, rows = 2) => {
+    if (val?.trim()) {
+      return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
+    }
+    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  };
+
+  const body = `
+    ${nom024Header('Hoja de Indicaciones Médicas', 'NOM-024-SSA3-2012 · Expediente Clínico', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="section-title">Diagnóstico(s) de Ingreso / Actual</div>
+      ${field('Diagnóstico principal', o.diagnostico, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">1. Dieta</div>
+      ${field('Tipo de dieta y restricciones', o.dieta, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">2. Actividad Física</div>
+      ${field('Actividad permitida / reposo', o.actividad, 1)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">3. Medicamentos e Indicaciones Farmacológicas</div>
+      <table class="rx-table">
+        <thead>
+          <tr>
+            <th style="width:28px">#</th>
+            <th>Medicamento / Solución</th>
+            <th style="width:90px">Dosis</th>
+            <th style="width:80px">Vía</th>
+            <th style="width:110px">Frecuencia / Tiempo</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${meds}
+          ${blankMedRows}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">4. Estudios de Laboratorio</div>
+      ${field('Laboratorios solicitados', o.laboratorio, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">5. Estudios de Gabinete e Imagen</div>
+      ${field('Estudios solicitados', o.gabinete, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">6. Cuidados de Enfermería</div>
+      ${field('Indicaciones para enfermería', o.cuidadosEnfermeria, 3)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">7. Otras Indicaciones</div>
+      ${field('Indicaciones adicionales', o.otrasIndicaciones, 2)}
+    </div>
+
+    ${nom024SignBlock(physician, 'Firma de Enfermería / Recibido')}
+    ${nom024Footer()}`;
+
+  openNom024Win('Hoja de Indicaciones Médicas', body);
+}
+
+// ─── T1.2 NOTA DE EVOLUCIÓN ────────────────────────────────────────────────────
+export function printNotaEvolucion(
+  patient: Patient,
+  opts?: {
+    subjetivo?: string;
+    objetivo?: string;
+    exploracionFisica?: string;
+    signosVitales?: string;
+    analisis?: string;
+    plan?: string;
+    diagnostico?: string;
+    codigoCie10?: string;
+    pronostico?: string;
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const field = (label: string, val?: string, rows = 3) => {
+    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
+    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  };
+
+  const sv = patient.signosVitales;
+  const svText = sv ? [
+    sv.ta ? `TA: ${sv.ta} mmHg` : '',
+    sv.fc ? `FC: ${sv.fc} lpm` : '',
+    sv.fr ? `FR: ${sv.fr} rpm` : '',
+    sv.temp ? `T°: ${sv.temp} °C` : '',
+    sv.satO2 ? `SatO₂: ${sv.satO2}%` : '',
+    (patient as any).peso ? `Peso: ${(patient as any).peso} kg` : '',
+  ].filter(Boolean).join('  ·  ') : '';
+
+  const body = `
+    ${nom024Header('Nota de Evolución Médica', 'NOM-024-SSA3-2012 · Hoja de Evolución Clínica', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="section-title">Signos Vitales</div>
+      ${svText ? `<div class="filled-text">${escapeHtml(svText)}</div>` : '<div class="blank-line"></div>'}
+    </div>
+
+    <div class="section">
+      <div class="section-title">S — Subjetivo (Síntomas / Evolución)</div>
+      ${field('Motivo de consulta / evolución referida por el paciente', o.subjetivo, 3)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">O — Objetivo (Hallazgos Físicos)</div>
+      ${field('Exploración física y hallazgos clínicos', o.exploracionFisica || o.objetivo, 4)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">A — Análisis / Diagnóstico</div>
+      <div class="field-grid">
+        <div>${field('Diagnóstico / Impresión diagnóstica', o.diagnostico || o.analisis, 2)}</div>
+        <div>${field('Código CIE-10', o.codigoCie10, 1)}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">P — Plan de Manejo</div>
+      ${field('Indicaciones, tratamiento y plan terapéutico', o.plan, 4)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Pronóstico</div>
+      ${field('', o.pronostico, 1)}
+    </div>
+
+    ${nom024SignBlock(physician)}
+    ${nom024Footer()}`;
+
+  openNom024Win('Nota de Evolución Médica', body);
+}
+
+// ─── T1.3 NOTA DE INTERCONSULTA ───────────────────────────────────────────────
+export function printNotaInterconsulta(
+  patient: Patient,
+  opts?: {
+    servicioSolicitante?: string;
+    servicioConsultado?: string;
+    motivoInterconsulta?: string;
+    resumenClinico?: string;
+    estudiosResultados?: string;
+    preguntaConsulta?: string;
+    respuesta?: string;
+    diagnostico?: string;
+    plan?: string;
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const field = (label: string, val?: string, rows = 2) => {
+    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
+    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  };
+
+  const body = `
+    ${nom024Header('Nota de Interconsulta', 'NOM-024-SSA3-2012 · Solicitud y Respuesta', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="section-title">Datos de la Solicitud</div>
+      <div class="field-grid">
+        <div>${field('Servicio Solicitante', o.servicioSolicitante, 1)}</div>
+        <div>${field('Servicio Consultado', o.servicioConsultado, 1)}</div>
+      </div>
+      ${field('Motivo de Interconsulta', o.motivoInterconsulta, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Resumen Clínico</div>
+      ${field('Antecedentes y evolución clínica relevante', o.resumenClinico, 4)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Estudios y Resultados Previos</div>
+      ${field('Laboratorio, gabinete y otros estudios', o.estudiosResultados, 3)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Pregunta a la Consulta</div>
+      ${field('¿Qué se solicita al servicio consultado?', o.preguntaConsulta, 2)}
+    </div>
+
+    <div style="border-top:2px dashed #1F4E79;margin:14px 0;padding-top:12px;">
+      <div class="section-title" style="color:#dc2626;">Respuesta de Interconsulta</div>
+      ${field('Diagnóstico del servicio consultado', o.diagnostico, 2)}
+      ${field('Plan y recomendaciones', o.plan || o.respuesta, 4)}
+    </div>
+
+    <div class="sign-row">
+      <div class="sign-box">
+        <div class="sign-space"></div>
+        <div class="sign-rule"></div>
+        ${physician ? `<div class="sign-name">${escapeHtml(physician.nombre)}</div>${physician.cedulaProfesional ? `<div class="sign-cedula">Cédula: ${escapeHtml(physician.cedulaProfesional)}</div>` : ''}<div class="sign-specialty">${escapeHtml(o.servicioSolicitante || 'Médico Solicitante')}</div>` : '<div class="sign-hint">Firma · Médico Solicitante</div>'}
+      </div>
+      <div class="sign-box">
+        <div class="sign-space"></div>
+        <div class="sign-rule"></div>
+        <div class="sign-hint">Firma · Médico Consultado</div>
+        <div style="font-size:7.5pt;color:#64748b;margin-top:2px;">${escapeHtml(o.servicioConsultado || '')}</div>
+      </div>
+    </div>
+    ${nom024Footer()}`;
+
+  openNom024Win('Nota de Interconsulta', body);
+}
+
+// ─── T1.4 NOTA DE VALORACIÓN INICIAL ─────────────────────────────────────────
+export function printNotaValoracion(
+  patient: Patient,
+  nota?: NotaMedicaNom004,
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const n: NotaMedicaNom004 = { ...emptyNotaNom004(), ...nota };
+  const field = (label: string, val?: string | null, rows = 3) => {
+    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
+    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  };
+
+  const sv = patient.signosVitales;
+  const pat = patient as any;
+  const svRow = sv ? `
+    <div class="field-grid-3">
+      <div><span class="field-label">T.A.</span><div class="filled-text">${sv.ta || '___'}</div></div>
+      <div><span class="field-label">F.C.</span><div class="filled-text">${sv.fc || '___'}</div></div>
+      <div><span class="field-label">F.R.</span><div class="filled-text">${sv.fr || '___'}</div></div>
+      <div><span class="field-label">Temp.</span><div class="filled-text">${sv.temp || '___'}</div></div>
+      <div><span class="field-label">SatO₂</span><div class="filled-text">${sv.satO2 || '___'}</div></div>
+      <div><span class="field-label">Peso / Talla</span><div class="filled-text">${pat.peso || n.somatometria?.peso || '___'} / ${pat.talla || n.somatometria?.talla || '___'}</div></div>
+    </div>` : '<div class="field-grid-3">' + ['T.A.','F.C.','F.R.','Temp.','SatO₂','Peso/Talla'].map(l => `<div><span class="field-label">${l}</span><div class="blank-line"></div></div>`).join('') + '</div>';
+
+  const body = `
+    ${nom024Header('Nota de Valoración Inicial', 'NOM-024-SSA3-2012 · Historia Clínica de Ingreso', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="section-title">Signos Vitales al Ingreso</div>
+      ${svRow}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Motivo de Consulta / Padecimiento Actual</div>
+      ${field('', n.motivoConsulta || n.padecimientoActual, 4)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Antecedentes Heredofamiliares</div>
+      ${field('', n.antecedentesHeredofamiliares, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Antecedentes Personales No Patológicos</div>
+      ${field('', n.antecedentesPersonalesNoPatologicos, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Antecedentes Personales Patológicos</div>
+      ${field('', n.antecedentesPersonalesPatologicos, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Alergias</div>
+      ${field('', String(n.alergias || patient.antecedentes || '').trim() || undefined, 1)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Interrogatorio por Aparatos y Sistemas</div>
+      ${field('', n.interrogatorioAparatosSistemas, 3)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Exploración Física</div>
+      ${field('', n.exploracionFisica, 4)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Diagnóstico(s) y Plan de Manejo</div>
+      <div class="field-grid">
+        <div>${field('Diagnóstico(s)', n.diagnostico, 2)}</div>
+        <div>${field('CIE-10', n.codigoCie10, 1)}</div>
+      </div>
+      ${field('Tratamiento e Indicaciones', n.tratamientoPlan, 3)}
+      ${field('Pronóstico', n.pronostico, 1)}
+    </div>
+
+    ${nom024SignBlock(physician)}
+    ${nom024Footer()}`;
+
+  openNom024Win('Nota de Valoración Inicial', body);
+}
+
+// ─── T1.5 NOTA DE EGRESO / ALTA ───────────────────────────────────────────────
+export function printNotaEgreso(
+  patient: Patient,
+  opts?: {
+    diasEstancia?: string;
+    diagnosticoEgreso?: string;
+    estadoAlta?: string;
+    resumenEvolucion?: string;
+    procedimientos?: string;
+    indicacionesAlta?: string;
+    medicamentosAlta?: string;
+    citas?: string;
+    condicionEgreso?: 'Mejoría' | 'Curación' | 'Sin cambio' | 'Defunción' | 'Voluntario' | string;
+    medicoEgresa?: string;
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const field = (label: string, val?: string, rows = 2) => {
+    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
+    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  };
+
+  const condOpts = ['Mejoría','Curación','Sin cambio','Defunción','Alta voluntaria'];
+  const cbRow = `<div class="cb-row">` + condOpts.map(c => {
+    const checked = o.condicionEgreso === c;
+    return `<label class="cb-item"><span class="cb-box${checked ? ' cb-checked' : ''}"></span>${c}</label>`;
+  }).join('') + '</div>';
+
+  const body = `
+    ${nom024Header('Nota de Egreso / Alta Médica', 'NOM-024-SSA3-2012 · Documento de Alta', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="section-title">Datos del Egreso</div>
+      <div class="field-grid">
+        <div>${field('Fecha y hora de alta', new Date().toLocaleString('es-MX'), 1)}</div>
+        <div>${field('Días de estancia', o.diasEstancia, 1)}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Condición al Egreso</div>
+      ${cbRow}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Diagnóstico(s) de Egreso</div>
+      ${field('', o.diagnosticoEgreso, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Resumen de Evolución y Procedimientos</div>
+      ${field('Evolución hospitalaria', o.resumenEvolucion, 4)}
+      ${field('Procedimientos realizados', o.procedimientos, 2)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Indicaciones al Alta</div>
+      ${field('Medicamentos e indicaciones para el hogar', o.medicamentosAlta, 3)}
+      ${field('Cuidados generales y restricciones', o.indicacionesAlta, 3)}
+      ${field('Cita de seguimiento', o.citas, 1)}
+    </div>
+
+    ${nom024SignBlock(physician, 'Firma de Conformidad del Paciente / Familiar')}
+    ${nom024Footer()}`;
+
+  openNom024Win('Nota de Egreso / Alta Médica', body);
+}
+
+// ─── T1.6 CONSENTIMIENTO INFORMADO ────────────────────────────────────────────
+export function printConsentimientoInformado(
+  patient: Patient,
+  opts?: {
+    procedimiento?: string;
+    descripcion?: string;
+    riesgos?: string;
+    beneficios?: string;
+    alternativas?: string;
+    nombreResponsable?: string;
+    parentesco?: string;
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const proc = o.procedimiento || '_______________________________________________';
+  const resp = o.nombreResponsable || patient.nombre;
+
+  const body = `
+    ${nom024Header('Carta de Consentimiento Informado', 'NOM-024-SSA3-2012 · Autorización para Procedimiento Médico', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <p style="font-size:9.5pt;line-height:1.6;text-align:justify;margin:0 0 8px;">
+        Yo, <strong>${escapeHtml(resp)}</strong>${o.parentesco ? ` en calidad de <strong>${escapeHtml(o.parentesco)}</strong> del paciente <strong>${escapeHtml(patient.nombre)}</strong>` : ''},
+        declaro que he sido informado(a) de manera clara, completa y en términos comprensibles acerca del procedimiento médico denominado:
+      </p>
+      <div style="border:1.5px solid #1F4E79;border-radius:5px;padding:8px 12px;font-weight:900;font-size:11pt;color:#0B2F64;background:#f1f5f9;margin-bottom:10px;">
+        ${escapeHtml(proc)}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Descripción del Procedimiento</div>
+      ${o.descripcion ? `<p style="font-size:9pt;text-align:justify">${escapeHtml(o.descripcion)}</p>` : '<div class="blank-line"></div><div class="blank-line"></div><div class="blank-line"></div>'}
+    </div>
+
+    <div class="section">
+      <div class="field-grid">
+        <div>
+          <div class="section-title">Riesgos y Complicaciones</div>
+          ${o.riesgos ? `<p style="font-size:9pt">${escapeHtml(o.riesgos)}</p>` : '<div class="blank-line"></div><div class="blank-line"></div>'}
+        </div>
+        <div>
+          <div class="section-title">Beneficios Esperados</div>
+          ${o.beneficios ? `<p style="font-size:9pt">${escapeHtml(o.beneficios)}</p>` : '<div class="blank-line"></div><div class="blank-line"></div>'}
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Alternativas de Tratamiento</div>
+      ${o.alternativas ? `<p style="font-size:9pt;text-align:justify">${escapeHtml(o.alternativas)}</p>` : '<div class="blank-line"></div><div class="blank-line"></div>'}
+    </div>
+
+    <div class="section" style="background:#fefce8;border:1px solid #fbbf24;border-radius:5px;padding:10px 14px;">
+      <p style="font-size:9pt;line-height:1.6;text-align:justify;margin:0;">
+        He tenido la oportunidad de hacer preguntas y han sido respondidas satisfactoriamente. Entiendo que puedo revocar
+        este consentimiento en cualquier momento antes de que el procedimiento sea iniciado, sin que esto afecte mi atención médica.
+        <strong>AUTORIZO</strong> la realización del procedimiento descrito.
+      </p>
+    </div>
+
+    <div style="margin-top:26px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:22px;">
+      <div class="sign-box"><div class="sign-space"></div><div class="sign-rule"></div><div class="sign-hint">Paciente / Responsable Legal<br/><em style="font-size:7.5pt">${escapeHtml(resp)}</em></div></div>
+      <div class="sign-box"><div class="sign-space"></div><div class="sign-rule"></div><div class="sign-hint">Testigo 1<br/><span class="blank-line-sm" style="width:90px"></span></div></div>
+      <div class="sign-box"><div class="sign-space"></div><div class="sign-rule"></div><div class="sign-hint">Testigo 2<br/><span class="blank-line-sm" style="width:90px"></span></div></div>
+    </div>
+    <div style="margin-top:14px;">
+      ${nom024SignBlock(physician)}
+    </div>
+    ${nom024Footer()}`;
+
+  openNom024Win('Carta de Consentimiento Informado', body);
+}
+
+// ─── T1.7 HOJA DE ENFERMERÍA (KARDEX) ────────────────────────────────────────
+export function printHojaEnfermeria(
+  patient: Patient,
+  opts?: {
+    turno?: 'Matutino' | 'Vespertino' | 'Nocturno' | string;
+    diagnostico?: string;
+    indicacionesMedicas?: string;
+    registros?: Array<{ hora: string; actividad: string; observacion: string; firma: string; }>;
+    blankRows?: number;
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const blankRows = o.blankRows ?? 14;
+  const turnos = ['Matutino', 'Vespertino', 'Nocturno'];
+
+  const filled = (o.registros || []).map((r, _i) => `
+    <tr>
+      <td style="text-align:center;font-weight:700">${escapeHtml(r.hora)}</td>
+      <td>${escapeHtml(r.actividad)}</td>
+      <td>${escapeHtml(r.observacion)}</td>
+      <td style="text-align:center">${escapeHtml(r.firma)}</td>
+    </tr>`).join('');
+
+  const blanks = Array.from({ length: blankRows }, () => '<tr class="blank"><td></td><td></td><td></td><td></td></tr>').join('');
+
+  const turnoRow = `<div class="cb-row">` + turnos.map(t => {
+    const sel = o.turno === t;
+    return `<label class="cb-item"><span class="cb-box${sel ? ' cb-checked' : ''}"></span>${t}</label>`;
+  }).join('') + '</div>';
+
+  const body = `
+    ${nom024Header('Hoja de Enfermería · Kardex', 'NOM-024-SSA3-2012 · Registro de Actividades de Enfermería', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="field-grid">
+        <div>
+          <div class="field-label">Turno</div>
+          ${turnoRow}
+        </div>
+        <div>
+          <div class="field-label">Fecha</div>
+          <div class="filled-text">${new Date().toLocaleDateString('es-MX')}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="field-label">Diagnóstico médico</div>
+      ${o.diagnostico ? `<div class="filled-text">${escapeHtml(o.diagnostico)}</div>` : '<div class="blank-line"></div>'}
+    </div>
+
+    <div class="section">
+      <div class="field-label">Indicaciones médicas vigentes</div>
+      ${o.indicacionesMedicas ? `<div class="filled-text" style="font-size:8.5pt">${escapeHtml(o.indicacionesMedicas)}</div>` : '<div class="blank-line"></div><div class="blank-line"></div>'}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Registro de Actividades de Enfermería</div>
+      <table class="rx-table">
+        <thead>
+          <tr>
+            <th style="width:65px">Hora</th>
+            <th>Actividad / Procedimiento Realizado</th>
+            <th style="width:180px">Observaciones / Respuesta del Paciente</th>
+            <th style="width:65px">Firma</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filled}
+          ${blanks}
+        </tbody>
+      </table>
+    </div>
+
+    ${physician ? `<div style="margin-top:12px;">${nom024SignBlock(physician, 'Responsable de Enfermería del Turno')}</div>` : `<div class="sign-row" style="margin-top:16px;"><div class="sign-box"><div class="sign-space"></div><div class="sign-rule"></div><div class="sign-hint">Jefe de Enfermería / Médico</div></div><div class="sign-box"><div class="sign-space"></div><div class="sign-rule"></div><div class="sign-hint">Enfermera(o) Responsable del Turno</div></div></div>`}
+    ${nom024Footer()}`;
+
+  openNom024Win('Hoja de Enfermería · Kardex', body);
+}
+
+// ─── T1.8 NOTA QUIRÚRGICA / PREANESTÉSICA ─────────────────────────────────────
+export function printNotaQuirurgica(
+  patient: Patient,
+  opts?: {
+    tipo?: 'Prequirúrgica' | 'Transoperatoria' | 'Postquirúrgica' | 'Preanestésica' | string;
+    cirugiaProgramada?: string;
+    diagnosticoPreoperatorio?: string;
+    clasificacionAsa?: string;
+    tipoAnestesia?: string;
+    hallazgosTransoperatorios?: string;
+    procedimientoRealizado?: string;
+    complicaciones?: string;
+    diagnosticoPostoperatorio?: string;
+    planPostoperatorio?: string;
+    duracion?: string;
+    sangrado?: string;
+    liquidos?: string;
+    diuresis?: string;
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+  anestesiologo?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const tipo = o.tipo || 'Quirúrgica';
+  const field = (label: string, val?: string, rows = 2) => {
+    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
+    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  };
+
+  const asaOpts = ['ASA I','ASA II','ASA III','ASA IV','ASA V'];
+  const asaRow = `<div class="cb-row">` + asaOpts.map(a => {
+    const sel = o.clasificacionAsa === a || o.clasificacionAsa === a.replace('ASA ','');
+    return `<label class="cb-item"><span class="cb-box${sel ? ' cb-checked' : ''}"></span>${a}</label>`;
+  }).join('') + '</div>';
+
+  const aneRow = `<div class="cb-row">` + ['General','Regional','Local','Sedación','Epidural','Raquídea'].map(a => {
+    const sel = o.tipoAnestesia?.toLowerCase().includes(a.toLowerCase());
+    return `<label class="cb-item"><span class="cb-box${sel ? ' cb-checked' : ''}"></span>${a}</label>`;
+  }).join('') + '</div>';
+
+  const body = `
+    ${nom024Header(`Nota ${tipo}`, `NOM-024-SSA3-2012 · Quirófano y Anestesiología`, logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="section-title">Datos del Procedimiento</div>
+      <div class="field-grid">
+        <div>${field('Cirugía / Procedimiento Programado', o.cirugiaProgramada, 2)}</div>
+        <div>${field('Diagnóstico Preoperatorio', o.diagnosticoPreoperatorio, 2)}</div>
+        <div>${field('Fecha y hora', new Date().toLocaleString('es-MX'), 1)}</div>
+        <div>${field('Duración del procedimiento', o.duracion, 1)}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Clasificación de Riesgo Anestésico (ASA)</div>
+      ${asaRow}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Tipo de Anestesia</div>
+      ${aneRow}
+      ${field('Descripción', o.tipoAnestesia, 1)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Hallazgos y Procedimiento Realizado</div>
+      ${field('Hallazgos transoperatorios', o.hallazgosTransoperatorios, 3)}
+      ${field('Procedimiento realizado', o.procedimientoRealizado, 3)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Balance Hídrico</div>
+      <div class="field-grid-3">
+        <div>${field('Sangrado estimado', o.sangrado, 1)}</div>
+        <div>${field('Líquidos administrados', o.liquidos, 1)}</div>
+        <div>${field('Diuresis', o.diuresis, 1)}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Complicaciones</div>
+      ${field('', o.complicaciones || 'Sin complicaciones', 1)}
+    </div>
+
+    <div class="section">
+      <div class="section-title">Diagnóstico Postoperatorio y Plan</div>
+      ${field('Diagnóstico postoperatorio', o.diagnosticoPostoperatorio, 2)}
+      ${field('Plan postoperatorio e indicaciones', o.planPostoperatorio, 3)}
+    </div>
+
+    <div class="sign-row" style="grid-template-columns:1fr 1fr;">
+      <div class="sign-box">
+        <div class="sign-space"></div><div class="sign-rule"></div>
+        ${physician ? `<div class="sign-name">${escapeHtml(physician.nombre)}</div>${physician.cedulaProfesional ? `<div class="sign-cedula">Cédula: ${escapeHtml(physician.cedulaProfesional)}</div>` : ''}<div class="sign-specialty">Cirujano / Médico Tratante</div>` : '<div class="sign-hint">Nombre, firma y cédula · Cirujano</div>'}
+      </div>
+      <div class="sign-box">
+        <div class="sign-space"></div><div class="sign-rule"></div>
+        ${anestesiologo ? `<div class="sign-name">${escapeHtml(anestesiologo.nombre)}</div>${anestesiologo.cedulaProfesional ? `<div class="sign-cedula">Cédula: ${escapeHtml(anestesiologo.cedulaProfesional)}</div>` : ''}<div class="sign-specialty">Anestesiólogo</div>` : '<div class="sign-hint">Nombre, firma y cédula · Anestesiólogo</div>'}
+      </div>
+    </div>
+    ${nom024Footer()}`;
+
+  openNom024Win(`Nota ${tipo}`, body);
 }

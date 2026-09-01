@@ -1,11 +1,22 @@
-## 2026-08-31T08:09:18Z
-Mission: Survey and deeply analyze the codebase for:
-1. R4: Módulo "Seguros y Finanzas" con Recibo/Nota Membretada:
-   - Inspect current billing, insurance, and reports modules in MediSwift and AcheSwift.
-   - Inspect how the insurance module in the top navigation panel is structured and how to rename/refactor it to "Seguros y Finanzas".
-   - Identify how billing (cobranza) and insurer reports (informe de aseguradora) can be consolidated within this section.
-   - Design/inspect the right sidebar/panel for itemized price calculation rendered as an official hospital-letterhead receipt/nota (recibo con membrete oficial del hospital Médica de la Ciudad).
-2. Build Infrastructure & TypeScript verification:
-   - Check package.json, vite.config.ts, tsconfig.json in MediSwift.
-   - Check existing dependencies, types, and build scripts.
-   - Note any potential build blockers or type issues.
+## 2026-08-31T22:12:19Z
+
+Explore both workspaces:
+1) MediSwift: `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad`
+2) AcheSwift: `c:\Users\Jose\OneDrive\Desktop\ache-swift`
+
+Focus areas:
+1. Prefill & Default values:
+   - Find all places where Clinical History fields are populated by default with arbitrary text upon opening a new record.
+   - Investigate existing 'Autorellenar NEG' / 'Llenar Negados' / 'Antecedentes Negados' buttons/logic.
+   - Detail how to ensure new records open clean/empty while retaining a 1-click 'Autorellenar NEG' tool that populates standard negative findings.
+2. Advanced editing tools & clinical utilities:
+   - Explore current or missing tools: somatometry (weight, height, BMI auto-calculation, blood pressure classification, vital signs formulas).
+   - Quick formatting shortcuts, section cleaner, clinical notes history / audit trail.
+   - Signature viewer / digital signature capture, official letterhead print / PDF export.
+3. Real-time synchronization bridge:
+   - Investigate how MediSwift and AcheSwift communicate (BroadcastChannel, WebSockets, LocalStorage events, postMessage, IPC, Electron bridge, or backend sync).
+   - Trace message types, channel names, latency, sync triggers on clinical history changes, and identify any missing or broken sync events.
+
+Output:
+Write a comprehensive report to `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\explorer_survey_3\handoff.md` and send a summary message to parent.
+Include exact file paths, state managers, event listeners, sync logic, and recommendations.

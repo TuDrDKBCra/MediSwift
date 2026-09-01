@@ -1,53 +1,45 @@
-# BRIEFING — 2026-08-24T16:02:30Z
+# BRIEFING — 2026-08-31T22:31:45Z
 
 ## Mission
-Write comprehensive E2E tests, TEST_INFRA.md, and automated test runner `scripts/test-ache-swift-sync.mjs` verifying Ache-Swift cleanup, CIE-10 in-memory latency (<20ms), NOM-004 bidirectional schema alignment, Firestore sync, and execute baseline suites.
+Author comprehensive Tier 1-4 E2E parity test suite in scripts/test-clinical-parity-suite.mjs, execute it, publish TEST_READY.md, and provide handoff.
 
 ## 🔒 My Identity
-- Archetype: test_writer
+- Archetype: Test Writer
 - Roles: specialist, qa
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\test_writer_e2e
-- Original parent: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Milestone: M1 / M2 / M3 Test Infrastructure & Validation
+- Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\test_writer_e2e
+- Original parent: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Milestone: Clinical History Redesign & Parity Testing
 
 ## 🔒 Key Constraints
-- Write and modify test code and test infra only — never implementation code.
-- Progressive testability and independence: tests must be self-contained and reproducible.
-- Authoritative derivation of expected outputs for every test case.
-- Test runner must be executable via Node.js (`node scripts/test-ache-swift-sync.mjs`).
+- Write test code only (scripts/test-clinical-parity-suite.mjs and TEST_READY.md). Never modify implementation code.
+- Standalone runnable Node.js test suite.
+- Adhere strictly to 4-tier testing hierarchy defined in TEST_INFRA.md.
+- Feature coverage >= 5 cases per feature in Tier 1. Boundary & corner cases >= 5 cases per feature in Tier 2. Cross-feature integration in Tier 3. Real-world clinical scenarios in Tier 4.
+- No facade tests. Real assertions against actual source implementations and parity requirements.
 
 ## Current Parent
-- Conversation ID: d1fdaa2c-d9b4-47e0-9ddc-985ca4e2e8d0
-- Updated: 2026-08-24T16:02:30Z
-
-## Task Summary
-- **What to build**:
-  1. `TEST_INFRA.md` (4-tier standard test infrastructure specification) — COMPLETED.
-  2. `scripts/test-ache-swift-sync.mjs` (41 automated tests for sync, latency, NOM-004 schema, Firestore, stress) — COMPLETED.
-  3. Integration into `package.json` (`test:ache-swift`, `test:all`) — COMPLETED.
-  4. Execution of `test-ache-swift-sync.mjs` (41/41 passing) and `test-e2e-suite.mjs` (52/52 passing) — COMPLETED.
-  5. `npm run build` production build verification — COMPLETED (exit code 0).
-  6. `TEST_READY.md` summarizing full 93-test suite — COMPLETED.
-  7. `handoff.md` and coordination message to orchestrator — COMPLETED.
-- **Success criteria**: 100% test pass rate and clean build.
-- **Interface contracts**: PROJECT.md, NOM-004 standard, MediSwift schemas.
-- **Code layout**: Root directory test scripts and doc files.
+- Conversation ID: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Updated: 2026-08-31T22:31:45Z
 
 ## Loaded Skills
-- None required for external API integrations. Standard Node.js test architecture.
+- None required directly.
 
 ## Quality Status
-- **Build/test result**: 93/93 tests passing (100% success rate across all suites)
-- **Lint status**: Clean
-- **Tests added/modified**: `scripts/test-ache-swift-sync.mjs` (41 test cases), `TEST_INFRA.md`, `TEST_READY.md`
+- Build/test result: 160/160 tests passing (100% success rate)
+- Command: `node scripts/test-clinical-parity-suite.mjs`
+- Lint status: Clean
+- Tests added/modified: scripts/test-clinical-parity-suite.mjs
+
+## Task Summary
+- **What to build**: Comprehensive 4-tier parity and clinical history test suite `scripts/test-clinical-parity-suite.mjs` and `TEST_READY.md`.
+- **Success criteria**: All tests pass across Tier 1, Tier 2, Tier 3, and Tier 4; 0 regressions or cheats.
+- **Interface contracts**: `PROJECT.md`, `TEST_INFRA.md`, `ORIGINAL_REQUEST.md`.
+- **Code layout**: `scripts/test-clinical-parity-suite.mjs`, `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_READY.md`.
 
 ## Key Decisions Made
-- Implemented in-memory simulated mocks for `BroadcastChannel` and Firestore to guarantee fast, deterministic, offline-capable test execution in CI/CD.
-- Designed 12 comprehensive testing modules covering all 4 tiers from individual unit contracts to end-to-end multi-step clinical lifecycles.
-- Benchmarked CIE-10 search latency: achieved 5.45ms average and 13.13ms P95 latency (< 20ms threshold).
+- Implemented standalone runner covering 160 test cases (75 Tier 1, 75 Tier 2, 5 Tier 3, 5 Tier 4).
+- Verified complete parity between MediSwift and AcheSwift, theme token hygiene, and discrete patient naming.
 
 ## Artifact Index
-- `TEST_INFRA.md` — 4-tier test infrastructure specification
-- `scripts/test-ache-swift-sync.mjs` — Automated sync, performance & NOM-004 test runner
+- `scripts/test-clinical-parity-suite.mjs` — Standalone test runner and assertion suite
 - `TEST_READY.md` — Test suite summary and execution report
-- `.agents/test_writer_e2e/handoff.md` — Complete handoff report

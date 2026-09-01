@@ -13,21 +13,27 @@ import { stripUndefined } from '../utils/firestore.ts';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase.ts';
 
 export const ACHE_SWIFT_CHANNEL_NAME = 'ache_swift_mediswift_bridge';
+export const ACHE_SWIFT_LAN_CHANNEL_NAME = 'hc_medica_ciudad_lan';
+export const ACHE_SWIFT_LEGACY_CHANNEL_NAME = 'ache_swift_channel';
 
 export interface AcheSwiftSyncMessage {
-  type: 'ACHE_SWIFT_DATA_SAVED' | 'MEDISWIFT_PATIENT_UPDATED' | 'REQUEST_PATIENT_SYNC' | 'RECONCILE_DATABASE';
+  type: 'ACHE_SWIFT_DATA_SAVED' | 'MEDISWIFT_PATIENT_UPDATED' | 'REQUEST_PATIENT_SYNC' | 'RECONCILE_DATABASE' | 'SYNC_PATIENT_ENTRY';
   patientId: string;
   payload?: AcheSwiftFormData | Partial<Patient>;
   timestamp: number;
   rev?: number;
   syncedFrom?: 'medi-swift' | 'ache-swift';
+  folio?: string;
 }
 
 export class AcheSwiftSyncService {
   private static channel: BroadcastChannel | null = null;
+  private static lanChannel: BroadcastChannel | null = null;
+  private static altChannel: BroadcastChannel | null = null;
   private static listeners: ((msg: AcheSwiftSyncMessage) => void)[] = [];
   /** Folio cuya hoja está abierta en MediSwift; el persistido lo hace NotaMedicaTab. */
   private static embedPatientId: string | null = null;
+  private static storageListenerAttached = false;
 
   public static setEmbedPatientId(id: string | null): void {
     this.embedPatientId = id;
@@ -38,27 +44,91 @@ export class AcheSwiftSyncService {
   }
 
   /**
-   * Inicializa el canal de comunicación en tiempo real
+   * Inicializa los canales de comunicación en tiempo real
    */
   public static initChannel(): void {
-    if (typeof window === 'undefined' || !('BroadcastChannel' in window)) return;
-    if (!this.channel) {
-      this.channel = new BroadcastChannel(ACHE_SWIFT_CHANNEL_NAME);
-      this.channel.onmessage = (event) => {
-        const msg = event.data as AcheSwiftSyncMessage;
-        if (msg && msg.type) {
-          this.notifyListeners(msg);
-        }
-      };
+    if (typeof window === 'undefined') return;
 
-      // Escucha también postMessage de ventanas popup
-      window.addEventListener('message', (event) => {
+    const handleIncomingMessage = (rawMsg: any) => {
+      if (!rawMsg) return;
+      let msg: AcheSwiftSyncMessage | null = null;
+
+      if (rawMsg.type === 'SYNC_PATIENT_ENTRY') {
+        const payload = rawMsg.payload || rawMsg.entry || rawMsg.data || rawMsg;
+        const patientId = String(rawMsg.folio || rawMsg.patientId || payload?.folio || payload?.id || '').trim();
+        msg = {
+          type: 'ACHE_SWIFT_DATA_SAVED',
+          patientId,
+          payload,
+          timestamp: rawMsg.timestamp || Date.now(),
+          rev: rawMsg.rev || payload?.rev || Date.now(),
+          syncedFrom: 'ache-swift',
+        };
+      } else if (rawMsg.type) {
+        msg = rawMsg as AcheSwiftSyncMessage;
+        if (!msg.patientId && msg.payload) {
+          const p = msg.payload as any;
+          msg.patientId = String(p.folio || p.id || '').trim();
+        }
+      }
+
+      if (msg && msg.type) {
+        this.notifyListeners(msg);
+      }
+    };
+
+    if ('BroadcastChannel' in window) {
+      if (!this.channel) {
         try {
-          const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-          if (data && data.type && data.type.startsWith('ACHE_SWIFT_')) {
-            this.notifyListeners(data);
-          }
+          this.channel = new BroadcastChannel(ACHE_SWIFT_CHANNEL_NAME);
+          this.channel.onmessage = (event) => handleIncomingMessage(event.data);
         } catch (e) {}
+      }
+
+      if (!this.lanChannel) {
+        try {
+          this.lanChannel = new BroadcastChannel(ACHE_SWIFT_LAN_CHANNEL_NAME);
+          this.lanChannel.onmessage = (event) => handleIncomingMessage(event.data);
+        } catch (e) {}
+      }
+
+      if (!this.altChannel) {
+        try {
+          this.altChannel = new BroadcastChannel(ACHE_SWIFT_LEGACY_CHANNEL_NAME);
+          this.altChannel.onmessage = (event) => handleIncomingMessage(event.data);
+        } catch (e) {}
+      }
+    }
+
+    // Escucha también postMessage de ventanas popup
+    window.addEventListener('message', (event) => {
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (data && data.type && (data.type.startsWith('ACHE_SWIFT_') || data.type === 'SYNC_PATIENT_ENTRY')) {
+          handleIncomingMessage(data);
+        }
+      } catch (e) {}
+    });
+
+    // Escucha cambios en localStorage para sincronización entre pestañas
+    if (!this.storageListenerAttached) {
+      this.storageListenerAttached = true;
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'ache_swift_patient_payload' && event.newValue) {
+          try {
+            const parsed = JSON.parse(event.newValue);
+            if (parsed && (parsed.id || parsed.folio)) {
+              handleIncomingMessage({
+                type: 'ACHE_SWIFT_DATA_SAVED',
+                patientId: String(parsed.folio || parsed.id),
+                payload: parsed,
+                timestamp: Date.now(),
+                rev: parsed.rev,
+                syncedFrom: 'ache-swift',
+              });
+            }
+          } catch (e) {}
+        }
       });
     }
   }
@@ -100,12 +170,29 @@ export class AcheSwiftSyncService {
       syncedFrom: 'medi-swift',
     };
 
+    const lanMsg = {
+      type: 'SYNC_PATIENT_ENTRY',
+      folio: patient.id,
+      payload: asData,
+      timestamp: Date.now(),
+      rev: revision,
+    };
+
     try {
       this.channel?.postMessage(msg);
     } catch (e) {}
 
     try {
+      this.lanChannel?.postMessage(lanMsg);
+    } catch (e) {}
+
+    try {
+      this.altChannel?.postMessage(msg);
+    } catch (e) {}
+
+    try {
       localStorage.setItem('ache_swift_patient_payload', JSON.stringify({ ...asData, rev: revision }));
+      localStorage.setItem('ache_swift_last_sync', Date.now().toString());
       sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify({ ...asData, rev: revision }));
     } catch (e) {}
   }

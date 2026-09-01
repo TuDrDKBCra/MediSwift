@@ -1,20 +1,17 @@
-## 2026-08-31T08:23:42Z
+## 2026-08-31T22:42:42Z
+You are Reviewer 1 on the Clinical History Redesign & Parity project.
+Your working directory is `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1`.
+You MUST read `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md`, `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md`, `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_READY.md`, and all worker handoffs in `.agents/worker_m1/handoff.md`, `.agents/worker_m3/handoff.md`, `.agents/worker_clinical_suite/handoff.md`.
 
-You are Reviewer 1 for the MediSwift & AcheSwift integration project.
-Your assigned working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1
-Authoritative request file: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
-Project plan: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
-Worker handoff: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m1_m4_gen2\handoff.md
+Your mission:
+1. Review the UI architecture, color theme tokens, left vertical sidebar navigation, and clean prefill/1-click NEG logic in `src/components/clinical/HistoriaClinicaSuite.tsx`, `src/theme/hospitalTheme.ts`, `src/index.css`, `src/components/LoginScreen.tsx`, and `src/types/nom004.ts`.
+2. Verify visual parity: Ensure `#006a6a`, `mdc-teal`, and rogue green/teal tokens have been eliminated and replaced with institutional navy/blue (`#0B2F64`, `#1F4E79`, `#2563eb`), with green reserved strictly for triage priority (`Verde`).
+3. Verify left vertical sidebar navigation: Check the 11 NOM-004 sections, completion status indicators, scroll spy, and responsive card layout.
+4. Verify subtype handling (Adulto, Pediátrico, Recién Nacido) and clean initialization with 1-click «Autorellenar NEG».
+5. Execute verification commands in `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad`:
+   - `node scripts/test-clinical-parity-suite.mjs`
+   - `npx tsc -b`
+   - `npm run build`
 
-Mission: Conduct a comprehensive code review focusing on:
-1. R1 (Authentication, Admin Auto-Bootstrap, User Management, Session Persistence & Sync with AcheSwift):
-   - Review `src/hooks/useAuth.ts`, `src/hooks/useUsers.ts`, `src/views/UsersAdminView.tsx`, `src/components/EditUserModal.tsx`, `firestore.rules`.
-   - Verify auto-bootstrap admin account creation, local persistence, active/inactive user blocking, and cross-tab BroadcastChannel sync with AcheSwift.
-2. R3 (Clinical Modules & Solicitudes Reorganization):
-   - Review `src/components/SolicitudesTab.tsx`, `src/constants/catalogs.ts`, `src/components/layout/UrgenciasWorkspace.tsx`, `src/components/layout/HisModuleNav.tsx`, `src/components/ConsentimientoTab.tsx`.
-   - Verify that Consentimiento Informado is embedded as the 2nd option in the Solicitudes sub-tab selector.
-   - Verify that the patient clinical rail retains strictly medical components and administrative tabs (finanzas, informe) are removed.
-3. Verification:
-   - Run type checks and build verification to ensure 0 errors.
-
-Write your review report to c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1\handoff.md with an explicit verdict: APPROVE or REQUEST_CHANGES. Send a completion message to the orchestrator.
+Output:
+Write your review report to `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\reviewer_1\handoff.md` with an explicit verdict: `APPROVE` or `REQUEST_CHANGES`, and send a summary message to parent.

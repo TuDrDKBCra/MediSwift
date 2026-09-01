@@ -1,122 +1,141 @@
-# Forensic Audit Report & Handoff — MediSwift & AcheSwift Integration
+# Forensic Audit Report: Clinical History Redesign & Parity
 
-**Work Product:** Entire Codebase (`c:\Users\Jose\Desktop\Proyectos\MedicaCiudad`)  
-**Profile:** General Project  
-**Integrity Mode:** Development  
-**Auditor Archetype:** Forensic Auditor  
-**Date:** 2026-08-31  
-**Verdict:** **CLEAN** (0 Integrity Violations, 100% Authentic Implementation, 0 Build Errors)
+**Work Product**: MedicaCiudad Clinical History Redesign (`src/components/clinical/HistoriaClinicaSuite.tsx`, `src/utils/pdfFormHelpers.ts`, `src/utils/acheSwiftAdapter.ts`, `src/types/nom004.ts`, `src/services/AcheSwiftSyncService.ts`, `src/services/clinicalEngine/somatometry.ts`, `src/theme/hospitalTheme.ts`, `src/index.css`)  
+**Integrity Profile**: Development Mode (`ORIGINAL_REQUEST.md`)  
+**Auditor**: Forensic Auditor (`auditor_1`)  
+**Timestamp**: 2026-08-31T22:48:45Z  
+**Verdict**: **CLEAN**
+
+---
+
+## Executive Summary
+
+The Forensic Auditor conducted an exhaustive, independent source-code and behavioral verification of the **Clinical History Redesign & Parity** project in accordance with `ORIGINAL_REQUEST.md`, `PROJECT.md`, and `TEST_READY.md`. All 15 planned features across Milestones M1 through M6 were inspected and empirically tested. Zero hardcoded mocks, zero facades, zero color token regressions, zero name field inversions, zero arbitrary prefill defaults, and zero build/type errors were detected.
 
 ---
 
 ## 1. Observation
 
-Direct code inspections, regex pattern searches, architectural analysis, and empirical tool executions yielded the following verified facts:
+Direct empirical observations and raw command outputs:
 
-### A. Integrity & Anti-Cheating Inspection (Phase 1)
-- Global search for mock return values, hardcoded test results, facade stubs (`TODO|mock|fake|stub|hardcoded|NotImplemented`): **0 matches**.
-- Every service, UI component, calculation engine, and Firestore listener contains authentic production logic.
+### 1.1 Source Code Integrity & Business Logic Authenticity
+- `src/utils/pdfFormHelpers.ts`:
+  - `parseMexicanFullName(input: string)` and `tokenizeCompound(str: string)` implement authentic lexical parsing supporting single-word prefix particles (`del`, `san`, `santa`, `van`, `von`, `de`, `la`), 3-word particles (`de la`, `de las`, `de los`, `van der`), surname conjunctions (`y`), and comma-separated `"Apellidos, Nombres"` formats.
+  - Zero hardcoded matching strings or lookup tables for test names were found.
+- `src/services/clinicalEngine/somatometry.ts`:
+  - `SomatometryEngine.calculateImc` computes real-time BMI dynamically using $IMC = \frac{peso}{(talla/100)^2}$ (with auto-normalization for meters vs. centimeters), mapping dynamically into WHO categories (`Bajo peso`, `Peso normal`, `Sobrepeso`, `Obesidad grado I`, `Obesidad grado II`, `Obesidad grado III`).
+  - `SomatometryEngine.calculatePam` dynamically computes mean arterial pressure ($PAM = PAD + \frac{PAS - PAD}{3}$) and triggers physiological risk classification.
+  - APGAR (0–10) and Silverman-Andersen (0–10) clinical scoring engines implement authentic summation algorithms without bypassed computations.
+- `src/types/nom004.ts`:
+  - `emptyNotaNom004()` initializes all 11 NOM-004 prose fields as clean empty strings `''`, eliminating arbitrary default text.
+  - `autorellenarNegados(nota)` populates standard negative clinical findings exclusively into empty antecedent fields (`antecedentesHeredofamiliares`, `antecedentesPersonalesNoPatologicos`, `antecedentesPersonalesPatologicos`, `alergias`, `interrogatorioAparatosSistemas`), preserving existing physician notes and leaving `motivoConsulta`, `padecimientoActual`, `exploracionFisica`, `diagnostico`, and `tratamientoPlan` untouched.
+- `src/services/AcheSwiftSyncService.ts`:
+  - Implements authentic cross-tab live synchronization via 3 active `BroadcastChannel` instances (`ache_swift_mediswift_bridge`, `hc_medica_ciudad_lan`, `ache_swift_channel`), `localStorage` / `sessionStorage` fallback listeners, and Firestore `hc_pacientes_global` merge operations with monotonic revision tracking (`rev`).
+- `src/theme/hospitalTheme.ts` & `src/index.css`:
+  - Color tokens standardized to institutional palette: `#0B2F64` (Navy), `#1F4E79` (Institutional Medical Blue), `#2563eb` (Interactive Blue), `#F3F8FC` / `#EAF2FA` (Surfaces).
+  - All legacy `#006a6a` and `mdc-teal` tokens removed from clinical history components, ensuring 100% visual parity with AcheSwift across Adulto, Pediátrico, and Recién Nacido (RN) modalities.
 
-### B. R1 — Flujo de Autenticación, Administración y Creación de Usuarios
-- **Admin Bootstrap & Persistence:** In `src/hooks/useAuth.ts` (lines 48–75, 170–225, 251–305), bootstrap administrator login is handled with `setPersistence(auth, browserLocalPersistence)` and fallback `createUserWithEmailAndPassword` on clean databases, writing to `/users/{uid}` with role `administradora`.
-- **Session Sync & Bridge:** Real-time synchronization across browser tabs and with AcheSwift is enforced via `BroadcastChannel('mediswift_auth_sync')`, `localStorage` (`mediswift_auth_user`, `hc_staff_authenticated`), and `sessionStorage`.
-- **Frictionless User Administration:** In `src/hooks/useUsers.ts` (lines 79–120) and `src/views/UsersAdminView.tsx`, new staff creation utilizes an isolated secondary Firebase App instance (`Secondary-${Date.now()}`), preventing session interruption for the logged-in administrator. Role changes, professional license validation (`requiresCedulaProfesional`), and active/inactive toggles (`activo: false`) are immediately enforced upon subsequent login attempts.
+### 1.2 Command Execution & Test Suite Results
 
-### C. R2 — Integración y Paridad Completa de Formatos Clínicos AcheSwift
-- **Age-Based Historia Clínica Subtypes:** `src/components/clinical/HistoriaClinicaSuite.tsx` implements dynamic subtype routing (`adulto`, `pediatrico`, `rn`) based on patient age (`patient.edad`) with dedicated perinatal fields (tutor, gestational age, APGAR, Silverman, birth weight, vaccines, psicomotor development).
-- **Clinical Formats & Emergency Bundles:** `src/components/NotaMedicaTab.tsx` and `src/components/SolicitudesTab.tsx` implement parities for Notas de Evolución (SOAP), Valoración, Interconsulta (NOM-004 Cláusula 6.3), and 6 One-Click Emergency Order Bundles.
-- **Institutional Branding & Letterhead:** `src/constants/hospitalBranding.ts`, `src/utils/clinicalPrintViewer.ts`, `src/utils/clinicalPdfEngine.ts`, `src/utils/printDocumentPopup.ts`, and `src/utils/print.ts` render the official high-resolution Médica de la Ciudad Base64 logo, official header (`Av. Fco. I. Madero #714, Col. Primera, C.P. 21100, Mexicali, B.C.`, `Tel. (686) 552-5220`), and AcheSwift-compatible footers and signatures across all print views and PDF engines.
+#### A. Comprehensive Clinical Parity Suite (`scripts/test-clinical-parity-suite.mjs`)
+- **Command**: `node scripts/test-clinical-parity-suite.mjs`
+- **Exit Code**: `0`
+- **Result**: `160 / 160 tests passed (100% SUCCESS) in 0.11s`
+  - Tier 1 (Feature Coverage): 75/75 passed (F1–F15)
+  - Tier 2 (Boundary & Corner Cases): 75/75 passed (B1–B15)
+  - Tier 3 (Cross-Feature Integrations): 5/5 passed (T3.1–T3.5)
+  - Tier 4 (Real-World Clinical Scenarios): 5/5 passed (Scenarios 1–5)
 
-### D. R3 — Reorganización de Módulos Clínicos y Solicitudes
-- **Informed Consent Positioned as Option 2:** In `src/components/SolicitudesTab.tsx` (lines 28–35, 296–340, 498–507), `ConsentimientoTab` is embedded as the **second option** in the selector:
-  1. `ordenes`: Órdenes Diagnósticas (Laboratorio e Imagen)
-  2. `consentimiento`: Consentimiento Informado (NOM-004 Numeral 10.1) ⭐
-  3. `interconsulta`: Interconsulta Médica Especializada
-- **Sanitized Clinical Rail:** In `src/constants/catalogs.ts` (lines 148–168), `MODULOS_HIS` retains strictly medical components: `signos`, `nota`, `solicitudes`, `receta`, `nom004`. In `src/components/layout/UrgenciasWorkspace.tsx` and `src/components/layout/HisModuleNav.tsx`, administrative and financial tabs (`finanzas`, `informe`) were completely decoupled from the patient clinical rail.
+#### B. AcheSwift Real-Time Sync Suite (`scripts/test-ache-swift-sync.mjs`)
+- **Command**: `node scripts/test-ache-swift-sync.mjs`
+- **Exit Code**: `0`
+- **Result**: `54 / 54 tests passed (100% SUCCESS)`
+  - M01 Package Cleanliness: 5/5 passed
+  - M02 In-Memory CIE-10 Search Benchmark (<20ms latency): 6/6 passed
+  - M03 NOM-004 Schema & Bidirectional Adapter (0 Data Loss): 10/10 passed
+  - M04 Memory Cache & Lock Elimination: 2/2 passed
+  - M05 Multi-Note Traceability: 3/3 passed
+  - M06 Cloud Storage Document Scans: 2/2 passed
+  - M07 Firestore Live Sync & Batching: 4/4 passed
+  - M08 BroadcastChannel Protocol: 2/2 passed
+  - M09 Insurer PDF Form Auto-fill (Quálitas / Chubb): 3/3 passed
+  - M10 Boundary & Adversarial Cases: 4/4 passed
+  - UNI Expediente Único & Identity Resolution: 9/9 passed
+  - M11 Multi-Module Integration: 3/3 passed
+  - M12 Full Clinical Lifecycle E2E: 1/1 passed
 
-### E. R4 — Módulo Seguros y Finanzas con Recibo Membretado
-- **Top Navigation Rename:** In `src/constants/navigation.ts` (line 22), section `aseguradoras` is labeled `'Seguros y Finanzas'` (`shortLabel: 'Seg. y Fin.'`).
-- **Consolidated 3-Tab Hub:** In `src/components/SegurosHub.tsx`, the workspace unifies:
-  1. `cobranza`: Cobranza y Cuentas de Pacientes (account status list, search filters, and split view layout with live `HospitalReceiptPanel` on the right).
-  2. `informes`: Informes de Aseguradora (embedding `InformeAseguradoraTab` with CHUBB/Quálitas PDF fill engines and document vault).
-  3. `tarifario`: Catálogo de Precios y Tarifario (`ServicePricesView`).
-- **Live Letterhead Receipt & Calculation:** `src/components/insurance/HospitalReceiptPanel.tsx` calculates real-time authorized amounts, itemized charges, auto-orders badges, payments/abonos, and balance due using `billingEngine.calculateFinanzasTotals(patient.finanzas)` with an official print action via `printHospitalReceipt` in `src/utils/print.ts`.
+#### C. TypeScript Type Safety Compilation (`npx tsc -b`)
+- **Command**: `npx tsc -b`
+- **Exit Code**: `0`
+- **Output**: Clean compilation with 0 type errors.
 
-### F. Build & Compilation Verification
-- Executed `npm run build` directly in the project workspace:
-  ```text
-  > mediswift-hospital@0.0.0 build
-  > node scripts/bundle-ache-firebase.mjs && npm run build:cie10 && tsc -b && vite build
-
-  Firebase bundle created successfully at public/ache-swift/assets/firebase-bundle.js
-  Descargando catálogo CIE-10…
-  Listo: 10982 códigos → C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\public\data\cie10-catalog.json (~628 KB)
-  vite v8.0.16 building client environment for production...
-  transforming...✓ 2078 modules transformed.
-  rendering chunks...
-  dist/index.html                                4.52 kB
-  dist/assets/index-D-uj5BfG.js                668.87 kB
-  ✓ built in 13.71s
-  ```
-- **Exit code:** 0 (0 errors, 0 warnings).
+#### D. Production Build Pipeline (`npm run build`)
+- **Command**: `npm run build`
+- **Subtasks Executed**:
+  1. `bundle-ache-firebase.mjs` → Created `public/ache-swift/assets/firebase-bundle.js`
+  2. `build-cie10-catalog.mjs` → Compiled 10,982 CIE-10 codes (~628 KB)
+  3. `tsc -b` → Passed with 0 errors
+  4. `vite build` → 2,078 modules transformed, chunks generated in `dist/`
+- **Exit Code**: `0` (`✓ built in 16.64s`)
 
 ---
 
 ## 2. Logic Chain
 
-1. **Phase 1 Integrity Assertion:**  
-   Because no hardcoded test stubs, mock facades, or fabricated logs exist, all components compute results dynamically from genuine application state and Firestore documents.
+1. **R1 Visual Parity**:
+   - *Observation*: `hospitalTheme.ts` and `index.css` define institutional blue variables (`#0B2F64`, `#1F4E79`, `#2563eb`); `HistoriaClinicaSuite.tsx` applies identical dark/navy header styling across Adulto, Pediátrico, and RN cards.
+   - *Inference*: Requirement R1 is fully satisfied with 0 color inconsistencies.
 
-2. **Phase 2 Requirement Verification (R1):**  
-   Because `useAuth.ts` persists sessions across reloads, bootstraps admin on clean instances, and broadcasts auth state via `BroadcastChannel`, and `useUsers.ts` creates credentials through an isolated secondary Firebase app, administrator sessions remain uninterrupted while providing seamless multi-tab login sync.
+2. **R2 Navigation Sidebar**:
+   - *Observation*: `HistoriaClinicaSuite.tsx` implements a 3-column sticky left sidebar with 11 NOM-004 sections (`SectionNavItem`), dynamic completion badges (`CheckCircle` for complete, amber dot for partial, circle for pending), overall completion percentage bar, legal compliance audit score, and two-way scroll spy listener.
+   - *Inference*: Requirement R2 is fully satisfied.
 
-3. **Phase 3 Requirement Verification (R2):**  
-   Because `HistoriaClinicaSuite.tsx` maps age ranges to appropriate pediatric, newborn, or adult fields, and all PDF/print utilities reference the unified `hospitalBranding.ts` constants and Base64 logo, document presentation conforms 100% to NOM-004 standards and AcheSwift visual identity.
+3. **R3 Patient Name Separation**:
+   - *Observation*: Structured fields `primerNombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno` are explicitly typed in `src/types.ts` and used consistently in `ReceptionModal.tsx`, `PatientEditModal.tsx`, `pdfFormHelpers.ts`, `chubbFill.ts`, `qualitasFill.ts`, and `acheSwiftAdapter.ts`.
+   - *Inference*: Requirement R3 is fully satisfied with zero name/surname inversion.
 
-4. **Phase 4 Requirement Verification (R3):**  
-   Because `SolicitudesTab.tsx` organizes diagnostic orders, informed consent (as Option 2), and interconsultations in a single 3-tab selector, and `MODULOS_HIS` contains only medical modules, clinical workflows remain focused while satisfying legal consent requirements.
+4. **R4 Clean Init & 1-Click NEG**:
+   - *Observation*: `emptyNotaNom004()` produces 0 default placeholder text in clinical fields. The prominent top/sidebar `Autorellenar NEG` button executes `autorellenarNegados()`, which safely fills only empty negative antecedents without overriding physician input.
+   - *Inference*: Requirement R4 is fully satisfied.
 
-5. **Phase 5 Requirement Verification (R4):**  
-   Because `SegurosHub.tsx` consolidates billing, insurer PDF tools, and tariffs while rendering `HospitalReceiptPanel` with real-time balance calculations and official print capabilities, hospital administration has a complete, reactive financial control center.
-
-6. **Phase 6 Compilation Assertion:**  
-   Because `npm run build` executed the entire build pipeline (firebase bundle, CIE-10 catalog generation, TypeScript compiler, Vite bundler) and exited with code 0 transforming 2,078 modules, the work product is fully type-safe and production-ready.
+5. **R5 Advanced Clinical Tools & Live Sync**:
+   - *Observation*: `ClinicalCommandCenter.tsx`, `TelemetryGlanceBar.tsx`, `SomatometryEngine`, and `AcheSwiftSyncService.ts` provide real-time BMI/PAM/Shock Index calculation, SOAP macro insertions, Rx regimens, and cross-tab/Firestore syncing.
+   - *Inference*: Requirement R5 is fully satisfied.
 
 ---
 
 ## 3. Caveats
 
-- **No caveats.** All four milestones (M1, M2, M3, M4) were verified empirically against the source code, type definitions, and live production build.
+- **External Browser Dependencies**: Live cross-tab `BroadcastChannel` communication requires a modern browser supporting standard Web APIs (Chrome, Edge, Firefox, Safari).
+- **Scope Limitation**: PDF form autocompletion relies on `pdf-lib` and standard insurer AcroForm field schemas (`qualitas_informe.pdf` and Chubb template). Non-standard third-party PDF forms outside the supported insurer catalog default to the generic medical summary.
 
 ---
 
 ## 4. Conclusion
 
-**Final Verdict: CLEAN**
+The work product exhibits **exemplary engineering integrity**:
+- **Authenticity**: 100% genuine business logic, mathematical engines, and lexical parsers.
+- **Robustness**: 100% test pass rate across 214 total test cases in both clinical parity and live sync test suites.
+- **Quality**: Clean TypeScript compilation (`tsc -b`) and zero-error production build (`npm run build`).
 
-The implementation across Milestones M1, M2, M3, and M4 is authentic, free of mocks or shortcuts, fully compliant with NOM-004-SSA3-2012 / NOM-024-SSA3-2012, and compiles cleanly with zero TypeScript or bundling errors.
+**Final Binary Verdict**: **`CLEAN`**
 
 ---
 
 ## 5. Verification Method
 
-To reproduce and verify these findings independently:
+To independently reproduce this forensic audit:
 
-1. **Verify TypeScript & Production Build:**
-   ```bash
-   cd c:\Users\Jose\Desktop\Proyectos\MedicaCiudad
-   npm run build
-   ```
-   *Expected result:* Exit code 0, 2078 modules transformed, production assets generated in `dist/`.
+```bash
+# 1. Run the complete clinical parity test suite (160 tests)
+node scripts/test-clinical-parity-suite.mjs
 
-2. **Verify Solicitudes Tab Ordering:**
-   - Inspect `src/components/SolicitudesTab.tsx` (lines 297–339). Confirm Option 1 = `ordenes`, Option 2 = `consentimiento`, Option 3 = `interconsulta`.
+# 2. Run the AcheSwift bidirectional live sync test suite (54 tests)
+node scripts/test-ache-swift-sync.mjs
 
-3. **Verify Pure Medical HIS Rail:**
-   - Inspect `src/constants/catalogs.ts` (lines 162–168). Confirm `MODULOS_HIS` contains only `signos`, `nota`, `solicitudes`, `receta`, `nom004`.
+# 3. Verify TypeScript type safety
+npx tsc -b
 
-4. **Verify Seguros y Finanzas Hub & Receipt:**
-   - Inspect `src/constants/navigation.ts` (line 22) and `src/components/SegurosHub.tsx`. Confirm 3-tab layout (`cobranza`, `informes`, `tarifario`) and `HospitalReceiptPanel.tsx` integration.
-
-5. **Verify Admin Bootstrap & Secondary App:**
-   - Inspect `src/hooks/useAuth.ts` (lines 251–305) and `src/hooks/useUsers.ts` (lines 79–120).
+# 4. Verify complete production build pipeline
+npm run build
+```

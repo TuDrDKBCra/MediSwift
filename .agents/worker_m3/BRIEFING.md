@@ -1,50 +1,66 @@
-# BRIEFING — 2026-08-25T07:18:00Z
+# BRIEFING — 2026-08-31T22:24:00Z
 
 ## Mission
-Complete Milestone 3: Physician Workspace & Clinical Interface Overhaul (Sticky Clinical Command Center, Telemetry Glance Bar, Dual-Pane Ergonomics, Keyboard-friendly CIE-10 Search, Emergency Diagnostic Bundles, High-Frequency Prescription Regimens, and WCAG 2.2 Touch Target Compliance).
+Implement Milestone M3: Strict Patient Name/Surname Discrete Fields & Mapping in MedicaCiudad, preventing surname/name inversion across adapters, PDF fillers, and UI components.
 
 ## 🔒 My Identity
-- Archetype: worker_m3 (Physician UI/UX Implementer & Specialist)
-- Roles: implementer, qa, specialist
-- Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m3
-- Original parent: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
-- Milestone: Milestone 3 (Physician Workspace & Clinical Interface Overhaul)
+- Archetype: worker
+- Roles: implementer, qa
+- Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m3
+- Original parent: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Milestone: M3 (Strict Patient Name/Surname Discrete Fields & Mapping)
 
 ## 🔒 Key Constraints
-- Follow minimal change principle and Material 3 design system.
-- Ensure WCAG 2.2 touch targets (>= 44x44px) across all interactive elements.
-- Maintain debounced autosave (1,500ms), LocalStorage persistence, and BroadcastChannel cross-window sync.
-- 0 build errors (
-pm run build), 100% test pass rate on all test suites.
-- DO NOT CHEAT or hardcode test outputs.
+- Follow minimal change principle and respect write ownership:
+  - `src/types.ts`
+  - `src/utils/pdfFormHelpers.ts`
+  - `src/utils/acheSwiftAdapter.ts`
+  - `src/utils/chubbFill.ts`
+  - `src/utils/qualitasFill.ts`
+  - `src/utils/informeHcMap.ts`
+  - `src/components/ReceptionModal.tsx`
+  - `src/components/PatientEditModal.tsx`
+- Do NOT hardcode test results or create facades. Real Mexican name parsing and discrete field mapping.
+- All verification commands must pass:
+  - `node scripts/test-ache-swift-sync.mjs`
+  - `npx tsc -b`
+  - `npm run build`
 
 ## Current Parent
-- Conversation ID: 296dea13-c8a9-4a3b-957c-ca27d0e21b39
-- Updated: 2026-08-25T07:18:00Z
+- Conversation ID: 5bbc463c-ce6c-4555-8198-76276a3c6596
+- Updated: not yet
+
+## Task Summary
+- **What to build**: Discrete name fields (`primerNombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno`) in `Patient`, robust `parseMexicanFullName`, non-inverting `splitPatientName` / `formatPatientFullName`, fix `splitFullName` / `assembleFullName` and adapter mapping in `acheSwiftAdapter.ts`, update insurer PDF mapping in `chubbFill.ts`, `qualitasFill.ts`, `informeHcMap.ts`, and structured UI inputs in `ReceptionModal.tsx` / `PatientEditModal.tsx`.
+- **Success criteria**: All tests pass, tsc passes, build passes, Mexican name parsing handles particles, single names, commas, 2/3/4+ tokens, roundtrip ache-swift sync preserves name integrity.
+- **Interface contracts**: PROJECT.md, ORIGINAL_REQUEST.md
 
 ## Change Tracker
-- **Files modified / created**:
-  - src/constants/clinicalMacros.ts: Complete catalog of 6 SOAP Macros, 4 Emergency Bundles, and 5 Rx Regimens.
-  - src/components/clinical/ClinicalCommandCenter.tsx: Sticky top action bar for doctors.
-  - src/components/clinical/TelemetryGlanceBar.tsx: Persistent elevated telemetry and physiological shock warning bar.
-  - src/components/clinical/HistoriaClinicaSuite.tsx: Dual-pane desktop layout with floating quick-jump pills.
-  - src/components/NotaMedicaTab.tsx: Clean wrapper for HistoriaClinicaSuite.
-  - src/components/Cie10Search.tsx: Keyboard navigation (Arrow keys/Enter/Esc) & 12 fast emergency chips.
-  - src/components/SignosVitalesTab.tsx: Telemetry glance bar & WCAG 2.2 touch targets (EVA 0-10 >= 44px).
-  - src/components/SolicitudesTab.tsx: 1-click Emergency Diagnostic Bundles & >= 44px study items.
-  - src/components/RecetaTab.tsx: 1-click High-Frequency Rx Regimens, allergy safety warnings, >= 44px buttons.
-  - src/components/Nom004Tab.tsx: Material 3 styling and >= 44px action buttons.
-  - src/constants/icons.tsx: Exported additional icons needed across the suite.
-  - scripts/test-m3-physician-workspace.mjs: Test suite covering 74 clinical workspace assertions.
-- **Build status**: 
-pm run build PASS (0 errors, 3.81s).
-- **Test status**:
-  - 	est-e2e-suite.mjs: 56/56 PASS (100%).
-  - 	est-clinical-edge-cases.mjs: 14/14 PASS (100%).
-  - 	est-m3-physician-workspace.mjs: 74/74 PASS (100%).
-- **Pending issues**: None.
+- **Files modified**:
+  - `src/types.ts`: Added `StructuredName` and discrete name fields to `Patient`
+  - `src/utils/pdfFormHelpers.ts`: Added `tokenizeCompound`, `parseMexicanFullName`, updated `splitPatientName`, added `formatPatientFullName`
+  - `src/utils/acheSwiftAdapter.ts`: Updated `splitFullName`, `assembleFullName`, `acheSwiftToMediSwiftPatient`, `mediSwiftToAcheSwiftFormData`
+  - `src/utils/chubbFill.ts`: Corrected Apellidos / Nombre PDF mapping
+  - `src/utils/qualitasFill.ts`: Corrected full name canonical order mapping
+  - `src/utils/informeHcMap.ts`: Corrected full name canonical order mapping
+  - `src/components/ReceptionModal.tsx`: Added discrete name fields, OCR auto-parse, bidirectional derivation, and form inputs
+  - `src/components/PatientEditModal.tsx`: Added discrete name fields, bidirectional derivation, and form inputs
+  - `scripts/test-ache-swift-sync.mjs`: Added TC-NOM01 and TC-NOM10 tests
+- **Build status**: PASS (node scripts/test-ache-swift-sync.mjs [54/54], npx tsc -b [0 errors], npm run build [0 errors])
+- **Pending issues**: None
+
+## Quality Status
+- **Build/test result**: PASS (54/54 tests, 100% success rate)
+- **Lint status**: clean
+- **Tests added/modified**: TC-NOM01 expanded with compound particles & comma format; TC-NOM10 added for 10-cycle zero-drift stability
+
+## Key Decisions Made
+- `parseMexicanFullName` handles multi-word compound particles ("de la", "de los", "san", "del", etc.) by tokenizing compounds as atomic tokens.
+- `assembleFullName` and `formatPatientFullName` preserve Mexican natural order [Nombres] [Paterno] [Materno] when generating canonical strings, eliminating reverse oscillation during cross-app synchronization.
+- Form inputs in `ReceptionModal.tsx` and `PatientEditModal.tsx` bind directly to discrete fields with automatic bidirectional derivation of `nombre`.
 
 ## Artifact Index
-- .agents/worker_m3/DISPATCH.md — Initial assignment and role guidelines.
-- .agents/worker_m3/progress.md — Step-by-step progress tracking.
-- .agents/worker_m3/handoff.md — 5-component self-contained hard handoff report.
+- `.agents/worker_m3/DISPATCH.md` — Assignment record
+- `.agents/worker_m3/BRIEFING.md` — Agent briefing and situational awareness
+- `.agents/worker_m3/progress.md` — Progress heartbeat
+- `.agents/worker_m3/handoff.md` — Final handoff report
