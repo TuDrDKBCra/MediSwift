@@ -106,11 +106,21 @@ export function Header({
         <button
           type="button"
           onClick={goHome}
-          className="flex items-center rounded-lg px-0.5 py-0.5 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
+          className="flex items-center gap-2 sm:gap-2.5 rounded-lg px-1 py-0.5 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] transition text-left"
           aria-label={`${BRAND_NAME}: ir a Inicio`}
-          title="Ir a Inicio"
+          title="SIRES - Hospital Médica de la Ciudad Mexicali · Ir a Inicio"
         >
-          <BrandLogo className="h-10 sm:h-11 lg:h-14 max-w-[min(42vw,11rem)] lg:max-w-[18rem]" alt="" plain />
+          <BrandLogo className="h-9 sm:h-10 lg:h-12 max-w-[min(30vw,7.5rem)] lg:max-w-[13rem] shrink-0" alt="Hospital Médica de la Ciudad" plain />
+          <div className="flex flex-col justify-center leading-tight border-l border-white/30 pl-2 sm:pl-2.5">
+            <span className="text-[11px] sm:text-xs lg:text-sm font-bold text-white tracking-tight flex items-center gap-1">
+              <span className="text-cyan-300 font-black">SIRES</span>
+              <span className="text-white/60 font-light">-</span>
+              <span className="truncate">Hospital Médica de la Ciudad</span>
+            </span>
+            <span className="text-[9px] sm:text-[10px] lg:text-[11px] font-semibold text-slate-300 tracking-wider">
+              Mexicali
+            </span>
+          </div>
         </button>
       </div>
 

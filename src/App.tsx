@@ -388,6 +388,18 @@ export default function App() {
           />
         </div>
 
+        <footer
+          className="shrink-0 text-center py-1.5 px-3 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-100/90 dark:bg-slate-900/90 select-none z-10 text-slate-500 dark:text-slate-400"
+          role="contentinfo"
+        >
+          <p className="text-[10.5px] leading-tight font-semibold text-slate-600 dark:text-slate-300 tracking-wide">
+            MediSwift por Dr.JFSF impulsado por Antigravity
+          </p>
+          <p className="text-[9px] leading-tight text-slate-500 dark:text-slate-400 tracking-normal mt-0.5">
+            Sistema de Información de Registro Electrónico para la Salud (SIRES) basado en el modelo internacional Health Information System (HIS) y con apego a la NOM-024-SSA3-2012 del Expediente Clínico Electrónico
+          </p>
+        </footer>
+
         <MobileBottomNav
           activeSection={activeSection}
           allowedSections={allowedSections}
