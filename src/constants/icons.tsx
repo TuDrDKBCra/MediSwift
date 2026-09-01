@@ -92,6 +92,8 @@ import {
   Share2,
   Smartphone,
   Scissors,
+  Percent,
+  Receipt,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -215,4 +217,6 @@ export {
   MoreHorizontal,
   Share2,
   Smartphone,
+  Percent,
+  Receipt,
 };

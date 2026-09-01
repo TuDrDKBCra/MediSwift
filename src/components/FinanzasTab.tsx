@@ -1,19 +1,39 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { Patient, Theme, Finanzas, CargoItem } from '../types';
 import type { ServicePrice, ServiceCategory } from '../types/settings';
 import { SERVICE_CATEGORY_LABELS } from '../types/settings';
-import { Input } from './forms';
 import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasFinanzasData } from '../utils/sectionData';
 import { HisPanel } from './ui/HisPanel';
-import { printAccountStatement } from '../utils/print';
+import { printAccountStatement, printHospitalReceipt } from '../utils/print';
 import { logoUrl } from '../assets/brand';
-import { Printer, Trash2, DollarSign, Wallet, Shield, RefreshCw, Sparkles, Plus, Search } from '../constants/icons';
+import {
+  Printer,
+  Trash2,
+  DollarSign,
+  Wallet,
+  Shield,
+  Plus,
+  Search,
+  Check,
+  CheckCheck,
+  Zap,
+  Edit3,
+  Percent,
+  Receipt,
+  Calculator,
+  SlidersHorizontal,
+  X,
+} from '../constants/icons';
 import { InsuranceSiniestrosPanel } from './insurance/InsuranceSiniestrosPanel';
 import { resolveServicePrice } from '../utils/insurerPriceResolver';
 import { DEFAULT_SERVICE_PRICES } from '../constants/services';
-import { syncPatientFinanzas, calculateFinanzasTotals } from '../services/billingEngine';
+import {
+  generateAutoCharges,
+  mergeFinanzasAutoCharges,
+  calculateFinanzasTotals,
+} from '../services/billingEngine';
 
 interface Props {
   patient: Patient;
@@ -29,6 +49,14 @@ const BLANK_FINANZAS: Finanzas = {
   estadoTramite: 'En revisión',
   cargos: [],
   abonos: [],
+  descuentoPorcentaje: 0,
+  descuentoMonto: 0,
+  aplicaIva: false,
+  ivaPorcentaje: 16,
+  deducible: 0,
+  coaseguroPorcentaje: 0,
+  topeCoaseguro: 0,
+  deletedAutoSourceKeys: [],
 };
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
@@ -40,6 +68,7 @@ const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string
   hospitalizacion: { bg: 'bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-300', border: 'border-emerald-500/30' },
   insumo: { bg: 'bg-indigo-500/10', text: 'text-indigo-700 dark:text-indigo-300', border: 'border-indigo-500/30' },
   farmacia: { bg: 'bg-teal-500/10', text: 'text-teal-700 dark:text-teal-300', border: 'border-teal-500/30' },
+  honorarios: { bg: 'bg-violet-500/10', text: 'text-violet-700 dark:text-violet-300', border: 'border-violet-500/30' },
   otro: { bg: 'bg-slate-500/10', text: 'text-slate-700 dark:text-slate-300', border: 'border-slate-500/30' },
 };
 
@@ -50,12 +79,29 @@ export const FinanzasTab = ({
   readOnly,
   servicePrices = [],
 }: Props) => {
-  const [finanzas, setFinanzas] = useState<Finanzas>(patient.finanzas || BLANK_FINANZAS);
-  const [newCharge, setNewCharge] = useState({ concepto: '', monto: '', categoria: 'otro' as ServiceCategory });
+  const [finanzas, setFinanzas] = useState<Finanzas>(() => patient.finanzas || BLANK_FINANZAS);
+  const [activeSubTab, setActiveSubTab] = useState<'cuentas' | 'seguros' | 'recibo'>('cuentas');
+
+  // Selección múltiple para eliminación con palomitas
+  const [selectedChargeIndices, setSelectedChargeIndices] = useState<Set<number>>(new Set());
+
+  // Formulario de inserción rápida
+  const [newCharge, setNewCharge] = useState({
+    concepto: '',
+    monto: '',
+    cantidad: '1',
+    precioUnitario: '',
+    categoria: 'otro' as ServiceCategory,
+  });
+
+  // Modal de edición rápida de cargo
+  const [editingChargeIndex, setEditingChargeIndex] = useState<number | null>(null);
+  const [editChargeForm, setEditChargeForm] = useState<CargoItem | null>(null);
+
+  // Tabulador de servicios
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [tabuladorSearch, setTabuladorSearch] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('todos');
-  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
   const [appliedTariffInfo, setAppliedTariffInfo] = useState<{
     precio: number;
@@ -64,15 +110,53 @@ export const FinanzasTab = ({
     basePrice: number;
   } | null>(null);
 
+  // Abonos
   const [newPayment, setNewPayment] = useState({ monto: '', concepto: '' });
+
+  // Controles de personalización financiera
+  const [showDiscountControls, setShowDiscountControls] = useState(
+    Boolean(finanzas.descuentoPorcentaje || finanzas.descuentoMonto),
+  );
+
   const hasData = useMemo(() => hasFinanzasData(patient.finanzas), [patient.finanzas]);
   const lock = useSectionLock(hasData, readOnly, patient.id);
   const fieldsLocked = lock.isLocked;
 
-  // Pool de servicios consolidado (precios configurados o tarifas oficiales por defecto)
+  // Pool de servicios consolidado
   const availableServices = useMemo(() => {
     return servicePrices.length > 0 ? servicePrices : DEFAULT_SERVICE_PRICES;
   }, [servicePrices]);
+
+  // Sincronización automática en segundo plano (Auto-sync silencioso y persistente)
+  const isInitialMount = useRef(true);
+  useEffect(() => {
+    const autoCharges = generateAutoCharges(patient, availableServices);
+    const currentFin = patient.finanzas || BLANK_FINANZAS;
+    const merged = mergeFinanzasAutoCharges(currentFin, autoCharges);
+
+    const currentChargesCount = (currentFin.cargos || []).length;
+    const mergedChargesCount = (merged.cargos || []).length;
+
+    if (currentChargesCount !== mergedChargesCount || isInitialMount.current) {
+      isInitialMount.current = false;
+      setFinanzas(merged);
+      if (currentChargesCount !== mergedChargesCount) {
+        onSave({ id: patient.id, finanzas: merged });
+      }
+    }
+  }, [patient.solicitudes?.lab, patient.solicitudes?.imaging, patient.solicitudes?.especialidad, patient.id, availableServices]);
+
+  useEffect(() => {
+    if (patient.finanzas) {
+      setFinanzas(patient.finanzas);
+    }
+  }, [patient.finanzas, patient.id]);
+
+  // Guardado persistente definitivo inmediato
+  const persistFinanzas = (updated: Finanzas) => {
+    setFinanzas(updated);
+    onSave({ id: patient.id, finanzas: updated });
+  };
 
   // Filtrado de servicios para el selector
   const filteredServices = useMemo(() => {
@@ -95,6 +179,8 @@ export const FinanzasTab = ({
       setNewCharge({
         concepto: svc.nombre,
         monto: String(resolved.precio),
+        cantidad: '1',
+        precioUnitario: String(resolved.precio),
         categoria: svc.categoria,
       });
       setAppliedTariffInfo(resolved);
@@ -103,47 +189,23 @@ export const FinanzasTab = ({
     }
   };
 
-  useEffect(() => {
-    setFinanzas(patient.finanzas || BLANK_FINANZAS);
-  }, [patient.finanzas, patient.id]);
-
-  const handleSave = () => {
-    onSave({ id: patient.id, finanzas });
-    lock.lock();
-  };
-
-  const handleCancel = () => {
-    setFinanzas(patient.finanzas || BLANK_FINANZAS);
-    setNewCharge({ concepto: '', monto: '', categoria: 'otro' });
-    setNewPayment({ monto: '', concepto: '' });
-    setSelectedServiceId('');
-    setAppliedTariffInfo(null);
-    lock.cancelEdit();
-  };
-
-  const handleSyncWithClinicalOrders = () => {
-    if (fieldsLocked) return;
-    const syncedPatient = syncPatientFinanzas(patient, availableServices);
-    const updatedFinanzas = syncedPatient.finanzas || BLANK_FINANZAS;
-    setFinanzas(updatedFinanzas);
-    onSave({ id: patient.id, finanzas: updatedFinanzas });
-    setSyncFeedback(`Sincronizados ${updatedFinanzas.cargos.length} cargos según órdenes clínicas`);
-    setTimeout(() => setSyncFeedback(null), 4000);
-  };
-
+  // Agregar cargo individual (persistencia inmediata definitiva)
   const addCharge = () => {
-    if (fieldsLocked || !newCharge.concepto.trim() || !newCharge.monto) return;
-    const cleanStr = String(newCharge.monto).replace(/,/g, '').trim();
-    const val = parseFloat(cleanStr);
-    if (isNaN(val) || val <= 0) return;
+    if (fieldsLocked || !newCharge.concepto.trim()) return;
+    const cleanUnit = String(newCharge.precioUnitario || newCharge.monto).replace(/,/g, '').trim();
+    const unitVal = parseFloat(cleanUnit);
+    if (isNaN(unitVal) || unitVal <= 0) return;
+
+    const qty = Math.max(1, parseInt(newCharge.cantidad, 10) || 1);
+    const totalVal = unitVal * qty;
 
     const cargoItem: CargoItem = {
       id: `manual-${Date.now()}`,
       concepto: newCharge.concepto.trim(),
-      monto: val,
+      monto: totalVal,
       categoria: newCharge.categoria,
-      cantidad: 1,
-      precioUnitario: val,
+      cantidad: qty,
+      precioUnitario: unitVal,
       autoGenerated: false,
       sourceType: 'manual',
       fecha: new Date().toISOString(),
@@ -151,23 +213,123 @@ export const FinanzasTab = ({
 
     const updatedFinanzas: Finanzas = {
       ...finanzas,
-      cargos: [...finanzas.cargos, cargoItem],
+      cargos: [...(finanzas.cargos || []), cargoItem],
     };
-    setFinanzas(updatedFinanzas);
-    onSave({ id: patient.id, finanzas: updatedFinanzas });
-    setNewCharge({ concepto: '', monto: '', categoria: 'otro' });
+    persistFinanzas(updatedFinanzas);
+
+    setNewCharge({ concepto: '', monto: '', cantidad: '1', precioUnitario: '', categoria: 'otro' });
     setSelectedServiceId('');
     setAppliedTariffInfo(null);
   };
 
+  // Eliminar un cargo individual (persistencia definitiva que evita resurrección)
   const removeCharge = (idx: number) => {
     if (fieldsLocked) return;
+    const target = finanzas.cargos[idx];
     const nextCargos = finanzas.cargos.filter((_, i) => i !== idx);
-    const updatedFinanzas = { ...finanzas, cargos: nextCargos };
-    setFinanzas(updatedFinanzas);
-    onSave({ id: patient.id, finanzas: updatedFinanzas });
+
+    const deletedKeys = new Set(finanzas.deletedAutoSourceKeys || []);
+    if (target?.sourceKey) {
+      deletedKeys.add(target.sourceKey);
+    }
+
+    const updatedFinanzas: Finanzas = {
+      ...finanzas,
+      cargos: nextCargos,
+      deletedAutoSourceKeys: Array.from(deletedKeys),
+    };
+
+    const nextSelected = new Set(selectedChargeIndices);
+    nextSelected.delete(idx);
+    setSelectedChargeIndices(nextSelected);
+
+    persistFinanzas(updatedFinanzas);
   };
 
+  // Eliminar selección múltiple (palomeados)
+  const handleBulkDeleteSelected = () => {
+    if (fieldsLocked || selectedChargeIndices.size === 0) return;
+
+    const deletedKeys = new Set(finanzas.deletedAutoSourceKeys || []);
+    const remainingCargos: CargoItem[] = [];
+
+    (finanzas.cargos || []).forEach((c, i) => {
+      if (selectedChargeIndices.has(i)) {
+        if (c.sourceKey) {
+          deletedKeys.add(c.sourceKey);
+        }
+      } else {
+        remainingCargos.push(c);
+      }
+    });
+
+    const updatedFinanzas: Finanzas = {
+      ...finanzas,
+      cargos: remainingCargos,
+      deletedAutoSourceKeys: Array.from(deletedKeys),
+    };
+
+    setSelectedChargeIndices(new Set());
+    persistFinanzas(updatedFinanzas);
+  };
+
+  // Alternar selección de un cargo
+  const toggleSelectCharge = (index: number) => {
+    const next = new Set(selectedChargeIndices);
+    if (next.has(index)) {
+      next.delete(index);
+    } else {
+      next.add(index);
+    }
+    setSelectedChargeIndices(next);
+  };
+
+  // Seleccionar / Deseleccionar todos
+  const toggleSelectAll = () => {
+    if (selectedChargeIndices.size === (finanzas.cargos || []).length) {
+      setSelectedChargeIndices(new Set());
+    } else {
+      const all = new Set<number>();
+      (finanzas.cargos || []).forEach((_, i) => all.add(i));
+      setSelectedChargeIndices(all);
+    }
+  };
+
+  // Iniciar edición de cargo
+  const handleStartEditCharge = (idx: number) => {
+    if (fieldsLocked) return;
+    const c = finanzas.cargos[idx];
+    setEditingChargeIndex(idx);
+    setEditChargeForm({ ...c });
+  };
+
+  // Guardar edición de cargo
+  const handleSaveEditCharge = () => {
+    if (editingChargeIndex === null || !editChargeForm) return;
+    const updatedCargos = [...(finanzas.cargos || [])];
+    const qty = Math.max(1, Number(editChargeForm.cantidad || 1));
+    const unit = Number(editChargeForm.precioUnitario || editChargeForm.monto || 0);
+    const desc = Number(editChargeForm.descuento || 0);
+    const finalMonto = Math.max(0, qty * unit - desc);
+
+    updatedCargos[editingChargeIndex] = {
+      ...editChargeForm,
+      cantidad: qty,
+      precioUnitario: unit,
+      monto: finalMonto,
+    };
+
+    const updatedFinanzas: Finanzas = {
+      ...finanzas,
+      cargos: updatedCargos,
+    };
+
+    persistFinanzas(updatedFinanzas);
+    setEditingChargeIndex(null);
+    setEditChargeForm(null);
+  };
+
+  // Agregar abono (persistencia inmediata)
   const addPayment = () => {
     if (fieldsLocked || !newPayment.monto) return;
     const cleanStr = String(newPayment.monto).replace(/,/g, '').trim();
@@ -177,471 +339,1102 @@ export const FinanzasTab = ({
     const updatedFinanzas: Finanzas = {
       ...finanzas,
       abonos: [
-        ...finanzas.abonos,
+        ...(finanzas.abonos || []),
         {
           monto: val,
           fecha: `${ref}${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`,
         },
       ],
     };
-    setFinanzas(updatedFinanzas);
-    onSave({ id: patient.id, finanzas: updatedFinanzas });
+    persistFinanzas(updatedFinanzas);
     setNewPayment({ monto: '', concepto: '' });
   };
 
+  // Eliminar abono
   const removePayment = (idx: number) => {
     if (fieldsLocked) return;
-    const nextAbonos = finanzas.abonos.filter((_, i) => i !== idx);
+    const nextAbonos = (finanzas.abonos || []).filter((_, i) => i !== idx);
     const updatedFinanzas = { ...finanzas, abonos: nextAbonos };
-    setFinanzas(updatedFinanzas);
-    onSave({ id: patient.id, finanzas: updatedFinanzas });
+    persistFinanzas(updatedFinanzas);
   };
 
+  // Actualizar parámetros de descuento / IVA / coaseguro
+  const handleUpdateParameter = (patch: Partial<Finanzas>) => {
+    const updated = { ...finanzas, ...patch };
+    persistFinanzas(updated);
+  };
+
+  // Totales calculados dinámicamente en tiempo real
   const totals = useMemo(() => {
-    return calculateFinanzasTotals(finanzas);
-  }, [finanzas]);
+    return calculateFinanzasTotals(finanzas, patient.aseguradora);
+  }, [finanzas, patient.aseguradora]);
 
   const autoChargesCount = useMemo(() => {
     return (finanzas.cargos || []).filter((c) => c.autoGenerated || c.sourceType !== 'manual').length;
   }, [finanzas.cargos]);
 
-  return (
-    <div className="space-y-4 max-w-5xl">
-      {patient.aseguradora && patient.aseguradora !== 'Particular' && (
-        <InsuranceSiniestrosPanel patient={patient} theme={theme} />
-      )}
+  // Suma de los cargos seleccionados
+  const selectedCargosTotal = useMemo(() => {
+    let sum = 0;
+    (finanzas.cargos || []).forEach((c, idx) => {
+      if (selectedChargeIndices.has(idx)) {
+        sum += Number(c.monto || 0);
+      }
+    });
+    return sum;
+  }, [finanzas.cargos, selectedChargeIndices]);
 
-      {/* Header Informativo */}
-      <div
-        className={`rounded-xl border-2 border-emerald-500/40 bg-emerald-500/5 px-4 py-3 ${theme.border}`}
-        role="note"
-      >
+  return (
+    <div className="space-y-4 max-w-6xl">
+      {/* Banner de Sincronización Automática */}
+      <div className="rounded-xl border-2 border-teal-500/40 bg-gradient-to-r from-teal-500/10 via-sky-500/10 to-teal-500/5 px-4 py-3 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className={`text-sm font-bold ${theme.text} flex items-center gap-1.5`}>
-              <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Cobranza, Tarifario Oficial y Cobro Automático en Línea</span>
-            </p>
-            <p className={`text-xs mt-0.5 ${theme.muted}`}>
-              Los estudios de laboratorio, rayos X, interconsultas, procedimientos, insumos de quirófano y RPBI se cargan automáticamente a la cuenta según el tabulador hospitalario.
-            </p>
+          <div className="flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-teal-600 text-white shadow-xs">
+              <Zap className="w-4 h-4" />
+            </span>
+            <div>
+              <p className={`text-sm font-bold ${theme.text} flex items-center gap-1.5`}>
+                <span>Finanzas y Seguros — Sincronización Automática en Tiempo Real</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-800 dark:text-teal-200 border border-teal-500/30">
+                  En línea
+                </span>
+              </p>
+              <p className={`text-xs ${theme.muted}`}>
+                Los cargos por laboratorios, rayos X, procedimientos y quirófano se calculan y guardan definitivamente al instante.
+              </p>
+            </div>
           </div>
-          {!fieldsLocked && (
+
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleSyncWithClinicalOrders}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 shadow-sm transition-all"
-              title="Re-evaluar y sincronizar cargos según solicitudes médicas y notas"
+              onClick={() => printHospitalReceipt(patient, finanzas, logoUrl)}
+              className="px-3 py-2 rounded-lg text-xs font-bold bg-mdc-blue hover:bg-blue-700 text-white flex items-center gap-1.5 shadow-sm transition"
+              title="Imprimir Recibo Oficial Membretado"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Sincronizar con Órdenes</span>
+              <Receipt className="w-4 h-4" />
+              <span>Recibo Membretado</span>
             </button>
-          )}
-        </div>
-        {syncFeedback && (
-          <div className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 animate-pulse">
-            ✓ {syncFeedback}
+            <button
+              type="button"
+              onClick={() => printAccountStatement(patient, logoUrl)}
+              className="px-3 py-2 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 flex items-center gap-1.5 transition"
+              title="Imprimir Estado de Cuenta"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Estado de Cuenta</span>
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
-      <HisPanel
-        title="Finanzas, Cargos y Cobranza Hospitalaria"
-        subtitle={
-          fieldsLocked && hasData
-            ? 'Cuenta bloqueada — pulse Editar para agregar o modificar cargos'
-            : `Paciente: ${patient.nombre} · Convenio: ${patient.aseguradora || 'Particular'}`
-        }
-        actions={
-          <SectionLockActions
-            isLocked={lock.isLocked}
-            canEdit={lock.canEdit}
-            editing={lock.editing}
-            onEdit={lock.startEdit}
-            onCancel={handleCancel}
-            onSave={handleSave}
-            extra={
-              <button
-                type="button"
-                onClick={() => printAccountStatement(patient, logoUrl)}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 flex items-center gap-1.5 transition-colors"
-                title="Imprimir Estado de Cuenta Membretado"
-              >
-                <Printer className="w-4 h-4 text-mdc-blue" />
-                <span className="hidden sm:inline">Imprimir Estado de Cuenta</span>
-              </button>
-            }
-          />
-        }
-      >
-        {/* Parámetros de Autorización Económica */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <Input
-            label="Monto Autorizado Inicial (Aseguradora/Convenio)"
-            name="montoInicial"
-            type="number"
-            value={String(finanzas.montoInicial || '')}
-            onChange={(e) =>
-              setFinanzas((f) => ({
-                ...f,
-                montoInicial: parseFloat(e.target.value) || 0,
-              }))
-            }
-            theme={theme}
-            placeholder="0.00"
-            readOnly={fieldsLocked}
-          />
-          <Input
-            label="Número de Autorización / Pase"
-            name="numeroAutorizacion"
-            value={finanzas.numeroAutorizacion || ''}
-            onChange={(e) =>
-              setFinanzas((f) => ({
-                ...f,
-                numeroAutorizacion: e.target.value,
-              }))
-            }
-            theme={theme}
-            placeholder="Ej. AUT-89421"
-            readOnly={fieldsLocked}
-          />
-          <div>
-            <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.muted}`}>
-              Estado del Trámite
-            </label>
-            <select
-              value={finanzas.estadoTramite}
-              onChange={(e) =>
-                setFinanzas((f) => ({
-                  ...f,
-                  estadoTramite: e.target.value as Finanzas['estadoTramite'],
-                }))
-              }
-              disabled={fieldsLocked}
-              className={`w-full p-2.5 rounded-lg border text-sm ${theme.input}`}
-            >
-              <option value="En revisión">En revisión</option>
-              <option value="Autorizado">Autorizado</option>
-              <option value="Rechazado">Rechazado</option>
-              <option value="Finiquitado">Finiquitado</option>
-            </select>
-          </div>
-        </div>
+      {/* Pestañas de Navegación del Módulo */}
+      <div className="flex items-center gap-2 border-b border-slate-300 dark:border-slate-700 pb-1">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('cuentas')}
+          className={`flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg transition ${
+            activeSubTab === 'cuentas'
+              ? 'bg-mdc-blue text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+          }`}
+        >
+          <DollarSign className="w-4 h-4" />
+          <span>Cuentas y Desglose de Cargos ({finanzas.cargos?.length || 0})</span>
+        </button>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-          {/* Columna Principal de Cargos a la Cuenta */}
-          <div className={`p-3.5 sm:p-4 rounded-xl border md:col-span-12 xl:col-span-7 space-y-3 min-w-0 overflow-hidden ${theme.panelAlt} ${theme.border}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-200 dark:border-slate-700">
-              <div className="flex items-center gap-2 min-w-0">
-                <h4 className={`font-bold text-sm ${theme.text} flex items-center gap-1.5 truncate`}>
-                  <DollarSign className="w-4 h-4 text-mdc-blue shrink-0" />
-                  <span>Cargos a la Cuenta ({finanzas.cargos.length})</span>
-                </h4>
-                {autoChargesCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 shrink-0">
-                    {autoChargesCount} auto
-                  </span>
-                )}
-              </div>
-              <span className="font-mono font-black text-xs sm:text-sm text-mdc-blue ml-auto">
-                Total: ${totals.totalCargos.toFixed(2)}
+        {patient.aseguradora && patient.aseguradora !== 'Particular' && (
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('seguros')}
+            className={`flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg transition ${
+              activeSubTab === 'seguros'
+                ? 'bg-mdc-blue text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Shield className="w-4 h-4 text-cyan-400" />
+            <span>Convenio & Siniestros ({patient.aseguradora})</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('recibo')}
+          className={`flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg transition ${
+            activeSubTab === 'recibo'
+              ? 'bg-mdc-blue text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Receipt className="w-4 h-4 text-emerald-400" />
+          <span>Vista Recibo Hospitalario</span>
+        </button>
+      </div>
+
+      {/* VISTA 1: CUENTAS Y DESGLOSE */}
+      {activeSubTab === 'cuentas' && (
+        <HisPanel
+          title="Control de Cuentas, Cargos y Personalización Financiera"
+          subtitle={`Paciente: ${patient.nombre} · Folio: ${patient.id} · Convenio: ${patient.aseguradora || 'Particular'}`}
+          actions={
+            <SectionLockActions
+              isLocked={lock.isLocked}
+              canEdit={lock.canEdit}
+              editing={lock.editing}
+              onEdit={lock.startEdit}
+              onCancel={() => {
+                setFinanzas(patient.finanzas || BLANK_FINANZAS);
+                lock.cancelEdit();
+              }}
+              onSave={() => {
+                persistFinanzas(finanzas);
+                lock.lock();
+              }}
+            />
+          }
+        >
+          {/* Tarjetas de Resumen Dinámico en Tiempo Real */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-4">
+            <div className={`p-2.5 rounded-xl border ${theme.panelAlt} ${theme.border} min-w-0`}>
+              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block truncate">Subtotal</span>
+              <span className="font-mono font-black text-sm text-slate-900 dark:text-slate-100">${totals.subtotalBruto.toFixed(2)}</span>
+            </div>
+            <div className={`p-2.5 rounded-xl border ${theme.panelAlt} ${theme.border} min-w-0`}>
+              <span className="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400 block truncate">Descuento</span>
+              <span className="font-mono font-black text-sm text-amber-600 dark:text-amber-400">-${totals.descuentoMonto.toFixed(2)}</span>
+            </div>
+            <div className={`p-2.5 rounded-xl border ${theme.panelAlt} ${theme.border} min-w-0`}>
+              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block truncate">IVA (16%)</span>
+              <span className="font-mono font-black text-sm text-slate-700 dark:text-slate-300">${totals.ivaMonto.toFixed(2)}</span>
+            </div>
+            <div className={`p-2.5 rounded-xl border-2 border-mdc-blue/40 bg-blue-500/10 min-w-0`}>
+              <span className="text-[10px] font-bold uppercase text-mdc-blue dark:text-blue-300 block truncate">Total Neto</span>
+              <span className="font-mono font-black text-base text-mdc-blue dark:text-blue-200">${totals.totalNeto.toFixed(2)}</span>
+            </div>
+            <div className={`p-2.5 rounded-xl border ${theme.panelAlt} ${theme.border} min-w-0`}>
+              <span className="text-[10px] font-bold uppercase text-teal-600 dark:text-teal-400 block truncate">Aseguradora</span>
+              <span className="font-mono font-black text-sm text-teal-600 dark:text-teal-400">${totals.cargoAseguradora.toFixed(2)}</span>
+            </div>
+            <div className={`p-2.5 rounded-xl border ${theme.panelAlt} ${theme.border} min-w-0`}>
+              <span className="text-[10px] font-bold uppercase text-purple-600 dark:text-purple-400 block truncate">Cargo Paciente</span>
+              <span className="font-mono font-black text-sm text-purple-600 dark:text-purple-400">${totals.cargoPaciente.toFixed(2)}</span>
+            </div>
+            <div className={`p-2.5 rounded-xl border ${theme.panelAlt} ${theme.border} min-w-0`}>
+              <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400 block truncate">Abonos</span>
+              <span className="font-mono font-black text-sm text-emerald-600 dark:text-emerald-400">-${totals.totalAbonos.toFixed(2)}</span>
+            </div>
+            <div className={`p-2.5 rounded-xl border-2 ${totals.saldoPendientePaciente <= 0 ? 'border-emerald-500 bg-emerald-500/10' : 'border-rose-500 bg-rose-500/10'} min-w-0`}>
+              <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-300 block truncate">Por Pagar</span>
+              <span className={`font-mono font-black text-base ${totals.saldoPendientePaciente <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                ${totals.saldoPendientePaciente.toFixed(2)}
               </span>
             </div>
+          </div>
 
-            {/* Panel de Inserción y Carga desde Tabulador */}
-            {!fieldsLocked && (
-              <div className="space-y-2.5 p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                    <Plus className="w-3.5 h-3.5 text-mdc-blue shrink-0" />
-                    <span>Cargar desde Tabulador</span>
-                  </span>
-                  <div className="flex flex-wrap gap-1 py-0.5">
-                    {[
-                      { id: 'todos', label: 'Todos' },
-                      { id: 'consulta', label: 'Consultas' },
-                      { id: 'laboratorio', label: 'Lab' },
-                      { id: 'imagen', label: 'Rayos X' },
-                      { id: 'procedimiento', label: 'Procedimientos' },
-                      { id: 'quirofano', label: 'Quirófano' },
-                      { id: 'insumo', label: 'Insumos' },
-                      { id: 'hospitalizacion', label: 'Cama' },
-                    ].map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setSelectedCategoryFilter(cat.id)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap transition-colors ${
-                          selectedCategoryFilter === cat.id
-                            ? 'bg-mdc-blue text-white'
-                            : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-300'
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    ))}
-                  </div>
+          {/* Parámetros de Autorización Económica */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div>
+              <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.muted}`}>
+                Monto Autorizado Inicial (Convenio/Aseguradora)
+              </label>
+              <input
+                type="number"
+                value={String(finanzas.montoInicial || '')}
+                onChange={(e) =>
+                  handleUpdateParameter({
+                    montoInicial: parseFloat(e.target.value) || 0,
+                  })
+                }
+                placeholder="0.00"
+                disabled={fieldsLocked}
+                className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
+              />
+            </div>
+
+            <div>
+              <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.muted}`}>
+                Número de Autorización / Pase
+              </label>
+              <input
+                type="text"
+                value={finanzas.numeroAutorizacion || ''}
+                onChange={(e) =>
+                  handleUpdateParameter({
+                    numeroAutorizacion: e.target.value,
+                  })
+                }
+                placeholder="Ej. AUT-89421"
+                disabled={fieldsLocked}
+                className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
+              />
+            </div>
+
+            <div>
+              <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.muted}`}>
+                Estado del Trámite
+              </label>
+              <select
+                value={finanzas.estadoTramite}
+                onChange={(e) =>
+                  handleUpdateParameter({
+                    estadoTramite: e.target.value as Finanzas['estadoTramite'],
+                  })
+                }
+                disabled={fieldsLocked}
+                className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
+              >
+                <option value="En revisión">En revisión</option>
+                <option value="Autorizado">Autorizado</option>
+                <option value="Rechazado">Rechazado</option>
+                <option value="Finiquitado">Finiquitado</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Barra de Personalización Financiera (Descuentos, IVA) */}
+          <div className="p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 mb-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <SlidersHorizontal className="w-4 h-4 text-mdc-blue" />
+                <span>Opciones de Personalización Financiera</span>
+              </span>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={finanzas.aplicaIva || false}
+                    onChange={(e) => handleUpdateParameter({ aplicaIva: e.target.checked })}
+                    disabled={fieldsLocked}
+                    className="w-4 h-4 rounded text-mdc-blue focus:ring-mdc-teal"
+                  />
+                  <span>Aplicar IVA (16%)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowDiscountControls((v) => !v)}
+                  className="text-xs font-bold text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1"
+                >
+                  <Percent className="w-3.5 h-3.5" />
+                  <span>{showDiscountControls ? 'Ocultar Descuento' : 'Agregar Descuento'}</span>
+                </button>
+              </div>
+            </div>
+
+            {showDiscountControls && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 items-center">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-amber-900 dark:text-amber-200 mb-1">
+                    Descuento Porcentual (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={finanzas.descuentoPorcentaje || ''}
+                    onChange={(e) =>
+                      handleUpdateParameter({
+                        descuentoPorcentaje: parseFloat(e.target.value) || 0,
+                        descuentoMonto: 0,
+                      })
+                    }
+                    placeholder="Ej. 10%"
+                    disabled={fieldsLocked}
+                    className={`w-full p-2 rounded-lg border text-xs font-bold ${theme.input}`}
+                  />
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="relative min-w-0">
-                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Buscar servicio..."
-                      value={tabuladorSearch}
-                      onChange={(e) => setTabuladorSearch(e.target.value)}
-                      className={`w-full pl-8 p-1.5 rounded-lg border text-xs font-medium ${theme.input}`}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <select
-                      value={selectedServiceId}
-                      onChange={(e) => applyServicePrice(e.target.value)}
-                      className={`w-full p-1.5 rounded-lg border text-xs font-medium ${theme.input}`}
-                    >
-                      <option value="">— Seleccionar ({filteredServices.length}) —</option>
-                      {filteredServices.map((s) => {
-                        const res = resolveServicePrice(s, patient.aseguradora);
-                        return (
-                          <option key={s.id} value={s.id}>
-                            [{SERVICE_CATEGORY_LABELS[s.categoria] || s.categoria}] {s.nombre} — ${res.precio.toFixed(2)}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-amber-900 dark:text-amber-200 mb-1">
+                    O Descuento en Monto Fijo ($ MXN)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={finanzas.descuentoMonto || ''}
+                    onChange={(e) =>
+                      handleUpdateParameter({
+                        descuentoMonto: parseFloat(e.target.value) || 0,
+                        descuentoPorcentaje: 0,
+                      })
+                    }
+                    placeholder="Ej. 500.00"
+                    disabled={fieldsLocked}
+                    className={`w-full p-2 rounded-lg border text-xs font-bold ${theme.input}`}
+                  />
                 </div>
-
-                {appliedTariffInfo && (
-                  <div className="flex flex-wrap items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg bg-teal-500/10 border border-teal-500/30 text-[11px]">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Shield className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                      <span className="font-bold text-teal-800 dark:text-teal-200 truncate">
-                        {appliedTariffInfo.isCustom
-                          ? `Tarifa Convenio ${appliedTariffInfo.insurerLabel}`
-                          : `Tarifa Base`}
-                      </span>
-                    </div>
-                    <span className="font-mono font-black text-teal-700 dark:text-teal-300 shrink-0">
-                      ${appliedTariffInfo.precio.toFixed(2)} MXN
-                    </span>
-                  </div>
-                )}
-
-                {/* Formulario de Inserción de Cargo sin desbordamiento */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center pt-1">
-                  <div className="sm:col-span-6 min-w-0">
-                    <input
-                      type="text"
-                      placeholder="Concepto del cargo, procedimiento o material..."
-                      value={newCharge.concepto}
-                      onChange={(e) => setNewCharge({ ...newCharge, concepto: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && newCharge.concepto && newCharge.monto) {
-                          e.preventDefault();
-                          addCharge();
-                        }
-                      }}
-                      className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
-                    />
-                  </div>
-                  <div className="sm:col-span-3 min-w-0">
-                    <input
-                      type="number"
-                      step="any"
-                      placeholder="Monto $"
-                      value={newCharge.monto}
-                      onChange={(e) => setNewCharge({ ...newCharge, monto: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && newCharge.concepto && newCharge.monto) {
-                          e.preventDefault();
-                          addCharge();
-                        }
-                      }}
-                      className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
-                    />
-                  </div>
-                  <div className="sm:col-span-3 min-w-0">
-                    <button
-                      type="button"
-                      onClick={addCharge}
-                      disabled={!newCharge.concepto.trim() || !newCharge.monto}
-                      className="his-btn-primary w-full py-2 px-3 text-xs font-bold flex items-center justify-center gap-1 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <Plus className="w-3.5 h-3.5 shrink-0" />
-                      <span>Agregar</span>
-                    </button>
-                  </div>
+                <div className="text-xs text-amber-900 dark:text-amber-200 font-semibold pt-3">
+                  Descuento actual: <strong className="text-sm font-mono font-bold">${totals.descuentoMonto.toFixed(2)} MXN</strong>
                 </div>
               </div>
             )}
-
-            {/* Listado de Cargos con Categorías y Etiquetas */}
-            <div className="space-y-1.5 text-xs max-h-80 overflow-y-auto pr-1">
-              {finanzas.cargos.length === 0 ? (
-                <p className={`p-4 text-center ${theme.muted}`}>Sin cargos registrados a la cuenta</p>
-              ) : (
-                finanzas.cargos.map((cargo, i) => {
-                  const cat = cargo.categoria || (cargo.sourceType as string) || 'otro';
-                  const badge = CATEGORY_COLORS[cat] || CATEGORY_COLORS.otro;
-
-                  return (
-                    <div
-                      key={cargo.id || i}
-                      className={`flex items-center justify-between p-2.5 rounded-lg border ${theme.surface} ${theme.border} ${theme.text} hover:border-slate-400 transition-colors`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0 pr-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 border ${badge.bg} ${badge.text} ${badge.border}`}>
-                          {SERVICE_CATEGORY_LABELS[cat as ServiceCategory] || cat.toUpperCase()}
-                        </span>
-                        <span className="font-semibold truncate">{cargo.concepto}</span>
-                        {cargo.autoGenerated && (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-                            Auto
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-3 shrink-0">
-                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                          ${Number(cargo.monto || 0).toFixed(2)}
-                        </span>
-                        {!fieldsLocked && (
-                          <button
-                            type="button"
-                            onClick={() => removeCharge(i)}
-                            className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-500/10 transition-colors"
-                            title="Eliminar cargo de la cuenta"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
           </div>
 
-          {/* Columna de Balance y Abonos */}
-          <div className="md:col-span-12 xl:col-span-5 space-y-4 min-w-0">
-            <div className={`p-3.5 sm:p-4 rounded-xl border ${theme.panelAlt} ${theme.border}`}>
-              <h4 className={`font-bold text-xs uppercase tracking-wider mb-1.5 ${theme.muted}`}>
-                Saldo Restante / Por Liquidar
-              </h4>
-              <div
-                className={`text-2xl sm:text-3xl font-black font-mono ${
-                  totals.saldoRestante >= 0 ? 'text-mdc-teal' : 'text-red-500'
-                }`}
-              >
-                ${totals.saldoRestante.toFixed(2)}
-              </div>
-              <div className="text-[11px] space-y-1 mt-3 pt-3 border-t border-slate-200 dark:border-slate-700">
-                <div className="flex justify-between">
-                  <span className={theme.muted}>Monto Autorizado:</span>
-                  <span className="font-mono font-bold">${totals.montoAutorizado.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className={theme.muted}>Total Cargos:</span>
-                  <span className="font-mono font-bold">${totals.totalCargos.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
-                  <span>Total Abonos:</span>
-                  <span className="font-mono font-bold">-${totals.totalAbonos.toFixed(2)}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Abonos y Pagos */}
-            <div className={`p-3.5 sm:p-4 rounded-xl border space-y-3 ${theme.panelAlt} ${theme.border}`}>
-              <div className="flex items-center justify-between">
-                <h4 className={`font-bold text-xs sm:text-sm ${theme.text} flex items-center gap-1.5`}>
-                  <Wallet className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <span>Abonos / Pagos ({finanzas.abonos.length})</span>
-                </h4>
-              </div>
-
-              {!fieldsLocked && (
-                <div className="space-y-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+            {/* COLUMNA PRINCIPAL DE CARGOS Y SELECCIÓN MÚLTIPLE */}
+            <div className={`p-4 rounded-xl border md:col-span-12 xl:col-span-7 space-y-3 min-w-0 ${theme.panelAlt} ${theme.border}`}>
+              {/* Header de Cargos */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-700">
+                <div className="flex items-center gap-2">
                   <input
-                    type="text"
-                    placeholder="Referencia (Ej. Tarjeta terminal 1, Efectivo)..."
-                    value={newPayment.concepto}
-                    onChange={(e) => setNewPayment({ ...newPayment, concepto: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newPayment.monto) {
-                        e.preventDefault();
-                        addPayment();
-                      }
-                    }}
-                    className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
+                    type="checkbox"
+                    checked={
+                      (finanzas.cargos || []).length > 0 &&
+                      selectedChargeIndices.size === (finanzas.cargos || []).length
+                    }
+                    onChange={toggleSelectAll}
+                    disabled={fieldsLocked || (finanzas.cargos || []).length === 0}
+                    className="w-4 h-4 rounded text-mdc-blue focus:ring-mdc-teal cursor-pointer"
+                    title="Seleccionar todos los cargos"
+                    aria-label="Seleccionar todos los cargos"
                   />
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                    <div className="sm:col-span-7 min-w-0">
+                  <h4 className={`font-bold text-sm ${theme.text} flex items-center gap-1.5`}>
+                    <DollarSign className="w-4 h-4 text-mdc-blue" />
+                    <span>Lista de Cargos ({finanzas.cargos?.length || 0})</span>
+                  </h4>
+                  {autoChargesCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
+                      {autoChargesCount} órdenes médicas
+                    </span>
+                  )}
+                </div>
+
+                <span className="font-mono font-black text-sm text-mdc-blue">
+                  Subtotal: ${totals.subtotalBruto.toFixed(2)}
+                </span>
+              </div>
+
+              {/* BARRA DE ACCIÓN FLOTANTE CUANDO HAY ITEMS PALOMEADOS / SELECCIONADOS */}
+              {selectedChargeIndices.size > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-500/15 border-2 border-rose-500/40 animate-fadeIn">
+                  <div className="flex items-center gap-2 text-xs font-bold text-rose-800 dark:text-rose-200">
+                    <CheckCheck className="w-4 h-4 text-rose-600" />
+                    <span>
+                      {selectedChargeIndices.size} seleccionados (${selectedCargosTotal.toFixed(2)} MXN)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedChargeIndices(new Set())}
+                      className="px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition"
+                    >
+                      Desmarcar
+                    </button>
+                    {!fieldsLocked && (
+                      <button
+                        type="button"
+                        onClick={handleBulkDeleteSelected}
+                        className="px-3 py-1 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg flex items-center gap-1.5 shadow-sm transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Eliminar ({selectedChargeIndices.size})</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Formulario de Carga y Tabulador */}
+              {!fieldsLocked && (
+                <div className="space-y-2.5 p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                      <Plus className="w-3.5 h-3.5 text-mdc-blue shrink-0" />
+                      <span>Agregar Cargo al Desglose</span>
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {[
+                        { id: 'todos', label: 'Todos' },
+                        { id: 'consulta', label: 'Consultas' },
+                        { id: 'laboratorio', label: 'Lab' },
+                        { id: 'imagen', label: 'Rayos X' },
+                        { id: 'procedimiento', label: 'Procedimientos' },
+                        { id: 'quirofano', label: 'Quirófano' },
+                        { id: 'insumo', label: 'Insumos' },
+                        { id: 'honorarios', label: 'Honorarios' },
+                      ].map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setSelectedCategoryFilter(cat.id)}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap transition-colors ${
+                            selectedCategoryFilter === cat.id
+                              ? 'bg-mdc-blue text-white'
+                              : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-300'
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="relative min-w-0">
+                      <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                       <input
-                        type="number"
-                        step="any"
-                        placeholder="Monto abonado $"
-                        value={newPayment.monto}
-                        onChange={(e) => setNewPayment({ ...newPayment, monto: e.target.value })}
+                        type="text"
+                        placeholder="Buscar en tabulador oficial..."
+                        value={tabuladorSearch}
+                        onChange={(e) => setTabuladorSearch(e.target.value)}
+                        className={`w-full pl-8 p-1.5 rounded-lg border text-xs font-medium ${theme.input}`}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <select
+                        value={selectedServiceId}
+                        onChange={(e) => applyServicePrice(e.target.value)}
+                        className={`w-full p-1.5 rounded-lg border text-xs font-medium ${theme.input}`}
+                      >
+                        <option value="">— Cargar desde Catálogo ({filteredServices.length}) —</option>
+                        {filteredServices.map((s) => {
+                          const res = resolveServicePrice(s, patient.aseguradora);
+                          return (
+                            <option key={s.id} value={s.id}>
+                              [{SERVICE_CATEGORY_LABELS[s.categoria] || s.categoria}] {s.nombre} — ${res.precio.toFixed(2)}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  </div>
+
+                  {appliedTariffInfo && (
+                    <div className="flex flex-wrap items-center justify-between gap-1 px-2.5 py-1 rounded-lg bg-teal-500/10 border border-teal-500/30 text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <Shield className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                        <span className="font-bold text-teal-800 dark:text-teal-200">
+                          {appliedTariffInfo.isCustom
+                            ? `Tarifa Convenio ${appliedTariffInfo.insurerLabel}`
+                            : `Tarifa Estándar Hospitalaria`}
+                        </span>
+                      </div>
+                      <span className="font-mono font-black text-teal-700 dark:text-teal-300">
+                        ${appliedTariffInfo.precio.toFixed(2)} MXN
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Formulario de Inserción */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center pt-1">
+                    <div className="sm:col-span-5 min-w-0">
+                      <input
+                        type="text"
+                        placeholder="Concepto o descripción..."
+                        value={newCharge.concepto}
+                        onChange={(e) => setNewCharge({ ...newCharge, concepto: e.target.value })}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' && newPayment.monto) {
+                          if (e.key === 'Enter') {
                             e.preventDefault();
-                            addPayment();
+                            addCharge();
                           }
                         }}
                         className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
                       />
                     </div>
-                    <div className="sm:col-span-5 min-w-0">
+                    <div className="sm:col-span-2 min-w-0">
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Cant."
+                        value={newCharge.cantidad}
+                        onChange={(e) => setNewCharge({ ...newCharge, cantidad: e.target.value })}
+                        className={`w-full p-2 rounded-lg border text-xs text-center ${theme.input}`}
+                      />
+                    </div>
+                    <div className="sm:col-span-3 min-w-0">
+                      <input
+                        type="number"
+                        step="any"
+                        placeholder="Precio Unitario $"
+                        value={newCharge.precioUnitario || newCharge.monto}
+                        onChange={(e) =>
+                          setNewCharge({
+                            ...newCharge,
+                            precioUnitario: e.target.value,
+                            monto: e.target.value,
+                          })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addCharge();
+                          }
+                        }}
+                        className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
+                      />
+                    </div>
+                    <div className="sm:col-span-2 min-w-0">
                       <button
                         type="button"
-                        onClick={addPayment}
-                        disabled={!newPayment.monto}
-                        className="his-btn-primary w-full py-2 px-2.5 text-xs font-bold flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                        onClick={addCharge}
+                        disabled={!newCharge.concepto.trim() || !(newCharge.precioUnitario || newCharge.monto)}
+                        className="his-btn-primary w-full py-2 px-2.5 text-xs font-bold flex items-center justify-center gap-1 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        <Plus className="w-3.5 h-3.5 shrink-0" />
-                        <span>Abonar</span>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Agregar</span>
                       </button>
                     </div>
                   </div>
                 </div>
               )}
 
-              <div className="space-y-1.5 text-xs max-h-48 overflow-y-auto pr-1">
-                {finanzas.abonos.length === 0 ? (
-                  <p className={`p-3 text-center ${theme.muted}`}>Sin abonos registrados</p>
+              {/* LISTA INTERACTIVA DE CARGOS CON CHECKBOXES */}
+              <div className="space-y-1.5 text-xs max-h-96 overflow-y-auto pr-1">
+                {(finanzas.cargos || []).length === 0 ? (
+                  <p className={`p-4 text-center ${theme.muted}`}>Sin cargos registrados a la cuenta</p>
                 ) : (
-                  finanzas.abonos.map((abono, i) => (
-                    <div
-                      key={i}
-                      className={`flex items-center justify-between p-2 rounded-lg border ${theme.surface} ${theme.border}`}
-                    >
-                      <div className="min-w-0 pr-2">
-                        <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                          -${abono.monto.toFixed(2)}
+                  (finanzas.cargos || []).map((cargo, i) => {
+                    const cat = cargo.categoria || (cargo.sourceType as string) || 'otro';
+                    const badge = CATEGORY_COLORS[cat] || CATEGORY_COLORS.otro;
+                    const isChecked = selectedChargeIndices.has(i);
+                    const qty = cargo.cantidad || 1;
+                    const unitPrice = cargo.precioUnitario || (cargo.monto / qty);
+
+                    return (
+                      <div
+                        key={cargo.id || i}
+                        className={`flex items-center justify-between p-2.5 rounded-lg border transition-all ${
+                          isChecked
+                            ? 'border-rose-400 bg-rose-50/50 dark:bg-rose-950/20 shadow-xs'
+                            : `${theme.surface} ${theme.border} hover:border-slate-400`
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectCharge(i)}
+                            disabled={fieldsLocked}
+                            className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 cursor-pointer shrink-0"
+                            aria-label={`Seleccionar ${cargo.concepto}`}
+                          />
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 border ${badge.bg} ${badge.text} ${badge.border}`}>
+                            {SERVICE_CATEGORY_LABELS[cat as ServiceCategory] || cat.toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-semibold truncate text-slate-900 dark:text-slate-100">
+                              {cargo.concepto}
+                            </p>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                              {qty > 1 && `${qty} x $${unitPrice.toFixed(2)} · `}
+                              {cargo.autoGenerated && (
+                                <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                                  Orden Médica ·{' '}
+                                </span>
+                              )}
+                              {cargo.fecha ? new Date(cargo.fecha).toLocaleDateString('es-MX') : ''}
+                            </p>
+                          </div>
                         </div>
-                        <div className={`text-[10px] truncate ${theme.muted}`}>{abono.fecha}</div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
+                            ${Number(cargo.monto || 0).toFixed(2)}
+                          </span>
+                          {!fieldsLocked && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditCharge(i)}
+                                className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition"
+                                title="Editar concepto o cantidad"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeCharge(i)}
+                                className="p-1 rounded text-red-500 hover:text-red-700 hover:bg-red-500/10 transition"
+                                title="Eliminar cargo definitivamente"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      {!fieldsLocked && (
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* COLUMNA DERECHA: BALANCE, ABONOS Y COBRANZA */}
+            <div className="md:col-span-12 xl:col-span-5 space-y-4 min-w-0">
+              {/* Tarjeta de Liquidación y Desglose */}
+              <div className={`p-4 rounded-xl border ${theme.panelAlt} ${theme.border} space-y-3`}>
+                <div className="flex items-center justify-between">
+                  <h4 className={`font-bold text-xs uppercase tracking-wider ${theme.muted}`}>
+                    Liquidación de la Cuenta
+                  </h4>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                    {patient.aseguradora || 'Particular'}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 text-xs pt-1">
+                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                    <span>Subtotal de Cargos:</span>
+                    <span className="font-mono font-bold">${totals.subtotalBruto.toFixed(2)}</span>
+                  </div>
+
+                  {totals.descuentoMonto > 0 && (
+                    <div className="flex justify-between text-amber-600 dark:text-amber-400 font-semibold">
+                      <span>Descuento aplicado:</span>
+                      <span className="font-mono font-bold">-${totals.descuentoMonto.toFixed(2)}</span>
+                    </div>
+                  )}
+
+                  {finanzas.aplicaIva && (
+                    <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                      <span>IVA (16%):</span>
+                      <span className="font-mono font-bold">${totals.ivaMonto.toFixed(2)}</span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-between font-bold text-sm pt-2 border-t border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100">
+                    <span>Total de la Cuenta:</span>
+                    <span className="font-mono font-black text-mdc-blue dark:text-blue-300">
+                      ${totals.totalNeto.toFixed(2)} MXN
+                    </span>
+                  </div>
+
+                  {patient.aseguradora && patient.aseguradora !== 'Particular' && (
+                    <>
+                      <div className="flex justify-between text-teal-700 dark:text-teal-300 text-[11px] pt-1">
+                        <span>Cobertura Estimada Aseguradora:</span>
+                        <span className="font-mono font-bold">-${totals.cargoAseguradora.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-purple-700 dark:text-purple-300 text-[11px]">
+                        <span>Deducible + Coaseguro Paciente:</span>
+                        <span className="font-mono font-bold">${(totals.deducible + totals.coaseguro).toFixed(2)}</span>
+                      </div>
+                    </>
+                  )}
+
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-bold text-xs pt-1">
+                    <span>Abonos / Pagos Recibidos:</span>
+                    <span className="font-mono font-black">-${totals.totalAbonos.toFixed(2)}</span>
+                  </div>
+
+                  <div className="pt-3 border-t-2 border-slate-300 dark:border-slate-600 flex justify-between items-center">
+                    <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                      Saldo Pendiente Paciente:
+                    </span>
+                    <span className={`text-xl font-mono font-black ${totals.saldoPendientePaciente <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      ${totals.saldoPendientePaciente.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Módulo de Abonos y Pagos */}
+              <div className={`p-4 rounded-xl border space-y-3 ${theme.panelAlt} ${theme.border}`}>
+                <h4 className={`font-bold text-xs sm:text-sm ${theme.text} flex items-center gap-1.5`}>
+                  <Wallet className="w-4 h-4 text-emerald-500" />
+                  <span>Historial de Pagos / Abonos ({finanzas.abonos?.length || 0})</span>
+                </h4>
+
+                {!fieldsLocked && (
+                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                    <input
+                      type="text"
+                      placeholder="Referencia o Forma de Pago (Ej. Tarjeta Terminal 1, Efectivo)..."
+                      value={newPayment.concepto}
+                      onChange={(e) => setNewPayment({ ...newPayment, concepto: e.target.value })}
+                      className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                      <div className="sm:col-span-7 min-w-0">
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder="Monto a abonar $"
+                          value={newPayment.monto}
+                          onChange={(e) => setNewPayment({ ...newPayment, monto: e.target.value })}
+                          className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
+                        />
+                      </div>
+                      <div className="sm:col-span-5 min-w-0">
                         <button
                           type="button"
-                          onClick={() => removePayment(i)}
-                          className="text-red-500 hover:text-red-700 p-1 shrink-0 rounded hover:bg-red-500/10 transition"
-                          title="Eliminar abono"
+                          onClick={addPayment}
+                          disabled={!newPayment.monto}
+                          className="w-full py-2 px-2.5 text-xs font-bold flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow-xs disabled:opacity-50"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Registrar Pago</span>
                         </button>
-                      )}
+                      </div>
                     </div>
-                  ))
+                  </div>
                 )}
+
+                <div className="space-y-1.5 text-xs max-h-44 overflow-y-auto pr-1">
+                  {(finanzas.abonos || []).length === 0 ? (
+                    <p className={`p-3 text-center ${theme.muted}`}>Sin abonos registrados</p>
+                  ) : (
+                    (finanzas.abonos || []).map((abono, i) => (
+                      <div
+                        key={i}
+                        className={`flex items-center justify-between p-2 rounded-lg border ${theme.surface} ${theme.border}`}
+                      >
+                        <div className="min-w-0 pr-2">
+                          <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            -${abono.monto.toFixed(2)}
+                          </div>
+                          <div className={`text-[10px] truncate ${theme.muted}`}>{abono.fecha}</div>
+                        </div>
+                        {!fieldsLocked && (
+                          <button
+                            type="button"
+                            onClick={() => removePayment(i)}
+                            className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-500/10 transition"
+                            title="Eliminar abono"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </HisPanel>
+      )}
+
+      {/* VISTA 2: CONVENIO Y SINIESTROS */}
+      {activeSubTab === 'seguros' && (
+        <div className="space-y-4">
+          <InsuranceSiniestrosPanel patient={patient} theme={theme} />
+
+          {/* Calculadora de Deducible y Coaseguro */}
+          <div className={`p-4 rounded-xl border ${theme.panelAlt} ${theme.border} space-y-4`}>
+            <h4 className={`font-bold text-sm ${theme.text} flex items-center gap-2`}>
+              <Calculator className="w-4 h-4 text-cyan-500" />
+              <span>Calculadora de Cobertura de Póliza ({patient.aseguradora})</span>
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>
+                  Deducible de la Póliza ($ MXN)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={finanzas.deducible || ''}
+                  onChange={(e) => handleUpdateParameter({ deducible: parseFloat(e.target.value) || 0 })}
+                  placeholder="0.00"
+                  disabled={fieldsLocked}
+                  className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
+                />
+              </div>
+
+              <div>
+                <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>
+                  Coaseguro (%)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={finanzas.coaseguroPorcentaje || ''}
+                  onChange={(e) =>
+                    handleUpdateParameter({ coaseguroPorcentaje: parseFloat(e.target.value) || 0 })
+                  }
+                  placeholder="Ej. 10%"
+                  disabled={fieldsLocked}
+                  className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
+                />
+              </div>
+
+              <div>
+                <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>
+                  Tope Máximo de Coaseguro ($ MXN)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={finanzas.topeCoaseguro || ''}
+                  onChange={(e) =>
+                    handleUpdateParameter({ topeCoaseguro: parseFloat(e.target.value) || 0 })
+                  }
+                  placeholder="Ej. 35000.00"
+                  disabled={fieldsLocked}
+                  className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
+                />
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-bold text-cyan-950 dark:text-cyan-200">
+              <div>
+                <span className="block text-[10px] uppercase text-cyan-800 dark:text-cyan-300">
+                  Cargo Cubierto Aseguradora:
+                </span>
+                <span className="font-mono text-base font-black">${totals.cargoAseguradora.toFixed(2)}</span>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase text-cyan-800 dark:text-cyan-300">
+                  Total Coaseguro Paciente:
+                </span>
+                <span className="font-mono text-base font-black">${totals.coaseguro.toFixed(2)}</span>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase text-cyan-800 dark:text-cyan-300">
+                  Responsabilidad Neta Paciente:
+                </span>
+                <span className="font-mono text-base font-black">${totals.cargoPaciente.toFixed(2)}</span>
               </div>
             </div>
           </div>
         </div>
-      </HisPanel>
+      )}
+
+      {/* VISTA 3: RECIBO OFICIAL MEMBRETADO */}
+      {activeSubTab === 'recibo' && (
+        <div className="p-6 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl space-y-6 text-slate-900 dark:text-slate-100 max-w-4xl mx-auto">
+          {/* Header del Recibo Membretado */}
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b-2 border-mdc-navy">
+            <div className="flex items-center gap-3">
+              <img src={logoUrl} alt="Médica de la Ciudad" className="h-12 w-auto object-contain" />
+              <div>
+                <h3 className="text-base font-black uppercase text-mdc-navy dark:text-sky-300 leading-tight">
+                  Hospital Médica de la Ciudad
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
+                  Atención Médica Quirúrgica y Especialidades · Estado de Cuenta Oficial
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-mdc-navy text-white">
+                RECIBO #{patient.id}
+              </span>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                {new Date().toLocaleDateString('es-MX', { dateStyle: 'long' })}
+              </p>
+            </div>
+          </div>
+
+          {/* Datos del Paciente */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border text-xs">
+            <div>
+              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">Paciente</span>
+              <span className="font-bold text-sm">{patient.nombre}</span>
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">Folio</span>
+              <span className="font-mono font-bold">{patient.id}</span>
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">Convenio / Póliza</span>
+              <span className="font-bold">{patient.aseguradora || 'Particular'}</span>
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">Ingreso</span>
+              <span className="font-semibold">{patient.fechaIngreso || '—'}</span>
+            </div>
+          </div>
+
+          {/* Tabla de Conceptos */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr className="border-b-2 border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase font-bold text-[10px]">
+                  <th className="py-2.5 px-3">#</th>
+                  <th className="py-2.5 px-3">Concepto / Procedimiento / Insumo</th>
+                  <th className="py-2.5 px-3 text-center">Cant.</th>
+                  <th className="py-2.5 px-3 text-right">Unitario</th>
+                  <th className="py-2.5 px-3 text-right">Importe</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                {(finanzas.cargos || []).map((c, idx) => {
+                  const qty = c.cantidad || 1;
+                  const unit = c.precioUnitario || c.monto / qty;
+                  return (
+                    <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="py-2 px-3 text-slate-500 font-mono">{idx + 1}</td>
+                      <td className="py-2 px-3 font-semibold">{c.concepto}</td>
+                      <td className="py-2 px-3 text-center font-mono">{qty}</td>
+                      <td className="py-2 px-3 text-right font-mono">${unit.toFixed(2)}</td>
+                      <td className="py-2 px-3 text-right font-mono font-bold">${Number(c.monto).toFixed(2)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Resumen del Recibo */}
+          <div className="flex justify-end">
+            <div className="w-72 space-y-1.5 text-xs p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700">
+              <div className="flex justify-between">
+                <span className="text-slate-600 dark:text-slate-400">Subtotal:</span>
+                <span className="font-mono font-bold">${totals.subtotalBruto.toFixed(2)}</span>
+              </div>
+              {totals.descuentoMonto > 0 && (
+                <div className="flex justify-between text-amber-600 font-semibold">
+                  <span>Descuento:</span>
+                  <span className="font-mono font-bold">-${totals.descuentoMonto.toFixed(2)}</span>
+                </div>
+              )}
+              {finanzas.aplicaIva && (
+                <div className="flex justify-between">
+                  <span className="text-slate-600 dark:text-slate-400">IVA (16%):</span>
+                  <span className="font-mono font-bold">${totals.ivaMonto.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between font-bold text-sm pt-1 border-t text-mdc-navy dark:text-sky-300">
+                <span>Total:</span>
+                <span className="font-mono font-black">${totals.totalNeto.toFixed(2)} MXN</span>
+              </div>
+              <div className="flex justify-between text-emerald-600 font-semibold">
+                <span>Abonado:</span>
+                <span className="font-mono font-bold">-${totals.totalAbonos.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-black text-sm pt-1 border-t text-rose-600 dark:text-rose-400">
+                <span>Saldo Pendiente:</span>
+                <span className="font-mono">${totals.saldoPendientePaciente.toFixed(2)} MXN</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Acciones de Impresión */}
+          <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => printHospitalReceipt(patient, finanzas, logoUrl)}
+              className="px-4 py-2.5 rounded-xl font-bold text-xs bg-mdc-blue hover:bg-blue-700 text-white flex items-center gap-2 shadow-md transition"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Imprimir Recibo Oficial</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE EDICIÓN RÁPIDA DE CARGO */}
+      {editingChargeIndex !== null && editChargeForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
+          <div className={`w-full max-w-md rounded-2xl border-2 shadow-2xl p-5 space-y-4 ${theme.surface} ${theme.border}`}>
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
+              <h3 className={`font-bold text-sm ${theme.text} flex items-center gap-2`}>
+                <Edit3 className="w-4 h-4 text-mdc-blue" />
+                <span>Editar Concepto de la Cuenta</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingChargeIndex(null);
+                  setEditChargeForm(null);
+                }}
+                className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>
+                  Descripción / Concepto
+                </label>
+                <input
+                  type="text"
+                  value={editChargeForm.concepto}
+                  onChange={(e) => setEditChargeForm({ ...editChargeForm, concepto: e.target.value })}
+                  className={`w-full p-2.5 rounded-lg border text-xs font-semibold ${theme.input}`}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>
+                    Cantidad
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={editChargeForm.cantidad || 1}
+                    onChange={(e) =>
+                      setEditChargeForm({
+                        ...editChargeForm,
+                        cantidad: parseInt(e.target.value, 10) || 1,
+                      })
+                    }
+                    className={`w-full p-2.5 rounded-lg border text-xs text-center font-bold ${theme.input}`}
+                  />
+                </div>
+
+                <div>
+                  <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>
+                    Precio Unitario ($)
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={editChargeForm.precioUnitario || editChargeForm.monto}
+                    onChange={(e) =>
+                      setEditChargeForm({
+                        ...editChargeForm,
+                        precioUnitario: parseFloat(e.target.value) || 0,
+                      })
+                    }
+                    className={`w-full p-2.5 rounded-lg border text-xs font-bold ${theme.input}`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>
+                  Descuento en este Concepto ($)
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={editChargeForm.descuento || ''}
+                  onChange={(e) =>
+                    setEditChargeForm({
+                      ...editChargeForm,
+                      descuento: parseFloat(e.target.value) || 0,
+                    })
+                  }
+                  placeholder="0.00"
+                  className={`w-full p-2.5 rounded-lg border text-xs font-bold ${theme.input}`}
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingChargeIndex(null);
+                    setEditChargeForm(null);
+                  }}
+                  className="px-3 py-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveEditCharge}
+                  className="px-4 py-2 rounded-lg text-xs font-bold bg-mdc-blue hover:bg-blue-700 text-white shadow-sm flex items-center gap-1.5"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Guardar Cambios</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
