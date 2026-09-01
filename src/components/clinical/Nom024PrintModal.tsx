@@ -376,7 +376,7 @@ export function Nom024PrintModal({
                     <p className={`text-xs ${theme.muted} leading-relaxed`}>{doc.description}</p>
                   </div>
 
-                  {/* Acciones de impresión (Prellenado vs En Blanco) */}
+                  {/* Acciones de visualización y generación */}
                   <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -385,10 +385,10 @@ export function Nom024PrintModal({
                         onClose();
                       }}
                       className="py-2 px-2.5 rounded-lg bg-[#0B2F64] hover:bg-[#1F4E79] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition active:scale-98"
-                      title="Imprime con los datos actuales del paciente capturados en el sistema"
+                      title="Muestra la ventana del documento generado con los datos actuales del paciente"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-blue-200" />
-                      <span>Prellenado</span>
+                      <span>Ver Prellenado</span>
                     </button>
                     <button
                       type="button"
@@ -397,7 +397,7 @@ export function Nom024PrintModal({
                         onClose();
                       }}
                       className={`py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-98 ${theme.border} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`}
-                      title="Imprime el formato oficial con membrete y líneas en blanco para llenado manual al pie de cama"
+                      title="Muestra la ventana del formato oficial en blanco para llenado manual"
                     >
                       <Printer className="w-3.5 h-3.5 text-slate-500" />
                       <span>En blanco</span>

@@ -16,7 +16,7 @@ import {
   HOSPITAL_LEGAL_NOTE,
 } from '../constants/hospitalBranding';
 import { openUrlPreview } from '../utils/filePreview';
-import { escapeHtml } from '../utils/print';
+import { escapeHtml, buildPrintToolbar } from '../utils/print';
 
 interface Props {
   theme: Theme;
@@ -270,7 +270,7 @@ export function PharmacyView({
                     '/data/Plantilla_Inventario_Farmacia_MediSwift.xlsx',
                     'Plantilla_Inventario_Farmacia_MediSwift.xlsx',
                     'Plantilla inventario farmacia',
-                  ).catch((e) => {
+                  ).catch((e: unknown) => {
                     console.error(e);
                     onNotify?.('No se pudo abrir la vista previa de la plantilla.', 'error');
                   });
@@ -349,10 +349,15 @@ export function PharmacyView({
       color: #475569;
       line-height: 1.4;
     }
-    @media print { body { padding: 0; } }
+    @media print {
+      body { padding: 0; }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
+  ${buildPrintToolbar('Inventario de Farmacia y Caducidades')}
+
   <div class="header">
     <div class="header-left">
       <img src="${HOSPITAL_LOGO_BASE64}" alt="${HOSPITAL_NAME}" class="hosp-logo" />
@@ -411,8 +416,6 @@ export function PharmacyView({
     <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
     <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
   </footer>
-
-  <script>window.onload = () => { window.print(); }</script>
 </body>
 </html>`);
                   win.document.close();

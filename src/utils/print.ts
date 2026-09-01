@@ -80,6 +80,24 @@ export function buildPhysicianFooterHtml(physician?: PrintPhysician): string {
   return buildClinicalSignFooter(physician);
 }
 
+export function buildPrintToolbar(title: string): string {
+  return `
+  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:8px;margin-bottom:16px;box-shadow:0 4px 12px rgba(0,0,0,0.2);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">Documento Generado</span>
+      <span style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(title)}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;shrink:0;">
+      <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;">
+        🖨️ Imprimir
+      </button>
+      <button type="button" onclick="window.close()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
+        ✖️ Cerrar
+      </button>
+    </div>
+  </div>`;
+}
+
 export function printClinicalDocument(
   title: string,
   contentHtml: string,
@@ -88,7 +106,7 @@ export function printClinicalDocument(
 ) {
   const win = window.open('', '_blank', 'width=850,height=1100');
   if (!win) {
-    alert('Permite ventanas emergentes para imprimir.');
+    alert('Permite ventanas emergentes para visualizar el documento.');
     return;
   }
 
@@ -194,11 +212,13 @@ export function printClinicalDocument(
     .doc-footer-static strong { color: #0f172a; }
     @media print {
       body { padding: 0; }
-      .no-print { display: none; }
+      .no-print { display: none !important; }
     }
   </style>
 </head>
 <body>
+  ${buildPrintToolbar(title)}
+
   <div class="header">
     <div class="header-left">
       ${logoBlock}
@@ -224,8 +244,6 @@ export function printClinicalDocument(
     <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
     <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
   </footer>
-
-  <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`);
   win.document.close();
@@ -392,10 +410,13 @@ export function printResumenDerechohabiencia(
     .doc-footer-static strong { color: #0f172a; }
     @media print {
       body { padding: 0; max-height: none; }
+      .no-print { display: none !important; }
     }
   </style>
 </head>
 <body>
+  ${buildPrintToolbar('Resumen Médico de Atención — ' + patient.nombre)}
+
   <div class="header">
     <div class="header-left">
       ${logoBlock}
@@ -434,8 +455,6 @@ export function printResumenDerechohabiencia(
     <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
     <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
   </footer>
-
-  <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`);
   win.document.close();
@@ -676,6 +695,7 @@ export function printRecetaMedica(
     @media print {
       body { margin: 0; }
       .rx-sheet { page-break-after: avoid; }
+      .no-print { display: none !important; }
     }
     @media screen {
       body { padding: 12px; background: #e2e8f0; }
@@ -684,12 +704,13 @@ export function printRecetaMedica(
   </style>
 </head>
 <body>
+  ${buildPrintToolbar('Receta Médica Oficial — ' + patient.nombre)}
+
   <div class="rx-sheet">
     ${slipPatient}
     <div class="rx-cut-line"><span>✂ Recortar por aquí — media carta (2 por hoja)</span></div>
     ${slipHospital}
   </div>
-  <script>window.onload = () => { window.print(); }</script>
 </body>
 </html>`);
   win.document.close();
@@ -790,10 +811,15 @@ export function printTriageSheet(
       color: #475569;
       line-height: 1.4;
     }
-    @media print { body { padding: 0; } }
+    @media print {
+      body { padding: 0; }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
+  ${buildPrintToolbar('Hoja de Triage y Signos Vitales — ' + patient.nombre)}
+
   <div class="header">
     <div class="header-left">
       ${logo}
@@ -852,8 +878,6 @@ export function printTriageSheet(
     <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
     <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
   </footer>
-
-  <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`);
   win.document.close();
@@ -939,10 +963,15 @@ export function printAccountStatement(
       color: #475569;
       line-height: 1.4;
     }
-    @media print { body { padding: 0; } }
+    @media print {
+      body { padding: 0; }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
+  ${buildPrintToolbar('Estado de Cuenta Hospitalario — ' + patient.nombre)}
+
   <div class="header">
     <div class="header-left">
       ${logo}
@@ -1045,8 +1074,6 @@ export function printAccountStatement(
     <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
     <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
   </footer>
-
-  <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`);
   win.document.close();
@@ -1247,10 +1274,13 @@ export function printHospitalReceipt(
     }
     @media print {
       body { padding: 0; }
+      .no-print { display: none !important; }
     }
   </style>
 </head>
 <body>
+  ${buildPrintToolbar('Recibo Oficial de Cobro — REC-' + patient.id)}
+
   <div class="header">
     <div class="header-left">
       ${logo}
@@ -1370,8 +1400,6 @@ export function printHospitalReceipt(
     <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
     <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
   </footer>
-
-  <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`);
   win.document.close();
@@ -1536,10 +1564,10 @@ function nom024Footer(): string {
   </footer>`;
 }
 
-/** Genera una ventana de impresión estándar para documentos NOM-024 */
+/** Genera una ventana de visualización estándar para documentos NOM-024 */
 function openNom024Win(title: string, bodyHtml: string): void {
   const win = window.open('', '_blank', 'width=860,height=1100');
-  if (!win) { alert('Permite ventanas emergentes para imprimir.'); return; }
+  if (!win) { alert('Permite ventanas emergentes para visualizar el documento.'); return; }
   win.document.write(`<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1548,8 +1576,8 @@ function openNom024Win(title: string, bodyHtml: string): void {
   <style>${nom024BaseStyles()}</style>
 </head>
 <body>
+  ${buildPrintToolbar(title)}
   ${bodyHtml}
-  <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`);
   win.document.close();
