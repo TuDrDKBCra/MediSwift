@@ -16,12 +16,11 @@ import {
   makeClinicalEvent,
   appendClinicalEvent,
 } from '../utils/clinicalEvents';
-import { ClipboardList, FileText, Calendar, AlertTriangle, Printer, Sparkles } from '../constants/icons';
+import { ClipboardList, FileText, Calendar, AlertTriangle, Printer } from '../constants/icons';
 import type { UserProfile } from '../types/auth';
 import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
-import { ClinicalPdfEngine } from '../utils/clinicalPdfEngine';
-import { parseNotaFromPatient, compileNotaMedicaText } from '../types/nom004';
+import { printOfficialByEventType } from '../utils/printOfficialClinical';
 import { ClinicalDocRow } from './clinical/ClinicalDocRow';
 import { Nom024PrintModal } from './clinical/Nom024PrintModal';
 import { subscribeClinicalNotes, hardDeleteNote, softDeleteNoteInGrace, updateNoteInGrace } from '../services/clinicalNotesService';
@@ -99,35 +98,14 @@ export function PatientVisitHub({
       patch.esAmbulatorio = false;
     }
     onSave(patch);
-    const action = FOLLOW_UP_ACTIONS.find((a) => a.id === type);
-    if (action?.tab) onOpenTab(action.tab);
+    printOfficialByEventType(patient, type, { profile, event, body: extra?.body });
   };
 
   const visibleEvents = (list: ClinicalEvent[]) =>
     list.filter((e) => !e.deleted || isAdmin);
 
-  const previewEvent = async (e: ClinicalEvent) => {
-    if (e.type === 'historia_clinica' && patient.historiaClinicaNom004) {
-      try {
-        await ClinicalPdfEngine.exportAndPreviewPdf(
-          patient,
-          parseNotaFromPatient(patient.historiaClinicaNom004, typeof patient.notaMedica === 'string' ? patient.notaMedica : ''),
-          profile,
-        );
-        return;
-      } catch {
-        /* fallback HTML */
-      }
-    }
-    openPrintableClinicalPopup(patient, {
-      title: e.title,
-      kindLabel: CLINICAL_EVENT_LABELS[e.type],
-      body: e.body || compileNotaMedicaText(parseNotaFromPatient(patient.historiaClinicaNom004, typeof patient.notaMedica === 'string' ? patient.notaMedica : '')) || 'Documento registrado en el expediente.',
-      createdAt: e.createdAt,
-      author: e.createdBy || actor.actorNombre,
-      revisions: e.revisions,
-      lockedLabel: e.deleted ? 'Documento marcado como eliminado (huella conservada).' : undefined,
-    });
+  const previewEvent = (e: ClinicalEvent) => {
+    printOfficialByEventType(patient, e.type, { profile, event: e, body: e.body });
   };
 
   const previewNote = (n: ClinicalNoteRecord) => {
@@ -227,7 +205,7 @@ export function PatientVisitHub({
                     isAdmin={isAdmin}
                     canWrite={canWrite && !readOnly}
                     deleted={e.deleted}
-                    onView={() => void previewEvent(e)}
+                    onView={() => previewEvent(e)}
                     onEdit={() => setEditing({ kind: 'event', id: e.id, title: e.title, body: e.body || '' })}
                     onDelete={() => {
                       if (!confirm('¿Eliminar este documento? Quedará huella en la bitácora (30 min).')) return;
@@ -295,35 +273,19 @@ export function PatientVisitHub({
 
         {panel === 'acciones' && (
           <div className="space-y-3">
-            {/* Banner destacado: Formatos Oficiales NOM-024 */}
-            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] text-white shadow-md flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-white/10 text-white">
-                  <Printer className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-black uppercase tracking-wide">
-                    Documentos Clínicos Oficiales NOM-024
-                  </h4>
-                  <p className="text-[11px] text-blue-100 font-medium">
-                    8 formatos membretados: Indicaciones, Evolución, Interconsulta, Egreso, Quirúrgica, Enfermería, etc.
-                  </p>
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className={`text-sm ${theme.muted}`}>
+                Elija un documento: se registra en el expediente y se abre su formato oficial de impresión.
+              </p>
               <button
                 type="button"
                 onClick={() => setShowNom024Modal(true)}
-                className="px-3.5 py-2 rounded-xl bg-white text-[#0B2F64] font-black text-xs hover:bg-blue-50 shadow-sm transition transform active:scale-98 flex items-center gap-1.5"
+                className="his-btn-secondary text-xs min-h-[36px] px-3 inline-flex items-center gap-1.5"
               >
-                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                <span>Imprimir Formatos (8 Docs)</span>
+                <Printer className="w-3.5 h-3.5" />
+                Más formatos
               </button>
             </div>
-
-            <p className={`text-sm ${theme.muted}`}>
-              Para pacientes de reconsulta o seguimiento: elija el documento a generar. Se registra en el historial
-              digital.
-            </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {FOLLOW_UP_ACTIONS.map((a) => {
                 const isNotaAlta = a.id === 'nota_alta';
@@ -462,7 +424,7 @@ export function PatientVisitHub({
                         isAdmin={isAdmin}
                         canWrite={canWrite && !readOnly}
                         deleted={e.deleted}
-                        onView={() => void previewEvent(e)}
+                        onView={() => previewEvent(e)}
                         onEdit={() => setEditing({ kind: 'event', id: e.id, title: e.title, body: e.body || '' })}
                         onDelete={() => {
                           if (!confirm('¿Eliminar este documento? Quedará huella (30 min).')) return;

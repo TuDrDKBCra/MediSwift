@@ -44,7 +44,7 @@ export function ClinicalCommandCenter({
 }: Props) {
   const [activeTab, setActiveTab] = useState<'macros' | 'emergency' | 'rx'>('macros');
   const [lastApplied, setLastApplied] = useState<string | null>(null);
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const handleSoapClick = (macro: SoapMacro) => {
     if (readOnly) return;
@@ -69,24 +69,17 @@ export function ClinicalCommandCenter({
 
   return (
     <div
-      className={`sticky top-0 z-30 rounded-2xl border backdrop-blur-md shadow-md transition-all ${theme.panelAlt} ${theme.border} ${className}`}
+      className={`rounded-xl border ${theme.panelAlt} ${theme.border} ${className}`}
       role="toolbar"
-      aria-label="Centro de Comando Clínico y Acciones Rápidas para Médicos"
+      aria-label="Asistente clínico"
     >
-      {/* Barra superior de control */}
-      <div className="px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800/70">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-gradient-to-r from-mdc-blue to-mdc-teal text-white shadow-xs">
-            <Zap className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-              Clinical Command Center
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-mdc-teal/15 text-teal-700 dark:text-teal-300">
-                1-Click Assist · {patient.nombre || 'Paciente'}
-              </span>
-            </span>
-          </div>
+      <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Zap className="w-4 h-4 text-mdc-teal shrink-0" />
+          <span className={`text-xs font-bold ${theme.text}`}>Asistente clínico</span>
+          <span className={`text-[10px] ${theme.muted} hidden sm:inline`}>
+            Plantillas SOAP, urgencias y recetas · {patient.nombre || 'Paciente'}
+          </span>
         </div>
 
         {/* Notificación de aplicación exitosa */}
@@ -106,14 +99,14 @@ export function ClinicalCommandCenter({
                 setActiveTab('macros');
                 setIsExpanded(true);
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'macros' && isExpanded
-                  ? 'bg-white dark:bg-slate-900 text-mdc-blue dark:text-mdc-teal shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-white dark:bg-[#0F172A] text-[#0B2F64] dark:text-blue-300 shadow-xs'
+                  : `${theme.muted} hover:${theme.text}`
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>SOAP Macros ({CLINICAL_SOAP_MACROS.length})</span>
+              <span>SOAP ({CLINICAL_SOAP_MACROS.length})</span>
             </button>
             <button
               type="button"
@@ -121,14 +114,14 @@ export function ClinicalCommandCenter({
                 setActiveTab('emergency');
                 setIsExpanded(true);
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'emergency' && isExpanded
-                  ? 'bg-red-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-red-700 text-white shadow-xs'
+                  : `${theme.muted}`
               }`}
             >
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-              <span>Códigos Urgencia ({EMERGENCY_ORDER_BUNDLES.length})</span>
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Urgencia ({EMERGENCY_ORDER_BUNDLES.length})</span>
             </button>
             <button
               type="button"
@@ -136,14 +129,14 @@ export function ClinicalCommandCenter({
                 setActiveTab('rx');
                 setIsExpanded(true);
               }}
-              className={`px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === 'rx' && isExpanded
-                  ? 'bg-teal-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-teal-700 text-white shadow-xs'
+                  : `${theme.muted}`
               }`}
             >
               <Pill className="w-3.5 h-3.5" />
-              <span>Esquemas Rx ({HIGH_FREQUENCY_RX_REGIMENS.length})</span>
+              <span>Recetas ({HIGH_FREQUENCY_RX_REGIMENS.length})</span>
             </button>
           </div>
 
@@ -152,7 +145,7 @@ export function ClinicalCommandCenter({
             <button
               type="button"
               onClick={onOpenCalculators}
-              className="p-2 min-h-[36px] min-w-[36px] rounded-xl bg-slate-200/70 dark:bg-slate-800/80 hover:bg-slate-300 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center justify-center"
+              className={`p-2 min-h-[36px] min-w-[36px] rounded-lg border ${theme.border} ${theme.panelAlt} ${theme.text} text-xs font-bold flex items-center justify-center`}
               title="Calculadoras Médicas (TFG, Déficit de agua, Alvarado, CURB-65)"
             >
               <Zap className="w-4 h-4 text-amber-500" />
@@ -162,7 +155,7 @@ export function ClinicalCommandCenter({
             <button
               type="button"
               onClick={onOpenVademecum}
-              className="p-2 min-h-[36px] min-w-[36px] rounded-xl bg-slate-200/70 dark:bg-slate-800/80 hover:bg-slate-300 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center justify-center"
+              className={`p-2 min-h-[36px] min-w-[36px] rounded-lg border ${theme.border} ${theme.panelAlt} ${theme.text} text-xs font-bold flex items-center justify-center`}
               title="Consultar Vademécum Farmacológico"
             >
               <BookOpen className="w-4 h-4 text-teal-500" />
@@ -173,8 +166,8 @@ export function ClinicalCommandCenter({
           <button
             type="button"
             onClick={() => setIsExpanded(!isExpanded)}
-            className="p-2 min-h-[36px] min-w-[36px] rounded-xl bg-slate-200/70 dark:bg-slate-800/80 hover:bg-slate-300 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center justify-center"
-            title={isExpanded ? 'Colapsar barra de comando' : 'Expandir barra de comando'}
+            className={`p-2 min-h-[36px] min-w-[36px] rounded-lg border ${theme.border} ${theme.panelAlt} ${theme.text} text-xs font-bold flex items-center justify-center`}
+            title={isExpanded ? 'Colapsar asistente' : 'Expandir asistente'}
             aria-expanded={isExpanded}
           >
             {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}

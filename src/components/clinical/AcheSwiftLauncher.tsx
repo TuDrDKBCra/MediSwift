@@ -91,20 +91,17 @@ export function AcheSwiftLauncher({
 
   if (variant === 'banner') {
     return (
-      <div className={`p-3.5 rounded-2xl bg-gradient-to-r from-blue-900/40 via-sky-900/30 to-slate-900 border-2 border-cyan-500/30 flex flex-wrap items-center justify-between gap-3 shadow-md ${className}`}>
+      <div className={`p-3 rounded-xl border border-slate-400 dark:border-slate-600 bg-white dark:bg-[#192642] flex flex-wrap items-center justify-between gap-3 ${className}`}>
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2.5 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-400/40 shrink-0">
+          <div className="p-2 rounded-lg bg-[#0B2F64]/10 dark:bg-blue-400/15 text-[#0B2F64] dark:text-blue-300 shrink-0">
             <Stethoscope className="w-5 h-5" strokeWidth={2} />
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-black text-white flex items-center gap-1.5 flex-wrap">
-              <span>Generar Formato en Ache-Swift</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-extrabold uppercase border border-cyan-400/30">
-                Directo sin menús
-              </span>
+            <div className="text-xs font-bold text-slate-950 dark:text-white">
+              Ache-Swift — editor de historia clínica
             </div>
-            <p className="text-[11px] text-slate-300">
-              Selecciona el tipo de nota en el desplegable y ve directo al documento sin menús intermedios
+            <p className="text-[11px] text-slate-700 dark:text-slate-200">
+              Abre el formato de la nota en una ventana dedicada.
             </p>
           </div>
         </div>
@@ -117,7 +114,7 @@ export function AcheSwiftLauncher({
               setSelectedDocTipo(val);
               handleLaunch(val);
             }}
-            className="px-3 py-2 text-xs font-bold rounded-xl bg-slate-800 text-white border border-cyan-400/40 focus:ring-2 focus:ring-cyan-400 focus:outline-none min-h-[40px] cursor-pointer"
+            className="px-3 py-2 text-xs font-bold rounded-lg bg-white dark:bg-[#0F172A] text-slate-950 dark:text-white border border-slate-400 dark:border-slate-500 focus:ring-2 focus:ring-[#1F4E79] focus:outline-none min-h-[40px] cursor-pointer"
             aria-label="Seleccionar tipo de nota para generar directamente"
           >
             {ACHE_SWIFT_NOTE_TYPES.map((t) => (
@@ -130,10 +127,10 @@ export function AcheSwiftLauncher({
           <button
             type="button"
             onClick={() => handleLaunch()}
-            className="his-btn-primary text-xs font-black px-4 py-2 shrink-0 flex items-center gap-1.5 shadow-md bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl min-h-[40px] transition active:scale-95"
+            className="his-btn-primary text-xs font-bold px-4 py-2 shrink-0 flex items-center gap-1.5 min-h-[40px]"
             title="Abrir nota seleccionada directamente"
           >
-            <span>Ir a la Nota</span>
+            <span>Abrir nota</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </button>
         </div>

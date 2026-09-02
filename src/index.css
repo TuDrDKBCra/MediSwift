@@ -181,6 +181,15 @@
   }
 
   /* Contraste reforzado WCAG AAA/AA en modo claro */
+  html[data-theme='light'] section[id^='sec-'] {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #94a3b8 !important;
+  }
+  html[data-theme='light'] section[id^='sec-'] h3 {
+    color: #0b2f64 !important;
+  }
+
   html[data-theme='light'] .text-slate-400 {
     color: #334155;
     font-weight: 500;

@@ -1873,9 +1873,12 @@ export function printNotaValoracion(
   nota?: NotaMedicaNom004,
   logoUrl?: string,
   physician?: PrintPhysician,
+  variant?: { title?: string; subtitle?: string },
 ): void {
   const logo = logoUrl || HOSPITAL_LOGO_BASE64;
   const n: NotaMedicaNom004 = { ...emptyNotaNom004(), ...nota };
+  const title = variant?.title || 'Nota de Valoración Inicial';
+  const subtitle = variant?.subtitle || 'Historia Clínica y Valoración de Ingreso';
   const field = (label: string, val?: string | null, rows = 3) => {
     if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
     return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
@@ -1894,7 +1897,7 @@ export function printNotaValoracion(
     </div>` : '<div class="field-grid-3">' + ['T.A.','F.C.','F.R.','Temp.','SatO₂','Peso/Talla'].map(l => `<div><span class="field-label">${l}</span><div class="blank-line"></div></div>`).join('') + '</div>';
 
   const body = `
-    ${nom024Header('Nota de Valoración Inicial', 'Historia Clínica y Valoración de Ingreso', logo, patient.id)}
+    ${nom024Header(title, subtitle, logo, patient.id)}
     ${nom024PatientBar(patient)}
 
     <div class="section">
@@ -1950,7 +1953,31 @@ export function printNotaValoracion(
     ${nom024SignBlock(physician)}
     ${nom024Footer()}`;
 
-  openNom024Win('Nota de Valoración Inicial', body);
+  openNom024Win(title, body);
+}
+
+export function printNotaIngresoUrgencias(
+  patient: Patient,
+  nota?: NotaMedicaNom004,
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  printNotaValoracion(patient, nota, logoUrl, physician, {
+    title: 'Nota de Ingreso a Urgencias',
+    subtitle: 'Valoración de primer contacto · Servicio de Urgencias',
+  });
+}
+
+export function printNotaIngresoHospitalizacion(
+  patient: Patient,
+  nota?: NotaMedicaNom004,
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  printNotaValoracion(patient, nota, logoUrl, physician, {
+    title: 'Nota de Ingreso a Hospitalización',
+    subtitle: 'Ingreso a piso · Historia clínica de internamiento',
+  });
 }
 
 // ─── T1.5 NOTA DE EGRESO / ALTA ───────────────────────────────────────────────
@@ -2293,4 +2320,92 @@ export function printNotaQuirurgica(
     ${nom024Footer()}`;
 
   openNom024Win(`Nota ${tipo}`, body);
+}
+
+// ─── SOLICITUD DE LABORATORIO CLÍNICO ─────────────────────────────────────────
+export function printSolicitudLaboratorio(
+  patient: Patient,
+  opts?: {
+    estudios?: string;
+    diagnostico?: string;
+    indicacionesMuestra?: string;
+    prioridad?: string;
+    notas?: string;
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const field = (label: string, val?: string, rows = 2) => {
+    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
+    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  };
+
+  const body = `
+    ${nom024Header('Solicitud de Laboratorio Clínico', 'Estudios de laboratorio y análisis clínicos', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="section-title">Estudios Solicitados</div>
+      ${field('', o.estudios, 6)}
+    </div>
+
+    <div class="section">
+      <div class="field-grid">
+        <div>${field('Diagnóstico presuntivo / justificación', o.diagnostico, 2)}</div>
+        <div>${field('Prioridad', o.prioridad, 1)}</div>
+      </div>
+      ${field('Indicaciones para toma de muestra', o.indicacionesMuestra, 2)}
+      ${o.notas ? field('Notas clínicas', o.notas, 2) : ''}
+    </div>
+
+    ${nom024SignBlock(physician, 'Recibido laboratorio')}
+    ${nom024Footer()}`;
+
+  openNom024Win('Solicitud de Laboratorio Clínico', body);
+}
+
+// ─── SOLICITUD DE IMAGENOLOGÍA ────────────────────────────────────────────────
+export function printSolicitudImagenologia(
+  patient: Patient,
+  opts?: {
+    estudios?: string;
+    regionAnatomica?: string;
+    diagnosticoPresuntivo?: string;
+    indicacionesPreparacion?: string;
+    notas?: string;
+  },
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const o = opts || {};
+  const field = (label: string, val?: string, rows = 2) => {
+    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
+    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  };
+
+  const body = `
+    ${nom024Header('Solicitud de Imagenología y Radiología', 'Estudios de gabinete, rayos X y ultrasonido', logo, patient.id)}
+    ${nom024PatientBar(patient)}
+
+    <div class="section">
+      <div class="section-title">Estudios Solicitados</div>
+      ${field('', o.estudios, 5)}
+    </div>
+
+    <div class="section">
+      <div class="field-grid">
+        <div>${field('Región anatómica', o.regionAnatomica, 1)}</div>
+        <div>${field('Diagnóstico presuntivo', o.diagnosticoPresuntivo, 2)}</div>
+      </div>
+      ${field('Preparación del paciente', o.indicacionesPreparacion, 2)}
+      ${o.notas ? field('Notas clínicas', o.notas, 2) : ''}
+    </div>
+
+    ${nom024SignBlock(physician, 'Recibido imagenología')}
+    ${nom024Footer()}`;
+
+  openNom024Win('Solicitud de Imagenología y Radiología', body);
 }

@@ -20,6 +20,7 @@ export function useThemeMode() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', mode);
+    document.documentElement.classList.toggle('dark', mode === 'dark');
     localStorage.setItem(STORAGE_KEY, mode);
     applyThemeColor(mode);
   }, [mode]);

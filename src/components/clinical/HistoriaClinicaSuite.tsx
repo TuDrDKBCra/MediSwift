@@ -619,13 +619,11 @@ export function HistoriaClinicaSuite({
 
   return (
     <div
-      className={`space-y-4 max-w-7xl animate-in fade-in duration-200 ${
-        isFullScreen
-          ? 'fixed inset-0 z-50 bg-slate-900/95 overflow-y-auto p-4 md:p-8 backdrop-blur-md max-w-none shadow-2xl'
-          : ''
+      className={`flex flex-col w-full min-h-0 h-full ${
+        isFullScreen ? `fixed inset-0 z-50 p-3 overflow-hidden ${theme.bg}` : ''
       }`}
     >
-      {/* 1. STICKY CLINICAL COMMAND CENTER (SOAP Macros, Emergency Triggers, Rx Regimens) */}
+      <div className="shrink-0 space-y-2 mb-3">
       <ClinicalCommandCenter
         patient={patient}
         theme={theme}
@@ -633,58 +631,19 @@ export function HistoriaClinicaSuite({
         onApplySoapMacro={handleApplySoapMacro}
         onApplyEmergencyBundle={handleApplyEmergencyBundle}
         onApplyRxTemplate={handleApplyRxTemplate}
-        onOpenCalculators={() => setShowCalculatorsModal(true)}
-        onOpenVademecum={() => setShowVademecumModal(true)}
       />
 
-      {/* 2. PERSISTENT TELEMETRY GLANCE BAR */}
-      <TelemetryGlanceBar
-        patient={patient}
-        theme={theme}
-        onOpenCalculators={() => setShowCalculatorsModal(true)}
-      />
+      <TelemetryGlanceBar patient={patient} theme={theme} />
 
-      {/* 3. CINTA Y PANEL SUPERIOR DE SECCIONES CLÍNICAS (STICKY TOP RIBBON) */}
-      <div className="sticky top-0 z-30 space-y-2.5 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md pb-3 pt-1 border-b border-slate-200 dark:border-slate-800 shadow-xs">
-        
-        {/* Fila 1: Resumen del Paciente, Modalidad NOM-004, Auditoría y Herramientas Rápidas */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-          
-          {/* Ficha Resumida del Paciente */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#0B2F64]/10 dark:bg-blue-900/30 text-[#0B2F64] dark:text-blue-400 flex items-center justify-center font-bold text-xs shrink-0 border border-blue-200 dark:border-blue-800">
-              <User className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-xs" title={patient.nombre}>
-                  {patient.nombre || 'Paciente'}
-                </span>
-                <span className="text-[10px] font-mono text-slate-400 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  {patient.id}
-                </span>
-              </div>
-              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-semibold mt-0.5">
-                <span>{ageLabel(patient)}</span>
-                <span>•</span>
-                <span>{patient.sexo === 'M' ? 'Masc' : patient.sexo === 'F' ? 'Fem' : 'N/E'}</span>
-                {(patient as any).tipoSangre && (
-                  <>
-                    <span>•</span>
-                    <span className="font-bold text-[#0B2F64] dark:text-blue-400">{(patient as any).tipoSangre}</span>
-                  </>
-                )}
-                {alergiasTexto.trim().length > 0 && (
-                  <span className="text-red-600 dark:text-red-400 font-bold flex items-center gap-0.5 truncate max-w-[150px]">
-                    ⚠️ {alergiasTexto}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+      <div className={`rounded-xl border px-3 py-2 space-y-2 ${theme.panel} ${theme.border}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          {alergiasTexto.trim().length > 0 && (
+            <span className="text-[11px] font-bold text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-950/60 border border-red-300 dark:border-red-800 px-2 py-1 rounded-lg truncate max-w-[220px]">
+              Alergias: {alergiasTexto}
+            </span>
+          )}
 
-          {/* Modalidad NOM-004 */}
-          <div className="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-300 dark:border-slate-700">
+          <div className={`flex items-center gap-1 p-1 rounded-lg border ${theme.border} ${theme.panelAlt}`}>
             <button
               type="button"
               onClick={() => setModalidad('adulto')}
@@ -732,11 +691,11 @@ export function HistoriaClinicaSuite({
               type="button"
               onClick={handleAutorellenarNeg}
               disabled={fieldsLocked}
-              className="py-1.5 px-3 rounded-xl bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] hover:from-[#1F4E79] hover:to-[#1e40af] text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition active:scale-95 disabled:opacity-50 min-h-[36px]"
-              title="Rellena antecedentes negativos estándar en 1-click"
+              className="py-1.5 px-3 rounded-lg bg-[#0B2F64] hover:bg-[#1F4E79] text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 min-h-[36px]"
+              title="Rellena antecedentes negativos estándar"
             >
-              <Sparkles className="w-3.5 h-3.5 text-blue-200" />
-              <span>Autorellenar NEG</span>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>NEG</span>
             </button>
 
             {/* Botón Lista Desplegable Unificado: Solicitudes y Notas */}
@@ -745,6 +704,7 @@ export function HistoriaClinicaSuite({
               profile={profile}
               nota={nota}
               theme={theme}
+              buttonLabel="Formatos"
               onOpenNom024Modal={() => setShowNom024Modal(true)}
               onOpenFormatEditor={(id) => {
                 if (id) setFormatEditorId(id);
@@ -752,23 +712,20 @@ export function HistoriaClinicaSuite({
               }}
             />
 
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-400" />
-              <span>{completedCount}/{activeNavItems.length} ({completionPercentage}%)</span>
-              <button
-                type="button"
-                onClick={() => setShowAuditDetails((p) => !p)}
-                className="text-[11px] text-[#0B2F64] dark:text-blue-400 font-black hover:underline ml-1"
-              >
-                Auditoría {audit.score}%
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowAuditDetails((p) => !p)}
+              className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border ${theme.border} ${theme.panelAlt} ${theme.text}`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-300" />
+              {completedCount}/{activeNavItems.length} · {completionPercentage}%
+            </button>
 
             <button
               type="button"
               onClick={() => setShowCalculatorsModal(true)}
-              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-amber-500 border border-slate-200 dark:border-slate-700 shadow-xs transition"
-              title="Calculadoras Clínicas"
+              className={`p-2 rounded-lg border min-h-[36px] min-w-[36px] ${theme.border} ${theme.panelAlt} text-amber-700 dark:text-amber-300`}
+              title="Calculadoras clínicas"
             >
               <Zap className="w-4 h-4" />
             </button>
@@ -776,7 +733,7 @@ export function HistoriaClinicaSuite({
             <button
               type="button"
               onClick={() => setShowVademecumModal(true)}
-              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-blue-600 border border-slate-200 dark:border-slate-700 shadow-xs transition"
+              className={`p-2 rounded-lg border min-h-[36px] min-w-[36px] ${theme.border} ${theme.panelAlt} text-[#1F4E79] dark:text-blue-300`}
               title="Vademécum"
             >
               <BookOpen className="w-4 h-4" />
@@ -785,8 +742,8 @@ export function HistoriaClinicaSuite({
             <button
               type="button"
               onClick={() => setShowResumenModal(true)}
-              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[#0B2F64] dark:text-blue-400 border border-slate-200 dark:border-slate-700 shadow-xs transition"
-              title="Resumen Clínico SOAP"
+              className={`p-2 rounded-lg border min-h-[36px] min-w-[36px] ${theme.border} ${theme.panelAlt} ${theme.text}`}
+              title="Resumen clínico SOAP"
             >
               <FileText className="w-4 h-4" />
             </button>
@@ -794,8 +751,8 @@ export function HistoriaClinicaSuite({
             <button
               type="button"
               onClick={() => downloadHistoriaClinicaDocx({ ...patient, historiaClinicaNom004: nota }, profile, nota)}
-              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-xs transition"
-              title="Descargar Docx Word"
+              className={`p-2 rounded-lg border min-h-[36px] min-w-[36px] ${theme.border} ${theme.panelAlt} ${theme.text}`}
+              title="Descargar Word"
             >
               <Download className="w-4 h-4" />
             </button>
@@ -842,10 +799,10 @@ export function HistoriaClinicaSuite({
                 key={sec.id}
                 type="button"
                 onClick={() => scrollToSection(sec.id)}
-                className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[34px] ${
+                className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap min-h-[34px] ${
                   isActive
-                    ? 'bg-[#0B2F64] text-white shadow-sm ring-2 ring-blue-400/40 font-black'
-                    : 'bg-white dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/80 border border-slate-200/90 dark:border-slate-700'
+                    ? 'bg-[#0B2F64] text-white'
+                    : `${theme.panelAlt} ${theme.text} border ${theme.border}`
                 }`}
               >
                 <span className={`w-4 h-4 rounded-md flex items-center justify-center text-[10px] font-black shrink-0 ${
@@ -864,15 +821,15 @@ export function HistoriaClinicaSuite({
           })}
         </nav>
       </div>
+      </div>
 
-      {/* 4. FORMULARIOS CLÍNICOS ESTRUCTURADOS (ANCHO COMPLETO 100%) */}
-      <main className="space-y-5 w-full">
+      <main className="flex-1 min-h-0 overflow-y-auto w-full">
         <HisPanel
-          title="Hospital Médica de la Ciudad — Historia Clínica NOM-004"
+          title="Historia clínica NOM-004"
             subtitle={
               fieldsLocked && hasData
-                ? 'Expediente clínico guardado — pulse Editar para modificar'
-                : 'Captura estructurada asistida con paridad visual institucional Ache-Swift y sincronización en vivo'
+                ? 'Expediente guardado — pulse Editar para modificar'
+                : 'Captura estructurada · autoguardado activo'
             }
             actions={
               <SectionLockActions
@@ -916,13 +873,13 @@ export function HistoriaClinicaSuite({
             }
           >
             {/* Banner de Acceso a Formato Ache-Swift */}
-            <AcheSwiftLauncher patient={patient} profile={profile} variant="banner" className="mb-4" />
+            <AcheSwiftLauncher patient={patient} profile={profile} variant="button" className="mb-3" />
 
             {/* Barra de Estado y Autoguardado Sincronizado */}
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mb-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className={`p-3 rounded-xl border mb-4 flex flex-wrap items-center justify-between gap-3 text-xs ${theme.panelAlt} ${theme.border}`}>
               <div className="flex items-center gap-2 font-medium">
-                <span className="text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10.5px]">
-                  Estado del Expediente:
+                <span className={`font-bold uppercase tracking-wider text-[10.5px] ${theme.muted}`}>
+                  Estado:
                 </span>
                 {autosaveStatus === 'saving' && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 animate-pulse">
@@ -992,20 +949,20 @@ export function HistoriaClinicaSuite({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 text-xs">
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Nombre Completo</span>
-                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{patient.nombre || '—'}</span>
+                    <span className={`text-[10px] font-bold uppercase block ${theme.muted}`}>Nombre Completo</span>
+                    <span className={`font-bold mt-0.5 block ${theme.text}`}>{patient.nombre || '—'}</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Edad y Sexo</span>
-                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{ageLabel(patient)} · {patient.sexo || '—'}</span>
+                    <span className={`text-[10px] font-bold uppercase block ${theme.muted}`}>Edad y Sexo</span>
+                    <span className={`font-bold mt-0.5 block ${theme.text}`}>{ageLabel(patient)} · {patient.sexo || '—'}</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Aseguradora / Empresa</span>
-                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{patient.aseguradora || 'Particular'}</span>
+                    <span className={`text-[10px] font-bold uppercase block ${theme.muted}`}>Aseguradora / Empresa</span>
+                    <span className={`font-bold mt-0.5 block ${theme.text}`}>{patient.aseguradora || 'Particular'}</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Póliza / Siniestro</span>
-                    <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">
+                    <span className={`text-[10px] font-bold uppercase block ${theme.muted}`}>Póliza / Siniestro</span>
+                    <span className={`font-bold mt-0.5 block ${theme.text}`}>
                       {patient.poliza || patient.siniestro ? `${patient.poliza || '—'} / ${patient.siniestro || '—'}` : 'N/A'}
                     </span>
                   </div>

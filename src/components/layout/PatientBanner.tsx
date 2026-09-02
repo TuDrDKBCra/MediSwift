@@ -180,6 +180,7 @@ export function PatientBanner({
           <AcheSwiftLauncher
             patient={patient}
             profile={profile}
+            variant="button"
             onOpenIntegrated={onOpenHistoriaClinica}
           />
           )}

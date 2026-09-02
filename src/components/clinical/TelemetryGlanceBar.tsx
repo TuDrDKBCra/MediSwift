@@ -111,39 +111,27 @@ export function TelemetryGlanceBar({
 
   return (
     <div
-      className={`rounded-2xl border transition-all shadow-sm ${theme.panelAlt} ${theme.border} ${className}`}
+      className={`rounded-xl border ${theme.panelAlt} ${theme.border} ${className}`}
       role="region"
-      aria-label="Barra de Telemetría Fisiológica y Alertas Clínicas"
+      aria-label="Signos vitales"
     >
-      <div className="p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-        {/* Encabezado e indicador del paciente */}
-        <div className="flex items-center gap-2.5 min-w-[200px]">
-          <div className="p-2 rounded-xl bg-mdc-blue/10 dark:bg-mdc-blue/20 text-mdc-blue dark:text-mdc-teal">
-            <Activity className="w-5 h-5 animate-pulse" strokeWidth={2} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                Telemetría en Vivo
-              </span>
-              {telemetry.isShockAlert && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white shadow-md animate-pulse ring-2 ring-red-400">
-                  <AlertTriangle className="w-3 h-3" />
-                  SHOCK INDEX &gt; 0.9
-                </span>
-              )}
-            </div>
-            <p className={`text-[11px] font-medium ${theme.muted}`}>
-              {patient.nombre} · {patient.edad} años · {patient.prioridad ? `Triage ${patient.prioridad}` : 'Triage estándar'}
-            </p>
-          </div>
+      <div className="px-3 py-2 flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          <Activity className="w-4 h-4 text-[#1F4E79] dark:text-blue-300" strokeWidth={2} />
+          <span className={`text-[11px] font-bold uppercase tracking-wide ${theme.muted}`}>Signos</span>
+          {telemetry.isShockAlert && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-red-700 text-white">
+              <AlertTriangle className="w-3 h-3" />
+              Shock index &gt; 0.9
+            </span>
+          )}
         </div>
 
         {/* Bloques de métricas fisiológicas elevadas Material 3 */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* Presión Arterial & PAM */}
           <div
-            className={`px-3 py-2 rounded-xl border flex flex-col justify-center min-w-[100px] ${
+            className={`px-2 py-1.5 rounded-lg border flex flex-col justify-center min-w-[88px] ${
               telemetry.pas && telemetry.pas >= 180
                 ? 'bg-red-500/10 border-red-500/40 text-red-700 dark:text-red-300'
                 : telemetry.pam && telemetry.pam < 65
@@ -299,16 +287,15 @@ export function TelemetryGlanceBar({
             </div>
           </div>
 
-          {/* Calculadoras Médicas Quick Trigger */}
           {onOpenCalculators && (
             <button
               type="button"
               onClick={onOpenCalculators}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold shadow-xs transition"
-              title="Abrir calculadoras médicas (CKD-EPI, Cockcroft-Gault, Déficit Agua, Alvarado, CURB-65)"
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-lg border text-xs font-bold ${theme.border} ${theme.panel} ${theme.text}`}
+              title="Abrir calculadoras médicas"
             >
-              <Zap className="w-4 h-4 text-amber-400" />
-              <span className="hidden md:inline">Calculadoras</span>
+              <Zap className="w-4 h-4 text-amber-600 dark:text-amber-300" />
+              <span className="hidden md:inline">Calc.</span>
             </button>
           )}
         </div>

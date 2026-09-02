@@ -13,20 +13,7 @@ import {
   User,
   Eye,
 } from '../../constants/icons';
-import {
-  printHojaIndicaciones,
-  printNotaEvolucion,
-  printNotaInterconsulta,
-  printNotaValoracion,
-  printNotaEgreso,
-  printConsentimientoInformado,
-  printHojaEnfermeria,
-  printNotaQuirurgica,
-  printRecetaMedica,
-  printClinicalDocument,
-  physicianFromProfile,
-  escapeHtml,
-} from '../../utils/print';
+import { printOfficialByTemplateId } from '../../utils/printOfficialClinical';
 
 import {
   ALL_CLINICAL_TEMPLATES,
@@ -56,8 +43,6 @@ export function FormatoEditorModal({
   const [selectedFormatId, setSelectedFormatId] = useState<string>(initialFormatId);
   const [formatData, setFormatData] = useState<Record<string, Record<string, string>>>({});
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
-
-  const physician = physicianFromProfile(profile);
 
   // Inicializar o cargar plantillas guardadas en localStorage
   useEffect(() => {
@@ -124,207 +109,8 @@ export function FormatoEditorModal({
     }
   };
 
-  // Lanzar en ventana dedicada con toolbar interactivo y edición en vivo
   const handleOpenWindow = () => {
-    const vals = currentValues;
-    let contentHtml = '';
-
-    switch (currentDef.id) {
-      case 'sol_lab':
-        contentHtml = `
-          <div class="section">
-            <div class="section-title">Estudios de Laboratorio Solicitados</div>
-            <div class="notes" style="font-size:10pt;font-weight:600;min-height:80px;background:#f8fafc;padding:12px;border:1px solid #cbd5e1;border-radius:6px;">
-              ${escapeHtml(vals.estudios || '').replace(/\n/g, '<br />')}
-            </div>
-          </div>
-          <div class="section">
-            <div class="section-title">Diagnóstico e Indicaciones Clínicas</div>
-            <div class="notes" style="font-size:9.5pt;background:#f8fafc;padding:10px;border:1px solid #cbd5e1;border-radius:6px;">
-              <strong>Diagnóstico:</strong> ${escapeHtml(vals.diagnostico || '')}<br/>
-              <strong>Muestra:</strong> ${escapeHtml(vals.indicacionesMuestra || '')}<br/>
-              <strong>Prioridad:</strong> ${escapeHtml(vals.prioridad || '')}
-            </div>
-          </div>
-        `;
-        break;
-
-      case 'sol_imagen':
-        contentHtml = `
-          <div class="section">
-            <div class="section-title">Estudios de Imagenología Solicitados</div>
-            <div class="notes" style="font-size:10pt;font-weight:600;min-height:80px;background:#f8fafc;padding:12px;border:1px solid #cbd5e1;border-radius:6px;">
-              ${escapeHtml(vals.estudios || '').replace(/\n/g, '<br />')}
-            </div>
-          </div>
-          <div class="section">
-            <div class="section-title">Región Anatómica y Preparación</div>
-            <div class="notes" style="font-size:9.5pt;background:#f8fafc;padding:10px;border:1px solid #cbd5e1;border-radius:6px;">
-              <strong>Región:</strong> ${escapeHtml(vals.regionAnatomica || '')}<br/>
-              <strong>Sospecha diagnóstica:</strong> ${escapeHtml(vals.diagnosticoPresuntivo || '')}<br/>
-              <strong>Preparación:</strong> ${escapeHtml(vals.indicacionesPreparacion || '')}
-            </div>
-          </div>
-        `;
-        break;
-
-      case 'sol_indicaciones':
-        printHojaIndicaciones(
-          patient,
-          {
-            diagnostico: nota?.diagnostico || 'Diagnóstico de ingreso / evolución',
-            dieta: vals.dieta,
-            actividad: vals.actividad,
-            cuidadosEnfermeria: vals.cuidadosEnfermeria,
-            otrasIndicaciones: `${vals.solucionesIV}\n${vals.medicamentos}\n${vals.otrasIndicaciones}`,
-          },
-          undefined,
-          physician,
-        );
-        return;
-
-      case 'sol_interconsulta':
-        printNotaInterconsulta(
-          patient,
-          {
-            servicioSolicitante: vals.servicioSolicitante,
-            servicioConsultado: vals.servicioConsultado,
-            motivoInterconsulta: vals.motivoInterconsulta,
-            resumenClinico: vals.resumenClinico,
-            preguntaConsulta: vals.preguntaEspecifica,
-          },
-          undefined,
-          physician,
-        );
-        return;
-
-      case 'sol_consentimiento':
-        printConsentimientoInformado(
-          patient,
-          {
-            procedimiento: vals.procedimiento,
-            descripcion: vals.descripcion,
-            riesgos: vals.riesgos,
-            beneficios: vals.beneficios,
-            alternativas: vals.alternativas,
-            nombreResponsable: patient.nombre,
-          },
-          undefined,
-          physician,
-        );
-        return;
-
-      case 'sol_enfermeria':
-        printHojaEnfermeria(
-          patient,
-          {
-            turno: vals.turno,
-            diagnostico: nota?.diagnostico || 'Diagnóstico activo',
-            indicacionesMedicas: `${vals.cuidadosGenerales}\n${vals.controlLiquidos}\n${vals.notasObservacion}`,
-          },
-          undefined,
-          physician,
-        );
-        return;
-
-      case 'nota_evolucion':
-        printNotaEvolucion(
-          patient,
-          {
-            subjetivo: vals.subjetivo,
-            objetivo: vals.objetivo,
-            analisis: vals.analisis,
-            plan: vals.plan,
-            pronostico: vals.pronostico,
-          },
-          undefined,
-          physician,
-        );
-        return;
-
-      case 'nota_ingreso':
-        printNotaValoracion(patient, nota, undefined, physician);
-        return;
-
-      case 'nota_egreso':
-        printNotaEgreso(
-          patient,
-          {
-            diasEstancia: vals.diasEstancia,
-            diagnosticoEgreso: vals.diagnosticoFinal,
-            condicionEgreso: vals.motivoEgreso,
-            resumenEvolucion: vals.resumenEstancia,
-            medicamentosAlta: vals.medicamentosAlta,
-            indicacionesAlta: `${vals.recomendacionesGenerales}\n${vals.datosAlarma}`,
-          },
-          undefined,
-          physician,
-        );
-        return;
-
-      case 'nota_quirurgica':
-        printNotaQuirurgica(
-          patient,
-          {
-            tipo: vals.tipoNota,
-            cirugiaProgramada: vals.procedimientoProgramado,
-            clasificacionAsa: vals.clasificacionAsa,
-            tipoAnestesia: vals.tipoAnestesia,
-            hallazgosTransoperatorios: vals.hallazgosQuirurgicos,
-            sangrado: vals.sangradoAproximado,
-          },
-          undefined,
-          physician,
-        );
-        return;
-
-      case 'nota_receta':
-        printRecetaMedica(patient, `${vals.prescripcion}\n\nIndicaciones: ${vals.indicacionesGenerales}`, undefined, physician);
-        return;
-
-      case 'nota_resumen':
-        contentHtml = `
-          <div class="section">
-            <div class="section-title">Destinatario</div>
-            <div style="font-weight:700;font-size:11pt;margin-bottom:12px;">${escapeHtml(vals.destinatario || '')}</div>
-            <div class="notes" style="font-size:10pt;line-height:1.6;background:#f8fafc;padding:14px;border:1px solid #cbd5e1;border-radius:6px;">
-              ${escapeHtml(vals.cuerpoResumen || '').replace(/\n/g, '<br />')}
-            </div>
-          </div>
-          <div class="section">
-            <div class="section-title">Recomendaciones y Reposo Médico</div>
-            <div class="notes" style="font-size:9.5pt;background:#f8fafc;padding:10px;border:1px solid #cbd5e1;border-radius:6px;">
-              <strong>Reposo:</strong> ${escapeHtml(vals.diasReposo || '')}<br/>
-              <strong>Observaciones:</strong> ${escapeHtml(vals.observaciones || '')}
-            </div>
-          </div>
-        `;
-        break;
-
-      case 'nota_triage':
-        contentHtml = `
-          <div class="section">
-            <div class="section-title">Clasificación y Evaluación de Triage</div>
-            <div style="font-weight:800;font-size:11pt;color:#b45309;background:#fef3c7;padding:8px 12px;border-radius:6px;margin-bottom:12px;">
-              ${escapeHtml(vals.nivelUrgencia || '')}
-            </div>
-            <div class="notes" style="font-size:10pt;background:#f8fafc;padding:12px;border:1px solid #cbd5e1;border-radius:6px;">
-              <strong>Motivo de Consulta:</strong> ${escapeHtml(vals.motivoConsultaTriage || '')}<br/>
-              <strong>Signos Vitales:</strong> ${escapeHtml(vals.signosVitales || '')}<br/>
-              <strong>Evaluación Primaria:</strong> ${escapeHtml(vals.evaluacionPrimaria || '')}<br/>
-              <strong>Destino Asignado:</strong> ${escapeHtml(vals.destinoAsignado || '')}
-            </div>
-          </div>
-        `;
-        break;
-
-      default:
-        break;
-    }
-
-    if (contentHtml) {
-      printClinicalDocument(vals.titulo || currentDef.title, contentHtml, undefined, physician);
-    }
+    printOfficialByTemplateId(patient, currentDef.id, currentValues, { profile, nota });
   };
 
   if (!isOpen) return null;
@@ -397,7 +183,7 @@ export function FormatoEditorModal({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-black truncate">{f.title}</div>
-                        <div className={`text-[10px] truncate ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
+                        <div className={`text-[10px] truncate ${isActive ? 'text-blue-100' : 'text-slate-600 dark:text-slate-300'}`}>
                           {f.subtitle}
                         </div>
                       </div>
@@ -434,7 +220,7 @@ export function FormatoEditorModal({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-black truncate">{f.title}</div>
-                        <div className={`text-[10px] truncate ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
+                        <div className={`text-[10px] truncate ${isActive ? 'text-blue-100' : 'text-slate-600 dark:text-slate-300'}`}>
                           {f.subtitle}
                         </div>
                       </div>

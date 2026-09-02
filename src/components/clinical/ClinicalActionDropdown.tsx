@@ -27,9 +27,9 @@ import {
   printResumenDerechohabiencia,
   printRecetaMedica,
   printTriageSheet,
-  printClinicalDocument,
+  printSolicitudLaboratorio,
+  printSolicitudImagenologia,
   physicianFromProfile,
-  escapeHtml,
 } from '../../utils/print';
 import { openAcheSwiftWindow } from './AcheSwiftLauncher';
 
@@ -78,67 +78,35 @@ export function ClinicalActionDropdown({
 
     switch (actionKey) {
       // 1. SOLICITUDES Y ÓRDENES
-      case 'sol_lab': {
-        const labStudies = patient.solicitudes?.lab || 'Estudios de Laboratorio Solicitados';
-        const labNotes = patient.solicitudes?.labNotas || '';
-        const content = `
-          <div class="section">
-            <div class="section-title">Estudios de Laboratorio Solicitados</div>
-            <div class="notes" style="font-size:10pt;font-weight:600;min-height:80px;background:#f8fafc;padding:12px;border:1px solid #cbd5e1;border-radius:6px;">
-              ${escapeHtml(labStudies).replace(/\n/g, '<br />')}
-            </div>
-          </div>
-          ${labNotes ? `
-          <div class="section">
-            <div class="section-title">Indicaciones Clínicas / Diagnóstico</div>
-            <div class="notes" style="font-size:9.5pt;background:#f8fafc;padding:10px;border:1px solid #cbd5e1;border-radius:6px;">
-              ${escapeHtml(labNotes)}
-            </div>
-          </div>` : ''}
-          <div class="section">
-            <div class="section-title">Datos Clínicos del Paciente</div>
-            <div class="grid">
-              <div class="field"><span class="label">Paciente:</span><span class="value">${escapeHtml(patient.nombre)}</span></div>
-              <div class="field"><span class="label">Folio:</span><span class="value">${escapeHtml(patient.id)}</span></div>
-              <div class="field"><span class="label">Edad / Sexo:</span><span class="value">${patient.edad || '—'} años · ${patient.sexo || '—'}</span></div>
-              <div class="field"><span class="label">Diagnóstico:</span><span class="value">${escapeHtml(nota?.diagnostico || (typeof patient.diagnostico === 'string' ? patient.diagnostico : '—'))}</span></div>
-            </div>
-          </div>
-        `;
-        printClinicalDocument('Solicitud de Laboratorio Clínico', content, undefined, physician);
+      case 'sol_lab':
+        printSolicitudLaboratorio(
+          patient,
+          {
+            estudios: patient.solicitudes?.lab,
+            diagnostico: nota?.diagnostico || (typeof patient.diagnostico === 'string' ? patient.diagnostico : undefined),
+            notas: patient.solicitudes?.labNotas,
+            prioridad: 'Rutina / Urgente según estado clínico',
+            indicacionesMuestra: 'Ayuno mínimo de 8 horas. Muestra matutina requerida.',
+          },
+          undefined,
+          physician,
+        );
         break;
-      }
 
-      case 'sol_imagen': {
-        const imgStudies = patient.solicitudes?.imaging || 'Estudios de Imagenología / Rayos X Solicitados';
-        const imgNotes = patient.solicitudes?.imagingNotas || '';
-        const content = `
-          <div class="section">
-            <div class="section-title">Estudios de Imagenología y Radiología Solicitados</div>
-            <div class="notes" style="font-size:10pt;font-weight:600;min-height:80px;background:#f8fafc;padding:12px;border:1px solid #cbd5e1;border-radius:6px;">
-              ${escapeHtml(imgStudies).replace(/\n/g, '<br />')}
-            </div>
-          </div>
-          ${imgNotes ? `
-          <div class="section">
-            <div class="section-title">Región Anatómica / Sospecha Diagnóstica</div>
-            <div class="notes" style="font-size:9.5pt;background:#f8fafc;padding:10px;border:1px solid #cbd5e1;border-radius:6px;">
-              ${escapeHtml(imgNotes)}
-            </div>
-          </div>` : ''}
-          <div class="section">
-            <div class="section-title">Datos Clínicos del Paciente</div>
-            <div class="grid">
-              <div class="field"><span class="label">Paciente:</span><span class="value">${escapeHtml(patient.nombre)}</span></div>
-              <div class="field"><span class="label">Folio:</span><span class="value">${escapeHtml(patient.id)}</span></div>
-              <div class="field"><span class="label">Edad / Sexo:</span><span class="value">${patient.edad || '—'} años · ${patient.sexo || '—'}</span></div>
-              <div class="field"><span class="label">Diagnóstico:</span><span class="value">${escapeHtml(nota?.diagnostico || (typeof patient.diagnostico === 'string' ? patient.diagnostico : '—'))}</span></div>
-            </div>
-          </div>
-        `;
-        printClinicalDocument('Solicitud de Imagenología y Radiología', content, undefined, physician);
+      case 'sol_imagen':
+        printSolicitudImagenologia(
+          patient,
+          {
+            estudios: patient.solicitudes?.imaging,
+            diagnosticoPresuntivo: nota?.diagnostico || (typeof patient.diagnostico === 'string' ? patient.diagnostico : undefined),
+            notas: patient.solicitudes?.imagingNotas,
+            regionAnatomica: 'Según indicación clínica',
+            indicacionesPreparacion: 'Ayuno de 6 a 8 horas si requiere medio de contraste.',
+          },
+          undefined,
+          physician,
+        );
         break;
-      }
 
       case 'sol_indicaciones': {
         let meds: Array<{ medicamento: string; dosis: string; via: string; frecuencia: string }> = [];
@@ -347,7 +315,7 @@ export function ClinicalActionDropdown({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="his-btn-primary py-2 px-3.5 rounded-xl text-xs font-black flex items-center gap-2 shadow-md bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] hover:from-[#1F4E79] hover:to-[#1e40af] text-white transition active:scale-95 min-h-[38px]"
+        className="his-btn-primary py-2 px-3.5 rounded-lg text-xs font-bold flex items-center gap-2 min-h-[38px]"
         aria-haspopup="true"
         aria-expanded={isOpen}
       >
