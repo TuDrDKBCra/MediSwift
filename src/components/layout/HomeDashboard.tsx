@@ -7,7 +7,7 @@ import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { isInConsultStatus, isWaitingStatus } from '../../constants/patientStatus';
 import type { UserRole } from '../../types/auth';
-import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList } from '../../constants/icons';
+import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList, Columns } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeWorklist } from './HomeWorklist';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
@@ -76,8 +76,8 @@ export function HomeDashboard({
     [patients, pharmacyRequests, medStock],
   );
 
-  // Modo de visualización: prioridad visual a Itinerario del Día
-  const [activeTab, setActiveTab] = useState<'itinerario' | 'agenda'>('itinerario');
+  // Modo de visualización: Itinerario del Día, Vista Dual (Itinerario + Agenda) o Agenda Completa
+  const [activeTab, setActiveTab] = useState<'itinerario' | 'split' | 'agenda'>('split');
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateISO());
 
   return (
@@ -93,8 +93,21 @@ export function HomeDashboard({
           </p>
         </div>
 
-        {/* Selector de vista principal: Itinerario vs Agenda */}
+        {/* Selector de vista principal: Itinerario vs Vista Dual vs Agenda */}
         <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-1 border border-slate-300 dark:border-slate-700 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab('split')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeTab === 'split'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+            title="Vista dividida con el itinerario y la agenda calendario en la misma pantalla"
+          >
+            <Columns className="w-3.5 h-3.5" />
+            <span>Itinerario + Agenda</span>
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('itinerario')}
@@ -105,7 +118,7 @@ export function HomeDashboard({
             }`}
           >
             <ClipboardList className="w-3.5 h-3.5" />
-            <span>Itinerario y Censo del Día</span>
+            <span>Itinerario Solo</span>
           </button>
           <button
             type="button"
@@ -187,9 +200,44 @@ export function HomeDashboard({
         </section>
       )}
 
-      {/* ÁREA PRINCIPAL: Itinerario del Día (Maximizado) o Agenda */}
+      {/* ÁREA PRINCIPAL: Vista Dual (Split), Itinerario del Día o Agenda Completa */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        {activeTab === 'itinerario' ? (
+        {activeTab === 'split' ? (
+          <div className="h-full min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch overflow-hidden">
+            {/* Mitad Izquierda: Itinerario y Registro de Pacientes del Día (6 o 7 columnas) */}
+            <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+              <HomeDailyItinerary
+                theme={theme}
+                patients={patients}
+                onSelectPatient={onSelectPatient}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+              />
+            </div>
+
+            {/* Mitad Derecha: Agenda / Calendario Interactivo con vista de semana/día (6 columnas) */}
+            <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+              <Suspense
+                fallback={
+                  <div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>
+                    Cargando agenda hospitalaria…
+                  </div>
+                }
+              >
+                <AgendaCalendar
+                  theme={theme}
+                  isDark={isDark}
+                  patients={patients}
+                  actorName={displayName}
+                  onOpenPatient={onSelectPatient}
+                  selectedDate={selectedDate}
+                  onSelectDate={setSelectedDate}
+                  fill
+                />
+              </Suspense>
+            </div>
+          </div>
+        ) : activeTab === 'itinerario' ? (
           <div className="h-full min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start overflow-hidden">
             {/* Itinerario como eje operativo central (8 columnas en escritorio) */}
             <div className="lg:col-span-8 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
