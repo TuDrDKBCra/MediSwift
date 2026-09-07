@@ -16,6 +16,8 @@ import {
   Pill,
   BookOpen,
   ExternalLink,
+  Send,
+  Loader2,
 } from '../constants/icons';
 import { openClinicalPrintWindow } from '../utils/clinicalPrintViewer';
 import { VademecumViewerModal } from './pharmacy/VademecumViewerModal';
@@ -151,6 +153,41 @@ export const RecetaTab = ({
     setReceta(recetaToString(nextItems));
   };
 
+  const [sendingPharmacy, setSendingPharmacy] = useState(false);
+  const [pharmacySentSuccess, setPharmacySentSuccess] = useState(false);
+
+  const handleSendToPharmacy = async () => {
+    if (!onPharmacyRequest) return;
+    // Tomar pendingPharmacy si hay, o transformar structuredItems si están disponibles
+    let itemsToSend: PharmacyRequestItem[] = [...pendingPharmacy];
+    if (itemsToSend.length === 0 && structuredItems.length > 0) {
+      itemsToSend = structuredItems.map((item) => {
+        const stockMatch = medStock.find((m) => m.id === item.medId || m.nombre.toLowerCase() === item.medicamento.toLowerCase());
+        return {
+          medId: item.medId || item.medicamento.toLowerCase().replace(/\s+/g, '-'),
+          medicamento: item.medicamento,
+          presentacion: stockMatch?.presentacion || 'Unidad estándar',
+          indicacion: item.indicacion,
+          cantidad: item.cantidad || 1,
+        };
+      });
+    }
+
+    if (itemsToSend.length === 0) return;
+
+    try {
+      setSendingPharmacy(true);
+      await onPharmacyRequest(itemsToSend);
+      setPendingPharmacy([]);
+      setPharmacySentSuccess(true);
+      setTimeout(() => setPharmacySentSuccess(false), 4000);
+    } catch (err) {
+      console.error('Error enviando solicitud a farmacia:', err);
+    } finally {
+      setSendingPharmacy(false);
+    }
+  };
+
   const handleSave = async () => {
     const payload: Partial<Patient> & { id: string } = {
       id: patient.id,
@@ -240,6 +277,7 @@ export const RecetaTab = ({
               theme={theme}
               readOnly={fieldsLocked}
               onAdd={handleAddMed}
+              patient={patient}
             />
           </div>
         )}
@@ -260,6 +298,22 @@ export const RecetaTab = ({
                 saveLabel="Guardar receta"
                 extra={
                   <div className="flex flex-wrap items-center gap-2">
+                    {onPharmacyRequest && (structuredItems.length > 0 || pendingPharmacy.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={handleSendToPharmacy}
+                        disabled={sendingPharmacy}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white font-bold text-xs shadow-xs transition disabled:opacity-60"
+                        title="Enviar y descontar de la cola de despacho de Farmacia inmediatamente"
+                      >
+                        {sendingPharmacy ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-4 h-4" />
+                        )}
+                        <span>{sendingPharmacy ? 'Enviando...' : 'Enviar solicitud a Farmacia'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -425,6 +479,15 @@ export const RecetaTab = ({
             />
 
             {/* Banner de Sincronización con Farmacia */}
+            {pharmacySentSuccess && (
+              <div className="mt-3 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300 font-bold shadow-2xs animate-in fade-in">
+                <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>
+                  ✓ ¡Solicitud enviada a Farmacia con éxito! Los medicamentos han sido registrados en la cola de despacho.
+                </span>
+              </div>
+            )}
+
             {pendingPharmacy.length > 0 && !fieldsLocked && (
               <div className="mt-3 p-3 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center gap-2.5 text-xs text-teal-800 dark:text-teal-300 font-bold shadow-2xs animate-in fade-in">
                 <CheckCircle className="w-4 h-4 text-mdc-teal shrink-0" />

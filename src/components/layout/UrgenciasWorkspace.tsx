@@ -142,31 +142,49 @@ export function UrgenciasWorkspace({
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {activePatient ? (
           <div className="flex flex-col flex-1 overflow-hidden min-h-0">
-            <PatientBanner
-              patient={activePatient}
-              isDark={isDark}
-              canChangeStatus={canChangeStatus}
-              canDelete={canDeletePatient}
-              canEditDemographics={canEditPatientDemographics}
-              profile={uiProfile}
-              onEditDemographics={onEditDemographics}
-              onStatusChange={onStatusChange}
-              onDelete={onDeletePatient}
-              onClosePatient={() => onSelectPatient('')}
-              onOpenHistoriaClinica={() => {
-                onTabChange('nota');
-              }}
-              onNavigateClinicalTab={(tab) => {
-                onTabChange(tab);
-              }}
-              onSelectClinicalFormat={(formatId) => {
-                onTabChange('nota');
-                try {
-                  localStorage.setItem(`mediswift_active_format_${activePatient.id}`, formatId);
-                } catch {}
-              }}
-              compact={hcFocus}
-            />
+            {(() => {
+              const currentIndex = filteredPatients.findIndex((p) => p.id === activePatient.id);
+              const hasPrev = currentIndex > 0;
+              const hasNext = currentIndex >= 0 && currentIndex < filteredPatients.length - 1;
+              const handlePrev = () => {
+                if (hasPrev) onSelectPatient(filteredPatients[currentIndex - 1].id);
+              };
+              const handleNext = () => {
+                if (hasNext) onSelectPatient(filteredPatients[currentIndex + 1].id);
+              };
+
+              return (
+                <PatientBanner
+                  patient={activePatient}
+                  isDark={isDark}
+                  canChangeStatus={canChangeStatus}
+                  canDelete={canDeletePatient}
+                  canEditDemographics={canEditPatientDemographics}
+                  profile={uiProfile}
+                  onEditDemographics={onEditDemographics}
+                  onStatusChange={onStatusChange}
+                  onDelete={onDeletePatient}
+                  onClosePatient={() => onSelectPatient('')}
+                  onPrevPatient={handlePrev}
+                  onNextPatient={handleNext}
+                  hasPrevPatient={hasPrev}
+                  hasNextPatient={hasNext}
+                  onOpenHistoriaClinica={() => {
+                    onTabChange('nota');
+                  }}
+                  onNavigateClinicalTab={(tab) => {
+                    onTabChange(tab);
+                  }}
+                  onSelectClinicalFormat={(formatId) => {
+                    onTabChange('nota');
+                    try {
+                      localStorage.setItem(`mediswift_active_format_${activePatient.id}`, formatId);
+                    } catch {}
+                  }}
+                  compact={hcFocus}
+                />
+              );
+            })()}
             {!hcFocus && (
               <details className={`border-b px-3 py-2 ${theme.panel}`}>
                 <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide min-h-[36px] flex items-center">

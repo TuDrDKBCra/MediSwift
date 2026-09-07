@@ -121,20 +121,45 @@ export function useAppNavigation({
     }, 50);
   }, [canGoForward, historyIndex, historyStack]);
 
-  // Atajos de teclado (Alt+Left / Alt+Right)
+  // Atajos de teclado (Alt+Left / Alt+Right, Alt+1..6, Ctrl+S, Esc)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Navegación de historial
       if (e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault();
         goBack();
+        return;
       } else if (e.altKey && e.key === 'ArrowRight') {
         e.preventDefault();
         goForward();
+        return;
+      }
+
+      // Atajos de pestañas clínicas Alt+1 a Alt+6
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= '1' && e.key <= '6') {
+        const tabIndex = parseInt(e.key, 10) - 1;
+        if (allowedTabs && allowedTabs[tabIndex]) {
+          e.preventDefault();
+          setActiveTab(allowedTabs[tabIndex]);
+          return;
+        }
+      }
+
+      // Guardado rápido global Ctrl+S / Cmd+S
+      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('mediswift_quick_save'));
+        return;
+      }
+
+      // Tecla Escape universal
+      if (e.key === 'Escape') {
+        window.dispatchEvent(new CustomEvent('mediswift_escape_pressed'));
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goBack, goForward]);
+  }, [goBack, goForward, allowedTabs, setActiveTab]);
 
   // Section access guard
   useEffect(() => {

@@ -34,14 +34,22 @@ interface Props {
   theme: Theme;
   readOnly?: boolean;
   onAdd: (med: Med, posology: string, cantidad: number) => void;
+  patient?: import('../../types').Patient;
 }
 
-export function MedPickerSection({ medStock, theme, readOnly, onAdd }: Props) {
+export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: Props) {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selected, setSelected] = useState<Med | null>(null);
   const [posology, setPosology] = useState('');
   const [cantidad, setCantidad] = useState(1);
+
+  // Calculadora pediátrica
+  const isPediatric = Boolean(patient && (patient.edad !== undefined ? patient.edad < 18 : false));
+  const [pedDoseMgKg, setPedDoseMgKg] = useState<string>('');
+  const [pedConcentrationMg, setPedConcentrationMg] = useState<string>('250');
+  const [pedConcentrationMl, setPedConcentrationMl] = useState<string>('5');
+  const [pedFrequency, setPedFrequency] = useState<string>('8');
 
   const filteredByCategory = useMemo(() => {
     if (selectedCategory === 'all') return medStock;
@@ -65,13 +73,28 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd }: Props) {
   const filtered = useMemo(() => {
     const q = search.trim();
     return [...filteredByCategory]
-      .filter((m) => m.stock > 0)
       .map((m) => ({ med: m, rank: rankMed(m, q) }))
       .filter((x) => !q || x.rank < 99)
-      .sort((a, b) => a.rank - b.rank || a.med.nombre.localeCompare(b.med.nombre, 'es'))
+      .sort((a, b) => {
+        // Priorizar disponibles sobre agotados
+        if (a.med.stock > 0 && b.med.stock <= 0) return -1;
+        if (a.med.stock <= 0 && b.med.stock > 0) return 1;
+        return a.rank - b.rank || a.med.nombre.localeCompare(b.med.nombre, 'es');
+      })
       .slice(0, 35)
       .map((x) => x.med);
   }, [filteredByCategory, search]);
+
+  // Búsqueda de sustitutos disponibles de la misma categoría o grupo terapéutico
+  const substitutes = useMemo(() => {
+    if (!selected || selected.stock > 0) return [];
+    const keywords = (CATEGORIES.find((c) => c.keywords?.some((k) => selected.nombre.toLowerCase().includes(k)))?.keywords) || [];
+    return medStock.filter((m) => {
+      if (m.id === selected.id || m.stock <= 0) return false;
+      const text = `${m.nombre} ${m.presentacion}`.toLowerCase();
+      return keywords.some((k) => text.includes(k));
+    }).slice(0, 3);
+  }, [selected, medStock]);
 
   const handleSelectMed = (med: Med) => {
     setSelected(med);
@@ -236,6 +259,144 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd }: Props) {
               <X className="w-4 h-4" />
             </button>
           </div>
+
+          {/* Advertencia de existencias en tiempo real y sustitutos */}
+          {selected.stock <= 0 ? (
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-300 space-y-2">
+              <div className="flex items-center gap-1.5 font-bold">
+                <span className="text-base">⚠️</span>
+                <span>Fármaco agotado en farmacia (Stock: 0).</span>
+              </div>
+              {substitutes.length > 0 ? (
+                <div className="pt-1">
+                  <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Sustitutos sugeridos disponibles en almacén:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {substitutes.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => handleSelectMed(sub)}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 border border-teal-500 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition shadow-2xs flex items-center gap-1.5"
+                      >
+                        <span>{sub.nombre}</span>
+                        <span className="text-[10px] px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                          {sub.stock} disp.
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500">No hay alternativas exactas registradas con stock en esta categoría.</p>
+              )}
+            </div>
+          ) : selected.stock < 10 ? (
+            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5 font-bold">
+              <span>⚠️</span>
+              <span>Stock crítico en farmacia: Solo quedan {selected.stock} unidades.</span>
+            </div>
+          ) : (
+            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 font-semibold">
+              <span>✓</span>
+              <span>Stock disponible en farmacia: {selected.stock} {selected.unidad ?? 'unidades'}.</span>
+            </div>
+          )}
+
+          {/* Asistente Calculador Pediátrico por Peso */}
+          {isPediatric && (
+            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-blue-900 dark:text-blue-200 flex items-center gap-1">
+                  <span>👶</span> Asistente de Dosis Pediátrica
+                </span>
+                <span className="text-[10px] font-bold text-blue-600 dark:text-blue-300">
+                  {patient?.edad} años · {patient?.signosVitales?.peso ? `${patient.signosVitales.peso} kg` : 'Sin peso en signos'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Dosis (mg/kg/día)</label>
+                  <input
+                    type="number"
+                    value={pedDoseMgKg}
+                    onChange={(e) => setPedDoseMgKg(e.target.value)}
+                    placeholder="ej. 50"
+                    className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Conc. (mg)</label>
+                  <input
+                    type="number"
+                    value={pedConcentrationMg}
+                    onChange={(e) => setPedConcentrationMg(e.target.value)}
+                    placeholder="250"
+                    className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">en (ml)</label>
+                  <input
+                    type="number"
+                    value={pedConcentrationMl}
+                    onChange={(e) => setPedConcentrationMl(e.target.value)}
+                    placeholder="5"
+                    className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Frecuencia (horas)</label>
+                  <select
+                    value={pedFrequency}
+                    onChange={(e) => setPedFrequency(e.target.value)}
+                    className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
+                  >
+                    <option value="6">c/6h (4 tomas)</option>
+                    <option value="8">c/8h (3 tomas)</option>
+                    <option value="12">c/12h (2 tomas)</option>
+                    <option value="24">c/24h (1 toma)</option>
+                  </select>
+                </div>
+              </div>
+              {(() => {
+                const pesoNum = Number(patient?.signosVitales?.peso);
+                const doseNum = Number(pedDoseMgKg);
+                const concMg = Number(pedConcentrationMg);
+                const concMl = Number(pedConcentrationMl);
+                const freqNum = Number(pedFrequency);
+
+                if (!pesoNum || isNaN(pesoNum) || !doseNum || !concMg || !concMl) {
+                  return (
+                    <p className="text-[10px] text-slate-500 italic">
+                      Ingrese el peso del paciente y la dosis deseada en mg/kg/día para calcular los ml a administrar.
+                    </p>
+                  );
+                }
+
+                const tomasAlDia = 24 / freqNum;
+                const totalMgDia = pesoNum * doseNum;
+                const mgPorToma = totalMgDia / tomasAlDia;
+                const mlPorToma = ((mgPorToma * concMl) / concMg).toFixed(1);
+
+                return (
+                  <div className="flex items-center justify-between pt-1 border-t border-blue-200 dark:border-blue-900/60">
+                    <span className="text-xs font-bold text-blue-900 dark:text-blue-100">
+                      Resultado: <span className="text-sm font-black text-blue-600 dark:text-teal-300">{mlPorToma} ml</span> vía oral cada {freqNum} horas
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPosology(`${mlPorToma} ml vía oral cada ${freqNum} horas por 5 días`)}
+                      className="px-2 py-1 rounded-lg text-xs font-black bg-blue-600 hover:bg-blue-500 text-white shadow-xs transition"
+                    >
+                      Aplicar a receta
+                    </button>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
 
           {/* Posología */}
           <PosologyCombobox

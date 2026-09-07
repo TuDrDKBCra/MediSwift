@@ -17,6 +17,8 @@ import {
   X,
   Check,
   Printer,
+  ChevronLeft,
+  ChevronRight,
 } from '../../constants/icons.tsx';
 import { ClinicalActionDropdown } from '../clinical/ClinicalActionDropdown';
 import { FormatoEditorModal } from '../clinical/FormatoEditorModal';
@@ -45,6 +47,10 @@ interface Props {
   onClosePatient?: () => void;
   onNavigateClinicalTab?: (tab: string) => void;
   onSelectClinicalFormat?: (formatId: string) => void;
+  onPrevPatient?: () => void;
+  onNextPatient?: () => void;
+  hasPrevPatient?: boolean;
+  hasNextPatient?: boolean;
   /** Banner corto al editar historia clínica: nombre, estado, sin herramientas extra. */
   compact?: boolean;
 }
@@ -63,6 +69,10 @@ export function PatientBanner({
   onClosePatient,
   onNavigateClinicalTab,
   onSelectClinicalFormat,
+  onPrevPatient,
+  onNextPatient,
+  hasPrevPatient = false,
+  hasNextPatient = false,
   compact,
 }: Props) {
   const [showCalculators, setShowCalculators] = useState(false);
@@ -169,7 +179,34 @@ export function PatientBanner({
           <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black hidden sm:inline px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30">
             Paciente Activo
           </span>
-          <h2 className="text-base sm:text-lg font-black truncate tracking-tight">{patient.nombre}</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-base sm:text-lg font-black truncate tracking-tight">{patient.nombre}</h2>
+            {(onPrevPatient || onNextPatient) && (
+              <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-800/80 p-0.5 shadow-xs">
+                <button
+                  type="button"
+                  onClick={onPrevPatient}
+                  disabled={!hasPrevPatient}
+                  className="px-2 py-1 text-[11px] font-bold rounded-md text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-transparent flex items-center gap-1 transition"
+                  title="Paciente anterior (en la lista activa)"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Anterior</span>
+                </button>
+                <div className="w-px h-3 bg-slate-700 mx-0.5" />
+                <button
+                  type="button"
+                  onClick={onNextPatient}
+                  disabled={!hasNextPatient}
+                  className="px-2 py-1 text-[11px] font-bold rounded-md text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-transparent flex items-center gap-1 transition"
+                  title="Siguiente paciente (en la lista activa)"
+                >
+                  <span className="hidden md:inline">Siguiente</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
           <span className={`px-2.5 py-0.5 text-xs rounded-full font-black shadow-sm shrink-0 ${prioridadStyles[patient.prioridad]}`}>
             {patient.prioridad}
           </span>

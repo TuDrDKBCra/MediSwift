@@ -11,8 +11,11 @@ import {
   User,
   Lock,
   ExternalLink,
+  Maximize,
+  Minimize,
 } from '../constants/icons';
 import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
+import { DgisXmlService } from '../services/dgisXmlService';
 import { ResumenClinicoModal } from './ResumenClinicoModal';
 import { parseNotaFromPatient, compileNotaMedicaText } from '../types/nom004';
 import type { ClinicalNoteRecord } from '../types/clinicalNote';
@@ -109,10 +112,30 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
   const [showResumenModal, setShowResumenModal] = useState(false);
   const [showBitacora, setShowBitacora] = useState(false);
   const [showCie9Panel, setShowCie9Panel] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
   const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
   const [noteBusy, setNoteBusy] = useState(false);
   const [editNote, setEditNote] = useState<ClinicalNoteRecord | null>(null);
   const isAdmin = profile?.role === 'administradora';
+
+  // Listener para guardado rápido global Ctrl+S / Cmd+S
+  useEffect(() => {
+    const handleQuickSave = () => {
+      if (readOnly) return;
+      postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_REQUEST_SAVE' });
+    };
+    const handleEscape = () => {
+      if (zenMode) setZenMode(false);
+      if (showCie9Panel) setShowCie9Panel(false);
+    };
+
+    window.addEventListener('mediswift_quick_save', handleQuickSave);
+    window.addEventListener('mediswift_escape_pressed', handleEscape);
+    return () => {
+      window.removeEventListener('mediswift_quick_save', handleQuickSave);
+      window.removeEventListener('mediswift_escape_pressed', handleEscape);
+    };
+  }, [readOnly, zenMode, showCie9Panel]);
 
   const handleCie9Change = (newItems: Cie9Item[]) => {
     if (readOnly) return;
@@ -463,9 +486,17 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
   const alergias = patient.historiaClinicaNom004?.alergias || patient.acheSwift?.data?.alergias_lista;
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-slate-200/80 dark:bg-slate-900">
+    <div
+      className={`flex flex-col h-full min-h-0 bg-slate-200/80 dark:bg-slate-900 ${
+        zenMode
+          ? 'fixed inset-0 z-50 bg-slate-900 text-white animate-in fade-in duration-200'
+          : 'relative'
+      }`}
+    >
       <div
-        className={`flex flex-wrap items-center gap-1.5 px-2 py-1 border-b shrink-0 ${theme.panel} ${theme.border}`}
+        className={`flex flex-wrap items-center gap-1.5 px-2 py-1 border-b shrink-0 ${
+          zenMode ? 'bg-slate-950/95 border-slate-800 text-white' : `${theme.panel} ${theme.border}`
+        }`}
       >
         <label className="flex items-center gap-2 text-xs font-semibold min-w-0">
           <span className={theme.muted}>Nota</span>
@@ -535,6 +566,20 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
           )}
           {saveState === 'error' && 'No se pudo guardar'}
         </span>
+
+        <button
+          type="button"
+          onClick={() => setZenMode((z) => !z)}
+          className={`text-xs min-h-[36px] px-3 inline-flex items-center gap-1.5 rounded-lg border font-bold transition shadow-xs ${
+            zenMode
+              ? 'bg-amber-500 text-white border-amber-600 ring-2 ring-amber-400/50'
+              : 'his-btn-secondary'
+          }`}
+          title={zenMode ? 'Salir del Modo Foco (Esc)' : 'Activar Modo Foco (Zen Mode)'}
+        >
+          {zenMode ? <Minimize className="w-3.5 h-3.5" /> : <Maximize className="w-3.5 h-3.5" />}
+          <span className="hidden sm:inline">{zenMode ? 'Salir Foco' : 'Modo Foco'}</span>
+        </button>
 
         <button
           type="button"
@@ -763,22 +808,94 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
           </button>
         </div>
       ) : (
-        <iframe
-          key={`${patient.id}-${iframeGen}`}
-          ref={iframeRef}
-          title={`Historia clínica de ${patient.nombre || 'paciente'}`}
-          src={paperSrc}
-          className={`flex-1 w-full min-h-0 border-0 bg-slate-200 ${readOnly ? 'pointer-events-none opacity-90' : ''}`}
-          onLoad={() => {
-            setIframeError(false);
-            pushPatientIntoPaper();
-            postToPaper(iframeRef.current?.contentWindow ?? null, {
-              type: 'ACHE_SWIFT_SET_DOC_TIPO',
-              value: docTipo,
-            });
-          }}
-          onError={() => setIframeError(true)}
-        />
+        <div className={`flex-1 w-full min-h-0 flex flex-col items-center overflow-hidden relative ${zenMode ? 'bg-slate-950 p-2 sm:p-4' : ''}`}>
+          <div className={`w-full h-full min-h-0 flex-1 flex flex-col ${zenMode ? 'max-w-4xl shadow-2xl rounded-2xl overflow-hidden border border-slate-800' : ''}`}>
+            <iframe
+              key={`${patient.id}-${iframeGen}`}
+              ref={iframeRef}
+              title={`Historia clínica de ${patient.nombre || 'paciente'}`}
+              src={paperSrc}
+              className={`flex-1 w-full min-h-0 border-0 bg-slate-200 ${readOnly ? 'pointer-events-none opacity-90' : ''}`}
+              onLoad={() => {
+                setIframeError(false);
+                pushPatientIntoPaper();
+                postToPaper(iframeRef.current?.contentWindow ?? null, {
+                  type: 'ACHE_SWIFT_SET_DOC_TIPO',
+                  value: docTipo,
+                });
+              }}
+              onError={() => setIframeError(true)}
+            />
+          </div>
+
+          {/* Barra Flotante de Acciones Persistente (Sticky Bottom Action Bar) */}
+          <div className="sticky bottom-2 z-30 w-full max-w-4xl px-3 sm:px-4 py-2 mt-auto rounded-2xl backdrop-blur-md bg-slate-900/90 dark:bg-slate-900/95 border border-slate-700/80 shadow-2xl flex flex-wrap items-center justify-between gap-2.5 animate-in slide-in-from-bottom-2 duration-150">
+            {/* Lado izquierdo: Estado de guardado en la nube */}
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                  saveState === 'saving' ? 'bg-amber-400' : 'bg-emerald-400'
+                }`} />
+                <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                  saveState === 'saving' ? 'bg-amber-500' : 'bg-emerald-500'
+                }`} />
+              </span>
+              <span className="text-xs font-semibold text-slate-200">
+                {saveState === 'saving'
+                  ? 'Guardando cambios en la nube…'
+                  : saveState === 'saved'
+                  ? '✓ Guardado en la nube'
+                  : '● Cambios sincronizados'}
+              </span>
+            </div>
+
+            {/* Lado derecho: Acciones jerarquizadas */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                disabled={readOnly}
+                onClick={() => postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_REQUEST_SAVE' })}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center gap-1.5"
+                title="Guardar borrador de la nota (Ctrl+S)"
+              >
+                <span>Guardar Borrador</span>
+                <kbd className="hidden sm:inline px-1 py-0.2 text-[9px] bg-slate-700 rounded text-slate-300 font-mono">
+                  Ctrl+S
+                </kbd>
+              </button>
+
+              <button
+                type="button"
+                disabled={readOnly || noteBusy}
+                onClick={handleCloseAndSign}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-teal-600 to-mdc-blue hover:from-teal-500 hover:to-sky-500 text-white shadow-md transition flex items-center gap-1.5 ring-1 ring-white/20"
+                title="Cierra y asienta la nota clínica de forma oficial (NOM-004)"
+              >
+                <Lock className="w-3.5 h-3.5 text-teal-200" />
+                <span>Firmar y Cerrar Nota</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenInNewWindow}
+                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition"
+                title="Exportar formato oficial en PDF"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => DgisXmlService.downloadXml(docTipo === 'urgencias' ? 'GIIS-B014' : docTipo === 'egreso' ? 'GIIS-B002' : 'GIIS-B001', patient)}
+                className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 transition flex items-center gap-1"
+                title="Descargar paquete oficial XML DGIS"
+              >
+                <Download className="w-3 h-3" />
+                <span className="hidden md:inline">XML DGIS</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {confirmNew && (
