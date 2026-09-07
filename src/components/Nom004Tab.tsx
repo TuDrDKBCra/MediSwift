@@ -130,8 +130,8 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
     }
 
     openClinicalPrintWindow({
-      documentTitle: 'HISTORIA CLÍNICA HOSPITALARIA COMPLETA (NOM-004)',
-      documentSubtitle: 'Norma Oficial Mexicana NOM-004-SSA3-2012 / NOM-024-SSA3-2012',
+      documentTitle: 'HISTORIA CLÍNICA HOSPITALARIA COMPLETA',
+      documentSubtitle: 'Expediente Clínico Electrónico Hospitalario',
       badge: 'EXPEDIENTE CLÍNICO',
       patient,
       profile,
@@ -144,17 +144,17 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
     <div className="space-y-5">
       <HisPanel
         title="Expediente / historia clínica hospitalaria"
-        subtitle="NOM-004 · Documentos clínicos del hospital (no es informe de aseguradora ni cobranza)"
+        subtitle="Documentos clínicos del hospital (no es informe de aseguradora ni cobranza)"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setShowNom024Modal(true)}
               className="his-btn-primary min-h-[44px] flex items-center gap-1.5 bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] hover:from-[#1F4E79] hover:to-[#1e40af] text-white shadow-xs font-bold"
-              title="Abrir catálogo oficial de los 8 formatos clínicos NOM-024 (Indicaciones, Evolución, Interconsulta, etc.)"
+              title="Abrir catálogo oficial de formatos clínicos (Indicaciones, Evolución, Interconsulta, etc.)"
             >
               <Sparkles className="w-4 h-4 text-blue-200" />
-              <span>Formatos NOM-024 (8 Docs)</span>
+              <span>Formatos Clínicos Oficiales (8 Docs)</span>
             </button>
             <button
               type="button"
@@ -187,10 +187,10 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
               type="button"
               onClick={() => setShowResumenModal(true)}
               className="his-btn-print min-h-[44px] flex items-center gap-1.5"
-              title="Abre el editor y visor del resumen en prosa para la unidad de derechohabiencia (SOAP)"
+              title="Abre el editor y visor del resumen médico de atención (SOAP)"
             >
               <FileText className="w-4 h-4" strokeWidth={1.75} />
-              <span>Resumen derechohabiencia (SOAP)</span>
+              <span>Resumen médico de atención</span>
             </button>
           </div>
         }
@@ -254,7 +254,7 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
             )}
           </Section>
 
-          <Section title="HISTORIA CLÍNICA (NOM-004)" theme={theme}>
+          <Section title="HISTORIA CLÍNICA HOSPITALARIA" theme={theme}>
             {NOM004_SECTIONS.map((s) => {
               const raw = nota[s.key];
               const val = typeof raw === 'string' ? raw.trim() : '';
@@ -306,7 +306,7 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
         profile={profile}
       />
 
-      {/* Modal de Impresión de los 8 Documentos NOM-024 */}
+      {/* Modal de impresión de documentos clínicos oficiales */}
       <Nom024PrintModal
         isOpen={showNom024Modal}
         onClose={() => setShowNom024Modal(false)}

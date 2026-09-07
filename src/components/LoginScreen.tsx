@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type FormEvent, type KeyboardEvent } from 'react';
 import { BrandLogo } from './BrandLogo';
+import { MediSwiftLogo } from './MediSwiftLogo';
 import {
   Stethoscope,
   User,
@@ -262,6 +263,13 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
               </button>
             </div>
           )}
+
+          {/* MediSwift discreto en el interior del login */}
+          <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center gap-1.5 text-xs text-slate-400">
+            <span className="text-[11px] font-medium text-slate-400">Sistema</span>
+            <span className="text-slate-600">·</span>
+            <MediSwiftLogo height={16} onDark />
+          </div>
         </div>
       </main>
 
@@ -269,11 +277,9 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
       <footer className="w-full max-w-md pb-2 text-center text-[11px] text-slate-400 space-y-1">
         <p className="flex items-center justify-center gap-1.5 font-medium">
           <Shield className="w-3.5 h-3.5 text-blue-400" />
-          Sistema seguro para Urgencias y Hospitalización · NOM-004 / NOM-024
+          Sistema seguro para Urgencias y Hospitalización · Expediente Clínico Oficial
         </p>
-        <p className="text-slate-500">
-          Sesión compartida y sincronizada automáticamente con la suite Ache-Swift.
-        </p>
+        <p className="text-slate-500">{BRAND_LOCATION}</p>
       </footer>
     </div>
   );

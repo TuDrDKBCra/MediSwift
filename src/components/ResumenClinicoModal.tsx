@@ -115,7 +115,7 @@ export function ResumenClinicoModal({
             </div>
             <div>
               <h2 id="resumen_modal_title" className={`text-base font-bold ${theme.text}`}>
-                Resumen Clínico / Derechohabiencia (SOAP)
+                Resumen médico de atención
               </h2>
               <p className={`text-xs ${theme.muted}`}>
                 Prosa continua asistida por el motor de síntesis de Ache-Swift con negaciones clínicas inteligentes

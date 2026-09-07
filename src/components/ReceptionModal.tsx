@@ -27,6 +27,7 @@ import {
   padFolioSerial,
   prefixForInsurer,
 } from '../utils/patientFolio';
+import { stayFlagsForAdmission } from '../constants/clinicalWorkflow';
 
 export interface ReceptionSubmitPayload {
   patient: Patient;
@@ -72,10 +73,10 @@ export const ReceptionModal: FC<Props> = ({
   const [siniestro, setSiniestro] = useState('');
   const [mecanismo, setMecanismo] = useState('');
   const [sexo, setSexo] = useState<'M' | 'F' | ''>('');
-  const [esAmbulatorio, setEsAmbulatorio] = useState(false);
+  const [hospitalizado, setHospitalizado] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [identificacionFile, setIdentificacionFile] = useState<File | null>(null);
   const [paseMedicoFile, setPaseMedicoFile] = useState<File | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
   const [linkedPatient, setLinkedPatient] = useState<Patient | null>(null);
@@ -136,7 +137,9 @@ export const ReceptionModal: FC<Props> = ({
     if (patient.aseguradora) setAseguradora(patient.aseguradora);
     if (patient.poliza) setPoliza(patient.poliza);
     if (patient.siniestro) setSiniestro(patient.siniestro);
-    if (patient.esAmbulatorio) setEsAmbulatorio(true);
+    setHospitalizado(
+      patient.hospitalizado === true || patient.estado === 'Hospitalizado',
+    );
     if (patient.folioPrefijo) setFolioPrefix(patient.folioPrefijo);
     if (patient.folioNumero) setFolioSerial(patient.folioNumero);
     setFolioLocked(true);
@@ -315,8 +318,7 @@ export const ReceptionModal: FC<Props> = ({
       poliza: poliza.trim() || undefined,
       siniestro: siniestro.trim() || undefined,
       mecanismo: mecanismo.trim() || undefined,
-      esAmbulatorio: esAmbulatorio || linkedPatient?.esAmbulatorio || undefined,
-      hospitalizado: false,
+      ...stayFlagsForAdmission(hospitalizado),
       historiaClinicaCompleta: linkedPatient?.historiaClinicaCompleta ?? false,
       eventosClinicos: linkedPatient?.eventosClinicos ?? [],
     };
@@ -722,14 +724,15 @@ export const ReceptionModal: FC<Props> = ({
             <input
               type="checkbox"
               className="mt-1 accent-[var(--mdc-teal)]"
-              checked={esAmbulatorio}
-              onChange={(e) => setEsAmbulatorio(e.target.checked)}
+              checked={hospitalizado}
+              onChange={(e) => setHospitalizado(e.target.checked)}
             />
             <span>
-              <span className={`block text-sm font-semibold ${theme.text}`}>Atención ambulatoria</span>
+              <span className={`block text-sm font-semibold ${theme.text}`}>Paciente hospitalizado</span>
               <span className={`block text-xs ${theme.muted}`}>
-                No exige nota de alta hospitalaria al egresar. Tras registrar puede iniciar la historia clínica o
-                omitirla (quedará marcada como pendiente).
+                Márquelo solo si se quedará internado. La mayoría de ingresos son ambulatorios: sin marcar no se
+                exige nota de alta al egresar. Tras registrar puede iniciar la historia clínica o omitirla (quedará
+                marcada como pendiente).
               </span>
             </span>
           </label>

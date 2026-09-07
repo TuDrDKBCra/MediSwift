@@ -5,7 +5,8 @@ import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
 import { STATUS_CONFIG } from '../constants/patientStatus';
-import { Users, Trash2, AlertTriangle, X, Bed, Download, RotateCcw } from '../constants/icons';
+import { Users, Trash2, AlertTriangle, X, Bed, Download, RotateCcw, Eye, ArrowRight, MoreHorizontal } from '../constants/icons';
+import { insurerDisplayName } from '../utils/insurerDisplay';
 import { HospitalBedMap } from '../components/census/HospitalBedMap';
 import { PatientSearchFilters } from '../components/patients/PatientSearchFilters';
 import {
@@ -45,6 +46,7 @@ export function PatientsView({
   const [viewMode, setViewMode] = useState<'camas' | 'directorio' | 'papelera'>('directorio');
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [activeMenuPatientId, setActiveMenuPatientId] = useState<string | null>(null);
 
   const insurers = useMemo(() => uniqueInsurers(patients), [patients]);
 
@@ -143,8 +145,6 @@ export function PatientsView({
           </h1>
           <p className={`text-xs ${theme.muted}`}>
             {patients.filter((p) => !p.anulado).length} expedientes activos
-            {patients.some((p) => p.anulado) ? ` · ${patients.filter((p) => p.anulado).length} en papelera` : ''}
-            {' · '}Historias de AcheSwift se muestran aquí (sin duplicar)
           </p>
         </div>
 
@@ -164,7 +164,7 @@ export function PatientsView({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-mdc-teal/15 text-mdc-teal border border-mdc-teal/40 hover:bg-mdc-teal/25 disabled:opacity-60"
           >
             <Download className="w-4 h-4" strokeWidth={1.75} />
-            {importingAche ? 'Importando…' : 'Traer historias de AcheSwift'}
+            {importingAche ? 'Importando…' : 'Importar historias clínicas'}
           </button>
         )}
 
@@ -332,33 +332,6 @@ export function PatientsView({
                       </div>
                     </div>
 
-                    {viewMode === 'papelera' && onRestorePatient ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void onRestorePatient(p.id);
-                        }}
-                        className="p-2 rounded-xl text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 border border-teal-200 dark:border-teal-800 shrink-0"
-                        title={`Restaurar expediente de ${p.nombre}`}
-                      >
-                        <RotateCcw className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      canDelete && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeletingPatient(p);
-                        }}
-                        className="p-2 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 shrink-0"
-                        title={`Anular expediente de ${p.nombre}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                      )
-                    )}
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-[11px] pt-1 border-t border-slate-200 dark:border-slate-800">
@@ -373,7 +346,7 @@ export function PatientsView({
                     </div>
                     <div>
                       <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Aseguradora</span>
-                      <span className="font-semibold truncate block">{p.aseguradora || 'Particular'}</span>
+                      <span className="font-semibold truncate block">{insurerDisplayName(p.aseguradora)}</span>
                     </div>
                     <div>
                       <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Cobro</span>
@@ -386,6 +359,70 @@ export function PatientsView({
                         return <span className="font-semibold text-emerald-700">Al corriente</span>;
                       })()}
                     </div>
+                  </div>
+
+                  {/* Acción principal clara en móvil */}
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
+                    {viewMode !== 'papelera' ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openFromList(p.id);
+                        }}
+                        className="flex-1 py-2 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Abrir Expediente</span>
+                        <ArrowRight className="w-3.5 h-3.5 ml-0.5" />
+                      </button>
+                    ) : (
+                      onRestorePatient && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void onRestorePatient(p.id);
+                          }}
+                          className="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Restaurar Expediente</span>
+                        </button>
+                      )
+                    )}
+                    {viewMode !== 'papelera' && canDelete && (
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveMenuPatientId(activeMenuPatientId === p.id ? null : p.id);
+                          }}
+                          className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition"
+                          title="Más opciones"
+                          aria-label="Más opciones"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                        {activeMenuPatientId === p.id && (
+                          <div className="absolute right-0 bottom-full mb-1 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-20 animate-in fade-in">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveMenuPatientId(null);
+                                setDeletingPatient(p);
+                              }}
+                              className="w-full px-3 py-2 text-left text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Anular expediente</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -411,14 +448,14 @@ export function PatientsView({
                   <th className="py-2.5 pr-3">Folio</th>
                   <th className="py-2.5 pr-3">Nombre</th>
                   <th className="py-2.5 pr-3">Edad</th>
-                  <th className="py-2.5 pr-3">Nacimiento</th>
+                  <th className="py-2.5 pr-3 hidden xl:table-cell">Nacimiento</th>
                   <th className="py-2.5 pr-3">Hora recepción</th>
                   <th className="py-2.5 pr-3">Triage</th>
-                  <th className="py-2.5 pr-3">Cama / Ubicación</th>
+                  <th className="py-2.5 pr-3 hidden lg:table-cell">Cama</th>
                   <th className="py-2.5 pr-3">Estado</th>
                   <th className="py-2.5 pr-3">Aseguradora</th>
                   <th className="py-2.5 pr-3">Cobro</th>
-                  {canDelete && <th className="py-2.5 text-right">Acciones</th>}
+                  <th className="py-2.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -458,7 +495,7 @@ export function PatientsView({
                       <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer">
                         {ageLabel(p)}
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 text-xs cursor-pointer">
+                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 text-xs cursor-pointer hidden xl:table-cell">
                         {formatBirthDate(p.fechaNacimiento)}
                       </td>
                       <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer">
@@ -470,7 +507,7 @@ export function PatientsView({
                           {p.prioridad}
                         </span>
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer text-xs">
+                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer text-xs hidden lg:table-cell">
                         {p.camaLabel ? (
                           <span className="font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
                             <Bed className="w-3.5 h-3.5" />
@@ -487,7 +524,7 @@ export function PatientsView({
                         </span>
                       </td>
                       <td onClick={() => openFromList(p.id)} className={`py-2.5 pr-3 text-xs font-medium cursor-pointer ${theme.muted}`}>
-                        {p.aseguradora || 'Particular'}
+                        {insurerDisplayName(p.aseguradora)}
                       </td>
                       <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer text-xs">
                         {(() => {
@@ -503,8 +540,23 @@ export function PatientsView({
                           return <span className="font-semibold text-emerald-700 dark:text-emerald-400">Al corriente</span>;
                         })()}
                       </td>
-                      {(canDelete || viewMode === 'papelera') && (
-                        <td className="py-2.5 text-right">
+                      <td className="py-2.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {viewMode !== 'papelera' && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openFromList(p.id);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-xs transition cursor-pointer"
+                              title={`Abrir expediente clínico de ${p.nombre}`}
+                            >
+                              <Eye className="w-3.5 h-3.5" strokeWidth={2} />
+                              <span>Abrir Expediente</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           {viewMode === 'papelera' && onRestorePatient ? (
                             <button
                               type="button"
@@ -512,28 +564,47 @@ export function PatientsView({
                                 e.stopPropagation();
                                 void onRestorePatient(p.id);
                               }}
-                              className="p-1.5 rounded-lg text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 border border-teal-200 dark:border-teal-800 transition cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition cursor-pointer"
                               title={`Restaurar expediente de ${p.nombre}`}
                             >
-                              <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
+                              <RotateCcw className="w-3.5 h-3.5" strokeWidth={2} />
+                              <span>Restaurar</span>
                             </button>
                           ) : (
                             canDelete && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeletingPatient(p);
-                              }}
-                              className="p-1.5 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800 transition cursor-pointer"
-                              title={`Anular expediente de ${p.nombre} (Solo Administrador)`}
-                            >
-                              <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-                            </button>
+                              <div className="relative inline-block text-left">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setActiveMenuPatientId(activeMenuPatientId === p.id ? null : p.id);
+                                  }}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+                                  title="Opciones del paciente"
+                                >
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </button>
+                                {activeMenuPatientId === p.id && (
+                                  <div className="absolute right-0 mt-1 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-30 animate-in fade-in">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setActiveMenuPatientId(null);
+                                        setDeletingPatient(p);
+                                      }}
+                                      className="w-full px-3 py-2 text-left text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Anular expediente</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             )
                           )}
-                        </td>
-                      )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -575,7 +646,7 @@ export function PatientsView({
                     ¿Anular este expediente?
                   </h3>
                   <p className={`text-xs ${theme.muted}`}>
-                    No se destruye. Pasa a papelera con fecha, quién lo anuló y el resto de la bitácora NOM-024. Se puede restaurar después.
+                    No se destruye. Pasa a papelera con fecha, quién lo anuló y el resto de la bitácora de auditoría. Se puede restaurar después.
                   </p>
                 </div>
 
@@ -636,7 +707,7 @@ export function PatientsView({
                         ¿Anular {selectedIds.size} expedientes?
                       </h3>
                       <p className={`text-xs ${theme.muted}`}>
-                        Van a papelera con rastro NOM-024. No se destruyen.
+                        Van a papelera con rastro de auditoría. No se destruyen.
                       </p>
                     </div>
                   </div>

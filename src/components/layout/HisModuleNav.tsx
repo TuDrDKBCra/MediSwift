@@ -2,6 +2,8 @@ import { HIS_MODULE_GROUPS, MODULOS_HIS } from '../../constants/catalogs';
 import { MODULE_ICONS } from '../../constants/icons';
 import type { ClinicalTabId } from '../../types/auth';
 import type { HisModuleGroup } from '../../constants/catalogs';
+import type { AttentionPriority } from '../../constants/attention';
+import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 
 interface Props {
   activeTab: string;
@@ -11,9 +13,10 @@ interface Props {
   missingHistoriaClinica?: boolean;
   /** Tira horizontal compacta (p. ej. al editar HC) en lugar del rail de escritorio. */
   strip?: boolean;
+  tabAlerts?: Partial<Record<ClinicalTabId, AttentionPriority>>;
 }
 
-export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHistoriaClinica, strip }: Props) {
+export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHistoriaClinica, strip, tabAlerts }: Props) {
   const tabs = MODULOS_HIS.filter((t) => allowedTabs.includes(t.id as ClinicalTabId));
 
   if (!tabs.length) return null;
@@ -27,20 +30,21 @@ export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHisto
     const active = activeTab === tab.id;
     const Icon = MODULE_ICONS[tab.iconKey];
     const warn = tab.id === 'nota' && missingHistoriaClinica;
+    const alertPriority = tabAlerts?.[tab.id as ClinicalTabId] ?? (warn ? 'high' : null);
     const base = compact
-      ? `flex items-center gap-1.5 px-3 py-2.5 text-xs whitespace-nowrap border-b-2 transition min-h-[44px] ${
+      ? `relative flex items-center gap-1.5 px-2.5 py-1.5 text-xs whitespace-nowrap border-b-2 transition min-h-[36px] ${
           active
-            ? 'border-b-mdc-teal text-white font-semibold'
+            ? 'border-b-cyan-300 text-white font-bold'
             : warn
-              ? 'border-b-amber-400 text-amber-200 font-semibold'
-              : 'border-b-transparent text-slate-300'
+              ? 'border-b-amber-400 text-amber-100 font-bold'
+              : 'border-b-transparent text-white/90 hover:text-white hover:bg-white/10 font-semibold'
         }`
       : `relative text-left px-4 py-3 text-sm border-l-[3px] transition min-h-[44px] flex items-center gap-2.5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mdc-teal w-full ${
           active
-            ? 'border-l-mdc-teal bg-slate-800 text-white font-semibold'
+            ? 'border-l-cyan-300 bg-slate-800 text-white font-bold'
             : warn
-              ? 'border-l-amber-400 bg-amber-500/20 text-amber-100 font-semibold animate-pulse'
-              : 'border-l-transparent text-slate-300 hover:bg-slate-800/60 hover:text-white'
+              ? 'border-l-amber-400 bg-amber-500/20 text-amber-100 font-bold animate-pulse'
+              : 'border-l-transparent text-white/90 hover:bg-slate-800/60 hover:text-white font-semibold'
         }`;
 
     return (
@@ -68,6 +72,12 @@ export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHisto
               Falta HC
             </span>
           ))}
+        {alertPriority ? (
+          <span
+            className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-mdc-navy ${ATTENTION_DOT_CLASS[alertPriority]}`}
+            aria-hidden
+          />
+        ) : null}
       </button>
     );
   };

@@ -59,13 +59,13 @@ export function Nom024PrintModal({
 
   if (!isOpen) return null;
 
-  // Lista de los 8 formatos NOM-024 con sus manejadores
+  // Lista de formatos clínicos oficiales con sus manejadores
   const documents: NomDocItem[] = [
     {
       id: 'indicaciones',
       title: 'Hoja de Indicaciones Médicas',
       badge: 'Hospitalización / Piso',
-      nomCode: 'NOM-024 · Cláusula 6.8',
+      nomCode: 'Formato · Hospitalización',
       description: 'Dieta, actividad, soluciones, tabla de medicamentos, laboratorio y cuidados de enfermería.',
       icon: ClipboardList,
       onPrintPreFilled: () => {
@@ -112,7 +112,7 @@ export function Nom024PrintModal({
       id: 'evolucion',
       title: 'Nota de Evolución Médica (SOAP)',
       badge: 'Seguimiento Diario',
-      nomCode: 'NOM-024 · Cláusula 6.2',
+      nomCode: 'Formato · Seguimiento',
       description: 'Subjetivo, Objetivo, Análisis con CIE-10, Plan terapéutico y Pronóstico.',
       icon: Activity,
       onPrintPreFilled: () => {
@@ -138,7 +138,7 @@ export function Nom024PrintModal({
       id: 'interconsulta',
       title: 'Nota de Interconsulta Médica',
       badge: 'Especialidades',
-      nomCode: 'NOM-024 · Cláusula 6.3',
+      nomCode: 'Formato · Especialidad',
       description: 'Solicitud formal por especialidad médica y espacio delimitado para la respuesta del interconsultante.',
       icon: Stethoscope,
       onPrintPreFilled: () => {
@@ -167,7 +167,7 @@ export function Nom024PrintModal({
       id: 'valoracion',
       title: 'Nota de Valoración Inicial / Ingreso',
       badge: 'Historia Clínica',
-      nomCode: 'NOM-024 · Cláusula 6.1',
+      nomCode: 'Formato · Valoración',
       description: 'Historia clínica completa: AHF, APNP, APP, IPAS, somatometría y exploración segmentaria.',
       icon: User,
       onPrintPreFilled: () => {
@@ -181,7 +181,7 @@ export function Nom024PrintModal({
       id: 'egreso',
       title: 'Nota de Egreso / Alta Hospitalaria',
       badge: 'Alta Hospitalaria',
-      nomCode: 'NOM-024 · Cláusula 6.7',
+      nomCode: 'Formato · Egreso',
       description: 'Resumen de estancia, condición al alta, recomendaciones domiciliarias y cita de control.',
       icon: Heart,
       onPrintPreFilled: () => {
@@ -209,7 +209,7 @@ export function Nom024PrintModal({
       id: 'consentimiento',
       title: 'Carta de Consentimiento Informado',
       badge: 'Legal & Bioética',
-      nomCode: 'NOM-024 · Cláusula 10.1',
+      nomCode: 'Formato · Consentimiento',
       description: 'Autorización de procedimientos médicos, riesgos, beneficios y firmas de paciente + 2 testigos.',
       icon: FileText,
       onPrintPreFilled: () => {
@@ -235,7 +235,7 @@ export function Nom024PrintModal({
       id: 'enfermeria',
       title: 'Hoja de Enfermería · Kardex',
       badge: 'Enfermería Hospitalaria',
-      nomCode: 'NOM-024 · Cláusula 6.9',
+      nomCode: 'Formato · Enfermería',
       description: 'Control de turno, indicaciones vigentes y 14 filas de registro horario de actividades.',
       icon: ClipboardList,
       onPrintPreFilled: () => {
@@ -259,7 +259,7 @@ export function Nom024PrintModal({
       id: 'quirurgica',
       title: 'Nota Quirúrgica / Preanestésica',
       badge: 'Quirófano & Anestesia',
-      nomCode: 'NOM-024 · Cláusula 6.5',
+      nomCode: 'Formato · Quirófano',
       description: 'Clasificación ASA (I–V), tipo de anestesia, balance hídrico y firmas de cirujano y anestesiólogo.',
       icon: Activity,
       onPrintPreFilled: () => {
@@ -300,7 +300,7 @@ export function Nom024PrintModal({
         className={`relative w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden ${theme.panel} ${theme.border}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="nom024-modal-title"
+        aria-labelledby="formatos-clinicos-modal-title"
       >
         {/* Header con identidad institucional */}
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] text-white">
@@ -309,8 +309,8 @@ export function Nom024PrintModal({
               <Printer className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="nom024-modal-title" className="text-base font-black uppercase tracking-wide">
-                Documentos Clínicos NOM-024-SSA3-2012
+              <h2 id="formatos-clinicos-modal-title" className="text-base font-black uppercase tracking-wide">
+                Documentos Clínicos y Formatos Médicos Oficiales
               </h2>
               <p className="text-xs text-blue-100/90 font-medium">
                 Hospital Médica de la Ciudad · Expediente de {patient.nombre} (Folio: {patient.id})

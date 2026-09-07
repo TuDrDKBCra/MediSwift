@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 300" role="img" aria-label="MediSwift">
+  <title>MediSwift</title>
+  <!-- Monograma M + S Puntiaguda Oficial -->
+  <g id="monogram">
+    <!-- Pieza 1 (Pico / Compás Navy) -->
+    <path d="M130 412 L282 161 L338 258 L308 276 L282 230 L186 390 Z" fill="#0B2F64" transform="translate(-80, -140)"/>
+    <!-- Pieza 2 (S Puntiaguda Verde Lima) -->
+    <path d="M 198 296 L 242 228 L 262 268 L 282 308 L 345 258 L 434 412 L 384 412 L 322 305 L 282 367 L 224 314 Z" fill="#7CB342" transform="translate(-80, -140)"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="380" y="248" font-family="Outfit, 'Segoe UI', system-ui, sans-serif" font-size="200" font-weight="700" fill="#0B2F64" letter-spacing="-8">ediSwift</text>
+  <!-- Punto triángulo lima de la i -->
+  <polygon points="562,72 584,116 540,116" fill="#7CB342"/>
+</svg>

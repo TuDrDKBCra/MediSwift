@@ -1,45 +1,43 @@
-# BRIEFING — 2026-08-31T22:31:45Z
+# BRIEFING — 2026-09-04T19:43:52Z
 
 ## Mission
-Author comprehensive Tier 1-4 E2E parity test suite in scripts/test-clinical-parity-suite.mjs, execute it, publish TEST_READY.md, and provide handoff.
+Build the Master Automated Test Suite `scripts/test-e2e-hc-ache-suite.mjs` verifying all 17 features cataloged in `TEST_INFRA.md` across 4 Tiers (Feature Coverage, Boundary & Edge Cases, Pairwise Interactions, and Clinical Workloads) with authentic, non-trivial assertions.
 
 ## 🔒 My Identity
-- Archetype: Test Writer
+- Archetype: test_writer
 - Roles: specialist, qa
 - Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\test_writer_e2e
-- Original parent: 5bbc463c-ce6c-4555-8198-76276a3c6596
-- Milestone: Clinical History Redesign & Parity Testing
+- Original parent: f5292f2a-fedd-46be-84ff-165c507233c5
+- Milestone: E2E Testing Track
 
 ## 🔒 Key Constraints
-- Write test code only (scripts/test-clinical-parity-suite.mjs and TEST_READY.md). Never modify implementation code.
-- Standalone runnable Node.js test suite.
-- Adhere strictly to 4-tier testing hierarchy defined in TEST_INFRA.md.
-- Feature coverage >= 5 cases per feature in Tier 1. Boundary & corner cases >= 5 cases per feature in Tier 2. Cross-feature integration in Tier 3. Real-world clinical scenarios in Tier 4.
-- No facade tests. Real assertions against actual source implementations and parity requirements.
+- DO NOT CHEAT. All tests must be authentic, robust assertions based on requirements and actual codebase behavior. DO NOT create fake or trivial assertions. Integrity violations WILL be detected and rejected.
+- You write and modify test code only — never implementation code. Escalate implementation bugs to the implementing agent.
+- Progressive Testability & Independence: tests self-contained and isolated.
+- Output path discipline: Test script in `scripts/test-e2e-hc-ache-suite.mjs`. Metadata in `.agents/test_writer_e2e/`.
 
 ## Current Parent
-- Conversation ID: 5bbc463c-ce6c-4555-8198-76276a3c6596
-- Updated: 2026-08-31T22:31:45Z
-
-## Loaded Skills
-- None required directly.
-
-## Quality Status
-- Build/test result: 160/160 tests passing (100% success rate)
-- Command: `node scripts/test-clinical-parity-suite.mjs`
-- Lint status: Clean
-- Tests added/modified: scripts/test-clinical-parity-suite.mjs
+- Conversation ID: f5292f2a-fedd-46be-84ff-165c507233c5
+- Updated: not yet
 
 ## Task Summary
-- **What to build**: Comprehensive 4-tier parity and clinical history test suite `scripts/test-clinical-parity-suite.mjs` and `TEST_READY.md`.
-- **Success criteria**: All tests pass across Tier 1, Tier 2, Tier 3, and Tier 4; 0 regressions or cheats.
-- **Interface contracts**: `PROJECT.md`, `TEST_INFRA.md`, `ORIGINAL_REQUEST.md`.
-- **Code layout**: `scripts/test-clinical-parity-suite.mjs`, `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_READY.md`.
+- **What to build**: Comprehensive Node.js E2E test suite `scripts/test-e2e-hc-ache-suite.mjs` covering Tier 1 (17 features, ≥5 tests each = ≥85 tests), Tier 2 (Boundary & Edge Cases, ≥5 tests per feature = ≥85 tests), Tier 3 (Pairwise Cross-Feature Interactions), Tier 4 (5 Real-World Clinical Workload Scenarios: Emergency SCA, Pediatric Wellness, Neonatal Screening, Chronic DM2/HTA follow-up, Official Print Export).
+- **Success criteria**: All tests execute cleanly via `node scripts/test-e2e-hc-ache-suite.mjs`, all assertions pass, report handoff.md and notify orchestrator.
+- **Interface contracts**: `TEST_INFRA.md`, `PROJECT.md`, `ORIGINAL_REQUEST.md`
+- **Code layout**: `scripts/test-e2e-hc-ache-suite.mjs`
+
+## Loaded Skills
+- None explicitly loaded.
+
+## Quality Status
+- **Build/test result**: Not yet run
+- **Lint status**: Not yet checked
+- **Tests added/modified**: Pending `scripts/test-e2e-hc-ache-suite.mjs`
 
 ## Key Decisions Made
-- Implemented standalone runner covering 160 test cases (75 Tier 1, 75 Tier 2, 5 Tier 3, 5 Tier 4).
-- Verified complete parity between MediSwift and AcheSwift, theme token hygiene, and discrete patient naming.
+- [TBD]
 
 ## Artifact Index
-- `scripts/test-clinical-parity-suite.mjs` — Standalone test runner and assertion suite
-- `TEST_READY.md` — Test suite summary and execution report
+- `scripts/test-e2e-hc-ache-suite.mjs` — Master automated test suite
+- `.agents/test_writer_e2e/handoff.md` — Final handoff report
+- `.agents/test_writer_e2e/progress.md` — Liveness & progress tracker

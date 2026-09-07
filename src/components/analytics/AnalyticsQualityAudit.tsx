@@ -14,7 +14,7 @@ export function AnalyticsQualityAudit({
   theme,
   onSelectPatient: _onSelectPatient,
 }: Props) {
-  // Auditoría NOM-004 de todos los pacientes en el conjunto de datos
+  // Auditoría de calidad clínica de todos los pacientes en el conjunto de datos
   const auditSummary = useMemo(() => {
     let totalScore = 0;
     let aptosFirma = 0;
@@ -76,17 +76,17 @@ export function AnalyticsQualityAudit({
 
   return (
     <div className="space-y-6">
-      {/* 1. Score Global NOM-004 y Resumen */}
+      {/* 1. Score Global de Expediente Clínico y Resumen */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-blue-600`}>
           <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
-            Cumplimiento NOM-004 Global
+            Cumplimiento de Expediente Clínico
           </span>
           <div className="text-2xl font-black mt-1 text-blue-600 dark:text-blue-400">
             {auditSummary.promedioScore}%
           </div>
           <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 block">
-            Estándar NOM-004-SSA3-2012
+            Estándar de Calidad Clínica
           </span>
         </div>
 

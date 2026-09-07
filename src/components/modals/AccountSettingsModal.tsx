@@ -239,7 +239,7 @@ export function AccountSettingsModal({
                   Configuración y Administración de Personal
                 </h2>
                 <p className={`text-xs ${theme.muted}`}>
-                  Gestione sus credenciales de firma NOM-004, subcuentas clínicas y roles
+                  Gestione sus credenciales de firma digital, subcuentas clínicas y roles
                 </p>
               </div>
             </div>

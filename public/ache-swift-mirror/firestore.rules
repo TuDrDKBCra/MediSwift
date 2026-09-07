@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cola médico ↔ recepción
+    match /cola_recepcion/{docId} {
+      allow read, write: if request.auth != null;
+    }
+    // Expedientes / historias clínicas globales (recuperación multi-PC)
+    match /hc_pacientes_global/{docId} {
+      allow read, write: if request.auth != null;
+    }
+    // Plantillas PDF (Quálitas / CHUBB / aseguradoras)
+    match /plantillas_pdf/{docId} {
+      allow read, write: if request.auth != null;
+    }
+    // Ajustes compartidos: contraseña admin, PIN hospital, flags
+    match /settings/{docId} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

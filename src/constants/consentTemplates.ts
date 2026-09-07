@@ -1,6 +1,6 @@
 /**
  * Catálogo de Plantillas Oficiales de Consentimiento Informado
- * Conforme a NOM-004-SSA3-2012 (Numeral 10.1) y NOM-024-SSA3-2012
+ * Expediente Clínico Hospitalario Oficial
  * Hospital Médica de la Ciudad
  */
 
@@ -92,7 +92,7 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
     actoAutorizado:
       'Tratamiento, resguardo digital y transferencia controlada de datos personales sensibles del expediente clínico para fines asistenciales, interconsultas, facturación y dictamen de aseguradoras.',
     objetivos:
-      'Garantizar la confidencialidad, trazabilidad y continuidad de la atención médica hospitalaria en estricto cumplimiento de la LFPDPPP, NOM-004-SSA3-2012 y NOM-024-SSA3-2012.',
+      'Garantizar la confidencialidad, trazabilidad y continuidad de la atención médica hospitalaria en estricto cumplimiento de la normativa de salud y protección de datos.',
     riesgos:
       'Ninguno para la integridad física o biológica. La información se encuentra protegida mediante protocolos criptográficos y acceso exclusivo a personal de salud autorizado.',
     beneficios:

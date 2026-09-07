@@ -200,7 +200,7 @@ export class Nom004AuditEngine {
     const sugerencias: string[] = [];
     if (!hasCie10) sugerencias.push('Asigne el código CIE-10 correspondiente para validez aseguradora.');
     if (!hasVitals) sugerencias.push('Capture los signos vitales del paciente para fundamentar el criterio clínico.');
-    if (!hasPronostico) sugerencias.push('Incluya el pronóstico (NOM-004 numeral 6.1 / 8.2).');
+    if (!hasPronostico) sugerencias.push('Incluya el pronóstico de la nota clínica.');
 
     return {
       score,

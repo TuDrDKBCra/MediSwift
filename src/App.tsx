@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import type { Notification } from './types';
 import type { SessionIdentity } from './types/comms';
 import { useTheme } from './contexts/ThemeContext';
@@ -28,11 +28,19 @@ import { HisDashboard } from './components/layout/HisDashboard';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { AppSecurityBoundary } from './components/layout/AppSecurityBoundary';
 import { AppBanners } from './components/layout/AppBanners';
+import { Breadcrumbs } from './components/layout/Breadcrumbs';
+import { CommandPalette } from './components/CommandPalette';
 import { AppMainContent } from './components/layout/AppMainContent';
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
+import { ClinicalWidgetsPanel } from './components/widgets/ClinicalWidgetsPanel';
+import { FloatingWidgetFab } from './components/widgets/FloatingWidgetFab';
 import { LOCKED_IDENTITY_KEY } from './constants/session';
+import { useRoleAttention } from './hooks/useRoleAttention';
+import type { AppSection } from './constants/navigation';
+import type { ClinicalTabId } from './types/auth';
+import type { AttentionItem } from './constants/attention';
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
 import { db } from './lib/firebase';
@@ -68,6 +76,7 @@ export default function App() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [sessionIdentity] = useState<SessionIdentity | null>(null);
   const [notification, setNotification] = useState<Notification | null>(null);
+  const [isWidgetsOpen, setIsWidgetsOpen] = useState(false);
 
   // Modals management
   const modals = useAppModals();
@@ -126,6 +135,19 @@ export default function App() {
     resetToDefaults: resetA11yDefaults,
   } = useUserAccessibility(uiProfile);
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  // Global listener for Ctrl+K / Cmd+K Universal Search
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
   const triggerNotification = useCallback((text: string, type: Notification['type'] = 'success') => {
     setNotification({ text, type });
@@ -260,6 +282,53 @@ export default function App() {
 
   const connectionError = authError ?? syncError ?? profileError;
 
+  const attention = useRoleAttention({
+    uid: user?.uid ?? profile?.uid ?? 'anon',
+    role: effectiveRole,
+    patients,
+    unreadMessages: unreadCount,
+    pharmacyPending,
+    connectionError,
+    latestAnnouncement,
+    allowedSections,
+  });
+
+  const sectionAlerts = useMemo(() => {
+    const map: Partial<Record<AppSection, ReturnType<typeof attention.sectionPriority>>> = {};
+    for (const id of allowedSections) {
+      map[id] = attention.sectionPriority(id);
+    }
+    return map;
+  }, [allowedSections, attention]);
+
+  const handleSectionChange = useCallback(
+    (section: AppSection) => {
+      attention.dismissSection(section);
+      setActiveSection(section);
+    },
+    [attention, setActiveSection],
+  );
+
+  const handleOpenAttentionItem = useCallback(
+    (item: AttentionItem) => {
+      attention.dismissItem(item);
+      if (item.section && allowedSections.includes(item.section)) {
+        setActiveSection(item.section);
+      }
+      if (item.clinicalTab && roleSim.allowedTabs.includes(item.clinicalTab)) {
+        nav.setActiveTab(item.clinicalTab);
+      }
+    },
+    [attention, allowedSections, setActiveSection, nav, roleSim.allowedTabs],
+  );
+
+  const handleViewClinicalTab = useCallback(
+    (tab: ClinicalTabId) => {
+      attention.dismissClinicalTab(tab);
+    },
+    [attention],
+  );
+
   return (
     <AppSecurityBoundary
       isAuthenticated={isAuthenticated}
@@ -292,7 +361,6 @@ export default function App() {
           isSuspended={isSuspended}
           latestAnnouncement={latestAnnouncement}
           connectionError={connectionError}
-          notification={notification}
         />
 
         <Header
@@ -312,13 +380,15 @@ export default function App() {
           canGoForward={canGoForward}
           onGoBack={goBack}
           onGoForward={goForward}
-          onSectionChange={setActiveSection}
+          onSectionChange={handleSectionChange}
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
           onNewPatient={() => modals.setShowReceptionModal(true)}
           onToggleTheme={toggleTheme}
           onLogout={handleLogout}
           onChangePassword={() => modals.setShowPasswordModal(true)}
           onAccountSettings={() => modals.setShowAccountSettings(true)}
+          rolePreview={rolePreview}
+          onExitRolePreview={() => applyRolePreview(null)}
           onRolePreview={isAdminAccount ? () => roleSim.setShowRolePreview(true) : undefined}
           canOpenAppearance={allowedSections.includes('apariencia')}
           canOpenGeneralSettings={allowedSections.includes('configuracion')}
@@ -327,9 +397,31 @@ export default function App() {
           onOpenGeneralSettings={() => setActiveSection('configuracion')}
           onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
           showPatientCount={appConfig.showPatientCounter}
+          attentionItems={attention.visible}
+          attentionFlash={attention.incomingFlash}
+          sectionAlerts={sectionAlerts}
+          onOpenAttentionItem={handleOpenAttentionItem}
+          onDismissAttentionItem={attention.dismissItem}
+          notification={notification}
+          onOpenUniversalSearch={() => setIsCommandPaletteOpen(true)}
         />
 
-        {activeSection === 'urgencias' && allowedSections.includes('urgencias') && (
+        {/* Global Wayfinding Breadcrumbs */}
+        <Breadcrumbs
+          activeSection={activeSection}
+          patient={activePatient}
+          clinicalTab={activeSection === 'urgencias' ? nav.activeTab : null}
+          theme={theme}
+          onNavigateSection={(section) => {
+            if (activePatient && section !== 'urgencias') {
+              selectPatient('');
+            }
+            setActiveSection(section);
+          }}
+          onClearPatient={() => selectPatient('')}
+        />
+
+        {activeSection === 'urgencias' && allowedSections.includes('urgencias') && nav.activeTab !== 'nota' && (
           <HisDashboard patients={patients} isDark={isDark} />
         )}
 
@@ -384,6 +476,7 @@ export default function App() {
               triggerNotification('Anuncio eliminado', 'success');
             }}
             onNewPatient={() => modals.setShowReceptionModal(true)}
+            onViewClinicalTab={handleViewClinicalTab}
             triggerNotification={triggerNotification}
             onImportAcheSwift={async () => {
               triggerNotification('Importando historias de AcheSwift…', 'warning');
@@ -402,24 +495,13 @@ export default function App() {
           />
         </div>
 
-        <footer
-          className="shrink-0 text-center py-1.5 px-3 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-100/90 dark:bg-slate-900/90 select-none z-10 text-slate-500 dark:text-slate-400"
-          role="contentinfo"
-        >
-          <p className="text-[10.5px] leading-tight font-semibold text-slate-600 dark:text-slate-300 tracking-wide">
-            MediSwift por Dr.JFSF impulsado por Antigravity
-          </p>
-          <p className="text-[9px] leading-tight text-slate-500 dark:text-slate-400 tracking-normal mt-0.5">
-            Sistema de Información de Registro Electrónico para la Salud (SIRES) basado en el modelo internacional Health Information System (HIS) y con apego a la NOM-024-SSA3-2012 del Expediente Clínico Electrónico
-          </p>
-        </footer>
-
         <MobileBottomNav
           activeSection={activeSection}
           allowedSections={allowedSections}
           unreadMessages={unreadCount}
           pharmacyPending={pharmacyPending}
-          onSectionChange={setActiveSection}
+          sectionAlerts={sectionAlerts}
+          onSectionChange={handleSectionChange}
         />
 
         <AppModalsContainer
@@ -463,6 +545,32 @@ export default function App() {
           settings={a11ySettings}
           onUpdateSettings={updateA11ySettings}
           onResetToDefaults={resetA11yDefaults}
+        />
+
+        <FloatingWidgetFab
+          isOpen={isWidgetsOpen}
+          onClick={() => setIsWidgetsOpen((v) => !v)}
+        />
+
+        <ClinicalWidgetsPanel
+          isOpen={isWidgetsOpen}
+          onClose={() => setIsWidgetsOpen(false)}
+          onSelectShortcut={(templateId) => {
+            handleViewClinicalTab(templateId as any);
+          }}
+        />
+        <CommandPalette
+          isOpen={isCommandPaletteOpen}
+          onClose={() => setIsCommandPaletteOpen(false)}
+          patients={patients}
+          theme={theme}
+          onSelectPatient={(patientId) => {
+            selectPatient(patientId);
+            setIsCommandPaletteOpen(false);
+            if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
+              setActiveSection('urgencias');
+            }
+          }}
         />
         </div>
       </BedProvider>

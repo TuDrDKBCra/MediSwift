@@ -94,7 +94,7 @@ export class ClinicalPdfEngine {
       color: primaryColor,
     });
 
-    page.drawText('HISTORIA CLÍNICA Y NOTA MÉDICA · NOM-004-SSA3-2012 / NOM-024-SSA3-2010', {
+    page.drawText('HISTORIA CLÍNICA Y NOTA MÉDICA · EXPEDIENTE CLÍNICO OFICIAL', {
       x: 48,
       y: y - 34,
       size: 8,
@@ -314,7 +314,7 @@ export class ClinicalPdfEngine {
       color: mutedSlate,
     });
 
-    page.drawText('Documento médico confidencial expedido bajo cumplimiento de las normas NOM-004-SSA3-2012 y NOM-024-SSA3-2010.', {
+    page.drawText('Documento médico confidencial expedido para el expediente clínico hospitalario.', {
       x: width / 2 - 190,
       y: 28,
       size: 6.5,
@@ -337,7 +337,7 @@ export class ClinicalPdfEngine {
     const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
     openFilePreview({
       blob,
-      filename: `${patient.nombre} - Expediente_Clinico_NOM004.pdf`,
+      filename: `${patient.nombre} - Expediente_Clinico.pdf`,
       title: `Expediente Clínico — ${patient.nombre}`,
     });
   }

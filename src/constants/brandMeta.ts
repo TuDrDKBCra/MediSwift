@@ -7,5 +7,6 @@ export const BRAND_ADDRESS = 'Av. Fco. I. Madero #714, Col. Primera, C.P. 21100,
 export const BRAND_PHONE = 'Tel. (686) 552-5220';
 export const APP_TITLE = `Médica de la Ciudad HIS`;
 export const APP_DESCRIPTION = `HIS Urgencias — ${BRAND_NAME}`;
+export const BRAND_FOOTER = `${BRAND_NAME} · ${BRAND_LOCATION} · Expediente Clínico Electrónico`;
 export const INVENTORY_DOC_ID = 'MSW-HIS-INV-001';
 export const PWA_START_URL = 'https://mediswift-hospital.web.app/';

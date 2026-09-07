@@ -75,6 +75,7 @@ export function useAppNavigation({
 
   const setActiveTab = useCallback((tab: string) => {
     setActiveTabState(tab);
+    if (tab === 'nota') setIsSidebarOpen(false);
     pushHistory({ section: activeSection, tab, patientId: selectedPatientId });
   }, [activeSection, pushHistory, selectedPatientId]);
 
@@ -155,6 +156,10 @@ export function useAppNavigation({
     }
     setLandingApplied(true);
   }, [effectiveRole, defaultLanding, landingApplied, selectedPatientId]);
+
+  useEffect(() => {
+    if (activeTab === 'nota') setIsSidebarOpen(false);
+  }, [activeTab]);
 
   // Clinical Tab access guard and normalization
   useEffect(() => {

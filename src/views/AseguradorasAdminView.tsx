@@ -21,6 +21,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
     updateFormatName,
     addFormat,
     removeFormat,
+    removeFormatFile,
     uploadTemplate,
     uploadPdfBytes,
   } = useInsurerFormats(true);
@@ -100,7 +101,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
 
       <HisPanel
         title="Administración de plantillas (Seguros)"
-        subtitle="Catálogo de formatos. Solo administrador puede mapear y editar campos rellenables del PDF según la HC."
+        subtitle="Agregue formatos con el nombre que usted elija. Puede quitar el PDF o el Word de cada formato por separado."
       >
         {loading ? (
           <p className={theme.muted}>Cargando configuración…</p>
@@ -127,12 +128,13 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
               <>
                 <h3 className={`font-bold mb-3 ${theme.text}`}>Formatos — {selected.nombre}</h3>
 
-                <div className="flex gap-2 mb-4">
+                <div className="flex flex-col sm:flex-row gap-2 mb-4">
                   <input
-                    placeholder="Nombre del nuevo formato"
+                    placeholder="Escriba el nombre (libre, sin sugerencia)"
                     value={newFormatName}
                     onChange={(e) => setNewFormatName(e.target.value)}
                     className={`flex-1 px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
+                    aria-label="Nombre libre del nuevo formato"
                   />
                   <button
                     type="button"
@@ -217,7 +219,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
 
                       <div className="grid sm:grid-cols-2 gap-3">
                         <div className={`p-3 rounded border ${theme.panelAlt}`}>
-                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Plantilla PDF (en blanco)</p>
+                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Formato PDF</p>
                           {f.pdfUrl ? (
                             <a
                               href={f.pdfUrl}
@@ -269,11 +271,28 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                               Campos y HC
                             </button>
                           )}
+                          {f.pdfUrl && (
+                            <button
+                              type="button"
+                              className="text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1.5 rounded min-h-[36px]"
+                              onClick={async () => {
+                                if (!confirm(`¿Quitar el PDF de "${f.nombre}"? El Word no se toca.`)) return;
+                                try {
+                                  await removeFormatFile(selected.id, f.id, 'pdf');
+                                  onNotify('PDF eliminado');
+                                } catch {
+                                  onNotify('No se pudo quitar el PDF', 'error');
+                                }
+                              }}
+                            >
+                              Quitar PDF
+                            </button>
+                          )}
                           </div>
                         </div>
 
                         <div className={`p-3 rounded border ${theme.panelAlt}`}>
-                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Plantilla Word (en blanco)</p>
+                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Formato Word / Historia clínica (.docx)</p>
                           {f.docxUrl ? (
                             <a
                               href={f.docxUrl}
@@ -287,6 +306,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                           ) : (
                             <p className={`text-xs mb-2 ${theme.muted}`}>Sin archivo Word</p>
                           )}
+                          <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             disabled={uploading === `${f.id}-docx`}
@@ -296,6 +316,24 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                             <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
                             {uploading === `${f.id}-docx` ? 'Subiendo…' : f.docxUrl ? 'Reemplazar Word' : 'Adjuntar Word'}
                           </button>
+                          {f.docxUrl && (
+                            <button
+                              type="button"
+                              className="text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1.5 rounded min-h-[36px]"
+                              onClick={async () => {
+                                if (!confirm(`¿Quitar el Word de "${f.nombre}"? El PDF no se toca.`)) return;
+                                try {
+                                  await removeFormatFile(selected.id, f.id, 'docx');
+                                  onNotify('Word eliminado');
+                                } catch {
+                                  onNotify('No se pudo quitar el Word', 'error');
+                                }
+                              }}
+                            >
+                              Quitar Word
+                            </button>
+                          )}
+                          </div>
                         </div>
                       </div>
                     </li>

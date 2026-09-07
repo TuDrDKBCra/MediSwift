@@ -1,33 +1,20 @@
-## 2026-08-31T22:22:43Z
-You are the E2E Test Writer on the Clinical History Redesign & Parity project.
-Your working directory is `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\test_writer_e2e`.
-You MUST read `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md`, `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md`, and `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_INFRA.md` before starting.
+## 2026-09-04T19:43:52Z
+You are a test writer specialist agent for the E2E Testing Track.
+Your Working Directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\test_writer_e2e
+Authoritative request: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\ORIGINAL_REQUEST.md
+Master Test Infra Specification: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_INFRA.md
+Master Project Blueprint: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\PROJECT.md
 
 MANDATORY INTEGRITY WARNING:
-DO NOT CHEAT. All test cases must genuinely test real requirements. DO NOT create trivial or hardcoded tests that pass unconditionally. Integrity violations WILL be detected and your work WILL be rejected.
+DO NOT CHEAT. All tests must be authentic, robust assertions based on requirements and actual codebase behavior. DO NOT create fake or trivial assertions. Integrity violations WILL be detected and rejected.
 
-Your write ownership:
-- `scripts/test-clinical-parity-suite.mjs`
-- `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_READY.md`
+You MUST read ORIGINAL_REQUEST.md and TEST_INFRA.md first.
 
-Scope of Work:
-1. Create a comprehensive, standalone, runnable Node.js test suite in `scripts/test-clinical-parity-suite.mjs` covering all 4 tiers from `TEST_INFRA.md`:
-   - **Tier 1 (Feature Coverage >= 5 cases per feature)**:
-     - Theme tokens cleanliness (validates no `#006a6a`, `mdc-teal` in `hospitalTheme.ts` / `index.css`).
-     - Discrete patient fields (`primerNombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno`).
-     - Deterministic name parser (`parseMexicanFullName`, `splitPatientName` with single, double, triple, quadruple names, compound particles "de la", "san", "del", and comma format).
-     - Insurer claim mappings (Chubb, Quálitas without inversion).
-     - Empty clinical history initialization (zero default arbitrary text).
-     - 'Autorellenar NEG' population logic.
-     - Somatometry/BMI auto-calculation (weight/height -> BMI + WHO class, PAM calculation).
-     - Pediatric & Neonatal rich fields (APGAR 1/5/10, Silverman, Capurro, Vit K, screening, vaccines).
-     - Bidirectional sync parity (MediSwift <-> AcheSwift round-trip with zero name mutation / oscillation).
-   - **Tier 2 (Boundary & Corner Cases >= 5 cases per feature)**:
-     - Empty inputs, single-name patients, hyphens, accent marks (ñ, á, é, í, ó, ú), extreme BMI values, zero vital signs.
-   - **Tier 3 (Cross-Feature Combinations)**:
-     - Patient registration with compound name -> Clinical History initialization -> 1-click NEG -> Somatometry -> Insurer export -> AcheSwift sync.
-   - **Tier 4 (Real-World Application Scenarios)**:
-     - The 5 scenarios listed in `TEST_INFRA.md`.
-2. Run the test suite: `node scripts/test-clinical-parity-suite.mjs` and check results.
-3. Publish `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\TEST_READY.md` summarizing the runner command, tier breakdown, and test counts.
-4. Write a report to `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\test_writer_e2e\handoff.md` and send a message to parent.
+Mission: E2E Testing Track - Build the Master Automated Test Suite `scripts/test-e2e-hc-ache-suite.mjs`.
+1. Implement an automated Node.js test script `scripts/test-e2e-hc-ache-suite.mjs` verifying all 17 features cataloged in `TEST_INFRA.md`:
+   - Tier 1: Feature Coverage (≥5 tests per feature: UI NOM elimination, print engine cleaning, internal schema preservation, continuous white sheet canvas, navy banners, 14 continuous sections, left navigation rail, sticky toolbar, text formatting, cursor retention mechanics, vital signs shortcut, CIE-10 selector, normal EF templates, Rx table insertion, autosave/manual save feedback, Firestore compatibility, and history synchronization).
+   - Tier 2: Boundary & Edge Cases (≥5 tests per feature: empty strings, special characters, unicode, long text, rapid autosave debounce bursts, offline fallback, missing fields, zero vital signs, extreme values).
+   - Tier 3: Pairwise Cross-Feature Interactions (e.g., CIE-10 selection combined with formatting, vital signs insertion into continuous canvas with autosave, normal EF template insertion with undo/redo).
+   - Tier 4: Real-World Clinical Workload Scenarios (5 realistic workflows: Emergency SCA, Pediatric Wellness, Neonatal Screening, Chronic DM2/HTA follow-up, and Official Print Export).
+2. Execute the test suite with `node scripts/test-e2e-hc-ache-suite.mjs` using terminal/PowerShell.
+3. Document total assertions, pass/fail counts, and instructions in `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\test_writer_e2e\handoff.md` and notify orchestrator via message.

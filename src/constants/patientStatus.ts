@@ -5,6 +5,23 @@ export function isInUrgenciasQueue(p: Pick<Patient, 'estado' | 'anulado'>): bool
   return !p.anulado && p.estado !== 'Alta';
 }
 
+const WAITING_ESTADOS = new Set([
+  'Registrado',
+  'Espera Triage',
+  'Pendiente de autorización',
+  'Espera Aseguradora',
+  'En toma de signos vitales',
+  'En sala de espera',
+]);
+
+export function isWaitingStatus(estado?: string | null): boolean {
+  return Boolean(estado && WAITING_ESTADOS.has(estado));
+}
+
+export function isInConsultStatus(estado?: string | null): boolean {
+  return estado === 'En consulta' || estado === 'En Consulta';
+}
+
 export const ALL_PATIENT_ESTADOS: PatientEstado[] = [
   'Registrado',
   'Pendiente de autorización',

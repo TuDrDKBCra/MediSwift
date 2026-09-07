@@ -1,8 +1,14 @@
 import type { Patient, SignosVitales, Solicitudes, Finanzas } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
 
-function hasText(value?: string | null): boolean {
-  return !!value?.trim();
+function hasText(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value).length > 0;
+  if (Array.isArray(value)) return value.some(hasText);
+  if (value && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).some(hasText);
+  }
+  return false;
 }
 
 export function hasSignosData(signos?: SignosVitales): boolean {

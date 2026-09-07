@@ -1,6 +1,6 @@
 /**
  * Ache-Swift -> Medi-Swift: Motor Clínico de Resumen Narrativo Dual (SOAP)
- * Genera prosa continua estructurada y formal para aseguradoras y derechohabiencia,
+ * Genera prosa continua estructurada y formal para aseguradoras y trámites administrativos,
  * con análisis inteligente de negaciones clínicas y adaptación por género y edad.
  */
 
@@ -291,7 +291,7 @@ export function buildSoapNarrativeParagraphs(
   // 6. Cierre Formal para Derechohabiencia
   if (options?.includeClosingStatement !== false) {
     paragraphs.push(
-      'Se expide el presente resumen médico a solicitud del interesado y para los fines clínicos, legales y de derechohabiencia que correspondan.',
+      'Se expide el presente resumen médico a solicitud del interesado y para los fines clínicos y legales que correspondan.',
     );
   }
 

@@ -6,6 +6,7 @@ import { makeClinicalEvent, appendClinicalEvent, hasHistoriaClinicaInicial } fro
 import { localDateISO } from './datetime.ts';
 import { applyInformeToHc, extractInformeClinical } from './informeHcMap.ts';
 import { parseMexicanFullName, formatPatientFullName } from './pdfFormHelpers.ts';
+import { stayFlagsFromAcheSwift } from '../constants/clinicalWorkflow.ts';
 
 /**
  * Interfaz de la estructura de datos nativa de Ache-Swift (form data y cloud data)
@@ -696,6 +697,12 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     existing?.nombre ||
     'Paciente';
 
+  const stay = stayFlagsFromAcheSwift({
+    existing,
+    resolvedEstado,
+    hasHospitalBedOrArea: Boolean(rawCama) || rawArea.includes('hosp'),
+  });
+
   const merged: Patient = {
     ...(existing || {}),
     id,
@@ -722,6 +729,8 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     notaMedica: finalNotaMedica,
     historiaClinicaCompleta: Boolean(existing?.historiaClinicaCompleta || !isEvolution),
     receta: recetaParsed,
+    esAmbulatorio: stay.esAmbulatorio,
+    hospitalizado: stay.hospitalizado,
     eventosClinicos: eventosClinicos.length > 0 ? eventosClinicos : undefined,
     identificacionScan: asData.identificacionScan || existing?.identificacionScan,
     paseMedicoScan: asData.paseMedicoScan || existing?.paseMedicoScan,

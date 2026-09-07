@@ -6,7 +6,7 @@ import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
 import esLocale from '@fullcalendar/core/locales/es';
 import type { DateSelectArg, EventClickArg, EventDropArg } from '@fullcalendar/core';
-import type { EventResizeDoneArg } from '@fullcalendar/interaction';
+import type { DateClickArg, EventResizeDoneArg } from '@fullcalendar/interaction';
 import type { Patient, Theme } from '../../types';
 import type { AgendaEvent, AgendaKind } from '../../types/agenda';
 import { AGENDA_KIND_LABEL, SURGERY_PROCEDURE_LABEL, agendaEventColor } from '../../types/agenda';
@@ -15,6 +15,7 @@ import { AgendaEventModal } from './AgendaEventModal';
 import { SurgeryQuickView } from './SurgeryQuickView';
 import { Calendar, Plus } from '../../constants/icons';
 import { formatElapsed, elapsedMs, resolveProcedureStatus } from '../../utils/surgeryTimer';
+import { localDateISO, parseFlexibleDate } from '../../utils/datetime';
 
 interface Props {
   theme: Theme;
@@ -25,6 +26,10 @@ interface Props {
   compact?: boolean;
   /** Ocupa el alto del contenedor (pantalla de Inicio sin scroll). */
   fill?: boolean;
+  /** Fecha seleccionada/activa en formato YYYY-MM-DD */
+  selectedDate?: string;
+  /** Callback al hacer click en una casilla de fecha */
+  onSelectDate?: (dateIso: string) => void;
 }
 
 const KINDS: Array<AgendaKind | 'todas'> = ['todas', 'cirugia', 'cita', 'recordatorio'];
@@ -41,12 +46,31 @@ function newDraft(start: Date, end: Date, kind: AgendaKind = 'cita'): AgendaEven
   };
 }
 
-export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatient, compact, fill }: Props) {
+export function AgendaCalendar({
+  theme,
+  isDark,
+  patients,
+  actorName,
+  onOpenPatient,
+  compact,
+  fill,
+  selectedDate,
+  onSelectDate,
+}: Props) {
   const { events, loading, error, saveEvent, moveEvent, postponeEvent, deleteEvent } = useAgenda(true);
   const [kindFilter, setKindFilter] = useState<AgendaKind | 'todas'>('todas');
+  const [internalSelectedDate, setInternalSelectedDate] = useState<string>(() => selectedDate || localDateISO());
   const [editing, setEditing] = useState<AgendaEvent | null>(null);
   const [quick, setQuick] = useState<AgendaEvent | null>(null);
   const [now, setNow] = useState(Date.now());
+
+  const activeDate = selectedDate || internalSelectedDate;
+
+  const onDateClick = (info: DateClickArg) => {
+    const iso = localDateISO(info.date);
+    setInternalSelectedDate(iso);
+    onSelectDate?.(iso);
+  };
 
   const visible = useMemo(
     () => events.filter((e) => kindFilter === 'todas' || e.kind === kindFilter),
@@ -95,9 +119,14 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
   );
 
   const onSelect = (info: DateSelectArg) => {
+    const iso = localDateISO(info.start);
+    setInternalSelectedDate(iso);
+    onSelectDate?.(iso);
     const start = info.start;
     const end = info.end ?? new Date(start.getTime() + 30 * 60_000);
-    setEditing(newDraft(start, end, kindFilter === 'todas' ? 'cita' : kindFilter));
+    if (info.view.type !== 'dayGridMonth' || info.end.getTime() - info.start.getTime() > 24 * 3600 * 1000) {
+      setEditing(newDraft(start, end, kindFilter === 'todas' ? 'cita' : kindFilter));
+    }
   };
 
   const onEventClick = (info: EventClickArg) => {
@@ -150,19 +179,19 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
           <div className="min-w-0">
             <h2 className={`text-sm font-black ${theme.text}`}>Agenda</h2>
             {!fill && (
-              <p className={`text-xs ${theme.muted}`}>Mes · arrastre para reagendar · pulse un hueco para crear</p>
+              <p className={`text-xs ${theme.muted}`}>Mes · pulse una casilla para activar · arrastre para reagendar</p>
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 sm:p-1">
             {KINDS.map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKindFilter(k)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold min-h-[36px] ${
-                  kindFilter === k ? 'bg-mdc-teal text-white' : theme.muted
+                className={`px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg text-[11px] font-bold min-h-[32px] sm:min-h-[34px] transition ${
+                  kindFilter === k ? 'bg-mdc-teal text-white shadow-xs' : theme.muted
                 }`}
               >
                 {k === 'todas' ? 'Todas' : AGENDA_KIND_LABEL[k]}
@@ -171,11 +200,11 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
           </div>
           <button
             type="button"
-            className="his-btn-primary text-xs"
+            className="his-btn-primary text-xs py-1.5 px-2.5 min-h-[32px] sm:min-h-[34px]"
             onClick={() => {
-              const start = new Date();
-              start.setMinutes(0, 0, 0);
-              start.setHours(start.getHours() + 1);
+              const start = parseFlexibleDate(activeDate) || new Date();
+              const currentNow = new Date();
+              start.setHours(currentNow.getHours() + 1, 0, 0, 0);
               const kind = kindFilter === 'todas' ? 'cita' : kindFilter;
               const end = new Date(start.getTime() + (kind === 'cirugia' ? 90 : 30) * 60_000);
               setEditing(newDraft(start, end, kind));
@@ -234,7 +263,7 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
           locale={esLocale}
-          initialView="dayGridMonth"
+          initialView="timeGridWeek"
           headerToolbar={{
             left: 'prev,next today',
             center: 'title',
@@ -250,6 +279,15 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
             prev: '‹',
             next: '›',
           }}
+          buttonHints={{
+            today: 'Hoy',
+            month: 'Vista de mes',
+            week: 'Vista de semana',
+            day: 'Vista de día',
+            list: 'Vista de lista',
+            prev: 'Anterior',
+            next: 'Siguiente',
+          }}
           height="100%"
           expandRows
           nowIndicator
@@ -264,6 +302,8 @@ export function AgendaCalendar({ theme, isDark, patients, actorName, onOpenPatie
           weekends
           navLinks
           events={fcEvents}
+          dateClick={onDateClick}
+          dayCellClassNames={(arg) => (localDateISO(arg.date) === activeDate ? 'fc-day-selected' : '')}
           select={onSelect}
           eventClick={onEventClick}
           eventDrop={onDrop}

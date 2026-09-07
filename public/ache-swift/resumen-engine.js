@@ -6,7 +6,7 @@
   let _rmAutosaveTimer = null;
   let _rmAutosaveBound = false;
   const RM_BLANK_TEMPLATE = [
-    'Se elabora el presente resumen médico de atención en Hospital Médica de la Ciudad (Mexicali, B.C.) a solicitud del interesado / unidad de derechohabiencia.',
+    'Se elabora el presente resumen médico de atención en Hospital Médica de la Ciudad (Mexicali, B.C.) a solicitud del interesado.',
     'Identificación del paciente: [nombre], de [edad] años, género [femenino/masculino]. Fecha de atención: [fecha].',
     'Motivo de consulta y padecimiento actual: [describir].',
     'Antecedentes de importancia: [describir o "negados"].',
@@ -122,7 +122,7 @@
     if (estudios) planTxt += '. Estudios: ' + estudios.replace(/\.$/, '');
     const p4 = endsWithPeriodLocal(
       'Plan terapéutico y manejo instaurado: ' + planTxt.replace(/\.$/, '') +
-      '. Se emite el presente resumen clínico para los fines legales, médicos y de derechohabiencia que al interesado convengan'
+      '. Se emite el presente resumen clínico para los fines legales, médicos y administrativos que al interesado convengan'
     );
 
     return [p1, p2, p3, p4].map(s => String(s).replace(/\s+/g, ' ').trim());
@@ -540,7 +540,7 @@
   ${logoBlock}
   <div class="hospital">Médica de la Ciudad — Mexicali, B.C.</div>
   <div class="doc-title">Resumen médico de atención</div>
-  <div class="doc-subtitle">Para presentar ante la unidad de derechohabiencia correspondiente</div>
+  <div class="doc-subtitle">A quien corresponda</div>
 </div>
 <div class="patient-block">
   <div class="patient-row"><span class="patient-label">Nombre completo:</span><span class="patient-value">${escapeHtmlLocal(meta.nombre)}</span></div>
@@ -678,7 +678,7 @@ ${signBlock}
           : '') +
         '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#0077b6;font-weight:700;letter-spacing:.4px;text-transform:uppercase;">Médica de la Ciudad — Mexicali, B.C.</div>' +
         '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:13pt;font-weight:700;color:#1a2e4a;margin:10px 0 2px;">Resumen médico de atención</div>' +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#64748b;font-style:italic;">Para presentar ante la unidad de derechohabiencia correspondiente</div></div>' +
+        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#64748b;font-style:italic;">A quien corresponda</div></div>' +
         '<div style="font-family:Segoe UI,Arial,sans-serif;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;padding:12px 16px;margin-bottom:16px;font-size:11pt;">' +
         '<div><span style="color:#64748b;font-weight:600;">Nombre completo: </span><b>' + escapeHtmlLocal(nombre) + '</b></div>' +
         '<div><span style="color:#64748b;font-weight:600;">Edad: </span><b>' + escapeHtmlLocal(edad) + ' años</b></div>' +

@@ -1,0 +1,68 @@
+import type { FormatTemplate, InsurerConfig } from '../types/settings';
+
+export type InsurerFormatAssetKind = 'pdf' | 'docx';
+
+export function createNamedFormat(nombre: string, idFactory: () => string = () => crypto.randomUUID()): FormatTemplate {
+  const name = nombre.trim();
+  if (!name) {
+    throw new Error('El formato requiere un nombre elegido por el administrador');
+  }
+  return { id: idFactory(), nombre: name };
+}
+
+export function addFormatToInsurer(
+  insurers: InsurerConfig[],
+  insurerId: string,
+  nombre: string,
+  idFactory?: () => string,
+): InsurerConfig[] {
+  const format = createNamedFormat(nombre, idFactory);
+  return insurers.map((ins) =>
+    ins.id !== insurerId ? ins : { ...ins, formatos: [...ins.formatos, format] },
+  );
+}
+
+export function stripFormatAsset(format: FormatTemplate, kind: InsurerFormatAssetKind): FormatTemplate {
+  const next: FormatTemplate = { ...format };
+  if (kind === 'pdf') {
+    delete next.pdfUrl;
+    delete next.pdfFileName;
+    delete next.pdfStoragePath;
+    delete next.fieldMap;
+  } else {
+    delete next.docxUrl;
+    delete next.docxFileName;
+    delete next.docxStoragePath;
+  }
+  return next;
+}
+
+export function removeFormatAssetFromInsurer(
+  insurers: InsurerConfig[],
+  insurerId: string,
+  formatId: string,
+  kind: InsurerFormatAssetKind,
+): InsurerConfig[] {
+  return insurers.map((ins) =>
+    ins.id !== insurerId
+      ? ins
+      : {
+          ...ins,
+          formatos: ins.formatos.map((f) => (f.id === formatId ? stripFormatAsset(f, kind) : f)),
+        },
+  );
+}
+
+export function removeFormatFromInsurer(
+  insurers: InsurerConfig[],
+  insurerId: string,
+  formatId: string,
+): InsurerConfig[] {
+  return insurers.map((ins) =>
+    ins.id !== insurerId ? ins : { ...ins, formatos: ins.formatos.filter((f) => f.id !== formatId) },
+  );
+}
+
+export function formatAssetStoragePath(format: FormatTemplate, kind: InsurerFormatAssetKind): string | undefined {
+  return kind === 'pdf' ? format.pdfStoragePath : format.docxStoragePath;
+}

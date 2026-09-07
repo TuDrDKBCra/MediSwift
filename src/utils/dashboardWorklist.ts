@@ -138,7 +138,7 @@ export function buildDashboardWorklist(opts: {
     id: 'hc',
     label: 'Historias clínicas incompletas',
     count: missingHc,
-    hint: 'Falta nota médica inicial NOM-004',
+    hint: 'Falta nota médica inicial',
     section: 'urgencias',
     urgency: 'medium',
   });

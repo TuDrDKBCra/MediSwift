@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import type { Patient, Theme } from '../../types';
 import { useAgenda } from '../../hooks/useAgenda';
 import {
@@ -24,6 +24,8 @@ interface Props {
   theme: Theme;
   patients: Patient[];
   onSelectPatient?: (id: string) => void;
+  selectedDate?: string;
+  onSelectDate?: (dateIso: string) => void;
 }
 
 const KIND_FILTER: Array<DayVisitKind | 'todas'> = [
@@ -167,17 +169,40 @@ function Detail({ visit, theme, onOpen }: { visit: DayVisit; theme: Theme; onOpe
   );
 }
 
-export function HomeDailyItinerary({ theme, patients, onSelectPatient }: Props) {
+export function HomeDailyItinerary({ theme, patients, onSelectPatient, selectedDate, onSelectDate }: Props) {
   const { events, loading } = useAgenda(true);
   const [filter, setFilter] = useState<DayVisitKind | 'todas'>('todas');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   
   // Filtros por fecha de registro
   const [datePreset, setDatePreset] = useState<DatePreset>('hoy');
-  const [startDate, setStartDate] = useState<string>(localDateISO());
-  const [endDate, setEndDate] = useState<string>(localDateISO());
+  const [startDate, setStartDate] = useState<string>(() => selectedDate || localDateISO());
+  const [endDate, setEndDate] = useState<string>(() => selectedDate || localDateISO());
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
+
+  // Sincronizar con selección del calendario
+  useEffect(() => {
+    if (!selectedDate) return;
+    const todayIso = localDateISO();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayIso = localDateISO(yesterday);
+
+    if (selectedDate === todayIso) {
+      setDatePreset('hoy');
+      setStartDate(todayIso);
+      setEndDate(todayIso);
+    } else if (selectedDate === yesterdayIso) {
+      setDatePreset('ayer');
+      setStartDate(yesterdayIso);
+      setEndDate(yesterdayIso);
+    } else {
+      setDatePreset('personalizado');
+      setStartDate(selectedDate);
+      setEndDate(selectedDate);
+    }
+  }, [selectedDate]);
 
   const dateFilterOptions: DateFilterOptions = useMemo(() => {
     return {
@@ -228,7 +253,12 @@ export function HomeDailyItinerary({ theme, patients, onSelectPatient }: Props) 
     if (datePreset === 'semana') return `${countLabel} últimos 7 días`;
     if (datePreset === 'mes') return `${countLabel} este mes`;
     if (datePreset === 'todos') return `${countLabel} en todo el historial`;
-    if (datePreset === 'personalizado') return `${countLabel} (${startDate} a ${endDate})`;
+    if (datePreset === 'personalizado') {
+      if (startDate === endDate) {
+        return `${countLabel} del ${startDate}`;
+      }
+      return `${countLabel} (${startDate} a ${endDate})`;
+    }
     return countLabel;
   }, [loading, searchedVisits.length, datePreset, startDate, endDate]);
 
@@ -268,7 +298,19 @@ export function HomeDailyItinerary({ theme, patients, onSelectPatient }: Props) 
               type="button"
               onClick={() => {
                 setDatePreset(dp.id);
-                if (dp.id === 'personalizado') {
+                if (dp.id === 'hoy') {
+                  const t = localDateISO();
+                  setStartDate(t);
+                  setEndDate(t);
+                  onSelectDate?.(t);
+                } else if (dp.id === 'ayer') {
+                  const y = new Date();
+                  y.setDate(y.getDate() - 1);
+                  const yIso = localDateISO(y);
+                  setStartDate(yIso);
+                  setEndDate(yIso);
+                  onSelectDate?.(yIso);
+                } else if (dp.id === 'personalizado') {
                   setShowDatePicker(true);
                 }
               }}

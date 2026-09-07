@@ -117,7 +117,7 @@ export function StaffEditModal({
                 {isEditing ? 'Editar Personal / Subcuenta' : 'Dar de Alta Personal Clínico'}
               </h2>
               <p className={`text-xs ${theme.muted}`}>
-                Configure los accesos, credenciales oficiales NOM-004 y turnos de atención
+                Configure los accesos, credenciales oficiales y turnos de atención
               </p>
             </div>
           </div>
@@ -187,7 +187,7 @@ export function StaffEditModal({
                 </label>
                 {cedulaRequired && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-semibold">
-                    Requerido NOM-004
+                    Requerido para expediente clínico
                   </span>
                 )}
               </div>

@@ -40,8 +40,15 @@ export interface AppConfig {
   iconStyle: IconStyle;
   animationsEnabled: boolean;
   uiScale: number;
-  /** Configuración general de la app */
+  /** Configuración general de la app e identidad institucional */
   hospitalDisplayName: string;
+  hospitalTagline: string;
+  hospitalAddress: string;
+  hospitalPhone: string;
+  hospitalLocation: string;
+  hospitalLogoUrl: string;
+  hospitalClues?: string;
+  hospitalOid?: string;
   defaultLanding: DefaultLanding;
   showPatientCounter: boolean;
   compactHeader: boolean;
@@ -56,7 +63,14 @@ export const DEFAULT_CONFIG: AppConfig = {
   iconStyle: 'outline',
   animationsEnabled: true,
   uiScale: 1.0,
-  hospitalDisplayName: 'MediSwift Hospital',
+  hospitalDisplayName: 'Hospital Médica de la Ciudad',
+  hospitalTagline: 'Cuidamos la vida — Urgencias 24 hrs',
+  hospitalAddress: 'Av. Fco. I. Madero #714, Col. Primera, C.P. 21100, Mexicali, B.C.',
+  hospitalPhone: 'Tel. (686) 552-5220',
+  hospitalLocation: 'Mexicali, B.C.',
+  hospitalLogoUrl: '',
+  hospitalClues: 'BCMS00042',
+  hospitalOid: '2.16.840.1.113883.3.215.1',
   defaultLanding: 'inicio',
   showPatientCounter: true,
   compactHeader: false,
@@ -118,6 +132,24 @@ export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): 
     typeof raw?.hospitalDisplayName === 'string' && raw.hospitalDisplayName.trim()
       ? raw.hospitalDisplayName.trim()
       : DEFAULT_CONFIG.hospitalDisplayName;
+  const hospitalTagline =
+    typeof raw?.hospitalTagline === 'string' && raw.hospitalTagline.trim()
+      ? raw.hospitalTagline.trim()
+      : DEFAULT_CONFIG.hospitalTagline;
+  const hospitalAddress =
+    typeof raw?.hospitalAddress === 'string' && raw.hospitalAddress.trim()
+      ? raw.hospitalAddress.trim()
+      : DEFAULT_CONFIG.hospitalAddress;
+  const hospitalPhone =
+    typeof raw?.hospitalPhone === 'string' && raw.hospitalPhone.trim()
+      ? raw.hospitalPhone.trim()
+      : DEFAULT_CONFIG.hospitalPhone;
+  const hospitalLocation =
+    typeof raw?.hospitalLocation === 'string' && raw.hospitalLocation.trim()
+      ? raw.hospitalLocation.trim()
+      : DEFAULT_CONFIG.hospitalLocation;
+  const hospitalLogoUrl =
+    typeof raw?.hospitalLogoUrl === 'string' ? raw.hospitalLogoUrl.trim() : DEFAULT_CONFIG.hospitalLogoUrl;
 
   return {
     themePreset,
@@ -127,6 +159,11 @@ export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): 
     animationsEnabled: raw?.animationsEnabled !== false,
     uiScale,
     hospitalDisplayName,
+    hospitalTagline,
+    hospitalAddress,
+    hospitalPhone,
+    hospitalLocation,
+    hospitalLogoUrl,
     defaultLanding,
     showPatientCounter: raw?.showPatientCounter !== false,
     compactHeader: raw?.compactHeader === true,

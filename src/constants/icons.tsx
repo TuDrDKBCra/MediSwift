@@ -14,6 +14,7 @@ import {
   Moon,
   Plus,
   Menu,
+  Home,
   Clock,
   Printer,
   Upload,
@@ -95,6 +96,7 @@ import {
   Scissors,
   Percent,
   Receipt,
+  Columns,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -129,6 +131,7 @@ export {
   Moon,
   Plus,
   Menu,
+  Home,
   Clock,
   Printer,
   Upload,
@@ -221,4 +224,5 @@ export {
   Smartphone,
   Percent,
   Receipt,
+  Columns,
 };

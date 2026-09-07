@@ -49,6 +49,7 @@ export function PatientVisitHub({
   profile,
 }: Props) {
   const [panel, setPanel] = useState<'actual' | 'historial' | 'acciones'>('actual');
+  const [docsExpanded, setDocsExpanded] = useState(false);
   const [altaMotivo, setAltaMotivo] = useState(patient.altaMotivo ?? 'alta_domicilio');
   const [showAltaMotivoSelector, setShowAltaMotivoSelector] = useState(false);
   const [showNom024Modal, setShowNom024Modal] = useState(false);
@@ -194,7 +195,17 @@ export function PatientVisitHub({
             notes.filter((n) => !n.deleted || isAdmin).length === 0 ? (
               <p className={`text-sm ${theme.muted}`}>Aún no hay documentos en esta atención.</p>
             ) : (
-              <ul className="space-y-2">
+              <>
+              {!docsExpanded && (
+                <button
+                  type="button"
+                  onClick={() => setDocsExpanded(true)}
+                  className={`w-full text-left px-3 py-2 rounded-lg border text-sm font-semibold min-h-[44px] ${theme.border} ${theme.panelAlt}`}
+                >
+                  {visitEvents.filter((e) => !e.deleted || isAdmin).length + notes.filter((n) => !n.deleted || isAdmin).length} documentos en esta visita — ver lista
+                </button>
+              )}
+              <ul className={`space-y-2 ${docsExpanded ? '' : 'hidden'}`}>
                 {visibleEvents(visitEvents).map((e) => (
                   <ClinicalDocRow
                     key={e.id}
@@ -267,6 +278,16 @@ export function PatientVisitHub({
                     />
                   ))}
               </ul>
+              {docsExpanded && (
+                <button
+                  type="button"
+                  onClick={() => setDocsExpanded(false)}
+                  className={`text-xs font-semibold ${theme.muted}`}
+                >
+                  Ocultar lista
+                </button>
+              )}
+              </>
             )}
           </div>
         )}
@@ -527,7 +548,7 @@ export function PatientVisitHub({
         </div>
       )}
 
-      {/* Modal de Impresión Oficial NOM-024 */}
+      {/* Modal de impresión de documentos clínicos oficiales */}
       <Nom024PrintModal
         isOpen={showNom024Modal}
         onClose={() => setShowNom024Modal(false)}

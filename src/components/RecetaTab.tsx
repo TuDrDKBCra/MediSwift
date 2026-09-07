@@ -265,7 +265,7 @@ export const RecetaTab = ({
                       onClick={() => {
                         openClinicalPrintWindow({
                           documentTitle: 'RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA',
-                          documentSubtitle: 'Dispensación Intrahospitalaria y Ambulatoria · NOM-004-SSA3-2012',
+                          documentSubtitle: 'Dispensación Intrahospitalaria y Ambulatoria',
                           badge: 'RECETA MÉDICA',
                           patient,
                           profile,

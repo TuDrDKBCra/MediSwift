@@ -70,6 +70,128 @@ export interface SomatometriaInfo {
   perimetroCefalico?: string;
 }
 
+export interface AhfStructured {
+  dm?: string;
+  hta?: string;
+  cardio?: string;
+  tiroides?: string;
+  ca?: string;
+  nefro?: string;
+  mental?: string;
+  tb?: string;
+  asma?: string;
+  otros?: string;
+}
+
+export interface ApnpStructured {
+  higiene?: string;
+  alim?: string;
+  bano?: string;
+  dientes?: string;
+  ropa?: string;
+  vivienda?: string;
+  hab?: string;
+  zona?: string;
+  tabaco?: string;
+  alcohol?: string;
+  drogas?: string;
+  otros?: string;
+}
+
+export interface AppStructured {
+  cirugias?: string;
+  hosp?: string;
+  dm?: string;
+  hta?: string;
+  tiroides?: string;
+  ca?: string;
+  alergias?: string;
+  trauma?: string;
+  transf?: string;
+  infec?: string;
+  meds?: string;
+  otros?: string;
+}
+
+export interface AgoStructured {
+  menarca?: string;
+  ciclos?: string;
+  fum?: string;
+  ivsa?: string;
+  g?: string;
+  p?: string;
+  c?: string;
+  a?: string;
+  ect?: string;
+  parejas?: string;
+  mac?: string;
+  meno?: string;
+  pap?: string;
+  papRes?: string;
+  emb?: string;
+  fpp?: string;
+  otros?: string;
+}
+
+export interface IpasStructured {
+  digestivo?: string;
+  respiratorio?: string;
+  cardiovascular?: string;
+  genitourinario?: string;
+  nervioso?: string;
+  musculoEsqueletico?: string;
+  endocrino?: string;
+  piel?: string;
+  hematoLinfatico?: string;
+}
+
+export interface EfStructured {
+  habitus?: string;
+  piel?: string;
+  cabeza?: string;
+  torax?: string;
+  cardiovascular?: string;
+  abdomen?: string;
+  genitales?: string;
+  extremidades?: string;
+  neurologico?: string;
+  columna?: string;
+}
+
+export interface SiniestroAseguradoraInfo {
+  aseguradora?: string;
+  nSiniestro?: string;
+  nPoliza?: string;
+  nReporte?: string;
+  nInciso?: string;
+  fechaOcurrido?: string;
+  cinematica?: string;
+  planTipo?: string;
+  tipoPadecimiento?: string;
+  referido?: string;
+  cie10?: string;
+  relacionadoOtro?: string;
+}
+
+export interface DemograficosExtra {
+  apellidoPaterno?: string;
+  apellidoMaterno?: string;
+  nombres?: string;
+  genero?: string;
+  tel?: string;
+  direccion?: string;
+  correo?: string;
+  etnico?: string;
+  origen?: string;
+  ocupacion?: string;
+  ecivil?: string;
+  religion?: string;
+  escolaridad?: string;
+  hemotipo?: string;
+  fuente?: string;
+  servicio?: string;
+}
+
 export interface NotaMedicaNom004 {
   codigoCie10: string;
   motivoConsulta: string;
@@ -88,6 +210,14 @@ export interface NotaMedicaNom004 {
   tratamientoPlan: string;
   tipoModalidad?: 'adulto' | 'pediatrico' | 'rn';
   pediatrico?: PediatricoInfo;
+  ahfStructured?: AhfStructured;
+  apnpStructured?: ApnpStructured;
+  appStructured?: AppStructured;
+  agoStructured?: AgoStructured;
+  ipasStructured?: IpasStructured;
+  efStructured?: EfStructured;
+  siniestro?: SiniestroAseguradoraInfo;
+  demograficos?: DemograficosExtra;
 }
 
 export const NOM004_SECTIONS: { key: keyof NotaMedicaNom004; label: string; rows: number }[] = [
@@ -126,25 +256,32 @@ export function emptyNotaNom004(): NotaMedicaNom004 {
   };
 }
 
+function fieldText(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return value.map(fieldText).filter(Boolean).join('; ');
+  return '';
+}
+
 export function autorellenarNegados(nota: NotaMedicaNom004): NotaMedicaNom004 {
   const updated = { ...nota };
-  if (!updated.antecedentesHeredofamiliares?.trim()) {
+  if (!fieldText(updated.antecedentesHeredofamiliares)) {
     updated.antecedentesHeredofamiliares =
       'Heredofamiliares interrogados y negados para diabetes mellitus, hipertensión arterial, cardiopatías, nefropatías, neoplasias o enfermedades infectocontagiosas de relevancia.';
   }
-  if (!updated.antecedentesPersonalesNoPatologicos?.trim()) {
+  if (!fieldText(updated.antecedentesPersonalesNoPatologicos)) {
     updated.antecedentesPersonalesNoPatologicos =
       'Habitación con servicios básicos completos. Hábitos higiénico-dietéticos adecuados. Toxicomanías interrogadas y negadas (tabaquismo, alcoholismo, drogas ilícitas negados).';
   }
-  if (!updated.antecedentesPersonalesPatologicos?.trim()) {
+  if (!fieldText(updated.antecedentesPersonalesPatologicos)) {
     updated.antecedentesPersonalesPatologicos =
       'Patologías crónico-degenerativas, quirúrgicos, traumáticos, alérgicos y transfusionales interrogados y negados.';
   }
-  if (!updated.alergias?.trim()) {
+  if (!fieldText(updated.alergias)) {
     updated.alergias =
       'Negadas (alergias a medicamentos, alimentos y sustancias de contacto interrogadas y negadas).';
   }
-  if (!updated.interrogatorioAparatosSistemas?.trim()) {
+  if (!fieldText(updated.interrogatorioAparatosSistemas)) {
     updated.interrogatorioAparatosSistemas =
       'Interrogatorio por aparatos y sistemas sin sintomatología aguda ni antecedentes de relevancia referidos.';
   }
@@ -153,62 +290,82 @@ export function autorellenarNegados(nota: NotaMedicaNom004): NotaMedicaNom004 {
 
 export function compileNotaMedicaText(nota: NotaMedicaNom004): string {
   const blocks: string[] = [];
+  const push = (title: string, value: unknown) => {
+    const text = fieldText(value);
+    if (text) blocks.push(`${title}\n${text}`);
+  };
 
-  if (nota.motivoConsulta?.trim()) {
-    blocks.push(`MOTIVO DE CONSULTA\n${nota.motivoConsulta.trim()}`);
+  push('MOTIVO DE CONSULTA', nota.motivoConsulta);
+  push('PADECIMIENTO ACTUAL', nota.padecimientoActual);
+  push('ANTECEDENTES HEREDO-FAMILIARES', nota.antecedentesHeredofamiliares);
+  push('ANTECEDENTES PERSONALES NO PATOLÓGICOS', nota.antecedentesPersonalesNoPatologicos);
+  push('ANTECEDENTES PERSONALES PATOLÓGICOS', nota.antecedentesPersonalesPatologicos);
+  push('ALERGIAS', nota.alergias);
+  push('ANTECEDENTES GINECO-OBSTÉTRICOS', nota.antecedentesGinecoObstetricos);
+  push('INTERROGATORIO POR APARATOS Y SISTEMAS', nota.interrogatorioAparatosSistemas);
+  push('EXPLORACIÓN FÍSICA', nota.exploracionFisica);
+  if (fieldText(nota.somatometria?.imc)) {
+    blocks.push(
+      `SOMATOMETRÍA / IMC\nPeso: ${fieldText(nota.somatometria?.peso) || '-'} kg | Talla: ${fieldText(nota.somatometria?.talla) || '-'} cm | IMC: ${fieldText(nota.somatometria?.imc)}`,
+    );
   }
-  if (nota.padecimientoActual?.trim()) {
-    blocks.push(`PADECIMIENTO ACTUAL\n${nota.padecimientoActual.trim()}`);
-  }
-  if (nota.antecedentesHeredofamiliares?.trim()) {
-    blocks.push(`ANTECEDENTES HEREDO-FAMILIARES\n${nota.antecedentesHeredofamiliares.trim()}`);
-  }
-  if (nota.antecedentesPersonalesNoPatologicos?.trim()) {
-    blocks.push(`ANTECEDENTES PERSONALES NO PATOLÓGICOS\n${nota.antecedentesPersonalesNoPatologicos.trim()}`);
-  }
-  if (nota.antecedentesPersonalesPatologicos?.trim()) {
-    blocks.push(`ANTECEDENTES PERSONALES PATOLÓGICOS\n${nota.antecedentesPersonalesPatologicos.trim()}`);
-  }
-  if (nota.alergias?.trim()) {
-    blocks.push(`ALERGIAS\n${nota.alergias.trim()}`);
-  }
-  if (nota.antecedentesGinecoObstetricos?.trim()) {
-    blocks.push(`ANTECEDENTES GINECO-OBSTÉTRICOS\n${nota.antecedentesGinecoObstetricos.trim()}`);
-  }
-  if (nota.interrogatorioAparatosSistemas?.trim()) {
-    blocks.push(`INTERROGATORIO POR APARATOS Y SISTEMAS\n${nota.interrogatorioAparatosSistemas.trim()}`);
-  }
-  if (nota.exploracionFisica?.trim()) {
-    blocks.push(`EXPLORACIÓN FÍSICA\n${nota.exploracionFisica.trim()}`);
-  }
-  if (nota.somatometria?.imc?.trim()) {
-    blocks.push(`SOMATOMETRÍA / IMC\nPeso: ${nota.somatometria.peso || '-'} kg | Talla: ${nota.somatometria.talla || '-'} cm | IMC: ${nota.somatometria.imc}`);
-  }
-  if (nota.estudiosAuxiliares?.trim()) {
-    blocks.push(`RESULTADOS DE ESTUDIOS AUXILIARES\n${nota.estudiosAuxiliares.trim()}`);
-  }
-  if (nota.diagnostico?.trim()) {
-    blocks.push(`DIAGNÓSTICO(S) O PROBLEMA(S) CLÍNICO(S)\n${nota.diagnostico.trim()}`);
-  }
-  if (nota.codigoCie10?.trim()) {
-    blocks.push(`CÓDIGO CIE-10\n${nota.codigoCie10.trim()}`);
-  }
-  if (nota.pronostico?.trim()) {
-    blocks.push(`PRONÓSTICO\n${nota.pronostico.trim()}`);
-  }
-  if (nota.tratamientoPlan?.trim()) {
-    blocks.push(`TRATAMIENTO E INDICACIONES\n${nota.tratamientoPlan.trim()}`);
-  }
+  push('RESULTADOS DE ESTUDIOS AUXILIARES', nota.estudiosAuxiliares);
+  push('DIAGNÓSTICO(S) O PROBLEMA(S) CLÍNICO(S)', nota.diagnostico);
+  push('CÓDIGO CIE-10', nota.codigoCie10);
+  push('PRONÓSTICO', nota.pronostico);
+  push('TRATAMIENTO E INDICACIONES', nota.tratamientoPlan);
 
   return blocks.join('\n\n');
+}
+
+function asPlainText(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return value.map(asPlainText).filter(Boolean).join('; ');
+  return '';
+}
+
+function normalizePediatrico(raw: unknown): PediatricoInfo | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const src = raw as Record<string, unknown>;
+  const out: PediatricoInfo = {};
+  for (const [key, val] of Object.entries(src)) {
+    (out as Record<string, string>)[key] = asPlainText(val);
+  }
+  return out;
+}
+
+function normalizeSomatometria(raw: unknown): SomatometriaInfo | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const src = raw as Record<string, unknown>;
+  return {
+    peso: asPlainText(src.peso),
+    talla: asPlainText(src.talla),
+    imc: asPlainText(src.imc),
+    cintura: asPlainText(src.cintura),
+    perimetroCefalico: asPlainText(src.perimetroCefalico),
+  };
 }
 
 export function parseNotaFromPatient(
   historia?: NotaMedicaNom004,
   legacy?: string,
 ): NotaMedicaNom004 {
-  if (historia && Object.values(historia).some((v) => typeof v === 'string' ? v?.trim() : Boolean(v))) {
-    return { ...emptyNotaNom004(), ...historia };
+  if (historia && Object.values(historia).some((v) => (typeof v === 'string' ? v.trim() : Boolean(v)))) {
+    const base = emptyNotaNom004();
+    const merged: NotaMedicaNom004 = { ...base, ...historia };
+    for (const key of Object.keys(base) as (keyof NotaMedicaNom004)[]) {
+      if (key === 'pediatrico' || key === 'somatometria' || key === 'tipoModalidad') continue;
+      const val = merged[key];
+      if (typeof val !== 'string') {
+        (merged as unknown as Record<string, string>)[key] = asPlainText(val);
+      }
+    }
+    merged.alergias = asPlainText(merged.alergias);
+    merged.pediatrico = normalizePediatrico(historia.pediatrico) ?? base.pediatrico;
+    merged.somatometria = normalizeSomatometria(historia.somatometria) ?? base.somatometria;
+    return merged;
   }
   if (!legacy?.trim()) return emptyNotaNom004();
   return { ...emptyNotaNom004(), padecimientoActual: legacy };

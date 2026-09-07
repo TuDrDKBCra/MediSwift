@@ -48,10 +48,11 @@ interface Props {
   theme: Theme;
   readOnly?: boolean;
   profile?: UserProfile | null;
+  initialDocTipo?: string;
 }
 
 const DOC_TIPOS = [
-  { id: 'hc', label: 'Historia clínica (NOM-004)' },
+  { id: 'hc', label: 'Historia clínica' },
   { id: 'hc_ped', label: 'Pediátrica' },
   { id: 'hc_rn', label: 'Recién nacido' },
   { id: 'evol', label: 'Evolución (SOAP)' },
@@ -90,14 +91,14 @@ function postToPaper(win: Window | null, msg: Record<string, unknown>) {
 /**
  * Historia clínica embebida: hoja AcheSwift dentro del expediente, sin ventana aparte.
  */
-export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Props) => {
+export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initialDocTipo = 'hc' }: Props) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     AcheSwiftSyncService.setEmbedPatientId(patient.id);
     return () => AcheSwiftSyncService.setEmbedPatientId(null);
   }, [patient.id]);
-  const [docTipo, setDocTipo] = useState<string>('hc');
+  const [docTipo, setDocTipo] = useState<string>(initialDocTipo || 'hc');
   const [confirmNew, setConfirmNew] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -110,7 +111,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   const [editNote, setEditNote] = useState<ClinicalNoteRecord | null>(null);
   const isAdmin = profile?.role === 'administradora';
 
-  const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id || '')}&nombre=${encodeURIComponent(patient.nombre || '')}`;
+  const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id || '')}&nombre=${encodeURIComponent(patient.nombre || '')}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}`;
 
   useEffect(() => {
     return subscribeClinicalNotes(patient.id, setNotes);
@@ -128,6 +129,10 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   useEffect(() => {
     seedPayload(patient, profile);
   }, [patient.id, profile?.nombre]);
+
+  useEffect(() => {
+    if (initialDocTipo) setDocTipo(initialDocTipo);
+  }, [initialDocTipo, patient.id]);
 
   useEffect(() => {
     const key = `ms_hc_view_${patient.id}`;
@@ -223,7 +228,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
             converted.bitacora = appendAudit(patient, {
               ...actor,
               action: 'nota',
-              detalle: `Addendum a nota cerrada (${docTipo}) — NOM-004 5.10`,
+              detalle: `Addendum a nota cerrada (${docTipo})`,
             });
             return;
           }
@@ -358,7 +363,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
         bitacora: appendAudit(patient, {
           ...actor,
           action: 'nota',
-          detalle: 'Cerró y firmó la nota clínica (NOM-004 5.10–5.11)',
+          detalle: 'Cerró y firmó la nota clínica',
         }),
       });
     })()
@@ -430,8 +435,8 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           ? 'NOTA QUIRÚRGICA (PRE/POSTOPERATORIA)'
           : docTipo === 'egreso'
           ? 'NOTA DE EGRESO Y ALTA HOSPITALARIA'
-          : 'HISTORIA CLÍNICA GENERAL (NOM-004)',
-      documentSubtitle: 'Norma Oficial Mexicana NOM-004-SSA3-2012 / NOM-024-SSA3-2012',
+          : 'HISTORIA CLÍNICA GENERAL',
+      documentSubtitle: 'Expediente Clínico Electrónico Hospitalario',
       badge: docTypeLabel.toUpperCase(),
       patient,
       profile,
@@ -449,7 +454,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
   return (
     <div className="flex flex-col h-full min-h-0 bg-slate-200/80 dark:bg-slate-900">
       <div
-        className={`flex flex-wrap items-center gap-2 px-3 py-2 border-b shrink-0 ${theme.panel} ${theme.border}`}
+        className={`flex flex-wrap items-center gap-1.5 px-2 py-1 border-b shrink-0 ${theme.panel} ${theme.border}`}
       >
         <label className="flex items-center gap-2 text-xs font-semibold min-w-0">
           <span className={theme.muted}>Nota</span>
@@ -482,7 +487,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           disabled={readOnly || noteBusy}
           onClick={handleCloseAndSign}
           className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1"
-          title="Cierra la nota vigente. Lo que sigue es addendum, no tachadura (NOM-004 5.10)"
+          title="Cierra y firma la nota vigente. Se registrará de forma inmutable con addenda para correcciones."
         >
           <Lock className="w-3.5 h-3.5" />
           Cerrar y firmar
@@ -585,7 +590,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
                   setShowBitacora((v) => !v);
                 }}
               >
-                Bitácora NOM-024
+                Bitácora de Auditoría
               </button>
             </div>
           )}
@@ -604,14 +609,14 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           <Lock className="w-3.5 h-3.5 shrink-0" />
           Nota cerrada el {latestClosed.closedAt ? new Date(latestClosed.closedAt).toLocaleString('es-MX') : '—'}{' '}
           · {latestClosed.autorNombre}
-          {latestClosed.autorCedula ? ` · Céd. ${latestClosed.autorCedula}` : ''}. Guardar ahora crea addendum (5.10).
+          {latestClosed.autorCedula ? ` · Céd. ${latestClosed.autorCedula}` : ''}. Guardar ahora crea addenda aclaratoria.
           {latestClosed.addenda?.length ? ` Addenda: ${latestClosed.addenda.length}.` : ''}
         </div>
       ) : null}
 
       {draftNote ? (
         <div className={`px-3 py-1 text-[11px] shrink-0 border-b ${theme.border} ${theme.muted}`}>
-          Borrador abierto — pulse «Cerrar y firmar» para inmutabilidad NOM-004 5.10–5.11.
+          Borrador abierto — pulse «Cerrar y firmar» para asentar y proteger la nota.
         </div>
       ) : null}
 
@@ -680,7 +685,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
 
       {showBitacora && (
         <div className={`shrink-0 max-h-48 overflow-y-auto border-b px-3 py-2 text-xs ${theme.panel} ${theme.border}`}>
-          <p className={`font-bold mb-1.5 ${theme.text}`}>Bitácora NOM-024</p>
+          <p className={`font-bold mb-1.5 ${theme.text}`}>Bitácora de Auditoría Clínica</p>
           {(patient.bitacora ?? []).length === 0 ? (
             <p className={theme.muted}>Aún no hay movimientos registrados.</p>
           ) : (
@@ -723,6 +728,10 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile }: Pro
           onLoad={() => {
             setIframeError(false);
             pushPatientIntoPaper();
+            postToPaper(iframeRef.current?.contentWindow ?? null, {
+              type: 'ACHE_SWIFT_SET_DOC_TIPO',
+              value: docTipo,
+            });
           }}
           onError={() => setIframeError(true)}
         />

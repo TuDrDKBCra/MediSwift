@@ -82,6 +82,12 @@ import {
   matchServicePrice,
 } from '../src/services/billingEngine.ts';
 import { DEFAULT_SERVICE_PRICES } from '../src/constants/services.ts';
+import {
+  applyMarkdownFormat,
+  formatVitalSignsBlock,
+  generatePrescriptionTable,
+  NORMAL_EXAM_TEMPLATES,
+} from '../src/utils/clinicalEditor.ts';
 
 // Colors for terminal formatting
 const colors = {
@@ -378,6 +384,207 @@ async function runTestSuite() {
 
     const hasAltaNoteNow = (updatedPatient.eventosClinicos || []).some((e) => e.type === 'nota_alta');
     assert(hasAltaNoteNow, 'Patient now has nota_alta event, allowing discharge');
+  });
+
+  await test('TC-09B', 'Ingreso ambulatorio por defecto y casilla de hospitalizado', 'Tier 1: Core Features', async () => {
+    const { stayFlagsForAdmission } = await import('../src/constants/clinicalWorkflow.ts');
+    const { acheSwiftToMediSwiftPatient } = await import('../src/utils/acheSwiftAdapter.ts');
+
+    assertEqual(
+      stayFlagsForAdmission(false).esAmbulatorio,
+      true,
+      'Sin marcar hospitalizado el ingreso es ambulatorio',
+    );
+    assertEqual(
+      stayFlagsForAdmission(false).hospitalizado,
+      false,
+      'Sin marcar hospitalizado hospitalizado=false',
+    );
+    assertEqual(
+      stayFlagsForAdmission(true).esAmbulatorio,
+      false,
+      'Hospitalizado no es ambulatorio',
+    );
+    assertEqual(
+      stayFlagsForAdmission(true).hospitalizado,
+      true,
+      'Casilla marcada persiste hospitalizado=true',
+    );
+
+    const fromAche = acheSwiftToMediSwiftPatient({
+      folio: 'MC-AS-AMB',
+      nombre: 'Consulta Directa AcheSwift',
+    });
+    assertEqual(fromAche.esAmbulatorio, true, 'HC hecha en AcheSwift es ambulatoria por defecto');
+    assertEqual(fromAche.hospitalizado, false, 'HC hecha en AcheSwift no marca hospitalizado');
+    assert(!requiresAltaNote(fromAche), 'Ambulatorio de AcheSwift no exige nota de alta');
+
+    const fromAcheHosp = acheSwiftToMediSwiftPatient({
+      folio: 'MC-AS-HOSP',
+      nombre: 'Internado AcheSwift',
+      cama: 'H-12',
+      area: 'Hospitalización',
+      estado: 'Hospitalizado',
+    });
+    assertEqual(fromAcheHosp.hospitalizado, true, 'Cama/área de hospitalización marca hospitalizado');
+    assertEqual(fromAcheHosp.esAmbulatorio, false, 'Internado no es ambulatorio');
+    assert(requiresAltaNote(fromAcheHosp), 'Internado de AcheSwift sí exige nota de alta');
+
+    const keptHosp = acheSwiftToMediSwiftPatient(
+      { folio: 'MC-KEEP-HOSP', nombre: 'Ya internado', padecimiento: 'Evolución en piso' },
+      {
+        id: 'MC-KEEP-HOSP',
+        nombre: 'Ya internado',
+        fechaIngreso: '2026-09-01',
+        prioridad: 'Verde',
+        estado: 'Hospitalizado',
+        aseguradora: 'Particular',
+        edad: 40,
+        hospitalizado: true,
+        esAmbulatorio: false,
+      },
+    );
+    assertEqual(keptHosp.hospitalizado, true, 'Sync AcheSwift no quita hospitalizado de un internado');
+    assertEqual(keptHosp.esAmbulatorio, false, 'Sync AcheSwift no vuelve ambulatorio a un internado');
+
+    const receptionSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'ReceptionModal.tsx'),
+      'utf8',
+    );
+    assertIncludes(receptionSrc, 'Paciente hospitalizado', 'La casilla de recepción se llama Paciente hospitalizado');
+    assert(
+      !receptionSrc.includes('Atención ambulatoria'),
+      'Ya no existe la casilla de atención ambulatoria',
+    );
+    assertIncludes(receptionSrc, 'stayFlagsForAdmission', 'Recepción usa stayFlagsForAdmission para el payload');
+    assertIncludes(
+      receptionSrc,
+      'const [hospitalizado, setHospitalizado] = useState(false)',
+      'Hospitalizado inicia desmarcado (mayoría ambulatoria)',
+    );
+  });
+
+  await test('TC-09C', 'Editor clínico: formato, signos vitales, EF normal y receta', 'Tier 1: Core Features', () => {
+    const bold = applyMarkdownFormat('Paciente refiere dolor torácico severo', 17, 31, 'bold');
+    assertEqual(bold.text, 'Paciente refiere **dolor torácico** severo', 'Negrita envuelve la selección');
+
+    const italic = applyMarkdownFormat('Signo de Murphy positivo', 9, 15, 'italic');
+    assertEqual(italic.text, 'Signo de *Murphy* positivo', 'Cursiva envuelve la selección');
+
+    const vitals = formatVitalSignsBlock({ ta: '120/80', fc: 72, satO2: 98 });
+    assertIncludes(vitals, 'TA: 120/80 mmHg', 'Inserta TA');
+    assertIncludes(vitals, 'SpO2: 98%', 'Inserta SpO2 desde satO2');
+
+    assertIncludes(NORMAL_EXAM_TEMPLATES.adulto, 'Glasgow 15', 'Plantilla de EF adulto');
+    const table = generatePrescriptionTable([]);
+    assertIncludes(table, '| Medicamento | Dosis / Vía | Frecuencia | Duración | Indicaciones |', 'Tabla de receta');
+  });
+
+  await test('TC-09D', 'Admin de formatos de aseguradora: nombre libre y borrado PDF/Word independiente', 'Tier 1: Core Features', async () => {
+    const {
+      createNamedFormat,
+      addFormatToInsurer,
+      stripFormatAsset,
+      removeFormatAssetFromInsurer,
+      removeFormatFromInsurer,
+    } = await import('../src/utils/insurerFormatOps.ts');
+
+    let threw = false;
+    try {
+      createNamedFormat('   ');
+    } catch {
+      threw = true;
+    }
+    assert(threw, 'No se puede agregar un formato sin nombre');
+
+    const custom = createNamedFormat('  Dictamen de siniestro  ', () => 'fmt-1');
+    assertEqual(custom.nombre, 'Dictamen de siniestro', 'El nombre lo elige el admin, sin etiqueta por defecto');
+    assertEqual(custom.id, 'fmt-1', 'Id estable para pruebas');
+
+    const insurers = [
+      {
+        id: 'qualitas',
+        nombre: 'Quálitas',
+        formatos: [
+          {
+            id: 'fmt-hc',
+            nombre: 'Mi HC',
+            pdfUrl: 'https://x/a.pdf',
+            pdfFileName: 'a.pdf',
+            pdfStoragePath: 'aseguradoras/qualitas/fmt-hc/plantilla.pdf',
+            docxUrl: 'https://x/a.docx',
+            docxFileName: 'a.docx',
+            docxStoragePath: 'aseguradoras/qualitas/fmt-hc/plantilla.docx',
+          },
+        ],
+      },
+    ];
+
+    const withNew = addFormatToInsurer(insurers, 'qualitas', 'Autorización especial', () => 'fmt-2');
+    assertEqual(withNew[0].formatos.length, 2, 'Se puede agregar otro formato a la misma aseguradora');
+    assertEqual(withNew[0].formatos[1].nombre, 'Autorización especial', 'El formato nuevo usa el nombre escrito');
+
+    const noPdf = stripFormatAsset(insurers[0].formatos[0], 'pdf');
+    assert(!noPdf.pdfUrl && !noPdf.pdfFileName && !noPdf.pdfStoragePath, 'Quitar PDF no borra el Word');
+    assertEqual(noPdf.docxUrl, 'https://x/a.docx', 'Word permanece al quitar PDF');
+
+    const noDocx = stripFormatAsset(insurers[0].formatos[0], 'docx');
+    assert(!noDocx.docxUrl, 'Quitar Word no borra el PDF');
+    assertEqual(noDocx.pdfUrl, 'https://x/a.pdf', 'PDF permanece al quitar Word');
+
+    const afterPdf = removeFormatAssetFromInsurer(insurers, 'qualitas', 'fmt-hc', 'pdf');
+    assert(!afterPdf[0].formatos[0].pdfUrl, 'El catálogo refleja PDF eliminado');
+    assert(afterPdf[0].formatos[0].docxUrl, 'El catálogo conserva Word');
+
+    const gone = removeFormatFromInsurer(insurers, 'qualitas', 'fmt-hc');
+    assertEqual(gone[0].formatos.length, 0, 'Se puede eliminar el formato completo');
+
+    const adminSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'views', 'AseguradorasAdminView.tsx'),
+      'utf8',
+    );
+    assertIncludes(adminSrc, 'Quitar PDF', 'Admin puede quitar el PDF de un formato');
+    assertIncludes(adminSrc, 'Quitar Word', 'Admin puede quitar el Word/HC de un formato');
+    assertIncludes(adminSrc, 'Escriba el nombre', 'Alta de formato pide nombre libre, sin etiqueta por defecto');
+    assert(
+      !/placeholder="(Informe médico|Historial clínico|Historia clínica)"/.test(adminSrc),
+      'No se sugiere un nombre de formato por defecto',
+    );
+  });
+
+  await test('TC-09E', 'Un solo menú de documentos clínicos abre el lienzo blanco', 'Tier 1: Core Features', () => {
+    const dropSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'clinical', 'ClinicalActionDropdown.tsx'),
+      'utf8',
+    );
+    assertIncludes(dropSrc, 'ALL_CLINICAL_TEMPLATES', 'El menú usa el catálogo único de formatos');
+    assertIncludes(dropSrc, 'openDocument', 'Cada documento abre el visor/editor');
+    assert(
+      !dropSrc.includes('Explorar Todos los Formatos de Impresión'),
+      'No hay un segundo menú de impresión',
+    );
+    assert(
+      !dropSrc.includes('Web App Ache-Swift'),
+      'AcheSwift no aparece como menú paralelo de documentos',
+    );
+    const editorSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'clinical', 'FormatoEditorModal.tsx'),
+      'utf8',
+    );
+    assertIncludes(editorSrc, 'AcheSwiftDocumentSheet', 'El editor usa la hoja membretada nativa');
+    assert(
+      !editorSrc.includes('ache-swift/index.html'),
+      'El visor de formatos no incrusta la app web de AcheSwift',
+    );
+    const sheetSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'clinical', 'AcheSwiftDocumentSheet.tsx'),
+      'utf8',
+    );
+    assertIncludes(sheetSrc, 'hc-sheet', 'El documento se muestra en lienzo blanco tipo impresión');
+    assertIncludes(sheetSrc, 'nota_hc', 'La historia clínica está en el catálogo de hojas nativas');
+    const css = fs.readFileSync(path.join(process.cwd(), 'src', 'index.css'), 'utf8');
+    assertIncludes(css, 'color-scheme: light', 'El lienzo fuerza esquema claro');
+    assertIncludes(css, '.dark .hc-sheet', 'El papel sigue blanco en modo oscuro');
   });
 
   // -----------------------------------------------------------------------
@@ -1430,7 +1637,7 @@ async function runTestSuite() {
 
     const msPatient = acheSwiftToMediSwiftPatient(asSample);
     assertEqual(msPatient.id, 'MC-2026-AS-01', 'Patient ID preserved');
-    assertEqual(msPatient.nombre, 'Morales Castillo Alejandro', 'Patient Full Name constructed');
+    assertEqual(msPatient.nombre, 'Alejandro Morales Castillo', 'Patient Full Name constructed');
     assertEqual(msPatient.edad, 36, 'Age mapped correctly');
     assertEqual(msPatient.sexo, 'M', 'Sex converted to M');
     assertEqual(msPatient.aseguradora, 'GNP Seguros', 'Insurer mapped');

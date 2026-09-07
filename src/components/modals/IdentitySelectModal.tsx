@@ -70,7 +70,7 @@ export function IdentitySelectModal({
             <div>
               <h2 className={`text-base font-bold ${theme.text}`}>Identificación de Turno</h2>
               <p className={`text-xs ${theme.muted}`}>
-                Seleccione el/la operador/a para registrar firmas NOM-004 y notas clínicas
+                Seleccione el/la operador/a para registrar firmas digitales y notas clínicas
               </p>
             </div>
           </div>

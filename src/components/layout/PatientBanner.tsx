@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import { prioridadStyles } from '../../theme/hospitalTheme';
@@ -16,8 +16,8 @@ import {
   Bed,
   X,
   Check,
-} from '../../constants/icons';
-import { AcheSwiftLauncher } from '../clinical/AcheSwiftLauncher';
+  Printer,
+} from '../../constants/icons.tsx';
 import { ClinicalActionDropdown } from '../clinical/ClinicalActionDropdown';
 import { FormatoEditorModal } from '../clinical/FormatoEditorModal';
 import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
@@ -29,6 +29,7 @@ import {
   getWorkflowTransitions,
 } from '../../constants/patientStatus';
 import { displayFolio } from '../../utils/patientFolio';
+import { openPatientWristbandPrint } from '../../utils/wristbandPrint';
 
 interface Props {
   patient: Patient;
@@ -40,7 +41,10 @@ interface Props {
   onStatusChange: (estado: Patient['estado']) => void;
   onDelete: () => void;
   onEditDemographics?: () => void;
-  onOpenHistoriaClinica?: () => void;
+  onOpenHistoriaClinica?: (tipo?: string) => void;
+  onClosePatient?: () => void;
+  onNavigateClinicalTab?: (tab: string) => void;
+  onSelectClinicalFormat?: (formatId: string) => void;
   /** Banner corto al editar historia clínica: nombre, estado, sin herramientas extra. */
   compact?: boolean;
 }
@@ -56,6 +60,9 @@ export function PatientBanner({
   onDelete,
   onEditDemographics,
   onOpenHistoriaClinica,
+  onClosePatient,
+  onNavigateClinicalTab,
+  onSelectClinicalFormat,
   compact,
 }: Props) {
   const [showCalculators, setShowCalculators] = useState(false);
@@ -69,6 +76,49 @@ export function PatientBanner({
 
   const currentBed = beds.find((b) => b.patientId === patient.id || b.id === patient.camaId);
   const availableBeds = beds.filter((b) => b.status === 'disponible' || b.id === currentBed?.id);
+
+  // Detección de alergias para Cintillo de Seguridad
+  const alergiasTexto =
+    (typeof patient.historiaClinicaNom004?.alergias === 'string' && patient.historiaClinicaNom004.alergias.trim()) ||
+    (typeof patient.alergias === 'string' && patient.alergias.trim()) ||
+    (typeof patient.acheSwift?.data?.alergias_lista === 'string' && (patient.acheSwift.data.alergias_lista as string).trim()) ||
+    '';
+
+  const tieneAlergias =
+    Boolean(alergiasTexto) &&
+    !alergiasTexto.toLowerCase().includes('negad') &&
+    !alergiasTexto.toLowerCase().includes('ningun') &&
+    !alergiasTexto.toLowerCase().includes('sin alergias');
+
+  // Cálculo de tiempo transcurrido desde la recepción
+  const tiempoTranscurrido = useMemo(() => {
+    try {
+      const baseDate = new Date(patient.fechaIngreso);
+      if (patient.horaRecepcion) {
+        const timeMatch = patient.horaRecepcion.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i);
+        if (timeMatch) {
+          let h = parseInt(timeMatch[1], 10);
+          const m = parseInt(timeMatch[2], 10);
+          const meridian = timeMatch[4]?.toLowerCase();
+          if (meridian === 'pm' && h < 12) h += 12;
+          if (meridian === 'am' && h === 12) h = 0;
+          baseDate.setHours(h, m, 0, 0);
+        }
+      }
+      const diffMs = Date.now() - baseDate.getTime();
+      if (diffMs < 0 || Number.isNaN(diffMs)) return null;
+      const totalMinutes = Math.floor(diffMs / 60000);
+      const hours = Math.floor(totalMinutes / 60);
+      const minutes = totalMinutes % 60;
+      if (hours > 24) {
+        const days = Math.floor(hours / 24);
+        return `${days}d ${hours % 24}h`;
+      }
+      return `${hours}h ${minutes}m`;
+    } catch {
+      return null;
+    }
+  }, [patient.fechaIngreso, patient.horaRecepcion]);
 
   const handleAssignBed = async (targetBedId: string) => {
     try {
@@ -114,7 +164,7 @@ export function PatientBanner({
   return (
     <div className="his-banner-data border-b shrink-0" role="region" aria-label="Datos del paciente">
       {/* Barra superior con paciente, estado y herramientas */}
-      <div className="bg-gradient-to-r from-[#071322] via-mdc-navy to-[#0a1f38] text-white px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/60">
+      <div className="bg-gradient-to-r from-[#071322] via-mdc-navy to-[#0a1f38] text-white px-3 lg:px-4 py-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-700/60">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 flex-wrap">
           <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black hidden sm:inline px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30">
             Paciente Activo
@@ -127,8 +177,34 @@ export function PatientBanner({
           <span className={`text-xs px-2.5 py-0.5 rounded-lg font-bold shadow-sm border ${statusInfo.badgeClass}`}>
             {statusInfo.stepNumber ? `${statusInfo.stepNumber}. ` : ''}{patient.estado}
           </span>
-          {/* Botón interactivo de cama asignada */}
+
+          {/* Chip de Alergias Prominente de Seguridad */}
+          <span
+            className={`text-xs px-2.5 py-0.5 rounded-lg font-black shadow-sm border inline-flex items-center gap-1 ${
+              tieneAlergias
+                ? 'bg-red-600/30 text-red-200 border-red-500 ring-1 ring-red-400/50 animate-pulse'
+                : 'bg-slate-800 text-slate-300 border-slate-700'
+            }`}
+            title={tieneAlergias ? `Alergias registradas: ${alergiasTexto}` : 'Sin alergias registradas o negadas'}
+          >
+            {tieneAlergias ? `⚠️ Alergias: ${alergiasTexto.slice(0, 30)}${alergiasTexto.length > 30 ? '…' : ''}` : '✓ Sin alergias'}
+          </span>
+
+          {/* Tiempo transcurrido en hospital */}
+          {tiempoTranscurrido && (
+            <span
+              className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-800/90 text-amber-300 border border-slate-700 inline-flex items-center gap-1"
+              title="Tiempo transcurrido desde la recepción"
+            >
+              <Clock className="w-3 h-3 text-amber-400" />
+              <span>{tiempoTranscurrido}</span>
+            </span>
+          )}
+
+          {/* Folio */}
           <span className="text-[11px] font-mono text-slate-300 hidden sm:inline">{displayFolio(patient)}</span>
+
+          {/* Botón interactivo de cama asignada */}
           {!compact && (
           <button
             type="button"
@@ -170,18 +246,17 @@ export function PatientBanner({
             profile={profile}
             buttonLabel="Solicitudes y Notas"
             onOpenFormatEditor={(id) => {
+              if (onSelectClinicalFormat && id) {
+                onSelectClinicalFormat(id);
+                return;
+              }
+              if (id && id.startsWith('hc') && onOpenHistoriaClinica) {
+                onOpenHistoriaClinica(id);
+                return;
+              }
               if (id) setFormatEditorId(id);
               setShowFormatEditor(true);
             }}
-          />
-          )}
-
-          {!compact && (
-          <AcheSwiftLauncher
-            patient={patient}
-            profile={profile}
-            variant="button"
-            onOpenIntegrated={onOpenHistoriaClinica}
           />
           )}
 
@@ -219,6 +294,33 @@ export function PatientBanner({
             <span className="text-xs text-slate-300 px-2 py-1 border border-slate-600 rounded">{patient.estado}</span>
           )}
 
+          {/* Botón Imprimir Brazalete / Carátula */}
+          <button
+            type="button"
+            onClick={() => openPatientWristbandPrint(patient)}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-200 hover:text-white border border-sky-500/50 hover:bg-sky-500/20 px-3 py-2 rounded-xl transition"
+            title="Imprimir brazalete con código y carátula del expediente (NOM-004)"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Brazalete / Carátula</span>
+          </button>
+
+          {/* Botón Exportar XML Oficial DGIS */}
+          <button
+            type="button"
+            onClick={() => {
+              import('../../services/dgisXmlService').then(({ DgisXmlService }) => {
+                const pkg = patient.hospitalizado ? 'GIIS-B002' : 'GIIS-B014';
+                DgisXmlService.downloadXml(pkg, patient, patient.historiaClinicaNom004);
+              });
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 hover:text-white border border-emerald-500/50 hover:bg-emerald-500/20 px-3 py-2 rounded-xl transition"
+            title="Exportar expediente electrónico a XML oficial DGIS (GIIS-B014 / GIIS-B002)"
+          >
+            <span className="font-mono text-[10px] bg-emerald-900/60 px-1 py-0.5 rounded border border-emerald-500/40">XML</span>
+            <span className="hidden xl:inline">DGIS</span>
+          </button>
+
           {canDelete && (
             <button
               onClick={onDelete}
@@ -228,6 +330,19 @@ export function PatientBanner({
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Eliminar</span>
+            </button>
+          )}
+
+          {/* Botón Salir del Expediente con Alto Contraste y Claridad */}
+          {onClosePatient && (
+            <button
+              type="button"
+              onClick={onClosePatient}
+              className="inline-flex items-center gap-1.5 text-xs font-black text-rose-200 hover:text-white px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-600/70 shrink-0 transition shadow-xs cursor-pointer active:scale-95"
+              title="Salir del expediente y volver a la cola general de pacientes"
+            >
+              <X className="w-4 h-4" />
+              <span>Salir del expediente</span>
             </button>
           )}
         </div>
@@ -289,7 +404,29 @@ export function PatientBanner({
         </div>
       )}
 
-      {/* El menú de módulos clínicos vive en HisModuleNav (un solo sitio). */}
+      {/* Acceso directo a las pestañas clínicas principales desde el banner */}
+      {onNavigateClinicalTab && !compact && (
+        <div className="bg-slate-100/90 dark:bg-slate-900/90 px-4 py-1.5 flex flex-wrap items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 text-xs">
+          <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 mr-1 hidden sm:inline">
+            Atención clínica:
+          </span>
+          {[
+            { id: 'signos', label: '1. Triage y Signos' },
+            { id: 'nota', label: '2. Consulta NOM-004' },
+            { id: 'receta', label: '3. Receta y Farmacia' },
+            { id: 'nom004', label: '4. Expediente Digital' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onNavigateClinicalTab(t.id)}
+              className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 shadow-2xs transition"
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Ficha técnica con datos del paciente */}
       {!compact && (

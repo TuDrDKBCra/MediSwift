@@ -27,7 +27,7 @@ export function RestrictedAccessModal({ theme, role, onClose, onChangeAccount }:
           </div>
 
           <div className={`p-3 rounded-lg text-xs text-left ${theme.panelAlt} ${theme.muted} border ${theme.border}`}>
-            <strong>NOM-024-SSA3-2012:</strong> El acceso a la información clínica y administrativa está estrictamente regulado y auditado por seguridad del paciente.
+            <strong>Seguridad y Privacidad:</strong> El acceso a la información clínica y administrativa está estrictamente regulado y auditado por seguridad del paciente.
           </div>
         </div>
 

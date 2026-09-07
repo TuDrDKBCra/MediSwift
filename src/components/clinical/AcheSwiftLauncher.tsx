@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { Patient } from '../../types';
-import type { UserProfile } from '../../types/auth';
-import { ExternalLink, Stethoscope } from '../../constants/icons';
-import { mediSwiftToAcheSwiftFormData } from '../../utils/acheSwiftAdapter';
+import type { Patient } from '../../types.ts';
+import type { UserProfile } from '../../types/auth.ts';
+import { ExternalLink, Stethoscope, Sparkles } from '../../constants/icons.tsx';
+import { mediSwiftToAcheSwiftFormData } from '../../utils/acheSwiftAdapter.ts';
 
 interface Props {
   patient: Patient;
@@ -10,10 +10,11 @@ interface Props {
   className?: string;
   variant?: 'button' | 'banner' | 'card' | 'dropdown';
   onOpenIntegrated?: (tipo?: string) => void;
+  useMirror?: boolean;
 }
 
 export const ACHE_SWIFT_NOTE_TYPES = [
-  { id: 'hc', label: 'Historia Clínica Adulto (NOM-004)' },
+  { id: 'hc', label: 'Historia Clínica Adulto' },
   { id: 'hc_ped', label: 'Historia Clínica Pediátrica' },
   { id: 'hc_rn', label: 'Historia Clínica Recién Nacido' },
   { id: 'evol', label: 'Nota de Evolución Médica (SOAP)' },
@@ -21,10 +22,9 @@ export const ACHE_SWIFT_NOTE_TYPES = [
 ] as const;
 
 /**
- * Abre la web app auténtica de Ache-Swift por defecto en una ventana emergente (pop-out),
- * transfiriendo los datos del paciente activo y navegando directamente al documento seleccionado.
+ * Pre-autentica y configura las sesiones compartidas para Ache-Swift y su Mirror
  */
-export function openAcheSwiftWindow(patient: Patient, profile?: UserProfile | null, docTipo: string = 'hc') {
+function prepareSharedSession(patient: Patient, profile?: UserProfile | null) {
   const patientData = {
     ...mediSwiftToAcheSwiftFormData(patient),
     medicoTratante: profile?.nombre || '',
@@ -36,6 +36,8 @@ export function openAcheSwiftWindow(patient: Patient, profile?: UserProfile | nu
     localStorage.setItem('ache_swift_patient_payload', JSON.stringify(patientData));
     sessionStorage.setItem('hc_staff_authenticated', 'true');
     localStorage.setItem('hc_staff_authenticated', 'true');
+    localStorage.setItem('hc_auth_bypassed', 'true');
+    localStorage.setItem('hc_security_pin_disabled', 'true');
 
     // Sincronización de configuración y credenciales Firebase compartidas
     const sharedFbCfg = {
@@ -50,14 +52,50 @@ export function openAcheSwiftWindow(patient: Patient, profile?: UserProfile | nu
     localStorage.setItem('hc_firebase_config_v1', JSON.stringify(sharedFbCfg));
     sessionStorage.setItem('hc_firebase_config_v1', JSON.stringify(sharedFbCfg));
     localStorage.setItem('hc_firebase_auth_v1', JSON.stringify({ mode: 'anon' }));
+
+    // Emitir en el BroadcastChannel para que cualquier pestaña/mirror abierta actualice al paciente
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const bridge = new BroadcastChannel('ache_swift_mediswift_bridge');
+        bridge.postMessage({
+          type: 'MEDISWIFT_PATIENT_UPDATED',
+          patientId: patient.id,
+          payload: patientData,
+          timestamp: Date.now(),
+          syncedFrom: 'medi-swift',
+        });
+        bridge.close();
+      } catch (e) {}
+    }
   } catch (e) {
     console.error('Error saving patient payload for Ache-Swift', e);
   }
+}
 
-  // URL a la web app original de Ache-Swift con navegación directa a la nota
+/**
+ * Abre el Mirror de Ache-Swift con Zero-Login y sincronización bidireccional continua
+ */
+export function openAcheSwiftMirrorWindow(patient: Patient, profile?: UserProfile | null, docTipo: string = 'hc') {
+  prepareSharedSession(patient, profile);
+  const url = `/ache-swift-mirror/index.html?folio=${encodeURIComponent(patient.id)}&nombre=${encodeURIComponent(patient.nombre)}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}&mirror=1&noauth=1`;
+  const w = window.open(
+    url,
+    `AcheSwiftMirror_${patient.id}_${docTipo}`,
+    'width=1280,height=940,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes',
+  );
+  if (!w) {
+    alert('Permita las ventanas emergentes en su navegador para abrir el Mirror de Ache-Swift.');
+  } else {
+    w.focus();
+  }
+}
+
+/**
+ * Abre la web app de Ache-Swift por defecto en una ventana emergente (pop-out)
+ */
+export function openAcheSwiftWindow(patient: Patient, profile?: UserProfile | null, docTipo: string = 'hc') {
+  prepareSharedSession(patient, profile);
   const url = `/ache-swift/index.html?folio=${encodeURIComponent(patient.id)}&nombre=${encodeURIComponent(patient.nombre)}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}`;
-
-  // Pop-out en ventana dedicada
   const w = window.open(
     url,
     `AcheSwift_${patient.id}_${docTipo}`,
@@ -128,10 +166,20 @@ export function AcheSwiftLauncher({
             type="button"
             onClick={() => handleLaunch()}
             className="his-btn-primary text-xs font-bold px-4 py-2 shrink-0 flex items-center gap-1.5 min-h-[40px]"
-            title="Abrir nota seleccionada directamente"
+            title="Abrir nota seleccionada en Ache-Swift"
           >
             <span>Abrir nota</span>
             <ExternalLink className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openAcheSwiftMirrorWindow(patient, profile, selectedDocTipo)}
+            className="px-3.5 py-2 text-xs font-bold rounded-lg bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-500 hover:to-teal-500 text-white shadow-sm flex items-center gap-1.5 min-h-[40px] transition active:scale-95"
+            title="Abrir copia Mirror (Zero-Login y sincronización en caliente continua)"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
+            <span>Mirror Sync</span>
           </button>
         </div>
       </div>

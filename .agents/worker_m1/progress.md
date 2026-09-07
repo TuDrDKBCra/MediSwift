@@ -1,15 +1,12 @@
-# Progress - Worker M1 (Milestone M1)
+# Progress - Milestone 1: Global Elimination of User-Facing NOM 004/024 Mentions
 
-Last visited: 2026-08-31T22:30:00Z
-Status: Complete
+Last visited: 2026-09-04T19:44:00Z
+Status: In Progress
 
-## Tasks
-- [x] Initialized DISPATCH.md, BRIEFING.md, and progress.md
-- [x] Read ORIGINAL_REQUEST.md, PROJECT.md, and explorer_survey_1/handoff.md
-- [x] Inspected `src/theme/hospitalTheme.ts`, `src/index.css`, `src/components/LoginScreen.tsx`
-- [x] Implemented palette changes in `src/theme/hospitalTheme.ts` (navy/blue tokens, retained green for triage Verde)
-- [x] Implemented palette changes in `src/index.css` (root variables, clinical preset, focus-visible, buttons, M3 tokens)
-- [x] Implemented palette changes in `src/components/LoginScreen.tsx` (navy/blue gradients, buttons, rings, icons)
-- [x] Fixed unused import in `src/utils/qualitasFill.ts`
-- [x] Verified zero errors in M1 scope
-- [x] Written handoff.md and communicated to parent orchestrator
+## Steps
+- [x] Initial setup: DISPATCH.md and BRIEFING.md created
+- [ ] Review ORIGINAL_REQUEST.md and audit findings from explorer_survey5_3
+- [ ] Systematic code inspection and replacement across target files
+- [ ] Verification with grep for user-visible strings
+- [ ] Build verification (`npm run build`)
+- [ ] Handoff documentation

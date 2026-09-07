@@ -25,7 +25,7 @@ export function ExecutivePresentationModal({ isOpen, theme, onClose, initialTab 
     activeTab === 'mediswift'
       ? 'Presentación Ejecutiva Institucional — Medi-Swift HIS v2.5'
       : activeTab === 'acheswift'
-      ? 'Presentación Técnica & NOM-004 — Ache-Swift EMR v2.5'
+      ? 'Presentación Técnica — Ache-Swift EMR v2.5'
       : 'Tutorial Interactivo en Diapositivas — Medi-Swift & Ache-Swift';
 
   const currentSubtitle =

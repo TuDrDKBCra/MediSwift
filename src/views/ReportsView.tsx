@@ -246,7 +246,7 @@ export function ReportsView({
               Estadísticas e Indicadores Integrados
             </h1>
             <p className="text-xs text-slate-300">
-              Correlación en tiempo real de censo clínico, morbilidad CIE-10, ciclo de ingresos y calidad NOM-004
+              Correlación en tiempo real de censo clínico, morbilidad CIE-10, ciclo de ingresos y calidad clínica
             </p>
           </div>
 
@@ -460,7 +460,7 @@ export function ReportsView({
           { id: 'epidemiology', label: 'Epidemiología & CIE-10', icon: Stethoscope },
           { id: 'revenue', label: 'Finanzas & Aseguradoras', icon: DollarSign },
           { id: 'pharmacy', label: 'Farmacia & Insumos', icon: Package },
-          { id: 'quality', label: 'Calidad NOM-004', icon: ShieldCheck },
+          { id: 'quality', label: 'Calidad Clínica', icon: ShieldCheck },
           { id: 'history', label: 'Historial de Expedientes', icon: ClipboardList },
         ].map((tab) => {
           const Icon = tab.icon;

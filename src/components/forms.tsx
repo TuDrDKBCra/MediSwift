@@ -4,7 +4,7 @@ import type { Theme } from '../types';
 interface InputProps {
   label: string;
   name: string;
-  value: string;
+  value?: string | number | null;
   onChange: (e: ChangeEvent<HTMLInputElement>) => void;
   theme: Theme;
   required?: boolean;
@@ -33,7 +33,7 @@ export const Input = ({
       id={name}
       type={type}
       name={name}
-      value={value}
+      value={value ?? ''}
       onChange={onChange}
       required={required}
       placeholder={placeholder}
@@ -47,7 +47,7 @@ export const Input = ({
 interface TextAreaProps {
   label: string;
   name: string;
-  value: string;
+  value?: string | null;
   onChange: (e: ChangeEvent<HTMLTextAreaElement>) => void;
   theme: Theme;
   rows?: number;
@@ -72,7 +72,7 @@ export const TextArea = ({
     <textarea
       id={name}
       name={name}
-      value={value}
+      value={value ?? ''}
       onChange={onChange}
       rows={rows}
       placeholder={placeholder}
@@ -86,7 +86,7 @@ export const TextArea = ({
 interface SelectProps {
   label: string;
   name: string;
-  value: string;
+  value?: string | null;
   onChange: (e: ChangeEvent<HTMLSelectElement>) => void;
   theme: Theme;
   options: readonly string[];
@@ -101,7 +101,7 @@ export const Select = ({ label, name, value, onChange, theme, options, readOnly 
     <select
       id={name}
       name={name}
-      value={value}
+      value={value ?? ''}
       onChange={onChange}
       disabled={readOnly}
       className={`mt-1.5 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue focus:border-mdc-blue ${theme.input} ${readOnly ? 'opacity-80 cursor-default' : ''}`}

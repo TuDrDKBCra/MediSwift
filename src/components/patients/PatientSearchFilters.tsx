@@ -7,6 +7,7 @@ import {
   type CobroFilter,
   type PatientFilterState,
 } from '../../utils/patientSearch';
+import { insurerDisplayName } from '../../utils/insurerDisplay';
 
 interface Props {
   theme: Theme;
@@ -76,7 +77,7 @@ export function PatientSearchFilters({ theme, filters, insurers, onChange, compa
             <option value="all">Todas</option>
             {insurers.map((a) => (
               <option key={a} value={a}>
-                {a}
+                {insurerDisplayName(a)}
               </option>
             ))}
           </select>

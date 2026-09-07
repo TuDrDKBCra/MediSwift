@@ -1,5 +1,5 @@
-import type { ServicePrice } from '../types/settings';
-import { ESTUDIOS_IMAGEN, ESTUDIOS_LAB, ESPECIALIDADES_CATALOGO_COMPLETO } from './catalogs';
+import type { ServicePrice } from '../types/settings.ts';
+import { ESTUDIOS_IMAGEN, ESTUDIOS_LAB, ESPECIALIDADES_CATALOGO_COMPLETO } from './catalogs.ts';
 
 export const slug = (nombre: string, categoria: string) =>
   `${categoria}-${nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`;

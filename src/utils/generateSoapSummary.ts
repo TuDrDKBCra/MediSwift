@@ -11,7 +11,7 @@ export function formatFechaAtencion(patient: Patient): string {
 }
 
 /**
- * Resumen en prosa continua para la unidad de derechohabiencia / aseguradoras.
+ * Resumen en prosa continua para aseguradoras y trámites administrativos.
  * Utiliza el nuevo motor inteligente de redacción narrativa SOAP.
  */
 export function generateSoapSummary(

@@ -17,7 +17,7 @@ export interface AppBannersProps {
   isSuspended: boolean;
   latestAnnouncement: Announcement | null;
   connectionError: string | null;
-  notification: Notification | null;
+  notification?: Notification | null;
 }
 
 
@@ -31,7 +31,6 @@ export function AppBanners({
   isSuspended,
   latestAnnouncement,
   connectionError,
-  notification,
 }: AppBannersProps) {
   return (
     <>
@@ -39,10 +38,10 @@ export function AppBanners({
 
       {profile.isDemoAccount && (
         <div
-          className="px-4 py-1.5 bg-mdc-teal text-mdc-navy text-xs font-semibold text-center"
+          className="px-3 py-1 bg-teal-800 text-teal-50 text-[11px] font-semibold text-center"
           role="status"
         >
-          <span className="hidden sm:inline">Modo demostración — acceso completo al HIS. Use el menú de cuenta → Vista previa de rol para simular otros perfiles.</span>
+          <span className="hidden sm:inline">Demostración · menú de cuenta → Vista previa de rol para simular otros perfiles</span>
           <span className="sm:hidden">Modo demostración</span>
         </div>
       )}
@@ -80,22 +79,6 @@ export function AppBanners({
           role="alert"
         >
           <strong>Sistema:</strong> {connectionError}
-        </div>
-      )}
-
-      {notification && (
-        <div
-          className={`fixed top-14 right-3 left-3 sm:left-auto sm:right-4 z-50 px-4 py-3 shadow-lg text-sm font-semibold sm:max-w-sm border rounded-lg ${
-            notification.type === 'success'
-              ? 'bg-mdc-teal text-mdc-navy'
-              : notification.type === 'warning'
-                ? 'bg-mdc-gold text-mdc-navy'
-                : 'bg-red-600 text-white'
-          }`}
-          role="status"
-          aria-live="polite"
-        >
-          {notification.text}
         </div>
       )}
     </>

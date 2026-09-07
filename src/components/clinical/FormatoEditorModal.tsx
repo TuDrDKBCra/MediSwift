@@ -14,6 +14,9 @@ import {
   Eye,
 } from '../../constants/icons';
 import { printOfficialByTemplateId } from '../../utils/printOfficialClinical';
+import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
+import { parseNotaFromPatient } from '../../types/nom004';
+import { generateSoapSummary } from '../../utils/generateSoapSummary';
 
 import {
   ALL_CLINICAL_TEMPLATES,
@@ -46,6 +49,10 @@ export function FormatoEditorModal({
 
   // Inicializar o cargar plantillas guardadas en localStorage
   useEffect(() => {
+    setSelectedFormatId(initialFormatId);
+  }, [initialFormatId, isOpen]);
+
+  useEffect(() => {
     const loadedData: Record<string, Record<string, string>> = {};
     FORMATOS_CATALOG.forEach((f) => {
       try {
@@ -59,8 +66,106 @@ export function FormatoEditorModal({
         loadedData[f.id] = { ...f.defaultFields };
       }
     });
+    const hc = parseNotaFromPatient(
+      patient.historiaClinicaNom004,
+      typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+    );
+    const as = (patient.acheSwift?.data || {}) as Record<string, unknown>;
+    const asStr = (k: string) => {
+      const raw = as[k];
+      return typeof raw === 'string' ? raw.trim() : '';
+    };
+    const recetaTxt =
+      typeof patient.receta === 'string'
+        ? patient.receta
+        : Array.isArray(patient.receta)
+          ? patient.receta.map((r) => `${r.medicamento} — ${r.indicacion}`).join('\n')
+          : '';
+    const sv = patient.signosVitales;
+    const vitalsLine = [
+      sv?.ta ? `T/A ${sv.ta}` : '',
+      sv?.fc ? `FC ${sv.fc}` : '',
+      sv?.fr ? `FR ${sv.fr}` : '',
+      sv?.temp ? `Temp ${sv.temp}` : '',
+      sv?.satO2 ? `SpO2 ${sv.satO2}` : '',
+      sv?.glucosa ? `Glucosa ${sv.glucosa}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const pick = (...cands: (string | undefined)[]) => cands.find((c) => (c || '').trim()) || '';
+    loadedData.nota_hc = {
+      ...loadedData.nota_hc,
+      motivoConsulta: pick(asStr('motivo'), hc.motivoConsulta, loadedData.nota_hc?.motivoConsulta),
+      padecimientoActual: pick(asStr('padecimiento'), hc.padecimientoActual, loadedData.nota_hc?.padecimientoActual),
+      antecedentesHeredofamiliares: pick(hc.antecedentesHeredofamiliares, loadedData.nota_hc?.antecedentesHeredofamiliares),
+      antecedentesPersonalesNoPatologicos: pick(
+        hc.antecedentesPersonalesNoPatologicos,
+        loadedData.nota_hc?.antecedentesPersonalesNoPatologicos,
+      ),
+      antecedentesPersonalesPatologicos: pick(
+        hc.antecedentesPersonalesPatologicos,
+        loadedData.nota_hc?.antecedentesPersonalesPatologicos,
+      ),
+      interrogatorioAparatosSistemas: pick(
+        hc.interrogatorioAparatosSistemas,
+        loadedData.nota_hc?.interrogatorioAparatosSistemas,
+      ),
+      exploracionFisica: pick(hc.exploracionFisica, loadedData.nota_hc?.exploracionFisica),
+      estudiosAuxiliares: pick(asStr('estudios'), hc.estudiosAuxiliares, loadedData.nota_hc?.estudiosAuxiliares),
+      diagnostico: pick(asStr('dx'), hc.diagnostico, loadedData.nota_hc?.diagnostico),
+      tratamientoPlan: pick(asStr('plan'), hc.tratamientoPlan, loadedData.nota_hc?.tratamientoPlan),
+    };
+    loadedData.nota_evolucion = {
+      ...loadedData.nota_evolucion,
+      subjetivo: pick(asStr('ne_evolucion'), hc.padecimientoActual, loadedData.nota_evolucion?.subjetivo),
+      objetivo: pick(asStr('ne_labs'), hc.exploracionFisica, loadedData.nota_evolucion?.objetivo),
+      analisis: pick(asStr('ne_dx'), hc.diagnostico, loadedData.nota_evolucion?.analisis),
+      plan: pick(asStr('ne_tratamiento'), hc.tratamientoPlan, loadedData.nota_evolucion?.plan),
+      pronostico: pick(asStr('ne_pronostico'), hc.pronostico, loadedData.nota_evolucion?.pronostico),
+    };
+    loadedData.nota_ingreso = {
+      ...loadedData.nota_ingreso,
+      motivoIngreso: pick(asStr('motivo'), hc.motivoConsulta, loadedData.nota_ingreso?.motivoIngreso),
+      resumenPadecimiento: pick(asStr('padecimiento'), hc.padecimientoActual, loadedData.nota_ingreso?.resumenPadecimiento),
+      exploracionFisica: pick(hc.exploracionFisica, loadedData.nota_ingreso?.exploracionFisica),
+      diagnosticoIngreso: pick(asStr('dx'), hc.diagnostico, loadedData.nota_ingreso?.diagnosticoIngreso),
+      planManejo: pick(asStr('plan'), hc.tratamientoPlan, loadedData.nota_ingreso?.planManejo),
+    };
+    loadedData.nota_egreso = {
+      ...loadedData.nota_egreso,
+      diagnosticoFinal: pick(hc.diagnostico, loadedData.nota_egreso?.diagnosticoFinal),
+      medicamentosAlta: pick(recetaTxt, hc.tratamientoPlan, loadedData.nota_egreso?.medicamentosAlta),
+    };
+    loadedData.nota_triage = {
+      ...loadedData.nota_triage,
+      signosVitales: vitalsLine || loadedData.nota_triage?.signosVitales || '',
+      motivoConsultaTriage: pick(
+        sv?.notasTriage,
+        hc.motivoConsulta,
+        loadedData.nota_triage?.motivoConsultaTriage,
+      ),
+    };
+    loadedData.sol_interconsulta = {
+      ...loadedData.sol_interconsulta,
+      resumenClinico: pick(asStr('ic_resumen_clinico'), loadedData.sol_interconsulta?.resumenClinico),
+      servicioConsultado: pick(
+        asStr('ic_servicio_interconsultado'),
+        loadedData.sol_interconsulta?.servicioConsultado,
+      ),
+      diagnosticoPresuntivo: pick(asStr('ic_diagnostico'), hc.diagnostico, loadedData.sol_interconsulta?.diagnosticoPresuntivo),
+      prioridadConsulta: pick(asStr('ic_prioridad'), loadedData.sol_interconsulta?.prioridadConsulta) || 'URGENTE',
+    };
+    loadedData.nota_receta = {
+      ...loadedData.nota_receta,
+      prescripcion: pick(recetaTxt, loadedData.nota_receta?.prescripcion),
+    };
+    const resumenParas = generateSoapSummary(patient);
+    loadedData.nota_resumen = {
+      ...loadedData.nota_resumen,
+      cuerpoResumen: pick(asStr('rm_texto'), resumenParas.join('\n\n'), loadedData.nota_resumen?.cuerpoResumen),
+    };
     setFormatData(loadedData);
-  }, []);
+  }, [patient]);
 
   const currentDef = useMemo(
     () => FORMATOS_CATALOG.find((f) => f.id === selectedFormatId) || FORMATOS_CATALOG[0],
@@ -131,7 +236,7 @@ export function FormatoEditorModal({
                   Editor y Visor de Formatos Clínicos Oficiales
                 </h2>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-extrabold uppercase border border-cyan-400/30">
-                  13 Formatos Oficiales
+                  {FORMATOS_CATALOG.length} Formatos Oficiales
                 </span>
               </div>
               <p className="text-xs text-slate-300 truncate">
@@ -153,7 +258,7 @@ export function FormatoEditorModal({
         {/* Cuerpo Principal Dividido: Lista de Formatos (Izquierda) + Editor y Vista Previa (Derecha) */}
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">
           
-          {/* Panel Izquierdo: Catálogo de 13 Formatos */}
+          {/* Panel Izquierdo: Catálogo de formatos */}
           <aside className="w-full md:w-80 lg:w-96 p-3 overflow-y-auto shrink-0 bg-slate-50/80 dark:bg-slate-900/80 space-y-3">
             
             {/* Sección 1: Solicitudes y Órdenes Diagnósticas */}
@@ -286,50 +391,14 @@ export function FormatoEditorModal({
               </div>
             )}
 
-            {/* Formulario Editable de Campos del Documento */}
-            <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4">
-              <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-blue-800 dark:text-blue-300 text-xs flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span>
-                  Modifique libremente cualquier texto o sección abajo. Al pulsar <strong>«Visualizar en Ventana»</strong> se generará con estos datos exactos y podrá realizar ajustes de última hora en el visor.
-                </span>
-              </div>
-
-              <div className="space-y-4">
-                {Object.entries(currentValues).map(([key, val]) => {
-                  const isLong = val.length > 50 || val.includes('\n');
-                  const label = key
-                    .replace(/([A-Z])/g, ' $1')
-                    .replace(/^./, (str) => str.toUpperCase());
-
-                  return (
-                    <div key={key} className="space-y-1.5">
-                      <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                        <span>{label}</span>
-                        <span className="text-[10px] font-mono text-slate-400 lowercase">{key}</span>
-                      </label>
-
-                      {isLong ? (
-                        <textarea
-                          value={val}
-                          onChange={(e) => handleFieldChange(key, e.target.value)}
-                          rows={Math.min(Math.max(val.split('\n').length + 1, 3), 8)}
-                          className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-[#0B2F64] dark:focus:ring-cyan-400 focus:outline-none transition leading-relaxed"
-                          placeholder={`Escriba el texto para ${label}...`}
-                        />
-                      ) : (
-                        <input
-                          type="text"
-                          value={val}
-                          onChange={(e) => handleFieldChange(key, e.target.value)}
-                          className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-[#0B2F64] dark:focus:ring-cyan-400 focus:outline-none transition"
-                          placeholder={`Escriba el texto para ${label}...`}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="flex-1 min-h-0 overflow-y-auto hc-desk bg-slate-100 dark:bg-slate-950 p-3 sm:p-4">
+              <AcheSwiftDocumentSheet
+                template={currentDef}
+                values={currentValues}
+                patient={patient}
+                profile={profile}
+                onChange={handleFieldChange}
+              />
             </div>
 
             {/* Footer con paciente activo y botón de visualización rápida */}

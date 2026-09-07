@@ -1,6 +1,6 @@
-import type { Patient, Finanzas } from '../types';
-import type { NotaMedicaNom004 } from '../types/nom004';
-import { emptyNotaNom004 } from '../types/nom004';
+import type { Patient, Finanzas } from '../types.ts';
+import type { NotaMedicaNom004 } from '../types/nom004.ts';
+import { emptyNotaNom004 } from '../types/nom004.ts';
 import {
   HOSPITAL_NAME,
   HOSPITAL_TAGLINE,
@@ -447,7 +447,7 @@ export function printResumenDerechohabiencia(
     </div>
     <div class="header-right">
       <div class="doc-title">Resumen Médico de Atención</div>
-      <div class="doc-subtitle">Unidad de Derechohabiencia / A quien corresponda</div>
+      <div class="doc-subtitle">A quien corresponda</div>
     </div>
   </div>
 

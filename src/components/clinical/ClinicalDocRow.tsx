@@ -79,9 +79,14 @@ export function ClinicalDocRow({
             </button>
           )}
           {showHard && (
-            <button type="button" className="his-btn-secondary text-[10px] min-h-[32px] px-2 text-red-800" onClick={onHardDelete}>
-              <Trash2 className="w-3 h-3" /> Eliminar por completo (admin)
-            </button>
+            <details className="inline-block">
+              <summary className="his-btn-secondary text-[10px] min-h-[32px] px-2 cursor-pointer list-none inline-flex items-center">
+                Más
+              </summary>
+              <button type="button" className="his-btn-secondary text-[10px] min-h-[32px] px-2 text-red-800 mt-1" onClick={onHardDelete}>
+                <Trash2 className="w-3 h-3" /> Eliminar por completo (admin)
+              </button>
+            </details>
           )}
         </div>
       )}

@@ -168,7 +168,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
   };
 
   const openConsentWindow = (c: ConsentimientoInformado, templateTitle?: string) => {
-    const docTitle = templateTitle || activeTemplate.documentTitle || 'CONSENTIMIENTO INFORMADO (NOM-004-SSA3-2012 NUMERAL 10.1)';
+    const docTitle = templateTitle || activeTemplate.documentTitle || 'CONSENTIMIENTO INFORMADO';
     const sections: ClinicalPrintSection[] = [
       {
         title: '1. ACTO O PROCEDIMIENTO MÉDICO-QUIRÚRGICO AUTORIZADO',
@@ -201,7 +201,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
     openClinicalPrintWindow({
       documentTitle: docTitle,
       documentSubtitle: `${c.establecimientoNombre || config.hospitalDisplayName || HOSPITAL_NAME} · Folio: ${patient.id}`,
-      badge: 'NOM-004 NUMERAL 10.1',
+      badge: 'DOCUMENTO MÉDICO',
       patient,
       profile,
       timestamp: c.fechaHora || new Date(),
@@ -227,7 +227,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
       {/* Selector de Plantillas Oficiales */}
       <HisPanel
         title="Formatos de Consentimiento Informado"
-        subtitle="NOM-004-SSA3-2012 numeral 10.1 — Seleccione una plantilla predefinida o capture un consentimiento personalizado."
+        subtitle="Seleccione una plantilla predefinida o capture un consentimiento personalizado."
       >
         <div className="mb-4">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
@@ -414,7 +414,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
               disabled={readOnly}
               onChange={(e) => patch({ autorizaComplicaciones: e.target.checked })}
             />
-            <span>Autoriza atención de contingencias / urgencias derivadas del acto (NOM-004 10.1.1.7)</span>
+            <span>Autoriza atención de contingencias / urgencias derivadas del acto</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer font-semibold text-emerald-800 dark:text-emerald-300">
             <input
@@ -453,7 +453,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             title={!canClose ? 'Complete acto, riesgos, beneficios, firmas y nombres' : undefined}
           >
             <ShieldCheck className="w-4 h-4" />
-            Cerrar y firmar (10.1)
+            Cerrar y firmar consentimiento
           </button>
           <button
             type="button"
@@ -468,7 +468,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
       </HisPanel>
 
       {/* Lista de Consentimientos Registrados en el Expediente */}
-      <HisPanel title="Consentimientos Informados del Expediente" subtitle="Cerrados = inmutables (NOM-004). Visualice o imprima cualquier consentimiento emitido.">
+      <HisPanel title="Consentimientos Informados del Expediente" subtitle="Documentos asentados y protegidos. Visualice o imprima cualquier consentimiento emitido.">
         {items.length === 0 ? (
           <p className={`text-sm ${theme.muted}`}>Aún no hay consentimientos registrados en este folio de expediente.</p>
         ) : (

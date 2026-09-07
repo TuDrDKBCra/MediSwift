@@ -7,7 +7,6 @@ import {
   Shield,
   DollarSign,
   Users,
-  CheckCircle,
   Building2,
 } from '../constants/icons';
 import { PatientSearchFilters } from './patients/PatientSearchFilters';
@@ -19,6 +18,7 @@ import {
   EMPTY_PATIENT_FILTERS,
   type PatientFilterState,
 } from '../utils/patientSearch';
+import { insurerDisplayName, isPlaceholderPatientName } from '../utils/insurerDisplay';
 import { FinanzasTab } from './FinanzasTab';
 import { HospitalReceiptPanel } from './insurance/HospitalReceiptPanel';
 import { InformeAseguradoraTab } from './InformeAseguradoraTab';
@@ -72,6 +72,7 @@ export function SegurosHub({
     ...EMPTY_PATIENT_FILTERS,
     cobro: 'all',
   });
+  const [pickerQuery, setPickerQuery] = useState('');
 
   const insurers = useMemo(() => uniqueInsurers(patients), [patients]);
   const filtered = useMemo(() => applyPatientFilters(patients, filters), [patients, filters]);
@@ -115,47 +116,44 @@ export function SegurosHub({
   return (
     <div className="max-w-7xl mx-auto space-y-4">
       {/* Selector Superior de 3 Sub-Pestañas Integradas */}
-      <div className="p-1.5 rounded-2xl bg-slate-200/80 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-1.5 shadow-sm">
+      <div className="p-1 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 grid grid-cols-3 gap-1">
         <button
           type="button"
           onClick={() => setActiveSubTab('cobranza')}
-          className={`py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 ${
+          className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] ${
             activeSubTab === 'cobranza'
-              ? 'bg-amber-600 text-white shadow-md ring-1 ring-amber-400'
+              ? 'bg-amber-600 text-white shadow-sm'
               : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
           }`}
         >
           <Wallet className="w-4 h-4 shrink-0" />
-          <span className="truncate">1. Cobranza y Cuentas</span>
-          {activeSubTab === 'cobranza' && <CheckCircle className="w-3.5 h-3.5 ml-auto shrink-0 hidden sm:inline" />}
+          <span className="truncate">Cobranza</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSubTab('informes')}
-          className={`py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 ${
+          className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] ${
             activeSubTab === 'informes'
-              ? 'bg-sky-600 text-white shadow-md ring-1 ring-sky-400'
+              ? 'bg-sky-600 text-white shadow-sm'
               : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
           }`}
         >
           <Shield className="w-4 h-4 shrink-0" />
-          <span className="truncate">2. Informes de Aseguradora</span>
-          {activeSubTab === 'informes' && <CheckCircle className="w-3.5 h-3.5 ml-auto shrink-0 hidden sm:inline" />}
+          <span className="truncate">Informes</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSubTab('tarifario')}
-          className={`py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 ${
+          className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] ${
             activeSubTab === 'tarifario'
-              ? 'bg-teal-600 text-white shadow-md ring-1 ring-teal-400'
+              ? 'bg-teal-600 text-white shadow-sm'
               : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
           }`}
         >
           <DollarSign className="w-4 h-4 shrink-0" />
-          <span className="truncate">3. Catálogo y Tarifario</span>
-          {activeSubTab === 'tarifario' && <CheckCircle className="w-3.5 h-3.5 ml-auto shrink-0 hidden sm:inline" />}
+          <span className="truncate">Tarifario</span>
         </button>
       </div>
 
@@ -179,30 +177,24 @@ export function SegurosHub({
                 </div>
               </div>
 
-              {/* Selector Desplegable de Paciente Activo */}
-              <div className="flex items-center gap-2 min-w-[260px]">
-                <label className={`text-xs font-bold uppercase ${theme.muted}`}>Paciente:</label>
-                <select
-                  value={activeSelectedPatient?.id || ''}
-                  onChange={(e) => handleSelectPatientLocal(e.target.value)}
-                  className={`w-full p-2 rounded-xl border text-xs font-bold ${theme.input}`}
-                >
-                  {patients.map((p) => {
-                    const snap = financeSnapshot(p);
-                    return (
-                      <option key={p.id} value={p.id}>
-                        {p.nombre} ({p.aseguradora || 'Particular'}) {snap.hasAccount ? `— Saldo: ${formatMoneyMx(snap.saldoPorPagar)}` : ''}
-                      </option>
-                    );
-                  })}
-                </select>
+              <div className="flex flex-col gap-1 min-w-[260px] w-full sm:w-80">
+                <label className={`text-xs font-bold uppercase ${theme.muted}`} htmlFor="seguros-paciente-buscar">
+                  Buscar paciente
+                </label>
+                <input
+                  id="seguros-paciente-buscar"
+                  type="search"
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  placeholder="Nombre o folio…"
+                  className={`w-full p-2 rounded-xl border text-xs font-semibold min-h-[40px] ${theme.input}`}
+                />
               </div>
             </div>
 
-            {/* Filtros de Pacientes */}
             <details className="pt-1">
               <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hover:text-slate-700">
-                Filtros de Búsqueda y Estado de Cuenta ▾
+                Filtros de cuenta ▾
               </summary>
               <div className="pt-2">
                 <PatientSearchFilters
@@ -212,42 +204,47 @@ export function SegurosHub({
                   onChange={setFilters}
                   compact
                 />
-                <div className="mt-2 max-h-40 overflow-y-auto border rounded-xl divide-y text-xs">
-                  {filtered.slice(0, 30).map((p) => {
-                    const snap = financeSnapshot(p);
-                    const isSelected = activeSelectedPatient?.id === p.id;
-                    return (
-                      <div
-                        key={p.id}
-                        onClick={() => handleSelectPatientLocal(p.id)}
-                        className={`p-2 flex items-center justify-between cursor-pointer transition ${
-                          isSelected ? 'bg-amber-500/15 font-bold' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] text-slate-400">{p.id}</span>
-                          <span className={theme.text}>{p.nombre}</span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded ${theme.muted} bg-slate-100 dark:bg-slate-800`}>
-                            {p.aseguradora || 'Particular'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className={`font-mono font-bold ${snap.pending ? 'text-amber-600' : 'text-emerald-600'}`}>
-                            {snap.hasAccount ? formatMoneyMx(snap.saldoPorPagar) : 'Sin cuenta'}
-                          </span>
-                          <button
-                            type="button"
-                            className="text-[10px] px-2 py-0.5 rounded bg-amber-500 text-white font-bold"
-                          >
-                            Seleccionar
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
               </div>
             </details>
+            <div className="max-h-44 overflow-y-auto border rounded-xl divide-y text-xs">
+              {filtered
+                .filter((p) => !isPlaceholderPatientName(p.nombre))
+                .filter((p) => {
+                  const q = pickerQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    p.nombre.toLowerCase().includes(q) ||
+                    p.id.toLowerCase().includes(q) ||
+                    insurerDisplayName(p.aseguradora).toLowerCase().includes(q)
+                  );
+                })
+                .slice(0, 30)
+                .map((p) => {
+                  const snap = financeSnapshot(p);
+                  const isSelected = activeSelectedPatient?.id === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handleSelectPatientLocal(p.id)}
+                      className={`w-full text-left p-2 flex items-center justify-between cursor-pointer transition ${
+                        isSelected ? 'bg-amber-500/15 font-bold' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-[10px] text-slate-400 shrink-0">{p.id}</span>
+                        <span className={`truncate ${theme.text}`}>{p.nombre}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${theme.muted} bg-slate-100 dark:bg-slate-800`}>
+                          {insurerDisplayName(p.aseguradora)}
+                        </span>
+                      </div>
+                      <span className={`font-mono font-bold shrink-0 ${snap.pending ? 'text-amber-600' : 'text-emerald-600'}`}>
+                        {snap.hasAccount ? formatMoneyMx(snap.saldoPorPagar) : 'Sin cuenta'}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
           </div>
 
           {/* Panel Dividido (Split View): Finanzas a la Izquierda + Recibo Membretado a la Derecha */}

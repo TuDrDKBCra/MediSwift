@@ -136,7 +136,7 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
         </div>
       </div>
       <div class="hosp-right">
-        <span class="hosp-badge">NOM-004-SSA3-2012</span>
+        <span class="hosp-badge">DOCUMENTO OFICIAL</span>
         <div style="font-size:8pt;color:#64748b;margin-top:3px;">Folio: <strong>${escapeHtml(folio)}</strong></div>
       </div>
     </header>

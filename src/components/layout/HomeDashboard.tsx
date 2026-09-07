@@ -3,16 +3,17 @@ import type { LucideIcon } from 'lucide-react';
 import type { Patient, Theme, Med } from '../../types';
 import type { PharmacyRequest } from '../../types/pharmacy';
 import type { AppSection } from '../../constants/navigation';
-import { APP_SECTIONS } from '../../constants/navigation';
 import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
+import { isInConsultStatus, isWaitingStatus } from '../../constants/patientStatus';
 import type { UserRole } from '../../types/auth';
-import { AlertTriangle, Users, ArrowRight } from '../../constants/icons';
+import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeWorklist } from './HomeWorklist';
-import { HomeClock } from './HomeClock';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
 import { buildDashboardWorklist } from '../../utils/dashboardWorklist';
+import { localDateISO } from '../../utils/datetime';
+import { useAppConfig } from '../../hooks/useAppConfig';
 
 const AgendaCalendar = lazy(() =>
   import('../agenda/AgendaCalendar').then((m) => ({ default: m.AgendaCalendar })),
@@ -25,21 +26,13 @@ interface Props {
   displayName: string;
   patients: Patient[];
   allowedSections: AppSection[];
-  pharmacyPending: number;
+  pharmacyPending?: number;
   pharmacyRequests?: PharmacyRequest[];
   medStock?: Med[];
-  unreadMessages: number;
+  unreadMessages?: number;
   onNavigate: (section: AppSection) => void;
   onSelectPatient?: (id: string) => void;
 }
-
-/** Módulos de trabajo del Inicio: el mismo menú de la barra, sin duplicar. */
-const WORK_ORDER: AppSection[] = [
-  'urgencias',
-  'pacientes',
-  'farmacia',
-  'aseguradoras',
-];
 
 export function HomeDashboard({
   theme,
@@ -48,23 +41,32 @@ export function HomeDashboard({
   displayName,
   patients,
   allowedSections,
-  pharmacyPending,
   pharmacyRequests,
   medStock,
-  unreadMessages,
   onNavigate,
   onSelectPatient,
 }: Props) {
-  const live = patients.filter((p) => !p.anulado && p.estado !== 'Alta');
-  const waitingTriage = live.filter((p) => p.estado === 'Espera Triage').length;
-  const inConsult = live.filter((p) => p.estado === 'En Consulta').length;
-  const urgentRed = live.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta').length;
-  const totalActive = live.filter((p) => p.estado !== 'Alta').length;
+  const { config: appConfig } = useAppConfig();
+  const hospitalName = appConfig.hospitalDisplayName || BRAND_NAME;
 
-  const byId = new Map(APP_SECTIONS.map((s) => [s.id, s]));
-  const tiles = WORK_ORDER.map((id) => byId.get(id)).filter(
-    (s): s is (typeof APP_SECTIONS)[number] => !!s && allowedSections.includes(s.id),
+  // KPIs en tiempo real sincronizados exactamente con el censo vivo
+  const live = useMemo(
+    () => patients.filter((p) => !p.anulado && p.estado !== 'Alta'),
+    [patients],
   );
+  const waitingTriage = useMemo(
+    () => live.filter((p) => isWaitingStatus(p.estado)).length,
+    [live],
+  );
+  const inConsult = useMemo(
+    () => live.filter((p) => isInConsultStatus(p.estado)).length,
+    [live],
+  );
+  const urgentRed = useMemo(
+    () => live.filter((p) => p.prioridad === 'Rojo').length,
+    [live],
+  );
+  const totalActive = live.length;
 
   const primaryUrgent =
     allowedSections.includes('urgencias') && (waitingTriage > 0 || urgentRed > 0);
@@ -74,105 +76,53 @@ export function HomeDashboard({
     [patients, pharmacyRequests, medStock],
   );
 
-  const [mobilePane, setMobilePane] = useState<'ops' | 'agenda'>('ops');
-
-  const opsPanel = (
-    <aside className="min-w-0 flex flex-col gap-3 h-full min-h-0 max-lg:h-auto">
-      {allowedSections.includes('urgencias') && (
-        <div className="grid grid-cols-3 gap-2">
-          <StatCard theme={theme} label="En espera" value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600' : 'text-teal-600'} icon={Users} />
-          <StatCard theme={theme} label="En consulta" value={inConsult} accent="text-mdc-teal" icon={Users} />
-          <StatCard theme={theme} label="Activos" value={totalActive} accent="text-mdc-blue dark:text-sky-400" icon={Users} />
-          {urgentRed > 0 && (
-            <StatCard theme={theme} label="Urgentes" value={urgentRed} accent="text-red-600" icon={AlertTriangle} />
-          )}
-        </div>
-      )}
-
-      <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} />
-
-      <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
-
-      <div className="shrink-0 space-y-3">
-      <UrgenciasCensusPanel
-        theme={theme}
-        patients={patients}
-        onSelectPatient={onSelectPatient || (() => undefined)}
-        compact
-        showConsult
-      />
-
-      <section aria-labelledby="modulos-heading">
-        <h2 id="modulos-heading" className={`text-[10px] font-bold uppercase tracking-wide mb-1.5 ${theme.muted}`}>
-          Módulos
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {tiles.map((section) => {
-            const Icon = section.icon;
-            const badge =
-              (section.id === 'comunicacion' && unreadMessages > 0) ||
-              (section.id === 'farmacia' && pharmacyPending > 0);
-            const badgeCount = section.id === 'farmacia' ? pharmacyPending : unreadMessages;
-            return (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => onNavigate(section.id)}
-                className={`relative flex items-center gap-2 px-3 py-2 rounded-xl border min-h-[44px] text-left ${theme.panel} ${
-                  section.id === 'urgencias' && waitingTriage > 0 ? 'ring-2 ring-red-500' : ''
-                }`}
-              >
-                <Icon className="w-4 h-4 text-mdc-blue shrink-0" strokeWidth={1.75} />
-                <span className="text-xs font-semibold truncate">{section.label}</span>
-                {badge ? (
-                  <span className="ml-auto min-w-[18px] h-[18px] rounded-full bg-mdc-blue text-white text-[10px] font-bold flex items-center justify-center px-1">
-                    {badgeCount > 9 ? '9+' : badgeCount}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      </div>
-    </aside>
-  );
-
-  const agendaPanel = (
-    <div className="min-w-0 min-h-0 h-full">
-      <Suspense
-        fallback={
-          <div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm ${theme.panel} ${theme.muted}`}>
-            Cargando agenda…
-          </div>
-        }
-      >
-        <AgendaCalendar
-          theme={theme}
-          isDark={isDark}
-          patients={patients}
-          actorName={displayName}
-          onOpenPatient={onSelectPatient}
-          fill
-        />
-      </Suspense>
-    </div>
-  );
+  // Modo de visualización: prioridad visual a Itinerario del Día
+  const [activeTab, setActiveTab] = useState<'itinerario' | 'agenda'>('itinerario');
+  const [selectedDate, setSelectedDate] = useState<string>(() => localDateISO());
 
   return (
-    <div className="h-full min-h-0 max-w-[88rem] mx-auto w-full px-3 lg:px-5 py-3 flex flex-col gap-3 overflow-hidden">
+    <div className="h-full min-h-0 max-w-[96rem] mx-auto w-full px-3 sm:px-4 lg:px-6 py-3 flex flex-col gap-3 overflow-hidden">
+      {/* Encabezado y Bienvenida */}
       <header className="flex flex-wrap items-center justify-between gap-3 shrink-0" aria-label="Bienvenida">
         <div className="min-w-0">
-          <h1 className={`text-base sm:text-lg font-black leading-tight ${theme.text}`}>{BRAND_NAME}</h1>
+          <h1 className={`text-base sm:text-lg font-black leading-tight ${theme.text}`}>{hospitalName}</h1>
           <p className={`text-xs ${theme.muted}`}>
             <span className="font-semibold text-mdc-teal">{displayName}</span>
             {' · '}
             {ROLE_LABELS[role]}
           </p>
         </div>
-        <HomeClock theme={theme} />
+
+        {/* Selector de vista principal: Itinerario vs Agenda */}
+        <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-1 border border-slate-300 dark:border-slate-700 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab('itinerario')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeTab === 'itinerario'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <ClipboardList className="w-3.5 h-3.5" />
+            <span>Itinerario y Censo del Día</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('agenda')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeTab === 'agenda'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Agenda Completa</span>
+          </button>
+        </div>
       </header>
 
+      {/* Alerta de urgencias prioritaria */}
       {primaryUrgent && (
         <button
           type="button"
@@ -182,53 +132,111 @@ export function HomeDashboard({
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-bold">
               Cola de urgencias: {waitingTriage} en espera
-              {urgentRed > 0 ? ` · ${urgentRed} rojos` : ''}
-              {inConsult > 0 ? ` · ${inConsult} en consulta` : ''}
+              {urgentRed > 0 ? ` · ${urgentRed} clasificados en rojo` : ''}
+              {inConsult > 0 ? ` · ${inConsult} en consulta activa` : ''}
             </p>
             <ArrowRight className="w-5 h-5 shrink-0 group-hover:translate-x-1 transition" strokeWidth={2} />
           </div>
         </button>
       )}
 
-      <div
-        className="lg:hidden shrink-0 grid grid-cols-2 gap-1 p-1 rounded-xl border"
-        role="tablist"
-        aria-label="Vista de inicio"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobilePane === 'ops'}
-          onClick={() => setMobilePane('ops')}
-          className={`min-h-[44px] rounded-lg text-sm font-bold ${
-            mobilePane === 'ops' ? 'bg-mdc-teal text-white' : theme.muted
-          }`}
-        >
-          Tablero
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobilePane === 'agenda'}
-          onClick={() => setMobilePane('agenda')}
-          className={`min-h-[44px] rounded-lg text-sm font-bold ${
-            mobilePane === 'agenda' ? 'bg-mdc-teal text-white' : theme.muted
-          }`}
-        >
-          Agenda
-        </button>
-      </div>
+      {/* PRIMER CUADRANTE: KPIs sincronizados y Mapa Rápido de Camas */}
+      {allowedSections.includes('urgencias') && (
+        <section className="shrink-0 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5 items-stretch" aria-label="Primer cuadrante operativo">
+          <div className="col-span-2 sm:col-span-4 lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <StatCard
+              theme={theme}
+              label="En espera"
+              value={waitingTriage}
+              accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'}
+              icon={Users}
+            />
+            <StatCard
+              theme={theme}
+              label="En consulta"
+              value={inConsult}
+              accent="text-mdc-teal"
+              icon={Users}
+            />
+            <StatCard
+              theme={theme}
+              label="Activos"
+              value={totalActive}
+              accent="text-blue-600 dark:text-sky-400"
+              icon={Users}
+            />
+            <StatCard
+              theme={theme}
+              label="Urgentes (Rojo)"
+              value={urgentRed}
+              accent={urgentRed > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}
+              icon={AlertTriangle}
+            />
+          </div>
 
-      <div className="flex-1 min-h-0 hidden lg:grid lg:grid-cols-12 gap-4 items-start overflow-hidden">
-        <div className="lg:col-span-7 min-w-0 min-h-0 h-full">{agendaPanel}</div>
-        <div className="lg:col-span-5 min-w-0 min-h-0 h-full overflow-hidden">{opsPanel}</div>
-      </div>
+          {/* Censo compacto de camas en primer cuadrante */}
+          <div className="col-span-2 sm:col-span-4 lg:col-span-7 min-w-0">
+            <UrgenciasCensusPanel
+              theme={theme}
+              patients={patients}
+              onSelectPatient={onSelectPatient || (() => undefined)}
+              compact
+              showConsult={false}
+            />
+          </div>
+        </section>
+      )}
 
-      <div className="flex-1 min-h-0 lg:hidden overflow-hidden">
-        {mobilePane === 'ops' ? (
-          <div className="h-full overflow-y-auto pb-2">{opsPanel}</div>
+      {/* ÁREA PRINCIPAL: Itinerario del Día (Maximizado) o Agenda */}
+      <div className="flex-1 min-h-0 overflow-hidden">
+        {activeTab === 'itinerario' ? (
+          <div className="h-full min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start overflow-hidden">
+            {/* Itinerario como eje operativo central (8 columnas en escritorio) */}
+            <div className="lg:col-span-8 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+              <HomeDailyItinerary
+                theme={theme}
+                patients={patients}
+                onSelectPatient={onSelectPatient}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+              />
+            </div>
+
+            {/* Columna lateral derecha: Tareas pendientes y consulta en curso (4 columnas) */}
+            <div className="lg:col-span-4 min-w-0 min-h-0 h-full overflow-y-auto space-y-3 pr-1 no-scrollbar">
+              <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
+
+              <UrgenciasCensusPanel
+                theme={theme}
+                patients={patients}
+                onSelectPatient={onSelectPatient || (() => undefined)}
+                compact
+                showBeds={false}
+                showConsult
+              />
+            </div>
+          </div>
         ) : (
-          <div className="h-full min-h-0">{agendaPanel}</div>
+          <div className="h-full min-h-0 overflow-hidden">
+            <Suspense
+              fallback={
+                <div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>
+                  Cargando agenda hospitalaria…
+                </div>
+              }
+            >
+              <AgendaCalendar
+                theme={theme}
+                isDark={isDark}
+                patients={patients}
+                actorName={displayName}
+                onOpenPatient={onSelectPatient}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                fill
+              />
+            </Suspense>
+          </div>
         )}
       </div>
     </div>

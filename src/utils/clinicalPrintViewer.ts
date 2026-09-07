@@ -59,10 +59,10 @@ export interface ClinicalPrintOptions {
   autorizaComplicaciones?: boolean;
 }
 
-/** Genera un hash criptográfico simulado de 16 caracteres para trazabilidad NOM-024 */
+/** Genera un hash criptográfico simulado de 16 caracteres para trazabilidad oficial */
 function generateLegalStamp(patientId: string, timestamp: string): string {
   let hash = 0;
-  const str = `${patientId}_${timestamp}_NOM004_NOM024_MEDICACIUDAD`;
+  const str = `${patientId}_${timestamp}_MEDICACIUDAD_EXPEDIENTE_CLINICO`;
   for (let i = 0; i < str.length; i++) {
     const char = str.charCodeAt(i);
     hash = (hash << 5) - hash + char;
@@ -79,7 +79,7 @@ function generateLegalStamp(patientId: string, timestamp: string): string {
 export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | null {
   const {
     documentTitle,
-    documentSubtitle = 'Expediente Clínico Electrónico · NOM-004-SSA3-2012 / NOM-024-SSA3-2012',
+    documentSubtitle = 'Expediente Clínico Electrónico Especializado',
     badge = 'DOCUMENTO OFICIAL',
     patient,
     profile,
@@ -168,7 +168,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
       ? `
     <section class="doc-section addenda-section">
       <div class="section-header addenda-header">
-        <h3>ADDENDAS Y NOTAS ACLARATORIAS (NOM-004-SSA3-2012 NUMERAL 5.10)</h3>
+        <h3>ADDENDAS Y NOTAS ACLARATORIAS</h3>
       </div>
       <div class="section-body">
         ${addenda
@@ -193,7 +193,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
   const consentBlockHtml = isConsent
     ? `
     <div class="consent-declaration-box">
-      <div class="consent-declaration-title">DECLARACIÓN Y OTORGAMIENTO DEL CONSENTIMIENTO (NOM-004-SSA3-2012 NUMERAL 10.1)</div>
+      <div class="consent-declaration-title">DECLARACIÓN Y OTORGAMIENTO DEL CONSENTIMIENTO</div>
       <p class="consent-declaration-text">
         ${escapeHtml(
           consentDeclaration ||
@@ -202,7 +202,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
       </p>
       ${
         autorizaComplicaciones
-          ? `<p style="font-size:7.5pt;color:#1F4E79;font-weight:700;margin:6px 0 0;">✓ AUTORIZO EXPRESAMENTE LA ATENCIÓN DE CONTINGENCIAS Y URGENCIAS DERIVADAS DEL ACTO AUTORIZADO (NUMERAL 10.1.1.7).</p>`
+          ? `<p style="font-size:7.5pt;color:#1F4E79;font-weight:700;margin:6px 0 0;">✓ AUTORIZO EXPRESAMENTE LA ATENCIÓN DE CONTINGENCIAS Y URGENCIAS DERIVADAS DEL ACTO AUTORIZADO.</p>`
           : ''
       }
     </div>
@@ -279,7 +279,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
 
       <div class="legal-seal-box">
         <div>EXPEDIENTE CLÍNICO ELECTRÓNICO VALIDADO</div>
-        <div>CONFORME A NOM-004-SSA3-2012 Y NOM-024-SSA3-2012</div>
+        <div>REGISTRO CLÍNICO INSTITUCIONAL</div>
         <div>TIMESTAMP: ${escapeHtml(formattedTimestamp)}</div>
         <div class="stamp-code">SELLO: ${escapeHtml(legalStamp)}</div>
       </div>
@@ -861,7 +861,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
         </div>
       </div>
       <div class="doc-meta">
-        <span class="doc-badge">NOM-004-SSA3-2012</span>
+        <span class="doc-badge">DOCUMENTO OFICIAL</span>
         <div class="doc-date">${escapeHtml(formattedTimestamp)}</div>
         <div class="doc-folio">EXP: <strong>${escapeHtml(folio)}</strong></div>
       </div>

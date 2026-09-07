@@ -4,6 +4,13 @@ import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage
 import { db, storage } from '../lib/firebase';
 import { ASEGURADORAS_CON_FORMATOS } from '../constants/aseguradoras';
 import type { InsurerConfig } from '../types/settings';
+import {
+  addFormatToInsurer,
+  formatAssetStoragePath,
+  removeFormatAssetFromInsurer,
+  removeFormatFromInsurer,
+  type InsurerFormatAssetKind,
+} from '../utils/insurerFormatOps';
 
 const REF = doc(db, 'settings', 'aseguradoras');
 
@@ -66,14 +73,7 @@ export function useInsurerFormats(enabled: boolean) {
 
   const addFormat = useCallback(
     async (insurerId: string, nombre: string) => {
-      const next = insurers.map((ins) =>
-        ins.id !== insurerId
-          ? ins
-          : {
-              ...ins,
-              formatos: [...ins.formatos, { id: crypto.randomUUID(), nombre: nombre.trim() }],
-            },
-      );
+      const next = addFormatToInsurer(insurers, insurerId, nombre);
       await saveInsurers(next);
     },
     [insurers, saveInsurers],
@@ -97,11 +97,25 @@ export function useInsurerFormats(enabled: boolean) {
           /* archivo ya eliminado */
         }
       }
-      const next = insurers.map((ins) =>
-        ins.id !== insurerId
-          ? ins
-          : { ...ins, formatos: ins.formatos.filter((f) => f.id !== formatId) },
-      );
+      const next = removeFormatFromInsurer(insurers, insurerId, formatId);
+      await saveInsurers(next);
+    },
+    [insurers, saveInsurers],
+  );
+
+  const removeFormatFile = useCallback(
+    async (insurerId: string, formatId: string, kind: InsurerFormatAssetKind) => {
+      const insurer = insurers.find((i) => i.id === insurerId);
+      const format = insurer?.formatos.find((f) => f.id === formatId);
+      const storagePath = format ? formatAssetStoragePath(format, kind) : undefined;
+      if (storagePath) {
+        try {
+          await deleteObject(ref(storage, storagePath));
+        } catch {
+          /* archivo ya eliminado */
+        }
+      }
+      const next = removeFormatAssetFromInsurer(insurers, insurerId, formatId, kind);
       await saveInsurers(next);
     },
     [insurers, saveInsurers],
@@ -201,6 +215,7 @@ export function useInsurerFormats(enabled: boolean) {
     updateFormatName,
     addFormat,
     removeFormat,
+    removeFormatFile,
     uploadTemplate,
     updateFormatPatch,
     uploadPdfBytes,

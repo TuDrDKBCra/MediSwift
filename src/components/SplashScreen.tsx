@@ -1,4 +1,5 @@
 import { BrandLogo } from './BrandLogo';
+import { MediSwiftLogo } from './MediSwiftLogo';
 
 export function SplashScreen() {
   return (
@@ -7,7 +8,7 @@ export function SplashScreen() {
         <div className="mb-7 splash-breathe">
           <BrandLogo className="h-24 sm:h-32 max-w-[min(86vw,22rem)]" plain />
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight">MediSwift</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Médica de la Ciudad</h1>
         <p className="text-[#2dd4bf] mt-2 font-medium">Iniciando sistema…</p>
         <div
           className="mt-6 h-1 w-40 overflow-hidden rounded-full bg-white/10"
@@ -15,6 +16,12 @@ export function SplashScreen() {
           aria-label="Cargando"
         >
           <div className="splash-bar h-full w-full origin-left rounded-full bg-[#2dd4bf]" />
+        </div>
+
+        {/* Logo MediSwift discreto en pantalla de carga */}
+        <div className="mt-8 flex items-center justify-center gap-1.5 opacity-75">
+          <span className="text-[11px] text-slate-400 font-medium tracking-wide">Plataforma</span>
+          <MediSwiftLogo height={16} onDark />
         </div>
       </div>
       <style>{`

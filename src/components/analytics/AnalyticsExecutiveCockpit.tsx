@@ -134,11 +134,11 @@ export function AnalyticsExecutiveCockpit({
           </div>
         </div>
 
-        {/* 5. Calidad NOM-004 */}
+        {/* 5. Calidad de Expediente Clínico */}
         <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-blue-600`}>
           <div className="flex justify-between items-start">
             <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
-              Auditoría NOM-004
+              Auditoría Clínica
             </span>
             <div className="p-2 rounded-xl bg-blue-600/10 text-blue-600">
               <ShieldCheck className="w-4 h-4" />

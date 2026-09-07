@@ -1,4 +1,5 @@
 import type { Patient } from '../../types';
+import { isInConsultStatus, isWaitingStatus } from '../../constants/patientStatus';
 
 interface Props {
   patients: Patient[];
@@ -6,12 +7,13 @@ interface Props {
 }
 
 export function HisDashboard({ patients, isDark }: Props) {
+  const live = patients.filter((p) => !p.anulado);
   const stats = [
-    { label: 'Triage', value: patients.filter((p) => p.estado === 'Espera Triage' && !p.anulado).length, accent: 'text-amber-600' },
-    { label: 'Consulta', value: patients.filter((p) => p.estado === 'En Consulta' && !p.anulado).length, accent: 'text-mdc-blue' },
-    { label: 'Aseguradora', value: patients.filter((p) => p.estado === 'Espera Aseguradora' && !p.anulado).length, accent: 'text-purple-600' },
-    { label: 'Urgentes', value: patients.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta' && !p.anulado).length, accent: 'text-red-600' },
-    { label: 'Altas', value: patients.filter((p) => p.estado === 'Alta').length, accent: 'text-mdc-teal' },
+    { label: 'En espera', value: live.filter((p) => isWaitingStatus(p.estado)).length, accent: 'text-amber-600' },
+    { label: 'Consulta', value: live.filter((p) => isInConsultStatus(p.estado)).length, accent: 'text-mdc-blue' },
+    { label: 'Autorización', value: live.filter((p) => p.estado === 'Pendiente de autorización' || p.estado === 'Espera Aseguradora').length, accent: 'text-purple-600' },
+    { label: 'Urgentes', value: live.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta').length, accent: 'text-red-600' },
+    { label: 'Altas', value: patients.filter((p) => p.estado === 'Alta' && !p.anulado).length, accent: 'text-mdc-teal' },
   ];
 
   return (
@@ -19,7 +21,7 @@ export function HisDashboard({ patients, isDark }: Props) {
       {stats.map((s) => (
         <div
           key={s.label}
-          className={`flex-1 min-w-[72px] px-3 py-2 border-r last:border-r-0 ${
+          className={`flex-1 min-w-[72px] px-2 py-1 border-r last:border-r-0 ${
             isDark ? 'border-slate-700' : 'border-slate-300'
           }`}
         >

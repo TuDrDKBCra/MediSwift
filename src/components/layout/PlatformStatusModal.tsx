@@ -63,7 +63,7 @@ export function PlatformStatusModal({ isOpen, theme, onClose }: Props) {
                 <li className="flex items-start gap-2">
                   <span className="text-emerald-600 font-bold mt-0.5">✓</span>
                   <div>
-                    <strong>Clinical Core API & NOM-004:</strong> Expediente clínico digital, auditoría automática en vivo (0-100%) y síntesis estructurada SOAP.
+                    <strong>Clinical Core API:</strong> Expediente clínico digital, auditoría automática en vivo (0-100%) y síntesis estructurada SOAP.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
@@ -133,7 +133,7 @@ export function PlatformStatusModal({ isOpen, theme, onClose }: Props) {
             <div className="flex items-center gap-3">
               <AlertTriangle className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
               <p className="text-xs text-blue-900 dark:text-blue-200">
-                <strong>Garantía de Estabilidad:</strong> La base operativa asistencial (urgencias, expediente NOM-004, farmacia y aseguradoras) opera de manera autónoma y segura en la nube de Google Firebase con alta disponibilidad 99.9%.
+                <strong>Garantía de Estabilidad:</strong> La base operativa asistencial (urgencias, expediente clínico, farmacia y aseguradoras) opera de manera autónoma y segura en la nube de Google Firebase con alta disponibilidad 99.9%.
               </p>
             </div>
             <a

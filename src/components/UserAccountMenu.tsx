@@ -21,6 +21,8 @@ import {
   SlidersHorizontal,
 } from '../constants/icons';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import type { AttentionPriority } from '../constants/attention';
+import { ATTENTION_DOT_CLASS } from '../constants/attention';
 
 interface Props {
   profile: UserProfile;
@@ -42,6 +44,7 @@ interface Props {
   allowedSections?: AppSection[];
   onOpenModule?: (section: AppSection) => void;
   unreadMessages?: number;
+  sectionAlerts?: Partial<Record<AppSection, AttentionPriority | null>>;
 }
 
 export function UserAccountMenu({
@@ -64,6 +67,7 @@ export function UserAccountMenu({
   allowedSections = [],
   onOpenModule,
   unreadMessages = 0,
+  sectionAlerts = {},
 }: Props) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -101,14 +105,126 @@ export function UserAccountMenu({
       {open && (
         <>
           <button type="button" className="fixed inset-0 z-40" aria-label="Cerrar menú" onClick={close} />
-          <div className="absolute right-0 top-full mt-1 z-50 w-64 rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100">
+          <div className="absolute right-0 top-full mt-1 z-50 w-64 max-h-[min(80vh,36rem)] overflow-y-auto rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100">
             <div className="px-3 py-2.5 border-b border-slate-600">
               <p className="font-semibold truncate">{displayName}</p>
               <p className="text-[10px] text-mdc-teal">{ROLE_LABELS[profile.role]}</p>
               {identity?.area && <p className="text-[10px] text-slate-300 mt-0.5">{identity.area}</p>}
             </div>
 
-            {/* Accesos Ejecutivos Directos */}
+            <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Cuenta</p>
+
+            {onOpenAccessibility && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  onOpenAccessibility();
+                }}
+                className="menu-item"
+              >
+                <SlidersHorizontal className="w-4 h-4 text-cyan-400" strokeWidth={2} />
+                Accesibilidad
+              </button>
+            )}
+
+            {canOpenAppearance && onOpenAppearance && (
+              <button type="button" onClick={() => { close(); onOpenAppearance(); }} className="menu-item">
+                <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                Apariencia
+              </button>
+            )}
+
+            {onOpenShortcuts && (
+              <button type="button" onClick={() => { close(); onOpenShortcuts(); }} className="menu-item">
+                <Keyboard className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                Atajos de teclado
+              </button>
+            )}
+
+            <button type="button" onClick={() => { close(); onAccountSettings(); }} className="menu-item">
+              <User className="w-4 h-4" strokeWidth={1.75} />
+              Configuración de cuenta
+            </button>
+
+            <button type="button" onClick={() => { close(); onToggleTheme(); }} className="menu-item">
+              {themeMode === 'dark' ? <Sun className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} /> : <Moon className="w-4 h-4" strokeWidth={1.75} />}
+              {themeMode === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+            </button>
+
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  void install();
+                }}
+                className="menu-item"
+              >
+                <Download className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                Instalar en este dispositivo
+              </button>
+            )}
+
+            {!profile.isDemoAccount && (
+              <button type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">
+                <KeyRound className="w-4 h-4" strokeWidth={1.75} />
+                Cambiar contraseña
+              </button>
+            )}
+
+            <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
+
+            {onRolePreview && (
+              <button type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">
+                <Eye className="w-4 h-4" strokeWidth={1.75} />
+                Vista previa de rol
+              </button>
+            )}
+
+            {canOpenGeneralSettings && onOpenGeneralSettings && (
+              <button type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
+                <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
+                Configuración general
+              </button>
+            )}
+
+            {onOpenModule &&
+              SECONDARY_NAV.filter((id) => allowedSections.includes(id)).map((id) => {
+                const s = APP_SECTIONS.find((x) => x.id === id);
+                if (!s) return null;
+                const Icon = s.icon;
+                const badge = id === 'comunicacion' && unreadMessages > 0;
+                const alertPriority = sectionAlerts[id] ?? null;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      close();
+                      onOpenModule(id);
+                    }}
+                    className="menu-item relative"
+                  >
+                    <Icon className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
+                    <span className="flex-1">{s.label}</span>
+                    {badge ? (
+                      <span className="min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1">
+                        {unreadMessages > 9 ? '9+' : unreadMessages}
+                      </span>
+                    ) : null}
+                    {alertPriority ? (
+                      <span
+                        className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                        aria-hidden
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+
+            <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Ayuda</p>
+
             {onOpenPresentation ? (
               <button
                 type="button"
@@ -156,106 +272,6 @@ export function UserAccountMenu({
               >
                 <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
                 Estado de Plataforma & Roadmap
-              </button>
-            )}
-
-            {onOpenAccessibility && (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  onOpenAccessibility();
-                }}
-                className="menu-item text-cyan-200 font-bold"
-              >
-                <SlidersHorizontal className="w-4 h-4 text-cyan-400" strokeWidth={2} />
-                Accesibilidad y Pantalla
-              </button>
-            )}
-
-            {onOpenModule &&
-              SECONDARY_NAV.filter((id) => allowedSections.includes(id)).map((id) => {
-                const s = APP_SECTIONS.find((x) => x.id === id);
-                if (!s) return null;
-                const Icon = s.icon;
-                const badge = id === 'comunicacion' && unreadMessages > 0;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      close();
-                      onOpenModule(id);
-                    }}
-                    className="menu-item"
-                  >
-                    <Icon className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                    <span className="flex-1">{s.label}</span>
-                    {badge ? (
-                      <span className="min-w-[18px] h-[18px] rounded-full bg-mdc-teal text-mdc-navy text-[10px] font-bold flex items-center justify-center px-1">
-                        {unreadMessages > 9 ? '9+' : unreadMessages}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-
-            {onRolePreview && (
-              <button type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">
-                <Eye className="w-4 h-4" strokeWidth={1.75} />
-                Vista previa de rol / usuario
-              </button>
-            )}
-
-            <button type="button" onClick={() => { close(); onAccountSettings(); }} className="menu-item">
-              <User className="w-4 h-4" strokeWidth={1.75} />
-              Configuración de cuenta
-            </button>
-
-            {canOpenAppearance && onOpenAppearance && (
-              <button type="button" onClick={() => { close(); onOpenAppearance(); }} className="menu-item">
-                <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                Apariencia
-              </button>
-            )}
-
-            {canOpenGeneralSettings && onOpenGeneralSettings && (
-              <button type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
-                <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
-                Configuración general
-              </button>
-            )}
-
-            {onOpenShortcuts && (
-              <button type="button" onClick={() => { close(); onOpenShortcuts(); }} className="menu-item text-teal-300">
-                <Keyboard className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                Atajos de teclado
-              </button>
-            )}
-
-            <button type="button" onClick={() => { close(); onToggleTheme(); }} className="menu-item">
-              {themeMode === 'dark' ? <Sun className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} /> : <Moon className="w-4 h-4" strokeWidth={1.75} />}
-              {themeMode === 'dark' ? 'Modo claro' : 'Modo oscuro'}
-            </button>
-
-            {canInstall && (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  void install();
-                }}
-                className="menu-item"
-              >
-                <Download className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                Instalar en este dispositivo
-              </button>
-            )}
-
-            {!profile.isDemoAccount && (
-              <button type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">
-                <KeyRound className="w-4 h-4" strokeWidth={1.75} />
-                Cambiar contraseña
               </button>
             )}
 

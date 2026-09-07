@@ -1,7 +1,7 @@
-import type { Patient, Finanzas, CargoItem } from '../types';
-import type { ServicePrice } from '../types/settings';
-import { DEFAULT_SERVICE_PRICES } from '../constants/services';
-import { resolveServicePrice } from '../utils/insurerPriceResolver';
+import type { Patient, Finanzas, CargoItem } from '../types.ts';
+import type { ServicePrice } from '../types/settings.ts';
+import { DEFAULT_SERVICE_PRICES } from '../constants/services.ts';
+import { resolveServicePrice } from '../utils/insurerPriceResolver.ts';
 
 function slug(str: string): string {
   return str

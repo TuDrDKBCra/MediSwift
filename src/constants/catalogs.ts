@@ -155,7 +155,7 @@ export const HIS_MODULE_GROUPS: {
   {
     id: 'clinica',
     label: 'Atención Médica',
-    hint: 'Signos vitales, historia clínica, solicitudes (con consentimiento), receta y resumen NOM-004',
+    hint: 'Signos vitales, historia clínica, solicitudes (con consentimiento), receta y resumen clínico',
   },
 ];
 
@@ -164,5 +164,5 @@ export const MODULOS_HIS = [
   { id: 'nota', label: 'Historia clínica', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
   { id: 'solicitudes', label: 'Solicitudes', iconKey: 'solicitudes', group: 'clinica' as const, shortcut: '3' },
   { id: 'receta', label: 'Receta', iconKey: 'receta', group: 'clinica' as const, shortcut: '4' },
-  { id: 'nom004', label: 'Resumen NOM-004', iconKey: 'nom004', group: 'clinica' as const, shortcut: '5' },
+  { id: 'nom004', label: 'Resumen Clínico', iconKey: 'nom004', group: 'clinica' as const, shortcut: '5' },
 ] as const;

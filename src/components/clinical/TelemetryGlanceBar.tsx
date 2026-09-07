@@ -81,8 +81,14 @@ export function TelemetryGlanceBar({
     }
 
     // Alergias
-    const nomAlergias = patient.historiaClinicaNom004?.alergias || '';
-    const patAlergias = patient.historiaClinicaNom004?.antecedentesPersonalesPatologicos || '';
+    const nomAlergias =
+      typeof patient.historiaClinicaNom004?.alergias === 'string'
+        ? patient.historiaClinicaNom004.alergias
+        : '';
+    const patAlergias =
+      typeof patient.historiaClinicaNom004?.antecedentesPersonalesPatologicos === 'string'
+        ? patient.historiaClinicaNom004.antecedentesPersonalesPatologicos
+        : '';
     const fullAllergyStr = `${nomAlergias} ${patAlergias}`.trim();
     const hasKnownAllergies =
       Boolean(fullAllergyStr) &&

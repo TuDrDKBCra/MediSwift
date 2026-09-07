@@ -4,15 +4,7 @@ import type { UserProfile } from '../../types/auth';
 import type { NotaMedicaNom004 } from '../../types/nom004';
 import {
   FileText,
-  Printer,
   ChevronDown,
-  Stethoscope,
-  FlaskConical,
-  Activity,
-  Heart,
-  Baby,
-  User,
-  ShieldCheck,
   ClipboardList,
 } from '../../constants/icons';
 import {
@@ -32,6 +24,7 @@ import {
   physicianFromProfile,
 } from '../../utils/print';
 import { openAcheSwiftWindow } from './AcheSwiftLauncher';
+import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 
 interface Props {
   patient: Patient;
@@ -196,7 +189,7 @@ export function ClinicalActionDropdown({
         break;
       }
 
-      // 2. NOTAS CLÍNICAS NOM-004 / NOM-024
+      // 2. NOTAS CLÍNICAS Y FORMATOS OFICIALES
       case 'nota_evolucion': {
         printNotaEvolucion(
           patient,
@@ -295,7 +288,7 @@ export function ClinicalActionDropdown({
         openAcheSwiftWindow(patient, profile, 'interconsulta');
         break;
 
-      // 4. MODAL NOM-024 Y EDITOR DE FORMATOS
+      // 4. MODAL DE FORMATOS CLÍNICOS Y EDITOR
       case 'open_nom024_modal':
         if (onOpenNom024Modal) onOpenNom024Modal();
         break;
@@ -305,8 +298,20 @@ export function ClinicalActionDropdown({
         break;
 
       default:
+        if (onOpenFormatEditor && ALL_CLINICAL_TEMPLATES.some((t) => t.id === actionKey)) {
+          onOpenFormatEditor(actionKey);
+        }
         break;
     }
+  };
+
+  const openDocument = (templateId: string) => {
+    setIsOpen(false);
+    if (onOpenFormatEditor) {
+      onOpenFormatEditor(templateId);
+      return;
+    }
+    handleAction(templateId);
   };
 
   return (
@@ -326,282 +331,56 @@ export function ClinicalActionDropdown({
 
       {/* Menú Flotante Categorizado */}
       {isOpen && (
-        <div className="absolute right-0 sm:left-0 sm:right-auto mt-2 w-80 md:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-150 max-h-[85vh] overflow-y-auto">
+        <div className="absolute right-0 sm:left-0 sm:right-auto mt-2 w-80 md:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-[100] overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-150 max-h-[85vh] overflow-y-auto">
           
-          {/* Header del menú */}
+          {/* Header del menú único */}
           <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between sticky top-0 z-10">
             <span className="text-[11px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400">
-              Generador de Solicitudes y Notas
+              Documentos clínicos
             </span>
-            <span className="text-[10px] font-medium text-slate-400">13 Formatos</span>
+            <span className="text-[10px] font-medium text-slate-400">{ALL_CLINICAL_TEMPLATES.length} formatos</span>
           </div>
 
-          {/* Grupo 1: SOLICITUDES Y ÓRDENES MÉDICAS */}
-          <div className="p-2 space-y-1">
+          {/* Formato base: Historia Clínica NOM-004 */}
+          <div className="p-2 pb-0">
+            <button
+              type="button"
+              onClick={() => openDocument('hc')}
+              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-[#1F4E79] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition border border-blue-100 dark:border-slate-700 bg-blue-50/50 dark:bg-slate-800/40"
+            >
+              <div className="p-1.5 rounded-lg bg-[#1F4E79] text-white">
+                <FileText className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-black">Historia Clínica NOM-004</div>
+                <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400 truncate">Formato integral de valoración médica</div>
+              </div>
+            </button>
+          </div>
+
+          {(['solicitudes', 'notas'] as const).map((category) => (
+          <div key={category} className="p-2 space-y-1">
             <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              🔬 Solicitudes y Órdenes Diagnósticas
+              {category === 'solicitudes' ? 'Solicitudes y órdenes' : 'Notas clínicas'}
             </div>
-            
+            {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === category).map((tpl) => (
             <button
+              key={tpl.id}
               type="button"
-              onClick={() => handleAction('sol_lab')}
+              onClick={() => openDocument(tpl.id)}
               className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
             >
-              <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                <FlaskConical className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Solicitud de Laboratorio Clínico</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Muestras, química, BH, examen de orina</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('sol_imagen')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                <Activity className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Solicitud de Imagenología y Rayos X</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Radiografías, ultrasonido, tomografía TAC</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('sol_indicaciones')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                <ClipboardList className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Hoja de Indicaciones Médicas</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Dieta, soluciones, medicamentos y cuidados</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('sol_interconsulta')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                <Stethoscope className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Solicitud de Interconsulta Médica</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Valoración interdepartamental por especialista</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('sol_consentimiento')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Carta de Consentimiento Informado</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Autorización legal y bioética con testigos</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('sol_enfermeria')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
+              <div className="p-1.5 rounded-lg bg-[#1F4E79]/10 text-[#1F4E79] dark:text-blue-300">
                 <FileText className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate">Hoja de Enfermería / Kardex</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Control de turno y registro de horarios</div>
+                <div className="truncate">{tpl.title}</div>
+                <div className="text-[10px] font-normal text-slate-400 truncate">{tpl.subtitle}</div>
               </div>
             </button>
+            ))}
           </div>
-
-          {/* Grupo 2: GENERACIÓN DE NOTAS MÉDICAS */}
-          <div className="p-2 space-y-1">
-            <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              📄 Notas Clínicas y Expediente
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleAction('nota_evolucion')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                <Activity className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Nota de Evolución Médica (SOAP)</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Seguimiento diario con CIE-10 y plan</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('nota_ingreso')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                <User className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Nota de Valoración Inicial / Ingreso</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Historia clínica completa de ingreso</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('nota_egreso')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                <Heart className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Nota de Egreso / Alta Hospitalaria</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Resumen de estancia y recomendaciones</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('nota_quirurgica')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                <Activity className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Nota Quirúrgica / Preanestésica</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Clasificación ASA, cirujano y anestesiólogo</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('nota_receta')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
-                <FileText className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Receta Médica Oficial</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Formato membretado media carta (2 por hoja)</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('nota_resumen')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                <FileText className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Resumen Médico de Atención</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Derechohabiencia / A quien corresponda</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleAction('nota_triage')}
-              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition"
-            >
-              <div className="p-1.5 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
-                <Activity className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate">Evaluación Inicial de Triage</div>
-                <div className="text-[10px] font-normal text-slate-400 truncate">Signos vitales, PAM, índice de choque</div>
-              </div>
-            </button>
-          </div>
-
-          {/* Grupo 3: ACHE-SWIFT EN VENTANA DEDICADA */}
-          <div className="p-2 space-y-1">
-            <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center justify-between">
-              <span>🌐 Web App Ache-Swift (Pop-out)</span>
-              <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-500 font-extrabold">DIRECTO</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1">
-              <button
-                type="button"
-                onClick={() => handleAction('ache_hc_adulto')}
-                className="text-left p-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 truncate transition"
-              >
-                <User className="w-3.5 h-3.5 text-[#0B2F64] dark:text-blue-400 shrink-0" />
-                <span className="truncate">HC Adulto</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAction('ache_hc_ped')}
-                className="text-left p-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 truncate transition"
-              >
-                <Heart className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                <span className="truncate">HC Pediátrica</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAction('ache_hc_rn')}
-                className="text-left p-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 truncate transition"
-              >
-                <Baby className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                <span className="truncate">HC Recién Nacido</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleAction('ache_evol')}
-                className="text-left p-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 truncate transition"
-              >
-                <Activity className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                <span className="truncate">Evolución SOAP</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Footer del menú con acceso a modal completo y editor de formatos */}
-          <div className="p-2 bg-slate-50 dark:bg-slate-800/60 sticky bottom-0 space-y-1.5">
-            {onOpenFormatEditor && (
-              <button
-                type="button"
-                onClick={() => handleAction('open_format_editor')}
-                className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-2 shadow-xs transition"
-              >
-                <ClipboardList className="w-4 h-4" />
-                <span>⚙️ Editor de Plantillas y Textos (13 Formatos)</span>
-              </button>
-            )}
-
-            {onOpenNom024Modal && (
-              <button
-                type="button"
-                onClick={() => handleAction('open_nom024_modal')}
-                className="w-full py-2 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[#0B2F64] dark:text-blue-400 border border-slate-200 dark:border-slate-700 text-xs font-black flex items-center justify-center gap-2 shadow-xs transition"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Explorar Todos los Formatos de Impresión</span>
-              </button>
-            )}
-          </div>
+          ))}
         </div>
       )}
     </div>

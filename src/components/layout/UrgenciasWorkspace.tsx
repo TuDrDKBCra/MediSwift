@@ -4,6 +4,7 @@ import type { UserProfile, ClinicalTabId } from '../../types/auth';
 import type { PharmacyRequestItem } from '../../types/pharmacy';
 import { normalizeClinicalTab } from '../../constants/permissions';
 import { hasHistoriaClinicaInicial } from '../../utils/clinicalEvents';
+import { clinicalTabAlertsForPatient } from '../../constants/attention';
 import { PatientBanner } from './PatientBanner';
 import { HisModuleNav } from './HisModuleNav';
 import { PatientSidebar } from './PatientSidebar';
@@ -11,6 +12,7 @@ import { PatientVisitHub } from '../PatientVisitHub';
 import { BrandLogo } from '../BrandLogo';
 import { SignosVitalesTab } from '../SignosVitalesTab';
 import { HistoriaClinicaSuite } from '../clinical/HistoriaClinicaSuite';
+import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 import { SolicitudesTab } from '../SolicitudesTab';
 import { RecetaTab } from '../RecetaTab';
 import { Nom004Tab } from '../Nom004Tab';
@@ -53,6 +55,7 @@ export interface UrgenciasWorkspaceProps {
   onSavePatient: (updatedPatient: Partial<Patient> & { id: string }) => Promise<void>;
   onPharmacyRequest?: (patientId: string, patientNombre: string, items: PharmacyRequestItem[]) => Promise<void>;
   onNewPatient: () => void;
+  onViewClinicalTab?: (tab: ClinicalTabId) => void;
 }
 
 export function UrgenciasWorkspace({
@@ -90,6 +93,7 @@ export function UrgenciasWorkspace({
   onSavePatient,
   onPharmacyRequest,
   onNewPatient,
+  onViewClinicalTab,
 }: UrgenciasWorkspaceProps) {
   const hcFocus = activeTab === 'nota';
 
@@ -148,7 +152,19 @@ export function UrgenciasWorkspace({
               onEditDemographics={onEditDemographics}
               onStatusChange={onStatusChange}
               onDelete={onDeletePatient}
-              onOpenHistoriaClinica={() => onTabChange('nota')}
+              onClosePatient={() => onSelectPatient('')}
+              onOpenHistoriaClinica={() => {
+                onTabChange('nota');
+              }}
+              onNavigateClinicalTab={(tab) => {
+                onTabChange(tab);
+              }}
+              onSelectClinicalFormat={(formatId) => {
+                onTabChange('nota');
+                try {
+                  localStorage.setItem(`mediswift_active_format_${activePatient.id}`, formatId);
+                } catch {}
+              }}
               compact={hcFocus}
             />
             {!hcFocus && (
@@ -166,34 +182,47 @@ export function UrgenciasWorkspace({
               </details>
             )}
             {allowedTabs.length > 0 ? (
-              <div className={`flex flex-1 overflow-hidden min-h-0 ${hcFocus ? 'flex-col' : 'flex-col lg:flex-row'}`}>
+              <div className="flex flex-1 overflow-hidden min-h-0 flex-col">
                 <HisModuleNav
                   activeTab={activeTab}
                   allowedTabs={allowedTabs}
-                  onTabChange={onTabChange}
+                  onTabChange={(tab) => {
+                    const normalized = normalizeClinicalTab(tab) ?? (tab as ClinicalTabId);
+                    onViewClinicalTab?.(normalized);
+                    onTabChange(tab);
+                  }}
                   missingHistoriaClinica={!hasHistoriaClinicaInicial(activePatient)}
-                  strip={hcFocus}
+                  strip
+                  tabAlerts={clinicalTabAlertsForPatient(activePatient, allowedTabs)}
                 />
                 <main
                   id={`panel-${activeTab}`}
                   role="tabpanel"
                   className={`flex-1 min-h-0 ${
                     hcFocus
-                      ? 'overflow-hidden p-2 sm:p-3 pb-20 md:pb-3'
-                      : 'overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-8'
+                      ? 'overflow-hidden p-0 pb-16 md:pb-0'
+                      : 'overflow-y-auto p-2 sm:p-3 lg:p-4 pb-20 md:pb-6'
                   } ${theme.content}`}
                 >
                   {!hcFocus && (
-                  <PatientVisitHub
-                    patient={activePatient}
-                    theme={theme}
-                    readOnly={tabReadOnly}
-                    canWrite={!tabReadOnly || canChangeStatus}
-                    actorName={senderName}
-                    profile={uiProfile}
-                    onOpenTab={(tab) => onTabChange(normalizeClinicalTab(tab) ?? tab)}
-                    onSave={onSavePatient}
-                  />
+                    <details className={`mb-3 rounded-xl border overflow-hidden ${theme.panel}`}>
+                      <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide px-3 py-2 flex items-center justify-between select-none hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <span>Resumen de la visita y eventos del paciente</span>
+                        <span className={`text-[11px] font-normal lowercase ${theme.muted}`}>clic para ver historial / acciones rápidas</span>
+                      </summary>
+                      <div className="p-3 border-t">
+                        <PatientVisitHub
+                          patient={activePatient}
+                          theme={theme}
+                          readOnly={tabReadOnly}
+                          canWrite={!tabReadOnly || canChangeStatus}
+                          actorName={senderName}
+                          profile={uiProfile}
+                          onOpenTab={(tab) => onTabChange(normalizeClinicalTab(tab) ?? tab)}
+                          onSave={onSavePatient}
+                        />
+                      </div>
+                    </details>
                   )}
                   {activeTab === 'signos' && (
                     <SignosVitalesTab
@@ -205,14 +234,16 @@ export function UrgenciasWorkspace({
                     />
                   )}
                   {activeTab === 'nota' && (
-                    <div className="w-full h-full min-h-0 flex flex-col">
-                      <HistoriaClinicaSuite
-                        patient={activePatient}
-                        onSave={onSavePatient}
-                        theme={theme}
-                        readOnly={tabReadOnly}
-                        profile={uiProfile}
-                      />
+                    <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
+                      <ClinicalErrorBoundary fallbackTitle="No se pudo cargar la Historia Clínica">
+                        <HistoriaClinicaSuite
+                          patient={activePatient}
+                          onSave={onSavePatient}
+                          theme={theme}
+                          readOnly={tabReadOnly}
+                          profile={uiProfile}
+                        />
+                      </ClinicalErrorBoundary>
                     </div>
                   )}
                   {activeTab === 'solicitudes' && (

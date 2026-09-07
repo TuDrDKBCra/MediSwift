@@ -8,6 +8,7 @@ import type {
 import type { ServicePrice } from '../../types/settings';
 import type { PharmacyRequest, PharmacyRequestItem } from '../../types/pharmacy';
 import type { PresenceRecord, ChatMessage, Announcement } from '../../types/comms';
+import type { ClinicalTabId } from '../../types/auth';
 import type { AppNavigationState } from '../../hooks/useAppNavigation';
 import type { RoleSimulationState } from '../../hooks/useRoleSimulation';
 import { getAllowedTabs, canAccessSection } from '../../constants/permissions';
@@ -84,6 +85,7 @@ export interface AppMainContentProps {
   onBroadcast: (title: string, body: string) => Promise<void>;
   onDeleteAnnouncement: (id: string) => Promise<void>;
   onNewPatient: () => void;
+  onViewClinicalTab?: (tab: ClinicalTabId) => void;
   triggerNotification: (text: string, type?: Notification['type']) => void;
   onImportAcheSwift?: () => Promise<{ imported: number; updated: number; total: number }>;
 }
@@ -125,6 +127,7 @@ export function AppMainContent({
   onBroadcast,
   onDeleteAnnouncement,
   onNewPatient,
+  onViewClinicalTab,
   triggerNotification,
   onImportAcheSwift,
 }: AppMainContentProps) {
@@ -207,6 +210,7 @@ export function AppMainContent({
         onSavePatient={onSavePatient}
         onPharmacyRequest={onPharmacyRequest}
         onNewPatient={onNewPatient}
+        onViewClinicalTab={onViewClinicalTab}
       />
     );
   }

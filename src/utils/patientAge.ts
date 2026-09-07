@@ -9,8 +9,15 @@ export function getPatientAge(patient: Pick<Patient, 'fechaNacimiento' | 'edad'>
   return patient.edad ?? 0;
 }
 
-export function ageLabel(patient: Pick<Patient, 'fechaNacimiento' | 'edad'>): string {
+export function ageLabel(patient?: Pick<Patient, 'fechaNacimiento' | 'edad'> | null): string {
+  if (!patient) return 'Edad no registrada';
+  const hasBirth = Boolean(patient.fechaNacimiento?.trim());
+  const stored = patient.edad;
+  if (!hasBirth && (stored == null || Number(stored) <= 0 || isNaN(Number(stored)))) {
+    return 'Edad no registrada';
+  }
   const years = getPatientAge(patient);
+  if (years <= 0 && !hasBirth) return 'Edad no registrada';
   return `${years} año${years === 1 ? '' : 's'}`;
 }
 

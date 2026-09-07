@@ -1,112 +1,59 @@
-# Project: Clinical History Redesign and MediSwift / AcheSwift Parity
+# Project: MediSwift Continuous Medical Document (Ache-Swift Parity) & Global NOM Removal
 
 ## Architecture
-- **MediSwift Core**: React 18 + TypeScript + Vite + Tailwind CSS + Lucide Icons + Material 3 tokens.
-- **Clinical History Component**: `src/components/clinical/HistoriaClinicaSuite.tsx` with dual-pane / left-sidebar layout, NOM-004 compliance engine, live Firestore syncing, and AcheSwift communication bridge.
-- **Data Flow**:
-  - `Patient` demographic identity captured via structured fields (`primerNombre`, `segundoNombre`, `apellidoPaterno`, `apellidoMaterno`) in `ReceptionModal.tsx`, `PatientEditModal.tsx`, and `HistoriaClinicaSuite.tsx`.
-  - Clinical data stored in `NotaMedicaNom004` (prose fields initialized empty, optional 1-click «Autorellenar NEG»).
-  - Real-time bridge: `AcheSwiftSyncService.ts` and `acheSwiftAdapter.ts` using `BroadcastChannel('ache_swift_mediswift_bridge')`, `BroadcastChannel('hc_medica_ciudad_lan')`, and `BroadcastChannel('ache_swift_channel')` with `localStorage` storage events and Firestore syncing with AcheSwift (`#doc_hc`, `hc-ped-rn.js`).
-- **Visual Identity**: Institutional Hospital Médica de la Ciudad / AcheSwift Navy & Blue (`#0B2F64`, `#0B1F3A`, `#1F4E79`, `#1e3a8a`, `#2563eb`, `#f1f5f9`), strictly eliminating rogue `#006a6a`, `#10b981`, and `emerald`/`teal` theme tokens.
+- **MediSwift Core**: React 19 + TypeScript + Vite + Tailwind CSS + Lucide Icons + Firebase Firestore.
+- **Continuous Medical Document Canvas**: `src/components/clinical/HistoriaClinicaSuite.tsx` featuring a single continuous white paper sheet (`max-w-[1020px] bg-white shadow-md mx-auto p-6 md:p-8 rounded-lg`) over a calm slate desk backdrop (`bg-[#f1f5f9]`), with Ache-Swift institutional navy banners (`#1F4E79`), secondary blue sub-headers (`#2E75B6`), light label strips (`#D6E3F0`), and zero-gap clinical form grids.
+- **Left Vertical Navigation Rail**: Compact, structured left sidebar indexing all 14 clinical sections with completion indicators, progress percentage (`0-100%`), and smooth scroll spy with `scroll-margin-top: 56px` to completely eliminate jarring scroll jumps.
+- **Contextual Medical Editor Toolbar**: `src/components/clinical/ClinicalEditorToolbar.tsx` mounted sticky at `top-0 z-30` above the continuous canvas. Features Markdown formatting (Bold, Italic, Bullets, Numbered lists, Headers H2/H3, Document Undo/Redo) with `onMouseDown={e => e.preventDefault()}` cursor retention, plus 4 clinical quick-insertion tools (Vital Signs shortcut, CIE-10 selector modal, Normal Physical Exam template, and Prescription Medication table).
+- **Clean Normative Terminology**: Complete elimination of all user-visible strings containing "NOM 004", "NOM 024", "NOM-004", "NOM-024", "apego a la NOM" across `src/`, while strictly preserving the internal Firestore key `historiaClinicaNom004` and `NotaMedicaNom004` TypeScript interface to prevent data loss or schema breaking.
+- **Persistence & Synchronization Pipeline**: Multi-tier save (1500 ms debounced autosave with visual status + async manual save with loading state and notification toast), strict Firestore persistence via `usePatients.savePatient`, `stripUndefined` protection, patient `eventosClinicos` integration, and AcheSwift live bridge (`BroadcastChannel` / `localStorage`).
 
 ---
 
 ## Feature Inventory
 | # | Feature | Description | Milestone | Source | Status |
 |---|---------|-------------|-----------|--------|--------|
-| 1 | Navy/Blue Palette Unification | Replace all `#006a6a`, `mdc-teal`, and rogue green accents with institutional `#0B2F64` / `#1F4E79` / `#2563eb` across all components and CSS variables. | M1 | ORIGINAL_REQUEST §R1 | DONE |
-| 2 | Subtype Visual Harmonization | Ensure Adulto, Pediátrico, and RN cards share the same unified navy/blue styling without switching to green/teal headers. | M1 | ORIGINAL_REQUEST §R1 | DONE |
-| 3 | Left Sidebar Navigation Panel | Replace top horizontal pill bar with a responsive left vertical navigation sidebar indexing all 11 NOM-004 sections. | M2 | ORIGINAL_REQUEST §R2 | DONE |
-| 4 | Section Status & Scroll Tracking | Dynamic checkmark/dot badges for completed/pending sections, overall progress indicator, and two-way scroll spy. | M2 | ORIGINAL_REQUEST §R2 | DONE |
-| 5 | Clean Ergonomic UI Layout | Redesign clinical forms with generous padding, clear typography, cards, and structured groupings. | M2 | ORIGINAL_REQUEST §R5 | DONE |
-| 6 | Discrete Patient Identity Fields | Add `primerNombre`, `segundoNombre`, `apellidoPaterno`, and `apellidoMaterno` to `Patient` interface and form inputs. | M3 | ORIGINAL_REQUEST §R3 | DONE |
-| 7 | Deterministic Name Parser | Implement `parseMexicanFullName` / `splitPatientName` supporting compound particles ("de la", "san") and comma formats. | M3 | ORIGINAL_REQUEST §R3 | DONE |
-| 8 | Insurer PDF & Sync Correction | Fix Chubb, Quálitas, and AcheSwift adapters to prevent surname/name inversion or oscillation on sync. | M3 | ORIGINAL_REQUEST §R3 | DONE |
-| 9 | Elimination of Default Prefill | Initialize all prose fields in new clinical records as empty strings (zero arbitrary default text). | M4 | ORIGINAL_REQUEST §R4 | DONE |
-| 10 | 1-Click 'Autorellenar NEG' Tool | Prominent action button in sidebar and top toolbar to populate standard negative clinical findings in 1 click. | M4 | ORIGINAL_REQUEST §R4 | DONE |
-| 11 | Pediatric & Neonatal Rich Fields | Expand pediatric and neonatal cards (APGAR, Silverman, Capurro, Vit K, screening, vaccines) matching `hc-ped-rn.js`. | M4 | ORIGINAL_REQUEST §R1, §R5 | DONE |
-| 12 | Somatometry & BMI Auto-Calculation | Real-time calculation of BMI with WHO classification, PAM, and vital sign thresholds in clinical history. | M5 | ORIGINAL_REQUEST §R5 | DONE |
-| 13 | Clinical Editing Tools | Shortcuts, section clear tool, SOAP summary generator, digital signature viewer, and letterhead print/export. | M5 | ORIGINAL_REQUEST §R5 | DONE |
-| 14 | Real-Time Sync Parity | Robust bidirectional sync between MediSwift and AcheSwift without data corruption or latency. | M5 | ORIGINAL_REQUEST §R5 | DONE |
-| 15 | Zero Build/Type Errors | Full TypeScript compilation (`tsc -b`) and production build (`npm run build`) passing with 0 errors. | M6 | ORIGINAL_REQUEST §Acceptance | DONE |
+| 1 | Global UI Elimination of "NOM 004/024" | Replace all user-facing NOM labels in `LoginScreen.tsx`, `brandMeta.ts`, `hospitalBranding.ts`, modals, tabs, and views with clean clinical terms. | M1 | ORIGINAL_REQUEST §R3 | PLANNED |
+| 2 | Print & PDF Header/Footer Cleaning | Remove NOM citations from `clinicalPdfEngine.ts`, `clinicalPrintViewer.ts`, `Nom024PrintModal.tsx`, replacing with "Expediente Clínico Oficial". | M1 | ORIGINAL_REQUEST §R3 | PLANNED |
+| 3 | Internal Schema Key Preservation | Maintain `historiaClinicaNom004` in `Patient` and `NotaMedicaNom004` type in `types.ts` to prevent breaking existing Firestore documents. | M1 | ORIGINAL_REQUEST §R3, §R4 | PLANNED |
+| 4 | Ache-Swift Continuous White Sheet Canvas | Centered `.hc-sheet` (`max-w-[1020px]`, `#ffffff`, subtle shadow, comfortable margins) on `#f1f5f9` desk backdrop, replacing 11 isolated cards. | M2 | ORIGINAL_REQUEST §R1 | PLANNED |
+| 5 | Ache-Swift Navy/Blue Section Banners | Official navy `#1F4E79` section banners, `#2E75B6` sub-banners, `#D6E3F0` labels, and zero-gap clinical grids. | M2 | ORIGINAL_REQUEST §R1 | PLANNED |
+| 6 | 14 Continuous Section Flow | Natural sequence: Identificación, Motivo, Padecimiento, AHF, APNP, APP, AGO, Pediátrico/RN, IPAS, Exploración/Vitales, Gabinete, CIE-10, Plan, Firma. | M2 | ORIGINAL_REQUEST §R1 | PLANNED |
+| 7 | Left Vertical Navigation Rail | Responsive left sidebar with completion checkmarks, progress gauge (`0-100%`), and smooth scroll spy with `scroll-margin-top: 56px`. | M2 | ORIGINAL_REQUEST §R1 | PLANNED |
+| 8 | Sticky Contextual Medical Toolbar | Clean, agile toolbar fixed at `sticky top-0 z-30` above the continuous canvas, responsive on mobile and desktop. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
+| 9 | Text Formatting & Cursor Retention | Bold, Italic, Bullets, Numbered lists, Headings, Undo/Redo with `onMouseDown` selection preservation and zero scroll jump. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
+| 10 | Vital Signs Quick Insertion Shortcut | One-click button to insert formatted vital signs block from patient telemetry or blank clinical template. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
+| 11 | Contextual CIE-10 Selector & Fast Chips | Quick-search popover over 11,000 CIE-10 items with top 12 emergency fast chips and keyboard navigation. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
+| 12 | Normal Physical Exam Templates | 1-click insertion of comprehensive normal physical examination findings (adult, pediatric, neonatal). | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
+| 13 | Prescription Table Insertion | Quick insertion of structured prescription medication table into the treatment plan. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
+| 14 | Robust Autosave & Manual Save Feedback | Debounced autosave with idle/saving/saved/error visual badge, plus async manual save button with loading spinner and toast. | M4 | ORIGINAL_REQUEST §R4 | PLANNED |
+| 15 | Firestore Compatibility & StripUndefined | Guaranteed persistence in Firestore `patients/{id}` with `stripUndefined` and zero data corruption. | M4 | ORIGINAL_REQUEST §R4 | PLANNED |
+| 16 | History & AcheSwift Live Synchronization | Automatic logging to `eventosClinicos` and bidirectional synchronization with AcheSwift windows via `BroadcastChannel`. | M4 | ORIGINAL_REQUEST §R4 | PLANNED |
+| 17 | Clean Print & PDF Generation | High-fidelity medical document print and PDF export with institutional letterhead and zero NOM mentions. | M4 | ORIGINAL_REQUEST §R4 | PLANNED |
+| 18 | Automated E2E Test Suite (Tiers 1-5) | 100% test coverage across all features, boundaries, combinations, real-world workloads, and adversarial cases. | M5 | ORIGINAL_REQUEST §Acceptance | PLANNED |
+| 19 | Zero Build & TypeScript Errors | `npm run build` (`tsc -b && vite build`) executes cleanly with exit code 0. | M5 | ORIGINAL_REQUEST §Acceptance | PLANNED |
 
 ---
 
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | Visual Identity & Blue Palette Harmonization | Replace green/teal theme tokens with institutional navy/blue (`#0B2F64`, `#1F4E79`, `#2563eb`) in `hospitalTheme.ts`, `index.css`, `HistoriaClinicaSuite.tsx`, etc. | none | DONE |
-| M2 | Left Vertical Navigation Sidebar & UI Redesign | Replace top pills with left sidebar, section completion badges, two-way scroll spy, and ergonometric card layout in `HistoriaClinicaSuite.tsx`. | M1 | DONE |
-| M3 | Strict Name/Surname Discrete Fields & Mapping | Update `Patient` model, `parseMexicanFullName`, `ReceptionModal.tsx`, `PatientEditModal.tsx`, `pdfFormHelpers.ts`, `chubbFill.ts`, `acheSwiftAdapter.ts`. | none | DONE |
-| M4 | Clean Record Init, 1-Click NEG & Subtypes | Zero default prefill in `emptyNotaNom004`, prominent `Autorellenar NEG` button, expanded Pediatric/RN fields from `hc-ped-rn.js`. | M2 | DONE |
-| M5 | Advanced Editing, Somatometry & Live Sync | Somatometry/BMI auto-calc, editing utilities, signature viewer, letterhead export, and AcheSwift live bridge verification. | M3, M4 | DONE |
-| M6 | Final Verification, E2E Parity & Build Audit | Run full test suite, verify `npm run build` and `tsc -b` with 0 errors, execute forensic integrity audit. | M1, M2, M3, M4, M5 | DONE |
-
----
-
-## Interface Contracts
-
-### Patient Identity (`src/types.ts` & `src/utils/pdfFormHelpers.ts`)
-```ts
-export interface StructuredName {
-  primerNombre: string;
-  segundoNombre: string;
-  apellidoPaterno: string;
-  apellidoMaterno: string;
-  nombres: string;
-  nombreCompleto: string;
-}
-
-export function parseMexicanFullName(input: string): StructuredName;
-export function splitPatientName(fullName: string): {
-  nombres: string;
-  apellidoPaterno: string;
-  apellidoMaterno: string;
-};
-export function formatPatientFullName(patient: Partial<Patient>): string;
-```
-
-### AcheSwift Bidirectional Sync (`src/utils/acheSwiftAdapter.ts` & `src/services/AcheSwiftSyncService.ts`)
-```ts
-export function patientToAcheSwift(patient: Patient, nota?: NotaMedicaNom004): AcheSwiftFormData;
-export function mergeAcheSwiftIntoPatient(patient: Patient, asData: AcheSwiftFormData): Patient;
-export function splitFullName(full: string): { nombres: string; paterno: string; materno: string };
-export function assembleFullName(data: AcheSwiftFormData): string;
-```
-
-### NOM-004 Clinical Note Contract (`src/types/nom004.ts`)
-```ts
-export interface NotaMedicaNom004 {
-  // Prose fields initialize as empty strings
-  motivoConsulta: string;
-  padecimientoActual: string;
-  antecedentesHeredofamiliares: string;
-  antecedentesPatologicos: string;
-  antecedentesNoPatologicos: string;
-  alergias: string;
-  ginecoObstetricos: string;
-  interrogatorioAparatosSistemas: string;
-  exploracionFisica: string;
-  diagnostico: string;
-  planTratamiento: string;
-  pronostico: string;
-  // Subtype information
-  modalidad?: 'adulto' | 'pediatrico' | 'rn';
-  pediatrico?: PediatricoInfo;
-  somatometria?: SomatometriaInfo;
-}
-```
+| M1 | Global Elimination of "NOM 004, 024" Mentions | Clean all 126 user-visible strings, headers, badges, tooltips, footers, login screen, brand metadata, modals, tabs, and print engines. Preserve internal schema. | none | PLANNED |
+| M2 | Continuous Document Canvas (Ache-Swift White Paper HC UI) | Replace 11 fragmented cards with a single continuous white paper sheet (`max-w-[1020px]`) on `#f1f5f9`, navy headers, zero-gap grids, and left vertical nav rail. | M1 | PLANNED |
+| M3 | Contextual Medical Formatting & Quick Insertion Toolbar | Implement `ClinicalEditorToolbar.tsx` with Markdown formatting (bold, italic, lists, headers, undo/redo) and 4 quick clinical inserts (vital signs, CIE-10, normal EF, Rx table). | M2 | PLANNED |
+| M4 | Data Persistence, Autosave Feedback & Print/Sync Integration | Async manual save with spinner and toast, autosave error state, Firestore persistence, `eventosClinicos` sync, AcheSwift bridge, clean PDF export. | M2, M3 | PLANNED |
+| M5 | E2E Verification, Adversarial Hardening & Final Victory Audit | Execute full E2E test suite (Tiers 1-4 + Tier 5 adversarial tests), verify 0 TS errors with `npm run build`, forensic integrity audit. | M1, M2, M3, M4 | PLANNED |
 
 ---
 
 ## Code Layout
-- `src/theme/hospitalTheme.ts` — Theme tokens and color definitions (Verified: 0 rogue green/teal)
-- `src/index.css` — Global CSS variables and Material 3 overrides (Verified: Navy/Blue standard)
-- `src/components/clinical/HistoriaClinicaSuite.tsx` — Clinical History UI, Left Sidebar & Editor (Verified: 11 sections)
-- `src/types.ts` — Core `Patient` model and status definitions (Verified: discrete name fields)
-- `src/utils/pdfFormHelpers.ts` — Name parser & PDF helper functions (Verified: non-inverting parser)
-- `src/utils/acheSwiftAdapter.ts` — AcheSwift sync adapter and converter (Verified: 0% sync drift)
-- `src/utils/chubbFill.ts` & `src/utils/qualitasFill.ts` — Insurer PDF form fillers (Verified: accurate mapping)
-- `src/components/ReceptionModal.tsx` & `src/components/PatientEditModal.tsx` — Patient registration forms (Verified)
-- `src/types/nom004.ts` — Clinical note schemas and clean empty initializer (Verified)
-- `src/services/AcheSwiftSyncService.ts` — Multi-channel BroadcastChannel and live bridge (Verified)
+- `src/components/LoginScreen.tsx` — Login screen UI (remove NOM badge).
+- `src/constants/brandMeta.ts` — Global brand metadata & footer (clean NOM mention).
+- `src/constants/hospitalBranding.ts` — Hospital legal notice for prints (clean NOM citations).
+- `src/components/clinical/HistoriaClinicaSuite.tsx` — Continuous medical sheet, left navigation rail, autosave, and persistence.
+- `src/components/clinical/ClinicalEditorToolbar.tsx` — Contextual medical rich formatting and quick insertion toolbar.
+- `src/components/clinical/Cie10ContextModal.tsx` — Fast contextual CIE-10 search and insertion popover.
+- `src/components/clinical/Nom024PrintModal.tsx` — Rename user-visible titles to "Formatos Clínicos Oficiales".
+- `src/components/Nom004Tab.tsx` / `src/components/NotaMedicaTab.tsx` — Clean tab labels and headers to "Expediente Clínico Oficial".
+- `src/utils/clinicalPdfEngine.ts` / `src/utils/clinicalPrintViewer.ts` — Medical document printing without NOM badges.
+- `scripts/test-e2e-hc-ache-suite.mjs` — Comprehensive automated test suite validating all R1-R4 requirements.

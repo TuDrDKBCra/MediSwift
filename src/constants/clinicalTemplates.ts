@@ -4,7 +4,7 @@
  * ARCHIVO MAESTRO DE PLANTILLAS Y FORMATOS CLÍNICOS PERMANENTES
  * ============================================================================
  * Este archivo contiene los textos, cláusulas, títulos y campos predeterminados
- * de cada uno de los 13 formatos clínicos oficiales del hospital.
+ * de cada uno de los formatos clínicos oficiales del hospital.
  * Modifique los valores de este archivo para cambiar permanentemente el formato
  * en todo el sistema.
  */
@@ -188,12 +188,12 @@ export const TEMPLATE_SOL_INTERCONSULTA: ClinicalTemplateDef = {
   title: 'Solicitud de Interconsulta Médica',
   subtitle: 'Solicitud formal de valoración interdepartamental',
   icon: 'Stethoscope',
-  headerTitle: 'SOLICITUD DE INTERCONSULTA MÉDICA HOSPITALARIA',
+  headerTitle: 'SOLICITUD FORMAL DE INTERCONSULTA',
   fields: [
     {
       id: 'titulo',
       label: 'Título del Documento',
-      defaultValue: 'SOLICITUD DE INTERCONSULTA MÉDICA HOSPITALARIA',
+      defaultValue: 'SOLICITUD FORMAL DE INTERCONSULTA',
     },
     {
       id: 'servicioSolicitante',
@@ -221,14 +221,28 @@ export const TEMPLATE_SOL_INTERCONSULTA: ClinicalTemplateDef = {
       label: 'Pregunta Clínica Específica para el Especialista',
       defaultValue: '¿Requiere intervención quirúrgica / procedimiento intervencionista o adecuación de esquema médico?',
     },
+    { id: 'diagnosticoPresuntivo', label: 'Diagnóstico presuntivo / CIE-10', defaultValue: '' },
+    { id: 'prioridadConsulta', label: 'Prioridad', defaultValue: 'URGENTE' },
+    { id: 'fechaSolicitud', label: 'Fecha y hora de solicitud', defaultValue: '' },
+    { id: 'progDia', label: 'Se programa para el día', defaultValue: '' },
+    { id: 'progHora', label: 'Hora', defaultValue: '' },
+    { id: 'medicoAtiende', label: 'Médico que atenderá', defaultValue: '' },
+    { id: 'personaProgramo', label: 'Programó', defaultValue: '' },
   ],
   defaultFields: {
-    titulo: 'SOLICITUD DE INTERCONSULTA MÉDICA HOSPITALARIA',
+    titulo: 'SOLICITUD FORMAL DE INTERCONSULTA',
     servicioSolicitante: 'Urgencias / Medicina Interna / Hospitalización',
-    servicioConsultado: 'Cirugía General / Cardiología / Traumatología / Especialidad Requerida',
+    servicioConsultado: 'Traumatología y Ortopedia',
     motivoInterconsulta: 'Se solicita valoración especializada para coadyuvancia en diagnóstico de certeza y orientación del plan terapéutico.',
     resumenClinico: 'Paciente internado con cuadro clínico en evolución. Parámetros hemodinámicos y estudios complementarios disponibles en expediente.',
     preguntaEspecifica: '¿Requiere intervención quirúrgica / procedimiento intervencionista o adecuación de esquema médico?',
+    diagnosticoPresuntivo: '',
+    prioridadConsulta: 'URGENTE',
+    fechaSolicitud: '',
+    progDia: '',
+    progHora: '',
+    medicoAtiende: '',
+    personaProgramo: '',
   },
 };
 
@@ -347,39 +361,39 @@ export const TEMPLATE_SOL_ENFERMERIA: ClinicalTemplateDef = {
 export const TEMPLATE_NOTA_EVOLUCION: ClinicalTemplateDef = {
   id: 'nota_evolucion',
   category: 'notas',
-  title: 'Nota de Evolución Médica (SOAP)',
-  subtitle: 'Seguimiento diario con estructura Subjetivo, Objetivo, Análisis y Plan',
+  title: 'Nota de Evolución Médica',
+  subtitle: 'Evolución, estudios, diagnóstico, tratamiento y pronóstico',
   icon: 'Activity',
-  headerTitle: 'NOTA DE EVOLUCIÓN MÉDICA HOSPITALARIA (SOAP)',
+  headerTitle: 'NOTA DE EVOLUCIÓN',
   fields: [
     {
       id: 'titulo',
       label: 'Título de la Nota',
-      defaultValue: 'NOTA DE EVOLUCIÓN MÉDICA HOSPITALARIA (SOAP)',
+      defaultValue: 'NOTA DE EVOLUCIÓN',
     },
     {
       id: 'subjetivo',
-      label: 'S — Subjetivo (Interrogatorio y Evolución referida)',
+      label: 'Evolución y actualización del cuadro clínico',
       defaultValue:
         'Paciente refiere adecuada evolución clínica, con disminución progresiva del dolor y adecuado descanso nocturno. Tolera adecuadamente la vía oral sin náusea ni dolor abdominal.',
       isMultiline: true,
     },
     {
       id: 'objetivo',
-      label: 'O — Objetivo (Exploración física y Paraclínicos)',
+      label: 'Resultados de estudios de laboratorio y gabinete',
       defaultValue:
         'Consciente, orientado en tiempo, espacio y persona. Facies relajada. Normocéfalo. Mucosas orales bien hidratadas. Tórax normolíneo, adecuada amplexión y amplexación, campos pulmonares limpios y bien ventilados sin estertores. Ruidos cardíacos rítmicos, de buen tono e intensidad, sin soplos. Abdomen blando, depresible, no doloroso a la palpación, ruidos hidroaéreos normales. Extremidades íntegras, simétricas, sin edema, pulsos periféricos presentes y llenado capilar de 2 segundos.',
       isMultiline: true,
     },
     {
       id: 'analisis',
-      label: 'A — Análisis (Juicio clínico y Diagnóstico)',
+      label: 'Diagnóstico',
       defaultValue: 'Paciente con evolución clínica y hemodinámica favorable, respondiendo de forma óptima al tratamiento médico instaurado.',
       isMultiline: true,
     },
     {
       id: 'plan',
-      label: 'P — Plan Terapéutico y Manejo',
+      label: 'Tratamiento e indicaciones médicas',
       defaultValue:
         '1. Continuar esquema farmacológico actual.\n2. Mantener vigilancia de constantes vitales por turno.\n3. Correlacionar con resultados paraclínicos pendientes.\n4. Valorar pase a manejo ambulatorio / alta según evolución.',
       isMultiline: true,
@@ -391,7 +405,7 @@ export const TEMPLATE_NOTA_EVOLUCION: ClinicalTemplateDef = {
     },
   ],
   defaultFields: {
-    titulo: 'NOTA DE EVOLUCIÓN MÉDICA HOSPITALARIA (SOAP)',
+    titulo: 'NOTA DE EVOLUCIÓN',
     subjetivo:
       'Paciente refiere adecuada evolución clínica, con disminución progresiva del dolor y adecuado descanso nocturno. Tolera adecuadamente la vía oral sin náusea ni dolor abdominal.',
     objetivo:
@@ -631,20 +645,20 @@ export const TEMPLATE_NOTA_RECETA: ClinicalTemplateDef = {
 export const TEMPLATE_NOTA_RESUMEN: ClinicalTemplateDef = {
   id: 'nota_resumen',
   category: 'notas',
-  title: 'Resumen Médico de Atención (Derechohabiencia)',
-  subtitle: 'Constancia médica para aseguradora, empresa o derechohabiencia',
+  title: 'Resumen Médico de Atención',
+  subtitle: 'Constancia médica para aseguradora, empresa o institución',
   icon: 'FileText',
-  headerTitle: 'RESUMEN MÉDICO CLÍNICO DE ATENCIÓN HOSPITALARIA',
+  headerTitle: 'RESUMEN MÉDICO DE ATENCIÓN',
   fields: [
     {
       id: 'titulo',
       label: 'Título del Documento',
-      defaultValue: 'RESUMEN MÉDICO CLÍNICO DE ATENCIÓN HOSPITALARIA',
+      defaultValue: 'RESUMEN MÉDICO DE ATENCIÓN',
     },
     {
       id: 'destinatario',
       label: 'Destinatario del Documento',
-      defaultValue: 'A QUIEN CORRESPONDA / ASEGURADORA / EMPRESA / INSTITUCIÓN DE SALUD',
+      defaultValue: 'A QUIEN CORRESPONDA / ASEGURADORA / EMPRESA / INSTITUCIÓN',
     },
     {
       id: 'cuerpoResumen',
@@ -665,8 +679,8 @@ export const TEMPLATE_NOTA_RESUMEN: ClinicalTemplateDef = {
     },
   ],
   defaultFields: {
-    titulo: 'RESUMEN MÉDICO CLÍNICO DE ATENCIÓN HOSPITALARIA',
-    destinatario: 'A QUIEN CORRESPONDA / ASEGURADORA / EMPRESA / INSTITUCIÓN DE SALUD',
+    titulo: 'RESUMEN MÉDICO DE ATENCIÓN',
+    destinatario: 'A QUIEN CORRESPONDA / ASEGURADORA / EMPRESA / INSTITUCIÓN',
     cuerpoResumen:
       'Por medio de la presente se hace constar que el paciente estuvo bajo atención, vigilancia y tratamiento médico en esta unidad hospitalaria por cuadro clínico diagnosticado oportunamente, habiendo recibido manejo integral y alcanzando estabilidad hemodinámica satisfactoria.',
     diasReposo: 'Se recomiendan 3 a 5 días de reposo médico a partir de la fecha de expedición.',
@@ -725,18 +739,52 @@ export const TEMPLATE_NOTA_TRIAGE: ClinicalTemplateDef = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 🗂️ CATÁLOGO MAESTRO CONSOLIDADO (13 FORMATOS)
+// 🗂️ CATÁLOGO MAESTRO CONSOLIDADO
 // ─────────────────────────────────────────────────────────────────────────────
 
+export const TEMPLATE_NOTA_HC: ClinicalTemplateDef = {
+  id: 'nota_hc',
+  category: 'notas',
+  title: 'Historia clínica',
+  subtitle: 'Formato hospitalario de historia clínica (espejo de Ache-Swift, nativo en MediSwift)',
+  icon: 'FileText',
+  headerTitle: 'HISTORIA CLÍNICA',
+  fields: [
+    { id: 'titulo', label: 'Título', defaultValue: 'HISTORIA CLÍNICA' },
+    { id: 'motivoConsulta', label: 'Motivo de consulta', defaultValue: '', isMultiline: true },
+    { id: 'padecimientoActual', label: 'Padecimiento actual', defaultValue: '', isMultiline: true },
+    { id: 'antecedentesHeredofamiliares', label: 'Antecedentes heredo-familiares', defaultValue: '', isMultiline: true },
+    { id: 'antecedentesPersonalesNoPatologicos', label: 'Antecedentes no patológicos', defaultValue: '', isMultiline: true },
+    { id: 'antecedentesPersonalesPatologicos', label: 'Antecedentes patológicos', defaultValue: '', isMultiline: true },
+    { id: 'interrogatorioAparatosSistemas', label: 'Aparatos y sistemas', defaultValue: '', isMultiline: true },
+    { id: 'exploracionFisica', label: 'Exploración física', defaultValue: '', isMultiline: true },
+    { id: 'estudiosAuxiliares', label: 'Estudios auxiliares', defaultValue: '', isMultiline: true },
+    { id: 'diagnostico', label: 'Diagnóstico', defaultValue: '', isMultiline: true },
+    { id: 'tratamientoPlan', label: 'Plan de tratamiento', defaultValue: '', isMultiline: true },
+  ],
+  defaultFields: {
+    titulo: 'HISTORIA CLÍNICA',
+    motivoConsulta: '',
+    padecimientoActual: '',
+    antecedentesHeredofamiliares: '',
+    antecedentesPersonalesNoPatologicos: '',
+    antecedentesPersonalesPatologicos: '',
+    interrogatorioAparatosSistemas: '',
+    exploracionFisica: '',
+    estudiosAuxiliares: '',
+    diagnostico: '',
+    tratamientoPlan: '',
+  },
+};
+
 export const ALL_CLINICAL_TEMPLATES: ClinicalTemplateDef[] = [
-  // Solicitudes y Órdenes
   TEMPLATE_SOL_LAB,
   TEMPLATE_SOL_IMAGEN,
   TEMPLATE_SOL_INDICACIONES,
   TEMPLATE_SOL_INTERCONSULTA,
   TEMPLATE_SOL_CONSENTIMIENTO,
   TEMPLATE_SOL_ENFERMERIA,
-  // Notas Clínicas
+  TEMPLATE_NOTA_HC,
   TEMPLATE_NOTA_EVOLUCION,
   TEMPLATE_NOTA_INGRESO,
   TEMPLATE_NOTA_EGRESO,

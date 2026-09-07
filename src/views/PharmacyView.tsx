@@ -228,7 +228,7 @@ export function PharmacyView({
           <AlertTriangle className={`w-8 h-8 ${stats.expired > 0 ? 'text-red-600 animate-bounce' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
             <div className={`text-2xl font-black ${stats.expired > 0 ? 'text-red-600' : 'text-slate-400'}`}>{stats.expired}</div>
-            <div className={`text-xs uppercase font-bold ${stats.expired > 0 ? 'text-red-600' : theme.muted}`}>Vencidos / ≤7d</div>
+            <div className={`text-xs uppercase font-bold ${stats.expired > 0 ? 'text-red-600' : theme.muted}`}>Vencidos</div>
           </div>
         </div>
 
@@ -236,7 +236,7 @@ export function PharmacyView({
           <AlertTriangle className={`w-8 h-8 ${stats.soon > 0 ? 'text-amber-500' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
             <div className={`text-2xl font-black ${stats.soon > 0 ? 'text-amber-500' : 'text-slate-400'}`}>{stats.soon}</div>
-            <div className={`text-xs uppercase font-bold ${stats.soon > 0 ? 'text-amber-500' : theme.muted}`}>Próx. ≤{alertDaysThreshold}d</div>
+            <div className={`text-xs uppercase font-bold ${stats.soon > 0 ? 'text-amber-500' : theme.muted}`}>Caducan en {alertDaysThreshold} días</div>
           </div>
         </div>
 

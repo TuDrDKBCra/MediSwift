@@ -94,14 +94,14 @@ export const FOLLOW_UP_ACTIONS: {
   },
   {
     id: 'historia_clinica',
-    label: 'Historia clínica (NOM-004)',
+    label: 'Historia clínica',
     description: 'Nota médica inicial estructurada',
     tab: 'nota',
   },
   {
     id: 'consentimiento',
     label: 'Consentimiento informado',
-    description: 'NOM-004 numeral 10.1 — dentro de Solicitudes',
+    description: 'Consentimiento informado — dentro de Solicitudes',
     tab: 'solicitudes',
   },
 ];
@@ -118,4 +118,48 @@ export function requiresAltaNote(patient: {
 }): boolean {
   if (patient.esAmbulatorio) return false;
   return patient.estado === 'Hospitalizado' || patient.hospitalizado === true;
+}
+
+/** Flags persistidos al registrar un ingreso. Default: ambulatorio (casilla hospitalizado desmarcada). */
+export function stayFlagsForAdmission(hospitalizado: boolean): {
+  esAmbulatorio: boolean;
+  hospitalizado: boolean;
+} {
+  const internado = Boolean(hospitalizado);
+  return {
+    hospitalizado: internado,
+    esAmbulatorio: !internado,
+  };
+}
+
+export function stayFlagsFromAcheSwift(opts: {
+  existing?: {
+    estado?: string;
+    hospitalizado?: boolean;
+    esAmbulatorio?: boolean;
+  } | null;
+  resolvedEstado: string;
+  hasHospitalBedOrArea: boolean;
+}): { esAmbulatorio: boolean; hospitalizado: boolean } {
+  const estado = String(opts.resolvedEstado || '');
+  const internadoAhora =
+    opts.hasHospitalBedOrArea ||
+    estado === 'Hospitalizado' ||
+    estado.toLowerCase().includes('hosp');
+
+  if (internadoAhora) {
+    return stayFlagsForAdmission(true);
+  }
+
+  const existing = opts.existing;
+  if (
+    existing &&
+    existing.estado !== 'Alta' &&
+    (existing.hospitalizado === true || existing.estado === 'Hospitalizado') &&
+    existing.esAmbulatorio !== true
+  ) {
+    return stayFlagsForAdmission(true);
+  }
+
+  return stayFlagsForAdmission(false);
 }

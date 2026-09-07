@@ -33,7 +33,7 @@ export class AnalyticsExportTools {
       ['Egresos Operativos Estimados', `$${metrics.totalEgresos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}`, 'MXN'],
       ['Margen Operativo Neto', `$${metrics.balanceNeto.toLocaleString('es-MX', { minimumFractionDigits: 2 })}`, 'MXN'],
       ['Rentabilidad Estimada', `${metrics.margenPorcentaje}%`, '% sobre ingreso'],
-      ['Cumplimiento NOM-004 Promedio', `${metrics.nom004ScorePromedio}%`, '% completitud'],
+      ['Cumplimiento Clínico Promedio', `${metrics.nom004ScorePromedio}%`, '% completitud'],
       ['Expedientes Aptos para Firma Legal', metrics.pacientesAptosFirma, `${((metrics.pacientesAptosFirma / (patients.length || 1)) * 100).toFixed(1)}%`],
       ['Total de Insumos en Inventario', medStock.reduce((acc, m) => acc + (m.stock || 0), 0), 'Unidades'],
     ];

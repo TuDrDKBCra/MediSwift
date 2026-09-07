@@ -1,5 +1,5 @@
 /**
- * Resumen médico para la unidad de derechohabiencia.
+ * Resumen médico de atención.
  * Formato original: membrete + datos mínimos + prosa (sin subtítulos de sección).
  */
 import type { PDFDocument, PDFFont, PDFPage, PDFImage, RGB } from 'pdf-lib';
@@ -115,7 +115,7 @@ function drawParagraph(
 }
 
 /**
- * PDF de resumen médico (derechohabiencia): prosa continua, sin subtítulos clínicos.
+ * PDF de resumen médico de atención: prosa continua, sin subtítulos clínicos.
  */
 export async function generateInformeMedicoPdf(
   patient: Patient,
@@ -187,7 +187,7 @@ export async function generateInformeMedicoPdf(
       color: ctx.colors.title,
       gapAfter: 2,
     });
-    drawParagraph(ctx, 'Para presentar ante la unidad de derechohabiencia correspondiente', {
+    drawParagraph(ctx, 'A quien corresponda', {
       size: 9,
       center: true,
       color: ctx.colors.muted,
@@ -275,7 +275,7 @@ export async function generateInformeMedicoPdf(
     openFilePreview({
       blob,
       filename: `Resumen_Derechohabiencia_${safe || patient.id}.pdf`,
-      title: `Resumen para derechohabiencia — ${patient.nombre}`,
+      title: `Resumen médico de atención — ${patient.nombre}`,
     });
   } catch (e) {
     console.error('Error generating resumen PDF:', e);

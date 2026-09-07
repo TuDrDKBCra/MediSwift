@@ -5,9 +5,18 @@ import { APP_SECTIONS, PRIMARY_NAV } from '../../constants/navigation';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
 import { BrandLogo } from '../BrandLogo';
-import { Plus, Menu, SlidersHorizontal, ChevronLeft, ChevronRight } from '../../constants/icons';
+import { Plus, Menu, ChevronLeft, ChevronRight, Eye } from '../../constants/icons';
 import { UserAccountMenu } from '../UserAccountMenu';
-import { BRAND_NAME } from '../../constants/brandMeta';
+import { BRAND_NAME, BRAND_SHORT, BRAND_LOCATION } from '../../constants/brandMeta';
+import { HomeClock } from './HomeClock';
+import { HeaderAttention } from './HeaderAttention';
+import type { AttentionItem, AttentionPriority } from '../../constants/attention';
+import { ATTENTION_DOT_CLASS } from '../../constants/attention';
+import type { Notification } from '../../types';
+import type { RolePreviewState } from '../AdminRolePreviewModal';
+import { ROLE_LABELS } from '../../constants/permissions';
+import { useAppConfig } from '../../hooks/useAppConfig';
+import { Search } from '../../constants/icons';
 
 interface Props {
   connectionStatus: ConnectionStatus;
@@ -24,6 +33,8 @@ interface Props {
   canCreatePatient: boolean;
   canGoBack?: boolean;
   canGoForward?: boolean;
+  rolePreview?: RolePreviewState | null;
+  onExitRolePreview?: () => void;
   onGoBack?: () => void;
   onGoForward?: () => void;
   onSectionChange: (s: AppSection) => void;
@@ -40,7 +51,14 @@ interface Props {
   onOpenAccessibility?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenUniversalSearch?: () => void;
   showPatientCount?: boolean;
+  attentionItems?: AttentionItem[];
+  attentionFlash?: AttentionItem | null;
+  sectionAlerts?: Partial<Record<AppSection, AttentionPriority | null>>;
+  onOpenAttentionItem?: (item: AttentionItem) => void;
+  onDismissAttentionItem?: (item: AttentionItem) => void;
+  notification?: Notification | null;
 }
 
 export function Header({
@@ -58,6 +76,8 @@ export function Header({
   canCreatePatient,
   canGoBack = false,
   canGoForward = false,
+  rolePreview = null,
+  onExitRolePreview,
   onGoBack,
   onGoForward,
   onSectionChange,
@@ -74,8 +94,20 @@ export function Header({
   onOpenAccessibility,
   onOpenGeneralSettings,
   onOpenShortcuts,
+  onOpenUniversalSearch,
   showPatientCount = true,
+  attentionItems = [],
+  attentionFlash = null,
+  sectionAlerts = {},
+  onOpenAttentionItem,
+  onDismissAttentionItem,
+  notification = null,
 }: Props) {
+  const { config: appConfig } = useAppConfig();
+  const institutionName = appConfig.hospitalDisplayName || BRAND_NAME;
+  const institutionShort = appConfig.hospitalDisplayName || BRAND_SHORT;
+  const institutionLocation = (appConfig as { hospitalLocation?: string }).hospitalLocation || BRAND_LOCATION;
+
   const statusLabel =
     connectionStatus === 'connected'
       ? 'En línea'
@@ -95,16 +127,16 @@ export function Header({
 
   return (
     <header
-      className="h-app-header min-h-14 sm:min-h-16 bg-mdc-navy text-white flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-4 shrink-0 border-b border-slate-600 pt-[env(safe-area-inset-top,0px)]"
+      className="h-app-header min-h-12 sm:min-h-14 bg-mdc-navy text-white flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-4 shrink-0 border-b border-slate-700/80 pt-[env(safe-area-inset-top,0px)] select-none"
       role="banner"
     >
-      <h1 className="sr-only">{BRAND_NAME}</h1>
-      <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
+      <h1 className="sr-only">{institutionName}</h1>
+      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
         {showSidebarToggle && (
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="p-2 rounded-lg hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="p-2 rounded-lg hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-200 hover:text-white transition"
             aria-label="Abrir o cerrar lista de pacientes"
           >
             <Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden />
@@ -112,12 +144,12 @@ export function Header({
         )}
 
         {/* Flechas de Navegación del Sistema (Retroceder / Avanzar) */}
-        <div className="flex items-center gap-0.5 bg-white/10 p-0.5 sm:p-1 rounded-xl border border-white/20">
+        <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-xl border border-white/15">
           <button
             type="button"
             onClick={onGoBack}
             disabled={!canGoBack}
-            className="p-1.5 rounded-lg hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent transition text-white flex items-center justify-center min-w-[32px] min-h-[32px]"
+            className="p-1.5 rounded-lg hover:bg-white/20 disabled:opacity-25 disabled:hover:bg-transparent transition text-white flex items-center justify-center min-w-[30px] min-h-[30px]"
             title="Retroceder al menú previo (Alt + Flecha Izquierda)"
             aria-label="Retroceder al menú previo"
           >
@@ -127,7 +159,7 @@ export function Header({
             type="button"
             onClick={onGoForward}
             disabled={!canGoForward}
-            className="p-1.5 rounded-lg hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent transition text-white flex items-center justify-center min-w-[32px] min-h-[32px]"
+            className="p-1.5 rounded-lg hover:bg-white/20 disabled:opacity-25 disabled:hover:bg-transparent transition text-white flex items-center justify-center min-w-[30px] min-h-[30px]"
             title="Volver hacia adelante (Alt + Flecha Derecha)"
             aria-label="Volver hacia adelante"
           >
@@ -135,30 +167,30 @@ export function Header({
           </button>
         </div>
 
+        {/* Identificador institucional unificado: Logotipo + Nombre oficial */}
         <button
           type="button"
           onClick={goHome}
-          className="flex items-center gap-2 sm:gap-2.5 rounded-lg px-1 py-0.5 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] transition text-left"
-          aria-label={`${BRAND_NAME}: ir a Inicio`}
-          title="SIRES - Hospital Médica de la Ciudad Mexicali · Ir a Inicio"
+          className="flex items-center gap-2 rounded-xl px-1.5 py-1 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] transition text-left shrink-0"
+          aria-label={`${institutionName}: ir a Inicio`}
+          title={`${institutionName} · Ir a Inicio`}
         >
-          <BrandLogo className="h-9 sm:h-10 lg:h-12 max-w-[min(30vw,7.5rem)] lg:max-w-[13rem] shrink-0" alt="Hospital Médica de la Ciudad" plain />
-          <div className="flex flex-col justify-center leading-tight border-l border-white/30 pl-2 sm:pl-2.5">
-            <span className="text-[11px] sm:text-xs lg:text-sm font-bold text-white tracking-tight flex items-center gap-1">
-              <span className="text-cyan-300 font-black">SIRES</span>
-              <span className="text-white/60 font-light">-</span>
-              <span className="truncate">Hospital Médica de la Ciudad</span>
+          <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(26vw,6.5rem)] lg:max-w-[8.5rem] shrink-0" alt="" plain />
+          <div className="hidden sm:flex flex-col justify-center leading-tight border-l border-white/20 pl-2.5 min-w-0">
+            <span className="text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[9rem] md:max-w-[13rem] xl:max-w-[16rem]">
+              {institutionShort}
             </span>
-            <span className="text-[9px] sm:text-[10px] lg:text-[11px] font-semibold text-slate-300 tracking-wider">
-              Mexicali
+            <span className="text-[9px] font-medium text-slate-300 tracking-wider">
+              {institutionLocation}
             </span>
           </div>
         </button>
       </div>
 
+      {/* Menú principal centrado con los 5 módulos operativos esenciales */}
       <nav
-        className="hidden md:flex items-center justify-center gap-0.5 text-xs flex-1 min-w-0 overflow-x-auto mx-1 lg:mx-3 py-1 no-scrollbar"
-        aria-label="Módulos del sistema"
+        className="hidden md:flex items-center justify-center gap-1 lg:gap-1.5 text-xs flex-1 min-w-0 overflow-x-auto mx-2 py-1 no-scrollbar"
+        aria-label="Módulos esenciales del sistema"
       >
         {visibleSections.map((s) => {
           const Icon = s.icon;
@@ -167,38 +199,80 @@ export function Header({
             (s.id === 'comunicacion' && unreadMessages > 0) ||
             (s.id === 'farmacia' && pharmacyPending > 0);
           const badgeCount = s.id === 'farmacia' ? pharmacyPending : unreadMessages;
+          const alertPriority = sectionAlerts[s.id] ?? null;
           return (
             <button
               key={s.id}
               type="button"
               onClick={() => onSectionChange(s.id)}
-              className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-2 rounded-lg transition min-h-[44px] shrink-0 ${
+              className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl transition min-h-[38px] shrink-0 ${
                 active
-                  ? 'bg-mdc-blue text-white font-semibold shadow-sm'
-                  : 'text-slate-100 hover:text-white hover:bg-slate-700'
+                  ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                  : 'text-slate-100 hover:text-white hover:bg-white/15 font-semibold'
               }`}
               aria-current={active ? 'page' : undefined}
               aria-label={s.label}
               title={s.label}
             >
               <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
-              <span className="hidden lg:inline">{s.label}</span>
+              <span className="whitespace-nowrap font-semibold text-xs">
+                {s.label}
+              </span>
               {badge ? (
                 <span
-                  className="ml-0.5 min-w-[18px] h-[18px] rounded-full bg-mdc-teal text-mdc-navy text-[10px] font-bold flex items-center justify-center px-1"
+                  className="ml-0.5 min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1"
                   aria-label={`${badgeCount} pendientes`}
                 >
                   {badgeCount > 9 ? '9+' : badgeCount}
                 </span>
+              ) : null}
+              {alertPriority ? (
+                <span
+                  className={`absolute top-0.5 right-0.5 w-2 h-2 rounded-full ring-2 ring-mdc-navy ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                  aria-hidden
+                />
               ) : null}
             </button>
           );
         })}
       </nav>
 
-      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+      {/* Controles del extremo derecho */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <HomeClock variant="header" />
+
+        {/* Chip compacto de simulación de rol o demo */}
+        {rolePreview && isAdminAccount ? (
+          <div
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 border border-amber-300 shrink-0 shadow-xs"
+            title={`Simulando rol: ${ROLE_LABELS[rolePreview.role]}`}
+          >
+            <Eye className="w-3 h-3 shrink-0" />
+            <span className="truncate max-w-[100px] sm:max-w-[130px]">{rolePreview.displayName}</span>
+            {onExitRolePreview && (
+              <button
+                type="button"
+                onClick={onExitRolePreview}
+                className="hover:bg-black/10 rounded-full px-1 font-black text-xs leading-none"
+                title="Salir de la vista previa"
+                aria-label="Salir de la vista previa"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        ) : profile.isDemoAccount ? (
+          <span
+            className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/25 text-teal-200 border border-teal-400/30 shrink-0"
+            title="Modo Demostración activo"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
+            Demo
+          </span>
+        ) : null}
+
         <div
-          className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-200 px-2 py-1 rounded-lg"
+          className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-200 px-1.5 py-1 rounded-lg"
           title={connectionError ?? statusLabel}
           role="status"
           aria-live="polite"
@@ -213,34 +287,63 @@ export function Header({
             }`}
             aria-hidden
           />
-          <span className="whitespace-nowrap hidden lg:inline">
+          <span className="whitespace-nowrap hidden lg:inline font-medium">
             {statusLabel}
             {showPatientCount ? ` · ${patientCount} pac.` : ''}
           </span>
         </div>
 
-        {/* Acceso Rápido a Accesibilidad y Letra */}
-        {onOpenAccessibility && (
+        {notification && (
+          <div
+            className={`hidden sm:block max-w-[10rem] lg:max-w-[14rem] truncate px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+              notification.type === 'success'
+                ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                : notification.type === 'warning'
+                  ? 'bg-amber-400 text-slate-950 border-amber-200'
+                  : 'bg-red-600 text-white border-red-400'
+            }`}
+            role="status"
+            aria-live="polite"
+            title={notification.text}
+          >
+            {notification.text}
+          </div>
+        )}
+
+        {onOpenAttentionItem && onDismissAttentionItem && (
+          <HeaderAttention
+            items={attentionItems}
+            flash={attentionFlash}
+            onOpenItem={onOpenAttentionItem}
+            onDismissItem={onDismissAttentionItem}
+          />
+        )}
+
+        {/* Buscador Universal Rápido (Ctrl+K) */}
+        {onOpenUniversalSearch && (
           <button
             type="button"
-            onClick={onOpenAccessibility}
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-cyan-200 hover:text-white border border-cyan-400/40 hover:border-cyan-300 transition min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 shadow-sm"
-            aria-label="Ajustar tamaño de letra, contraste y accesibilidad"
-            title="Accesibilidad: tamaño de letra y contraste"
+            onClick={onOpenUniversalSearch}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white border border-white/15 transition min-h-[38px]"
+            title="Buscar paciente por nombre o folio (Ctrl + K / Cmd + K)"
           >
-            <SlidersHorizontal className="w-4 h-4 text-cyan-300" strokeWidth={2} aria-hidden />
-            <span className="hidden xl:inline text-xs font-bold">Accesibilidad</span>
+            <Search className="w-3.5 h-3.5 text-teal-300" />
+            <span className="hidden xl:inline">Buscar...</span>
+            <kbd className="text-[10px] font-mono bg-black/30 text-teal-200 px-1.5 py-0.5 rounded border border-white/10">
+              Ctrl K
+            </kbd>
           </button>
         )}
 
-        {activeSection === 'urgencias' && canCreatePatient && (
+        {canCreatePatient && (
           <button
             type="button"
             onClick={onNewPatient}
-            className="bg-mdc-teal hover:opacity-90 text-mdc-navy text-xs font-bold px-2.5 sm:px-3 py-2 rounded-lg min-h-[44px] flex items-center gap-1 shadow-sm"
+            className="his-btn-ingreso text-xs px-2.5 sm:px-3 py-1.5 rounded-xl min-h-[38px] flex items-center gap-1 font-bold shadow-xs transition"
             aria-label="Registrar nuevo ingreso de paciente"
+            title="Ingreso de paciente"
           >
-            <Plus className="w-4 h-4" strokeWidth={2} aria-hidden />
+            <Plus className="w-4 h-4" strokeWidth={2.5} aria-hidden />
             <span className="hidden sm:inline">Ingreso</span>
           </button>
         )}
@@ -263,6 +366,7 @@ export function Header({
           allowedSections={allowedSections}
           onOpenModule={onSectionChange}
           unreadMessages={unreadMessages}
+          sectionAlerts={sectionAlerts}
         />
       </div>
     </header>
