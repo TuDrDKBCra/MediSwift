@@ -170,6 +170,16 @@ export function FormatoEditorModal({
       ...loadedData.nota_resumen,
       cuerpoResumen: pick(asStr('rm_texto'), resumenParas.join('\n\n'), loadedData.nota_resumen?.cuerpoResumen),
     };
+    // Cargar borrador no publicado específico de este paciente si existe, o plantilla general
+    FORMATOS_CATALOG.forEach((f) => {
+      try {
+        const patientDraft = localStorage.getItem(`mediswift_draft_formato_${patient.id}_${f.id}`);
+        if (patientDraft) {
+          loadedData[f.id] = { ...loadedData[f.id], ...JSON.parse(patientDraft) };
+        }
+      } catch {}
+    });
+
     setFormatData(loadedData);
   }, [patient]);
 
@@ -184,13 +194,25 @@ export function FormatoEditorModal({
   );
 
   const handleFieldChange = (key: string, value: string) => {
-    setFormatData((prev) => ({
-      ...prev,
-      [currentDef.id]: {
+    setFormatData((prev) => {
+      const nextFormatValues = {
         ...(prev[currentDef.id] || currentDef.defaultFields),
         [key]: value,
-      },
-    }));
+      };
+
+      // Guardar borrador local automáticamente (no publicado en el expediente hasta presionar guardar)
+      try {
+        localStorage.setItem(
+          `mediswift_draft_formato_${patient.id}_${currentDef.id}`,
+          JSON.stringify(nextFormatValues),
+        );
+      } catch {}
+
+      return {
+        ...prev,
+        [currentDef.id]: nextFormatValues,
+      };
+    });
   };
 
   const handleSaveCustomTemplate = () => {
@@ -205,6 +227,10 @@ export function FormatoEditorModal({
     } catch (e) {
       console.error('Error saving format template:', e);
     }
+  };
+
+  const handleOpenWindow = () => {
+    printOfficialByTemplateId(patient, currentDef.id, currentValues, { profile, nota });
   };
 
   const handleSaveToPatientRecord = () => {
@@ -224,15 +250,26 @@ export function FormatoEditorModal({
         detalle: `Registró documento clínico oficial: ${currentDef.title}`,
       });
 
+      // 1. Guardar definitivamente en el expediente del paciente
       onSavePatient({
         id: patient.id,
         eventosClinicos: updatedEvents,
         bitacora: updatedBitacora,
       });
 
-      setSavedSuccessMsg(`¡Documento «${currentDef.title}» registrado y guardado exitosamente en el expediente del paciente!`);
+      // 2. Limpiar borrador temporal al asentar definitivamente
+      try {
+        localStorage.removeItem(`mediswift_draft_formato_${patient.id}_${currentDef.id}`);
+      } catch {}
+
+      setSavedSuccessMsg(`¡Documento «${currentDef.title}» registrado y guardado exitosamente en el expediente!`);
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
+
+      // 3. Abrir automáticamente ventana pop-up con la hoja membretada lista para Ctrl+P
+      setTimeout(() => {
+        handleOpenWindow();
+      }, 300);
     } catch (e) {
       console.error('Error al guardar documento en el expediente:', e);
       alert('Ocurrió un problema al guardar en el expediente.');
@@ -242,6 +279,7 @@ export function FormatoEditorModal({
   const handleResetDefault = () => {
     try {
       localStorage.removeItem(`mediswift_formato_custom_${currentDef.id}`);
+      localStorage.removeItem(`mediswift_draft_formato_${patient.id}_${currentDef.id}`);
       setFormatData((prev) => ({
         ...prev,
         [currentDef.id]: { ...currentDef.defaultFields },
@@ -252,10 +290,6 @@ export function FormatoEditorModal({
     } catch (e) {
       console.error('Error resetting format template:', e);
     }
-  };
-
-  const handleOpenWindow = () => {
-    printOfficialByTemplateId(patient, currentDef.id, currentValues, { profile, nota });
   };
 
   if (!isOpen) return null;

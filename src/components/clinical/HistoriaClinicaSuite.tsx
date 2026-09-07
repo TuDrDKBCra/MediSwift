@@ -59,6 +59,9 @@ import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
+import { printOfficialByTemplateId } from '../../utils/printOfficialClinical';
+import { makeClinicalEvent, appendClinicalEvent } from '../../utils/clinicalEvents';
+import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import type {
   SoapMacro,
   EmergencyBundle,
@@ -287,7 +290,7 @@ export function HistoriaClinicaSuite(props: Props) {
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const isFirstRender = useRef(true);
 
-  // Autoguardado continuo en la nube y almacenamiento local
+  // Autoguardado de borrador local (no se publica en el expediente hasta dar clic en Guardar)
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
@@ -296,18 +299,15 @@ export function HistoriaClinicaSuite(props: Props) {
     if (fieldsLocked) return;
 
     setAutosaveStatus('saving');
-    const timer = setTimeout(async () => {
+    const timer = setTimeout(() => {
       try {
         const compiled = compileNotaMedicaText(nota);
-        const complete = Object.values(nota).some((v) =>
-          typeof v === 'string' ? v.trim().length > 0 : Boolean(v),
-        );
         const payload: NotaMedicaNom004 = {
           ...nota,
           tipoModalidad: modalidad,
         };
 
-        // 1. Guardar copia local del borrador
+        // 1. Guardar copia local del borrador (no publicado en Firestore)
         try {
           localStorage.setItem(
             `mediswift_draft_hc_${patient.id}`,
@@ -315,15 +315,7 @@ export function HistoriaClinicaSuite(props: Props) {
           );
         } catch (e) {}
 
-        // 2. Sincronizar en Firestore
-        await onSave({
-          id: patient.id,
-          historiaClinicaNom004: payload,
-          notaMedica: compiled,
-          historiaClinicaCompleta: complete,
-        });
-
-        // 3. Sincronizar payload compartido para Ache-Swift
+        // 2. Sincronizar payload compartido para Ache-Swift
         try {
           const asPayload = {
             id: patient.id,
@@ -346,13 +338,13 @@ export function HistoriaClinicaSuite(props: Props) {
         setAutosaveStatus('saved');
         setLastSavedAt(new Date());
       } catch (err) {
-        console.error('Error en autoguardado en nube:', err);
+        console.error('Error al guardar borrador local:', err);
         setAutosaveStatus('error');
       }
-    }, 1500);
+    }, 1200);
 
     return () => clearTimeout(timer);
-  }, [nota, modalidad, patient.id, fieldsLocked, onSave]);
+  }, [nota, modalidad, patient.id, fieldsLocked]);
 
   const updateField = (key: keyof NotaMedicaNom004, value: string) => {
     setNota((prev) => {
@@ -875,6 +867,65 @@ export function HistoriaClinicaSuite(props: Props) {
   const handleCancel = () => {
     setNota(parseNotaFromPatient(patient.historiaClinicaNom004, legacyNota));
     lock.cancelEdit();
+  };
+
+  const handlePrintCurrentDocument = () => {
+    if (activeDocumentId && activeDocumentId !== 'hc') {
+      const currentVals = customFormatValues[activeDocumentId] || {};
+      const success = printOfficialByTemplateId(patient, activeDocumentId, currentVals, {
+        profile,
+        nota,
+      });
+      if (!success) {
+        ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
+      }
+    } else {
+      ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
+    }
+  };
+
+  const handleSaveActiveFormat = () => {
+    if (!activeTemplateDef) return;
+    const currentVals = customFormatValues[activeDocumentId] || activeTemplateDef.defaultFields;
+    try {
+      const actor = actorFromProfile(profile);
+      const event = makeClinicalEvent({
+        type: 'otro',
+        title: activeTemplateDef.title || activeTemplateDef.headerTitle,
+        body: JSON.stringify(currentVals),
+        createdBy: actor.actorNombre,
+      });
+      const updatedEvents = appendClinicalEvent(patient, event);
+      const updatedBitacora = appendAudit(patient, {
+        ...actor,
+        action: 'edicion',
+        detalle: `Registró documento clínico oficial: ${activeTemplateDef.title}`,
+      });
+
+      onSave({
+        id: patient.id,
+        eventosClinicos: updatedEvents,
+        bitacora: updatedBitacora,
+      });
+
+      triggerNotification({
+        type: 'success',
+        title: 'Formato Guardado en Expediente',
+        message: `«${activeTemplateDef.title}» guardado y asentado con éxito.`,
+      });
+
+      // Abrir automáticamente la vista previa oficial en popup lista para Ctrl+P
+      setTimeout(() => {
+        handlePrintCurrentDocument();
+      }, 300);
+    } catch (e) {
+      console.error('Error al guardar formato en lienzo:', e);
+      triggerNotification({
+        type: 'error',
+        title: 'Error al Guardar',
+        message: 'No se pudo guardar el formato en el expediente.',
+      });
+    }
   };
 
   const isFemenino = patient.sexo === 'F';
@@ -1506,15 +1557,9 @@ export function HistoriaClinicaSuite(props: Props) {
                 onAutorellenarNeg={handleAutorellenarNeg}
                 autosaveStatus={autosaveStatus}
                 lastSavedAt={lastSavedAt}
-                onManualSave={handleSave}
+                onManualSave={activeTemplateDef ? handleSaveActiveFormat : handleSave}
                 isManualSaving={isManualSaving}
-                onPrint={() => {
-                  if (activeDocumentId && activeDocumentId !== 'hc') {
-                    window.print();
-                  } else {
-                    ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
-                  }
-                }}
+                onPrint={handlePrintCurrentDocument}
                 modalidad={modalidad}
                 dockPosition={toolbarDock}
                 onToggleDock={handleToggleToolbarDock}
@@ -2738,15 +2783,9 @@ export function HistoriaClinicaSuite(props: Props) {
                 onAutorellenarNeg={handleAutorellenarNeg}
                 autosaveStatus={autosaveStatus}
                 lastSavedAt={lastSavedAt}
-                onManualSave={handleSave}
+                onManualSave={activeTemplateDef ? handleSaveActiveFormat : handleSave}
                 isManualSaving={isManualSaving}
-                onPrint={() => {
-                  if (activeDocumentId && activeDocumentId !== 'hc') {
-                    window.print();
-                  } else {
-                    ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
-                  }
-                }}
+                onPrint={handlePrintCurrentDocument}
                 modalidad={modalidad}
                 dockPosition={toolbarDock}
                 onToggleDock={handleToggleToolbarDock}

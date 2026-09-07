@@ -224,18 +224,37 @@ function asVitals(patient: Patient): string {
   </div>`;
 }
 function openAsDocWin(title: string, body: string): void {
-  const win = window.open('', '_blank', 'width=860,height=1100');
+  const win = window.open('', '_blank', 'width=880,height=1100,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');
   if (!win) {
     alert('Permite ventanas emergentes para visualizar el documento.');
     return;
   }
-  win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title><style>${AS_PRINT_CSS}</style></head><body>
-    <div class="no-print" style="position:sticky;top:0;background:#0f172a;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;margin-bottom:12px;border-radius:8px;">
-      <strong>${escapeHtml(title)}</strong>
-      <span><button type="button" onclick="window.print()" style="margin-right:8px">Imprimir</button><button type="button" onclick="window.close()">Cerrar</button></span>
+  win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(title)}</title>
+  <style>${AS_PRINT_CSS}</style>
+</head>
+<body>
+  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>
+      <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(title)}</strong>
     </div>
-    ${body}
-  </body></html>`);
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:7px 15px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(14,165,233,0.4);">
+        🖨️ Imprimir (Ctrl+P)
+      </button>
+      <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
+        ✕ Cerrar
+      </button>
+    </div>
+  </div>
+  ${body}
+</body>
+</html>`);
   win.document.close();
 }
 
