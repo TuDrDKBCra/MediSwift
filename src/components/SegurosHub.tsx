@@ -325,6 +325,7 @@ export function SegurosHub({
               theme={theme}
               readOnly={!canOpenPatientInforme}
               profile={profile}
+              onSavePatient={handleSavePatientInternal}
             />
           ) : (
             <div className={`p-12 text-center rounded-2xl border ${theme.panel} ${theme.border}`}>

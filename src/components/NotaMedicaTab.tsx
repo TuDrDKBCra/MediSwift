@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Maximize,
   Minimize,
+  Plus,
 } from '../constants/icons';
 import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
 import { DgisXmlService } from '../services/dgisXmlService';
@@ -116,6 +117,10 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
   const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
   const [noteBusy, setNoteBusy] = useState(false);
   const [editNote, setEditNote] = useState<ClinicalNoteRecord | null>(null);
+  const [showAddendaModal, setShowAddendaModal] = useState(false);
+  const [addendaText, setAddendaText] = useState('');
+  const [addendaMotivo, setAddendaMotivo] = useState('');
+  const [targetClosedNoteId, setTargetClosedNoteId] = useState<string | null>(null);
   const isAdmin = profile?.role === 'administradora';
 
   // Listener para guardado rápido global Ctrl+S / Cmd+S
@@ -405,6 +410,72 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
       .finally(() => setNoteBusy(false));
   };
 
+  const handleOpenAddendaModal = (noteId?: string) => {
+    setTargetClosedNoteId(noteId || latestClosed?.id || null);
+    setAddendaText('');
+    setAddendaMotivo('');
+    setShowAddendaModal(true);
+  };
+
+  const handleAddAddendum = async () => {
+    if (!addendaText.trim() || noteBusy) return;
+    const actor = actorFromProfile(profile);
+    setNoteBusy(true);
+    try {
+      let noteId = targetClosedNoteId || latestClosed?.id;
+      if (!noteId) {
+        // Si no hay nota cerrada en Firestore pero la nota está cerrada a nivel paciente, crear una nota cerrada primero
+        const snapshot = compileNotaMedicaText(
+          parseNotaFromPatient(
+            patient.historiaClinicaNom004,
+            typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+          ),
+        );
+        noteId = await createClosedNote({
+          patientId: patient.id,
+          kind,
+          title: DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Nota clínica',
+          body: snapshot,
+          autorNombre: actor.actorNombre,
+          autorCedula: actor.actorCedula,
+          autorUid: actor.actorUid,
+        });
+      }
+
+      const fullAddendaText = addendaMotivo.trim()
+        ? `[Motivo: ${addendaMotivo.trim()}]\n${addendaText.trim()}`
+        : addendaText.trim();
+
+      await appendNoteAddendum({
+        patientId: patient.id,
+        noteId,
+        texto: fullAddendaText,
+        autorNombre: actor.actorNombre,
+        autorCedula: actor.actorCedula,
+        autorUid: actor.actorUid,
+      });
+
+      onSave({
+        id: patient.id,
+        bitacora: appendAudit(patient, {
+          ...actor,
+          action: 'nota',
+          detalle: `Agregó adenda/aclaración (NOM-004 5.11) a la nota clínica${addendaMotivo ? `: ${addendaMotivo}` : ''}`,
+        }),
+      });
+
+      setShowAddendaModal(false);
+      setAddendaText('');
+      setAddendaMotivo('');
+      setTargetClosedNoteId(null);
+    } catch (e) {
+      console.error('Error al anexar adenda:', e);
+      alert('Error al registrar la adenda clínica.');
+    } finally {
+      setNoteBusy(false);
+    }
+  };
+
   const handleOpenInNewWindow = () => {
     const parsed = parseNotaFromPatient(
       patient.historiaClinicaNom004,
@@ -524,16 +595,29 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
           Nueva nota
         </button>
 
-        <button
-          type="button"
-          disabled={readOnly || noteBusy}
-          onClick={handleCloseAndSign}
-          className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1"
-          title="Cierra y firma la nota vigente. Se registrará de forma inmutable con addenda para correcciones."
-        >
-          <Lock className="w-3.5 h-3.5" />
-          Cerrar y firmar
-        </button>
+        {(latestClosed && !draftNote) || patient.notaCerrada ? (
+          <button
+            type="button"
+            disabled={readOnly || noteBusy}
+            onClick={() => handleOpenAddendaModal()}
+            className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1 bg-amber-600 hover:bg-amber-700 text-white font-bold"
+            title="Agregar adenda o nota aclaratoria según NOM-004 (5.11)"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Adenda (5.11)</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={readOnly || noteBusy}
+            onClick={handleCloseAndSign}
+            className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1"
+            title="Cierra y firma la nota vigente. Se registrará de forma inmutable con addenda para correcciones."
+          >
+            <Lock className="w-3.5 h-3.5" />
+            Cerrar y firmar
+          </button>
+        )}
 
         <button
           type="button"
@@ -694,12 +778,25 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
       ) : null}
 
       {latestClosed && !draftNote ? (
-        <div className="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100 border-b border-emerald-200 shrink-0 flex items-center gap-2">
-          <Lock className="w-3.5 h-3.5 shrink-0" />
-          Nota cerrada el {latestClosed.closedAt ? new Date(latestClosed.closedAt).toLocaleString('es-MX') : '—'}{' '}
-          · {latestClosed.autorNombre}
-          {latestClosed.autorCedula ? ` · Céd. ${latestClosed.autorCedula}` : ''}. Guardar ahora crea addenda aclaratoria.
-          {latestClosed.addenda?.length ? ` Addenda: ${latestClosed.addenda.length}.` : ''}
+        <div className="px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100 border-b border-emerald-200 shrink-0 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Nota cerrada el {latestClosed.closedAt ? new Date(latestClosed.closedAt).toLocaleString('es-MX') : '—'}{' '}
+              · {latestClosed.autorNombre}
+              {latestClosed.autorCedula ? ` · Céd. ${latestClosed.autorCedula}` : ''}. Inmutable (NOM-004 5.10).
+              {latestClosed.addenda?.length ? ` Adendas: ${latestClosed.addenda.length}.` : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleOpenAddendaModal(latestClosed.id)}
+            disabled={readOnly || noteBusy}
+            className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-black text-[11px] flex items-center gap-1 shadow-xs transition active:scale-95"
+          >
+            <Plus className="w-3 h-3" />
+            <span>+ Agregar Adenda / Nota Aclaratoria (5.11)</span>
+          </button>
         </div>
       ) : null}
 
@@ -864,16 +961,29 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
                 </kbd>
               </button>
 
-              <button
-                type="button"
-                disabled={readOnly || noteBusy}
-                onClick={handleCloseAndSign}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-teal-600 to-mdc-blue hover:from-teal-500 hover:to-sky-500 text-white shadow-md transition flex items-center gap-1.5 ring-1 ring-white/20"
-                title="Cierra y asienta la nota clínica de forma oficial (NOM-004)"
-              >
-                <Lock className="w-3.5 h-3.5 text-teal-200" />
-                <span>Firmar y Cerrar Nota</span>
-              </button>
+              {(latestClosed && !draftNote) || patient.notaCerrada ? (
+                <button
+                  type="button"
+                  disabled={readOnly || noteBusy}
+                  onClick={() => handleOpenAddendaModal()}
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white shadow-md transition flex items-center gap-1.5 ring-1 ring-white/20"
+                  title="Anexar adenda o nota aclaratoria (NOM-004 5.11)"
+                >
+                  <Plus className="w-3.5 h-3.5 text-amber-200" />
+                  <span>+ Agregar Adenda (5.11)</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={readOnly || noteBusy}
+                  onClick={handleCloseAndSign}
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-teal-600 to-mdc-blue hover:from-teal-500 hover:to-sky-500 text-white shadow-md transition flex items-center gap-1.5 ring-1 ring-white/20"
+                  title="Cierra y asienta la nota clínica de forma oficial (NOM-004)"
+                >
+                  <Lock className="w-3.5 h-3.5 text-teal-200" />
+                  <span>Firmar y Cerrar Nota</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -962,6 +1072,92 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
                 }}
               >
                 Guardar con huella
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showAddendaModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className={`w-full max-w-lg rounded-2xl border p-5 shadow-2xl ${theme.panel} ${theme.border}`}>
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className={`text-sm font-black ${theme.text}`}>Nueva Adenda / Nota Aclaratoria</h3>
+                  <p className={`text-[11px] ${theme.muted}`}>NOM-004-SSA3-2012 (Numeral 5.11) — Anexo inmutable</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddendaModal(false)}
+                className={`p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 ${theme.muted}`}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 mt-3">
+              <div className="text-xs p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 font-medium">
+                La nota médica original permanece inalterable. Esta aclaración se anexará de forma cronológica con fecha, hora y firma del médico responsable.
+              </div>
+
+              <div>
+                <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>Motivo de la Adenda / Aclaración:</label>
+                <input
+                  type="text"
+                  placeholder="Ej. Resultado de laboratorio recibido / Corrección de posología / Evolución posterior"
+                  value={addendaMotivo}
+                  onChange={(e) => setAddendaMotivo(e.target.value)}
+                  className={`w-full min-h-[38px] rounded-xl border px-3 text-xs font-medium ${theme.input}`}
+                />
+              </div>
+
+              <div>
+                <label className={`block text-xs font-bold uppercase mb-1 ${theme.muted}`}>Texto Clínico de la Adenda:</label>
+                <textarea
+                  placeholder="Describa los hallazgos, aclaraciones o adiciones clínicas pertinentes..."
+                  rows={5}
+                  value={addendaText}
+                  onChange={(e) => setAddendaText(e.target.value)}
+                  className={`w-full rounded-xl border p-3 text-xs font-medium ${theme.input}`}
+                />
+              </div>
+
+              <div className={`p-2.5 rounded-xl border ${theme.panelAlt} text-[11px] space-y-1`}>
+                <div className="flex justify-between">
+                  <span className={theme.muted}>Médico firmante:</span>
+                  <span className="font-bold">{profile?.nombre || patient.notaFirma?.nombre || 'Médico en turno'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className={theme.muted}>Cédula profesional:</span>
+                  <span className="font-bold">{profile?.cedulaProfesional || patient.notaFirma?.cedula || '—'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className={theme.muted}>Fecha y Hora de emisión:</span>
+                  <span className="font-mono">{new Date().toLocaleString('es-MX')}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                className="his-btn-secondary text-xs min-h-[38px] px-4"
+                onClick={() => setShowAddendaModal(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={!addendaText.trim() || noteBusy}
+                className="his-btn-primary text-xs min-h-[38px] px-4 bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center gap-1.5 disabled:opacity-50"
+                onClick={handleAddAddendum}
+              >
+                <Plus className="w-4 h-4" />
+                <span>Firmar y Asentar Adenda</span>
               </button>
             </div>
           </div>

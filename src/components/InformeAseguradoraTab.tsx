@@ -5,11 +5,13 @@ import { HisPanel } from './ui/HisPanel';
 import { useInsurerFormats } from '../hooks/useInsurerFormats';
 import { PdfViewer } from './PdfViewer';
 import { findInsurerForPatient, formatsWithPdf } from '../utils/insurerMatch';
-import { Shield, FileText, Download, AlertTriangle, CheckCircle2, XCircle } from '../constants/icons';
+import { Shield, FileText, Download, AlertTriangle, CheckCircle2, XCircle, Zap } from '../constants/icons';
 import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
 import { fillChubbPdf } from '../utils/chubbFill';
 import { fillMappedPdf } from '../utils/fillMappedPdf';
 import type { PdfFieldBinding } from '../utils/informeHcMap';
+import { extractInformeClinical, applyInformeToHc } from '../utils/informeHcMap';
+import { mediSwiftToAcheSwiftFormData } from '../utils/acheSwiftAdapter';
 import { isOnlyHistoriaClinicaInsurer } from '../constants/aseguradoras';
 import { openFilePreview, openUrlPreview } from '../utils/filePreview';
 import { InsurerValidator } from '../utils/insurerValidator';
@@ -22,6 +24,7 @@ interface Props {
   profile?: UserProfile | null;
   /** Abre la pestaña de nota / expediente clínico (HC del hospital). */
   onOpenClinical?: (tab: 'nota' | 'nom004') => void;
+  onSavePatient?: (patch: Partial<Patient> & { id: string }) => void;
 }
 
 function normalizeName(s: string): string {
@@ -36,7 +39,14 @@ function normalizeName(s: string): string {
  * Solo: llenado de informe médico de aseguradora (PDF siniestro).
  * No incluye finanzas ni historia clínica hospitalaria.
  */
-export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpenClinical }: Props) {
+export function InformeAseguradoraTab({
+  patient,
+  theme,
+  readOnly,
+  profile,
+  onOpenClinical,
+  onSavePatient,
+}: Props) {
   const { insurers, loading } = useInsurerFormats(true);
   const patientInsurer = useMemo(
     () => findInsurerForPatient(patient.aseguradora, insurers),
@@ -117,6 +127,52 @@ export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpe
     }
   };
 
+  const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
+
+  const handleSyncAcheSwiftToInsurer = () => {
+    try {
+      const formData = mediSwiftToAcheSwiftFormData(patient, patient.historiaClinicaNom004);
+      const clinicalExtracted = extractInformeClinical(formData);
+      
+      const patch: Partial<Patient> & { id: string } = {
+        id: patient.id,
+      };
+
+      let changesCount = 0;
+      if (clinicalExtracted && Object.keys(clinicalExtracted).length > 0) {
+        patch.historiaClinicaNom004 = applyInformeToHc(
+          patient.historiaClinicaNom004,
+          clinicalExtracted,
+        );
+        changesCount += Object.keys(clinicalExtracted).length;
+      }
+
+      // Sincronizar siniestro y poliza si estaban presentes en AcheSwift
+      if (formData.siniestro && formData.siniestro !== patient.siniestro) {
+        patch.siniestro = String(formData.siniestro);
+        changesCount++;
+      }
+      if (formData.poliza && formData.poliza !== patient.poliza) {
+        patch.poliza = String(formData.poliza);
+        changesCount++;
+      }
+      if (formData.diagnostico && !patient.diagnostico) {
+        patch.diagnostico = String(formData.diagnostico);
+        changesCount++;
+      }
+
+      if (onSavePatient && changesCount > 0) {
+        onSavePatient(patch);
+      }
+
+      setSyncSuccess(`¡Sincronización completada! Se precargaron ${changesCount || 'los'} parámetros clínicos para ${insurer?.nombre || 'la aseguradora'}.`);
+      setTimeout(() => setSyncSuccess(null), 4000);
+    } catch (e) {
+      console.error('Error al sincronizar datos clínicos:', e);
+      alert('Hubo un error al sincronizar con la Historia Clínica.');
+    }
+  };
+
   return (
     <div className="max-w-4xl space-y-4">
       <div
@@ -150,6 +206,41 @@ export function InformeAseguradoraTab({ patient, theme, readOnly, profile, onOpe
         title={`Informe — ${patient.aseguradora || 'Sin aseguradora'}`}
         subtitle={`Paciente: ${patient.nombre} · Use la nota médica ya capturada para autollenar el PDF`}
       >
+        {/* Banner de Sincronización Exitosa */}
+        {syncSuccess && (
+          <div className="p-3 mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-400 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{syncSuccess}</span>
+          </div>
+        )}
+
+        {/* Botón de Sincronización Técnica AcheSwift */}
+        <div className="p-3 mb-4 rounded-2xl bg-gradient-to-r from-blue-900/15 via-teal-900/10 to-sky-900/15 border border-sky-500/30 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-sky-500/20 text-sky-600 dark:text-sky-300">
+              <Zap className="w-5 h-5 text-amber-500 fill-amber-500" />
+            </div>
+            <div>
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                Sincronización Inteligente AcheSwift ↔ Aseguradora
+              </h4>
+              <p className={`text-[11px] ${theme.muted}`}>
+                Extrae somatometría, signos vitales, CIE-10, CIE-9, póliza y antecedentes para autocompletar el informe.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={handleSyncAcheSwiftToInsurer}
+            className="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-700 via-sky-600 to-teal-600 hover:from-blue-600 hover:to-teal-500 text-white shadow-md transition active:scale-95 flex items-center gap-2"
+          >
+            <Zap className="w-4 h-4 text-amber-300 fill-amber-300" />
+            <span>⚡ Sincronizar y Precargar datos desde Historia Clínica (Técnica AcheSwift)</span>
+          </button>
+        </div>
+
         {/* Pre-Flight Checklist de Aseguradora (Opción 3B) */}
         <div className={`p-4 mb-5 rounded-2xl border ${validation.isValidForExport ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-amber-500/10 border-amber-500/30'} space-y-3`}>
           <div className="flex flex-wrap items-center justify-between gap-2">

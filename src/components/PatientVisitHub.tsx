@@ -22,7 +22,7 @@ import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
 import { printOfficialByEventType } from '../utils/printOfficialClinical';
 import { ClinicalDocRow } from './clinical/ClinicalDocRow';
-import { Nom024PrintModal } from './clinical/Nom024PrintModal';
+import { FormatoEditorModal } from './clinical/FormatoEditorModal';
 import { subscribeClinicalNotes, hardDeleteNote, softDeleteNoteInGrace, updateNoteInGrace } from '../services/clinicalNotesService';
 import type { ClinicalNoteRecord } from '../types/clinicalNote';
 import { canHardDeleteDocument } from '../utils/documentLock';
@@ -548,13 +548,14 @@ export function PatientVisitHub({
         </div>
       )}
 
-      {/* Modal de impresión de documentos clínicos oficiales */}
-      <Nom024PrintModal
+      {/* Modal oficial de los 14 formatos clínicos de AcheSwift */}
+      <FormatoEditorModal
         isOpen={showNom024Modal}
         onClose={() => setShowNom024Modal(false)}
         patient={patient}
         theme={theme}
         profile={profile}
+        onSavePatient={onSave}
       />
     </div>
   );

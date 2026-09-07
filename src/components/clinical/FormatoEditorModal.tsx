@@ -12,6 +12,7 @@ import {
   Activity,
   User,
   Eye,
+  Folder,
 } from '../../constants/icons';
 import { printOfficialByTemplateId } from '../../utils/printOfficialClinical';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
@@ -22,6 +23,8 @@ import {
   ALL_CLINICAL_TEMPLATES,
   type ClinicalTemplateDef,
 } from '../../constants/clinicalTemplates';
+import { makeClinicalEvent, appendClinicalEvent } from '../../utils/clinicalEvents';
+import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 
 export const FORMATOS_CATALOG: ClinicalTemplateDef[] = ALL_CLINICAL_TEMPLATES;
 
@@ -33,6 +36,7 @@ interface Props {
   nota?: NotaMedicaNom004;
   theme?: Theme;
   initialFormatId?: string;
+  onSavePatient?: (patch: Partial<Patient> & { id: string }) => void;
 }
 
 export function FormatoEditorModal({
@@ -42,10 +46,12 @@ export function FormatoEditorModal({
   profile,
   nota,
   initialFormatId = 'sol_lab',
+  onSavePatient,
 }: Props) {
   const [selectedFormatId, setSelectedFormatId] = useState<string>(initialFormatId);
   const [formatData, setFormatData] = useState<Record<string, Record<string, string>>>({});
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
+  const [savedSuccessMsg, setSavedSuccessMsg] = useState<string>('');
 
   // Inicializar o cargar plantillas guardadas en localStorage
   useEffect(() => {
@@ -193,10 +199,43 @@ export function FormatoEditorModal({
         `mediswift_formato_custom_${currentDef.id}`,
         JSON.stringify(currentValues),
       );
+      setSavedSuccessMsg('Plantilla personalizada guardada con éxito. Se usará este texto predeterminado en futuras generaciones.');
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 2500);
     } catch (e) {
       console.error('Error saving format template:', e);
+    }
+  };
+
+  const handleSaveToPatientRecord = () => {
+    if (!onSavePatient) return;
+    try {
+      const actor = actorFromProfile(profile);
+      const event = makeClinicalEvent({
+        type: 'otro',
+        title: currentDef.title || currentDef.headerTitle,
+        body: JSON.stringify(currentValues),
+        createdBy: actor.actorNombre,
+      });
+      const updatedEvents = appendClinicalEvent(patient, event);
+      const updatedBitacora = appendAudit(patient, {
+        ...actor,
+        action: 'edicion',
+        detalle: `Registró documento clínico oficial: ${currentDef.title}`,
+      });
+
+      onSavePatient({
+        id: patient.id,
+        eventosClinicos: updatedEvents,
+        bitacora: updatedBitacora,
+      });
+
+      setSavedSuccessMsg(`¡Documento «${currentDef.title}» registrado y guardado exitosamente en el expediente del paciente!`);
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (e) {
+      console.error('Error al guardar documento en el expediente:', e);
+      alert('Ocurrió un problema al guardar en el expediente.');
     }
   };
 
@@ -207,6 +246,7 @@ export function FormatoEditorModal({
         ...prev,
         [currentDef.id]: { ...currentDef.defaultFields },
       }));
+      setSavedSuccessMsg('Textos institucionales predeterminados restaurados.');
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 2000);
     } catch (e) {
@@ -352,6 +392,18 @@ export function FormatoEditorModal({
 
               {/* Botones de acción directa para el formato */}
               <div className="flex items-center gap-2 flex-wrap">
+                {onSavePatient && (
+                  <button
+                    type="button"
+                    onClick={handleSaveToPatientRecord}
+                    className="py-1.5 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-teal-600 hover:from-blue-700 hover:to-teal-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition active:scale-95 min-h-[36px]"
+                    title="Guardar y asentar este documento en el expediente del paciente"
+                  >
+                    <Folder className="w-3.5 h-3.5 text-cyan-200" />
+                    <span>Guardar en Expediente</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={handleSaveCustomTemplate}
@@ -387,7 +439,7 @@ export function FormatoEditorModal({
             {savedSuccess && (
               <div className="p-2.5 mx-4 mt-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 animate-in fade-in">
                 <Check className="w-4 h-4" />
-                <span>Plantilla personalizada guardada con éxito. Se usará este texto en futuras generaciones.</span>
+                <span>{savedSuccessMsg || 'Operación guardada con éxito.'}</span>
               </div>
             )}
 
@@ -416,6 +468,16 @@ export function FormatoEditorModal({
                 >
                   Cerrar
                 </button>
+                {onSavePatient && (
+                  <button
+                    type="button"
+                    onClick={handleSaveToPatientRecord}
+                    className="py-2 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white text-xs font-black flex items-center gap-2 shadow-md transition active:scale-95"
+                  >
+                    <Folder className="w-4 h-4 text-teal-200" />
+                    <span>Guardar en Expediente</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleOpenWindow}
