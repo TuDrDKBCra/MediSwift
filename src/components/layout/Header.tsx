@@ -1,7 +1,6 @@
 import type { ConnectionStatus } from '../../hooks/useAuth';
 import type { ThemeMode } from '../../hooks/useThemeMode';
 import type { AppSection } from '../../constants/navigation';
-import { APP_SECTIONS, PRIMARY_NAV } from '../../constants/navigation';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
 import { BrandLogo } from '../BrandLogo';
@@ -11,7 +10,6 @@ import { BRAND_NAME, BRAND_SHORT, BRAND_LOCATION } from '../../constants/brandMe
 import { HomeClock } from './HomeClock';
 import { HeaderAttention } from './HeaderAttention';
 import type { AttentionItem, AttentionPriority } from '../../constants/attention';
-import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 import type { Notification } from '../../types';
 import type { RolePreviewState } from '../AdminRolePreviewModal';
 import { ROLE_LABELS } from '../../constants/permissions';
@@ -71,7 +69,7 @@ export function Header({
   profile,
   identity,
   unreadMessages = 0,
-  pharmacyPending = 0,
+  pharmacyPending: _pharmacyPending = 0,
   isAdminAccount = false,
   canCreatePatient,
   canGoBack = false,
@@ -115,9 +113,6 @@ export function Header({
         ? 'Conectando'
         : 'Sin conexión';
 
-  const visibleSections = APP_SECTIONS.filter(
-    (s) => PRIMARY_NAV.includes(s.id) && allowedSections.includes(s.id),
-  );
   const showSidebarToggle =
     activeSection === 'urgencias' && allowedSections.includes('urgencias');
 
@@ -187,74 +182,31 @@ export function Header({
         </button>
       </div>
 
-      {/* Menú principal centrado con los 5 módulos operativos esenciales */}
-      <nav
-        className="hidden md:flex items-center justify-center gap-1 lg:gap-1.5 text-xs flex-1 min-w-0 overflow-x-auto mx-2 py-1 no-scrollbar"
-        aria-label="Módulos esenciales del sistema"
-      >
-        {visibleSections.map((s) => {
-          const Icon = s.icon;
-          const active = activeSection === s.id;
-          const badge =
-            (s.id === 'comunicacion' && unreadMessages > 0) ||
-            (s.id === 'farmacia' && pharmacyPending > 0);
-          const badgeCount = s.id === 'farmacia' ? pharmacyPending : unreadMessages;
-          const alertPriority = sectionAlerts[s.id] ?? null;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => onSectionChange(s.id)}
-              className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl transition min-h-[38px] shrink-0 ${
-                active
-                  ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
-                  : 'text-slate-100 hover:text-white hover:bg-white/15 font-semibold'
-              }`}
-              aria-current={active ? 'page' : undefined}
-              aria-label={s.label}
-              title={s.label}
-            >
-              <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden />
-              <span className="whitespace-nowrap font-semibold text-xs">
-                {s.label}
-              </span>
-              {badge ? (
-                <span
-                  className="ml-0.5 min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1"
-                  aria-label={`${badgeCount} pendientes`}
-                >
-                  {badgeCount > 9 ? '9+' : badgeCount}
-                </span>
-              ) : null}
-              {alertPriority ? (
-                <span
-                  className={`absolute top-0.5 right-0.5 w-2 h-2 rounded-full ring-2 ring-mdc-navy ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                  aria-hidden
-                />
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Controles del extremo derecho */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {/* Buscador Global Rápido (Ctrl+K / Cmd+K) */}
-        {onOpenUniversalSearch && (
+      {/* Buscador Global Rápido Central Expandido */}
+      {onOpenUniversalSearch ? (
+        <div className="flex-1 max-w-xl mx-2 hidden sm:flex items-center">
           <button
             type="button"
             onClick={onOpenUniversalSearch}
-            className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[36px]"
+            className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[36px]"
             title="Buscar paciente o folio... (Ctrl+K)"
             aria-label="Buscar paciente o folio... (Ctrl+K)"
           >
-            <Search className="w-3.5 h-3.5 text-mdc-teal shrink-0" />
-            <span className="hidden xl:inline text-slate-200">Buscar paciente o folio...</span>
-            <kbd className="hidden sm:inline-flex items-center font-mono text-[10px] bg-black/30 border border-white/20 px-1.5 py-0.5 rounded text-slate-300">
-              Ctrl+K
+            <div className="flex items-center gap-2 min-w-0">
+              <Search className="w-4 h-4 text-mdc-teal shrink-0" />
+              <span className="truncate text-slate-300">Buscar paciente o folio en todo el hospital...</span>
+            </div>
+            <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/30 border border-white/20 px-2 py-0.5 rounded text-teal-200">
+              Ctrl + K
             </kbd>
           </button>
-        )}
+        </div>
+      ) : (
+        <div className="flex-1" />
+      )}
+
+      {/* Controles del extremo derecho */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 
         <HomeClock variant="header" />
 

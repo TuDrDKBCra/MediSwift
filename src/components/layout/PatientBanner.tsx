@@ -67,7 +67,7 @@ export function PatientBanner({
   onEditDemographics,
   onOpenHistoriaClinica,
   onClosePatient,
-  onNavigateClinicalTab,
+  onNavigateClinicalTab: _onNavigateClinicalTab,
   onSelectClinicalFormat,
   onPrevPatient,
   onNextPatient,
@@ -441,29 +441,7 @@ export function PatientBanner({
         </div>
       )}
 
-      {/* Acceso directo a las pestañas clínicas principales desde el banner */}
-      {onNavigateClinicalTab && !compact && (
-        <div className="bg-slate-100/90 dark:bg-slate-900/90 px-4 py-1.5 flex flex-wrap items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 text-xs">
-          <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 mr-1 hidden sm:inline">
-            Atención clínica:
-          </span>
-          {[
-            { id: 'signos', label: '1. Triage y Signos' },
-            { id: 'nota', label: '2. Consulta NOM-004' },
-            { id: 'receta', label: '3. Receta y Farmacia' },
-            { id: 'nom004', label: '4. Expediente Digital' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onNavigateClinicalTab(t.id)}
-              className="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 shadow-2xs transition"
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
+
 
       {/* Ficha técnica con datos del paciente */}
       {!compact && (

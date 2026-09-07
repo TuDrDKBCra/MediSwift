@@ -26,6 +26,7 @@ import { useAppModals } from './hooks/useAppModals';
 import { Header } from './components/layout/Header';
 import { HisDashboard } from './components/layout/HisDashboard';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
+import { AppSidebar } from './components/layout/AppSidebar';
 import { AppSecurityBoundary } from './components/layout/AppSecurityBoundary';
 import { AppBanners } from './components/layout/AppBanners';
 import { Breadcrumbs } from './components/layout/Breadcrumbs';
@@ -426,6 +427,15 @@ export default function App() {
         )}
 
         <div id="contenido-principal" className="flex-1 flex overflow-hidden min-h-0" tabIndex={-1}>
+          <AppSidebar
+            activeSection={activeSection}
+            allowedSections={allowedSections}
+            unreadMessages={unreadCount}
+            pharmacyPending={pharmacyPending}
+            sectionAlerts={sectionAlerts}
+            onSectionChange={handleSectionChange}
+            isDark={isDark}
+          />
           <AppMainContent
             nav={nav}
             roleSim={roleSim}
