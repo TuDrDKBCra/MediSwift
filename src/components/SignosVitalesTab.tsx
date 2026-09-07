@@ -105,7 +105,30 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
       else glucStatus = { label: 'Hiperglucemia severa (>200 mg/dL)', color: 'text-red-600 bg-red-500/10 font-bold' };
     }
 
-    return { pam, pas, pad, shockIndex, satStatus, tempStatus, glucStatus };
+    // IMC (Índice de Masa Corporal) a partir de peso (kg) y talla (cm)
+    const pesoNum = Number(signos.peso);
+    const tallaNum = Number(signos.talla);
+    let imcValue: number | null = null;
+    let imcStatus: { label: string; color: string; categoria: string } | null = null;
+    if (!isNaN(pesoNum) && pesoNum > 0 && !isNaN(tallaNum) && tallaNum > 0) {
+      const tallaMetros = tallaNum > 3 ? tallaNum / 100 : tallaNum;
+      imcValue = Number((pesoNum / (tallaMetros * tallaMetros)).toFixed(1));
+      if (imcValue < 18.5) {
+        imcStatus = { label: `IMC ${imcValue} · Bajo peso`, color: 'text-blue-500 bg-blue-500/10', categoria: 'Bajo peso' };
+      } else if (imcValue <= 24.9) {
+        imcStatus = { label: `IMC ${imcValue} · Normal`, color: 'text-emerald-600 bg-emerald-500/10', categoria: 'Normal' };
+      } else if (imcValue <= 29.9) {
+        imcStatus = { label: `IMC ${imcValue} · Sobrepeso`, color: 'text-amber-700 bg-amber-500/10', categoria: 'Sobrepeso' };
+      } else if (imcValue <= 34.9) {
+        imcStatus = { label: `IMC ${imcValue} · Obesidad I`, color: 'text-orange-600 bg-orange-500/10 font-bold', categoria: 'Obesidad grado I' };
+      } else if (imcValue <= 39.9) {
+        imcStatus = { label: `IMC ${imcValue} · Obesidad II`, color: 'text-red-600 bg-red-500/10 font-bold', categoria: 'Obesidad grado II' };
+      } else {
+        imcStatus = { label: `IMC ${imcValue} · Obesidad III`, color: 'text-purple-600 bg-purple-500/10 font-bold', categoria: 'Obesidad grado III' };
+      }
+    }
+
+    return { pam, pas, pad, shockIndex, satStatus, tempStatus, glucStatus, imcValue, imcStatus };
   }, [signos]);
 
   // Glasgow total
@@ -265,6 +288,35 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             {clinicalCalculations.glucStatus && (
               <span className={`inline-block text-[10px] px-2 py-0.5 rounded mt-1 ${clinicalCalculations.glucStatus.color}`}>
                 {clinicalCalculations.glucStatus.label}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <Input
+              label="Peso (kg)"
+              name="peso"
+              value={signos.peso || ''}
+              onChange={handleChange}
+              theme={theme}
+              placeholder="70"
+              readOnly={fieldsLocked}
+            />
+          </div>
+
+          <div>
+            <Input
+              label="Talla (cm)"
+              name="talla"
+              value={signos.talla || ''}
+              onChange={handleChange}
+              theme={theme}
+              placeholder="170"
+              readOnly={fieldsLocked}
+            />
+            {clinicalCalculations.imcStatus && (
+              <span className={`inline-block text-[10px] px-2 py-0.5 rounded mt-1 ${clinicalCalculations.imcStatus.color}`}>
+                {clinicalCalculations.imcStatus.label}
               </span>
             )}
           </div>

@@ -20,6 +20,7 @@ import {
   prefixForInsurer,
 } from '../utils/patientFolio';
 import { parseMexicanFullName, formatPatientFullName } from '../utils/pdfFormHelpers';
+import { validateCurp } from '../utils/curpValidator';
 
 export interface PatientEditPayload {
   updates: Partial<Patient> & { id: string };
@@ -57,6 +58,15 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   const [nombre, setNombre] = useState(patient.nombre || initialParsed.nombreCompleto);
   const [fechaNacimiento, setFechaNacimiento] = useState(patient.fechaNacimiento ?? '');
   const [sexo, setSexo] = useState<'M' | 'F' | ''>((patient.sexo as 'M' | 'F') ?? '');
+  const [curp, setCurp] = useState(patient.curp ?? '');
+  const [estadoNacimiento, setEstadoNacimiento] = useState(patient.estadoNacimiento ?? '');
+  const [curpStatus, setCurpStatus] = useState<{ isValid: boolean; message: string } | null>(() => {
+    if (!patient.curp) return null;
+    const res = validateCurp(patient.curp);
+    return res.isValid
+      ? { isValid: true, message: `CURP validada ante RENAPO (${res.estadoNacimiento})` }
+      : { isValid: false, message: res.error || 'CURP no válida' };
+  });
   const [aseguradora, setAseguradora] = useState(patient.aseguradora);
   const [prioridad, setPrioridad] = useState(patient.prioridad);
   const [poliza, setPoliza] = useState(patient.poliza ?? '');
@@ -66,6 +76,27 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   const [paseMedicoFile, setPaseMedicoFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleCurpChange = (val: string) => {
+    const raw = val.trim().toUpperCase();
+    setCurp(raw);
+    if (!raw) {
+      setCurpStatus(null);
+      return;
+    }
+    const res = validateCurp(raw);
+    if (res.isValid) {
+      setCurpStatus({ isValid: true, message: `CURP validada ante RENAPO (${res.estadoNacimiento})` });
+      if (res.fechaNacimiento) setFechaNacimiento(res.fechaNacimiento);
+      if (res.sexo) setSexo(res.sexo);
+      if (res.estadoNacimiento) setEstadoNacimiento(res.estadoNacimiento);
+    } else {
+      setCurpStatus({
+        isValid: false,
+        message: res.error || (raw.length < 18 ? `Faltan ${18 - raw.length} caracteres (18 requeridos)` : 'CURP inválida'),
+      });
+    }
+  };
   const [folioPrefix, setFolioPrefix] = useState(
     patient.folioPrefijo || prefixForInsurer(patient.aseguradora),
   );
@@ -147,6 +178,8 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
       nombre: canonicalNombre,
       fechaNacimiento: fechaNacimiento || undefined,
       sexo: sexo || undefined,
+      curp: curp.trim().toUpperCase() || undefined,
+      estadoNacimiento: estadoNacimiento || undefined,
       aseguradora,
       folioPrefijo: folioPrefix.trim().toUpperCase(),
       folioNumero: serialReady,
@@ -276,6 +309,48 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                 className={`mt-1 block w-full rounded-lg border min-h-[40px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
               />
             </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label htmlFor="edit-curp" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                CURP (Clave Única de Registro de Población)
+              </label>
+              {curpStatus && (
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    curpStatus.isValid
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                  }`}
+                >
+                  {curpStatus.isValid ? '✓ RENAPO' : 'Revisión'}
+                </span>
+              )}
+            </div>
+            <input
+              id="edit-curp"
+              name="curp"
+              type="text"
+              maxLength={18}
+              value={curp}
+              onChange={(e) => handleCurpChange(e.target.value)}
+              placeholder="18 caracteres alfanuméricos (ej. ABCD900101HBCXYZ01)"
+              autoComplete="off"
+              spellCheck={false}
+              className={`mt-1 font-mono uppercase tracking-wider block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+            />
+            {curpStatus && (
+              <p
+                className={`mt-1 text-xs font-semibold ${
+                  curpStatus.isValid
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-amber-600 dark:text-amber-400'
+                }`}
+              >
+                {curpStatus.message}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

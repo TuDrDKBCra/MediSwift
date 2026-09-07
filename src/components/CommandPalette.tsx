@@ -40,8 +40,12 @@ export function CommandPalette({
         const nameMatch = (p.nombre || '').toLowerCase().includes(q);
         const folioMatch = displayFolio(p).toLowerCase().includes(q);
         const idMatch = (p.id || '').toLowerCase().includes(q);
+        const curpMatch = ((p as { curp?: string }).curp || '').toLowerCase().includes(q);
+        const camaMatch = (String(p.camaLabel || p.cama || p.habitacion || '')).toLowerCase().includes(q);
+        const diagMatch = (typeof p.diagnostico === 'string' ? p.diagnostico : '').toLowerCase().includes(q) ||
+          ((p.historiaClinicaNom004 as { diagnostico?: string } | undefined)?.diagnostico || '').toLowerCase().includes(q);
         const aseMatch = (p.aseguradora || '').toLowerCase().includes(q);
-        return nameMatch || folioMatch || idMatch || aseMatch;
+        return nameMatch || folioMatch || idMatch || curpMatch || camaMatch || diagMatch || aseMatch;
       })
       .slice(0, 10);
   }, [patients, query]);
@@ -99,7 +103,7 @@ export function CommandPalette({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre, folio (MDCXLS-0042) o aseguradora… (Ctrl + K)"
+            placeholder="Buscar por nombre, folio, CURP, cama o diagnóstico… (Ctrl + K)"
             className="flex-1 bg-transparent border-none outline-hidden text-sm font-semibold placeholder:text-slate-400 dark:placeholder:text-slate-500"
           />
           <button

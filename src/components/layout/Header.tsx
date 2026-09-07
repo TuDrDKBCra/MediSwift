@@ -239,6 +239,23 @@ export function Header({
 
       {/* Controles del extremo derecho */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Buscador Global Rápido (Ctrl+K / Cmd+K) */}
+        {onOpenUniversalSearch && (
+          <button
+            type="button"
+            onClick={onOpenUniversalSearch}
+            className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-100 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[36px]"
+            title="Buscar paciente o folio... (Ctrl+K)"
+            aria-label="Buscar paciente o folio... (Ctrl+K)"
+          >
+            <Search className="w-3.5 h-3.5 text-mdc-teal shrink-0" />
+            <span className="hidden xl:inline text-slate-200">Buscar paciente o folio...</span>
+            <kbd className="hidden sm:inline-flex items-center font-mono text-[10px] bg-black/30 border border-white/20 px-1.5 py-0.5 rounded text-slate-300">
+              Ctrl+K
+            </kbd>
+          </button>
+        )}
+
         <HomeClock variant="header" />
 
         {/* Chip compacto de simulación de rol o demo */}

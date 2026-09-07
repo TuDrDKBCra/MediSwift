@@ -6,6 +6,7 @@ import {
   FileText,
   ChevronDown,
   ClipboardList,
+  Download,
 } from '../../constants/icons';
 import {
   printHojaIndicaciones,
@@ -25,6 +26,7 @@ import {
 } from '../../utils/print';
 import { openAcheSwiftWindow } from './AcheSwiftLauncher';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
+import { DgisXmlService, type DgisPackageType } from '../../services/dgisXmlService';
 
 interface Props {
   patient: Patient;
@@ -381,6 +383,39 @@ export function ClinicalActionDropdown({
             ))}
           </div>
           ))}
+
+          {/* Sección de Exportación Oficial DGIS */}
+          <div className="p-2 space-y-1 bg-slate-50/60 dark:bg-slate-800/40">
+            <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center justify-between">
+              <span>Exportación Oficial DGIS</span>
+              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">NOM-024</span>
+            </div>
+            <div className="grid grid-cols-1 gap-1">
+              {[
+                { type: 'GIIS-B014' as DgisPackageType, label: 'Urgencias y Triage (GIIS-B014)', desc: 'Dataset de triage Manchester y estabilización' },
+                { type: 'GIIS-B001' as DgisPackageType, label: 'Consulta Externa (GIIS-B001)', desc: 'Dataset de atención ambulatoria y valoración' },
+                { type: 'GIIS-B002' as DgisPackageType, label: 'Egreso Hospitalario (GIIS-B002)', desc: 'Dataset de cama, alta y estancia hospitalaria' },
+              ].map((pkg) => (
+                <button
+                  key={pkg.type}
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    DgisXmlService.downloadXml(pkg.type, patient, nota);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2 transition"
+                >
+                  <div className="p-1 rounded bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <Download className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[11px]">{pkg.label}</div>
+                    <div className="text-[9px] font-normal text-slate-400 truncate">{pkg.desc}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

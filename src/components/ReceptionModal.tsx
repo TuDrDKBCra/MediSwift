@@ -28,6 +28,7 @@ import {
   prefixForInsurer,
 } from '../utils/patientFolio';
 import { stayFlagsForAdmission } from '../constants/clinicalWorkflow';
+import { validateCurp } from '../utils/curpValidator';
 
 export interface ReceptionSubmitPayload {
   patient: Patient;
@@ -73,6 +74,9 @@ export const ReceptionModal: FC<Props> = ({
   const [siniestro, setSiniestro] = useState('');
   const [mecanismo, setMecanismo] = useState('');
   const [sexo, setSexo] = useState<'M' | 'F' | ''>('');
+  const [curp, setCurp] = useState('');
+  const [estadoNacimiento, setEstadoNacimiento] = useState('');
+  const [curpStatus, setCurpStatus] = useState<{ isValid: boolean; message: string } | null>(null);
   const [hospitalizado, setHospitalizado] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [identificacionFile, setIdentificacionFile] = useState<File | null>(null);
@@ -82,6 +86,30 @@ export const ReceptionModal: FC<Props> = ({
   const [linkedPatient, setLinkedPatient] = useState<Patient | null>(null);
   const [confirmDifferentPerson, setConfirmDifferentPerson] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
+
+  const handleCurpChange = (val: string) => {
+    const raw = val.trim().toUpperCase();
+    setCurp(raw);
+    if (!raw) {
+      setCurpStatus(null);
+      return;
+    }
+    const res = validateCurp(raw);
+    if (res.isValid) {
+      setCurpStatus({ isValid: true, message: `CURP validada ante RENAPO (${res.estadoNacimiento})` });
+      if (res.fechaNacimiento) {
+        setFechaNacimiento(res.fechaNacimiento);
+        if (res.edad !== undefined) setEdad(String(res.edad));
+      }
+      if (res.sexo) setSexo(res.sexo);
+      if (res.estadoNacimiento) setEstadoNacimiento(res.estadoNacimiento);
+    } else {
+      setCurpStatus({
+        isValid: false,
+        message: res.error || (raw.length < 18 ? `Faltan ${18 - raw.length} caracteres (18 requeridos)` : 'CURP inválida'),
+      });
+    }
+  };
   const initialPrefix = prefixForInsurer('Consultas privadas');
   const [folioPrefix, setFolioPrefix] = useState<string>(initialPrefix);
   const [folioSerial, setFolioSerial] = useState(() => nextFolioSerial(patients, initialPrefix));
@@ -134,6 +162,15 @@ export const ReceptionModal: FC<Props> = ({
       else if (patient.edad) setEdad(String(patient.edad));
     }
     if (patient.sexo === 'M' || patient.sexo === 'F') setSexo(patient.sexo);
+    if (patient.curp) {
+      setCurp(patient.curp);
+      const res = validateCurp(patient.curp);
+      if (res.isValid) {
+        setCurpStatus({ isValid: true, message: `CURP validada ante RENAPO (${res.estadoNacimiento})` });
+        if (res.estadoNacimiento) setEstadoNacimiento(res.estadoNacimiento);
+      }
+    }
+    if (patient.estadoNacimiento) setEstadoNacimiento(patient.estadoNacimiento);
     if (patient.aseguradora) setAseguradora(patient.aseguradora);
     if (patient.poliza) setPoliza(patient.poliza);
     if (patient.siniestro) setSiniestro(patient.siniestro);
@@ -207,6 +244,10 @@ export const ReceptionModal: FC<Props> = ({
     }
     if (data.sexo) {
       setSexo(data.sexo);
+      count++;
+    }
+    if (data.curp) {
+      handleCurpChange(data.curp);
       count++;
     }
     if (count > 0 || data.curp) {
@@ -315,6 +356,8 @@ export const ReceptionModal: FC<Props> = ({
         : (parseInt(edad, 10) || 0),
       fechaNacimiento: fechaNacimiento || undefined,
       sexo: sexo || undefined,
+      curp: curp.trim().toUpperCase() || undefined,
+      estadoNacimiento: estadoNacimiento || undefined,
       poliza: poliza.trim() || undefined,
       siniestro: siniestro.trim() || undefined,
       mecanismo: mecanismo.trim() || undefined,
@@ -559,6 +602,48 @@ export const ReceptionModal: FC<Props> = ({
                   Confirmo que es otra persona y debe crearse un folio nuevo
                 </span>
               </label>
+            )}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label htmlFor="curp" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                CURP (Clave Única de Registro de Población)
+              </label>
+              {curpStatus && (
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    curpStatus.isValid
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                  }`}
+                >
+                  {curpStatus.isValid ? '✓ RENAPO' : 'Revisión'}
+                </span>
+              )}
+            </div>
+            <input
+              id="curp"
+              name="curp"
+              type="text"
+              maxLength={18}
+              value={curp}
+              onChange={(e) => handleCurpChange(e.target.value)}
+              placeholder="18 caracteres alfanuméricos (ej. ABCD900101HBCXYZ01)"
+              autoComplete="off"
+              spellCheck={false}
+              className={`mt-1 font-mono uppercase tracking-wider block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+            />
+            {curpStatus && (
+              <p
+                className={`mt-1 text-xs font-semibold ${
+                  curpStatus.isValid
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-amber-600 dark:text-amber-400'
+                }`}
+              >
+                {curpStatus.message}
+              </p>
             )}
           </div>
 

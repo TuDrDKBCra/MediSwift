@@ -96,6 +96,20 @@ export function Breadcrumbs({
           </span>
         </>
       )}
+
+      {/* Botón de escape rápido en la esquina derecha */}
+      {patient && onClearPatient && (
+        <div className="ml-auto pl-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => onClearPatient()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 bg-white/70 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-300 dark:border-slate-700 transition shadow-2xs"
+            title="Deseleccionar paciente y regresar a la lista"
+          >
+            <span>← Volver a lista de pacientes</span>
+          </button>
+        </div>
+      )}
     </nav>
   );
 }

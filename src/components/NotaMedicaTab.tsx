@@ -40,6 +40,8 @@ import {
   formatAuditWhen,
 } from '../utils/auditLog';
 import { syncPatientFinanzas } from '../services/billingEngine';
+import { Cie9Selector } from './clinical/Cie9Selector';
+import type { Cie9Item } from '../services/cie9Service';
 
 
 interface Props {
@@ -106,10 +108,19 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
   const [iframeGen, setIframeGen] = useState(0);
   const [showResumenModal, setShowResumenModal] = useState(false);
   const [showBitacora, setShowBitacora] = useState(false);
+  const [showCie9Panel, setShowCie9Panel] = useState(false);
   const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
   const [noteBusy, setNoteBusy] = useState(false);
   const [editNote, setEditNote] = useState<ClinicalNoteRecord | null>(null);
   const isAdmin = profile?.role === 'administradora';
+
+  const handleCie9Change = (newItems: Cie9Item[]) => {
+    if (readOnly) return;
+    onSave({
+      id: patient.id,
+      procedimientosCie9: newItems,
+    });
+  };
 
   const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id || '')}&nombre=${encodeURIComponent(patient.nombre || '')}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}`;
 
@@ -592,10 +603,43 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
               >
                 Bitácora de Auditoría
               </button>
+              <button
+                type="button"
+                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-blue-700 dark:text-blue-300"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setShowCie9Panel((v) => !v);
+                }}
+              >
+                Procedimientos CIE-9-MC {(patient.procedimientosCie9?.length ?? 0) > 0 ? `(${patient.procedimientosCie9?.length})` : ''}
+              </button>
             </div>
           )}
         </div>
       </div>
+
+      {showCie9Panel && (
+        <div className={`px-4 py-3 border-b shadow-inner shrink-0 ${theme.panelAlt} ${theme.border}`}>
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200 dark:border-slate-700">
+            <span className="text-xs font-bold uppercase tracking-wider text-blue-900 dark:text-blue-300">
+              Catálogo Oficial de Procedimientos CIE-9-MC
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowCie9Panel(false)}
+              className="text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            >
+              ✕ Cerrar
+            </button>
+          </div>
+          <Cie9Selector
+            selectedItems={patient.procedimientosCie9 || []}
+            onChange={handleCie9Change}
+            theme={theme}
+            readOnly={readOnly}
+          />
+        </div>
+      )}
 
       {alergias ? (
         <div className="px-3 py-1.5 text-xs font-semibold bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200 border-b border-red-200 shrink-0 flex items-center gap-2">

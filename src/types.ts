@@ -57,12 +57,15 @@ export interface Patient {
   edad: number;
   fechaNacimiento?: string;
   sexo?: 'M' | 'F' | '';
+  curp?: string;
+  estadoNacimiento?: string;
   identificacionScan?: PatientDocumentScan;
   paseMedicoScan?: PatientDocumentScan;
   poliza?: string;
   siniestro?: string;
   mecanismo?: string;
   especialidad?: string;
+  procedimientosCie9?: Array<{ codigo: string; descripcion: string; categoria?: string }>;
   signosVitales?: SignosVitales;
   solicitudes?: Solicitudes;
   notaMedica?: string;
@@ -237,6 +240,8 @@ export interface SignosVitales {
   temp?: string;
   glucosa?: string;
   satO2?: string;
+  peso?: string;
+  talla?: string;
   notasTriage?: string;
 }
 
