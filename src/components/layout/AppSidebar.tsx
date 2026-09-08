@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS, PRIMARY_NAV, SECONDARY_NAV } from '../../constants/navigation';
-import { MODULOS_HIS } from '../../constants/catalogs';
+import { MODULOS_HIS, MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
 import { MODULE_ICONS, ChevronLeft, ChevronRight } from '../../constants/icons';
 import type { ClinicalTabId } from '../../types/auth';
 import type { AttentionPriority } from '../../constants/attention';
@@ -22,6 +22,9 @@ interface Props {
   hasActivePatient?: boolean;
   missingHistoriaClinica?: boolean;
   tabAlerts?: Partial<Record<ClinicalTabId, AttentionPriority | null>>;
+  // Submódulos de Seguros y Finanzas
+  activeSegurosTab?: SegurosSubTab;
+  onSegurosTabChange?: (subTab: SegurosSubTab) => void;
 }
 
 const STORAGE_KEY = 'mediswift_app_sidebar_collapsed';
@@ -40,6 +43,8 @@ export function AppSidebar({
   hasActivePatient = false,
   missingHistoriaClinica = false,
   tabAlerts = {},
+  activeSegurosTab = 'cobranza',
+  onSegurosTabChange,
 }: Props) {
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -221,6 +226,58 @@ export function AppSidebar({
                             className={`w-1.5 h-1.5 rounded-full ring-1 ring-slate-900 shrink-0 ${ATTENTION_DOT_CLASS[subAlert]}`}
                             aria-hidden
                           />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Sub-módulos de Seguros anidados bajo Aseguradoras */}
+              {s.id === 'aseguradoras' && active && (
+                <div
+                  className={`${
+                    collapsed
+                      ? 'flex flex-col items-center py-1 space-y-1 border-l-2 border-sky-500/40 ml-4 pl-1'
+                      : 'ml-3 pl-2.5 border-l-2 border-sky-500/40 py-1 space-y-1'
+                  }`}
+                  role="group"
+                  aria-label="Sub-encabezados del módulo de seguros"
+                >
+                  {!collapsed && (
+                    <div className="text-[9px] font-black uppercase tracking-wider text-sky-300/80 px-1 py-0.5">
+                      Apartados
+                    </div>
+                  )}
+                  {MODULOS_SEGUROS.map((st) => {
+                    const SubIcon = MODULE_ICONS[st.iconKey];
+                    const isTabActive = activeSegurosTab === st.id;
+
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!active) onSectionChange('aseguradoras');
+                          onSegurosTabChange?.(st.id);
+                        }}
+                        className={`relative w-full flex items-center gap-2 rounded-lg text-xs transition min-h-[34px] ${
+                          collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5'
+                        } ${
+                          isTabActive
+                            ? 'bg-sky-500/25 text-sky-200 font-bold border border-sky-400/40 shadow-xs'
+                            : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium'
+                        }`}
+                        title={collapsed ? st.label : undefined}
+                        aria-current={isTabActive ? 'true' : undefined}
+                      >
+                        {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
+
+                        {!collapsed && (
+                          <span className="truncate flex-1 text-left text-[11px]">
+                            {st.label}
+                          </span>
                         )}
                       </button>
                     );

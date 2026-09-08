@@ -109,6 +109,7 @@ export const MODULE_ICONS: Record<string, LucideIcon> = {
   nom004: ClipboardList,
   finanzas: Wallet,
   informe: Shield,
+  tarifario: DollarSign,
   /** @deprecated alias */
   aseguradoras: Shield,
 };

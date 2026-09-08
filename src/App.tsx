@@ -41,6 +41,7 @@ import { LOCKED_IDENTITY_KEY } from './constants/session';
 import { useRoleAttention } from './hooks/useRoleAttention';
 import type { AppSection } from './constants/navigation';
 import type { ClinicalTabId } from './types/auth';
+import type { SegurosSubTab } from './constants/catalogs';
 import type { AttentionItem } from './constants/attention';
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
@@ -137,6 +138,7 @@ export default function App() {
   } = useUserAccessibility(uiProfile);
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [activeSegurosTab, setActiveSegurosTab] = useState<SegurosSubTab>('cobranza');
 
   // Global listener for Ctrl+K / Cmd+K Universal Search
   useEffect(() => {
@@ -452,12 +454,16 @@ export default function App() {
             hasActivePatient={Boolean(activePatient)}
             missingHistoriaClinica={Boolean(activePatient && !activePatient.historiaClinicaNom004)}
             tabAlerts={clinicalTabAlerts}
+            activeSegurosTab={activeSegurosTab}
+            onSegurosTabChange={setActiveSegurosTab}
           />
           <AppMainContent
             nav={nav}
             roleSim={roleSim}
             theme={theme}
             isDark={isDark}
+            activeSegurosTab={activeSegurosTab}
+            onSegurosTabChange={setActiveSegurosTab}
             patients={patients}
             loadingPatients={loadingPatients}
             medStock={medStock}

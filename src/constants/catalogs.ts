@@ -166,3 +166,12 @@ export const MODULOS_HIS = [
   { id: 'receta', label: 'Receta', iconKey: 'receta', group: 'clinica' as const, shortcut: '4' },
   { id: 'nom004', label: 'Resumen Clínico', iconKey: 'nom004', group: 'clinica' as const, shortcut: '5' },
 ] as const;
+
+export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario';
+
+export const MODULOS_SEGUROS = [
+  { id: 'cobranza' as const, label: 'Cobranza', iconKey: 'finanzas' },
+  { id: 'informes' as const, label: 'Informes', iconKey: 'informe' },
+  { id: 'tarifario' as const, label: 'Tarifario', iconKey: 'tarifario' },
+] as const;
+

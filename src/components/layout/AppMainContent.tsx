@@ -14,6 +14,7 @@ import type { RoleSimulationState } from '../../hooks/useRoleSimulation';
 import { getAllowedTabs, canAccessSection } from '../../constants/permissions';
 import { HomeDashboard } from './HomeDashboard';
 import { SegurosHub } from '../SegurosHub';
+import type { SegurosSubTab } from '../../constants/catalogs';
 import { UrgenciasWorkspace } from './UrgenciasWorkspace';
 
 // Lazy-loaded secondary modules to ensure efficient code splitting
@@ -88,6 +89,8 @@ export interface AppMainContentProps {
   onViewClinicalTab?: (tab: ClinicalTabId) => void;
   triggerNotification: (text: string, type?: Notification['type']) => void;
   onImportAcheSwift?: () => Promise<{ imported: number; updated: number; total: number }>;
+  activeSegurosTab?: SegurosSubTab;
+  onSegurosTabChange?: (tab: SegurosSubTab) => void;
 }
 
 export function AppMainContent({
@@ -130,6 +133,8 @@ export function AppMainContent({
   onViewClinicalTab,
   triggerNotification,
   onImportAcheSwift,
+  activeSegurosTab,
+  onSegurosTabChange,
 }: AppMainContentProps) {
   const {
     activeSection,
@@ -369,6 +374,8 @@ export function AppMainContent({
             servicePrices={servicePrices}
             profile={uiProfile}
             onNotify={triggerNotification}
+            activeSubTab={activeSegurosTab}
+            onSubTabChange={onSegurosTabChange}
           />
         </main>
       )}

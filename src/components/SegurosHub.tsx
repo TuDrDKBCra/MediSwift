@@ -5,7 +5,6 @@ import type { UserProfile } from '../types/auth';
 import {
   Wallet,
   Shield,
-  DollarSign,
   Users,
   Building2,
 } from '../constants/icons';
@@ -42,6 +41,8 @@ export interface SegurosHubProps {
   servicePrices?: ServicePrice[];
   profile?: UserProfile | null;
   onNotify?: (text: string, type?: 'success' | 'error') => void;
+  activeSubTab?: SegurosSubTab;
+  onSubTabChange?: (tab: SegurosSubTab) => void;
 }
 
 /**
@@ -62,8 +63,11 @@ export function SegurosHub({
   servicePrices = [],
   profile,
   onNotify,
+  activeSubTab: activeSubTabProp,
+  onSubTabChange: _onSubTabChange,
 }: SegurosHubProps) {
-  const [activeSubTab, setActiveSubTab] = useState<SegurosSubTab>('cobranza');
+  const [internalSubTab] = useState<SegurosSubTab>('cobranza');
+  const activeSubTab = activeSubTabProp ?? internalSubTab;
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(
     patient?.id || (patients.length > 0 ? patients[0].id : null)
   );
@@ -115,48 +119,6 @@ export function SegurosHub({
 
   return (
     <div className="max-w-7xl mx-auto space-y-4">
-      {/* Selector Superior de 3 Sub-Pestañas Integradas */}
-      <div className="p-1 rounded-xl bg-slate-200/80 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 grid grid-cols-3 gap-1">
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('cobranza')}
-          className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] ${
-            activeSubTab === 'cobranza'
-              ? 'bg-amber-600 text-white shadow-sm'
-              : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
-          }`}
-        >
-          <Wallet className="w-4 h-4 shrink-0" />
-          <span className="truncate">Cobranza</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('informes')}
-          className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] ${
-            activeSubTab === 'informes'
-              ? 'bg-sky-600 text-white shadow-sm'
-              : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
-          }`}
-        >
-          <Shield className="w-4 h-4 shrink-0" />
-          <span className="truncate">Informes</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('tarifario')}
-          className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] ${
-            activeSubTab === 'tarifario'
-              ? 'bg-teal-600 text-white shadow-sm'
-              : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
-          }`}
-        >
-          <DollarSign className="w-4 h-4 shrink-0" />
-          <span className="truncate">Tarifario</span>
-        </button>
-      </div>
-
       {/* Sub-Pestaña 1: Cobranza y Cuentas de Pacientes con Live HospitalReceiptPanel */}
       {activeSubTab === 'cobranza' && (
         <div className="space-y-4">
