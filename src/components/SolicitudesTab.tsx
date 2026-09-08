@@ -6,7 +6,11 @@ import type { Patient, Theme, Solicitudes } from '../types';
 import { TextArea, Select } from './forms';
 import { HisPanel } from './ui/HisPanel';
 import { ESTUDIOS_LAB, ESTUDIOS_IMAGEN, getActiveEspecialidades } from '../constants/catalogs';
-import { printClinicalDocument, physicianFromProfile, escapeHtml } from '../utils/print';
+import {
+  printSolicitudLaboratorio,
+  printSolicitudImagenologia,
+  physicianFromProfile,
+} from '../utils/print';
 import { openClinicalPrintWindow } from '../utils/clinicalPrintViewer';
 import type { UserProfile } from '../types/auth';
 import { logoUrl } from '../assets/brand';
@@ -46,36 +50,6 @@ function parseStudies(text?: string): string[] {
 
 function studiesToText(studies: string[]): string {
   return studies.map((s) => `• ${s}`).join('\n');
-}
-
-function buildPatientFields(patient: Patient) {
-  return `
-    <div class="section">
-      <div class="section-title">Datos del paciente</div>
-      <div class="grid">
-        <div class="field"><span class="label">Nombre:</span><span class="value">${escapeHtml(patient.nombre)}</span></div>
-        <div class="field"><span class="label">Folio:</span><span class="value folio">${escapeHtml(patient.id)}</span></div>
-        <div class="field"><span class="label">Edad:</span><span class="value">${escapeHtml(String(patient.edad))} años</span></div>
-        <div class="field"><span class="label">Aseguradora:</span><span class="value">${escapeHtml(patient.aseguradora)}</span></div>
-        <div class="field"><span class="label">Póliza:</span><span class="value">${escapeHtml(patient.poliza || '—')}</span></div>
-        <div class="field"><span class="label">Siniestro:</span><span class="value">${escapeHtml(patient.siniestro || '—')}</span></div>
-      </div>
-    </div>`;
-}
-
-function buildStudiesSection(title: string, studies: string[], notes?: string) {
-  const list = studies.length
-    ? `<ul class="studies">${studies.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>`
-    : '<p style="color:#94a3b8;">Sin estudios seleccionados</p>';
-  const notesBlock = notes?.trim()
-    ? `<div class="section"><div class="section-title">Indicaciones / Notas</div><div class="notes">${escapeHtml(notes)}</div></div>`
-    : '';
-  return `
-    <div class="section">
-      <div class="section-title">${escapeHtml(title)}</div>
-      ${list}
-    </div>
-    ${notesBlock}`;
 }
 
 export const SolicitudesTab = ({
@@ -166,9 +140,19 @@ export const SolicitudesTab = ({
 
   const printLab = () => {
     const s = syncAndSave();
-    printClinicalDocument(
-      'Solicitud de Laboratorio',
-      buildPatientFields(patient) + buildStudiesSection('Estudios de laboratorio solicitados', labList, s.labNotas),
+    const diagnostico = (patient as any).notaMedica?.diagnostico ||
+      patient.historiaClinicaNom004?.diagnostico ||
+      (typeof patient.diagnostico === 'string' ? patient.diagnostico : undefined);
+
+    printSolicitudLaboratorio(
+      patient,
+      {
+        estudios: studiesToText(labList),
+        notas: s.labNotas,
+        diagnostico,
+        prioridad: patient.prioridad === 'Rojo' ? 'STAT' : patient.prioridad === 'Amarillo' ? 'URGENTE' : 'ORDINARIO',
+        indicacionesMuestra: 'Ayuno mínimo de 8 hrs. Muestra venosa periférica estéril.',
+      },
       logoUrl,
       physician,
     );
@@ -176,9 +160,19 @@ export const SolicitudesTab = ({
 
   const printImaging = () => {
     const s = syncAndSave();
-    printClinicalDocument(
-      'Solicitud de Imagenología / Radiología',
-      buildPatientFields(patient) + buildStudiesSection('Estudios de imagen solicitados', imgList, s.imagingNotas),
+    const diagnostico = (patient as any).notaMedica?.diagnostico ||
+      patient.historiaClinicaNom004?.diagnostico ||
+      (typeof patient.diagnostico === 'string' ? patient.diagnostico : undefined);
+
+    printSolicitudImagenologia(
+      patient,
+      {
+        estudios: studiesToText(imgList),
+        notas: s.imagingNotas,
+        diagnosticoPresuntivo: diagnostico,
+        regionAnatomica: 'Según requerimiento clínico',
+        indicacionesPreparacion: 'Retirar objetos metálicos. Posicionamiento asistido en sala.',
+      },
       logoUrl,
       physician,
     );

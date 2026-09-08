@@ -131,8 +131,11 @@ export function ClinicalSectionNavRail({
             <span>100% Completada · Lista para Firma</span>
           </div>
         ) : (
-          <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 font-medium text-right">
-            {total - completedCount} apartados pendientes
+          <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1 text-teal-600 dark:text-teal-400 font-bold" title="Los cambios se guardan localmente como borrador y sólo se asientan formalmente al presionar Guardar">
+              <span>💾</span> Borrador seguro
+            </span>
+            <span>{total - completedCount} pendientes</span>
           </div>
         )}
       </div>
@@ -148,7 +151,7 @@ export function ClinicalSectionNavRail({
               onClick={() => onSectionClick(sec.id)}
               className={`shrink-0 md:w-full px-2.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center justify-between gap-2 whitespace-nowrap md:whitespace-normal min-h-[34px] text-left ${
                 isActive
-                  ? 'bg-[#1F4E79] text-white shadow-xs font-bold'
+                  ? 'bg-[#1F4E79] text-white shadow-xs font-bold border-l-4 border-cyan-400'
                   : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-transparent'
               }`}
               title={sec.label}

@@ -185,20 +185,20 @@ export function PatientBanner({
   return (
     <div className="his-banner-data border-b shrink-0" role="region" aria-label="Datos del paciente">
       {/* Barra superior con paciente, estado y herramientas */}
-      <div className="bg-gradient-to-r from-[#071322] via-mdc-navy to-[#0a1f38] text-white px-3 lg:px-4 py-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-700/60">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 flex-wrap">
+      <div className="bg-gradient-to-r from-[#071322] via-mdc-navy to-[#0a1f38] text-white px-2.5 sm:px-3 lg:px-4 py-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-700/60 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 flex-wrap">
           <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black hidden sm:inline px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30">
             Paciente Activo
           </span>
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-base sm:text-lg font-black truncate tracking-tight">{patient.nombre}</h2>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h2 className="text-sm sm:text-base lg:text-lg font-black truncate tracking-tight max-w-[180px] sm:max-w-[280px] md:max-w-none">{patient.nombre}</h2>
             {(onPrevPatient || onNextPatient) && (
-              <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-800/80 p-0.5 shadow-xs">
+              <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-800/80 p-0.5 shadow-xs shrink-0">
                 <button
                   type="button"
                   onClick={onPrevPatient}
                   disabled={!hasPrevPatient}
-                  className="px-2 py-1 text-[11px] font-bold rounded-md text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-transparent flex items-center gap-1 transition"
+                  className="px-1.5 sm:px-2 py-1 text-[11px] font-bold rounded-md text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-transparent flex items-center gap-1 transition"
                   title="Paciente anterior (en la lista activa)"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
@@ -209,7 +209,7 @@ export function PatientBanner({
                   type="button"
                   onClick={onNextPatient}
                   disabled={!hasNextPatient}
-                  className="px-2 py-1 text-[11px] font-bold rounded-md text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-transparent flex items-center gap-1 transition"
+                  className="px-1.5 sm:px-2 py-1 text-[11px] font-bold rounded-md text-slate-200 hover:bg-slate-700 disabled:opacity-30 disabled:hover:bg-transparent flex items-center gap-1 transition"
                   title="Siguiente paciente (en la lista activa)"
                 >
                   <span className="hidden md:inline">Siguiente</span>
@@ -222,26 +222,26 @@ export function PatientBanner({
             {patient.prioridad}
           </span>
           {/* Badge del estatus actual */}
-          <span className={`text-xs px-2.5 py-0.5 rounded-lg font-bold shadow-sm border ${statusInfo.badgeClass}`}>
+          <span className={`text-xs px-2.5 py-0.5 rounded-lg font-bold shadow-sm border shrink-0 ${statusInfo.badgeClass}`}>
             {statusInfo.stepNumber ? `${statusInfo.stepNumber}. ` : ''}{patient.estado}
           </span>
 
           {/* Chip de Alergias Prominente de Seguridad */}
           <span
-            className={`text-xs px-2.5 py-0.5 rounded-lg font-black shadow-sm border inline-flex items-center gap-1 ${
+            className={`text-xs px-2.5 py-0.5 rounded-lg font-black shadow-sm border inline-flex items-center gap-1 shrink-0 ${
               tieneAlergias
                 ? 'bg-red-600/30 text-red-200 border-red-500 ring-1 ring-red-400/50 animate-pulse'
                 : 'bg-slate-800 text-slate-300 border-slate-700'
             }`}
             title={tieneAlergias ? `Alergias registradas: ${alergiasTexto}` : 'Sin alergias registradas o negadas'}
           >
-            {tieneAlergias ? `⚠️ Alergias: ${alergiasTexto.slice(0, 30)}${alergiasTexto.length > 30 ? '…' : ''}` : '✓ Sin alergias'}
+            {tieneAlergias ? `⚠️ Alergias: ${alergiasTexto.slice(0, 24)}${alergiasTexto.length > 24 ? '…' : ''}` : '✓ Sin alergias'}
           </span>
 
           {/* Tiempo transcurrido en hospital */}
           {tiempoTranscurrido && (
             <span
-              className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-800/90 text-amber-300 border border-slate-700 inline-flex items-center gap-1"
+              className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-800/90 text-amber-300 border border-slate-700 inline-flex items-center gap-1 shrink-0"
               title="Tiempo transcurrido desde la recepción"
             >
               <Clock className="w-3 h-3 text-amber-400" />
@@ -250,14 +250,14 @@ export function PatientBanner({
           )}
 
           {/* Folio */}
-          <span className="text-[11px] font-mono text-slate-300 hidden sm:inline">{displayFolio(patient)}</span>
+          <span className="text-[11px] font-mono text-slate-300 hidden sm:inline shrink-0">{displayFolio(patient)}</span>
 
           {/* Botón interactivo de cama asignada */}
           {!compact && (
           <button
             type="button"
             onClick={() => setShowBedModal(true)}
-            className={`text-xs px-2.5 py-1 rounded-lg font-bold shadow-xs border transition inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`text-xs px-2.5 py-1 rounded-lg font-bold shadow-xs border transition inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
               currentBed || patient.camaLabel
                 ? 'bg-blue-600/25 hover:bg-blue-600/40 text-teal-200 border-blue-400/50'
                 : 'bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border-amber-400/50'
@@ -275,7 +275,7 @@ export function PatientBanner({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="flex items-center gap-1.5 text-xs bg-slate-800/90 px-2.5 py-1.5 rounded-xl border border-slate-700">
             <span className="text-mdc-gold font-black">{hora}</span>
             <span className="text-slate-300 hidden sm:inline">recepción</span>

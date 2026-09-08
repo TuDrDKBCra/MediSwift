@@ -1467,10 +1467,10 @@ export function HistoriaClinicaSuite(props: Props) {
           Escritorio: #f1f5f9 con layout dual (Rail vertical izquierdo + Hoja blanca continua)
           ========================================================================= */}
       <main ref={mainScrollRef} className="flex-1 min-h-0 overflow-y-auto w-full p-1 sm:p-2 md:p-3 hc-desk bg-slate-100 dark:bg-slate-950">
-        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1680px]' : 'max-w-[1360px]'} mx-auto min-w-0 grid grid-cols-1 xl:grid-cols-12 gap-3 items-start`}>
+        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1680px]' : 'max-w-[1360px]'} mx-auto min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start`}>
 
           {/* COLUMNA IZQUIERDA: PANEL LATERAL DE NAVEGACIÓN (ClinicalSectionNavRail) */}
-          <aside className="hidden xl:block xl:col-span-3 xl:sticky xl:top-1 w-full shrink-0 z-10 space-y-2">
+          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
             <ClinicalSectionNavRail
               sections={sectionNavList}
               activeSectionId={activeSectionId}
@@ -1537,8 +1537,36 @@ export function HistoriaClinicaSuite(props: Props) {
             </div>
           </aside>
 
+          {/* NAVEGADOR DE SECCIONES COMPACTO HORIZONTAL PARA MÓVILES Y PANTALLAS PEQUEÑAS (< lg) */}
+          <div className="block lg:hidden w-full sticky top-0 z-20 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-md pb-1.5 pt-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+              <span className="text-[9px] font-black uppercase text-teal-600 dark:text-teal-400 pl-1.5 shrink-0">
+                Secciones:
+              </span>
+              {activeNavItems.map((sec) => {
+                const isActive = activeSectionId === sec.id;
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => scrollToSection(sec.id)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 transition flex items-center gap-1 ${
+                      isActive
+                        ? 'bg-[#1F4E79] text-white shadow-xs'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <span>{sec.num}.</span>
+                    <span className="truncate max-w-[100px]">{sec.shortLabel}</span>
+                    {sec.isComplete && <span className="text-emerald-400 text-[10px]">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
-          <div className="xl:col-span-9 min-w-0 w-full space-y-3">
+          <div className="lg:col-span-8 xl:col-span-9 min-w-0 w-full space-y-3">
             {/* Barra de Herramientas de Edición Médica Contextual Sticky (R2) */}
             {toolbarDock === 'top' && (
               <ClinicalEditorToolbar

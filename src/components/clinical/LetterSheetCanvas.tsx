@@ -12,9 +12,9 @@ interface Props {
 }
 
 const MARGIN_CLASSES: Record<LetterMargin, string> = {
-  compacto: 'p-3 sm:p-5',   // ~12mm
-  normal: 'p-5 sm:p-8',     // ~20mm
-  amplio: 'p-8 sm:p-11',    // ~25mm
+  compacto: 'p-2 sm:p-4 md:p-5',   // ~8mm - 12mm
+  normal: 'p-3 sm:p-5 md:p-8',     // ~12mm - 20mm
+  amplio: 'p-4 sm:p-8 md:p-11',    // ~15mm - 25mm
 };
 
 /**
@@ -105,11 +105,11 @@ export function LetterSheetCanvas({
       )}
 
       {/* Hoja de papel blanco virtual con sombra y proporción carta */}
-      <div className="relative w-full max-w-[816px] flex flex-col items-center">
+      <div className="relative w-full max-w-[816px] min-w-0 flex flex-col items-center">
         <div
           ref={containerRef}
           id={id}
-          className={`hc-sheet relative w-full bg-white text-slate-900 shadow-xl rounded-md border border-slate-300 dark:border-slate-700 transition-all ${
+          className={`hc-sheet relative w-full max-w-full min-w-0 overflow-x-auto bg-white text-slate-900 shadow-xl rounded-md border border-slate-300 dark:border-slate-700 transition-all ${
             MARGIN_CLASSES[activeMargin]
           } ${className}`}
           style={{

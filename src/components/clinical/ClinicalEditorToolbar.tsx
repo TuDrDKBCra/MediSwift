@@ -102,7 +102,9 @@ export function ClinicalEditorToolbar({
   const [showEfDropdown, setShowEfDropdown] = useState(false);
   const [internalCollapsed, setInternalCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('mediswift_toolbar_collapsed') === 'true';
+      const saved = localStorage.getItem('mediswift_toolbar_collapsed');
+      if (saved !== null) return saved === 'true';
+      return typeof window !== 'undefined' && window.innerWidth < 768;
     } catch {
       return false;
     }
@@ -171,11 +173,24 @@ export function ClinicalEditorToolbar({
               onMouseDown={preventBlur}
               onClick={onManualSave}
               disabled={isManualSaving || readOnly}
-              className="px-2.5 py-1 rounded-md font-bold text-xs bg-[#1F4E79] hover:bg-[#153655] text-white transition flex items-center gap-1 min-h-[30px]"
-              title="Guardar expediente"
+              className="px-2.5 py-1 rounded-md font-black text-xs bg-emerald-700 hover:bg-emerald-800 text-white transition flex items-center gap-1 min-h-[30px] shadow-xs"
+              title="Guardar expediente formalmente"
             >
               {isManualSaving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-              <span className="hidden sm:inline">Guardar</span>
+              <span>Guardar</span>
+            </button>
+          )}
+
+          {onPrint && (
+            <button
+              type="button"
+              onMouseDown={preventBlur}
+              onClick={onPrint}
+              className="px-2 py-1 rounded-md text-xs font-bold border border-slate-400 dark:border-slate-600 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1 min-h-[30px]"
+              title="Previsualizar / Imprimir PDF"
+            >
+              <Printer className="w-3 h-3 text-[#1F4E79] dark:text-blue-400" />
+              <span>PDF</span>
             </button>
           )}
 
@@ -481,8 +496,8 @@ export function ClinicalEditorToolbar({
               type="button"
               onClick={onManualSave}
               disabled={isManualSaving || readOnly}
-              className="px-3 py-1.5 rounded-md font-bold text-xs bg-[#1F4E79] hover:bg-[#153655] text-white shadow-xs transition flex items-center gap-1.5 disabled:opacity-50 min-h-[36px]"
-              title="Guardar expediente manualmente en la nube"
+              className="px-3.5 py-1.5 rounded-md font-black text-xs bg-emerald-700 hover:bg-emerald-800 text-white shadow-md transition flex items-center gap-1.5 disabled:opacity-50 min-h-[36px] active:scale-95"
+              title="Guardar expediente formalmente en la nube"
             >
               {isManualSaving ? (
                 <>

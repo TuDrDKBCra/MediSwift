@@ -1129,12 +1129,41 @@ html.dark .hc-sheet select {
   background: #1F4E79;
   color: #fff;
 }
-@media (max-width: 700px) {
+@media (max-width: 900px) {
+  .as-doc .as-g4,
+  .as-doc .as-g6 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .as-doc .as-sv {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
   .as-doc .as-g3,
   .as-doc .as-g4,
   .as-doc .as-g6,
   .as-doc .as-sv {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .as-doc .as-g2,
+  .as-doc .as-g3,
+  .as-doc .as-g4,
+  .as-doc .as-g6,
+  .as-doc .as-sv {
+    grid-template-columns: 1fr;
+  }
+  .as-doc .as-field {
+    border-right: none;
+  }
+  .as-doc .as-header img {
+    height: 40px;
+  }
+  .as-doc .as-header h2 {
+    font-size: 13px;
   }
 }
 

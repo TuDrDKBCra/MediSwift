@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS, PRIMARY_NAV, SECONDARY_NAV } from '../../constants/navigation';
 import { MODULOS_HIS, MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
-import { MODULE_ICONS, ChevronLeft, ChevronRight } from '../../constants/icons';
+import { MODULE_ICONS, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from '../../constants/icons';
 import type { ClinicalTabId } from '../../types/auth';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
@@ -48,11 +48,18 @@ export function AppSidebar({
 }: Props) {
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(STORAGE_KEY) === 'true';
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved !== null) return saved === 'true';
+      // En tablets o pantallas medianas (< 1200px), colapsar por defecto para dar espacio al contenido
+      return typeof window !== 'undefined' && window.innerWidth < 1200;
     } catch {
       return false;
     }
   });
+
+  // Control colapsable individual para los grupos de submódulos
+  const [isUrgenciasOpen, setIsUrgenciasOpen] = useState<boolean>(true);
+  const [isSegurosOpen, setIsSegurosOpen] = useState<boolean>(true);
 
   useEffect(() => {
     try {
@@ -114,53 +121,86 @@ export function AppSidebar({
 
           return (
             <div key={s.id} className="space-y-1">
-              <button
-                type="button"
-                onClick={() => onSectionChange(s.id)}
-                className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[42px] ${
-                  collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
-                } ${
-                  active
-                    ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
-                    : 'text-slate-200 hover:text-white hover:bg-white/10'
-                }`}
-                title={collapsed ? s.label : undefined}
-                aria-current={active ? 'page' : undefined}
-                aria-label={s.label}
-              >
-                <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} aria-hidden />
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onSectionChange(s.id)}
+                  className={`relative flex-1 flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[42px] ${
+                    collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
+                  } ${
+                    active
+                      ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30 border-l-4 border-teal-300'
+                      : 'text-slate-200 hover:text-white hover:bg-white/10'
+                  }`}
+                  title={s.label}
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={s.label}
+                >
+                  <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} aria-hidden />
 
-                {!collapsed && (
-                  <span className="truncate flex-1 text-left">
-                    {s.label}
-                  </span>
-                )}
+                  {!collapsed && (
+                    <span className="truncate flex-1 text-left">
+                      {s.label}
+                    </span>
+                  )}
 
-                {/* Badge numérico de pendientes */}
-                {hasBadge && (
-                  <span
-                    className={`${
-                      collapsed
-                        ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
-                        : 'min-w-[18px] h-[18px] text-[10px]'
-                    } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
-                    aria-label={`${badgeCount} pendientes`}
+                  {/* Badge numérico de pendientes */}
+                  {hasBadge && (
+                    <span
+                      className={`${
+                        collapsed
+                          ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
+                          : 'min-w-[18px] h-[18px] text-[10px]'
+                      } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
+                      aria-label={`${badgeCount} pendientes`}
+                    >
+                      {badgeCount > 9 ? '9+' : badgeCount}
+                    </span>
+                  )}
+
+                  {/* Punto de alerta de atención médica */}
+                  {alertPriority && (
+                    <span
+                      className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                      aria-hidden
+                    />
+                  )}
+                </button>
+
+                {/* Botón toggle Chevron para submódulos cuando no está colapsado el sidebar */}
+                {!collapsed && isUrgencias && showClinicalSubtabs && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsUrgenciasOpen((prev) => !prev);
+                    }}
+                    className="p-1 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition"
+                    title={isUrgenciasOpen ? 'Ocultar expediente médico' : 'Mostrar expediente médico'}
+                    aria-label={isUrgenciasOpen ? 'Ocultar expediente médico' : 'Mostrar expediente médico'}
                   >
-                    {badgeCount > 9 ? '9+' : badgeCount}
-                  </span>
+                    {isUrgenciasOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
                 )}
 
-                {/* Punto de alerta de atención médica */}
-                {alertPriority && (
-                  <span
-                    className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                    aria-hidden
-                  />
+                {!collapsed && s.id === 'aseguradoras' && active && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsSegurosOpen((prev) => !prev);
+                    }}
+                    className="p-1 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition"
+                    title={isSegurosOpen ? 'Ocultar apartados de seguros' : 'Mostrar apartados de seguros'}
+                    aria-label={isSegurosOpen ? 'Ocultar apartados de seguros' : 'Mostrar apartados de seguros'}
+                  >
+                    {isSegurosOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
                 )}
-              </button>
+              </div>
 
               {/* Sub-módulos clínicos anidados bajo Urgencias */}
-              {showClinicalSubtabs && (
+              {showClinicalSubtabs && isUrgenciasOpen && (
                 <div
                   className={`${
                     collapsed
@@ -171,8 +211,8 @@ export function AppSidebar({
                   aria-label="Sub-encabezados del expediente clínico"
                 >
                   {!collapsed && (
-                    <div className="text-[9px] font-black uppercase tracking-wider text-teal-300/80 px-1 py-0.5">
-                      Expediente Médico
+                    <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-teal-300/80 px-1 py-0.5">
+                      <span>Expediente Médico</span>
                     </div>
                   )}
                   {clinicalTabs.map((ct) => {
@@ -194,12 +234,12 @@ export function AppSidebar({
                           collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5'
                         } ${
                           isTabActive
-                            ? 'bg-teal-500/25 text-teal-200 font-bold border border-teal-400/40 shadow-xs'
+                            ? 'bg-teal-500/30 text-teal-100 font-bold border-l-4 border-teal-300 shadow-xs'
                             : warn
                               ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 font-bold'
                               : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium'
                         }`}
-                        title={collapsed ? `${ct.label}${warn ? ' (Falta HC)' : ''}` : undefined}
+                        title={`${ct.label}${warn ? ' (Falta HC)' : ''}`}
                         aria-current={isTabActive ? 'true' : undefined}
                       >
                         {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
@@ -234,7 +274,7 @@ export function AppSidebar({
               )}
 
               {/* Sub-módulos de Seguros anidados bajo Aseguradoras */}
-              {s.id === 'aseguradoras' && active && (
+              {s.id === 'aseguradoras' && active && isSegurosOpen && (
                 <div
                   className={`${
                     collapsed
@@ -245,8 +285,8 @@ export function AppSidebar({
                   aria-label="Sub-encabezados del módulo de seguros"
                 >
                   {!collapsed && (
-                    <div className="text-[9px] font-black uppercase tracking-wider text-sky-300/80 px-1 py-0.5">
-                      Apartados
+                    <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-sky-300/80 px-1 py-0.5">
+                      <span>Apartados</span>
                     </div>
                   )}
                   {MODULOS_SEGUROS.map((st) => {
@@ -266,10 +306,10 @@ export function AppSidebar({
                           collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5'
                         } ${
                           isTabActive
-                            ? 'bg-sky-500/25 text-sky-200 font-bold border border-sky-400/40 shadow-xs'
+                            ? 'bg-sky-500/30 text-sky-100 font-bold border-l-4 border-sky-300 shadow-xs'
                             : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium'
                         }`}
-                        title={collapsed ? st.label : undefined}
+                        title={st.label}
                         aria-current={isTabActive ? 'true' : undefined}
                       >
                         {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
@@ -312,10 +352,10 @@ export function AppSidebar({
                     collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
                   } ${
                     active
-                      ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                      ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30 border-l-4 border-teal-300'
                       : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
-                  title={collapsed ? s.label : undefined}
+                  title={s.label}
                   aria-current={active ? 'page' : undefined}
                   aria-label={s.label}
                 >

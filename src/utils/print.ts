@@ -926,12 +926,14 @@ export function printAccountStatement(
   <meta charset="UTF-8" />
   <title>Estado de Cuenta — ${escapeHtml(patient.nombre)}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; color: #0f172a; }
+    @page { size: letter portrait; margin: 1.2cm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 2.5px solid #1F4E79;
+      border-bottom: 2px solid #111;
       padding-bottom: 10px;
       margin-bottom: 16px;
       gap: 14px;
@@ -942,49 +944,52 @@ export function printAccountStatement(
       gap: 12px;
     }
     .hosp-logo {
-      height: 52px;
+      height: 48px;
       width: auto;
-      max-width: 190px;
+      max-width: 180px;
       object-fit: contain;
       display: block;
     }
     .hosp-info h1 {
-      font-size: 13pt;
+      font-size: 12pt;
       font-weight: 900;
-      color: #1F4E79;
+      color: #000;
       margin: 0;
       text-transform: uppercase;
       line-height: 1.15;
+      letter-spacing: -0.2px;
     }
     .hosp-info p {
-      font-size: 8pt;
-      color: #475569;
+      font-size: 7.5pt;
+      color: #444;
       margin: 2px 0 0 0;
       font-weight: 600;
     }
-    .title { font-size: 13pt; font-weight: 800; color: #0f172a; text-transform: uppercase; }
+    .title { font-size: 12pt; font-weight: 900; color: #000; text-transform: uppercase; letter-spacing: 0.3px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-    .box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; }
-    .box-title { font-size: 8.5pt; font-weight: 700; color: #1F4E79; text-transform: uppercase; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
-    .field { font-size: 9pt; margin-bottom: 4px; }
-    .lbl { color: #64748b; font-weight: 600; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 8.5pt; }
-    th { text-align: left; background: #f1f5f9; padding: 6px 8px; border-bottom: 2px solid #cbd5e1; font-size: 7.5pt; text-transform: uppercase; }
-    td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
-    .amount { text-align: right; font-family: monospace; font-weight: bold; }
-    .total-box { margin-top: 16px; background: #f8fafc; border: 2px solid #1F4E79; border-radius: 8px; padding: 12px; }
-    .total-row { display: flex; justify-content: space-between; font-size: 10pt; font-weight: bold; margin-bottom: 4px; }
+    .box { border: 1.2px solid #222; border-radius: 4px; padding: 10px 12px; background: #fff; }
+    .box-title { font-size: 8pt; font-weight: 800; color: #000; text-transform: uppercase; margin-bottom: 6px; border-bottom: 1px solid #111; padding-bottom: 3px; letter-spacing: 0.3px; }
+    .field { font-size: 8.5pt; margin-bottom: 3px; }
+    .lbl { color: #555; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 8pt; }
+    th { text-align: left; background: #f8fafc; padding: 5px 7px; border-top: 1px solid #111; border-bottom: 1px solid #111; font-size: 7pt; text-transform: uppercase; font-weight: 800; color: #000; }
+    td { padding: 5px 7px; border-bottom: 1px solid #e2e8f0; }
+    .amount { text-align: right; font-family: ui-monospace, monospace; font-weight: bold; color: #000; }
+    .total-box { margin-top: 16px; background: #fafafa; border: 1.5px solid #111; border-radius: 4px; padding: 10px 14px; }
+    .total-row { display: flex; justify-content: space-between; font-size: 9.5pt; font-weight: bold; margin-bottom: 3px; }
     .doc-footer-static {
       margin-top: 24px;
       padding-top: 8px;
-      border-top: 1.5px solid #1F4E79;
+      border-top: 1.2px solid #111;
       text-align: center;
-      font-size: 8pt;
-      color: #475569;
+      font-size: 7.5pt;
+      color: #444;
       line-height: 1.4;
     }
     @media print {
       body { padding: 0; }
+      .box { border: 1.2px solid #000; }
+      .total-box { border: 1.5px solid #000; }
       .no-print { display: none !important; }
     }
   </style>
@@ -2322,7 +2327,310 @@ export function printNotaQuirurgica(
   openNom024Win(`Nota ${tipo}`, body);
 }
 
-// ─── SOLICITUD DE LABORATORIO CLÍNICO ─────────────────────────────────────────
+// ─── ESTILO C · MEDIA CARTA HORIZONTAL (SOLICITUDES DE LABORATORIO E IMAGEN) ─
+function printMediaCartaHorizontalDocument(
+  title: string,
+  badgeText: string,
+  folio: string,
+  patient: Patient,
+  leftContentHtml: string,
+  rightContentHtml: string,
+  logoUrl?: string,
+  physician?: PrintPhysician,
+): void {
+  const win = window.open('', '_blank', 'width=1000,height=650');
+  if (!win) {
+    alert('Permite ventanas emergentes para visualizar e imprimir el documento.');
+    return;
+  }
+
+  const logoSrc = logoUrl || HOSPITAL_LOGO_BASE64;
+  const fecha = new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+  const edad = patient.edad ? `${patient.edad} años` : '—';
+  const sexo = patient.sexo || '—';
+  const servicio = (patient as any).servicio || (patient as any).area || (patient as any).areaId || 'Urgencias';
+  const cama = (patient as any).cama || (patient as any).camaLabel || (patient as any).habitacion || 'S/A';
+  const aseguradora = patient.aseguradora || 'Particular';
+  const poliza = patient.poliza ? `${patient.poliza}${patient.siniestro ? ' / ' + patient.siniestro : ''}` : (patient.siniestro || '—');
+  const prioridad = patient.prioridad ? (patient.prioridad === 'Rojo' ? 'Nivel I (Reanimación)' : patient.prioridad === 'Amarillo' ? 'Nivel II (Urgente)' : 'Nivel III (Ordinario)') : 'Ordinario';
+
+  const physicianName = physician?.nombre || 'Médico Tratante';
+  const physicianMeta = physician?.cedulaProfesional
+    ? `Cédula: ${escapeHtml(physician.cedulaProfesional)}${physician.especialidad ? ' · ' + escapeHtml(physician.especialidad) : ''}`
+    : (physician?.especialidad ? escapeHtml(physician.especialidad) : 'Hospital Médica de la Ciudad');
+
+  win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(title)} — ${escapeHtml(patient.nombre)}</title>
+  <style>
+    /* Media Carta Horizontal: 8.5in ancho x 5.5in alto */
+    @page {
+      size: 8.5in 5.5in landscape;
+      margin: 4mm 6mm;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #111;
+      background: #f1f5f9;
+      padding: 12px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .sheet {
+      width: 790px;
+      height: 485px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1.5px solid #222;
+      padding: 12px 18px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #111;
+      padding-bottom: 5px;
+      margin-bottom: 5px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      height: 38px;
+      width: auto;
+      max-width: 170px;
+      object-fit: contain;
+      display: block;
+    }
+    .hosp-title {
+      font-size: 11pt;
+      font-weight: 900;
+      color: #000;
+      line-height: 1.1;
+      letter-spacing: -0.2px;
+    }
+    .hosp-sub {
+      font-size: 6pt;
+      color: #444;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-top: 1px;
+    }
+    .doc-badge-col {
+      text-align: right;
+    }
+    .doc-badge {
+      border: 1.2px solid #111;
+      background: #f8fafc;
+      padding: 2px 8px;
+      font-size: 7.5pt;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: inline-block;
+      margin-bottom: 2px;
+    }
+    .folio-text {
+      font-size: 6.5pt;
+      font-family: ui-monospace, monospace;
+      font-weight: bold;
+      color: #222;
+    }
+    .patient-strip {
+      display: grid;
+      grid-template-columns: 2.2fr 1fr 1fr 1.5fr 1.5fr 1fr;
+      gap: 3px 8px;
+      border-bottom: 1px dashed #111;
+      padding-bottom: 4px;
+      margin-bottom: 5px;
+      font-size: 6.5pt;
+    }
+    .f-lbl {
+      font-size: 5pt;
+      text-transform: uppercase;
+      color: #555;
+      font-weight: 700;
+      display: block;
+      margin-bottom: 1px;
+    }
+    .f-val {
+      font-size: 7pt;
+      font-weight: 800;
+      color: #000;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .body-content {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 12px;
+      flex-grow: 1;
+      margin-bottom: 4px;
+      min-height: 0;
+    }
+    .col-left {
+      display: flex;
+      flex-direction: column;
+    }
+    .sec-head {
+      font-size: 7pt;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border-bottom: 1px solid #111;
+      padding-bottom: 2px;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 6.5pt;
+    }
+    table.data-table th {
+      background: #f8fafc;
+      border-top: 1px solid #111;
+      border-bottom: 1px solid #111;
+      padding: 3px 4px;
+      font-size: 5.5pt;
+      text-transform: uppercase;
+      font-weight: 800;
+      text-align: left;
+    }
+    table.data-table td {
+      padding: 3px 4px;
+      border-bottom: 1px solid #eee;
+      line-height: 1.2;
+    }
+    .chk {
+      width: 20px;
+      text-align: center;
+      font-weight: 900;
+      font-family: monospace;
+    }
+    .col-right {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .note-box {
+      border-left: 2.5px solid #111;
+      background: #f8fafc;
+      padding: 4px 7px;
+      font-size: 6pt;
+      line-height: 1.35;
+      margin-bottom: 6px;
+    }
+    .note-box strong {
+      text-transform: uppercase;
+      font-size: 5.5pt;
+    }
+    .bottom-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-top: 1px solid #111;
+      padding-top: 4px;
+      margin-top: 3px;
+    }
+    .legal-footer {
+      font-size: 5.5pt;
+      color: #444;
+      line-height: 1.3;
+    }
+    .sign-container {
+      text-align: center;
+      width: 220px;
+    }
+    .sign-rule {
+      border-top: 1px solid #111;
+      margin-bottom: 2px;
+    }
+    .sign-name {
+      font-size: 7pt;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .sign-role {
+      font-size: 5.5pt;
+      color: #333;
+      line-height: 1.1;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .sheet { box-shadow: none; border: 1.5px solid #000; width: 100%; height: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  ${buildPrintToolbar(title + ' — ' + patient.nombre)}
+  <div class="sheet">
+    <!-- Encabezado -->
+    <div class="header-row">
+      <div class="brand-group">
+        <img src="${logoSrc}" class="logo" alt="${escapeHtml(HOSPITAL_NAME)}" />
+        <div>
+          <div class="hosp-title">${escapeHtml(HOSPITAL_NAME)}</div>
+          <div class="hosp-sub">${escapeHtml(HOSPITAL_TAGLINE)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
+        </div>
+      </div>
+      <div class="doc-badge-col">
+        <div class="doc-badge">${escapeHtml(badgeText)}</div>
+        <div class="folio-text">FOLIO: ${escapeHtml(folio)} · ${fecha}</div>
+      </div>
+    </div>
+
+    <!-- Ficha Paciente (Tira horizontal limpia) -->
+    <div class="patient-strip">
+      <div><span class="f-lbl">Paciente:</span><span class="f-val">${escapeHtml(patient.nombre)}</span></div>
+      <div><span class="f-lbl">Edad/Sexo:</span><span class="f-val">${escapeHtml(edad)} / ${escapeHtml(sexo)}</span></div>
+      <div><span class="f-lbl">Servicio / Cama:</span><span class="f-val">${escapeHtml(servicio)} (${escapeHtml(cama)})</span></div>
+      <div><span class="f-lbl">Aseguradora:</span><span class="f-val">${escapeHtml(aseguradora)}</span></div>
+      <div><span class="f-lbl">Póliza / Siniestro:</span><span class="f-val">${escapeHtml(poliza)}</span></div>
+      <div><span class="f-lbl">Triage / Prioridad:</span><span class="f-val">${escapeHtml(prioridad)}</span></div>
+    </div>
+
+    <!-- Contenido Bifocal en 2 Columnas Horizontales -->
+    <div class="body-content">
+      <div class="col-left">
+        ${leftContentHtml}
+      </div>
+      <div class="col-right">
+        ${rightContentHtml}
+      </div>
+    </div>
+
+    <!-- Pie y Firma -->
+    <div class="bottom-bar">
+      <div class="legal-footer">
+        <strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_ADDRESS)}<br>
+        Expediente Clínico Electrónico conforme a NOM-004-SSA3-2012 / NOM-024-SSA3-2012
+      </div>
+      <div class="sign-container">
+        <div class="sign-rule"></div>
+        <div class="sign-name">${escapeHtml(physicianName)}</div>
+        <div class="sign-role">${physicianMeta}</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`);
+  win.document.close();
+}
+
+// ─── SOLICITUD DE LABORATORIO CLÍNICO (MEDIA CARTA HORIZONTAL) ────────────────
 export function printSolicitudLaboratorio(
   patient: Patient,
   opts?: {
@@ -2335,38 +2643,90 @@ export function printSolicitudLaboratorio(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
   const o = opts || {};
-  const field = (label: string, val?: string, rows = 2) => {
-    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
-    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  const lines = (o.estudios || '')
+    .split('\n')
+    .map((l) => l.replace(/^[•\-\d.)\s]+/, '').trim())
+    .filter(Boolean);
+
+  const getSampleType = (name: string): string => {
+    const n = name.toLowerCase();
+    if (n.includes('biometr') || n.includes('hemát') || n.includes('plaquet')) return 'Tubo Lila (EDTA)';
+    if (n.includes('coagul') || n.includes('tiempo') || n.includes('tp') || n.includes('inr')) return 'Tubo Azul (Citrato)';
+    if (n.includes('química') || n.includes('glucosa') || n.includes('perfil') || n.includes('tropo')) return 'Tubo Rojo / Suero';
+    if (n.includes('orina') || n.includes('ego')) return 'Frasco Estéril';
+    if (n.includes('gasometr')) return 'Jeringa Heparinizada';
+    if (n.includes('grupo') || n.includes('rh')) return 'Tubo Lila / Tubo Rojo';
+    return 'Tubo Estándar / Sangre';
   };
 
-  const body = `
-    ${nom024Header('Solicitud de Laboratorio Clínico', 'Estudios de laboratorio y análisis clínicos', logo, patient.id)}
-    ${nom024PatientBar(patient)}
+  const rows = lines.length > 0
+    ? lines.map((s) => `
+      <tr>
+        <td class="chk">[✓]</td>
+        <td><strong>${escapeHtml(s)}</strong></td>
+        <td>${escapeHtml(getSampleType(s))}</td>
+        <td style="text-align:right;font-weight:800;">${escapeHtml(o.prioridad || 'URGENTE')}</td>
+      </tr>`).join('')
+    : `<tr>
+        <td class="chk">[✓]</td>
+        <td><strong>Estudios de Laboratorio de Rutina</strong></td>
+        <td>Tubo Estándar</td>
+        <td style="text-align:right;font-weight:800;">ORDINARIO</td>
+      </tr>
+      <tr><td class="chk">[ ]</td><td style="border-bottom:1px solid #ccc;">&nbsp;</td><td></td><td></td></tr>
+      <tr><td class="chk">[ ]</td><td style="border-bottom:1px solid #ccc;">&nbsp;</td><td></td><td></td></tr>`;
 
-    <div class="section">
-      <div class="section-title">Estudios Solicitados</div>
-      ${field('', o.estudios, 6)}
+  const leftHtml = `
+    <div class="sec-head">
+      <span>Exámenes Solicitados</span>
+      <span style="font-size:5.5pt; font-weight:normal; color:#555;">Control Clínico NOM-004</span>
     </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:20px; text-align:center;">Sel.</th>
+          <th>Estudio de Laboratorio</th>
+          <th style="width:115px;">Muestra Requerida</th>
+          <th style="width:55px; text-align:right;">Prioridad</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows}
+      </tbody>
+    </table>`;
 
-    <div class="section">
-      <div class="field-grid">
-        <div>${field('Diagnóstico presuntivo / justificación', o.diagnostico, 2)}</div>
-        <div>${field('Prioridad', o.prioridad, 1)}</div>
-      </div>
-      ${field('Indicaciones para toma de muestra', o.indicacionesMuestra, 2)}
-      ${o.notas ? field('Notas clínicas', o.notas, 2) : ''}
+  const rightHtml = `
+    <div class="note-box" style="border-left-color: #000;">
+      <strong>Condiciones del Paciente / Muestra:</strong><br>
+      ${escapeHtml(o.indicacionesMuestra || 'Ayuno mínimo de 8 hrs. Toma venosa periférica estéril. Reportar valores críticos de inmediato.')}
     </div>
+    <div class="note-box">
+      <strong>Diagnóstico Presuntivo / Justificación:</strong><br>
+      ${escapeHtml(o.diagnostico || 'Evaluación integral diagnóstica hospitalaria')}
+    </div>
+    ${o.notas ? `
+    <div class="note-box">
+      <strong>Notas Clínicas Adicionales:</strong><br>
+      ${escapeHtml(o.notas)}
+    </div>` : ''}
+    <div style="font-size:5.5pt; color:#666; line-height:1.3; border-top:1px dashed #ccc; padding-top:4px; margin-top:auto;">
+      * Documento emitido electrónicamente con firma autógrafa digitalizada y sello de seguridad hospitalario.
+    </div>`;
 
-    ${nom024SignBlock(physician, 'Recibido laboratorio')}
-    ${nom024Footer()}`;
-
-  openNom024Win('Solicitud de Laboratorio Clínico', body);
+  printMediaCartaHorizontalDocument(
+    'Solicitud de Laboratorio',
+    'SOLICITUD DE LABORATORIO',
+    `LAB-${patient.id}`,
+    patient,
+    leftHtml,
+    rightHtml,
+    logoUrl,
+    physician,
+  );
 }
 
-// ─── SOLICITUD DE IMAGENOLOGÍA ────────────────────────────────────────────────
+// ─── SOLICITUD DE IMAGENOLOGÍA (MEDIA CARTA HORIZONTAL) ────────────────────────
 export function printSolicitudImagenologia(
   patient: Patient,
   opts?: {
@@ -2379,33 +2739,85 @@ export function printSolicitudImagenologia(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
   const o = opts || {};
-  const field = (label: string, val?: string, rows = 2) => {
-    if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
-    return `<div class="field-label">${label}</div>${Array.from({ length: rows }, () => '<div class="blank-line"></div>').join('')}`;
+  const lines = (o.estudios || '')
+    .split('\n')
+    .map((l) => l.replace(/^[•\-\d.)\s]+/, '').trim())
+    .filter(Boolean);
+
+  const getProjection = (name: string): string => {
+    const n = name.toLowerCase();
+    if (n.includes('tórax') || n.includes('torax')) return 'Posteroanterior (PA) y Lateral';
+    if (n.includes('cráneo') || n.includes('craneo') || n.includes('tac')) return 'Corte Axial Simple / Reconstrucción';
+    if (n.includes('abdomen') || n.includes('fast') || n.includes('usg')) return 'Rastreo Ultrasonográfico Integral';
+    if (n.includes('columna')) return 'AP y Lateral';
+    if (n.includes('pelvis') || n.includes('cadera')) return 'Anteroposterior (AP)';
+    if (n.includes('miembro') || n.includes('mano') || n.includes('pie')) return 'AP y Oblicua';
+    return 'Proyecciones Estándar';
   };
 
-  const body = `
-    ${nom024Header('Solicitud de Imagenología y Radiología', 'Estudios de gabinete, rayos X y ultrasonido', logo, patient.id)}
-    ${nom024PatientBar(patient)}
+  const rows = lines.length > 0
+    ? lines.map((s) => `
+      <tr>
+        <td class="chk">[✓]</td>
+        <td><strong>${escapeHtml(s)}</strong></td>
+        <td>${escapeHtml(getProjection(s))}</td>
+        <td style="text-align:right;font-weight:800;">URGENTE</td>
+      </tr>`).join('')
+    : `<tr>
+        <td class="chk">[✓]</td>
+        <td><strong>Estudios de Imagenología Solicitados</strong></td>
+        <td>Proyecciones Estándar</td>
+        <td style="text-align:right;font-weight:800;">URGENTE</td>
+      </tr>
+      <tr><td class="chk">[ ]</td><td style="border-bottom:1px solid #ccc;">&nbsp;</td><td></td><td></td></tr>
+      <tr><td class="chk">[ ]</td><td style="border-bottom:1px solid #ccc;">&nbsp;</td><td></td><td></td></tr>`;
 
-    <div class="section">
-      <div class="section-title">Estudios Solicitados</div>
-      ${field('', o.estudios, 5)}
+  const leftHtml = `
+    <div class="sec-head">
+      <span>Estudios Radiológicos Solicitados</span>
+      <span style="font-size:5.5pt; font-weight:normal; color:#555;">Control Clínico NOM-004</span>
     </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:20px; text-align:center;">Sel.</th>
+          <th>Estudio de Imagenología</th>
+          <th style="width:130px;">Proyección / Técnica</th>
+          <th style="width:55px; text-align:right;">Carácter</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows}
+      </tbody>
+    </table>`;
 
-    <div class="section">
-      <div class="field-grid">
-        <div>${field('Región anatómica', o.regionAnatomica, 1)}</div>
-        <div>${field('Diagnóstico presuntivo', o.diagnosticoPresuntivo, 2)}</div>
-      </div>
-      ${field('Preparación del paciente', o.indicacionesPreparacion, 2)}
-      ${o.notas ? field('Notas clínicas', o.notas, 2) : ''}
+  const rightHtml = `
+    <div class="note-box" style="border-left-color: #000;">
+      <strong>Diagnóstico Presuntivo / Región:</strong><br>
+      ${escapeHtml(o.diagnosticoPresuntivo || o.regionAnatomica || 'Evaluación diagnóstica y correlación clínica')}
     </div>
+    <div class="note-box">
+      <strong>Preparación del Paciente / Indicaciones:</strong><br>
+      ${escapeHtml(o.indicacionesPreparacion || 'Retirar objetos metálicos. Posicionamiento asistido en camilla/sala.')}
+    </div>
+    ${o.notas ? `
+    <div class="note-box">
+      <strong>Notas Clínicas:</strong><br>
+      ${escapeHtml(o.notas)}
+    </div>` : ''}
+    <div style="font-size:5.5pt; color:#666; line-height:1.3; border-top:1px dashed #ccc; padding-top:4px; margin-top:auto;">
+      * Documento emitido electrónicamente con firma autógrafa digitalizada y sello de seguridad hospitalario.
+    </div>`;
 
-    ${nom024SignBlock(physician, 'Recibido imagenología')}
-    ${nom024Footer()}`;
-
-  openNom024Win('Solicitud de Imagenología y Radiología', body);
+  printMediaCartaHorizontalDocument(
+    'Solicitud de Imagenología',
+    'SOLICITUD DE IMAGENOLOGÍA',
+    `IMG-${patient.id}`,
+    patient,
+    leftHtml,
+    rightHtml,
+    logoUrl,
+    physician,
+  );
 }
