@@ -302,6 +302,14 @@ export default function App() {
     return map;
   }, [allowedSections, attention]);
 
+  const clinicalTabAlerts = useMemo(() => {
+    const map: Partial<Record<ClinicalTabId, ReturnType<typeof attention.clinicalTabPriority>>> = {};
+    for (const tab of roleSim.allowedTabs) {
+      map[tab] = attention.clinicalTabPriority(tab);
+    }
+    return map;
+  }, [roleSim.allowedTabs, attention]);
+
   const handleSectionChange = useCallback(
     (section: AppSection) => {
       attention.dismissSection(section);
@@ -435,6 +443,15 @@ export default function App() {
             sectionAlerts={sectionAlerts}
             onSectionChange={handleSectionChange}
             isDark={isDark}
+            activeTab={nav.activeTab}
+            allowedTabs={roleSim.allowedTabs}
+            onTabChange={(tab) => {
+              handleViewClinicalTab(tab as ClinicalTabId);
+              nav.setActiveTab(tab);
+            }}
+            hasActivePatient={Boolean(activePatient)}
+            missingHistoriaClinica={Boolean(activePatient && !activePatient.historiaClinicaNom004)}
+            tabAlerts={clinicalTabAlerts}
           />
           <AppMainContent
             nav={nav}

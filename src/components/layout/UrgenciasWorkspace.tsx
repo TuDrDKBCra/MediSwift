@@ -8,6 +8,7 @@ import { clinicalTabAlertsForPatient } from '../../constants/attention';
 import { PatientBanner } from './PatientBanner';
 import { HisModuleNav } from './HisModuleNav';
 import { PatientSidebar } from './PatientSidebar';
+import { PatientQuickToolsRail } from './PatientQuickToolsRail';
 import { PatientVisitHub } from '../PatientVisitHub';
 import { BrandLogo } from '../BrandLogo';
 import { SignosVitalesTab } from '../SignosVitalesTab';
@@ -200,28 +201,33 @@ export function UrgenciasWorkspace({
               </details>
             )}
             {allowedTabs.length > 0 ? (
-              <div className="flex flex-1 overflow-hidden min-h-0 flex-col">
-                <HisModuleNav
-                  activeTab={activeTab}
-                  allowedTabs={allowedTabs}
-                  onTabChange={(tab) => {
-                    const normalized = normalizeClinicalTab(tab) ?? (tab as ClinicalTabId);
-                    onViewClinicalTab?.(normalized);
-                    onTabChange(tab);
-                  }}
-                  missingHistoriaClinica={!hasHistoriaClinicaInicial(activePatient)}
-                  strip
-                  tabAlerts={clinicalTabAlertsForPatient(activePatient, allowedTabs)}
-                />
-                <main
-                  id={`panel-${activeTab}`}
-                  role="tabpanel"
-                  className={`flex-1 min-h-0 ${
-                    hcFocus
-                      ? 'overflow-hidden p-0 pb-16 md:pb-0'
-                      : 'overflow-y-auto p-2 sm:p-3 lg:p-4 pb-20 md:pb-6'
-                  } ${theme.content}`}
-                >
+              <div className="flex flex-1 overflow-hidden min-h-0 flex-row">
+                {/* Contenido clínico central */}
+                <div className="flex flex-1 overflow-hidden min-h-0 flex-col">
+                  {/* Navegación horizontal sólo visible en móviles o pantallas pequeñas donde no está el sidebar izquierdo */}
+                  <div className="md:hidden">
+                    <HisModuleNav
+                      activeTab={activeTab}
+                      allowedTabs={allowedTabs}
+                      onTabChange={(tab) => {
+                        const normalized = normalizeClinicalTab(tab) ?? (tab as ClinicalTabId);
+                        onViewClinicalTab?.(normalized);
+                        onTabChange(tab);
+                      }}
+                      missingHistoriaClinica={!hasHistoriaClinicaInicial(activePatient)}
+                      strip
+                      tabAlerts={clinicalTabAlertsForPatient(activePatient, allowedTabs)}
+                    />
+                  </div>
+                  <main
+                    id={`panel-${activeTab}`}
+                    role="tabpanel"
+                    className={`flex-1 min-h-0 ${
+                      hcFocus
+                        ? 'overflow-hidden p-0 pb-16 md:pb-0'
+                        : 'overflow-y-auto p-2 sm:p-3 lg:p-4 pb-20 md:pb-6'
+                    } ${theme.content}`}
+                  >
                   {!hcFocus && (
                     <details className={`mb-3 rounded-xl border overflow-hidden ${theme.panel}`}>
                       <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide px-3 py-2 flex items-center justify-between select-none hover:bg-slate-50 dark:hover:bg-slate-800/50">
@@ -305,6 +311,25 @@ export function UrgenciasWorkspace({
                   )}
                 </main>
               </div>
+              {/* Barra secundaria vertical de herramientas a la derecha */}
+              <PatientQuickToolsRail
+                patient={activePatient}
+                isDark={isDark}
+                profile={uiProfile}
+                canEditDemographics={canEditPatientDemographics}
+                canDelete={canDeletePatient}
+                onEditDemographics={onEditDemographics}
+                onDelete={onDeletePatient}
+                onClosePatient={() => onSelectPatient('')}
+                onOpenHistoriaClinica={() => onTabChange('nota')}
+                onSelectClinicalFormat={(formatId) => {
+                  onTabChange('nota');
+                  try {
+                    localStorage.setItem(`mediswift_active_format_${activePatient.id}`, formatId);
+                  } catch {}
+                }}
+              />
+            </div>
             ) : (
               <main className={`flex-1 overflow-y-auto p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
                 <div className="his-panel p-6 max-w-lg">

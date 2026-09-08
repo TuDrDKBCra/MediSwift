@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS, PRIMARY_NAV, SECONDARY_NAV } from '../../constants/navigation';
-import { ChevronLeft, ChevronRight } from '../../constants/icons';
+import { MODULOS_HIS } from '../../constants/catalogs';
+import { MODULE_ICONS, ChevronLeft, ChevronRight } from '../../constants/icons';
+import type { ClinicalTabId } from '../../types/auth';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 
@@ -13,6 +15,13 @@ interface Props {
   sectionAlerts?: Partial<Record<AppSection, AttentionPriority | null>>;
   onSectionChange: (section: AppSection) => void;
   isDark?: boolean;
+  // Navegación clínica integrada en la barra vertical
+  activeTab?: string;
+  allowedTabs?: ClinicalTabId[];
+  onTabChange?: (tab: string) => void;
+  hasActivePatient?: boolean;
+  missingHistoriaClinica?: boolean;
+  tabAlerts?: Partial<Record<ClinicalTabId, AttentionPriority | null>>;
 }
 
 const STORAGE_KEY = 'mediswift_app_sidebar_collapsed';
@@ -25,6 +34,12 @@ export function AppSidebar({
   sectionAlerts = {},
   onSectionChange,
   isDark = true,
+  activeTab = 'nota',
+  allowedTabs = [],
+  onTabChange,
+  hasActivePatient = false,
+  missingHistoriaClinica = false,
+  tabAlerts = {},
 }: Props) {
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -88,52 +103,131 @@ export function AppSidebar({
           const hasBadge = badgeCount > 0;
           const alertPriority = sectionAlerts[s.id] ?? null;
 
+          const isUrgencias = s.id === 'urgencias';
+          const showClinicalSubtabs = isUrgencias && (active || hasActivePatient) && allowedTabs.length > 0;
+          const clinicalTabs = MODULOS_HIS.filter((t) => allowedTabs.includes(t.id as ClinicalTabId));
+
           return (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => onSectionChange(s.id)}
-              className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[42px] ${
-                collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
-              } ${
-                active
-                  ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
-                  : 'text-slate-200 hover:text-white hover:bg-white/10'
-              }`}
-              title={collapsed ? s.label : undefined}
-              aria-current={active ? 'page' : undefined}
-              aria-label={s.label}
-            >
-              <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} aria-hidden />
+            <div key={s.id} className="space-y-1">
+              <button
+                type="button"
+                onClick={() => onSectionChange(s.id)}
+                className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[42px] ${
+                  collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
+                } ${
+                  active
+                    ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                    : 'text-slate-200 hover:text-white hover:bg-white/10'
+                }`}
+                title={collapsed ? s.label : undefined}
+                aria-current={active ? 'page' : undefined}
+                aria-label={s.label}
+              >
+                <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} aria-hidden />
 
-              {!collapsed && (
-                <span className="truncate flex-1 text-left">
-                  {s.label}
-                </span>
-              )}
+                {!collapsed && (
+                  <span className="truncate flex-1 text-left">
+                    {s.label}
+                  </span>
+                )}
 
-              {/* Badge numérico de pendientes */}
-              {hasBadge && (
-                <span
+                {/* Badge numérico de pendientes */}
+                {hasBadge && (
+                  <span
+                    className={`${
+                      collapsed
+                        ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
+                        : 'min-w-[18px] h-[18px] text-[10px]'
+                    } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
+                    aria-label={`${badgeCount} pendientes`}
+                  >
+                    {badgeCount > 9 ? '9+' : badgeCount}
+                  </span>
+                )}
+
+                {/* Punto de alerta de atención médica */}
+                {alertPriority && (
+                  <span
+                    className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                    aria-hidden
+                  />
+                )}
+              </button>
+
+              {/* Sub-módulos clínicos anidados bajo Urgencias */}
+              {showClinicalSubtabs && (
+                <div
                   className={`${
                     collapsed
-                      ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
-                      : 'min-w-[18px] h-[18px] text-[10px]'
-                  } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
-                  aria-label={`${badgeCount} pendientes`}
+                      ? 'flex flex-col items-center py-1 space-y-1 border-l-2 border-teal-500/40 ml-4 pl-1'
+                      : 'ml-3 pl-2.5 border-l-2 border-teal-500/40 py-1 space-y-1'
+                  }`}
+                  role="group"
+                  aria-label="Sub-encabezados del expediente clínico"
                 >
-                  {badgeCount > 9 ? '9+' : badgeCount}
-                </span>
-              )}
+                  {!collapsed && (
+                    <div className="text-[9px] font-black uppercase tracking-wider text-teal-300/80 px-1 py-0.5">
+                      Expediente Médico
+                    </div>
+                  )}
+                  {clinicalTabs.map((ct) => {
+                    const SubIcon = MODULE_ICONS[ct.iconKey];
+                    const isTabActive = active && activeTab === ct.id;
+                    const warn = ct.id === 'nota' && missingHistoriaClinica;
+                    const subAlert = tabAlerts[ct.id as ClinicalTabId] ?? (warn ? 'high' : null);
 
-              {/* Punto de alerta de atención médica */}
-              {alertPriority && (
-                <span
-                  className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                  aria-hidden
-                />
+                    return (
+                      <button
+                        key={ct.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!active) onSectionChange('urgencias');
+                          onTabChange?.(ct.id);
+                        }}
+                        className={`relative w-full flex items-center gap-2 rounded-lg text-xs transition min-h-[34px] ${
+                          collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5'
+                        } ${
+                          isTabActive
+                            ? 'bg-teal-500/25 text-teal-200 font-bold border border-teal-400/40 shadow-xs'
+                            : warn
+                              ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 font-bold'
+                              : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium'
+                        }`}
+                        title={collapsed ? `${ct.label}${warn ? ' (Falta HC)' : ''}` : undefined}
+                        aria-current={isTabActive ? 'true' : undefined}
+                      >
+                        {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
+
+                        {!collapsed && (
+                          <span className="truncate flex-1 text-left text-[11px]">
+                            {ct.label}
+                          </span>
+                        )}
+
+                        {warn && (
+                          <span
+                            className={`text-[9px] font-black uppercase rounded px-1 py-0.2 shrink-0 ${
+                              collapsed ? 'absolute top-0 right-0 text-amber-300' : 'bg-amber-400 text-slate-950'
+                            }`}
+                            title="Falta Nota Médica / Historia Clínica Inicial"
+                          >
+                            !
+                          </span>
+                        )}
+
+                        {subAlert && !warn && (
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ring-1 ring-slate-900 shrink-0 ${ATTENTION_DOT_CLASS[subAlert]}`}
+                            aria-hidden
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            </button>
+            </div>
           );
         })}
 

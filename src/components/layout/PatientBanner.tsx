@@ -6,16 +6,12 @@ import { formatBirthDate, formatReceptionDateTime } from '../../utils/datetime';
 import { ageLabel } from '../../utils/patientAge';
 import { PatientScanLinks } from '../PatientScanLinks';
 import {
-  Pencil,
-  Trash2,
   ArrowRight,
   Clock,
   CheckCircle,
-  Calculator,
   Bed,
   X,
   Check,
-  Printer,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -23,7 +19,6 @@ import {
 } from '../../constants/icons.tsx';
 import { ClinicalActionDropdown } from '../clinical/ClinicalActionDropdown';
 import { FormatoEditorModal } from '../clinical/FormatoEditorModal';
-import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
 import { useBedContext } from '../../contexts/BedContext';
 import { HOSPITAL_CLINICAL_AREAS } from '../../types/beds';
 import {
@@ -32,17 +27,16 @@ import {
   getWorkflowTransitions,
 } from '../../constants/patientStatus';
 import { displayFolio } from '../../utils/patientFolio';
-import { openPatientWristbandPrint } from '../../utils/wristbandPrint';
 
 interface Props {
   patient: Patient;
   isDark?: boolean;
   canChangeStatus: boolean;
-  canDelete: boolean;
+  canDelete?: boolean;
   canEditDemographics?: boolean;
   profile?: UserProfile | null;
   onStatusChange: (estado: Patient['estado']) => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   onEditDemographics?: () => void;
   onOpenHistoriaClinica?: (tipo?: string) => void;
   onClosePatient?: () => void;
@@ -60,12 +54,12 @@ export function PatientBanner({
   patient,
   isDark,
   canChangeStatus,
-  canDelete,
-  canEditDemographics,
+  canDelete: _canDelete,
+  canEditDemographics: _canEditDemographics,
   profile,
   onStatusChange,
-  onDelete,
-  onEditDemographics,
+  onDelete: _onDelete,
+  onEditDemographics: _onEditDemographics,
   onOpenHistoriaClinica,
   onClosePatient,
   onNavigateClinicalTab: _onNavigateClinicalTab,
@@ -76,7 +70,6 @@ export function PatientBanner({
   hasNextPatient = false,
   compact,
 }: Props) {
-  const [showCalculators, setShowCalculators] = useState(false);
   const [showBedModal, setShowBedModal] = useState(false);
   const [showFormatEditor, setShowFormatEditor] = useState(false);
   const [formatEditorId, setFormatEditorId] = useState<string>('sol_lab');
@@ -283,50 +276,7 @@ export function PatientBanner({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          {!compact && (
-          <button
-            type="button"
-            onClick={() => setShowCalculators(true)}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-300 hover:text-white border border-teal-500/50 hover:bg-teal-500/20 px-3 py-2 rounded-xl transition"
-            title="Calculadoras clínicas (TFG, Déficit de agua, Alvarado, CURB-65)"
-          >
-            <Calculator className="w-3.5 h-3.5" />
-            <span>Calculadoras</span>
-          </button>
-          )}
-
-          {!compact && (
-          <ClinicalActionDropdown
-            patient={patient}
-            profile={profile}
-            buttonLabel="Solicitudes y Notas"
-            onOpenFormatEditor={(id) => {
-              if (onSelectClinicalFormat && id) {
-                onSelectClinicalFormat(id);
-                return;
-              }
-              if (id && id.startsWith('hc') && onOpenHistoriaClinica) {
-                onOpenHistoriaClinica(id);
-                return;
-              }
-              if (id) setFormatEditorId(id);
-              setShowFormatEditor(true);
-            }}
-          />
-          )}
-
-          {canEditDemographics && onEditDemographics && (
-            <button
-              type="button"
-              onClick={onEditDemographics}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-mdc-teal hover:text-white border border-mdc-teal/60 hover:bg-mdc-teal/20 px-3 py-2 rounded-xl transition"
-            >
-              <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden />
-              Editar datos
-            </button>
-          )}
-
-          <div className="flex items-center gap-1.5 text-xs bg-slate-800/90 px-3 py-1.5 rounded-xl border border-slate-700">
+          <div className="flex items-center gap-1.5 text-xs bg-slate-800/90 px-2.5 py-1.5 rounded-xl border border-slate-700">
             <span className="text-mdc-gold font-black">{hora}</span>
             <span className="text-slate-300 hidden sm:inline">recepción</span>
           </div>
@@ -336,7 +286,7 @@ export function PatientBanner({
               id="estado-paciente"
               value={patient.estado}
               onChange={(e) => onStatusChange(e.target.value as Patient['estado'])}
-              className="text-xs font-bold bg-slate-800 border border-slate-600 text-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal flex-1 sm:flex-none min-w-[10.5rem]"
+              className="text-xs font-bold bg-slate-800 border border-slate-600 text-white rounded-xl px-2.5 py-1.5 focus:ring-2 focus:ring-mdc-teal flex-1 sm:flex-none min-w-[9.5rem]"
               aria-label="Estado del paciente"
             >
               {ALL_PATIENT_ESTADOS.map((st) => (
@@ -349,55 +299,37 @@ export function PatientBanner({
             <span className="text-xs text-slate-300 px-2 py-1 border border-slate-600 rounded">{patient.estado}</span>
           )}
 
-          {/* Botón Imprimir Brazalete / Carátula */}
-          <button
-            type="button"
-            onClick={() => openPatientWristbandPrint(patient)}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-200 hover:text-white border border-sky-500/50 hover:bg-sky-500/20 px-3 py-2 rounded-xl transition"
-            title="Imprimir brazalete con código y carátula del expediente (NOM-004)"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Brazalete / Carátula</span>
-          </button>
-
-          {/* Botón Exportar XML Oficial DGIS */}
-          <button
-            type="button"
-            onClick={() => {
-              import('../../services/dgisXmlService').then(({ DgisXmlService }) => {
-                const pkg = patient.hospitalizado ? 'GIIS-B002' : 'GIIS-B014';
-                DgisXmlService.downloadXml(pkg, patient, patient.historiaClinicaNom004);
-              });
-            }}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 hover:text-white border border-emerald-500/50 hover:bg-emerald-500/20 px-3 py-2 rounded-xl transition"
-            title="Exportar expediente electrónico a XML oficial DGIS (GIIS-B014 / GIIS-B002)"
-          >
-            <span className="font-mono text-[10px] bg-emerald-900/60 px-1 py-0.5 rounded border border-emerald-500/40">XML</span>
-            <span className="hidden xl:inline">DGIS</span>
-          </button>
-
-          {canDelete && (
-            <button
-              onClick={onDelete}
-              className="inline-flex items-center gap-1.5 text-xs text-red-300 hover:text-white px-2.5 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-900 border border-red-800/60 shrink-0 transition"
-              aria-label={`Eliminar expediente de ${patient.nombre}`}
-              title="Eliminar expediente del paciente (Solo Administrador)"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Eliminar</span>
-            </button>
-          )}
+          {/* En móviles, mostrar acceso rápido a formatos si no hay dock derecho */}
+          <div className="lg:hidden">
+            <ClinicalActionDropdown
+              patient={patient}
+              profile={profile}
+              buttonLabel="Formatos"
+              onOpenFormatEditor={(id) => {
+                if (onSelectClinicalFormat && id) {
+                  onSelectClinicalFormat(id);
+                  return;
+                }
+                if (id && id.startsWith('hc') && onOpenHistoriaClinica) {
+                  onOpenHistoriaClinica(id);
+                  return;
+                }
+                if (id) setFormatEditorId(id);
+                setShowFormatEditor(true);
+              }}
+            />
+          </div>
 
           {/* Botón Salir del Expediente con Alto Contraste y Claridad */}
           {onClosePatient && (
             <button
               type="button"
               onClick={onClosePatient}
-              className="inline-flex items-center gap-1.5 text-xs font-black text-rose-200 hover:text-white px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-600/70 shrink-0 transition shadow-xs cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1.5 text-xs font-black text-rose-200 hover:text-white px-2.5 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-600/70 shrink-0 transition shadow-xs cursor-pointer active:scale-95"
               title="Salir del expediente y volver a la cola general de pacientes"
             >
               <X className="w-4 h-4" />
-              <span>Salir del expediente</span>
+              <span className="hidden sm:inline">Salir</span>
             </button>
           )}
         </div>
@@ -528,28 +460,6 @@ export function PatientBanner({
 
           <PatientScanLinks patient={patient} />
         </div>
-      )}
-
-      {showCalculators && (
-        <ClinicalCalculatorsModal
-          patient={patient}
-          theme={{
-            bg: isDark ? 'bg-slate-950' : 'bg-slate-50',
-            panel: isDark ? 'bg-slate-900 text-white border-slate-700' : 'bg-white text-slate-900 border-slate-200',
-            panelAlt: isDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200',
-            input: isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300 text-slate-900',
-            text: isDark ? 'text-white' : 'text-slate-900',
-            muted: 'text-slate-500',
-            accent: 'bg-mdc-teal text-white',
-            accentGreen: 'bg-emerald-600 text-white',
-            header: 'bg-mdc-navy text-white',
-            border: isDark ? 'border-slate-700' : 'border-slate-200',
-            textAccent: 'text-mdc-teal',
-            content: isDark ? 'bg-slate-950' : 'bg-slate-100',
-            surface: isDark ? 'bg-slate-900' : 'bg-white',
-          }}
-          onClose={() => setShowCalculators(false)}
-        />
       )}
 
       {showBedModal && (
