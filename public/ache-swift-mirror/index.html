@@ -106,24 +106,6 @@
     var el = document.getElementById('hospital_security_gate_modal');
     if (el) el.remove();
   });
-
-  // Utilidades globales indispensables disponibles inmediatamente
-  function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-    });
-  }
-  window.escapeHtml = escapeHtml;
-
-  function safeOnclickArg(s) {
-    return encodeURIComponent(String(s == null ? '' : s));
-  }
-  window.safeOnclickArg = safeOnclickArg;
-
-  function decodeOnclickArg(s) {
-    try { return decodeURIComponent(String(s == null ? '' : s)); } catch (e) { return String(s || ''); }
-  }
-  window.decodeOnclickArg = decodeOnclickArg;
 </script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -4905,253 +4887,116 @@ service cloud.firestore {
 <!-- Panel Configuración -->
 <section class="config-panel no-print" id="config_panel" aria-label="Configuración del sistema" hidden>
   <div class="config-wrap">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;border-bottom:1px solid #e2e8f0;padding-bottom:12px;">
-      <div>
-        <h2 style="margin:0;font-size:1.4rem;color:#1e3a8a;font-weight:800;display:flex;align-items:center;gap:8px;">
-          <span>⚙️</span> Panel de Configuración
-        </h2>
-        <p class="config-lead" style="margin:4px 0 0;color:#64748b;font-size:12.5px;">Gestión de sincronización en la nube, datos del médico, catálogos institucionales y preferencias.</p>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <button type="button" class="btn-ui primary" onclick="irADocumentoActivo()" style="font-size:12px;padding:7px 14px;font-weight:700;">
-          ← Volver al Expediente
-        </button>
-      </div>
-    </div>
-
-    <!-- Indicadores clave de la estación -->
-    <div class="config-stats" id="config_stats" style="margin-bottom:16px;">
-      <div class="config-stat"><b id="cfg_stat_exp">—</b><span>Expedientes</span></div>
+    <h2>⚙️ Configuración</h2>
+    <p class="config-lead">Todo lo que no es “atender paciente”: nube, médico, seguridad y catálogos. Atajo: <b>Ctrl+K</b> busca cualquier acción.</p>
+    <div class="config-stats" id="config_stats">
+      <div class="config-stat"><b id="cfg_stat_exp">—</b><span>Expedientes locales</span></div>
       <div class="config-stat"><b id="cfg_stat_pac">—</b><span>Pacientes</span></div>
-      <div class="config-stat"><b id="cfg_stat_prefill">—</b><span>Campos Prefill</span></div>
-      <div class="config-stat"><b id="cfg_stat_nube">—</b><span>Estado Nube</span></div>
+      <div class="config-stat"><b id="cfg_stat_prefill">—</b><span>Campos prefill</span></div>
+      <div class="config-stat"><b id="cfg_stat_nube">—</b><span>Estado nube</span></div>
     </div>
+    <div class="config-grid">
+      <article class="config-card">
+        <h3>☁ Nube y sincronización</h3>
+        <p>Firebase, recuperación de expedientes y estado de conexión del hospital.</p>
+        <div class="config-actions">
+          <button type="button" class="config-primary cloud-status cloud-sin" id="cloud_status" onclick="abrirConfigNube()">Nube: sin configurar</button>
+          <button type="button" onclick="sincronizarYRecuperarNubeHistorial()">Recuperar expedientes (nube)</button>
+        </div>
+      </article>
+      <article class="config-card">
+        <h3>🩺 Datos del médico</h3>
+        <p>Prefill de sello/datos fijos y catálogo de <b>médicos firmantes</b> (nombre, cédula, universidad opcional).</p>
+        <div class="config-actions">
+          <button type="button" class="config-primary" onclick="abrirGestorMedicos&&abrirGestorMedicos()">＋ Médicos firmantes</button>
+          <button type="button" onclick="iniciarPrefillDesdeConfig()">📌 Configurar prefill</button>
+          <button type="button" onclick="irADocumentoActivo(); aplicarDefaults();">Aplicar prefill ahora</button>
+        </div>
+        <p id="cfg_medicos_count" style="font-size:11px;color:#64748b;margin-top:8px;">Cargando catálogo…</p>
+      </article>
+      <article class="config-card" id="cfg_c4_card">
+        <h3>👤 Sesión y perfiles (C4)</h3>
+        <p><b>Su configuración</b> (prefill, atajos, tema) se guarda aparte de la <b>configuración por defecto del hospital</b>, que usarán los usuarios nuevos. Las aseguradoras son catálogo de la unidad (compartido).</p>
+        <div class="config-actions" style="flex-direction:column;align-items:stretch;gap:8px;">
+          <label style="font-size:12px;font-weight:700;color:#334155;">Usuario activo
+            <select id="c4_user_select" style="display:block;width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;" onchange="AcheSession&&AcheSession.switchUser(this.value)"></select>
+          </label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="config-primary" onclick="AcheSession&&AcheSession.saveMySession();AcheSession.refreshConfigUi();">💾 Guardar mi sesión</button>
+            <button type="button" onclick="if(confirm('¿Publicar configuración por defecto del hospital?\n\nSe copiará lo actual SIN su nombre, cédula, firma ni sello. Los usuarios nuevos partirán de ahí.')){AcheSession&&AcheSession.publishHospitalDefault();AcheSession.refreshConfigUi();}">🏥 Actualizar default del hospital</button>
+            <button type="button" onclick="AcheSession&&AcheSession.promptCreateUser();">＋ Crear usuario (desde default)</button>
+            <button type="button" onclick="abrirGestorAseguradoras()">🏛️ Aseguradoras vigentes</button>
+          </div>
+        </div>
+        <p id="cfg_c4_status" style="font-size:11px;color:#64748b;margin-top:8px;line-height:1.5;"></p>
+      </article>
+      <article class="config-card">
+        <h3>🔐 Hospital y acceso</h3>
+        <p>PIN de personal, bloqueo de pantalla y apariencia de la app.</p>
+        <div class="config-actions">
+          <button type="button" class="config-primary" onclick="abrirConfigPINHospital()">Cambiar PIN de acceso</button>
+          <button type="button" onclick="abrirCustomizadorTema()">Tema y tipografías</button>
+          <button type="button" onclick="bloquearSesionHospital()">Bloquear pantalla ahora</button>
+        </div>
+      </article>
+      <article class="config-card">
+        <h3>📚 Catálogos</h3>
+        <p>Aseguradoras, plantillas PDF de entrega e impresión.</p>
+        <div class="config-actions">
+          <button type="button" class="config-primary" onclick="abrirGestorAseguradoras()">Aseguradoras y plantillas</button>
+          <button type="button" onclick="cargarPlantillas()">Cargar plantillas PDF</button>
+        </div>
+      </article>
+      <article class="config-card">
+        <h3>💾 Respaldo y datos</h3>
+        <p>Exporte un JSON con historial y preferencias. Útil antes de cambiar de equipo.</p>
+        <div class="config-actions">
+          <button type="button" class="config-primary" onclick="exportarBackup()">Descargar respaldo JSON</button>
+          <button type="button" onclick="abrirCommandPalette()">Buscar más acciones…</button>
+        </div>
+      </article>
+      <article class="config-card">
+        <h3>Sistema HIS · roles</h3>
+        <p>Rol de esta estacion: define que puede editar, firmar o solo consultar.</p>
+        <div class="config-actions">
+          <label style="font-size:12px;font-weight:700;color:#334155;">Rol activo</label>
+          <select id="his_role_select" style="padding:8px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;">
+            <option value="medico">Medico</option>
+            <option value="recepcion">Recepcion</option>
+            <option value="admin">Administrador</option>
+            <option value="lectura">Solo lectura</option>
+          </select>
+          <button type="button" class="config-primary" onclick="AcheHIS&&AcheHIS.openSearch()">Busqueda global</button>
+          <button type="button" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' en cola':'Sync OK'))">Reintentar cola offline</button>
+          <button type="button" id="his_btn_add_alergia">+ Agregar alergia al paciente</button>
+        </div>
+      </article>
+      <article class="config-card">
+        <h3>Metricas locales</h3>
+        <p>Indicadores de uso en este dispositivo (offline-first).</p>
+        <div id="his_metrics" class="config-actions"></div>
+      </article>
 
-    <!-- Pestañas de Navegación de Configuración -->
-    <div class="config-nav-tabs" style="display:flex;gap:6px;border-bottom:2px solid #e2e8f0;margin-bottom:18px;overflow-x:auto;padding-bottom:2px;">
-      <button type="button" class="cfg-tab-btn active" onclick="cambiarTabConfig('nube', this)" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:none;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13px;border-radius:8px 8px 0 0;border-bottom:2px solid #2563eb;cursor:pointer;">
-        <span>☁️</span> Nube y Sincronización
-      </button>
-      <button type="button" class="cfg-tab-btn" onclick="cambiarTabConfig('medico', this)" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:none;background:transparent;color:#475569;font-weight:700;font-size:13px;border-radius:8px 8px 0 0;cursor:pointer;">
-        <span>🩺</span> Médico y Prefill
-      </button>
-      <button type="button" class="cfg-tab-btn" onclick="cambiarTabConfig('catalogos', this)" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:none;background:transparent;color:#475569;font-weight:700;font-size:13px;border-radius:8px 8px 0 0;cursor:pointer;">
-        <span>🏛️</span> Aseguradoras y Unidad
-      </button>
-      <button type="button" class="cfg-tab-btn" onclick="cambiarTabConfig('sistema', this)" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:none;background:transparent;color:#475569;font-weight:700;font-size:13px;border-radius:8px 8px 0 0;cursor:pointer;">
-        <span>🎨</span> Apariencia y Respaldo
-      </button>
-    </div>
-
-    <!-- SECCIÓN 1: NUBE Y SINCRONIZACIÓN -->
-    <div id="cfg_sec_nube" class="cfg-tab-section" style="display:block;">
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:14px;">
-        <article class="config-card" style="border-left:4px solid #0284c7;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#0369a1;">
-              <span>☁️</span> Conexión Firebase & Medi-Swift
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:12px;">Enlace en vivo</span>
-          </div>
-          <p>Conexión segura para sincronizar la cola de recepción, el censo de hospitalización y expedientes clínicos compartidos.</p>
-          <div class="config-actions" style="margin-top:auto;gap:8px;">
-            <button type="button" class="config-primary cloud-status cloud-sin" id="cloud_status" onclick="abrirConfigNube()" style="display:flex;align-items:center;justify-content:space-between;">
-              <span>Nube: sin configurar</span>
-              <span>⚙ Configurar</span>
-            </button>
-            <button type="button" onclick="sincronizarYRecuperarNubeHistorial()" style="background:#f8fafc;">
-              🔄 Sincronizar y recuperar expedientes de la nube
-            </button>
-          </div>
-        </article>
-
-        <article class="config-card" style="border-left:4px solid #10b981;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#047857;">
-              <span>💻</span> Rol de esta Estación de Trabajo
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:12px;">Estación</span>
-          </div>
-          <p>Determina las funciones activas de este equipo en la red del hospital (captura médica, recepción o solo consulta).</p>
-          <div class="config-actions" style="margin-top:auto;gap:8px;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;">Rol de trabajo:
-              <select id="his_role_select" style="display:block;width:100%;margin-top:4px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;">
-                <option value="medico">👨‍⚕️ Médico de Guardia / Especialista</option>
-                <option value="recepcion">📋 Recepción y Facturación</option>
-                <option value="admin">🔑 Administrador Clínico</option>
-                <option value="lectura">👁 Solo Lectura (Auditoría)</option>
-              </select>
-            </label>
-            <button type="button" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' en cola':'Sincronización OK'))" style="background:#f8fafc;">
-              ⚡ Reintentar pendientes offline
-            </button>
-          </div>
-        </article>
-      </div>
-    </div>
-
-    <!-- SECCIÓN 2: MÉDICO Y PREFILL -->
-    <div id="cfg_sec_medico" class="cfg-tab-section" style="display:none;">
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:14px;">
-        <article class="config-card" style="border-left:4px solid #2563eb;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#1d4ed8;">
-              <span>🩺</span> Catálogo de Médicos Firmantes
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:12px;">NOM-004</span>
-          </div>
-          <p>Registro de médicos autorizados con nombre oficial, cédula profesional, especialidad y firma institucional.</p>
-          <div class="config-actions" style="margin-top:auto;gap:8px;">
-            <button type="button" class="config-primary" onclick="abrirGestorMedicos&&abrirGestorMedicos()">
-              ＋ Gestionar Médicos Firmantes
-            </button>
-            <p id="cfg_medicos_count" style="font-size:11.5px;color:#64748b;margin:4px 0 0;">Cargando catálogo…</p>
-          </div>
-        </article>
-
-        <article class="config-card" style="border-left:4px solid #8b5cf6;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#6d28d9;">
-              <span>📌</span> Valores por Defecto (Prefill Clínico)
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#ede9fe;color:#6d28d9;padding:2px 8px;border-radius:12px;">Agilidad</span>
-          </div>
-          <p>Valores predeterminados que se llenan automáticamente al abrir un nuevo expediente (servicio, unidad, constantes habituales).</p>
-          <div class="config-actions" style="margin-top:auto;gap:8px;">
-            <button type="button" class="config-primary" onclick="iniciarPrefillDesdeConfig()">
-              📌 Configurar Campos Prefill
-            </button>
-          </div>
-        </article>
-
-        <article class="config-card" id="cfg_c4_card" style="border-left:4px solid #6366f1;grid-column:1 / -1;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#4338ca;">
-              <span>👤</span> Perfil y Sesión de Usuario
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#e0e7ff;color:#4338ca;padding:2px 8px;border-radius:12px;">Personalización</span>
-          </div>
-          <p>Su configuración personal (sellos, atajos y tema) se almacena individualmente. Los nuevos usuarios pueden partir de la plantilla por defecto del hospital.</p>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:12px;margin-top:8px;align-items:end;">
-            <div>
-              <label style="font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Usuario en sesión:</label>
-              <select id="c4_user_select" style="display:block;width:100%;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;" onchange="AcheSession&&AcheSession.switchUser(this.value)"></select>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button type="button" class="config-primary" onclick="AcheSession&&AcheSession.saveMySession();AcheSession.refreshConfigUi();" style="padding:8px 14px;">
-                💾 Guardar mi sesión
-              </button>
-              <button type="button" onclick="if(confirm('¿Publicar configuración por defecto del hospital?\n\nSe copiará lo actual SIN su nombre, cédula, firma ni sello. Los usuarios nuevos partirán de ahí.')){AcheSession&&AcheSession.publishHospitalDefault();AcheSession.refreshConfigUi();}" style="padding:8px 12px;background:#f8fafc;">
-                🏥 Actualizar base hospitalaria
-              </button>
-              <button type="button" onclick="AcheSession&&AcheSession.promptCreateUser();" style="padding:8px 12px;background:#f8fafc;">
-                ＋ Nuevo usuario
-              </button>
-            </div>
-          </div>
-          <p id="cfg_c4_status" style="font-size:11px;color:#64748b;margin-top:8px;line-height:1.5;"></p>
-        </article>
-      </div>
-    </div>
-
-    <!-- SECCIÓN 3: ASEGURADORAS Y CATÁLOGOS -->
-    <div id="cfg_sec_catalogos" class="cfg-tab-section" style="display:none;">
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:14px;">
-        <article class="config-card" style="border-left:4px solid #f59e0b;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#b45309;">
-              <span>🏛️</span> Aseguradoras y Plantillas Oficiales
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#fef3c7;color:#b45309;padding:2px 8px;border-radius:12px;">Convenios</span>
-          </div>
-          <p>Catálogo unificado de convenios y aseguradoras vigentes (Quálitas, Chubb, General de Seguros, etc.) y carga de plantillas PDF para informes.</p>
-          <div class="config-actions" style="margin-top:auto;gap:8px;">
-            <button type="button" class="config-primary" onclick="abrirGestorAseguradoras()" style="background:#d97706;border-color:#d97706;">
-              🏛️ Gestor de Aseguradoras y Formatos
-            </button>
-            <button type="button" onclick="cargarPlantillas()" style="background:#f8fafc;">
-              📄 Subir o actualizar plantillas PDF
-            </button>
-          </div>
-        </article>
-
-        <article class="config-card" style="border-left:4px solid #ef4444;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#b91c1c;">
-              <span>🔐</span> Seguridad y Control de Acceso
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:12px;">Privacidad PHI</span>
-          </div>
-          <p>Protección contra accesos no autorizados en consultorio o recepción mediante PIN de bloqueo inmediato.</p>
-          <div class="config-actions" style="margin-top:auto;gap:8px;">
-            <button type="button" class="config-primary" onclick="abrirConfigPINHospital()" style="background:#dc2626;border-color:#dc2626;">
-              🔑 Cambiar PIN de Acceso
-            </button>
-            <button type="button" onclick="bloquearSesionHospital()" style="background:#fef2f2;color:#991b1b;border-color:#fca5a5;">
-              🔒 Bloquear pantalla de inmediato
-            </button>
-          </div>
-        </article>
-      </div>
-    </div>
-
-    <!-- SECCIÓN 4: APARIENCIA, ATAJOS Y RESPALDO -->
-    <div id="cfg_sec_sistema" class="cfg-tab-section" style="display:none;">
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:14px;">
-        <article class="config-card" style="border-left:4px solid #06b6d4;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#0e7490;">
-              <span>🎨</span> Tema y Ergonomía Visual
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#cffafe;color:#0e7490;padding:2px 8px;border-radius:12px;">Confort</span>
-          </div>
-          <p>Ajuste de esquemas de color institucional, contraste visual para turnos nocturnos y selección tipográfica.</p>
-          <div class="config-actions" style="margin-top:auto;gap:8px;">
-            <button type="button" class="config-primary" onclick="abrirCustomizadorTema()" style="background:#0891b2;border-color:#0891b2;">
-              🎨 Personalizar Colores y Tipografía
-            </button>
-          </div>
-        </article>
-
-        <article class="config-card" style="border-left:4px solid #3b82f6;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#1d4ed8;">
-              <span>⌨️</span> Atajos de Teclado y Comandos
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:12px;">Ctrl+K</span>
-          </div>
-          <p>Paleta rápida y configuración de teclas de acceso directo para atención ágil sin mouse.</p>
-          <div class="config-actions" style="margin-top:auto;gap:8px;">
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="config-primary" onclick="abrirCommandPalette()" style="flex:1;">
-                Paleta Ctrl+K
-              </button>
-              <button type="button" onclick="abrirAsignarComandos()" style="flex:1;background:#f8fafc;">
-                Personalizar Atajos
-              </button>
-            </div>
-            <p id="cfg_shortcuts_preview" style="font-size:11px;color:#64748b;margin:2px 0 0;line-height:1.4;"></p>
-          </div>
-        </article>
-
-        <article class="config-card" style="border-left:4px solid #10b981;grid-column:1 / -1;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="display:flex;align-items:center;gap:6px;font-size:15px;color:#047857;">
-              <span>💾</span> Copias de Seguridad y Respaldo Local
-            </h3>
-            <span style="font-size:11px;font-weight:700;background:#d1fae5;color:#047857;padding:2px 8px;border-radius:12px;">Cero Pérdida</span>
-          </div>
-          <p>Exporte o importe un archivo de respaldo seguro en formato JSON con todo el historial de expedientes y preferencias clínicas.</p>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;">
-            <button type="button" class="config-primary" onclick="exportarBackup()" style="background:#059669;border-color:#059669;padding:8px 16px;">
-              ⬇ Descargar Respaldo JSON Completo
-            </button>
-            <button type="button" onclick="importarBackup()" style="padding:8px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-weight:700;cursor:pointer;color:#334155;">
-              ⬆ Restaurar desde Respaldo JSON
-            </button>
-          </div>
-        </article>
-      </div>
+      
+      <article class="config-card">
+        <h3>⌨️ Comandos y atajos</h3>
+        <p>Paleta <b>Ctrl+K</b> (personalizable). Asigne teclas a cualquier acción del catálogo.</p>
+        <div class="config-actions">
+          <button type="button" class="config-primary" onclick="abrirCommandPalette()">Abrir paleta de comandos</button>
+          <button type="button" class="config-primary" onclick="abrirAsignarComandos()">Asignar comandos / atajos</button>
+          <button type="button" onclick="restaurarAtajosPorDefecto()" title="Vuelve a Ctrl+K, Alt+1–4, Ctrl+S…">Restaurar atajos por defecto</button>
+        </div>
+        <p id="cfg_shortcuts_preview" style="font-size:11px;color:#64748b;margin-top:8px;line-height:1.45;"></p>
+      </article>
+      <article class="config-card">
+        <h3>🧪 Calidad (Oferta E)</h3>
+        <p>Smoke E2E del consultorio (vistas, guardar, informe, papelera, previa atención, redacción), a11y y rendimiento. <b>Criterio:</b> fail = 0 antes de atender con una build nueva. Checklist: <code>tests/SMOKE_CHECKLIST.md</code>.</p>
+        <div class="config-actions">
+          <button type="button" class="config-primary" onclick="abrirQualitySuite()">Abrir suite de calidad</button>
+          <button type="button" onclick="ejecutarQualitySuiteFull()">Ejecutar todo ahora</button>
+        </div>
+        <p id="cfg_quality_last" style="font-size:11px;color:#64748b;margin-top:8px;"></p>
+      </article>
     </div>
   </div>
 </section>
@@ -6713,26 +6558,6 @@ function irAConfiguracion() {
     try { if (window.AcheMedicos && typeof AcheMedicos.refreshConfigSummary === 'function') AcheMedicos.refreshConfigSummary(); } catch (e) {}
   }
 }
-
-function cambiarTabConfig(tabId, btn) {
-  document.querySelectorAll('.cfg-tab-section').forEach(sec => sec.style.display = 'none');
-  const target = document.getElementById('cfg_sec_' + tabId);
-  if (target) target.style.display = 'block';
-
-  document.querySelectorAll('.cfg-tab-btn').forEach(b => {
-    b.classList.remove('active');
-    b.style.background = 'transparent';
-    b.style.color = '#475569';
-    b.style.borderBottom = 'none';
-  });
-  if (btn) {
-    btn.classList.add('active');
-    btn.style.background = '#eff6ff';
-    btn.style.color = '#1d4ed8';
-    btn.style.borderBottom = '2px solid #2563eb';
-  }
-}
-window.cambiarTabConfig = cambiarTabConfig;
 
 /* ===== Rail izquierdo: abrir / cerrar ===== */
 const RAIL_COLLAPSED_KEY = 'hc_left_rail_collapsed_v1';
