@@ -166,10 +166,22 @@ export function ClinicalActionDropdown({
 
   return (
     <div className={`relative inline-block text-left ${className}`} ref={dropdownRef}>
-      <button type="button" onClick={() => setIsOpen((prev) => !prev)} className="his-btn-primary w-full py-2 px-3.5 rounded-lg text-xs font-bold flex items-center gap-2 min-h-[38px] justify-center" aria-haspopup="true" aria-expanded={isOpen} title="Formatos e impresión clínica">
-        <ClipboardList className="w-4 h-4 text-cyan-300 shrink-0" />
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`his-btn-primary w-full rounded-lg text-xs font-bold flex items-center justify-center min-h-[38px] ${
+          buttonLabel ? 'gap-2 py-2 px-3.5' : 'p-2'
+        }`}
+        aria-haspopup="true"
+        aria-expanded={isOpen}
+        aria-label="Formatos / Imprimir"
+        title="Formatos / Imprimir"
+      >
+        <ClipboardList className="w-4 h-4 text-cyan-300 shrink-0" aria-hidden />
         {buttonLabel ? <span className="truncate">{buttonLabel}</span> : null}
-        <ChevronDown className={`w-3.5 h-3.5 text-blue-200 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        {buttonLabel ? (
+          <ChevronDown className={`w-3.5 h-3.5 text-blue-200 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
+        ) : null}
       </button>
 
       {isOpen && (

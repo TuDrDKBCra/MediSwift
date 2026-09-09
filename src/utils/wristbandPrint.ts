@@ -107,7 +107,7 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
 </head>
 <body>
   <div class="toolbar no-print">
-    <div><strong>Brazalete y Carátula del Paciente</strong> (Formato EMR OpenEMR / NOM-004)</div>
+    <div><strong>Brazalete y Carátula del Paciente</strong></div>
     <div>
       <button class="btn" onclick="window.print()">🖨️ Imprimir</button>
       <button class="btn" style="background:#475569; margin-left:8px;" onclick="window.close()">✕ Cerrar</button>
@@ -135,7 +135,7 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
       <div>
         <div class="cover-hosp">${escapeHtml(BRAND_NAME)}</div>
         <div class="cover-sub">${escapeHtml(BRAND_LOCATION)} · ${escapeHtml(BRAND_PHONE)}</div>
-        <div class="cover-sub">Expediente Clínico Electrónico Hospitalario (NOM-004-SSA3-2012)</div>
+        <div class="cover-sub">Expediente Clínico Electrónico Hospitalario</div>
       </div>
       <div class="cover-folio">
         <div style="font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase;">Folio Institucional</div>
