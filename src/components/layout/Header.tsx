@@ -4,7 +4,7 @@ import type { AppSection } from '../../constants/navigation';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
 import { BrandLogo } from '../BrandLogo';
-import { Plus, Menu, ChevronLeft, ChevronRight, Eye } from '../../constants/icons';
+import { Plus, Menu, Eye } from '../../constants/icons';
 import { UserAccountMenu } from '../UserAccountMenu';
 import { BRAND_NAME, BRAND_SHORT, BRAND_LOCATION } from '../../constants/brandMeta';
 import { HomeClock } from './HomeClock';
@@ -72,12 +72,12 @@ export function Header({
   pharmacyPending: _pharmacyPending = 0,
   isAdminAccount = false,
   canCreatePatient,
-  canGoBack = false,
-  canGoForward = false,
+  canGoBack: _canGoBack = false,
+  canGoForward: _canGoForward = false,
   rolePreview = null,
   onExitRolePreview,
-  onGoBack,
-  onGoForward,
+  onGoBack: _onGoBack,
+  onGoForward: _onGoForward,
   onSectionChange,
   onToggleSidebar,
   onNewPatient,
@@ -138,30 +138,6 @@ export function Header({
           </button>
         )}
 
-        {/* Flechas de Navegación del Sistema (Retroceder / Avanzar) */}
-        <div className="flex items-center gap-0.5 bg-white/10 p-0.5 rounded-xl border border-white/15">
-          <button
-            type="button"
-            onClick={onGoBack}
-            disabled={!canGoBack}
-            className="p-1.5 rounded-lg hover:bg-white/20 disabled:opacity-25 disabled:hover:bg-transparent transition text-white flex items-center justify-center min-w-[30px] min-h-[30px]"
-            title="Retroceder al menú previo (Alt + Flecha Izquierda)"
-            aria-label="Retroceder al menú previo"
-          >
-            <ChevronLeft className="w-4 h-4" strokeWidth={2.5} />
-          </button>
-          <button
-            type="button"
-            onClick={onGoForward}
-            disabled={!canGoForward}
-            className="p-1.5 rounded-lg hover:bg-white/20 disabled:opacity-25 disabled:hover:bg-transparent transition text-white flex items-center justify-center min-w-[30px] min-h-[30px]"
-            title="Volver hacia adelante (Alt + Flecha Derecha)"
-            aria-label="Volver hacia adelante"
-          >
-            <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
-          </button>
-        </div>
-
         {/* Identificador institucional unificado: Logotipo + Nombre oficial */}
         <button
           type="button"
@@ -182,7 +158,7 @@ export function Header({
         </button>
       </div>
 
-      {/* Buscador Global Rápido Central Expandido */}
+      {/* Buscador Global Rápido Central Expandido (única entrada de búsqueda) */}
       {onOpenUniversalSearch ? (
         <div className="flex-1 max-w-xl mx-2 hidden sm:flex items-center">
           <button
@@ -286,22 +262,6 @@ export function Header({
             onOpenItem={onOpenAttentionItem}
             onDismissItem={onDismissAttentionItem}
           />
-        )}
-
-        {/* Buscador Universal Rápido (Ctrl+K) */}
-        {onOpenUniversalSearch && (
-          <button
-            type="button"
-            onClick={onOpenUniversalSearch}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white border border-white/15 transition min-h-[38px]"
-            title="Buscar paciente por nombre o folio (Ctrl + K / Cmd + K)"
-          >
-            <Search className="w-3.5 h-3.5 text-teal-300" />
-            <span className="hidden xl:inline">Buscar...</span>
-            <kbd className="text-[10px] font-mono bg-black/30 text-teal-200 px-1.5 py-0.5 rounded border border-white/10">
-              Ctrl K
-            </kbd>
-          </button>
         )}
 
         {canCreatePatient && (
