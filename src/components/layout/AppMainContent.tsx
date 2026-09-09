@@ -16,6 +16,7 @@ import { HomeDashboard } from './HomeDashboard';
 import { SegurosHub } from '../SegurosHub';
 import type { SegurosSubTab } from '../../constants/catalogs';
 import { UrgenciasWorkspace } from './UrgenciasWorkspace';
+import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 
 // Lazy-loaded secondary modules to ensure efficient code splitting
 const PharmacyView = React.lazy(() =>
@@ -179,44 +180,47 @@ export function AppMainContent({
 
   if (activeSection === 'urgencias' && allowedSections.includes('urgencias')) {
     return (
-
-      <UrgenciasWorkspace
-        theme={theme}
-        isDark={isDark}
-        activePatient={activePatient}
-        filteredPatients={filteredPatients}
-        patients={patients}
-        selectedPatientId={selectedPatientId}
-        searchQuery={searchQuery}
-        statusFilter={statusFilter}
-        isSidebarOpen={isSidebarOpen}
-        loadingPatients={loadingPatients}
-        activeTab={activeTab}
-        allowedTabs={allowedTabs}
-        tabReadOnly={tabReadOnly}
-        canCreatePatient={canCreatePatient}
-        canChangeStatus={canChangeStatus}
-        canDeletePatient={canDeletePatient}
-        canEditPatientDemographics={canEditPatientDemographics}
-        canRequestPharmacy={canRequestPharmacy}
-        uiProfile={uiProfile}
-        senderName={senderName}
-        medStock={medStock}
-        medStockLoading={medStockLoading}
-        servicePrices={servicePrices}
-        setIsSidebarOpen={setIsSidebarOpen}
-        setSearchQuery={setSearchQuery}
-        setStatusFilter={setStatusFilter}
-        onSelectPatient={onSelectPatient}
-        onTabChange={onTabChange}
-        onEditDemographics={onEditDemographics}
-        onStatusChange={onStatusChange}
-        onDeletePatient={onDeletePatient}
-        onSavePatient={onSavePatient}
-        onPharmacyRequest={onPharmacyRequest}
-        onNewPatient={onNewPatient}
-        onViewClinicalTab={onViewClinicalTab}
-      />
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Admisión / Urgencias">
+          <UrgenciasWorkspace
+            theme={theme}
+            isDark={isDark}
+            activePatient={activePatient}
+            filteredPatients={filteredPatients}
+            patients={patients}
+            selectedPatientId={selectedPatientId}
+            searchQuery={searchQuery}
+            statusFilter={statusFilter}
+            isSidebarOpen={isSidebarOpen}
+            loadingPatients={loadingPatients}
+            activeTab={activeTab}
+            allowedTabs={allowedTabs}
+            tabReadOnly={tabReadOnly}
+            canCreatePatient={canCreatePatient}
+            canChangeStatus={canChangeStatus}
+            canDeletePatient={canDeletePatient}
+            canEditPatientDemographics={canEditPatientDemographics}
+            canRequestPharmacy={canRequestPharmacy}
+            uiProfile={uiProfile}
+            senderName={senderName}
+            medStock={medStock}
+            medStockLoading={medStockLoading}
+            servicePrices={servicePrices}
+            setIsSidebarOpen={setIsSidebarOpen}
+            setSearchQuery={setSearchQuery}
+            setStatusFilter={setStatusFilter}
+            onSelectPatient={onSelectPatient}
+            onTabChange={onTabChange}
+            onEditDemographics={onEditDemographics}
+            onStatusChange={onStatusChange}
+            onDeletePatient={onDeletePatient}
+            onSavePatient={onSavePatient}
+            onPharmacyRequest={onPharmacyRequest}
+            onNewPatient={onNewPatient}
+            onViewClinicalTab={onViewClinicalTab}
+          />
+        </ClinicalErrorBoundary>
+      </div>
     );
   }
 
@@ -224,159 +228,177 @@ export function AppMainContent({
     <div className="flex-1 flex flex-col overflow-hidden min-w-0">
       {activeSection === 'inicio' && allowedSections.includes('inicio') && (
         <main className={`home-fit flex-1 min-h-0 overflow-hidden ${theme.content}`}>
-          <HomeDashboard
-            theme={theme}
-            isDark={isDark}
-            role={effectiveRole ?? 'recepcionista'}
-            displayName={senderName}
-            patients={patients}
-            allowedSections={allowedSections}
-            pharmacyPending={pharmacyPending}
-            pharmacyRequests={pharmacyRequests}
-            medStock={medStock}
-            unreadMessages={unreadMessages}
-            onNavigate={onNavigate}
-            onSelectPatient={nav.selectPatient}
-          />
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Inicio">
+            <HomeDashboard
+              theme={theme}
+              isDark={isDark}
+              role={effectiveRole ?? 'recepcionista'}
+              displayName={senderName}
+              patients={patients}
+              allowedSections={allowedSections}
+              pharmacyPending={pharmacyPending}
+              pharmacyRequests={pharmacyRequests}
+              medStock={medStock}
+              unreadMessages={unreadMessages}
+              onNavigate={onNavigate}
+              onSelectPatient={nav.selectPatient}
+            />
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'farmacia' && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
-          <Suspense fallback={<ViewLoader />}>
-            <PharmacyView
-              theme={theme}
-              medStock={medStock}
-              loading={medStockLoading}
-              onUpdateMed={onUpdateMed}
-              onImportMeds={onImportMeds}
-              readOnly={!canManagePharmacy}
-              pharmacyRequests={pharmacyRequests}
-              requestsLoading={false}
-              onAcceptRequest={onAcceptPharmacyRequest}
-              onDispatchRequest={onDispatchPharmacyRequest}
-              onNotify={triggerNotification}
-            />
-          </Suspense>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Farmacia">
+            <Suspense fallback={<ViewLoader />}>
+              <PharmacyView
+                theme={theme}
+                medStock={medStock}
+                loading={medStockLoading}
+                onUpdateMed={onUpdateMed}
+                onImportMeds={onImportMeds}
+                readOnly={!canManagePharmacy}
+                pharmacyRequests={pharmacyRequests}
+                requestsLoading={false}
+                onAcceptRequest={onAcceptPharmacyRequest}
+                onDispatchRequest={onDispatchPharmacyRequest}
+                onNotify={triggerNotification}
+              />
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'pacientes' && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
-          <Suspense fallback={<ViewLoader />}>
-            <PatientsView
-              patients={patients}
-              theme={theme}
-              canDelete={canDeletePatient}
-              onSelect={onSelectPatient}
-              onDeletePatient={onDeletePatientDirect}
-              onDeletePatientsBulk={onDeletePatientsBulk}
-              onRestorePatient={onRestorePatient}
-              onImportAcheSwift={onImportAcheSwift}
-            />
-          </Suspense>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Pacientes">
+            <Suspense fallback={<ViewLoader />}>
+              <PatientsView
+                patients={patients}
+                theme={theme}
+                canDelete={canDeletePatient}
+                onSelect={onSelectPatient}
+                onDeletePatient={onDeletePatientDirect}
+                onDeletePatientsBulk={onDeletePatientsBulk}
+                onRestorePatient={onRestorePatient}
+                onImportAcheSwift={onImportAcheSwift}
+              />
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'reportes' && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
-          <Suspense fallback={<ViewLoader />}>
-            <ReportsView
-              patients={patients}
-              theme={theme}
-              medStock={medStock}
-              servicePrices={servicePrices}
-              onSelectPatient={onSelectPatientFromReports}
-            />
-          </Suspense>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Reportes">
+            <Suspense fallback={<ViewLoader />}>
+              <ReportsView
+                patients={patients}
+                theme={theme}
+                medStock={medStock}
+                servicePrices={servicePrices}
+                onSelectPatient={onSelectPatientFromReports}
+              />
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'usuarios' && canManageUsers && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
-          <Suspense fallback={<ViewLoader />}>
-            <UsersAdminView
-              theme={theme}
-              currentUserProfile={uiProfile}
-              isAdminAccount={isAdminAccount}
-              onNotify={triggerNotification}
-            />
-          </Suspense>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Usuarios">
+            <Suspense fallback={<ViewLoader />}>
+              <UsersAdminView
+                theme={theme}
+                currentUserProfile={uiProfile}
+                isAdminAccount={isAdminAccount}
+                onNotify={triggerNotification}
+              />
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'apariencia' && allowedSections.includes('apariencia') && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
-          <Suspense fallback={<ViewLoader />}>
-            <AppCustomizerView theme={theme} onNotify={triggerNotification} />
-          </Suspense>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Apariencia">
+            <Suspense fallback={<ViewLoader />}>
+              <AppCustomizerView theme={theme} onNotify={triggerNotification} />
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'configuracion' && allowedSections.includes('configuracion') && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
-          <Suspense fallback={<ViewLoader />}>
-            <GeneralSettingsView
-              theme={theme}
-              onNotify={triggerNotification}
-              isAdmin={isAdminAccount}
-            />
-          </Suspense>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Configuración">
+            <Suspense fallback={<ViewLoader />}>
+              <GeneralSettingsView
+                theme={theme}
+                onNotify={triggerNotification}
+                isAdmin={isAdminAccount}
+              />
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'comunicacion' && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
-          <Suspense fallback={<ViewLoader />}>
-            <ChatView
-              theme={theme}
-              currentUid={currentUid}
-              senderName={senderName}
-              presenceList={presenceList}
-              messages={chatMessages}
-              threadWith={threadWith}
-              unreadByPeer={unreadByPeer}
-              onSendMessage={onSendMessage}
-              onMarkThreadRead={onMarkThreadRead}
-              canBroadcast={canBroadcast}
-              canDeleteAnnouncements={canBroadcast}
-              announcements={announcements}
-              onBroadcast={onBroadcast}
-              onDeleteAnnouncement={onDeleteAnnouncement}
-            />
-          </Suspense>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Comunicación">
+            <Suspense fallback={<ViewLoader />}>
+              <ChatView
+                theme={theme}
+                currentUid={currentUid}
+                senderName={senderName}
+                presenceList={presenceList}
+                messages={chatMessages}
+                threadWith={threadWith}
+                unreadByPeer={unreadByPeer}
+                onSendMessage={onSendMessage}
+                onMarkThreadRead={onMarkThreadRead}
+                canBroadcast={canBroadcast}
+                canDeleteAnnouncements={canBroadcast}
+                announcements={announcements}
+                onBroadcast={onBroadcast}
+                onDeleteAnnouncement={onDeleteAnnouncement}
+              />
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'aseguradoras' && (
         <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content} space-y-4`}>
-          <SegurosHub
-            theme={theme}
-            patients={patients}
-            hasPatient={!!activePatient}
-            patient={activePatient}
-            canManagePrices={canManageServicePrices}
-            canOpenPatientInforme={
-              !!effectiveRole && canAccessSection(effectiveRole, 'urgencias')
-                ? getAllowedTabs(effectiveRole).includes('informe')
-                : false
-            }
-            canOpenPatientFinanzas={
-              !!effectiveRole && getAllowedTabs(effectiveRole).includes('finanzas')
-            }
-            onGoUrgencias={() => onNavigate('urgencias')}
-            onSelectPatient={nav.selectPatient}
-            onOpenPatientTab={(tab) => {
-              onNavigate('urgencias');
-              onTabChange(tab);
-            }}
-            onSavePatient={onSavePatient}
-            servicePrices={servicePrices}
-            profile={uiProfile}
-            onNotify={triggerNotification}
-            activeSubTab={activeSegurosTab}
-            onSubTabChange={onSegurosTabChange}
-          />
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Seguros">
+            <SegurosHub
+              theme={theme}
+              patients={patients}
+              hasPatient={!!activePatient}
+              patient={activePatient}
+              canManagePrices={canManageServicePrices}
+              canOpenPatientInforme={
+                !!effectiveRole && canAccessSection(effectiveRole, 'urgencias')
+                  ? getAllowedTabs(effectiveRole).includes('informe')
+                  : false
+              }
+              canOpenPatientFinanzas={
+                !!effectiveRole && getAllowedTabs(effectiveRole).includes('finanzas')
+              }
+              onGoUrgencias={() => onNavigate('urgencias')}
+              onSelectPatient={nav.selectPatient}
+              onOpenPatientTab={(tab) => {
+                onNavigate('urgencias');
+                onTabChange(tab);
+              }}
+              onSavePatient={onSavePatient}
+              servicePrices={servicePrices}
+              profile={uiProfile}
+              onNotify={triggerNotification}
+              activeSubTab={activeSegurosTab}
+              onSubTabChange={onSegurosTabChange}
+            />
+          </ClinicalErrorBoundary>
         </main>
       )}
     </div>
