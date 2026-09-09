@@ -59,11 +59,24 @@ export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHisto
         title={
           warn
             ? 'Falta nota médica inicial / historia clínica'
-            : undefined
+            : tab.shortcut
+              ? `${tab.label} (${tab.shortcut})`
+              : undefined
         }
       >
         {Icon && <Icon className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} shrink-0 opacity-80`} strokeWidth={1.75} />}
         <span className="flex-1 text-left">{tab.label}</span>
+        {tab.shortcut && (
+          <kbd
+            className={`font-mono font-normal opacity-70 shrink-0 ${
+              compact
+                ? 'text-[9px] px-1 py-0 rounded bg-black/30 border border-white/15'
+                : 'text-[10px] px-1.5 py-0.5 rounded bg-black/30 border border-white/15'
+            }`}
+          >
+            {tab.shortcut}
+          </kbd>
+        )}
         {warn &&
           (compact ? (
             <span className="text-amber-300 font-black">!</span>
