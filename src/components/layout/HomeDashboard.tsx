@@ -19,6 +19,15 @@ const AgendaCalendar = lazy(() =>
   import('../agenda/AgendaCalendar').then((m) => ({ default: m.AgendaCalendar })),
 );
 
+/** Roles operativos: Inicio por defecto en itinerario / cola de trabajo. */
+const OPERATIONAL_HOME_ROLES: ReadonlySet<UserRole> = new Set([
+  'medico',
+  'enfermeria',
+  'recepcionista',
+  'cirujano',
+  'especialista',
+]);
+
 interface Props {
   theme: Theme;
   isDark: boolean;
@@ -49,7 +58,6 @@ export function HomeDashboard({
   const { config: appConfig } = useAppConfig();
   const hospitalName = appConfig.hospitalDisplayName || BRAND_NAME;
 
-  // KPIs en tiempo real sincronizados exactamente con el censo vivo
   const live = useMemo(
     () => patients.filter((p) => !p.anulado && p.estado !== 'Alta'),
     [patients],
@@ -76,13 +84,13 @@ export function HomeDashboard({
     [patients, pharmacyRequests, medStock],
   );
 
-  // Modo de visualización: Itinerario del Día, Vista Dual (Itinerario + Agenda) o Agenda Completa
-  const [activeTab, setActiveTab] = useState<'itinerario' | 'split' | 'agenda'>('split');
+  const [activeTab, setActiveTab] = useState<'itinerario' | 'split' | 'agenda'>(() =>
+    OPERATIONAL_HOME_ROLES.has(role) ? 'itinerario' : 'split',
+  );
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateISO());
 
   return (
     <div className="h-full min-h-0 max-w-[96rem] mx-auto w-full px-3 sm:px-4 lg:px-6 py-3 flex flex-col gap-3 overflow-hidden">
-      {/* Encabezado y Bienvenida */}
       <header className="flex flex-wrap items-center justify-between gap-3 shrink-0" aria-label="Bienvenida">
         <div className="min-w-0">
           <h1 className={`text-base sm:text-lg font-black leading-tight ${theme.text}`}>{hospitalName}</h1>
@@ -93,7 +101,6 @@ export function HomeDashboard({
           </p>
         </div>
 
-        {/* Selector de vista principal: Itinerario vs Vista Dual vs Agenda */}
         <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-1 border border-slate-300 dark:border-slate-700 shadow-2xs">
           <button
             type="button"
@@ -135,7 +142,6 @@ export function HomeDashboard({
         </div>
       </header>
 
-      {/* Alerta de urgencias prioritaria */}
       {primaryUrgent && (
         <button
           type="button"
@@ -153,136 +159,46 @@ export function HomeDashboard({
         </button>
       )}
 
-      {/* PRIMER CUADRANTE: KPIs sincronizados y Mapa Rápido de Camas */}
       {allowedSections.includes('urgencias') && (
         <section className="shrink-0 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5 items-stretch" aria-label="Primer cuadrante operativo">
           <div className="col-span-2 sm:col-span-4 lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <StatCard
-              theme={theme}
-              label="En espera"
-              value={waitingTriage}
-              accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'}
-              icon={Users}
-            />
-            <StatCard
-              theme={theme}
-              label="En consulta"
-              value={inConsult}
-              accent="text-mdc-teal"
-              icon={Users}
-            />
-            <StatCard
-              theme={theme}
-              label="Activos"
-              value={totalActive}
-              accent="text-blue-600 dark:text-sky-400"
-              icon={Users}
-            />
-            <StatCard
-              theme={theme}
-              label="Urgentes (Rojo)"
-              value={urgentRed}
-              accent={urgentRed > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}
-              icon={AlertTriangle}
-            />
+            <StatCard theme={theme} label="En espera" value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
+            <StatCard theme={theme} label="En consulta" value={inConsult} accent="text-mdc-teal" icon={Users} />
+            <StatCard theme={theme} label="Activos" value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
+            <StatCard theme={theme} label="Urgentes (Rojo)" value={urgentRed} accent={urgentRed > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'} icon={AlertTriangle} />
           </div>
-
-          {/* Censo compacto de camas en primer cuadrante */}
           <div className="col-span-2 sm:col-span-4 lg:col-span-7 min-w-0">
-            <UrgenciasCensusPanel
-              theme={theme}
-              patients={patients}
-              onSelectPatient={onSelectPatient || (() => undefined)}
-              compact
-              showConsult={false}
-            />
+            <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showConsult={false} />
           </div>
         </section>
       )}
 
-      {/* ÁREA PRINCIPAL: Vista Dual (Split), Itinerario del Día o Agenda Completa */}
       <div className="flex-1 min-h-0 overflow-hidden">
         {activeTab === 'split' ? (
           <div className="h-full min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch overflow-hidden">
-            {/* Mitad Izquierda: Itinerario y Registro de Pacientes del Día (6 o 7 columnas) */}
             <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
-              <HomeDailyItinerary
-                theme={theme}
-                patients={patients}
-                onSelectPatient={onSelectPatient}
-                selectedDate={selectedDate}
-                onSelectDate={setSelectedDate}
-              />
+              <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
             </div>
-
-            {/* Mitad Derecha: Agenda / Calendario Interactivo con vista de semana/día (6 columnas) */}
             <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
-              <Suspense
-                fallback={
-                  <div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>
-                    Cargando agenda hospitalaria…
-                  </div>
-                }
-              >
-                <AgendaCalendar
-                  theme={theme}
-                  isDark={isDark}
-                  patients={patients}
-                  actorName={displayName}
-                  onOpenPatient={onSelectPatient}
-                  selectedDate={selectedDate}
-                  onSelectDate={setSelectedDate}
-                  fill
-                />
+              <Suspense fallback={<div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
+                <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
               </Suspense>
             </div>
           </div>
         ) : activeTab === 'itinerario' ? (
           <div className="h-full min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start overflow-hidden">
-            {/* Itinerario como eje operativo central (8 columnas en escritorio) */}
             <div className="lg:col-span-8 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
-              <HomeDailyItinerary
-                theme={theme}
-                patients={patients}
-                onSelectPatient={onSelectPatient}
-                selectedDate={selectedDate}
-                onSelectDate={setSelectedDate}
-              />
+              <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
             </div>
-
-            {/* Columna lateral derecha: Tareas pendientes y consulta en curso (4 columnas) */}
             <div className="lg:col-span-4 min-w-0 min-h-0 h-full overflow-y-auto space-y-3 pr-1 no-scrollbar">
               <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
-
-              <UrgenciasCensusPanel
-                theme={theme}
-                patients={patients}
-                onSelectPatient={onSelectPatient || (() => undefined)}
-                compact
-                showBeds={false}
-                showConsult
-              />
+              <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showBeds={false} showConsult />
             </div>
           </div>
         ) : (
           <div className="h-full min-h-0 overflow-hidden">
-            <Suspense
-              fallback={
-                <div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>
-                  Cargando agenda hospitalaria…
-                </div>
-              }
-            >
-              <AgendaCalendar
-                theme={theme}
-                isDark={isDark}
-                patients={patients}
-                actorName={displayName}
-                onOpenPatient={onSelectPatient}
-                selectedDate={selectedDate}
-                onSelectDate={setSelectedDate}
-                fill
-              />
+            <Suspense fallback={<div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
+              <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
             </Suspense>
           </div>
         )}

@@ -239,7 +239,7 @@ export function AppSidebar({
                               ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 font-bold'
                               : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium'
                         }`}
-                        title={`${ct.label}${warn ? ' (Falta HC)' : ''}`}
+                        title={`${ct.label}${ct.shortcut ? ` (${ct.shortcut})` : ''}${warn ? ' (Falta HC)' : ''}`}
                         aria-current={isTabActive ? 'true' : undefined}
                       >
                         {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
@@ -248,6 +248,12 @@ export function AppSidebar({
                           <span className="truncate flex-1 text-left text-[11px]">
                             {ct.label}
                           </span>
+                        )}
+
+                        {!collapsed && ct.shortcut && (
+                          <kbd className="text-[9px] font-mono opacity-70 px-1 py-0.5 rounded bg-black/30 border border-white/15 shrink-0">
+                            {ct.shortcut}
+                          </kbd>
                         )}
 
                         {warn && (

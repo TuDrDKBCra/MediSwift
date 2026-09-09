@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import type { Theme, Patient, Med } from '../../types';
 import type { ServicePrice } from '../../types/settings';
 import type { UserProfile, ClinicalTabId } from '../../types/auth';
 import type { PharmacyRequestItem } from '../../types/pharmacy';
 import { normalizeClinicalTab } from '../../constants/permissions';
+import { MODULOS_HIS } from '../../constants/catalogs';
 import { hasHistoriaClinicaInicial } from '../../utils/clinicalEvents';
 import { clinicalTabAlertsForPatient } from '../../constants/attention';
 import { PatientBanner } from './PatientBanner';
@@ -97,6 +99,42 @@ export function UrgenciasWorkspace({
   onViewClinicalTab,
 }: UrgenciasWorkspaceProps) {
   const hcFocus = activeTab === 'nota';
+
+  // Atajos 1–5 del expediente clínico (MODULOS_HIS), respetando allowedTabs
+  useEffect(() => {
+    if (!activePatient || allowedTabs.length === 0) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const digit =
+        e.code.startsWith('Digit') && e.code.length === 6
+          ? e.code.slice(-1)
+          : e.key;
+      if (!digit || !'12345'.includes(digit)) return;
+
+      const mod = MODULOS_HIS.find((m) => m.shortcut === digit);
+      if (!mod || !allowedTabs.includes(mod.id as ClinicalTabId)) return;
+
+      e.preventDefault();
+      const tabId = mod.id as ClinicalTabId;
+      onViewClinicalTab?.(tabId);
+      onTabChange(tabId);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activePatient, allowedTabs, onTabChange, onViewClinicalTab]);
 
   return (
     <>
