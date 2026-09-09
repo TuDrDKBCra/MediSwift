@@ -18,13 +18,10 @@ import type { SegurosSubTab } from '../../constants/catalogs';
 import { UrgenciasWorkspace } from './UrgenciasWorkspace';
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 
-// Lazy-loaded secondary modules to ensure efficient code splitting
-const PharmacyView = React.lazy(() =>
-  import('../../views/PharmacyView').then((m) => ({ default: m.PharmacyView })),
-);
-const PatientsView = React.lazy(() =>
-  import('../../views/PatientsView').then((m) => ({ default: m.PatientsView })),
-);
+import { PharmacyView } from '../../views/PharmacyView';
+import { PatientsView } from '../../views/PatientsView';
+
+// Lazy-loaded secondary modules (Pacientes/Farmacia estáticos: descartar Suspense colgado)
 const ReportsView = React.lazy(() =>
   import('../../views/ReportsView').then((m) => ({ default: m.ReportsView })),
 );
@@ -248,10 +245,9 @@ export function AppMainContent({
       )}
 
       {activeSection === 'farmacia' && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 w-full overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Farmacia">
-            <Suspense fallback={<ViewLoader />}>
-              <PharmacyView
+            <PharmacyView
                 theme={theme}
                 medStock={medStock}
                 loading={medStockLoading}
@@ -264,16 +260,14 @@ export function AppMainContent({
                 onDispatchRequest={onDispatchPharmacyRequest}
                 onNotify={triggerNotification}
               />
-            </Suspense>
-          </ClinicalErrorBoundary>
+            </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'pacientes' && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 w-full overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Pacientes">
-            <Suspense fallback={<ViewLoader />}>
-              <PatientsView
+            <PatientsView
                 patients={patients}
                 theme={theme}
                 canDelete={canDeletePatient}
@@ -283,8 +277,7 @@ export function AppMainContent({
                 onRestorePatient={onRestorePatient}
                 onImportAcheSwift={onImportAcheSwift}
               />
-            </Suspense>
-          </ClinicalErrorBoundary>
+            </ClinicalErrorBoundary>
         </main>
       )}
 

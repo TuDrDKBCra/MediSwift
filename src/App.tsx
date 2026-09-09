@@ -32,6 +32,7 @@ import { AppBanners } from './components/layout/AppBanners';
 import { Breadcrumbs } from './components/layout/Breadcrumbs';
 import { CommandPalette } from './components/CommandPalette';
 import { AppMainContent } from './components/layout/AppMainContent';
+import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary';
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
@@ -457,6 +458,7 @@ export default function App() {
             activeSegurosTab={activeSegurosTab}
             onSegurosTabChange={setActiveSegurosTab}
           />
+          <ClinicalErrorBoundary fallbackTitle="Error en el contenido principal">
           <AppMainContent
             nav={nav}
             roleSim={roleSim}
@@ -526,6 +528,7 @@ export default function App() {
               }
             }}
           />
+          </ClinicalErrorBoundary>
         </div>
 
         <MobileBottomNav
