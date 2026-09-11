@@ -91,7 +91,7 @@ export function ClinicalEditorToolbar({
   isManualSaving = false,
   onPrint,
   modalidad = 'adulto',
-  dockPosition = 'bottom',
+  dockPosition = 'top',
   onToggleDock,
   isCollapsed: controlledCollapsed,
   onToggleCollapse,
@@ -104,7 +104,7 @@ export function ClinicalEditorToolbar({
     try {
       const saved = localStorage.getItem('mediswift_toolbar_collapsed');
       if (saved !== null) return saved === 'true';
-      return typeof window !== 'undefined' && window.innerWidth < 768;
+      return true; // por defecto colapsada: menos estorbo sobre el lienzo
     } catch {
       return false;
     }
@@ -143,7 +143,7 @@ export function ClinicalEditorToolbar({
         role="toolbar"
         aria-label="Barra de herramientas de edición médica (Colapsada)"
         className={`clinical-editor-toolbar ${
-          dockPosition === 'bottom' ? 'sticky bottom-1.5 z-20' : 'sticky top-1 z-20'
+          dockPosition === 'bottom' ? 'sticky bottom-2 z-20 max-w-4xl mx-auto' : 'sticky top-2 z-20 max-w-4xl mx-auto'
         } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-md rounded-xl px-3 py-1.5 transition-all flex items-center justify-between gap-2 ${
           theme?.border ? theme.border : ''
         } ${className}`}
@@ -226,8 +226,8 @@ export function ClinicalEditorToolbar({
       role="toolbar"
       aria-label="Barra de herramientas de edición médica"
       className={`clinical-editor-toolbar ${
-        dockPosition === 'bottom' ? 'sticky bottom-1.5 z-20' : 'sticky top-1 z-20'
-      } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-lg rounded-xl p-1.5 transition-all ${
+        dockPosition === 'bottom' ? 'sticky bottom-2 z-20 max-w-4xl mx-auto' : 'sticky top-2 z-20 max-w-4xl mx-auto'
+      } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-md rounded-lg p-1 transition-all ${
         theme?.border ? theme.border : ''
       } ${className}`}
     >

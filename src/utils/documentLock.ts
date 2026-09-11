@@ -11,7 +11,7 @@ export function documentCreatedMs(iso?: string): number {
 
 export function documentLockState(createdAt?: string, now = Date.now()): DocumentLockState {
   const t = documentCreatedMs(createdAt);
-  if (!t) return 'locked';
+  if (!t) return 'grace'; // documento nuevo / sin fecha → editable
   return now - t < DOCUMENT_GRACE_MS ? 'grace' : 'locked';
 }
 
@@ -22,6 +22,7 @@ export function documentGraceRemainingMs(createdAt?: string, now = Date.now()): 
 }
 
 export function formatGraceRemaining(createdAt?: string, now = Date.now()): string {
+  if (!documentCreatedMs(createdAt)) return 'Editable · documento nuevo';
   const ms = documentGraceRemainingMs(createdAt, now);
   if (ms <= 0) return 'Bloqueado';
   const min = Math.ceil(ms / 60_000);

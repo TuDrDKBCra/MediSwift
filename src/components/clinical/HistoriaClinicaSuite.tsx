@@ -185,9 +185,9 @@ export function HistoriaClinicaSuite(props: Props) {
   const futureRef = useRef<NotaMedicaNom004[]>([]);
   const [toolbarDock, setToolbarDock] = useState<'bottom' | 'top'>(() => {
     try {
-      return (localStorage.getItem('mediswift_toolbar_dock') as 'bottom' | 'top') || 'bottom';
+      return (localStorage.getItem('mediswift_toolbar_dock') as 'bottom' | 'top') || 'top';
     } catch {
-      return 'bottom';
+      return 'top';
     }
   });
 
@@ -286,6 +286,14 @@ export function HistoriaClinicaSuite(props: Props) {
   }, [patient.id]);
 
   const fieldsLocked = lock.isLocked;
+
+  // Documento nuevo / nota reabierta: no arrancar en edición bloqueada
+  useEffect(() => {
+    if (!readOnly && !patient.notaCerrada) {
+      lock.startEdit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar paciente o estado de nota
+  }, [patient.id, patient.notaCerrada, readOnly]);
   const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const isFirstRender = useRef(true);
@@ -1488,11 +1496,14 @@ export function HistoriaClinicaSuite(props: Props) {
                     </label>
                     <select
                       value={activeDocumentId}
-                      onChange={(e) => handleSelectFormatInCanvas(e.target.value)}
+                      onChange={(e) => {
+                        handleSelectFormatInCanvas(e.target.value);
+                        lock.startEdit();
+                      }}
                       className="w-full text-xs font-bold py-1.5 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#1F4E79]"
                       title="Cambiar formato activo en el lienzo de papel blanco"
                     >
-                      <option value="hc">📄 1. Historia Clínica NOM-004</option>
+                      <option value="hc">📄 1. Historia Clínica</option>
                       <optgroup label="Solicitudes Médicas">
                         {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'solicitudes').map((t) => (
                           <option key={t.id} value={t.id}>
