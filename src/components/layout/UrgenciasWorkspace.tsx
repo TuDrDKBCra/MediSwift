@@ -260,7 +260,7 @@ export function UrgenciasWorkspace({
                   <main
                     id={`panel-${activeTab}`}
                     role="tabpanel"
-                    className={`flex-1 min-h-0 ${
+                    className={`flex-1 min-h-0 min-h-[40vh] ${
                       hcFocus
                         ? 'overflow-hidden p-0 pb-16 md:pb-0'
                         : 'overflow-y-auto p-2 sm:p-3 lg:p-4 pb-20 md:pb-6'
@@ -287,13 +287,15 @@ export function UrgenciasWorkspace({
                     </details>
                   )}
                   {activeTab === 'signos' && (
-                    <SignosVitalesTab
-                      patient={activePatient}
-                      onSave={onSavePatient}
-                      theme={theme}
-                      readOnly={tabReadOnly}
-                      profile={uiProfile}
-                    />
+                    <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Signos vitales">
+                      <SignosVitalesTab
+                        patient={activePatient}
+                        onSave={onSavePatient}
+                        theme={theme}
+                        readOnly={tabReadOnly}
+                        profile={uiProfile}
+                      />
+                    </ClinicalErrorBoundary>
                   )}
                   {activeTab === 'nota' && (
                     <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
@@ -309,34 +311,49 @@ export function UrgenciasWorkspace({
                     </div>
                   )}
                   {activeTab === 'solicitudes' && (
-                    <SolicitudesTab
-                      patient={activePatient}
-                      onSave={onSavePatient}
-                      theme={theme}
-                      readOnly={tabReadOnly}
-                      profile={uiProfile}
-                    />
+                    <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Solicitudes">
+                      <SolicitudesTab
+                        patient={activePatient}
+                        onSave={onSavePatient}
+                        theme={theme}
+                        readOnly={tabReadOnly}
+                        profile={uiProfile}
+                      />
+                    </ClinicalErrorBoundary>
                   )}
                   {activeTab === 'receta' && (
-                    <RecetaTab
-                      patient={activePatient}
-                      onSave={onSavePatient}
-                      onPharmacyRequest={
-                        canRequestPharmacy && onPharmacyRequest
-                          ? (items) =>
-                              onPharmacyRequest(activePatient.id, activePatient.nombre, items)
-                          : undefined
-                      }
-                      medStock={medStock}
-                      medStockLoading={medStockLoading}
-                      theme={theme}
-                      readOnly={tabReadOnly}
-                      profile={uiProfile}
-                    />
+                    <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Receta">
+                      <RecetaTab
+                        patient={activePatient}
+                        onSave={onSavePatient}
+                        onPharmacyRequest={
+                          canRequestPharmacy && onPharmacyRequest
+                            ? (items) =>
+                                onPharmacyRequest(activePatient.id, activePatient.nombre, items)
+                            : undefined
+                        }
+                        medStock={medStock}
+                        medStockLoading={medStockLoading}
+                        theme={theme}
+                        readOnly={tabReadOnly}
+                        profile={uiProfile}
+                      />
+                    </ClinicalErrorBoundary>
                   )}
                   {activeTab === 'nom004' && (
-                    <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
+                    <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Resumen Clínico">
+                      <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
+                    </ClinicalErrorBoundary>
                   )}
+                  {!['signos','nota','solicitudes','receta','nom004','consentimiento'].includes(activeTab) && (
+                    <div className={`rounded-xl border p-4 ${theme.panel}`}>
+                      <p className={`text-sm font-bold ${theme.text}`}>Panel clínico</p>
+                      <p className={`text-xs mt-1 ${theme.muted}`}>
+                        No hay vista para la pestaña «{activeTab}». Elija Signos, Historia, Solicitudes, Receta o Resumen.
+                      </p>
+                    </div>
+                  )}
+
                   {activeTab === 'consentimiento' && (
                     <SolicitudesTab
                       patient={activePatient}
