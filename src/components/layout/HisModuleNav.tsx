@@ -13,10 +13,12 @@ interface Props {
   missingHistoriaClinica?: boolean;
   /** Tira horizontal compacta (p. ej. al editar HC) en lugar del rail de escritorio. */
   strip?: boolean;
+  /** Pills horizontales bajo el contexto del paciente (prototipo UI). */
+  pills?: boolean;
   tabAlerts?: Partial<Record<ClinicalTabId, AttentionPriority>>;
 }
 
-export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHistoriaClinica, strip, tabAlerts }: Props) {
+export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHistoriaClinica, strip, pills, tabAlerts }: Props) {
   const tabs = MODULOS_HIS.filter((t) => allowedTabs.includes(t.id as ClinicalTabId));
 
   if (!tabs.length) return null;
@@ -98,6 +100,66 @@ export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHisto
   const groupAccent = (_id: HisModuleGroup) => {
     return 'text-mdc-teal';
   };
+
+
+  if (pills) {
+    return (
+      <nav
+        className="shrink-0 bg-[#eaf2fa] dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-700 overflow-x-auto"
+        role="tablist"
+        aria-label="Áreas del expediente del paciente"
+      >
+        <div className="flex min-w-max gap-1.5 px-3 sm:px-4 py-2">
+          {tabs.map((tab, idx) => {
+            const active = activeTab === tab.id;
+            const Icon = MODULE_ICONS[tab.iconKey];
+            const warn = tab.id === 'nota' && missingHistoriaClinica;
+            const alertPriority = tabAlerts?.[tab.id as ClinicalTabId] ?? (warn ? 'high' : null);
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`panel-${tab.id}`}
+                onClick={() => onTabChange(tab.id)}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold whitespace-nowrap rounded-full transition min-h-[40px] touch-manipulation ${
+                  active
+                    ? 'bg-white text-[#0B2F64] shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-600'
+                    : warn
+                      ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                      : 'bg-transparent text-slate-500 hover:bg-white/70 hover:text-[#0B2F64] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+                }`}
+                title={
+                  warn
+                    ? 'Falta nota médica inicial / historia clínica'
+                    : tab.shortcut
+                      ? `${tab.label} (${tab.shortcut})`
+                      : undefined
+                }
+              >
+                {Icon && <Icon className="w-3.5 h-3.5 shrink-0 opacity-80" strokeWidth={1.75} />}
+                <span>
+                  {idx + 1}. {tab.label}
+                </span>
+                {tab.shortcut && (
+                  <kbd className="font-mono font-normal opacity-55 text-[10px] ml-0.5">
+                    {tab.shortcut}
+                  </kbd>
+                )}
+                {alertPriority ? (
+                  <span
+                    className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-[#eaf2fa] dark:ring-slate-900 ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                    aria-hidden
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    );
+  }
 
   if (strip) {
     return (

@@ -17,18 +17,28 @@ export function HisDashboard({ patients, isDark }: Props) {
   ];
 
   return (
-    <div className="his-dashboard flex items-stretch text-center shrink-0 overflow-x-auto" role="region" aria-label="Indicadores">
+    <div
+      className="his-dashboard flex items-stretch text-center shrink-0 overflow-x-auto overscroll-x-contain"
+      role="region"
+      aria-label="Indicadores"
+    >
       {stats.map((s) => (
         <div
           key={s.label}
-          className={`flex-1 min-w-[72px] px-2 py-1 border-r last:border-r-0 ${
-            isDark ? 'border-slate-700' : 'border-slate-300'
+          className={`flex-1 min-w-[64px] px-1.5 sm:px-2 py-1 border-r last:border-r-0 ${
+            isDark ? 'border-slate-700/80' : 'border-slate-200'
           }`}
         >
-          <div className={`text-[10px] uppercase tracking-wider font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+          <div
+            className={`text-[9px] uppercase tracking-wider font-extrabold ${
+              isDark ? 'text-slate-400' : 'text-slate-500'
+            }`}
+          >
             {s.label}
           </div>
-          <div className={`text-xl font-black leading-tight ${s.accent}`}>{s.value}</div>
+          <div className={`text-base sm:text-lg font-black leading-tight tabular-nums ${s.accent}`}>
+            {s.value}
+          </div>
         </div>
       ))}
     </div>

@@ -232,7 +232,7 @@ export function HistoriaClinicaSuite(props: Props) {
     () => hasNotaData(patient.historiaClinicaNom004, legacyNota),
     [patient.historiaClinicaNom004, legacyNota],
   );
-  const lock = useSectionLock(hasData, readOnly, patient.id);
+  const lock = useSectionLock(hasData, readOnly, patient.id, { preferUnlocked: true });
 
   // Determina la modalidad clínica inicial según edad del paciente
   const autoModalidad = useMemo(() => {

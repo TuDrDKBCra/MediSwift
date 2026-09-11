@@ -71,7 +71,7 @@ export const SolicitudesTab = ({
   const [labSelected, setLabSelected] = useState<string[]>([]);
   const [imgSelected, setImgSelected] = useState<string[]>([]);
   const hasData = useMemo(() => hasSolicitudesData(patient.solicitudes), [patient.solicitudes]);
-  const lock = useSectionLock(hasData, readOnly, patient.id);
+  const lock = useSectionLock(hasData, readOnly, patient.id, { preferUnlocked: true });
   const fieldsLocked = lock.isLocked;
 
   useEffect(() => {
@@ -342,6 +342,7 @@ export const SolicitudesTab = ({
             subtitle="Estudios auxiliares de diagnóstico clínico y gabinete"
             actions={
               <SectionLockActions
+                sticky
                 isLocked={lock.isLocked}
                 canEdit={lock.canEdit}
                 editing={lock.editing}

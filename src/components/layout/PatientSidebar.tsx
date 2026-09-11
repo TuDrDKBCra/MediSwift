@@ -3,7 +3,7 @@ import { ESTADOS_PACIENTE } from '../../constants/catalogs';
 import { STATUS_CONFIG } from '../../constants/patientStatus';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatReceptionDateTime } from '../../utils/datetime';
-import { ChevronLeft } from '../../constants/icons';
+import { X } from '../../constants/icons';
 import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
@@ -15,6 +15,12 @@ interface Props {
   isOpen: boolean;
   loading: boolean;
   isDark?: boolean;
+  /**
+   * overlay (default): drawer absoluto — móvil/tablet.
+   * En escritorio (lg+) UrgenciasWorkspace puede montarlo como panel lateral
+   * con `overlay={false}` sin aplastar la altura del canvas.
+   */
+  overlay?: boolean;
   onSearchChange: (q: string) => void;
   onStatusFilter: (f: string) => void;
   onSelect: (id: string) => void;
@@ -30,104 +36,124 @@ export function PatientSidebar({
   isOpen,
   loading,
   isDark,
+  overlay = true,
   onSearchChange,
   onStatusFilter,
   onSelect,
   onClose,
 }: Props) {
+  if (!isOpen) return null;
+
+  const shell = overlay
+    ? // Drawer overlay: no participa en el flex del canvas (evita height 0)
+      'absolute inset-y-0 left-0 z-40 w-[min(100vw-2.5rem,300px)] sm:w-[300px] border-r flex flex-col his-sidebar shadow-2xl max-h-full'
+    : // Panel lateral en flex-row: shrink-0 + min-h-0, nunca flex-col padre
+      'relative z-20 w-[280px] xl:w-[300px] border-r flex flex-col shrink-0 his-sidebar h-full min-h-0 max-h-full';
+
   return (
-    <aside
-      className={`transition-all duration-200 border-r flex flex-col shrink-0 his-sidebar z-40
-        fixed lg:relative inset-y-0 left-0 top-12 lg:top-auto h-[calc(100%-3rem)] lg:h-auto shadow-2xl lg:shadow-none
-        ${isOpen ? 'translate-x-0 w-72 sm:w-80' : '-translate-x-full w-72 lg:w-0 lg:overflow-hidden lg:border-none opacity-0 lg:opacity-100 lg:invisible lg:opacity-0'}`}
-      role="navigation"
-      aria-label="Cola de pacientes"
-    >
-      <div className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-200 border-slate-300'}`}>
-        <span className={`text-[10px] font-bold uppercase tracking-widest ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+    <aside className={shell} role="navigation" aria-label="Cola de pacientes">
+      <div
+        className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 min-h-[44px] shrink-0 ${
+          isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-900 border-slate-800 text-white'
+        }`}
+      >
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-200">
           Cola de urgencias ({patients.length})
         </span>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700/50 transition flex items-center gap-1 text-xs font-semibold"
-            aria-label="Colapsar panel de pacientes"
-            title="Colapsar panel de pacientes"
+            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition flex items-center gap-1 text-xs font-semibold min-h-[40px] min-w-[40px] justify-center"
+            aria-label="Cerrar cola de pacientes"
+            title="Cerrar cola de pacientes"
           >
-            <ChevronLeft className="w-4 h-4" />
-            <span className="text-[10px] hidden sm:inline">Colapsar</span>
+            <X className="w-4 h-4" />
+            <span className="text-[10px] hidden sm:inline">Cerrar</span>
           </button>
         )}
       </div>
 
-      <div className={`p-3 border-b ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
+      <div
+        className={`p-3 border-b shrink-0 ${
+          isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-200'
+        }`}
+      >
         <input
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Buscar folio, nombre…"
-          className={`w-full px-3 py-2.5 text-sm border rounded-lg focus:ring-2 focus:ring-mdc-teal min-h-[44px] ${theme.input}`}
+          placeholder="Filtrar cola…"
+          className={`w-full px-3 py-2.5 text-sm border rounded-xl focus:ring-2 focus:ring-mdc-teal min-h-[44px] ${theme.input}`}
           aria-label="Buscar paciente por folio o nombre"
         />
         <select
           value={statusFilter}
           onChange={(e) => onStatusFilter(e.target.value)}
-          className={`w-full mt-2 px-3 py-2.5 text-sm border rounded-lg min-h-[44px] ${theme.input}`}
+          className={`w-full mt-2 px-3 py-2.5 text-sm border rounded-xl min-h-[44px] ${theme.input}`}
           aria-label="Filtrar por estado"
         >
           {ESTADOS_PACIENTE.filter((f) => f !== 'Alta').map((f) => (
-            <option key={f} value={f}>{f}</option>
+            <option key={f} value={f}>
+              {f}
+            </option>
           ))}
         </select>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto min-h-0 p-2 overscroll-contain">
         {loading && <p className={`text-xs text-center py-6 ${theme.muted}`}>Cargando…</p>}
         {!loading && patients.length === 0 && (
           <p className={`text-xs text-center py-6 ${theme.muted}`}>Sin pacientes</p>
         )}
-        <table className="w-full text-sm">
-          <thead className={`sticky top-0 text-[10px] uppercase tracking-wide ${isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'}`}>
-            <tr>
-              <th className="text-left px-3 py-2 font-bold">Paciente</th>
-              <th className="text-center px-1 py-2 font-bold w-12">Hora</th>
-              <th className="text-center px-2 py-2 font-bold w-10">T</th>
-            </tr>
-          </thead>
-          <tbody>
-            {patients.map((pat) => {
-              const { hora } = formatReceptionDateTime(pat.fechaIngreso, pat.horaRecepcion);
-              const statusInfo = STATUS_CONFIG[pat.estado];
-              return (
-                <tr
-                  key={pat.id}
-                  onClick={() => onSelect(pat.id)}
-                  className={`cursor-pointer border-b ${
-                    isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-100 hover:bg-blue-50'
-                  } ${selectedId === pat.id ? (isDark ? 'bg-slate-700' : 'bg-blue-100') : ''}`}
-                >
-                  <td className="px-3 py-2.5">
-                    <div className={`font-semibold text-sm leading-tight truncate max-w-[160px] ${theme.text}`}>{pat.nombre}</div>
-                    <div className="text-[10px] font-mono text-mdc-blue mt-0.5">{displayFolio(pat)}</div>
-                    <div className="mt-1">
-                      <span className={`inline-block text-[9px] px-1.5 py-0.5 rounded font-bold border ${statusInfo?.badgeClass || 'bg-slate-100 text-slate-700'}`}>
-                        {pat.estado}
-                      </span>
+        <div className="space-y-2">
+          {patients.map((pat) => {
+            const { hora } = formatReceptionDateTime(pat.fechaIngreso, pat.horaRecepcion);
+            const statusInfo = STATUS_CONFIG[pat.estado];
+            const active = selectedId === pat.id;
+            return (
+              <button
+                key={pat.id}
+                type="button"
+                onClick={() => onSelect(pat.id)}
+                className={`w-full text-left rounded-xl border p-3 transition min-h-[56px] touch-manipulation ${
+                  active
+                    ? 'border-sky-400 bg-sky-50 dark:bg-sky-950/40 ring-1 ring-sky-300/60'
+                    : isDark
+                      ? 'border-slate-700 hover:bg-slate-800 active:bg-slate-700'
+                      : 'border-slate-200 hover:bg-blue-50 active:bg-blue-100'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className={`font-extrabold text-sm leading-tight truncate ${theme.text}`}>
+                      {pat.nombre}
                     </div>
-                  </td>
-                  <td className="px-1 py-2.5 text-center">
+                    <div className="text-[11px] font-mono text-mdc-blue mt-0.5 font-bold">
+                      {displayFolio(pat)}
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
                     <span className="text-[10px] font-bold text-mdc-gold">{hora}</span>
-                  </td>
-                  <td className="px-2 py-2.5 text-center">
-                    <span className={`inline-block px-1.5 py-0.5 text-[10px] rounded font-bold ${prioridadStyles[pat.prioridad]}`}>
+                    <span
+                      className={`inline-block px-1.5 py-0.5 text-[10px] rounded-full font-bold ${prioridadStyles[pat.prioridad]}`}
+                    >
                       {pat.prioridad[0]}
                     </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  </div>
+                </div>
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  <span
+                    className={`inline-block text-[9px] px-1.5 py-0.5 rounded font-bold border ${
+                      statusInfo?.badgeClass || 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {pat.estado}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </aside>
   );

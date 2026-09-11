@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS, PRIMARY_NAV, SECONDARY_NAV } from '../../constants/navigation';
-import { MODULOS_HIS, MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
+import { MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
 import { MODULE_ICONS, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from '../../constants/icons';
-import type { ClinicalTabId } from '../../types/auth';
+import type { ClinicalTabId } from '../../types/auth'; // props API (tabs viven en pills)
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 
@@ -37,12 +37,12 @@ export function AppSidebar({
   sectionAlerts = {},
   onSectionChange,
   isDark = true,
-  activeTab = 'nota',
-  allowedTabs = [],
-  onTabChange,
-  hasActivePatient = false,
-  missingHistoriaClinica = false,
-  tabAlerts = {},
+  activeTab: _activeTab = 'nota',
+  allowedTabs: _allowedTabs = [],
+  onTabChange: _onTabChange,
+  hasActivePatient: _hasActivePatient = false,
+  missingHistoriaClinica: _missingHistoriaClinica = false,
+  tabAlerts: _tabAlerts = {},
   activeSegurosTab = 'cobranza',
   onSegurosTabChange,
 }: Props) {
@@ -58,7 +58,6 @@ export function AppSidebar({
   });
 
   // Control colapsable individual para los grupos de submódulos
-  const [isUrgenciasOpen, setIsUrgenciasOpen] = useState<boolean>(true);
   const [isSegurosOpen, setIsSegurosOpen] = useState<boolean>(true);
 
   useEffect(() => {
@@ -115,10 +114,6 @@ export function AppSidebar({
           const hasBadge = badgeCount > 0;
           const alertPriority = sectionAlerts[s.id] ?? null;
 
-          const isUrgencias = s.id === 'urgencias';
-          const showClinicalSubtabs = isUrgencias && (active || hasActivePatient) && allowedTabs.length > 0;
-          const clinicalTabs = MODULOS_HIS.filter((t) => allowedTabs.includes(t.id as ClinicalTabId));
-
           return (
             <div key={s.id} className="space-y-1">
               <div className="flex items-center gap-1">
@@ -167,22 +162,6 @@ export function AppSidebar({
                   )}
                 </button>
 
-                {/* Botón toggle Chevron para submódulos cuando no está colapsado el sidebar */}
-                {!collapsed && isUrgencias && showClinicalSubtabs && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsUrgenciasOpen((prev) => !prev);
-                    }}
-                    className="p-1 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition"
-                    title={isUrgenciasOpen ? 'Ocultar expediente médico' : 'Mostrar expediente médico'}
-                    aria-label={isUrgenciasOpen ? 'Ocultar expediente médico' : 'Mostrar expediente médico'}
-                  >
-                    {isUrgenciasOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  </button>
-                )}
-
                 {!collapsed && s.id === 'aseguradoras' && active && (
                   <button
                     type="button"
@@ -199,85 +178,7 @@ export function AppSidebar({
                 )}
               </div>
 
-              {/* Sub-módulos clínicos anidados bajo Urgencias */}
-              {showClinicalSubtabs && isUrgenciasOpen && (
-                <div
-                  className={`${
-                    collapsed
-                      ? 'flex flex-col items-center py-1 space-y-1 border-l-2 border-teal-500/40 ml-4 pl-1'
-                      : 'ml-3 pl-2.5 border-l-2 border-teal-500/40 py-1 space-y-1'
-                  }`}
-                  role="group"
-                  aria-label="Sub-encabezados del expediente clínico"
-                >
-                  {!collapsed && (
-                    <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-teal-300/80 px-1 py-0.5">
-                      <span>Expediente Médico</span>
-                    </div>
-                  )}
-                  {clinicalTabs.map((ct) => {
-                    const SubIcon = MODULE_ICONS[ct.iconKey];
-                    const isTabActive = active && activeTab === ct.id;
-                    const warn = ct.id === 'nota' && missingHistoriaClinica;
-                    const subAlert = tabAlerts[ct.id as ClinicalTabId] ?? (warn ? 'high' : null);
-
-                    return (
-                      <button
-                        key={ct.id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!active) onSectionChange('urgencias');
-                          onTabChange?.(ct.id);
-                        }}
-                        className={`relative w-full flex items-center gap-2 rounded-lg text-xs transition min-h-[34px] ${
-                          collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5'
-                        } ${
-                          isTabActive
-                            ? 'bg-teal-500/30 text-teal-100 font-bold border-l-4 border-teal-300 shadow-xs'
-                            : warn
-                              ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 font-bold'
-                              : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium'
-                        }`}
-                        title={`${ct.label}${ct.shortcut ? ` (${ct.shortcut})` : ''}${warn ? ' (Falta HC)' : ''}`}
-                        aria-current={isTabActive ? 'true' : undefined}
-                      >
-                        {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
-
-                        {!collapsed && (
-                          <span className="truncate flex-1 text-left text-[11px]">
-                            {ct.label}
-                          </span>
-                        )}
-
-                        {!collapsed && ct.shortcut && (
-                          <kbd className="text-[9px] font-mono opacity-70 px-1 py-0.5 rounded bg-black/30 border border-white/15 shrink-0">
-                            {ct.shortcut}
-                          </kbd>
-                        )}
-
-                        {warn && (
-                          <span
-                            className={`text-[9px] font-black uppercase rounded px-1 py-0.2 shrink-0 ${
-                              collapsed ? 'absolute top-0 right-0 text-amber-300' : 'bg-amber-400 text-slate-950'
-                            }`}
-                            title="Falta Nota Médica / Historia Clínica Inicial"
-                          >
-                            !
-                          </span>
-                        )}
-
-                        {subAlert && !warn && (
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ring-1 ring-slate-900 shrink-0 ${ATTENTION_DOT_CLASS[subAlert]}`}
-                            aria-hidden
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              {/* Tabs clínicos viven como pills bajo el paciente (UrgenciasWorkspace) */}
 
               {/* Sub-módulos de Seguros anidados bajo Aseguradoras */}
               {s.id === 'aseguradoras' && active && isSegurosOpen && (

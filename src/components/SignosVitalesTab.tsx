@@ -23,7 +23,7 @@ interface Props {
 export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, profile }) => {
   const [signos, setSignos] = useState<SignosVitales>(patient.signosVitales || {});
   const hasData = useMemo(() => hasSignosData(patient.signosVitales), [patient.signosVitales]);
-  const lock = useSectionLock(hasData, readOnly, patient.id);
+  const lock = useSectionLock(hasData, readOnly, patient.id, { preferUnlocked: true });
   const physician = physicianFromProfile(profile);
 
   // Escala Glasgow
@@ -156,7 +156,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
   };
 
   return (
-    <div className="space-y-4 max-w-5xl">
+    <div className="space-y-4 max-w-5xl w-full min-w-0 pb-2">
       {/* Persistent Telemetry Glance Bar */}
       <TelemetryGlanceBar patient={patient} theme={theme} />
 
@@ -165,33 +165,11 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
         subtitle={
           fieldsLocked && hasData
             ? 'Datos guardados — pulse Editar para modificar'
-            : 'Evaluación fisiológica inicial y cálculo hemodinámico automatizado'
-        }
-        actions={
-          <SectionLockActions
-            isLocked={lock.isLocked}
-            canEdit={lock.canEdit}
-            editing={lock.editing}
-            onEdit={lock.startEdit}
-            onCancel={handleCancel}
-            onSave={handleSave}
-            saveLabel="Guardar signos"
-            extra={
-              <button
-                type="button"
-                onClick={() => printTriageSheet(patient, logoUrl, physician)}
-                className="his-btn-print flex items-center gap-1.5"
-                title="Imprimir hoja oficial de triage y signos vitales"
-              >
-                <Printer className="w-4 h-4" strokeWidth={1.75} />
-                <span>Imprimir Triage</span>
-              </button>
-            }
-          />
+            : 'Editable al abrir · evaluación fisiológica y cálculo hemodinámico'
         }
       >
         {/* Captura de signos vitales numéricos */}
-        <div className={`grid grid-cols-2 lg:grid-cols-3 gap-4 ${fieldsLocked ? 'opacity-95' : ''}`}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 ${fieldsLocked ? 'opacity-95' : ''}`}>
           <div>
             <Input
               label="T/A (mmHg)"
@@ -458,6 +436,28 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
           />
         </div>
       </HisPanel>
+      <SectionLockActions
+        sticky
+        isLocked={lock.isLocked}
+        canEdit={lock.canEdit}
+        editing={lock.editing}
+        onEdit={lock.startEdit}
+        onCancel={handleCancel}
+        onSave={handleSave}
+        saveLabel="Guardar signos"
+        extra={
+          <button
+            type="button"
+            onClick={() => printTriageSheet(patient, logoUrl, physician)}
+            className="his-btn-print flex items-center gap-1.5 min-h-[40px] touch-manipulation"
+            title="Imprimir hoja oficial de triage y signos vitales"
+          >
+            <Printer className="w-4 h-4" strokeWidth={1.75} />
+            <span>Imprimir</span>
+          </button>
+        }
+      />
+
     </div>
   );
 };

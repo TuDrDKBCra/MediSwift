@@ -65,7 +65,7 @@ export const RecetaTab = ({
   const [structuredItems, setStructuredItems] = useState<RecetaItem[]>(parseRecetaItems(patient.receta));
   const [pendingPharmacy, setPendingPharmacy] = useState<PharmacyRequestItem[]>([]);
   const hasData = useMemo(() => hasRecetaData(patient.receta), [patient.receta]);
-  const lock = useSectionLock(hasData, readOnly, patient.id);
+  const lock = useSectionLock(hasData, readOnly, patient.id, { preferUnlocked: true });
   const fieldsLocked = lock.isLocked;
 
   // Alergias del paciente registradas en el expediente
@@ -289,6 +289,7 @@ export const RecetaTab = ({
             subtitle={`Expediente: ${patient.id} · Paciente: ${patient.nombre}`}
             actions={
               <SectionLockActions
+                sticky
                 isLocked={lock.isLocked}
                 canEdit={lock.canEdit}
                 editing={lock.editing}

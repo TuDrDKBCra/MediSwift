@@ -562,7 +562,7 @@
   }
 
   .his-dashboard {
-    @apply border-b bg-slate-100;
+    @apply border-b bg-white;
     border-color: var(--his-border);
     color: var(--his-text);
   }

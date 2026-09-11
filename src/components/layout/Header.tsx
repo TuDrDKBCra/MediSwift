@@ -158,22 +158,25 @@ export function Header({
         </button>
       </div>
 
-      {/* Buscador Global Rápido Central Expandido (única entrada de búsqueda) */}
+      {/* Buscador global central (⌘K / Ctrl+K) — visible y usable en móvil */}
       {onOpenUniversalSearch ? (
-        <div className="flex-1 max-w-xl mx-2 hidden sm:flex items-center">
+        <div className="flex-1 max-w-xl mx-1 sm:mx-2 flex items-center min-w-0">
           <button
             type="button"
             onClick={onOpenUniversalSearch}
-            className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[36px]"
-            title="Buscar paciente o folio... (Ctrl+K)"
-            aria-label="Buscar paciente o folio... (Ctrl+K)"
+            className="w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2 rounded-full bg-white/12 hover:bg-white/18 active:bg-white/22 text-slate-200 hover:text-white border border-white/20 transition text-xs font-semibold shadow-xs min-h-[40px] sm:min-h-[42px] touch-manipulation"
+            title="Buscar paciente, folio o acción (Ctrl+K / ⌘K)"
+            aria-label="Buscar paciente, folio o acción (Ctrl+K)"
           >
             <div className="flex items-center gap-2 min-w-0">
               <Search className="w-4 h-4 text-mdc-teal shrink-0" />
-              <span className="truncate text-slate-300">Buscar paciente o folio en todo el hospital...</span>
+              <span className="truncate text-slate-300">
+                <span className="sm:hidden">Buscar…</span>
+                <span className="hidden sm:inline">Buscar paciente, folio o acción…</span>
+              </span>
             </div>
-            <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/30 border border-white/20 px-2 py-0.5 rounded text-teal-200">
-              Ctrl + K
+            <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/30 border border-white/20 px-2 py-0.5 rounded-md text-teal-200 shrink-0">
+              Ctrl+K
             </kbd>
           </button>
         </div>
