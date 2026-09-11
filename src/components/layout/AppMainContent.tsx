@@ -175,9 +175,9 @@ export function AppMainContent({
     canRequestPharmacy,
   } = permissions;
 
-  if (activeSection === 'urgencias' && allowedSections.includes('urgencias')) {
-    return (
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+      {activeSection === 'urgencias' && allowedSections.includes('urgencias') && (
         <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Admisión / Urgencias">
           <UrgenciasWorkspace
             theme={theme}
@@ -217,12 +217,8 @@ export function AppMainContent({
             onViewClinicalTab={onViewClinicalTab}
           />
         </ClinicalErrorBoundary>
-      </div>
-    );
-  }
+      )}
 
-  return (
-    <div className="flex-1 flex flex-col overflow-hidden min-w-0">
       {activeSection === 'inicio' && allowedSections.includes('inicio') && (
         <main className={`home-fit flex-1 min-h-0 overflow-hidden ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Inicio">
