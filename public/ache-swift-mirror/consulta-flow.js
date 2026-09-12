@@ -130,12 +130,19 @@
     global.currentDocHistorialId = null;
     global.selectedPatientKey = g.key || patientKey;
     const modeOk = (tipo === 'evol' || tipo === 'interconsulta' || tipo === 'hc_ped' || tipo === 'hc_rn') ? tipo : 'hc';
+    if (tipo === 'interconsulta' && typeof global.snapshotClinicoParaInterconsulta === 'function') {
+      try { global.snapshotClinicoParaInterconsulta(keep); } catch (e) {}
+    }
     if (typeof global.setDocMode === 'function') global.setDocMode(modeOk, true);
     if (typeof global.precargarDatosNota === 'function') {
       global.precargarDatosNota(tipo === 'interconsulta' ? 'interconsulta' : (tipo === 'evol' ? 'evol' : 'hc'), {
         forceTime: true,
-        forceMed: true
+        forceMed: true,
+        forceIcResumen: tipo === 'interconsulta'
       });
+    }
+    if (tipo === 'interconsulta' && typeof global.prellenarResumenInterconsulta === 'function') {
+      try { global.prellenarResumenInterconsulta({ force: true }); } catch (e) {}
     }
     if (typeof global.setFormReadonly === 'function') global.setFormReadonly(false);
     if (typeof global.setAppView === 'function') global.setAppView('documento');
@@ -211,10 +218,21 @@
   async function mejorarRedaccionDiscreta(sourceEl) {
     const el = sourceEl || document.activeElement;
     const isText = el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type === 'text'));
+    const isRich = el && (el.isContentEditable || el.getAttribute && el.getAttribute('contenteditable') === 'true');
     let text = '';
     let target = el;
 
-    if (isText && !el.readOnly && !el.disabled && el.value && el.value.trim().length >= 12) {
+    function fieldText(node) {
+      if (!node) return '';
+      if (node.isContentEditable || (node.getAttribute && node.getAttribute('contenteditable') === 'true')) {
+        return String(node.innerText || node.textContent || '').trim();
+      }
+      return String(node.value || '').trim();
+    }
+
+    if (isRich && fieldText(el).length >= 12) {
+      text = fieldText(el);
+    } else if (isText && !el.readOnly && !el.disabled && el.value && el.value.trim().length >= 12) {
       text = el.value.trim();
     } else {
       // Preferir resumen dual o padecimiento
@@ -227,8 +245,8 @@
         document.querySelector('#print-area [name="plan"]'),
         document.querySelector('#print-area [name="plan_t"]')
       ].filter(Boolean);
-      target = candidates.find(c => c.value && c.value.trim().length >= 12) || candidates[0];
-      text = target ? String(target.value || '').trim() : '';
+      target = candidates.find(c => fieldText(c).length >= 12) || candidates[0];
+      text = fieldText(target);
     }
 
     if (!text || text.length < 8) {
@@ -341,11 +359,20 @@
     const text = s ? s.value : _langDraft.suggested;
     const target = _langDraft.target;
     if (target && text) {
-      target.value = text;
-      target.dispatchEvent(new Event('input', { bubbles: true }));
-      target.dispatchEvent(new Event('change', { bubbles: true }));
-      if (target.id === 'rm_editor' && typeof global.setResumenEditorText === 'function') {
-        global.setResumenEditorText(text);
+      if (target.isContentEditable || (target.getAttribute && target.getAttribute('contenteditable') === 'true')) {
+        if (typeof global.setResumenEditorText === 'function' && target.id === 'rm_editor') {
+          global.setResumenEditorText(text);
+        } else {
+          target.innerText = text;
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      } else {
+        target.value = text;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true }));
+        if (target.id === 'rm_editor' && typeof global.setResumenEditorText === 'function') {
+          global.setResumenEditorText(text);
+        }
       }
       toast('Redacción actualizada');
     }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Patient, Theme } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import type { UserProfile } from '../types/auth';
@@ -7,7 +7,7 @@ import {
   soapNarrativeToPlainText,
   plainTextToSoapParagraphs,
 } from '../utils/resumenEngine';
-import { generateInformeMedicoPdf } from '../utils/informeFill';
+import { physicianFromProfile, printResumenDerechohabiencia } from '../utils/print';
 import {
   FileText,
   X,
@@ -38,18 +38,43 @@ export function ResumenClinicoModal({
   const [text, setText] = useState('');
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const editorRef = useRef<HTMLDivElement>(null);
 
-  // Inicializa el texto de resumen a partir de los datos actuales
   const generateFreshText = useCallback(() => {
     const paragraphs = buildSoapNarrativeParagraphs(patient, nota);
     return soapNarrativeToPlainText(paragraphs);
   }, [patient, nota]);
 
+  const plainToHtml = (plain: string) =>
+    plain
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => `<p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>`)
+      .join('');
+
+  const readEditorPlain = () =>
+    String(editorRef.current?.innerText || text || '').replace(/\u00a0/g, ' ').trim();
+
+  const syncFromEditor = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    setText(String(el.innerText || '').replace(/\u00a0/g, ' '));
+  };
+
+  const fillEditor = (plain: string) => {
+    setText(plain);
+    requestAnimationFrame(() => {
+      if (editorRef.current) editorRef.current.innerHTML = plainToHtml(plain);
+    });
+  };
+
   useEffect(() => {
     if (isOpen) {
-      setText(generateFreshText());
       setCopied(false);
+      fillEditor(generateFreshText());
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, generateFreshText]);
 
   const stats = useMemo(() => {
@@ -62,9 +87,30 @@ export function ResumenClinicoModal({
 
   if (!isOpen) return null;
 
+  const applyFmt = (cmd: string, val?: string) => {
+    editorRef.current?.focus();
+    try {
+      document.execCommand('styleWithCSS', false, 'true');
+    } catch {
+      /* ignore */
+    }
+    if (cmd === 'fontSizePt' && val) {
+      document.execCommand('fontSize', false, '7');
+      editorRef.current?.querySelectorAll('font[size="7"]').forEach((f) => {
+        const span = document.createElement('span');
+        span.style.fontSize = val;
+        while (f.firstChild) span.appendChild(f.firstChild);
+        f.parentNode?.replaceChild(span, f);
+      });
+    } else {
+      document.execCommand(cmd, false, val);
+    }
+    syncFromEditor();
+  };
+
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(readEditorPlain());
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
@@ -74,19 +120,19 @@ export function ResumenClinicoModal({
 
   const handleRegenerate = () => {
     if (
-      text.trim() !== generateFreshText().trim() &&
+      readEditorPlain() !== generateFreshText().trim() &&
       !window.confirm('¿Desea regenerar el resumen con los datos actuales de la nota médica? Se perderán los cambios manuales.')
     ) {
       return;
     }
-    setText(generateFreshText());
+    fillEditor(generateFreshText());
   };
 
   const handleDownloadPdf = async () => {
     setDownloading(true);
     try {
-      const paragraphs = plainTextToSoapParagraphs(text);
-      await generateInformeMedicoPdf(patient, nota, profile, paragraphs);
+      const html = editorRef.current?.innerHTML || '';
+      printResumenDerechohabiencia(patient, undefined, physicianFromProfile(profile), html);
     } catch (e) {
       console.error(e);
       alert('Error al generar el PDF del resumen médico.');
@@ -160,20 +206,45 @@ export function ResumenClinicoModal({
           </div>
         </div>
 
-        {/* Textarea Body */}
         <div className="flex-1 p-6 overflow-y-auto min-h-[300px]">
           <label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${theme.text}`}>
-            Texto narrativo editable (apto para imprimir y presentar ante aseguradoras):
+            Texto narrativo editable (Times New Roman)
           </label>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={12}
-            className={`w-full p-4 text-sm font-sans leading-relaxed border rounded-xl shadow-inner resize-y transition focus:ring-2 focus:ring-mdc-blue dark:focus:ring-mdc-teal ${theme.input}`}
-            placeholder="Redactando síntesis narrativa clínica..."
+          <div className="flex flex-wrap items-center gap-1 mb-0 p-1.5 rounded-t-xl border border-b-0 border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800">
+            <button type="button" className="min-w-[30px] h-7 px-2 rounded-md border border-slate-300 bg-white text-sm" title="Negrita" onMouseDown={(e) => e.preventDefault()} onClick={() => applyFmt('bold')}><b>N</b></button>
+            <button type="button" className="min-w-[30px] h-7 px-2 rounded-md border border-slate-300 bg-white text-sm" title="Cursiva" onMouseDown={(e) => e.preventDefault()} onClick={() => applyFmt('italic')}><i>K</i></button>
+            <button type="button" className="min-w-[30px] h-7 px-2 rounded-md border border-slate-300 bg-white text-sm" title="Subrayado" onMouseDown={(e) => e.preventDefault()} onClick={() => applyFmt('underline')}><u>S</u></button>
+            <span className="w-px h-5 bg-slate-300 mx-1" />
+            <button type="button" className="h-7 px-2 rounded-md border border-slate-300 bg-white text-xs" title="Viñetas" onMouseDown={(e) => e.preventDefault()} onClick={() => applyFmt('insertUnorderedList')}>• Lista</button>
+            <button type="button" className="h-7 px-2 rounded-md border border-slate-300 bg-white text-xs" title="Justificar" onMouseDown={(e) => e.preventDefault()} onClick={() => applyFmt('justifyFull')}>Justificar</button>
+            <label className="ml-1 text-[11px] font-bold text-slate-600 flex items-center gap-1">
+              Tamaño
+              <select
+                className="h-7 rounded-md border border-slate-300 bg-white text-xs px-1"
+                defaultValue="12pt"
+                onMouseDown={(e) => e.preventDefault()}
+                onChange={(e) => applyFmt('fontSizePt', e.target.value)}
+              >
+                <option value="11pt">11</option>
+                <option value="12pt">12</option>
+                <option value="14pt">14</option>
+                <option value="16pt">16</option>
+                <option value="18pt">18</option>
+              </select>
+            </label>
+          </div>
+          <div
+            ref={editorRef}
+            contentEditable
+            role="textbox"
+            aria-multiline="true"
+            suppressContentEditableWarning
+            onInput={syncFromEditor}
+            className={`w-full min-h-[280px] p-4 text-[12pt] leading-relaxed border rounded-b-xl shadow-inner overflow-y-auto transition focus:ring-2 focus:ring-mdc-blue dark:focus:ring-mdc-teal ${theme.input}`}
+            style={{ fontFamily: '"Times New Roman", Times, serif', textAlign: 'justify' }}
           />
           <p className={`text-[11px] mt-2 ${theme.muted}`}>
-            💡 <em>Tip:</em> Puede editar cualquier párrafo libremente. Si desea regenerar la redacción original con base en los datos de la nota médica, presione <strong>Regenerar síntesis</strong>.
+            Use la barra para negrita, cursiva, subrayado, listas y tamaño. La vista impresa usa Times New Roman.
           </p>
         </div>
 

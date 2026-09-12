@@ -18,8 +18,8 @@ import type { SegurosSubTab } from '../../constants/catalogs';
 import { UrgenciasWorkspace } from './UrgenciasWorkspace';
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 
-import { PharmacyView } from '../../views/PharmacyView';
-import { PatientsView } from '../../views/PatientsView';
+const PharmacyView = React.lazy(() => import('../../views/PharmacyView').then(m => ({ default: m.PharmacyView })));
+const PatientsView = React.lazy(() => import('../../views/PatientsView').then(m => ({ default: m.PatientsView })));
 
 // Lazy-loaded secondary modules (Pacientes/Farmacia estáticos: descartar Suspense colgado)
 const ReportsView = React.lazy(() =>
@@ -243,37 +243,41 @@ export function AppMainContent({
       {activeSection === 'farmacia' && (
         <main className={`flex-1 min-h-0 w-full overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Farmacia">
-            <PharmacyView
-                theme={theme}
-                medStock={medStock}
-                loading={medStockLoading}
-                onUpdateMed={onUpdateMed}
-                onImportMeds={onImportMeds}
-                readOnly={!canManagePharmacy}
-                pharmacyRequests={pharmacyRequests}
-                requestsLoading={false}
-                onAcceptRequest={onAcceptPharmacyRequest}
-                onDispatchRequest={onDispatchPharmacyRequest}
-                onNotify={triggerNotification}
+            <Suspense fallback={<ViewLoader />}>
+              <PharmacyView
+                  theme={theme}
+                  medStock={medStock}
+                  loading={medStockLoading}
+                  onUpdateMed={onUpdateMed}
+                  onImportMeds={onImportMeds}
+                  readOnly={!canManagePharmacy}
+                  pharmacyRequests={pharmacyRequests}
+                  requestsLoading={false}
+                  onAcceptRequest={onAcceptPharmacyRequest}
+                  onDispatchRequest={onDispatchPharmacyRequest}
+                  onNotify={triggerNotification}
               />
-            </ClinicalErrorBoundary>
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 
       {activeSection === 'pacientes' && (
         <main className={`flex-1 min-h-0 w-full overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Pacientes">
-            <PatientsView
-                patients={patients}
-                theme={theme}
-                canDelete={canDeletePatient}
-                onSelect={onSelectPatient}
-                onDeletePatient={onDeletePatientDirect}
-                onDeletePatientsBulk={onDeletePatientsBulk}
-                onRestorePatient={onRestorePatient}
-                onImportAcheSwift={onImportAcheSwift}
+            <Suspense fallback={<ViewLoader />}>
+              <PatientsView
+                  patients={patients}
+                  theme={theme}
+                  canDelete={canDeletePatient}
+                  onSelect={onSelectPatient}
+                  onDeletePatient={onDeletePatientDirect}
+                  onDeletePatientsBulk={onDeletePatientsBulk}
+                  onRestorePatient={onRestorePatient}
+                  onImportAcheSwift={onImportAcheSwift}
               />
-            </ClinicalErrorBoundary>
+            </Suspense>
+          </ClinicalErrorBoundary>
         </main>
       )}
 

@@ -17,6 +17,8 @@ export type ThemePreset =
   | 'coral';
 
 export type FontFamily =
+  | 'plus-jakarta'
+  | 'ibm-plex'
   | 'inter'
   | 'roboto'
   | 'nunito'
@@ -58,7 +60,7 @@ export interface AppConfig {
 
 export const DEFAULT_CONFIG: AppConfig = {
   themePreset: 'classic',
-  fontFamily: 'inter',
+  fontFamily: 'plus-jakarta',
   iconWeight: 'regular',
   iconStyle: 'outline',
   animationsEnabled: true,
@@ -93,6 +95,8 @@ const PRESETS: ThemePreset[] = [
   'coral',
 ];
 const FONTS: FontFamily[] = [
+  'plus-jakarta',
+  'ibm-plex',
   'inter',
   'roboto',
   'nunito',
@@ -173,6 +177,8 @@ export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): 
 }
 
 const FONT_STYLESHEETS: Record<FontFamily, string> = {
+  'plus-jakarta': 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
+  'ibm-plex': 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap',
   inter: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
   roboto: 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap',
   nunito: 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap',

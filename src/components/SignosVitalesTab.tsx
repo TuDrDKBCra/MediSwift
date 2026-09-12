@@ -156,7 +156,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
   };
 
   return (
-    <div className="space-y-4 max-w-5xl">
+    <div className="space-y-4 max-w-5xl mx-auto w-full">
       {/* Persistent Telemetry Glance Bar */}
       <TelemetryGlanceBar patient={patient} theme={theme} />
 

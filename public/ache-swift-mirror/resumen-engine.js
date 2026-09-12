@@ -52,6 +52,80 @@
     ).join('\n');
   }
 
+  function looksLikeHtml(s) {
+    return /<\/?[a-z][\s\S]*>/i.test(String(s || ''));
+  }
+
+  function isResumenEditorEl(ed) {
+    return !!(ed && (ed.isContentEditable || ed.getAttribute('contenteditable') === 'true'));
+  }
+
+  function sanitizeResumenHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(html || '');
+    const allowed = { B: 1, I: 1, U: 1, STRONG: 1, EM: 1, P: 1, BR: 1, DIV: 1, UL: 1, OL: 1, LI: 1, SPAN: 1, BLOCKQUOTE: 1 };
+    function walk(node) {
+      Array.from(node.childNodes).forEach((ch) => {
+        if (ch.nodeType !== 1) return;
+        if (!allowed[ch.tagName]) {
+          const parent = ch.parentNode;
+          while (ch.firstChild) parent.insertBefore(ch.firstChild, ch);
+          parent.removeChild(ch);
+          return;
+        }
+        const style = ch.getAttribute('style') || '';
+        Array.from(ch.attributes).forEach((a) => ch.removeAttribute(a.name));
+        const keep = [];
+        const align = style.match(/text-align\s*:\s*(left|right|center|justify)/i);
+        const size = style.match(/font-size\s*:\s*[\d.]+p[tx]/i);
+        const weight = style.match(/font-weight\s*:\s*(bold|[6-9]00)/i);
+        const italic = style.match(/font-style\s*:\s*italic/i);
+        const deco = style.match(/text-decoration\s*:\s*underline/i);
+        if (align) keep.push(align[0]);
+        if (size) keep.push(size[0]);
+        if (weight) keep.push(weight[0]);
+        if (italic) keep.push(italic[0]);
+        if (deco) keep.push(deco[0]);
+        if (keep.length) ch.setAttribute('style', keep.join('; '));
+        walk(ch);
+      });
+    }
+    walk(tmp);
+    return tmp.innerHTML;
+  }
+
+  function plainToEditorHtml(text) {
+    const raw = String(text || '');
+    if (!raw.trim()) return '';
+    if (looksLikeHtml(raw)) return sanitizeResumenHtml(raw);
+    return paragraphsFromResumenText(raw).map((p, i) =>
+      '<p class="prose"' + (i === 0 ? ' style="text-indent:0"' : '') + '>' +
+      escapeHtmlLocal(p).replace(/\n/g, '<br>') + '</p>'
+    ).join('');
+  }
+
+  function resumenExportBodyHtml(src) {
+    const raw = String(src || '');
+    if (looksLikeHtml(raw)) {
+      return '<div class="rm-prose">' + sanitizeResumenHtml(raw) + '</div>';
+    }
+    return soapSummaryToHtmlLocal(paragraphsFromResumenText(raw));
+  }
+
+  function getResumenEditorHtml() {
+    const ed = document.getElementById('rm_editor');
+    if (!ed) return '';
+    if (isResumenEditorEl(ed)) return ed.innerHTML || '';
+    return ed.value || '';
+  }
+
+  function getResumenEditorPlainText() {
+    const ed = document.getElementById('rm_editor');
+    if (!ed) return '';
+    if (isResumenEditorEl(ed)) return String(ed.innerText || ed.textContent || '').trim();
+    return String(ed.value || '').trim();
+  }
+
   function buildSintesisIaParagraphs() {
     const g = getResumenField;
     const nombre = (typeof global.nombreCompletoDesdeForm === 'function' ? global.nombreCompletoDesdeForm() : '') || 'Paciente';
@@ -122,7 +196,7 @@
     if (estudios) planTxt += '. Estudios: ' + estudios.replace(/\.$/, '');
     const p4 = endsWithPeriodLocal(
       'Plan terapéutico y manejo instaurado: ' + planTxt.replace(/\.$/, '') +
-      '. Se emite el presente resumen clínico para los fines legales, médicos y administrativos que al interesado convengan'
+      '. Se emite el presente resumen clínico para los fines legales, médicos y de derechohabiencia que al interesado convengan'
     );
 
     return [p1, p2, p3, p4].map(s => String(s).replace(/\s+/g, ' ').trim());
@@ -153,7 +227,7 @@
   function saveResumenDraftNow(text, silent) {
     const pk = currentResumenPatientKey();
     const payload = {
-      text: text != null ? String(text) : (document.getElementById('rm_editor')?.value || ''),
+      text: text != null ? String(text) : getResumenEditorHtml(),
       t: Date.now(),
       patientKey: pk
     };
@@ -176,15 +250,14 @@
     setAutosaveStatus('Guardando…', 'saving');
     clearTimeout(_rmAutosaveTimer);
     _rmAutosaveTimer = setTimeout(() => {
-      const ed = document.getElementById('rm_editor');
-      saveResumenDraftNow(ed ? ed.value : '', true);
-      // sync export host
+      const html = getResumenEditorHtml();
+      saveResumenDraftNow(html, true);
       const body = document.getElementById('rm_body');
-      if (body && ed) {
-        body.innerHTML = soapSummaryToHtmlLocal(paragraphsFromResumenText(ed.value));
+      if (body) {
+        body.innerHTML = resumenExportBodyHtml(html);
         body.style.whiteSpace = 'normal';
       }
-      pushResumenToPreviewWindow(ed ? ed.value : '');
+      pushResumenToPreviewWindow(html);
     }, 450);
   }
 
@@ -211,30 +284,78 @@
     // flush on leave
     window.addEventListener('beforeunload', () => {
       try {
-        const v = document.getElementById('rm_editor')?.value;
+        const v = getResumenEditorHtml();
         if (v != null) saveResumenDraftNow(v, true);
       } catch (e) {}
     });
+    bindResumenFormatToolbar();
     _rmAutosaveBound = true;
+  }
+
+  function applyRmFontSize(ed, sizePt) {
+    try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+    document.execCommand('fontSize', false, '7');
+    ed.querySelectorAll('font[size="7"]').forEach((f) => {
+      const span = document.createElement('span');
+      span.style.fontSize = sizePt;
+      while (f.firstChild) span.appendChild(f.firstChild);
+      f.parentNode.replaceChild(span, f);
+    });
+    ed.querySelectorAll('span[style*="xxx-large"], span[style*="xx-large"]').forEach((s) => {
+      s.style.fontSize = sizePt;
+    });
+  }
+
+  function applyRmFormat(cmd, val) {
+    const ed = document.getElementById('rm_editor');
+    if (!ed || !isResumenEditorEl(ed)) return;
+    ed.focus();
+    try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+    if (cmd === 'fontSizePt' && val) applyRmFontSize(ed, val);
+    else document.execCommand(cmd, false, val || null);
+    scheduleResumenAutosave();
+  }
+
+  function bindResumenFormatToolbar() {
+    const bar = document.getElementById('rm_fmt_bar');
+    if (!bar || bar.dataset.bound === '1') return;
+    bar.dataset.bound = '1';
+    bar.addEventListener('mousedown', (ev) => {
+      if (ev.target.closest('button, select')) ev.preventDefault();
+    });
+    bar.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-cmd]');
+      if (!btn) return;
+      applyRmFormat(btn.getAttribute('data-cmd'));
+    });
+    const size = document.getElementById('rm_fmt_size');
+    if (size) {
+      size.addEventListener('change', () => applyRmFormat('fontSizePt', size.value));
+    }
   }
 
   function setResumenEditorText(text, opts) {
     opts = opts || {};
     const ed = document.getElementById('rm_editor');
-    if (ed) ed.value = text || '';
+    const html = plainToEditorHtml(text);
+    if (ed) {
+      if (isResumenEditorEl(ed)) ed.innerHTML = html;
+      else ed.value = text || '';
+    }
     const body = document.getElementById('rm_body');
     if (body) {
-      const paras = paragraphsFromResumenText(text);
-      body.innerHTML = soapSummaryToHtmlLocal(paras);
+      body.innerHTML = resumenExportBodyHtml(text);
       body.style.whiteSpace = 'normal';
     }
-    if (!opts.skipSave) saveResumenDraftNow(text || '', true);
-    pushResumenToPreviewWindow(text);
+    if (!opts.skipSave) saveResumenDraftNow(html || text || '', true);
+    pushResumenToPreviewWindow(html || text);
   }
 
   function getResumenEditorText() {
-    const ed = document.getElementById('rm_editor');
-    if (ed && ed.value.trim()) return ed.value.trim();
+    const html = getResumenEditorHtml();
+    if (html && String(html).replace(/<[^>]+>/g, '').trim()) return html;
+    const plain = getResumenEditorPlainText();
+    if (plain) return plain;
     const draft = loadResumenDraft();
     if (draft && draft.text && draft.text.trim()) return draft.text.trim();
     if (typeof global.generateSoapSummaryFromForm === 'function') {
@@ -332,6 +453,7 @@
 
     try {
       document.getElementById('rm_editor')?.focus({ preventScroll: true });
+      bindResumenFormatToolbar();
     } catch (e) {
       try { document.getElementById('rm_editor')?.focus(); } catch (e2) {}
     }
@@ -340,8 +462,7 @@
   function cerrarEditorResumen() {
     // flush autosave
     try {
-      const ed = document.getElementById('rm_editor');
-      if (ed) saveResumenDraftNow(ed.value, true);
+      saveResumenDraftNow(getResumenEditorHtml(), true);
     } catch (e) {}
     document.body.classList.remove('modo-resumen-dual');
     const panel = document.getElementById('resumen_dual_panel');
@@ -477,9 +598,8 @@
   }
 
   function openResumenPreviewWindow(texto) {
-    const paragraphs = paragraphsFromResumenText(texto);
     const meta = metaResumenPaciente();
-    const bodyHtml = soapSummaryToHtmlLocal(paragraphs);
+    const bodyHtml = resumenExportBodyHtml(texto);
     let logoSrc = '';
     try {
       const src = document.querySelector('#doc_hc .header img, #print-area .header img');
@@ -507,7 +627,9 @@
 <style>
   @page { margin: 1.4cm; size: letter; }
   * { box-sizing: border-box; }
-  body { font-family: 'Times New Roman', Georgia, serif; color: #1a2e4a; margin: 0; padding: 28px 32px; font-size: 12pt; line-height: 1.55; }
+  body { font-family: 'Times New Roman', Times, serif; color: #1a2e4a; margin: 0; padding: 28px 32px; font-size: 12pt; line-height: 1.55; }
+  .rm-prose, .rm-prose p, .prose { font-family: 'Times New Roman', Times, serif; font-size: 12pt; text-align: justify; }
+  .rm-prose p { margin: 0 0 12px; }
   .bar { position: sticky; top: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; background: #1F4E79; color: #fff; z-index: 5; margin: -28px -32px 18px; font-family: 'Segoe UI', Arial, sans-serif; }
   .bar button { min-height: 36px; padding: 8px 14px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; }
   .header { border-bottom: 2px solid #0077b6; padding-bottom: 10px; margin-bottom: 18px; text-align: center; }
@@ -540,7 +662,6 @@
   ${logoBlock}
   <div class="hospital">Médica de la Ciudad — Mexicali, B.C.</div>
   <div class="doc-title">Resumen médico de atención</div>
-  <div class="doc-subtitle">A quien corresponda</div>
 </div>
 <div class="patient-block">
   <div class="patient-row"><span class="patient-label">Nombre completo:</span><span class="patient-value">${escapeHtmlLocal(meta.nombre)}</span></div>
@@ -553,9 +674,14 @@ ${signBlock}
 <script>
   window.__applyResumenText = function(t) {
     var el = document.getElementById('rm_preview_body');
-    if (!el || !t) return;
-    var parts = String(t).split(/\\n\\s*\\n/).map(function(s){ return s.trim(); }).filter(Boolean);
-    if (!parts.length) parts = [String(t)];
+    if (!el || t == null) return;
+    var raw = String(t);
+    if (/<[a-z][\\s\\S]*>/i.test(raw)) {
+      el.innerHTML = '<div class="rm-prose">' + raw + '</div>';
+      return;
+    }
+    var parts = raw.split(/\\n\\s*\\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+    if (!parts.length) parts = [raw];
     el.innerHTML = parts.map(function(p, i) {
       var esc = String(p).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       return '<p class="prose"' + (i === 0 ? ' style="text-indent:0"' : '') + '>' + esc + '</p>';
@@ -625,23 +751,15 @@ ${signBlock}
         return;
       }
 
-      const paragraphs = textoOverride != null
-        ? paragraphsFromResumenText(textoOverride)
+      const texto = textoOverride != null
+        ? String(textoOverride)
         : (typeof global.generateSoapSummaryFromForm === 'function'
-          ? global.generateSoapSummaryFromForm()
-          : ['']);
-      const texto = paragraphs.join('\n\n');
+          ? global.generateSoapSummaryFromForm().join('\n\n')
+          : '');
       setResumenEditorText(texto);
 
       if (mode === 'download') {
-        // reuse original download path if possible
-        if (typeof prev === 'function') {
-          // Call original with text in rm_body already set
-          // Original ignores override - implement download here
-          downloadResumenPdf(paragraphs, texto);
-          return;
-        }
-        downloadResumenPdf(paragraphs, texto);
+        downloadResumenPdf(paragraphsFromResumenText(looksLikeHtml(texto) ? getResumenEditorPlainText() : texto), texto);
         return;
       }
 
@@ -672,25 +790,26 @@ ${signBlock}
         if (src && rm && src.getAttribute('src')) rm.src = src.getAttribute('src');
       } catch (e) {}
       target.innerHTML =
+        '<div style="font-family:\'Times New Roman\',Times,serif;color:#1a2e4a;">' +
         '<div style="text-align:center;border-bottom:2px solid #0077b6;padding-bottom:10px;margin-bottom:14px;">' +
         (document.getElementById('rm_logo') && document.getElementById('rm_logo').src
           ? '<img src="' + document.getElementById('rm_logo').src + '" alt="Logo" style="height:52px;margin-bottom:6px;">'
           : '') +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#0077b6;font-weight:700;letter-spacing:.4px;text-transform:uppercase;">Médica de la Ciudad — Mexicali, B.C.</div>' +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:13pt;font-weight:700;color:#1a2e4a;margin:10px 0 2px;">Resumen médico de atención</div>' +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#64748b;font-style:italic;">A quien corresponda</div></div>' +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;padding:12px 16px;margin-bottom:16px;font-size:11pt;">' +
+        '<div style="font-family:\'Times New Roman\',Times,serif;font-size:9pt;color:#0077b6;font-weight:700;letter-spacing:.4px;text-transform:uppercase;">Médica de la Ciudad — Mexicali, B.C.</div>' +
+        '<div style="font-family:\'Times New Roman\',Times,serif;font-size:13pt;font-weight:700;color:#1a2e4a;margin:10px 0 2px;">Resumen médico de atención</div></div>' +
+        '<div style="font-family:\'Times New Roman\',Times,serif;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;padding:12px 16px;margin-bottom:16px;font-size:11pt;">' +
         '<div><span style="color:#64748b;font-weight:600;">Nombre completo: </span><b>' + escapeHtmlLocal(nombre) + '</b></div>' +
         '<div><span style="color:#64748b;font-weight:600;">Edad: </span><b>' + escapeHtmlLocal(edad) + ' años</b></div>' +
         '<div><span style="color:#64748b;font-weight:600;">Fecha de atención: </span><b>' + escapeHtmlLocal(fechaAt) + '</b></div></div>' +
-        soapSummaryToHtmlLocal(paragraphs) +
+        '<div style="font-family:\'Times New Roman\',Times,serif;font-size:12pt;line-height:1.55;text-align:justify;">' +
+        resumenExportBodyHtml(texto) + '</div>' +
         (medNombre
           ? ('<div style="margin-top:36px;text-align:center;"><div style="border-top:1px solid #1a2e4a;width:300px;margin:40px auto 0;"></div>' +
             '<div style="font-weight:700;margin-top:6px;">' + escapeHtmlLocal(medNombre) + '</div>' +
             (medCed ? '<div style="font-size:10pt;color:#334155;">Cédula: ' + escapeHtmlLocal(medCed) + '</div>' : '') +
             '<div style="font-size:9pt;color:#64748b;">' + escapeHtmlLocal(medEsp) + '</div></div>')
           : '') +
-        '<div style="margin-top:20px;text-align:center;font-size:8pt;color:#94a3b8;">Cuidamos la vida — Urgencias 24 hrs · Av. Fco. I. Madero #714, Primera, Mexicali</div>';
+        '<div style="margin-top:20px;text-align:center;font-size:8pt;color:#94a3b8;">Cuidamos la vida — Urgencias 24 hrs · Av. Fco. I. Madero #714, Primera, Mexicali</div></div>';
     }
     if (host) host.hidden = false;
 
@@ -729,11 +848,7 @@ ${signBlock}
           let hist = global.getHistorial();
           hist.unshift(entry);
           if (hist.length > 80) hist = hist.slice(0, 80);
-          if (typeof global.setHistorialActivo === 'function') {
-            global.setHistorialActivo(hist);
-          } else {
-            localStorage.setItem('hc_historial', JSON.stringify(hist));
-          }
+          localStorage.setItem('hc_historial', JSON.stringify(hist));
           if (typeof global.refreshPatientPanel === 'function') global.refreshPatientPanel();
         }
       } catch (e) {}
@@ -768,6 +883,7 @@ ${signBlock}
   global.paragraphsFromResumenText = paragraphsFromResumenText;
   global.getResumenEditorText = getResumenEditorText;
   global.setResumenEditorText = setResumenEditorText;
+  global.applyRmFormat = applyRmFormat;
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 80));

@@ -4,8 +4,8 @@ import type { ClinicalEvent } from '../types/clinical';
 import type { ClinicalEventType } from '../constants/clinicalWorkflow';
 import { CLINICAL_EVENT_LABELS } from '../constants/clinicalWorkflow';
 import { parseNotaFromPatient } from '../types/nom004';
-import { ClinicalPdfEngine } from './clinicalPdfEngine';
 import { openPrintableClinicalPopup } from './printDocumentPopup';
+import { printAcheSwiftHistoriaClinica } from './printAcheSwiftHc';
 import {
   escapeHtml,
   physicianFromProfile,
@@ -17,7 +17,6 @@ import {
   printNotaIngresoHospitalizacion,
   printNotaIngresoUrgencias,
   printNotaQuirurgica,
-  printNotaValoracion,
   printRecetaMedica,
   printResumenDerechohabiencia,
   printSolicitudImagenologia,
@@ -75,9 +74,7 @@ export function printOfficialByEventType(
 
   switch (type) {
     case 'historia_clinica':
-      void ClinicalPdfEngine.exportAndPreviewPdf(patient, nota, opts?.profile).catch(() => {
-        printNotaValoracion(patient, nota, undefined, physician);
-      });
+      printAcheSwiftHistoriaClinica(patient, nota, opts?.profile);
       return;
     case 'solicitud_laboratorio':
       printSolicitudLaboratorio(
@@ -436,8 +433,10 @@ export function printOfficialByTemplateId(
         physician,
       );
       return true;
-    case 'nota_evolucion':
     case 'nota_hc':
+      printAcheSwiftHistoriaClinica(patient, nota, opts?.profile);
+      return true;
+    case 'nota_evolucion':
     case 'nota_ingreso':
     case 'nota_egreso':
     case 'nota_triage':

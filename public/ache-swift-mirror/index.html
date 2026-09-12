@@ -1256,20 +1256,45 @@
   }
   .rdp-actions { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; }
   .rdp-actions button { font-size: 12px !important; min-height: 32px; }
+  .rm-fmt-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    padding: 6px 8px; background: #f1f5f9; border: 1px solid #cbd5e1;
+    border-bottom: none; border-radius: 8px 8px 0 0; flex: 0 0 auto;
+  }
+  .rm-fmt-btn {
+    min-width: 30px; min-height: 28px; padding: 2px 8px; border: 1px solid #cbd5e1;
+    background: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; color: #0f172a;
+    font-family: 'Times New Roman', Times, serif;
+  }
+  .rm-fmt-btn:hover { background: #e2e8f0; }
+  .rm-fmt-sep { width: 1px; height: 18px; background: #cbd5e1; margin: 0 4px; }
+  .rm-fmt-size { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #334155; }
+  .rm-fmt-size select { font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid #cbd5e1; }
   #rm_editor {
     flex: 1 1 auto;
     width: 100%;
     min-height: 120px;
     border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 12px;
-    font-size: 13px;
+    border-radius: 0 0 8px 8px;
+    padding: 12px 14px;
+    font-size: 12pt;
     line-height: 1.55;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: 'Times New Roman', Times, serif;
     resize: none;
     box-sizing: border-box;
     overflow-y: auto;
+    text-align: justify;
+    outline: none;
+    background: #fff;
+    color: #1a2e4a;
   }
+  #rm_editor:focus { border-color: #64748b; box-shadow: 0 0 0 2px rgba(30, 58, 138, .12); }
+  #rm_editor:empty:before {
+    content: attr(data-placeholder);
+    color: #94a3b8;
+    font-style: italic;
+  }
+  #rm_editor p { margin: 0 0 0.7em; text-align: justify; }
   #rm_ai_status { font-size: 11.5px; color: #64748b; min-height: 1.2em; flex: 0 0 auto; }
   .rdp-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-top: 4px; flex: 0 0 auto; }
   @media (max-width: 960px) {
@@ -4105,14 +4130,6 @@
 <a class="skip-link" href="#historial_panel" style="top:42px;">Ir al listado de pacientes</a>
 <a class="skip-link" href="#cmd_palette_input" style="top:84px;" onclick="event.preventDefault();if(typeof abrirCommandPalette==='function')abrirCommandPalette();">Abrir paleta de comandos</a>
 
-<!-- Botón Flotante Superior para Regresar a Medi-Swift -->
-<div class="top-nav-return-bar no-print" style="position:fixed;top:10px;right:18px;z-index:9999;display:flex;align-items:center;gap:8px;">
-  <button type="button" onclick="volverAMediSwift()" class="his-btn primary" style="background:linear-gradient(135deg,#0284c7,#0d9488);color:#ffffff;border:1px solid rgba(255,255,255,0.25);padding:7px 15px;border-radius:10px;font-weight:800;font-size:12px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(2,132,199,0.35);cursor:pointer;" title="Volver al panel principal de Medi-Swift">
-    <span style="font-size:14px;">🏥</span>
-    <span>Volver a Medi-Swift</span>
-  </button>
-</div>
-
 <!-- Rail izquierdo: navegación + contexto (reemplaza pestañas de la barra superior) -->
 <aside class="his-patient-bar app-left-rail no-print" id="his_patient_bar" aria-label="Navegación principal">
   <div class="lr-rail-toggle">
@@ -4122,9 +4139,6 @@
     </button>
   </div>
   <div class="lr-brand">
-    <button type="button" onclick="volverAMediSwift()" title="Regresar al panel principal de Medi-Swift" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:0 0 10px;padding:8px 10px;background:linear-gradient(135deg,#0284c7,#0d9488);color:#ffffff;font-size:11.5px;font-weight:800;border:none;border-radius:8px;box-shadow:0 2px 6px rgba(2,132,199,0.3);cursor:pointer;">
-      <span>🏥 Volver a Medi-Swift</span>
-    </button>
     <p class="lr-brand-title" id="app_title" onclick="irAMenuPrincipal()" title="Ir a pacientes" style="cursor:pointer;">Ache-Swift</p>
     <p class="lr-brand-sub">Historia clínica</p>
     <p class="lr-brand-user" id="lr_user_label" title="Usuario en sesión">Usuario…</p>
@@ -4317,7 +4331,7 @@
       <label class="nuevo-doc-opt" style="display:flex;align-items:flex-start;gap:10px;width:100%;margin:0 0 6px;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;cursor:pointer;background:#fff;box-sizing:border-box;">
         <input type="radio" name="nuevo_doc_tipo" value="hc" style="margin-top:3px;flex-shrink:0;" onchange="onNuevoDocTipoSelected()">
         <span>
-          <span style="display:block;font-weight:800;color:#0f172a;font-size:13px;">Historia clínica (NOM-004)</span>
+          <span style="display:block;font-weight:800;color:#0f172a;font-size:13px;">Historia clínica</span>
           <span style="display:block;font-size:11px;color:#64748b;margin-top:2px;">Expediente completo adultos / general</span>
         </span>
       </label>
@@ -4364,7 +4378,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:12px;">
       <div>
         <h3 id="paciente_modal_title" style="margin:0;color:#1F4E79;font-size:17px;font-weight:800;">INTERFAZ Y EXPEDIENTE DEL PACIENTE</h3>
-        <div style="font-size:11px;color:#64748b;margin-top:2px;">Historial clínico, fechas de emisión/solicitud y documentos dictaminados conforme a la NOM-004-SSA3-2012</div>
+        <div style="font-size:11px;color:#64748b;margin-top:2px;">Historial clínico, fechas de emisión/solicitud y documentos dictaminados</div>
       </div>
       <button type="button" class="btn-ui muted" onclick="cerrarInterfazPaciente()" style="font-size:14px;padding:4px 10px;">✕ Cerrar</button>
     </div>
@@ -4391,7 +4405,7 @@
     <div style="flex:1;overflow-y:auto;padding-right:4px;">
       <h4 style="margin:0 0 10px;font-size:13px;color:#1e293b;border-bottom:1.5px solid #cbd5e1;padding-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
         <span>Documentos Expedidos / Emitidos</span>
-        <span style="font-size:10px;font-weight:700;color:#047857;background:#d1fae5;padding:3px 10px;border-radius:12px;border:1px solid #a7f3d0;">Cumplimiento NOM-004-SSA3-2012</span>
+
       </h4>
       <div id="modal_lista_docs_paciente" style="display:flex;flex-direction:column;gap:8px;">
         <!-- Se genera dinámicamente con JS -->
@@ -4413,7 +4427,7 @@
     <h3 id="privacy_title">🔒 Consentimiento de Privacidad (Nube)</h3>
     <div class="warn-box" style="margin:10px 0;font-size:12px;line-height:1.45;">
       <b>Protección de Datos Personales de Salud (PHI):</b><br>
-      Para transmitir expedientes médicos a la nube o sincronizar con recepción a través de internet, se requiere su consentimiento explícito conforme a las buenas prácticas hospitalarias y normativa aplicable (NOM-004-SSA3 / LFPDPPP).
+      Para transmitir expedientes médicos a la nube o sincronizar con recepción a través de internet, se requiere su consentimiento explícito conforme a las buenas prácticas hospitalarias y normativa aplicable.
     </div>
     <p style="font-size:12px;color:#475569;line-height:1.4;margin-bottom:12px;">
       Los datos continuarán guardados de forma 100% privada en su red local. Al aceptar, autoriza la transmisión encriptada hacia el proyecto de nube configurado por el hospital.
@@ -5066,7 +5080,7 @@ service cloud.firestore {
       <span class="menu-section-chevron" aria-hidden="true">▼</span>
       <span class="menu-section-title-block">
         <span class="menu-section-h2">Lista de pacientes</span>
-        <span class="menu-section-sub">Registro cronológico · NOM-004-SSA3-2012</span>
+        <span class="menu-section-sub">Registro cronológico</span>
       </span>
       <span class="menu-section-badge" id="menu_pac_badge">—</span>
     </button>
@@ -5118,7 +5132,7 @@ service cloud.firestore {
       <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Tipo de Documento</label>
       <select id="tipo_filter_hist" onchange="onHistorialFilterChange()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;">
         <option value="">Todos los tipos</option>
-        <option value="hc">Historia Clínica (NOM-004)</option>
+        <option value="hc">Historia Clínica</option>
         <option value="evol">Nota de Evolución</option>
         <option value="interconsulta">Interconsulta Médica</option>
         <option value="resumen">Resumen Médico</option>
@@ -5679,7 +5693,7 @@ service cloud.firestore {
         </div>
         <div id="cie_tags" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;"></div>
       </div>
-      <div class="field full"><label>Diagnóstico(s) seleccionados (NOM-004-SSA3)</label><textarea name="dx" id="dx_textarea" rows="1" placeholder="Se llenan al agregar de la lista (también puedes escribir libremente)"></textarea></div>
+      <div class="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows="1" placeholder="Se llenan al agregar de la lista (también puedes escribir libremente)"></textarea></div>
     </div>
   </div>
 
@@ -5940,7 +5954,7 @@ service cloud.firestore {
   <!-- SECCIÓN 2: MOTIVO POR EL QUE EL PACIENTE REQUIERE LA INTERCONSULTA -->
   <div class="sec">2. MOTIVO POR EL QUE EL PACIENTE REQUIERE LA INTERCONSULTA</div>
   <div class="ne-block-body" style="margin-bottom:12px;">
-    <textarea name="ic_resumen_clinico" rows="6" class="auto-grow" style="min-height:130px;line-height:1.5;font-size:10.5pt;" placeholder="Describa a detalle el motivo de la solicitud, antecedente de accidente/evento, signos y síntomas, exploración física, hallazgos y justificación clínica de la interconsulta..."></textarea>
+    <textarea name="ic_resumen_clinico" rows="6" class="auto-grow" style="min-height:130px;line-height:1.5;font-size:10.5pt;" placeholder="Al elegir Interconsulta se sintetiza solo lo documentado en la HC (motivo, padecimiento, exploración, diagnóstico). Puede editar el texto."></textarea>
   </div>
 
   <!-- SECCIÓN 3: PRIORIDAD DE LA CONSULTA -->
@@ -6007,7 +6021,7 @@ service cloud.firestore {
   <div class="doc-footer-static" style="margin-top:16px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:10px;color:#555;">
     <div style="font-weight:700;">Hospital Médica de la Ciudad — Mexicali, B.C.</div>
     <div>Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C. · Teléfono: 686 552 5220</div>
-    <div style="font-size:9px;color:#777;margin-top:2px;">SOLICITUD FORMAL DE INTERCONSULTA MÉDICA · NOM-004-SSA3-2012</div>
+    <div style="font-size:9px;color:#777;margin-top:2px;">SOLICITUD FORMAL DE INTERCONSULTA MÉDICA</div>
   </div>
 </div><!-- /doc_interconsulta -->
 
@@ -6156,7 +6170,29 @@ service cloud.firestore {
       <button type="button" class="btn-ui primary" id="rm_btn_ai" onclick="sintetizarResumenIa()">Síntesis con IA</button>
     </div>
     <label for="rm_editor" style="font-size:11px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.3px;">Texto del resumen (se autoguarda al escribir)</label>
-    <textarea id="rm_editor" placeholder="Escriba o genere el resumen médico… se guarda solo."></textarea>
+    <div class="rm-fmt-bar" id="rm_fmt_bar" role="toolbar" aria-label="Formato de texto del resumen">
+      <button type="button" class="rm-fmt-btn" data-cmd="bold" title="Negrita (Ctrl+B)"><b>N</b></button>
+      <button type="button" class="rm-fmt-btn" data-cmd="italic" title="Cursiva (Ctrl+I)"><i>K</i></button>
+      <button type="button" class="rm-fmt-btn" data-cmd="underline" title="Subrayado (Ctrl+U)"><u>S</u></button>
+      <span class="rm-fmt-sep" aria-hidden="true"></span>
+      <button type="button" class="rm-fmt-btn" data-cmd="insertUnorderedList" title="Viñetas">•</button>
+      <button type="button" class="rm-fmt-btn" data-cmd="insertOrderedList" title="Numeración">1.</button>
+      <span class="rm-fmt-sep" aria-hidden="true"></span>
+      <button type="button" class="rm-fmt-btn" data-cmd="justifyLeft" title="Alinear a la izquierda">Izq</button>
+      <button type="button" class="rm-fmt-btn" data-cmd="justifyCenter" title="Centrar">Cen</button>
+      <button type="button" class="rm-fmt-btn" data-cmd="justifyFull" title="Justificar">Just</button>
+      <span class="rm-fmt-sep" aria-hidden="true"></span>
+      <label class="rm-fmt-size">Tamaño
+        <select id="rm_fmt_size" title="Tamaño de letra">
+          <option value="11pt">11</option>
+          <option value="12pt" selected>12</option>
+          <option value="14pt">14</option>
+          <option value="16pt">16</option>
+          <option value="18pt">18</option>
+        </select>
+      </label>
+    </div>
+    <div id="rm_editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto del resumen médico" data-placeholder="Escriba o genere el resumen médico… se guarda solo."></div>
     <div id="rm_ai_status" role="status"></div>
     <div class="rdp-foot">
       <button type="button" class="btn-ui soft-green" onclick="vistaPreviaResumenDesdeEditor()">Vista previa / imprimir</button>
@@ -6825,7 +6861,7 @@ function toggleModoClinico(mode) {
   const next = mode || (cur === 'completa' ? 'rapida' : 'completa');
   setUiPrefs({ modoClinico: next });
   aplicarModoClinico();
-  toast(next === 'rapida' ? '⚡ Modo Consulta Rápida activo' : '📋 Modo Consulta Completa NOM-004');
+  toast(next === 'rapida' ? '⚡ Modo Consulta Rápida activo' : '📋 Modo Consulta Completa');
 }
 
 function aplicarModoClinico() {
@@ -7426,32 +7462,60 @@ function precargarDatosNota(tipo, opts) {
 window.getMedicoSesion = getMedicoSesion;
 window.precargarDatosNota = precargarDatosNota;
 
-/**
- * Lee padecimiento (y campos clínicos cercanos) de cualquier panel HC activo/oculto.
- */
-function leerTextoClinicoParaInterconsulta() {
+/** Datos clínicos de la HC abierta, para sintetizar aunque el alta de interconsulta limpie el formulario. */
+let _icClinSnapshot = null;
+
+function snapshotClinicoParaInterconsulta(data) {
+  try {
+    _icClinSnapshot = data && typeof data === 'object'
+      ? data
+      : (typeof getFormData === 'function' ? getFormData() : null);
+  } catch (e) {
+    _icClinSnapshot = null;
+  }
+  return _icClinSnapshot;
+}
+
+function leerCampoClinicoNombre(name) {
   const panels = ['doc_hc', 'doc_hc_ped', 'doc_hc_rn', 'doc_evol', 'print-area']
     .map(id => document.getElementById(id))
     .filter(Boolean);
-
-  function val(name) {
-    for (let i = 0; i < panels.length; i++) {
-      const el = panels[i].querySelector('[name="' + name + '"]');
-      if (!el) continue;
-      const v = el.type === 'checkbox' ? (el.checked ? 'sí' : '') : String(el.value || '').trim();
-      if (v) return v;
-    }
-    // fallback global
-    const g = document.querySelector('#print-area [name="' + name + '"]');
-    if (!g) return '';
-    return g.type === 'checkbox' ? (g.checked ? 'sí' : '') : String(g.value || '').trim();
+  for (let i = 0; i < panels.length; i++) {
+    const el = panels[i].querySelector('[name="' + name + '"]');
+    if (!el) continue;
+    const v = el.type === 'checkbox' ? (el.checked ? 'sí' : '') : String(el.value || '').trim();
+    if (v) return v;
   }
+  const g = document.querySelector('#print-area [name="' + name + '"]');
+  if (g) {
+    const v = g.type === 'checkbox' ? (g.checked ? 'sí' : '') : String(g.value || '').trim();
+    if (v) return v;
+  }
+  if (_icClinSnapshot) {
+    const sv = _icClinSnapshot[name];
+    if (sv === true) return 'sí';
+    if (sv != null && String(sv).trim()) return String(sv).trim();
+  }
+  return '';
+}
 
+/**
+ * Lee padecimiento (y campos clínicos cercanos) de cualquier panel HC activo/oculto
+ * o del snapshot tomado al crear la solicitud de interconsulta.
+ */
+function leerTextoClinicoParaInterconsulta() {
+  const val = leerCampoClinicoNombre;
   return {
-    padecimiento: val('padecimiento') || val('ne_evolucion') || '',
+    apellido_paterno: val('apellido_paterno'),
+    apellido_materno: val('apellido_materno'),
+    nombres: val('nombres'),
+    edad: val('edad'),
+    genero: val('genero'),
+    padecimiento: val('padecimiento') || val('padecimiento_informe') || val('ne_evolucion') || val('ne_subjetivo') || '',
     motivo: val('motivo') || '',
     dx: val('dx') || val('ne_dx') || val('ic_diagnostico') || '',
-    alergias: val('alergias_lista') || '',
+    cie: val('cie10') || val('cie') || '',
+    alergias: val('alergias_lista') || val('app_alergias') || '',
     habitus: val('habitus') || '',
     ef_cabeza: val('ef_cabeza') || '',
     ef_torax: val('ef_torax') || '',
@@ -7461,10 +7525,13 @@ function leerTextoClinicoParaInterconsulta() {
     ef_neuro: val('ef_neuro') || '',
     ef_gen: val('ef_gen') || '',
     ef_piel: val('ef_piel') || '',
+    ef_columna: val('ef_columna') || '',
     estudios: val('estudios') || val('ne_labs') || '',
     plan: val('plan') || val('ne_tratamiento') || '',
+    cinematica: val('cinematica') || '',
     pa: val('pa'), fc: val('fc'), fr: val('fr'), temp: val('temp'), sato2: val('sato2'),
-    peso: val('peso'), talla: val('talla')
+    peso: val('peso'), talla: val('talla'),
+    g: val
   };
 }
 
@@ -7586,6 +7653,109 @@ function extraerLineasRelevantes(texto, keys) {
   return 'Se identifican en el padecimiento términos relacionados con: ' + hits.join(', ') + '.';
 }
 
+function _ep(s) {
+  if (typeof endsWithPeriod === 'function') return endsWithPeriod(s);
+  const t = String(s || '').trim().replace(/\s+/g, ' ');
+  if (!t) return '';
+  return /[.!?…]$/.test(t) ? t : (t + '.');
+}
+
+/**
+ * Síntesis en prosa del motivo de interconsulta a partir de lo documentado en la HC.
+ * No inventa datos: omite secciones vacías.
+ */
+function construirSintesisInterconsulta(clin, servicio, prioridad) {
+  const enf = enfoqueEspecialidadInterconsulta(servicio);
+  const nombre = (typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : '') ||
+    [clin.apellido_paterno, clin.apellido_materno, clin.nombres].filter(Boolean).join(' ').trim();
+  const edad = String(clin.edad || '').trim();
+  const genero = String(clin.genero || '').trim().toLowerCase();
+  const prio = String(prioridad || '').toUpperCase();
+  const prioFrase = prio === 'PROGRAMADA' ? 'programada' : (prio === 'URGENTE' ? 'urgente' : '');
+  const parts = [];
+
+  let p1 = 'Se solicita interconsulta';
+  if (prioFrase) p1 += ' ' + prioFrase;
+  p1 += ' a ' + (enf.titulo || servicio || 'el servicio indicado') + ' para valoración y recomendaciones de manejo';
+  if (nombre) p1 += ' de ' + nombre;
+  if (genero && edad) p1 += ', ' + genero + ' de ' + edad;
+  else if (edad) p1 += ', de ' + edad;
+  else if (genero) p1 += ', ' + genero;
+  p1 += '.';
+  if (clin.motivo) p1 += ' Motivo de consulta: ' + _ep(clin.motivo);
+  parts.push(p1.replace(/\s+/g, ' ').trim());
+
+  if (clin.padecimiento) parts.push(_ep(clin.padecimiento));
+  if (clin.cinematica) parts.push(_ep('Mecanismo / cinemática del evento: ' + clin.cinematica));
+
+  try {
+    const g = typeof clin.g === 'function' ? clin.g : leerCampoClinicoNombre;
+    if (typeof construirFraseNegacionesClinicas === 'function') {
+      const ant = construirFraseNegacionesClinicas(g);
+      const bits = [];
+      if (ant.positivos && ant.positivos.length) bits.push(ant.positivos.join('; '));
+      if (ant.fraseNeg) bits.push(ant.fraseNeg.replace(/\.$/, ''));
+      if (clin.alergias && !/alerg/i.test(bits.join(' '))) bits.unshift('Alergias: ' + clin.alergias.replace(/\.$/, ''));
+      if (bits.length) parts.push(_ep('Antecedentes de relevancia: ' + bits.join('. ')));
+    } else if (clin.alergias) {
+      parts.push(_ep('Alergias: ' + clin.alergias));
+    }
+  } catch (e) {
+    if (clin.alergias) parts.push(_ep('Alergias: ' + clin.alergias));
+  }
+
+  const sv = [];
+  if (clin.pa) sv.push('presión arterial ' + clin.pa + ' mmHg');
+  if (clin.fc) sv.push('frecuencia cardiaca ' + clin.fc + ' lpm');
+  if (clin.fr) sv.push('frecuencia respiratoria ' + clin.fr + ' rpm');
+  if (clin.temp) sv.push('temperatura ' + clin.temp + ' °C');
+  if (clin.sato2) sv.push('saturación de oxígeno ' + clin.sato2 + '%');
+  if (clin.peso) sv.push('peso ' + clin.peso + ' kg');
+  if (clin.talla) sv.push('talla ' + clin.talla + ' cm');
+
+  const hall = [];
+  if (clin.habitus) hall.push(clin.habitus);
+  if (/trauma|ortop/i.test(servicio) && clin.ef_ext) hall.push('extremidades: ' + clin.ef_ext);
+  else if (clin.ef_ext) hall.push('extremidades: ' + clin.ef_ext);
+  if (/cirug/i.test(servicio) && clin.ef_abd) hall.push('abdomen: ' + clin.ef_abd);
+  else if (clin.ef_abd) hall.push('abdomen: ' + clin.ef_abd);
+  if (/neumolog|cardio|medicina interna|urgenc|radiolog/i.test(servicio)) {
+    if (clin.ef_torax) hall.push('tórax: ' + clin.ef_torax);
+    if (clin.ef_cv) hall.push('cardiovascular: ' + clin.ef_cv);
+  } else {
+    if (clin.ef_torax) hall.push('tórax: ' + clin.ef_torax);
+    if (clin.ef_cv) hall.push('cardiovascular: ' + clin.ef_cv);
+  }
+  if (/oftalm|otorrino|orl/i.test(servicio) && clin.ef_cabeza) hall.push('cabeza y cuello: ' + clin.ef_cabeza);
+  else if (clin.ef_cabeza) hall.push('cabeza y cuello: ' + clin.ef_cabeza);
+  if (/neurolog/i.test(servicio) && clin.ef_neuro) hall.push('neurológico: ' + clin.ef_neuro);
+  else if (clin.ef_neuro) hall.push('neurológico: ' + clin.ef_neuro);
+  if (/urolog|ginec/i.test(servicio) && clin.ef_gen) hall.push('genitales: ' + clin.ef_gen);
+  if (clin.ef_piel) hall.push('piel: ' + clin.ef_piel);
+  if (clin.ef_columna) hall.push('columna: ' + clin.ef_columna);
+
+  if (sv.length || hall.length) {
+    let pEf = '';
+    if (sv.length) pEf += 'Signos vitales documentados: ' + sv.join(', ') + '.';
+    if (hall.length) pEf += (pEf ? ' ' : '') + 'A la exploración física: ' + hall.join('; ') + '.';
+    parts.push(_ep(pEf));
+  }
+
+  if (clin.estudios) parts.push(_ep('Estudios de apoyo: ' + clin.estudios));
+
+  const dxBits = [clin.dx, clin.cie && String(clin.dx || '').indexOf(clin.cie) === -1 ? ('CIE-10 ' + clin.cie) : ''].filter(Boolean);
+  if (dxBits.length) parts.push(_ep('Impresión diagnóstica de envío: ' + dxBits.join('; ')));
+
+  const corpus = [clin.padecimiento, clin.motivo, clin.habitus, clin.ef_ext, clin.ef_abd, clin.ef_torax, clin.ef_cv, clin.ef_cabeza, clin.ef_neuro, clin.ef_columna].filter(Boolean).join(' ');
+  const relevantes = extraerLineasRelevantes(corpus, enf.keys);
+  let sol = 'Se solicita valoración orientada a ' + enf.enfoque;
+  if (relevantes) sol += '. De lo documentado, destaca: ' + relevantes.replace(/\.$/, '');
+  if (clin.plan) sol += '. Plan instaurado hasta el momento: ' + clin.plan.replace(/\.$/, '');
+  parts.push(_ep(sol));
+
+  return parts.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 /**
  * Prefill de ic_resumen_clinico e ic_diagnostico a partir del padecimiento actual
  * y del servicio interconsultado.
@@ -7608,67 +7778,21 @@ function prellenarResumenInterconsulta(opts) {
 
   const clin = leerTextoClinicoParaInterconsulta();
   const servicio = servEl ? String(servEl.value || '').trim() : '';
-  const enf = enfoqueEspecialidadInterconsulta(servicio);
+  const prioEl = panel.querySelector('[name="ic_prioridad"]');
+  const prioridad = prioEl ? prioEl.value : '';
+  const tieneClinica = !!(clin.padecimiento || clin.motivo || clin.dx || clin.habitus || clin.cinematica);
 
-  if (!clin.padecimiento && !clin.motivo && !clin.dx) {
-    if (!current) {
-      // Plantilla mínima orientativa
-      const plantilla =
-        'SOLICITUD DE INTERCONSULTA A: ' + (enf.titulo || servicio || '—') + '\n\n' +
-        'PADECIMIENTO ACTUAL:\n(Se prellenará al capturar el padecimiento en la HC del paciente.)\n\n' +
-        'ENFOQUE PARA ' + (enf.titulo || 'la especialidad').toUpperCase() + ':\n' +
-        'Valorar: ' + enf.enfoque + '.\n\n' +
-        'SOLICITUD:\nValoración y manejo por el servicio interconsultado.';
-      ta.value = plantilla;
-      ta.setAttribute('data-ic-auto', '1');
-      if (typeof autoGrowTextarea === 'function') autoGrowTextarea(ta);
-    }
+  let texto = '';
+  if (tieneClinica) {
+    texto = construirSintesisInterconsulta(clin, servicio, prioridad);
+  } else if (!current) {
+    const enf = enfoqueEspecialidadInterconsulta(servicio);
+    texto = 'Se solicita interconsulta a ' + (enf.titulo || servicio || 'el servicio indicado') +
+      ' para valoración y recomendaciones de manejo. Capture o cargue la historia clínica del paciente para sintetizar automáticamente el motivo, padecimiento, exploración y diagnóstico.';
+  } else {
     return;
   }
-
-  const basePad = clin.padecimiento || clin.motivo || '(Sin descripción de padecimiento capturada en HC)';
-  const relevantes = extraerLineasRelevantes(basePad + ' ' + (clin.habitus || '') + ' ' + (clin.ef_ext || '') + ' ' + (clin.ef_abd || '') + ' ' + (clin.ef_torax || '') + ' ' + (clin.ef_cv || '') + ' ' + (clin.ef_cabeza || '') + ' ' + (clin.ef_neuro || ''), enf.keys);
-
-  // Fragmentos de EF útiles según especialidad
-  const efBits = [];
-  if (/trauma|ortop/i.test(servicio) && clin.ef_ext) efBits.push('Extremidades/ME: ' + clin.ef_ext);
-  if (/cirug/i.test(servicio) && clin.ef_abd) efBits.push('Abdomen: ' + clin.ef_abd);
-  if (/radiolog/i.test(servicio) && clin.estudios) efBits.push('Estudios previos: ' + clin.estudios);
-  if (/neumolog|cardio|medicina interna|urgenc/i.test(servicio)) {
-    const sv = [];
-    if (clin.pa) sv.push('PA ' + clin.pa);
-    if (clin.fc) sv.push('FC ' + clin.fc);
-    if (clin.fr) sv.push('FR ' + clin.fr);
-    if (clin.temp) sv.push('Temp ' + clin.temp);
-    if (clin.sato2) sv.push('SatO₂ ' + clin.sato2 + '%');
-    if (sv.length) efBits.push('SV: ' + sv.join(', '));
-    if (clin.ef_torax) efBits.push('Tórax: ' + clin.ef_torax);
-    if (clin.ef_cv) efBits.push('CV: ' + clin.ef_cv);
-  }
-  if (/oftalm/i.test(servicio) && clin.ef_cabeza) efBits.push('Cabeza/ojos: ' + clin.ef_cabeza);
-  if (/urolog|ginec/i.test(servicio) && clin.ef_gen) efBits.push('Genitales: ' + clin.ef_gen);
-  if (/neurolog/i.test(servicio) && clin.ef_neuro) efBits.push('Neuro: ' + clin.ef_neuro);
-  if (clin.habitus) efBits.push('Habitus: ' + clin.habitus);
-  if (clin.estudios && !efBits.some(b => b.indexOf('Estudios') === 0)) efBits.push('Estudios: ' + clin.estudios);
-  if (clin.alergias) efBits.push('Alergias: ' + clin.alergias);
-
-  let texto =
-    'SOLICITUD DE INTERCONSULTA A: ' + (enf.titulo || servicio || '—') + '\n\n' +
-    (clin.motivo ? ('MOTIVO DE CONSULTA (HC):\n' + clin.motivo + '\n\n') : '') +
-    'PADECIMIENTO ACTUAL:\n' + basePad + '\n\n' +
-    'ENFOQUE PARA ' + (enf.titulo || servicio || 'LA ESPECIALIDAD').toUpperCase() + ':\n' +
-    'Se solicita valoración orientada a: ' + enf.enfoque + '.';
-
-  if (relevantes) {
-    texto += '\n\nELEMENTOS DEL PADECIMIENTO RELEVANTES PARA ESTE SERVICIO:\n' + relevantes;
-  }
-  if (efBits.length) {
-    texto += '\n\nHALLAZGOS / DATOS CLÍNICOS DE APOYO:\n- ' + efBits.join('\n- ');
-  }
-  if (clin.dx) {
-    texto += '\n\nDIAGNÓSTICO DE ENVÍO:\n' + clin.dx;
-  }
-  texto += '\n\nSOLICITUD:\nValoración y recomendaciones de manejo por ' + (enf.titulo || servicio || 'el servicio interconsultado') + '.';
+  if (!texto) return;
 
   ta.value = texto;
   ta.setAttribute('data-ic-auto', '1');
@@ -7678,13 +7802,22 @@ function prellenarResumenInterconsulta(opts) {
   }, { once: true });
 
   if (dxEl && (!String(dxEl.value || '').trim() || opts.force)) {
-    if (clin.dx) dxEl.value = clin.dx;
+    const dxFill = [clin.dx, clin.cie && String(clin.dx || '').indexOf(clin.cie) === -1 ? clin.cie : ''].filter(Boolean).join(' · ');
+    if (dxFill) dxEl.value = dxFill;
   }
 
   if (typeof autoGrowTextarea === 'function') autoGrowTextarea(ta);
+  if (!opts.silent && tieneClinica) {
+    clearTimeout(window._icSintesisToastTimer);
+    window._icSintesisToastTimer = setTimeout(function () {
+      try { toast('Síntesis clínica de la interconsulta · puede editarla'); } catch (e) {}
+    }, 80);
+  }
 }
 window.prellenarResumenInterconsulta = prellenarResumenInterconsulta;
 window.leerTextoClinicoParaInterconsulta = leerTextoClinicoParaInterconsulta;
+window.construirSintesisInterconsulta = construirSintesisInterconsulta;
+window.snapshotClinicoParaInterconsulta = snapshotClinicoParaInterconsulta;
 
 
 function setDocMode(mode, silent) {
@@ -7862,7 +7995,7 @@ function syncLeftRailTipoDocSelect() {
 window.syncLeftRailTipoDocSelect = syncLeftRailTipoDocSelect;
 
 const NUEVO_DOC_LABELS = {
-  hc: 'Historia clínica (NOM-004)',
+  hc: 'Historia clínica',
   hc_ped: 'Historia clínica pediátrica',
   hc_rn: 'Historia clínica · recién nacido',
   evol: 'Nota de evolución médica',
@@ -7991,6 +8124,12 @@ async function crearNuevoDocumento(tipo, opts) {
 
   cerrarNuevoDocumento();
 
+  let icSnap = null;
+  if (tipo === 'interconsulta') {
+    try { icSnap = typeof getFormData === 'function' ? getFormData() : null; } catch (e) { icSnap = null; }
+    try { snapshotClinicoParaInterconsulta(icSnap); } catch (e) {}
+  }
+
   // Guardar paciente/documento actual en local + nube antes de limpiar
   try {
     if (nombre.trim() && typeof guardarYSincronizarNube === 'function') {
@@ -8012,6 +8151,30 @@ async function crearNuevoDocumento(tipo, opts) {
     const preTipo = (tipo === 'interconsulta' || tipo === 'evol') ? tipo : 'hc';
     precargarDatosNota(preTipo, { forceTime: true, forceMed: true });
   } catch (e) {}
+
+  if (tipo === 'interconsulta' && icSnap) {
+    const keep = [
+      'apellido_paterno', 'apellido_materno', 'nombres', 'fnac', 'edad', 'genero',
+      'expediente', 'tel', 'direccion', 'correo', 'curp', 'alergias_lista',
+      'peso', 'talla', 'pa', 'fc', 'fr', 'temp', 'sato2'
+    ];
+    const icPanel = document.getElementById('doc_interconsulta');
+    const hcPanel = document.getElementById('doc_hc');
+    keep.forEach(n => {
+      const v = icSnap[n];
+      if (v == null || (typeof v === 'string' && !String(v).trim())) return;
+      [icPanel, hcPanel].forEach(p => {
+        if (!p) return;
+        const el = p.querySelector('[name="' + n + '"]');
+        if (!el) return;
+        if (el.type === 'checkbox') el.checked = !!v;
+        else el.value = v;
+      });
+    });
+    try { if (typeof syncNombreCompleto === 'function') syncNombreCompleto(); } catch (e) {}
+    try { snapshotClinicoParaInterconsulta(icSnap); } catch (e) {}
+    try { prellenarResumenInterconsulta({ force: true }); } catch (e) {}
+  }
   setFormReadonly(false);
   resetUndoHistory();
 
@@ -9287,7 +9450,7 @@ async function buildCaratulaPdfBytes(meta = {}) {
   let yPos = 415;
   page.drawText('✓ 1. Carátula y Resumen de Entrega', { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
   yPos -= 20;
-  page.drawText(`✓ 2. ${docMode === 'evol' ? 'Nota de Evolución Médica' : 'Historia Clínica Completa (NOM-004-SSA3)'}`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
+  page.drawText(`✓ 2. ${docMode === 'evol' ? 'Nota de Evolución Médica' : 'Historia Clínica Completa'}`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
 
   const asegVal = document.getElementById('sel_aseg')?.value;
   if (asegVal === 'qualitas' || asegVal === 'chubb') {
@@ -11112,7 +11275,7 @@ async function generarInformeAseg(opts = {}) {
             INFORME MÉDICO OFICIAL DE ATENCIÓN Y RESUMEN CLÍNICO
           </div>
           <div style="font-size:9pt;color:#64748b;font-style:italic;">
-            Hospital Médica de la Ciudad · Mexicali, B.C. · NOM-004-SSA3-2012 / NOM-024-SSA3-2012
+            Hospital Médica de la Ciudad · Mexicali, B.C.
           </div>
         </div>
 
@@ -16479,17 +16642,17 @@ function applyHistorialBackupData(data, mode) {
 
 function ensureAcheSwiftFirebaseConfig() {
   const cfg = {
-    apiKey: 'AIzaSyDXdYJitkWce4HGzw-o0Pw9dZuuyoKTVuA',
-    authDomain: 'mediswift-hospital.firebaseapp.com',
-    projectId: 'mediswift-hospital',
-    storageBucket: 'mediswift-hospital.firebasestorage.app',
-    messagingSenderId: '286501352631',
-    appId: '1:286501352631:web:fc414c9599c0d210b2c932',
-    measurementId: 'G-K18DHBWB7C'
+    apiKey: 'AIzaSyBXgBv9L1nN6nHDmMpIbYrHfqus5YL9Eow',
+    authDomain: 'ache-swift.firebaseapp.com',
+    projectId: 'ache-swift',
+    storageBucket: 'ache-swift.firebasestorage.app',
+    messagingSenderId: '1052390128114',
+    appId: '1:1052390128114:web:8ad1d4ad83cd6807d4936b',
+    measurementId: 'G-DVP22V4EFG'
   };
   try {
     const existing = getFirebaseConfigStored();
-    if (!existing || existing.projectId !== 'mediswift-hospital') {
+    if (!existing || existing.projectId !== 'ache-swift') {
       localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
       localStorage.setItem(FB_AUTH_KEY, JSON.stringify({ mode: 'anon' }));
     }

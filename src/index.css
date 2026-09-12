@@ -10,7 +10,7 @@
     --mdc-blue: #1F4E79;
     --mdc-blue-dark: #0B2F64;
     --mdc-light: #F3F8FC;
-    --app-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --app-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --his-content: #e2e8f0;
     --his-surface: #ffffff;
     --his-panel-header: #dbe4e8;
@@ -122,6 +122,8 @@
   }
 
   /* FONTS */
+  [data-font='plus-jakarta'] { --app-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  [data-font='ibm-plex'] { --app-font: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
   [data-font='inter'] { --app-font: 'Inter', 'Segoe UI', system-ui, sans-serif; }
   [data-font='roboto'] { --app-font: 'Roboto', 'Segoe UI', system-ui, sans-serif; }
   [data-font='nunito'] { --app-font: 'Nunito', 'Segoe UI', system-ui, sans-serif; }
@@ -1461,5 +1463,11 @@ html.dark .hc-sheet select {
   .rx-edit-sheet {
     background: #ffffff !important;
     color: #0f172a !important;
+  }
+}
+
+@layer components {
+  .clinical-editor-toolbar button {
+    @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:-outline-offset-1;
   }
 }

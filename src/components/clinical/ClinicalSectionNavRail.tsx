@@ -149,12 +149,13 @@ export function ClinicalSectionNavRail({
               key={sec.id}
               type="button"
               onClick={() => onSectionClick(sec.id)}
-              className={`shrink-0 md:w-full px-2.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center justify-between gap-2 whitespace-nowrap md:whitespace-normal min-h-[34px] text-left ${
+              className={`shrink-0 md:w-full px-2.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center justify-between gap-2 whitespace-nowrap md:whitespace-normal min-h-[34px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:-outline-offset-1 ${
                 isActive
                   ? 'bg-[#1F4E79] text-white shadow-xs font-bold border-l-4 border-cyan-400'
                   : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-transparent'
               }`}
               title={sec.label}
+              aria-current={isActive ? 'true' : undefined}
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span

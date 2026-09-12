@@ -253,7 +253,7 @@ export const SolicitudesTab = ({
   };
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="max-w-5xl mx-auto w-full space-y-4">
       {/* Selector de Sub-Navegación de Solicitudes (3 Opciones Requeridas) */}
       <div className="p-1.5 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 border border-slate-300/80 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-1.5 shadow-xs">
         <button

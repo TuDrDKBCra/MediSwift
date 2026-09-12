@@ -45,7 +45,7 @@ function broadcastAuthEvent(type: 'LOGIN' | 'LOGOUT', data?: unknown) {
   }
 }
 
-function persistSharedSession(profile: UserProfile | null) {
+function persistSharedSession(profile: UserProfile | null, updateActivity = true) {
   try {
     if (profile) {
       const sessionData = {
@@ -61,11 +61,15 @@ function persistSharedSession(profile: UserProfile | null) {
       const json = JSON.stringify(sessionData);
       sessionStorage.setItem('mediswift_auth_user', json);
       sessionStorage.setItem('hc_staff_authenticated', 'true');
-      sessionStorage.setItem('mediswift_last_activity', String(Date.now()));
+      if (updateActivity) {
+        sessionStorage.setItem('mediswift_last_activity', String(Date.now()));
+      }
       
       localStorage.setItem('mediswift_auth_user', json);
       localStorage.setItem('hc_staff_authenticated', 'true');
-      localStorage.setItem('mediswift_last_activity', String(Date.now()));
+      if (updateActivity) {
+        localStorage.setItem('mediswift_last_activity', String(Date.now()));
+      }
       broadcastAuthEvent('LOGIN', sessionData);
     } else {
       localStorage.removeItem('mediswift_auth_user');
@@ -181,6 +185,35 @@ export function useAuth() {
         return;
       }
 
+      // Seguridad NOM-024 / NOM-004: Verificar si la sesión previa ya superó el tiempo máximo de inactividad
+      // (por ejemplo, después de horas cerrado, noche, o suspensión del equipo)
+      const SESSION_TIMEOUT_MS = 20 * 60 * 1000;
+      const lastRaw =
+        localStorage.getItem('mediswift_last_activity') ||
+        sessionStorage.getItem('mediswift_last_activity');
+      const lastTime = lastRaw ? parseInt(lastRaw, 10) : 0;
+      const now = Date.now();
+
+      if (lastTime > 0 && now - lastTime >= SESSION_TIMEOUT_MS) {
+        console.warn(
+          `[useAuth] Sesión expirada por inactividad prolongada (${Math.round((now - lastTime) / 60000)} min transcurridos). Cerrando sesión automáticamente...`
+        );
+        try {
+          sessionStorage.setItem(
+            'mediswift_session_expired_message',
+            'Su sesión ha expirado por inactividad. Por seguridad hospitalaria, ingrese nuevamente.'
+          );
+        } catch {}
+        await signOut(auth);
+        setUser(null);
+        setProfile(null);
+        persistSharedSession(null);
+        setStatus('connected');
+        setProfileError(null);
+        setAuthReady(true);
+        return;
+      }
+
       setUser(firebaseUser);
       setStatus('connecting');
       setProfileError(null);
@@ -200,7 +233,9 @@ export function useAuth() {
           return;
         }
         setProfile(loaded);
-        persistSharedSession(loaded);
+        // Si no había marca previa registrada, inicializarla; si ya había, preservarla
+        const hasExistingActivity = !!lastRaw && !isNaN(lastTime) && lastTime > 0;
+        persistSharedSession(loaded, !hasExistingActivity);
         setStatus('connected');
         setError(null);
       } catch (err) {

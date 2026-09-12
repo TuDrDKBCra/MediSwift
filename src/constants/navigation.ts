@@ -41,3 +41,20 @@ export const ACCOUNT_SECTIONS: { id: AppSection; label: string; icon: LucideIcon
   { id: 'apariencia', label: 'Apariencia', icon: NAV_ICONS.apariencia },
   { id: 'configuracion', label: 'Configuración general', icon: NAV_ICONS.configuracion },
 ];
+
+const ALL_SECTION_IDS: AppSection[] = [
+  ...APP_SECTIONS.map((s) => s.id),
+  ...ACCOUNT_SECTIONS.map((s) => s.id),
+];
+
+/** Deep link de la app Android: `/?modulo=urgencias` (u otro id de sección). */
+export function isAppSection(value: string | null | undefined): value is AppSection {
+  return Boolean(value && (ALL_SECTION_IDS as string[]).includes(value));
+}
+export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario';
+
+export const MODULOS_SEGUROS = [
+  { id: 'cobranza', label: 'Cobranza', iconKey: 'finanzas' },
+  { id: 'informes', label: 'Informes', iconKey: 'informe' },
+  { id: 'tarifario', label: 'Tarifario', iconKey: 'tarifario' }
+] as const;

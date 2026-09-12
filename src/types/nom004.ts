@@ -218,6 +218,7 @@ export interface NotaMedicaNom004 {
   efStructured?: EfStructured;
   siniestro?: SiniestroAseguradoraInfo;
   demograficos?: DemograficosExtra;
+  acheSwiftData?: Record<string, any>;
 }
 
 export const NOM004_SECTIONS: { key: keyof NotaMedicaNom004; label: string; rows: number }[] = [

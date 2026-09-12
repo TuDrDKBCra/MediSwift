@@ -273,6 +273,7 @@ export function printResumenDerechohabiencia(
   patient: Patient,
   logoSrc?: string,
   physician?: PrintPhysician,
+  htmlBody?: string,
 ) {
   const win = window.open('', '_blank', 'width=850,height=1100');
   if (!win) {
@@ -282,7 +283,9 @@ export function printResumenDerechohabiencia(
 
   const fechaAtencion = formatFechaAtencion(patient);
   const paragraphs = generateSoapSummary(patient);
-  const bodyHtml = soapSummaryToHtml(paragraphs);
+  const bodyHtml = htmlBody && /<[a-z][\s\S]*>/i.test(htmlBody)
+    ? `<div class="rm-prose">${htmlBody}</div>`
+    : soapSummaryToHtml(paragraphs);
 
   const logoImg = logoSrc || HOSPITAL_LOGO_BASE64;
   const logoBlock = `<img src="${logoImg}" alt="${HOSPITAL_NAME}" class="hosp-logo" />`;
@@ -296,12 +299,17 @@ export function printResumenDerechohabiencia(
     @page { margin: 1.2cm; size: letter; }
     * { box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-family: 'Times New Roman', Times, serif;
       color: #0f172a;
       margin: 0;
       padding: 24px 28px;
-      font-size: 11pt;
-      line-height: 1.5;
+      font-size: 12pt;
+      line-height: 1.55;
+    }
+    .prose, .rm-prose, .rm-prose p {
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 12pt;
+      text-align: justify;
     }
     .header {
       display: flex;
@@ -2616,7 +2624,7 @@ function printMediaCartaHorizontalDocument(
     <div class="bottom-bar">
       <div class="legal-footer">
         <strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_ADDRESS)}<br>
-        Expediente Clínico Electrónico conforme a NOM-004-SSA3-2012 / NOM-024-SSA3-2012
+        Expediente Clínico Electrónico
       </div>
       <div class="sign-container">
         <div class="sign-rule"></div>
@@ -2680,7 +2688,7 @@ export function printSolicitudLaboratorio(
   const leftHtml = `
     <div class="sec-head">
       <span>Exámenes Solicitados</span>
-      <span style="font-size:5.5pt; font-weight:normal; color:#555;">Control Clínico NOM-004</span>
+      <span style="font-size:5.5pt; font-weight:normal; color:#555;">Control clínico</span>
     </div>
     <table class="data-table">
       <thead>
@@ -2776,7 +2784,7 @@ export function printSolicitudImagenologia(
   const leftHtml = `
     <div class="sec-head">
       <span>Estudios Radiológicos Solicitados</span>
-      <span style="font-size:5.5pt; font-weight:normal; color:#555;">Control Clínico NOM-004</span>
+      <span style="font-size:5.5pt; font-weight:normal; color:#555;">Control clínico</span>
     </div>
     <table class="data-table">
       <thead>

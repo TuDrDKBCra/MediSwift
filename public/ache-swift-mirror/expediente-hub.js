@@ -10,7 +10,7 @@
   'use strict';
 
   const NOTE_TYPES = [
-    { id: 'hc', label: 'Historia clínica (NOM-004)', kind: 'nota', desc: 'Expediente completo adultos / general' },
+    { id: 'hc', label: 'Historia clínica', kind: 'nota', desc: 'Expediente completo adultos / general' },
     { id: 'hc_ped', label: 'Historia clínica pediátrica', kind: 'nota', desc: 'Perinatal, vacunas, crecimiento' },
     { id: 'hc_rn', label: 'Historia clínica · recién nacido', kind: 'nota', desc: 'APGAR, tamiz, lactancia' },
     { id: 'evol', label: 'Nota de evolución médica', kind: 'nota', desc: 'Seguimiento del cuadro clínico' }
@@ -472,7 +472,7 @@
     panel.setAttribute('hidden', '');
     panel.innerHTML =
       '<div class="sec">CONSENTIMIENTO INFORMADO</div>' +
-      '<div class="sub">Documento con espacios de firma · NOM-004 / práctica clínica</div>' +
+      '<div class="sub">Documento con espacios de firma</div>' +
       '<div class="grid g2" style="margin-bottom:12px;">' +
       '<div class="field"><label>Tipo de consentimiento</label>' +
       '<select name="ci_tipo">' +

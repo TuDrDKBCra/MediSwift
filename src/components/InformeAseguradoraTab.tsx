@@ -174,7 +174,7 @@ export function InformeAseguradoraTab({
   };
 
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="max-w-4xl mx-auto w-full space-y-4">
       <div
         className={`rounded-xl border-2 border-sky-500/40 bg-sky-500/5 px-4 py-3 ${theme.border}`}
         role="note"

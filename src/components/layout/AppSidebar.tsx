@@ -96,11 +96,12 @@ export function AppSidebar({
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
-          className={`p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition ${
+          className={`p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
             collapsed ? 'mx-auto' : ''
           }`}
           title={collapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
           aria-label={collapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
+          aria-expanded={!collapsed}
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
@@ -125,7 +126,7 @@ export function AppSidebar({
                 <button
                   type="button"
                   onClick={() => onSectionChange(s.id)}
-                  className={`relative flex-1 flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[42px] ${
+                  className={`relative flex-1 flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[42px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
                     collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
                   } ${
                     active

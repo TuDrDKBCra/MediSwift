@@ -1,0 +1,711 @@
+import type { Patient } from '../types';
+import type { UserProfile } from '../types/auth';
+import type { NotaMedicaNom004 } from '../types/nom004';
+import { parseNotaFromPatient } from '../types/nom004';
+import {
+  HOSPITAL_NAME,
+  HOSPITAL_ADDRESS,
+  HOSPITAL_PHONE,
+  HOSPITAL_LOGO_BASE64,
+} from '../constants/hospitalBranding';
+import { escapeHtml } from './print';
+import { displayFolio } from './patientFolio';
+import { ageLabel } from './patientAge';
+
+/**
+ * Estilos CSS clonados fielmente de Ache-Swift (doc_hc)
+ */
+const ACHE_SWIFT_HC_CSS = `
+  @page {
+    size: letter portrait;
+    margin: 10mm 12mm 12mm 12mm;
+  }
+  :root {
+    --blue: #1F4E79;
+    --blue2: #2E75B6;
+    --light: #D6E3F0;
+    --yellow: #FFF2CC;
+    --border: #bcd;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    color: #111;
+    margin: 0;
+    padding: 16px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    background: #f1f5f9;
+  }
+  .doc-container {
+    max-width: 860px;
+    margin: 0 auto;
+    background: #ffffff;
+    padding: 18px 24px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    border-radius: 4px;
+  }
+  @media print {
+    body {
+      background: #fff;
+      padding: 0;
+    }
+    .doc-container {
+      max-width: 100%;
+      box-shadow: none;
+      padding: 0;
+      margin: 0;
+    }
+    .no-print {
+      display: none !important;
+    }
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid var(--blue);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .header .logo-box img {
+    height: 75px;
+    width: auto;
+    display: inline-block;
+  }
+  .header h2 {
+    color: var(--blue);
+    font-size: 18px;
+    letter-spacing: 2px;
+    margin: 0;
+    font-weight: 800;
+    text-transform: uppercase;
+    text-align: right;
+  }
+  .header p {
+    color: #555;
+    font-size: 10px;
+    margin: 2px 0 0;
+    text-align: right;
+  }
+
+  .sec {
+    background: var(--blue);
+    color: white;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 3.5px 8px;
+    margin: 8px 0 0;
+    border-radius: 2px 2px 0 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .sub {
+    background: var(--blue2);
+    color: white;
+    font-size: 9.5px;
+    padding: 2.5px 8px;
+    font-weight: 500;
+  }
+  .grid {
+    display: grid;
+    gap: 0;
+    border: 1px solid var(--blue);
+    border-top: none;
+  }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: 1fr 1fr 1fr; }
+  .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .g6 { grid-template-columns: repeat(6, 1fr); }
+  .g8 { grid-template-columns: repeat(8, 1fr); }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    min-height: 0;
+  }
+  .field:last-child {
+    border-right: none;
+  }
+  .field.full {
+    grid-column: 1 / -1;
+    border-right: none;
+  }
+  .field label {
+    background: var(--light);
+    font-weight: 700;
+    font-size: 8.5px;
+    padding: 2px 5px;
+    color: #1a3a5c;
+    text-transform: uppercase;
+    letter-spacing: .2px;
+    line-height: 1.2;
+    border-bottom: 1px solid #d0deee;
+  }
+  .field .val {
+    padding: 4px 6px;
+    font-size: 11.5px;
+    min-height: 22px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #0f172a;
+  }
+
+  .row-sys {
+    display: flex;
+    border: 1px solid var(--blue);
+    border-top: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .row-sys:last-child {
+    border-bottom: 1px solid var(--blue);
+  }
+  .row-sys .lab {
+    width: 130px;
+    background: var(--light);
+    color: #1a3a5c;
+    font-weight: 700;
+    font-size: 9px;
+    padding: 6px 8px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    text-transform: uppercase;
+  }
+  .row-sys .cont {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .row-sys .checks {
+    padding: 3px 6px;
+    background: var(--yellow);
+    font-size: 11px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 10px;
+    align-items: center;
+  }
+  .checks label {
+    margin: 0;
+    white-space: nowrap;
+    font-weight: 600;
+    background: none !important;
+    text-transform: none !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #222;
+    font-size: 11px;
+  }
+  .row-sys .detail {
+    padding: 4px 6px;
+    min-height: 22px;
+    font-size: 11px;
+    white-space: pre-wrap;
+    color: #334155;
+  }
+
+  .prognostico-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--blue);
+    border-top: none;
+    background: #fff;
+  }
+  .prognostico-opts {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .badge-prio {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 11px;
+  }
+
+  .firma-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    border: 1px solid var(--blue);
+    border-top: none;
+  }
+  .firma-col {
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .firma-col:first-child {
+    border-right: 1px solid var(--border);
+  }
+  .firma-col h4 {
+    margin: 0 0 4px 0;
+    font-size: 10px;
+    color: var(--blue);
+    text-transform: uppercase;
+    font-weight: 800;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 2px;
+  }
+  .firma-field {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 3px;
+  }
+  .firma-field label {
+    font-size: 8.5px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+  }
+  .firma-field .val {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0f172a;
+    min-height: 18px;
+  }
+
+  .doc-footer-static {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1.5px solid var(--blue);
+    text-align: center;
+    font-size: 10px;
+    color: #555;
+    line-height: 1.35;
+  }
+`;
+
+function renderField(label: string, value?: unknown, full = false): string {
+  const v = value != null && String(value).trim() ? String(value) : '—';
+  return `<div class="field ${full ? 'full' : ''}"><label>${escapeHtml(label)}</label><div class="val">${escapeHtml(v)}</div></div>`;
+}
+
+function renderRowSys(
+  label: string,
+  items: { key: string; label: string }[],
+  dataRecord: Record<string, unknown>,
+  detailText?: string,
+): string {
+  const checkSpans = items.map((item) => {
+    const isChecked = Boolean(dataRecord[item.key] || dataRecord[item.key.toLowerCase()]);
+    const mark = isChecked ? '☑' : '☐';
+    const activeStyle = isChecked ? 'font-weight:700;color:#0369a1;' : 'color:#555;';
+    return `<span style="display:inline-flex;align-items:center;gap:3px;${activeStyle} margin-right:8px;">${mark} ${escapeHtml(item.label)}</span>`;
+  }).join('');
+
+  const detail = detailText && detailText.trim() ? detailText.trim() : 'NEGADO';
+
+  return `
+  <div class="row-sys">
+    <div class="lab">${escapeHtml(label)}</div>
+    <div class="cont">
+      <div class="checks">${checkSpans}</div>
+      <div class="detail">${escapeHtml(detail)}</div>
+    </div>
+  </div>`;
+}
+
+/**
+ * Genera y abre en nueva ventana la Historia Clínica oficial de Médica de la Ciudad
+ * clonando exactamente la estructura de 14 secciones y estilos de Ache-Swift (doc_hc).
+ */
+export function printAcheSwiftHistoriaClinica(
+  patient: Patient,
+  notaIn?: NotaMedicaNom004,
+  profile?: UserProfile | null,
+): void {
+  const nota = notaIn || parseNotaFromPatient(
+    patient.historiaClinicaNom004,
+    typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+  );
+
+  const acheData: Record<string, unknown> = (patient.acheSwift?.data as Record<string, unknown>) || {};
+  const sv = patient.signosVitales || {};
+  const soma = nota.somatometria || {};
+
+  const apellidoPaterno = patient.apellidoPaterno || (acheData.apellido_paterno as string) || '';
+  const apellidoMaterno = patient.apellidoMaterno || (acheData.apellido_materno as string) || '';
+  const nombres = patient.primerNombre || patient.nombre || (acheData.nombres as string) || '';
+  const edad = ageLabel(patient) || (acheData.edad as string) || (patient.edad ? `${patient.edad} años` : '—');
+  const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || (acheData.genero as string) || '—';
+  const curp = patient.curp || (acheData.curp as string) || '—';
+  const aseguradora = patient.aseguradora || (acheData.expediente as string) || 'Particular';
+  const poliza = patient.poliza || (acheData.n_poliza as string) || '—';
+  const fechaHc = patient.fechaIngreso || (acheData.fecha_hc as string) || new Date().toISOString().split('T')[0];
+  const fnac = patient.fechaNacimiento || (acheData.fnac as string) || '—';
+  const telefono = patient.telefono || (acheData.tel as string) || '—';
+  const direccion = patient.direccion || (acheData.direccion as string) || '—';
+  const alergias = patient.historiaClinicaNom004?.alergias || (acheData.alergias_lista as string) || 'Negadas';
+
+  // Somatometría y signos
+  const peso = soma.peso || (acheData.peso as string) || (sv as { peso?: string }).peso || '—';
+  const talla = soma.talla || (acheData.talla as string) || (sv as { talla?: string }).talla || '—';
+  const imc = soma.imc || (acheData.imc as string) || (sv as { imc?: string }).imc || '—';
+  const pa = sv.ta || (acheData.pa as string) || '—';
+  const fc = sv.fc || (acheData.fc as string) || '—';
+  const fr = sv.fr || (acheData.fr as string) || '—';
+  const temp = sv.temp || (acheData.temp as string) || '—';
+  const sato2 = sv.satO2 || (acheData.sato2 as string) || '—';
+
+  // Médico
+  const medNombre = profile?.nombre || patient.notaFirma?.nombre || (acheData.med_nombre as string) || 'Médico de guardia';
+  const medCedula = profile?.cedulaProfesional || patient.notaFirma?.cedula || (acheData.med_cedula as string) || '—';
+  const medEspecialidad = profile?.especialidad || (acheData.med_caracter as string) || 'Medicina General';
+  const medFecha = patient.notaFirma?.at ? new Date(patient.notaFirma.at).toLocaleString('es-MX') : new Date().toLocaleString('es-MX');
+
+  const win = window.open('', '_blank', 'width=940,height=1100,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');
+  if (!win) {
+    alert('Permita ventanas emergentes para visualizar la Historia Clínica.');
+    return;
+  }
+
+  const isMasculino = genero.toLowerCase().startsWith('m');
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Historia Clínica — ${escapeHtml(patient.nombre || 'Paciente')}</title>
+  <style>${ACHE_SWIFT_HC_CSS}</style>
+</head>
+<body>
+  <!-- Barra de Acciones de Impresión -->
+  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.3);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Formato Ache-Swift Oficial</span>
+      <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">HISTORIA CLÍNICA · ${escapeHtml(patient.nombre || 'PACIENTE')}</strong>
+      <span style="font-size:11px;color:#94a3b8;margin-left:6px;">Folio: ${escapeHtml(displayFolio(patient))}</span>
+    </div>
+    <div style="display:flex;gap:8px;shrink-0;">
+      <button type="button" onclick="window.print()" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+        🖨️ Imprimir / Guardar PDF
+      </button>
+      <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
+        ✕ Cerrar
+      </button>
+    </div>
+  </div>
+
+  <div class="doc-container">
+    <!-- Encabezado Membretado Oficial Ache-Swift -->
+    <div class="header">
+      <div class="logo-box">
+        <img src="${HOSPITAL_LOGO_BASE64}" alt="${escapeHtml(HOSPITAL_NAME)}">
+      </div>
+      <div>
+        <h2>HISTORIA CLÍNICA</h2>
+        <p>${escapeHtml(HOSPITAL_NAME)} — Expediente Clínico NOM-004-SSA3-2012</p>
+      </div>
+    </div>
+
+    <!-- 1. FICHA DE IDENTIFICACIÓN -->
+    <div class="sec">1. FICHA DE IDENTIFICACIÓN</div>
+    <div class="grid g3">
+      ${renderField('Apellido paterno', apellidoPaterno)}
+      ${renderField('Apellido materno', apellidoMaterno)}
+      ${renderField('Nombre(s)', nombres)}
+      ${renderField('Expediente / Aseguradora', aseguradora)}
+      ${renderField('Fecha HC', fechaHc)}
+      ${renderField('Fecha nacimiento', fnac)}
+      ${renderField('Edad', edad)}
+      ${renderField('CURP / ID Paciente', curp)}
+      ${renderField('Alergias (lista)', alergias)}
+    </div>
+    ${(aseguradora.toLowerCase().includes('qualitas') || aseguradora.toLowerCase().includes('chubb') || (poliza && poliza !== '—')) ? `
+    <div class="grid g3">
+      ${renderField('N° Póliza', poliza)}
+      ${renderField('N° Siniestro / Reporte', (acheData.n_siniestro as string) || (acheData.n_reporte as string) || '—')}
+      ${renderField('Tipo de atención', aseguradora)}
+    </div>` : ''}
+    <div class="grid g3">
+      ${renderField('Género', genero)}
+      ${renderField('Teléfono', telefono)}
+      ${renderField('Dirección', direccion, true)}
+      ${renderField('Correo', (acheData.correo as string) || '—')}
+      ${renderField('Lugar de origen', (acheData.origen as string) || '—')}
+      ${renderField('Ocupación', patient.ocupacion || (acheData.ocupacion as string) || '—')}
+      ${renderField('Estado civil', patient.estadoCivil || (acheData.ecivil as string) || '—')}
+      ${renderField('Religión', (acheData.religion as string) || '—')}
+      ${renderField('Escolaridad', (acheData.escolaridad as string) || '—')}
+      ${renderField('Hemotipo', patient.grupoSanguineo || (acheData.hemotipo as string) || '—')}
+      ${renderField('Fuente de información', (acheData.fuente as string) || 'Directa')}
+      ${renderField('Servicio / Cuarto', patient.camaLabel || patient.habitacion || (acheData.servicio as string) || 'Urgencias / Hospitalización')}
+    </div>
+
+    <!-- 2. MOTIVO DE CONSULTA -->
+    <div class="sec">2. MOTIVO DE CONSULTA</div>
+    <div class="grid">
+      ${renderField('Motivo principal', nota.motivoConsulta || (acheData.motivo as string) || patient.motivoAtencion, true)}
+    </div>
+
+    <!-- 3. PADECIMIENTO ACTUAL -->
+    <div class="sec">3. PADECIMIENTO ACTUAL (Principio y Evolución)</div>
+    <div class="sub">Incluir: inicio, evolución cronológica, características, tratamientos previos (convencionales / alternativos / tradicionales)</div>
+    <div class="grid">
+      ${renderField('Descripción del padecimiento actual', nota.padecimientoActual || (acheData.padecimiento as string) || patient.notaMedica, true)}
+    </div>
+
+    <!-- 4. ANTECEDENTES HEREDOFAMILIARES -->
+    <div class="sec">4. ANTECEDENTES HEREDOFAMILIARES</div>
+    <div class="grid g3">
+      ${renderField('Diabetes mellitus', (acheData.ahf_dm as string) || (nota.antecedentesHeredofamiliares ? 'Ver detalle' : 'NEGADOS'))}
+      ${renderField('Hipertensión arterial', (acheData.ahf_hta as string) || 'NEGADOS')}
+      ${renderField('Cardiopatías', (acheData.ahf_cardio as string) || 'NEGADOS')}
+      ${renderField('Tiroidopatías', (acheData.ahf_tiroides as string) || 'NEGADOS')}
+      ${renderField('Cáncer', (acheData.ahf_ca as string) || 'NEGADOS')}
+      ${renderField('Nefropatías', (acheData.ahf_nefro as string) || 'NEGADOS')}
+      ${renderField('Enf. mentales / psiquiátricas', (acheData.ahf_mental as string) || 'NEGADOS')}
+      ${renderField('Tuberculosis', (acheData.ahf_tb as string) || 'NEGADOS')}
+      ${renderField('Asma / Alergias', (acheData.ahf_asma as string) || 'NEGADOS')}
+      ${renderField('Otros (especificar)', (acheData.ahf_otros as string) || nota.antecedentesHeredofamiliares || 'Interrogados y negados', true)}
+    </div>
+
+    <!-- 5. ANTECEDENTES PERSONALES NO PATOLÓGICOS -->
+    <div class="sec">5. ANTECEDENTES PERSONALES NO PATOLÓGICOS</div>
+    <div class="grid g2">
+      ${renderField('Hábitos higiénicos', (acheData.apnp_higiene as string) || 'Adecuados')}
+      ${renderField('Alimentación adecuada', (acheData.apnp_alim as string) || 'En cantidad y calidad')}
+      ${renderField('Baño diario', (acheData.apnp_bano as string) || 'Sí')}
+      ${renderField('Lavado dental diario', (acheData.apnp_dientes as string) || 'Sí')}
+      ${renderField('Cambio de ropa diario', (acheData.apnp_ropa as string) || 'Sí')}
+      ${renderField('Vivienda (tipo / servicios)', (acheData.apnp_vivienda as string) || 'Habitación urbana con todos los servicios')}
+      ${renderField('N° habitantes / hacinamiento', (acheData.apnp_hab as string) || 'Sin hacinamiento')}
+      ${renderField('Zona (urbana / rural / marginada)', (acheData.apnp_zona as string) || 'Urbana')}
+      ${renderField('Tabaquismo (cig/día · años · ex)', (acheData.apnp_tabaco as string) || 'Negado')}
+      ${renderField('Alcoholismo (tipo · frec. · cant.)', (acheData.apnp_alcohol as string) || 'Ocasional / Social')}
+      ${renderField('Drogas / sustancias psicoactivas', (acheData.apnp_drogas as string) || 'Negadas')}
+      ${renderField('Otros hábitos / observaciones', (acheData.apnp_otros as string) || nota.antecedentesPersonalesNoPatologicos || 'Negados')}
+    </div>
+
+    <!-- 6. ANTECEDENTES PERSONALES PATOLÓGICOS -->
+    <div class="sec">6. ANTECEDENTES PERSONALES PATOLÓGICOS</div>
+    <div class="grid g2">
+      ${renderField('Cirugías previas', (acheData.app_cirugias as string) || 'NEGADAS')}
+      ${renderField('Hospitalizaciones', (acheData.app_hosp as string) || 'NEGADAS')}
+      ${renderField('Diabetes mellitus', (acheData.app_dm as string) || 'NEGADA')}
+      ${renderField('Hipertensión arterial', (acheData.app_hta as string) || 'NEGADA')}
+      ${renderField('Tiroidopatías', (acheData.app_tiroides as string) || 'NEGADA')}
+      ${renderField('Cáncer', (acheData.app_ca as string) || 'NEGADO')}
+      ${renderField('Alergias (meds / alimentos / otras)', alergias)}
+      ${renderField('Traumatismos / fracturas', (acheData.app_trauma as string) || 'NEGADOS')}
+      ${renderField('Transfusiones', (acheData.app_transf as string) || 'NEGADAS')}
+      ${renderField('Enf. infectocontagiosas', (acheData.app_infec as string) || 'NEGADAS')}
+      ${renderField('Medicamentos actuales', (acheData.app_meds as string) || 'Ninguno crónico', true)}
+      ${renderField('Otros (especificar)', (acheData.app_otros as string) || nota.antecedentesPersonalesPatologicos || 'Sin antecedentes patológicos relevantes', true)}
+    </div>
+
+    <!-- 7. GINECO-OBSTÉTRICOS -->
+    <div class="sec">
+      7. ANTECEDENTES GINECO-OBSTÉTRICOS 
+      ${isMasculino ? '<span style="font-size:9.5px;font-weight:400;margin-left:8px;background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:4px;">No aplica · paciente masculino</span>' : ''}
+    </div>
+    ${isMasculino ? `
+    <div class="grid">
+      ${renderField('Observación', 'No aplica por ser paciente masculino', true)}
+    </div>` : `
+    <div class="sub">Completar en pacientes femeninas o cuando sea clínicamente relevante</div>
+    <div class="grid g4">
+      ${renderField('Menarca', (acheData.go_menarca as string) || '—')}
+      ${renderField('Ciclos / Ritmo', (acheData.go_ciclos as string) || '—')}
+      ${renderField('FUM', (acheData.go_fum as string) || '—')}
+      ${renderField('IVSA', (acheData.go_ivsa as string) || '—')}
+      ${renderField('Gestas (G)', (acheData.go_g as string) || '—')}
+      ${renderField('Partos (P)', (acheData.go_p as string) || '—')}
+      ${renderField('Cesáreas (C)', (acheData.go_c as string) || '—')}
+      ${renderField('Abortos (A)', (acheData.go_a as string) || '—')}
+      ${renderField('Ectópicos', (acheData.go_ect as string) || '—')}
+      ${renderField('# Parejas', (acheData.go_parejas as string) || '—')}
+      ${renderField('MAC', (acheData.go_mac as string) || '—')}
+      ${renderField('Menopausia', (acheData.go_meno as string) || '—')}
+      ${renderField('Últ. Papanicolau', (acheData.go_pap as string) || '—')}
+      ${renderField('Resultado Pap', (acheData.go_pap_res as string) || '—')}
+      ${renderField('Embarazo actual', (acheData.go_emb as string) || '—')}
+      ${renderField('FPP', (acheData.go_fpp as string) || '—')}
+      ${renderField('Otros / Observaciones', (acheData.go_otros as string) || nota.antecedentesGinecoObstetricos || '—', true)}
+    </div>`}
+
+    <!-- 8. INTERROGATORIO POR APARATOS Y SISTEMAS -->
+    <div class="sec">8. INTERROGATORIO POR APARATOS Y SISTEMAS</div>
+    <div class="sub">Marque lo positivo. Si todo negativo escriba NEGADO y detalle lo positivo.</div>
+
+    ${renderRowSys('DIGESTIVO', [
+      { key: 'dig_dolor', label: 'Dolor' }, { key: 'dig_naus', label: 'Náuseas' }, { key: 'dig_vom', label: 'Vómito' },
+      { key: 'dig_diar', label: 'Diarrea' }, { key: 'dig_estr', label: 'Estreñimiento' }, { key: 'dig_agr', label: 'Agruras' },
+      { key: 'dig_dist', label: 'Distensión' }, { key: 'dig_mel', label: 'Melena' }, { key: 'dig_hem', label: 'Hematemesis' },
+    ], acheData, (acheData.dig_det as string) || nota.interrogatorioAparatosSistemas)}
+
+    ${renderRowSys('RESPIRATORIO', [
+      { key: 'resp_tos', label: 'Tos' }, { key: 'resp_disn', label: 'Disnea' }, { key: 'resp_dolor', label: 'Dolor torácico' },
+      { key: 'resp_exp', label: 'Expectoración' }, { key: 'resp_hem', label: 'Hemoptisis' }, { key: 'resp_sib', label: 'Sibilancias' },
+    ], acheData, (acheData.resp_det as string))}
+
+    ${renderRowSys('CARDIOVASCULAR', [
+      { key: 'cv_palp', label: 'Palpitaciones' }, { key: 'cv_dolor', label: 'Dolor precordial' }, { key: 'cv_disn', label: 'Disnea esfuerzo' },
+      { key: 'cv_edema', label: 'Edema' }, { key: 'cv_sinc', label: 'Síncope' }, { key: 'cv_clau', label: 'Claudicación' },
+    ], acheData, (acheData.cv_det as string))}
+
+    ${renderRowSys('GENITOURINARIO', [
+      { key: 'gu_disu', label: 'Disuria' }, { key: 'gu_pola', label: 'Polaquiuria' }, { key: 'gu_hem', label: 'Hematúria' },
+      { key: 'gu_sec', label: 'Secreción' }, { key: 'gu_inc', label: 'Incontinencia' }, { key: 'gu_lumb', label: 'Dolor lumbar' },
+      { key: 'gu_disp', label: 'Dispareunia' },
+    ], acheData, (acheData.gu_det as string))}
+
+    ${renderRowSys('SISTEMA NERVIOSO', [
+      { key: 'sn_cef', label: 'Cefalea' }, { key: 'sn_mar', label: 'Mareo' }, { key: 'sn_ver', label: 'Vértigo' },
+      { key: 'sn_conv', label: 'Convulsiones' }, { key: 'sn_par', label: 'Parestesias' }, { key: 'sn_deb', label: 'Debilidad' },
+      { key: 'sn_vis', label: 'Alt. visión/audición/olfato' },
+    ], acheData, (acheData.sn_det as string))}
+
+    ${renderRowSys('MÚSCULO-ESQ.', [
+      { key: 'me_mia', label: 'Mialgias' }, { key: 'me_art', label: 'Artralgias' }, { key: 'me_rig', label: 'Rigidez' },
+      { key: 'me_lim', label: 'Limitación mov' }, { key: 'me_con', label: 'Contractura' }, { key: 'me_dol', label: 'Dolor lumbar/cervical' },
+    ], acheData, (acheData.me_det as string))}
+
+    ${renderRowSys('ENDÓCRINO / MET.', [
+      { key: 'en_poliu', label: 'Poliuria' }, { key: 'en_polid', label: 'Polidipsia' }, { key: 'en_polif', label: 'Polifagia' },
+      { key: 'en_peso', label: 'Pérdida/ganancia peso' }, { key: 'en_temp', label: 'Intol. calor/frío' },
+    ], acheData, (acheData.en_det as string))}
+
+    ${renderRowSys('PIEL Y ANEXOS', [
+      { key: 'piel_pru', label: 'Prurito' }, { key: 'piel_eru', label: 'Erupciones' }, { key: 'piel_ulc', label: 'Úlceras' },
+      { key: 'piel_col', label: 'Cambio coloración' }, { key: 'piel_cab', label: 'Caída cabello' },
+    ], acheData, (acheData.piel_det as string))}
+
+    ${renderRowSys('HEMATOLÓGICO', [
+      { key: 'hem_sang', label: 'Sangrado fácil' }, { key: 'hem_equ', label: 'Equimosis' }, { key: 'hem_pet', label: 'Petequias' },
+      { key: 'hem_ade', label: 'Adenopatías' },
+    ], acheData, (acheData.hem_det as string))}
+
+    <!-- 9. EXPLORACIÓN FÍSICA -->
+    <div class="sec">9. EXPLORACIÓN FÍSICA</div>
+    <div class="sub">SIGNOS VITALES Y SOMATOMETRÍA</div>
+    <div class="grid g8">
+      ${renderField('Peso', peso ? `${peso} kg` : '—')}
+      ${renderField('Talla', talla ? `${talla} cm` : '—')}
+      ${renderField('IMC', imc ? `${imc} kg/m²` : '—')}
+      ${renderField('PA', pa ? `${pa} mmHg` : '—')}
+      ${renderField('FC', fc ? `${fc} lpm` : '—')}
+      ${renderField('FR', fr ? `${fr} rpm` : '—')}
+      ${renderField('Temp', temp ? `${temp} °C` : '—')}
+      ${renderField('SatO₂', sato2 ? `${sato2} %` : '—')}
+    </div>
+    <div class="grid">
+      ${renderField('Habitus exterior (edad aparente, marcha, actitud, orientación x3, Glasgow)', (acheData.habitus as string) || 'Paciente consciente, orientado en tiempo, espacio y persona, marcha conservada, adecuado estado hidroelectrolítico.', true)}
+      ${renderField('Piel y anexos', (acheData.ef_piel as string) || 'Normotérmica, adecuada coloración e hidratación.', true)}
+      ${renderField('Cabeza y cuello', (acheData.ef_cabeza as string) || 'Normocéfalo, pupilas isocóricas normorreflecticas, cuello sin adenomegalias.', true)}
+      ${renderField('Tórax / Pulmones', (acheData.ef_torax as string) || 'Campos pulmonares bien ventilados, sin estertores ni sibilancias.', true)}
+      ${renderField('Cardiovascular', (acheData.ef_cv as string) || 'Ruidos cardiacos rítmicos de buen tono e intensidad, sin soplos.', true)}
+      ${renderField('Abdomen', (acheData.ef_abd as string) || 'Blando, depresible, no doloroso a la palpación, ruidos hidroaéreos presentes.', true)}
+      ${renderField('Genitales', (acheData.ef_gen as string) || 'Diferidos / acorde a edad y sexo.', true)}
+      ${renderField('Extremidades', (acheData.ef_ext as string) || 'Simétricas, pulsos periféricos presentes, llenado capilar inmediato.', true)}
+      ${renderField('Neurológico', (acheData.ef_neuro as string) || 'Funciones mentales conservadas, pares craneales íntegros, sin datos de focalización.', true)}
+      ${renderField('Columna / Músculo-esquelético', (acheData.ef_columna as string) || nota.exploracionFisica || 'Sin deformidades ni dolor a la movilización.', true)}
+    </div>
+
+    <!-- 10. ESTUDIOS -->
+    <div class="sec">10. RESULTADOS DE ESTUDIOS DE LABORATORIO, GABINETE Y OTROS</div>
+    <div class="sub">Incluir estudios previos y actuales (fechas y hallazgos relevantes)</div>
+    <div class="grid">
+      ${renderField('Estudios auxiliares', nota.estudiosAuxiliares || (acheData.estudios as string) || 'Sin estudios previos al momento del ingreso.', true)}
+    </div>
+
+    <!-- 11. DIAGNÓSTICOS -->
+    <div class="sec">11. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
+    <div class="grid">
+      ${renderField('Diagnóstico(s) CIE-10 / Problemas clínicos', nota.diagnostico || (acheData.dx as string) || patient.diagnostico || 'Por determinar', true)}
+      ${nota.codigoCie10 ? renderField('Código CIE-10', nota.codigoCie10, true) : ''}
+    </div>
+
+    <!-- 12. PRONÓSTICO -->
+    <div class="sec">12. PRONÓSTICO</div>
+    <div class="prognostico-box">
+      <div class="prognostico-opts">
+        <span><b>Pronóstico:</b></span>
+        <span class="badge-prio" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">
+          ${escapeHtml(nota.pronostico || (acheData.pronostico as string) || 'Bueno para la vida y función')}
+        </span>
+      </div>
+      <div style="font-size:11px;color:#475569;margin-top:2px;">
+        <b>Fundamento:</b> ${escapeHtml((acheData.pronostico_fund as string) || 'Basado en estado clínico general, respuesta a tratamiento y ausencia de complicaciones inmediatas.')}
+      </div>
+    </div>
+
+    <!-- 13. PLAN DE MANEJO -->
+    <div class="sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
+    <div class="sub">Farmacológico + no farmacológico + interconsultas + estudios + recomendaciones + cita de control</div>
+    <div class="grid">
+      ${renderField('Plan de manejo', nota.tratamientoPlan || (acheData.plan as string) || '1. Dieta adecuada.\\n2. Reposo.\\n3. Vigilancia de signos vitales y datos de alarma.\\n4. Tratamiento médico sintomático prescrito.', true)}
+    </div>
+
+    <!-- 14. MÉDICO TRATANTE Y ESTABLECIMIENTO -->
+    <div class="sec">14. MÉDICO TRATANTE Y ESTABLECIMIENTO</div>
+    <div class="firma-box">
+      <div class="firma-col">
+        <h4>DATOS DEL MÉDICO</h4>
+        <div class="firma-field">
+          <label>Nombre completo</label>
+          <div class="val">${escapeHtml(medNombre)}</div>
+        </div>
+        <div class="firma-field">
+          <label>Cédula profesional</label>
+          <div class="val">${escapeHtml(medCedula)}</div>
+        </div>
+        <div class="firma-field">
+          <label>Especialidad / Carácter</label>
+          <div class="val">${escapeHtml(medEspecialidad)}</div>
+        </div>
+        <div class="firma-field" style="margin-top:12px;">
+          <label>Firma</label>
+          <div class="val" style="border-bottom:1px solid #94a3b8;width:180px;height:24px;"></div>
+        </div>
+      </div>
+      <div class="firma-col">
+        <h4>DATOS DEL ESTABLECIMIENTO</h4>
+        <div class="firma-field">
+          <label>Fecha y hora de elaboración</label>
+          <div class="val">${escapeHtml(medFecha)}</div>
+        </div>
+        <div class="firma-field">
+          <label>Establecimiento</label>
+          <div class="val">${escapeHtml(HOSPITAL_NAME)}</div>
+        </div>
+        <div class="firma-field">
+          <label>Domicilio del establecimiento</label>
+          <div class="val">${escapeHtml(HOSPITAL_ADDRESS)}</div>
+        </div>
+        <div class="firma-field" style="margin-top:12px;">
+          <label>Sello institucional</label>
+          <div class="val" style="border:1px dashed #cbd5e1;height:36px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:9.5px;">(Espacio para sello)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie Oficial -->
+    <div class="doc-footer-static">
+      <div style="font-weight:700;margin-bottom:2px;">${escapeHtml(HOSPITAL_NAME)}</div>
+      <div>Dirección: ${escapeHtml(HOSPITAL_ADDRESS)} · Teléfono: ${escapeHtml(HOSPITAL_PHONE)}</div>
+      <div style="margin-top:4px;font-size:9px;color:#64748b;">Confidencialidad amparada bajo la NOM-004-SSA3-2012 del Expediente Clínico</div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}

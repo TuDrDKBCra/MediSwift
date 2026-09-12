@@ -60,7 +60,7 @@ export function AccessibilityModal({
       contrast: 'standard',
       textWeight: 'standard',
       layoutDensity: 'standard',
-      fontFamily: 'inter',
+      fontFamily: 'plus-jakarta',
       themeMode: isDark ? 'dark' : 'light',
     });
   };

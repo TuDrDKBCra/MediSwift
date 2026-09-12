@@ -209,7 +209,7 @@ export const RecetaTab = ({
   };
 
   return (
-    <div className="space-y-4 max-w-7xl">
+    <div className="space-y-4 max-w-7xl mx-auto w-full">
       {/* Alerta de Alergias destacada */}
       {allergyWarnings.length > 0 && (
         <div className="p-4 rounded-2xl bg-red-600/10 border-2 border-red-500 text-red-600 dark:text-red-400 flex items-start gap-3.5 shadow-md animate-pulse">

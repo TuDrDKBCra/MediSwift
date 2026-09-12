@@ -17,7 +17,7 @@ export const DEFAULT_ACCESSIBILITY_SETTINGS: UserAccessibilitySettings = {
   contrast: 'standard',
   textWeight: 'standard',
   layoutDensity: 'standard',
-  fontFamily: 'inter',
+  fontFamily: 'plus-jakarta',
   themeMode: 'light',
 };
 
@@ -67,7 +67,9 @@ export const ACCESSIBILITY_FONT_OPTIONS: {
   desc: string;
   css: string;
 }[] = [
-  { id: 'inter', name: 'Inter', desc: 'Moderna institucional (predeterminada)', css: 'Inter, sans-serif' },
+  { id: 'plus-jakarta', name: 'Plus Jakarta Sans', desc: 'Institucional formal (predeterminada)', css: '"Plus Jakarta Sans", sans-serif' },
+  { id: 'ibm-plex', name: 'IBM Plex Sans', desc: 'Clínica de alta precisión y formalidad', css: '"IBM Plex Sans", sans-serif' },
+  { id: 'inter', name: 'Inter', desc: 'Moderna digital', css: 'Inter, sans-serif' },
   { id: 'atkinson', name: 'Atkinson Hyperlegible', desc: 'Máxima legibilidad visual médica', css: 'Atkinson Hyperlegible, sans-serif' },
   { id: 'roboto', name: 'Roboto', desc: 'Reportes y expedientes clínicos', css: 'Roboto, sans-serif' },
   { id: 'source-sans', name: 'Source Sans 3', desc: 'Clara para pantallas y monitores', css: '"Source Sans 3", sans-serif' },

@@ -49,6 +49,7 @@ import { canAccessSection } from './constants/permissions';
 import { db } from './lib/firebase';
 import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
 import { useUserAccessibility } from './hooks/useUserAccessibility';
+import { publishAndroidWidgetSnapshot } from './utils/androidWidgetBridge';
 
 const IDENTITY_KEY = 'mediswift_session_identity';
 
@@ -76,7 +77,16 @@ export default function App() {
   const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(user);
 
   const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(() => {
+    try {
+      const msg = sessionStorage.getItem('mediswift_session_expired_message');
+      if (msg) {
+        sessionStorage.removeItem('mediswift_session_expired_message');
+        return msg;
+      }
+    } catch {}
+    return null;
+  });
   const [sessionIdentity] = useState<SessionIdentity | null>(null);
   const [notification, setNotification] = useState<Notification | null>(null);
   const [isWidgetsOpen, setIsWidgetsOpen] = useState(false);
@@ -297,6 +307,17 @@ export default function App() {
     allowedSections,
   });
 
+  useEffect(() => {
+    publishAndroidWidgetSnapshot({
+      loggedIn: Boolean(user),
+      userName: senderName || profile?.nombre || '',
+      role: effectiveRole,
+      patients,
+      attentionItems: attention.items,
+      announcements,
+    });
+  }, [user, senderName, profile?.nombre, effectiveRole, patients, attention.items, announcements]);
+
   const sectionAlerts = useMemo(() => {
     const map: Partial<Record<AppSection, ReturnType<typeof attention.sectionPriority>>> = {};
     for (const id of allowedSections) {
@@ -433,7 +454,7 @@ export default function App() {
           onClearPatient={() => selectPatient('')}
         />
 
-        {activeSection === 'urgencias' && allowedSections.includes('urgencias') && nav.activeTab !== 'nota' && (
+        {activeSection === 'urgencias' && allowedSections.includes('urgencias') && !activePatient && (
           <HisDashboard patients={patients} isDark={isDark} />
         )}
 

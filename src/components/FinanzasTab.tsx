@@ -385,7 +385,7 @@ export const FinanzasTab = ({
   }, [finanzas.cargos, selectedChargeIndices]);
 
   return (
-    <div className="space-y-4 max-w-6xl">
+    <div className="space-y-4 max-w-6xl mx-auto w-full">
       {/* Banner de Sincronización Automática */}
       <div className="rounded-xl border-2 border-teal-500/40 bg-gradient-to-r from-teal-500/10 via-sky-500/10 to-teal-500/5 px-4 py-3 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -52,7 +52,9 @@ const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: stri
 ];
 
 const FONT_OPTIONS: { id: FontFamily; name: string; desc: string; css: string }[] = [
-  { id: 'inter', name: 'Inter', desc: 'Moderna (predeterminada)', css: 'Inter, sans-serif' },
+  { id: 'plus-jakarta', name: 'Plus Jakarta Sans', desc: 'Institucional formal (predeterminada)', css: '"Plus Jakarta Sans", sans-serif' },
+  { id: 'ibm-plex', name: 'IBM Plex Sans', desc: 'Clínica de alta precisión', css: '"IBM Plex Sans", sans-serif' },
+  { id: 'inter', name: 'Inter', desc: 'Moderna digital', css: 'Inter, sans-serif' },
   { id: 'roboto', name: 'Roboto', desc: 'Reportes y legibilidad', css: 'Roboto, sans-serif' },
   { id: 'nunito', name: 'Nunito', desc: 'Amigable redondeada', css: 'Nunito, sans-serif' },
   { id: 'atkinson', name: 'Atkinson Hyperlegible', desc: 'Máxima accesibilidad', css: 'Atkinson Hyperlegible, sans-serif' },

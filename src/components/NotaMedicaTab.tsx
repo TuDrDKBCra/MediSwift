@@ -35,6 +35,7 @@ import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
 import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
 import { ClinicalDocRow } from './clinical/ClinicalDocRow';
 import { ClinicalPdfEngine } from '../utils/clinicalPdfEngine';
+import { printAcheSwiftHistoriaClinica } from '../utils/printAcheSwiftHc';
 import { mediSwiftToAcheSwiftFormData, acheSwiftToMediSwiftPatient } from '../utils/acheSwiftAdapter';
 import { AcheSwiftSyncService, type AcheSwiftSyncMessage } from '../services/acheSwiftSyncService';
 import {
@@ -481,6 +482,12 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
       patient.historiaClinicaNom004,
       typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
     );
+
+    if (docTipo === 'hc' || docTipo === 'hc_ped' || docTipo === 'hc_rn') {
+      printAcheSwiftHistoriaClinica(patient, parsed, profile);
+      return;
+    }
+
     const sv = patient.signosVitales;
     const actor = actorFromProfile(profile);
 

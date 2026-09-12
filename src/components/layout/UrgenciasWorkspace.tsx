@@ -11,7 +11,6 @@ import { PatientBanner } from './PatientBanner';
 import { HisModuleNav } from './HisModuleNav';
 import { PatientSidebar } from './PatientSidebar';
 import { PatientQuickToolsRail } from './PatientQuickToolsRail';
-import { PatientVisitHub } from '../PatientVisitHub';
 import { BrandLogo } from '../BrandLogo';
 import { SignosVitalesTab } from '../SignosVitalesTab';
 import { HistoriaClinicaSuite } from '../clinical/HistoriaClinicaSuite';
@@ -81,7 +80,7 @@ export function UrgenciasWorkspace({
   canEditPatientDemographics,
   canRequestPharmacy,
   uiProfile,
-  senderName,
+  senderName: _senderName,
   medStock,
   medStockLoading,
   servicePrices: _servicePrices,
@@ -220,24 +219,10 @@ export function UrgenciasWorkspace({
                       localStorage.setItem(`mediswift_active_format_${activePatient.id}`, formatId);
                     } catch {}
                   }}
-                  compact={hcFocus}
+                  compact={true}
                 />
               );
             })()}
-            {!hcFocus && (
-              <details className={`border-b px-3 py-2 ${theme.panel}`}>
-                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide min-h-[36px] flex items-center">
-                  Camas y consulta en curso
-                </summary>
-                <div className="pt-2 pb-1">
-                  <UrgenciasCensusPanel
-                    theme={theme}
-                    patients={patients}
-                    onSelectPatient={onSelectPatient}
-                  />
-                </div>
-              </details>
-            )}
             {allowedTabs.length > 0 ? (
               <div className="flex flex-1 overflow-hidden min-h-0 flex-row">
                 {/* Contenido clínico central */}
@@ -266,26 +251,7 @@ export function UrgenciasWorkspace({
                         : 'overflow-y-auto p-2 sm:p-3 lg:p-4 pb-20 md:pb-6'
                     } ${theme.content}`}
                   >
-                  {!hcFocus && (
-                    <details className={`mb-3 rounded-xl border overflow-hidden ${theme.panel}`}>
-                      <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide px-3 py-2 flex items-center justify-between select-none hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <span>Resumen de la visita y eventos del paciente</span>
-                        <span className={`text-[11px] font-normal lowercase ${theme.muted}`}>clic para ver historial / acciones rápidas</span>
-                      </summary>
-                      <div className="p-3 border-t">
-                        <PatientVisitHub
-                          patient={activePatient}
-                          theme={theme}
-                          readOnly={tabReadOnly}
-                          canWrite={!tabReadOnly || canChangeStatus}
-                          actorName={senderName}
-                          profile={uiProfile}
-                          onOpenTab={(tab) => onTabChange(normalizeClinicalTab(tab) ?? tab)}
-                          onSave={onSavePatient}
-                        />
-                      </div>
-                    </details>
-                  )}
+
                   {activeTab === 'signos' && (
                     <SignosVitalesTab
                       patient={activePatient}

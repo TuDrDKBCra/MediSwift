@@ -15,7 +15,7 @@
     '<div style="font-weight:700;margin-bottom:3px;">Hospital Médica de la Ciudad</div>' +
     '<div>Dirección: Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>' +
     '<div>Teléfono: 686 552 5220</div>' +
-    '<div style="margin-top:4px;font-size:10px;color:#777;">Confidencial · NOM-004-SSA3-2012</div></div>';
+    '<div style="margin-top:4px;font-size:10px;color:#777;">Confidencial</div></div>';
 
   function logoHtml() {
     let src = '';
@@ -93,7 +93,7 @@
 
   function dxPlanPronostico() {
     return (
-      '<div class="sec">DIAGNÓSTICOS O PROBLEMAS CLÍNICOS (NOM-004)</div>' +
+      '<div class="sec">DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>' +
       '<div class="grid"><div class="field full"><label>Diagnóstico(s)</label>' +
       '<textarea name="dx" rows="2" placeholder="Problemas clínicos / CIE-10 si aplica"></textarea></div></div>' +
       '<div class="sec">PRONÓSTICO</div>' +
@@ -118,7 +118,7 @@
       '<div id="doc_hc_ped" class="doc-panel" hidden data-doc-kind="hc_ped">' +
       '<div class="header">' + logoHtml() +
       '<h2>HISTORIA CLÍNICA PEDIÁTRICA</h2></div>' +
-      '<div class="sub" style="margin:-4px 0 10px;color:#1e3a8a;font-weight:600;">NOM-004-SSA3-2012 · Adaptación pediátrica (perinatal, vacunas, crecimiento y desarrollo)</div>' +
+      '<div class="sub" style="margin:-4px 0 10px;color:#1e3a8a;font-weight:600;">Adaptación pediátrica (perinatal, vacunas, crecimiento y desarrollo)</div>' +
       fichaBase('fecha_hc') +
       tutorSection() +
       '<div class="sec">2. MOTIVO DE CONSULTA</div>' +
@@ -203,7 +203,7 @@
       '<div id="doc_hc_rn" class="doc-panel" hidden data-doc-kind="hc_rn">' +
       '<div class="header">' + logoHtml() +
       '<h2>HISTORIA CLÍNICA · RECIÉN NACIDO</h2></div>' +
-      '<div class="sub" style="margin:-4px 0 10px;color:#0f766e;font-weight:600;">NOM-004-SSA3-2012 · Atención del RN (criterios NOM-007-SSA2-2016: valoración, APGAR, tamiz, lactancia)</div>' +
+      '<div class="sub" style="margin:-4px 0 10px;color:#0f766e;font-weight:600;">Atención del RN (valoración, APGAR, tamiz, lactancia)</div>' +
       fichaBase('fecha_hc') +
       '<div class="sec">1b. DATOS DE LA MADRE</div>' +
       '<div class="grid g3">' +

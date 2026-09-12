@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import type { Patient } from '../types';
-import type { AppSection } from '../constants/navigation';
+import { isAppSection, type AppSection } from '../constants/navigation';
 import type { ClinicalTabId, UserRole } from '../types/auth';
 import {
   getDefaultSection,
@@ -11,6 +11,15 @@ import {
 } from '../constants/permissions';
 import { isAnulado } from '../utils/auditLog';
 import { isInUrgenciasQueue } from '../constants/patientStatus';
+
+function readModuloParam(): AppSection | null {
+  try {
+    const value = new URLSearchParams(window.location.search).get('modulo');
+    return isAppSection(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface NavigationHistoryEntry {
   section: AppSection;
@@ -169,10 +178,16 @@ export function useAppNavigation({
     }
   }, [effectiveRole, activeSection]);
 
-  // Preferred landing
+  // Preferred landing (deep link Android `/?modulo=` tiene prioridad)
   useEffect(() => {
     if (!effectiveRole || landingApplied) return;
     if (selectedPatientId) {
+      setLandingApplied(true);
+      return;
+    }
+    const fromUrl = readModuloParam();
+    if (fromUrl && canAccessSection(effectiveRole, fromUrl)) {
+      setActiveSectionState(fromUrl);
       setLandingApplied(true);
       return;
     }
@@ -181,6 +196,27 @@ export function useAppNavigation({
     }
     setLandingApplied(true);
   }, [effectiveRole, defaultLanding, landingApplied, selectedPatientId]);
+
+  useEffect(() => {
+    const apply = (modulo: string | null) => {
+      if (!effectiveRole || !isAppSection(modulo)) return;
+      if (!canAccessSection(effectiveRole, modulo)) return;
+      setActiveSectionState(modulo);
+    };
+    const onPop = () => apply(readModuloParam());
+    const onCustom = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ modulo?: string }>).detail;
+      apply(detail?.modulo ?? null);
+    };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('mediswift:open-modulo', onCustom as EventListener);
+    (window as Window & { MediSwiftOpenModulo?: (m: string) => void }).MediSwiftOpenModulo = (m: string) =>
+      apply(m);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('mediswift:open-modulo', onCustom as EventListener);
+    };
+  }, [effectiveRole]);
 
   useEffect(() => {
     if (activeTab === 'nota') setIsSidebarOpen(false);

@@ -207,7 +207,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             <button
               type="submit"
               disabled={loading || !username.trim() || !password.trim()}
-              className="w-full mt-2 bg-gradient-to-r from-[#1F4E79] via-[#1e40af] to-[#2E75B6] hover:from-[#163a5f] hover:to-[#1F4E79] disabled:opacity-50 text-white font-extrabold py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 min-h-[48px] text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed"
+              className="w-full mt-2 bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-extrabold py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 min-h-[48px] text-sm sm:text-base cursor-pointer disabled:cursor-not-allowed border border-blue-600"
             >
               {loading ? (
                 <>
