@@ -22,7 +22,13 @@ export class ClinicalErrorBoundary extends Component<Props, State> {
   }
 
   render() {
-    if (!this.state.error) return this.props.children;
+    if (!this.state.error) {
+      return (
+        <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden">
+          {this.props.children}
+        </div>
+      );
+    }
     return (
       <div className="m-3 rounded-xl border border-red-300 bg-white text-slate-900 p-4 max-w-xl">
         <h2 className="text-sm font-black text-red-800">

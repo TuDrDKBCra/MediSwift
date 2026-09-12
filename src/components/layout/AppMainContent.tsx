@@ -176,7 +176,7 @@ export function AppMainContent({
   } = permissions;
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+    <div className="flex-1 flex flex-col overflow-hidden min-h-0 min-w-0">
       {activeSection === 'urgencias' && allowedSections.includes('urgencias') && (
         <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Admisión / Urgencias">
           <UrgenciasWorkspace

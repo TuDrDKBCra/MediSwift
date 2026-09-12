@@ -136,7 +136,7 @@ export function UrgenciasWorkspace({
   }, [activePatient, allowedTabs, onTabChange, onViewClinicalTab]);
 
   return (
-    <>
+    <div className="flex-1 flex flex-row overflow-hidden min-h-0 min-w-0">
       {isSidebarOpen && !hcFocus && (
         <button
           type="button"
@@ -384,6 +384,6 @@ export function UrgenciasWorkspace({
           </main>
         )}
       </div>
-    </>
+    </div>
   );
 }

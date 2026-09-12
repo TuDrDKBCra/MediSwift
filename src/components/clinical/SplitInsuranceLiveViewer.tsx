@@ -21,6 +21,7 @@ import {
   todayDateParts,
 } from '../../utils/pdfFormHelpers';
 import { BRAND_NAME, BRAND_LOCATION } from '../../constants/brandMeta';
+import { openFilePreview } from '../../utils/filePreview';
 
 interface Props {
   patient: Patient;
@@ -42,8 +43,17 @@ export function SplitInsuranceLiveViewer({
   const [activeAseg, setActiveAseg] = useState<string>(selectedAseguradora || 'qualitas');
   const [viewMode, setViewMode] = useState<'form' | 'pdf'>('form');
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pdfObjectUrlRef = useRef<string | null>(null);
+
+  const revokePdfUrl = () => {
+    if (pdfObjectUrlRef.current) {
+      URL.revokeObjectURL(pdfObjectUrlRef.current);
+      pdfObjectUrlRef.current = null;
+    }
+  };
 
   const handleAsegChange = (aseg: string) => {
     setActiveAseg(aseg);
@@ -132,9 +142,9 @@ export function SplitInsuranceLiveViewer({
         };
 
         const templateType = isChubb ? 'chubb' : 'qualitas';
-        const url = templateType === 'chubb' ? '/pdfs/chubb_informe.pdf' : '/pdfs/qualitas_informe.pdf';
+        const templateUrl = templateType === 'chubb' ? '/pdfs/chubb_informe.pdf' : '/pdfs/qualitas_informe.pdf';
 
-        const res = await fetch(url);
+        const res = await fetch(templateUrl);
         if (!res.ok) return;
         const pdfBytes = await res.arrayBuffer();
 
@@ -148,13 +158,16 @@ export function SplitInsuranceLiveViewer({
         }
 
         const blob = new Blob([filledBytes as BlobPart], { type: 'application/pdf' });
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setPdfBlobUrl(reader.result as string);
-        };
-        reader.readAsDataURL(blob);
+        revokePdfUrl();
+        const objectUrl = URL.createObjectURL(blob);
+        pdfObjectUrlRef.current = objectUrl;
+        setPdfBlob(blob);
+        setPdfBlobUrl(objectUrl);
       } catch (e) {
         console.warn('Error generando vista previa PDF en vivo:', e);
+        revokePdfUrl();
+        setPdfBlob(null);
+        setPdfBlobUrl(null);
       } finally {
         setIsPdfGenerating(false);
       }
@@ -164,6 +177,8 @@ export function SplitInsuranceLiveViewer({
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
   }, [viewMode, activeAseg, patient, nota, profile, isChubb]);
+
+  useEffect(() => () => revokePdfUrl(), []);
 
   const handleExportPdf = async () => {
     const pWithHc: Patient = {
@@ -287,16 +302,37 @@ export function SplitInsuranceLiveViewer({
                 <p className="text-xs font-bold">Generando documento oficial de la aseguradora...</p>
               </div>
             ) : pdfBlobUrl ? (
-              <object
-                data={`${pdfBlobUrl}#toolbar=1&navpanes=0`}
-                type="application/pdf"
-                className="w-full h-full min-h-[550px] border-0 rounded bg-white"
-              >
-                <div className="text-center p-6">
-                  <p>Tu navegador bloquea la vista previa.</p>
-                  <a href={pdfBlobUrl} download="formato_aseguradora.pdf" className="text-cyan-500 underline font-bold mt-2 inline-block">Descargar Formato PDF</a>
+              <div className="w-full h-full min-h-[550px] flex flex-col">
+                <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 pb-2">
+                  {pdfBlob && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openFilePreview({
+                          blob: pdfBlob,
+                          filename: `${isChubb ? 'chubb' : 'qualitas'}_informe.pdf`,
+                          title: 'Formato oficial de aseguradora',
+                        })
+                      }
+                      className="text-[11px] font-bold text-cyan-300 underline"
+                    >
+                      Abrir PDF en pestaña
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('form')}
+                    className="text-[11px] font-bold text-cyan-300 underline"
+                  >
+                    Ver réplica en vivo
+                  </button>
                 </div>
-              </object>
+                <iframe
+                  title="Formato oficial de aseguradora en vivo"
+                  src={`${pdfBlobUrl}#toolbar=1&navpanes=0`}
+                  className="w-full flex-1 min-h-[520px] border-0 rounded bg-white"
+                />
+              </div>
             ) : (
               <div className="text-center text-slate-400 p-6">
                 <p className="text-xs">No se pudo cargar la vista de PDF en vivo.</p>
