@@ -7,7 +7,31 @@ export interface AcheSwiftFormProps {
   onChange: (key: string, value: any) => void;
 }
 
+import { useState, useEffect, useRef } from 'react';
 export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, onChange }) => {
+  const [localData, setLocalData] = useState(data);
+  const debounceTimer = useRef<any>(null);
+  const isTyping = useRef(false);
+  const pendingChanges = useRef<Record<string, any>>({});
+
+  useEffect(() => {
+    if (!isTyping.current) {
+      setLocalData(data);
+    }
+  }, [data]);
+
+  const handleLocalChange = (key: string, val: any) => {
+    isTyping.current = true;
+    setLocalData(prev => ({ ...prev, [key]: val }));
+    pendingChanges.current[key] = val;
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = setTimeout(() => {
+      isTyping.current = false;
+      const changes = { ...pendingChanges.current };
+      pendingChanges.current = {};
+      Object.entries(changes).forEach(([k, v]) => onChange(k, v));
+    }, 400);
+  };
   return (
     <div className="ache-swift-theme">
 <div id="doc_hc" className="doc-panel">
@@ -23,22 +47,22 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="grid g3">
     <div className="field">
       <label>Apellido paterno</label>
-      <input name="apellido_paterno" type="text" placeholder="Apellido paterno" autoComplete="family-name"  value={data.apellido_paterno || ''} onChange={e => onChange('apellido_paterno', e.target.value)} />
+      <input name="apellido_paterno" type="text" placeholder="Apellido paterno" autoComplete="family-name"  value={localData.apellido_paterno || ''} onChange={e => handleLocalChange('apellido_paterno', e.target.value)} />
     </div>
     <div className="field">
       <label>Apellido materno</label>
-      <input name="apellido_materno" type="text" placeholder="Apellido materno"  value={data.apellido_materno || ''} onChange={e => onChange('apellido_materno', e.target.value)} />
+      <input name="apellido_materno" type="text" placeholder="Apellido materno"  value={localData.apellido_materno || ''} onChange={e => handleLocalChange('apellido_materno', e.target.value)} />
     </div>
     <div className="field">
       <label>Nombre(s)</label>
-      <input name="nombres" type="text" placeholder="Nombre(s)" autoComplete="given-name"  value={data.nombres || ''} onChange={e => onChange('nombres', e.target.value)} />
+      <input name="nombres" type="text" placeholder="Nombre(s)" autoComplete="given-name"  value={localData.nombres || ''} onChange={e => handleLocalChange('nombres', e.target.value)} />
     </div>
     <div className="field">
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
         <span>Expediente / Aseguradora</span>
         <button type="button" style={{ fontSize: '9.5px', padding: '1px 6px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', borderRadius: '4px', cursor: 'pointer', fontWeight: '700' }}>🏛️ Gestionar Plantillas</button>
       </label>
-      <select name="expediente" id="sel_aseg" value={data.expediente || ''} onChange={e => onChange('expediente', e.target.value)}>
+      <select name="expediente" id="sel_aseg" value={localData.expediente || ''} onChange={e => handleLocalChange('expediente', e.target.value)}>
         <option defaultValue="">— Seleccione tipo de atención —</option>
         <option defaultValue="consulta_privada">Consulta privada</option>
         <option defaultValue="particular">Particular</option>
@@ -48,23 +72,23 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     </div>
     <div className="field">
       <label>Fecha HC</label>
-      <input name="fecha_hc" type="date"  value={data.fecha_hc || ''} onChange={e => onChange('fecha_hc', e.target.value)} />
+      <input name="fecha_hc" type="date"  value={localData.fecha_hc || ''} onChange={e => handleLocalChange('fecha_hc', e.target.value)} />
     </div>
     <div className="field">
       <label>Fecha nacimiento</label>
-      <input name="fnac" type="date" title="Si se indica, la edad se calcula sola"  value={data.fnac || ''} onChange={e => onChange('fnac', e.target.value)} />
+      <input name="fnac" type="date" title="Si se indica, la edad se calcula sola"  value={localData.fnac || ''} onChange={e => handleLocalChange('fnac', e.target.value)} />
     </div>
     <div className="field">
       <label>Edad</label>
-      <input name="edad" type="text" placeholder="Auto si hay F. nac. · o escriba aquí" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla"  value={data.edad || ''} onChange={e => onChange('edad', e.target.value)} />
+      <input name="edad" type="text" placeholder="Auto si hay F. nac. · o escriba aquí" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla"  value={localData.edad || ''} onChange={e => handleLocalChange('edad', e.target.value)} />
     </div>
     <div className="field">
       <label>CURP / ID paciente</label>
-      <input name="curp" type="text" placeholder="CURP u otro identificador" autoComplete="off" style={{ textTransform: 'uppercase' }}  value={data.curp || ''} onChange={e => onChange('curp', e.target.value)} />
+      <input name="curp" type="text" placeholder="CURP u otro identificador" autoComplete="off" style={{ textTransform: 'uppercase' }}  value={localData.curp || ''} onChange={e => handleLocalChange('curp', e.target.value)} />
     </div>
     <div className="field">
       <label>Alergias (lista)</label>
-      <input name="alergias_lista" type="text" placeholder="Ej. Penicilina; AINES" title="Separar con punto y coma"  value={data.alergias_lista || ''} onChange={e => onChange('alergias_lista', e.target.value)} />
+      <input name="alergias_lista" type="text" placeholder="Ej. Penicilina; AINES" title="Separar con punto y coma"  value={localData.alergias_lista || ''} onChange={e => handleLocalChange('alergias_lista', e.target.value)} />
     </div>
   </div>
   
@@ -73,15 +97,15 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   
   <div id="aseg_extra" style={{ display: 'none', marginTop: '6px' }}>
     <div className="grid g3">
-      <div className="field"><label>N° Siniestro</label><input name="n_siniestro" type="text"  value={data.n_siniestro || ''} onChange={e => onChange('n_siniestro', e.target.value)} /></div>
-      <div className="field"><label>N° Póliza</label><input name="n_poliza" type="text"  value={data.n_poliza || ''} onChange={e => onChange('n_poliza', e.target.value)} /></div>
-      <div className="field"><label>N° Reporte</label><input name="n_reporte" type="text"  value={data.n_reporte || ''} onChange={e => onChange('n_reporte', e.target.value)} /></div>
-      <div className="field"><label>N° Inciso</label><input name="n_inciso" type="text"  value={data.n_inciso || ''} onChange={e => onChange('n_inciso', e.target.value)} /></div>
-      <div className="field"><label>Fecha ocurrido siniestro</label><input name="fecha_ocurrido" type="date"  value={data.fecha_ocurrido || ''} onChange={e => onChange('fecha_ocurrido', e.target.value)} /></div>
+      <div className="field"><label>N° Siniestro</label><input name="n_siniestro" type="text"  value={localData.n_siniestro || ''} onChange={e => handleLocalChange('n_siniestro', e.target.value)} /></div>
+      <div className="field"><label>N° Póliza</label><input name="n_poliza" type="text"  value={localData.n_poliza || ''} onChange={e => handleLocalChange('n_poliza', e.target.value)} /></div>
+      <div className="field"><label>N° Reporte</label><input name="n_reporte" type="text"  value={localData.n_reporte || ''} onChange={e => handleLocalChange('n_reporte', e.target.value)} /></div>
+      <div className="field"><label>N° Inciso</label><input name="n_inciso" type="text"  value={localData.n_inciso || ''} onChange={e => handleLocalChange('n_inciso', e.target.value)} /></div>
+      <div className="field"><label>Fecha ocurrido siniestro</label><input name="fecha_ocurrido" type="date"  value={localData.fecha_ocurrido || ''} onChange={e => handleLocalChange('fecha_ocurrido', e.target.value)} /></div>
     </div>
     <div className="grid g2" id="qualitas_extra" style={{ display: 'none' }}>
       <div className="field"><label>Cinemática de trauma</label>
-        <select name="cinematica" value={data.cinematica || ''} onChange={e => onChange('cinematica', e.target.value)}>
+        <select name="cinematica" value={localData.cinematica || ''} onChange={e => handleLocalChange('cinematica', e.target.value)}>
           <option defaultValue="">—</option>
           <option defaultValue="colision">Colisión</option>
           <option defaultValue="atropello">Atropello</option>
@@ -92,7 +116,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         </select>
       </div>
       <div className="field"><label>Tipo plan de manejo</label>
-        <select name="plan_tipo" value={data.plan_tipo || ''} onChange={e => onChange('plan_tipo', e.target.value)}>
+        <select name="plan_tipo" value={localData.plan_tipo || ''} onChange={e => handleLocalChange('plan_tipo', e.target.value)}>
           <option defaultValue="medico">Médico</option>
           <option defaultValue="hospitalario">Hospitalario</option>
           <option defaultValue="quirurgico">Quirúrgico</option>
@@ -101,17 +125,17 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     </div>
     <div className="grid g2" id="chubb_extra" style={{ display: 'none' }}>
       <div className="field"><label>Tipo de padecimiento</label>
-        <select name="tipo_padecimiento" value={data.tipo_padecimiento || ''} onChange={e => onChange('tipo_padecimiento', e.target.value)}>
+        <select name="tipo_padecimiento" value={localData.tipo_padecimiento || ''} onChange={e => handleLocalChange('tipo_padecimiento', e.target.value)}>
           <option defaultValue="agudo">Agudo</option>
           <option defaultValue="cronico">Crónico</option>
           <option defaultValue="adquirido">Adquirido</option>
           <option defaultValue="congenito">Congénito</option>
         </select>
       </div>
-      <div className="field"><label>Referido por otro médico</label><input name="referido" type="text"   value={data.referido || ''} onChange={e => onChange('referido', e.target.value)} /></div>
-      <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="Ej. M54.2"  value={data.cie10 || ''} onChange={e => onChange('cie10', e.target.value)} /></div>
+      <div className="field"><label>Referido por otro médico</label><input name="referido" type="text"   value={localData.referido || ''} onChange={e => handleLocalChange('referido', e.target.value)} /></div>
+      <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="Ej. M54.2"  value={localData.cie10 || ''} onChange={e => handleLocalChange('cie10', e.target.value)} /></div>
       <div className="field"><label>Relacionado con otro padecimiento</label>
-        <select name="relacionado_otro" value={data.relacionado_otro || ''} onChange={e => onChange('relacionado_otro', e.target.value)}><option >No</option><option defaultValue="si">Sí</option></select>
+        <select name="relacionado_otro" value={localData.relacionado_otro || ''} onChange={e => handleLocalChange('relacionado_otro', e.target.value)}><option >No</option><option defaultValue="si">Sí</option></select>
       </div>
     </div>
   </div>
@@ -120,55 +144,55 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
 
     <div className="field">
       <label>Género</label>
-      <select name="genero" value={data.genero || ''} onChange={e => onChange('genero', e.target.value)}><option >—</option><option>Femenino</option><option>Masculino</option><option>Otro</option></select>
+      <select name="genero" value={localData.genero || ''} onChange={e => handleLocalChange('genero', e.target.value)}><option >—</option><option>Femenino</option><option>Masculino</option><option>Otro</option></select>
     </div>
     <div className="field">
       <label>Teléfono</label>
-      <input name="tel" type="tel"  value={data.tel || ''} onChange={e => onChange('tel', e.target.value)} />
+      <input name="tel" type="tel"  value={localData.tel || ''} onChange={e => handleLocalChange('tel', e.target.value)} />
     </div>
     <div className="field" style={{ gridColumn: 'span 2' }}>
       <label>Dirección</label>
-      <input name="direccion" type="text"  value={data.direccion || ''} onChange={e => onChange('direccion', e.target.value)} />
+      <input name="direccion" type="text"  value={localData.direccion || ''} onChange={e => handleLocalChange('direccion', e.target.value)} />
     </div>
     <div className="field">
       <label>Correo</label>
-      <input name="correo" type="email"  value={data.correo || ''} onChange={e => onChange('correo', e.target.value)} />
+      <input name="correo" type="email"  value={localData.correo || ''} onChange={e => handleLocalChange('correo', e.target.value)} />
     </div>
     <div className="field">
       <label>Grupo étnico</label>
-      <input name="etnico" type="text" placeholder=""  value={data.etnico || ''} onChange={e => onChange('etnico', e.target.value)} />
+      <input name="etnico" type="text" placeholder=""  value={localData.etnico || ''} onChange={e => handleLocalChange('etnico', e.target.value)} />
     </div>
     <div className="field">
       <label>Lugar de origen</label>
-      <input name="origen" type="text"  value={data.origen || ''} onChange={e => onChange('origen', e.target.value)} />
+      <input name="origen" type="text"  value={localData.origen || ''} onChange={e => handleLocalChange('origen', e.target.value)} />
     </div>
     <div className="field">
       <label>Ocupación</label>
-      <input name="ocupacion" type="text"  value={data.ocupacion || ''} onChange={e => onChange('ocupacion', e.target.value)} />
+      <input name="ocupacion" type="text"  value={localData.ocupacion || ''} onChange={e => handleLocalChange('ocupacion', e.target.value)} />
     </div>
     <div className="field">
       <label>Estado civil</label>
-      <input name="ecivil" type="text"  value={data.ecivil || ''} onChange={e => onChange('ecivil', e.target.value)} />
+      <input name="ecivil" type="text"  value={localData.ecivil || ''} onChange={e => handleLocalChange('ecivil', e.target.value)} />
     </div>
     <div className="field">
       <label>Religión</label>
-      <input name="religion" type="text"  value={data.religion || ''} onChange={e => onChange('religion', e.target.value)} />
+      <input name="religion" type="text"  value={localData.religion || ''} onChange={e => handleLocalChange('religion', e.target.value)} />
     </div>
     <div className="field">
       <label>Escolaridad</label>
-      <input name="escolaridad" type="text"  value={data.escolaridad || ''} onChange={e => onChange('escolaridad', e.target.value)} />
+      <input name="escolaridad" type="text"  value={localData.escolaridad || ''} onChange={e => handleLocalChange('escolaridad', e.target.value)} />
     </div>
     <div className="field">
       <label>Hemotipo</label>
-      <input name="hemotipo" type="text"  value={data.hemotipo || ''} onChange={e => onChange('hemotipo', e.target.value)} />
+      <input name="hemotipo" type="text"  value={localData.hemotipo || ''} onChange={e => handleLocalChange('hemotipo', e.target.value)} />
     </div>
     <div className="field">
       <label>Fuente de información</label>
-      <input name="fuente" type="text" placeholder="Directa / Familiar / ..."  value={data.fuente || ''} onChange={e => onChange('fuente', e.target.value)} />
+      <input name="fuente" type="text" placeholder="Directa / Familiar / ..."  value={localData.fuente || ''} onChange={e => handleLocalChange('fuente', e.target.value)} />
     </div>
     <div className="field">
       <label>Servicio / Cuarto</label>
-      <input name="servicio" type="text" placeholder="Urgencias / Consulta / ..."  value={data.servicio || ''} onChange={e => onChange('servicio', e.target.value)} />
+      <input name="servicio" type="text" placeholder="Urgencias / Consulta / ..."  value={localData.servicio || ''} onChange={e => handleLocalChange('servicio', e.target.value)} />
     </div>
   </div>
 
@@ -177,7 +201,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="grid">
     <div className="field full">
       <label>Motivo principal</label>
-      <textarea name="motivo" rows={1} value={data.motivo || ''} onChange={e => onChange('motivo', e.target.value)} />
+      <textarea name="motivo" rows={1} value={localData.motivo || ''} onChange={e => handleLocalChange('motivo', e.target.value)} />
     </div>
   </div>
 
@@ -187,57 +211,57 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="grid">
     <div className="field full">
       <label>Descripción del padecimiento actual</label>
-      <textarea name="padecimiento" rows={1} value={data.padecimiento || ''} onChange={e => onChange('padecimiento', e.target.value)} />
+      <textarea name="padecimiento" rows={1} value={localData.padecimiento || ''} onChange={e => handleLocalChange('padecimiento', e.target.value)} />
     </div>
   </div>
 
   
   <div className="sec">4. ANTECEDENTES HEREDOFAMILIARES</div>
   <div className="grid g3">
-    <div className="field"><label>Diabetes mellitus</label><input name="ahf_dm" type="text" placeholder="NEG / Quién"  value={data.ahf_dm || ''} onChange={e => onChange('ahf_dm', e.target.value)} /></div>
-    <div className="field"><label>Hipertensión arterial</label><input name="ahf_hta" type="text"  value={data.ahf_hta || ''} onChange={e => onChange('ahf_hta', e.target.value)} /></div>
-    <div className="field"><label>Cardiopatías</label><input name="ahf_cardio" type="text"  value={data.ahf_cardio || ''} onChange={e => onChange('ahf_cardio', e.target.value)} /></div>
-    <div className="field"><label>Tiroidopatías</label><input name="ahf_tiroides" type="text"  value={data.ahf_tiroides || ''} onChange={e => onChange('ahf_tiroides', e.target.value)} /></div>
-    <div className="field"><label>Cáncer</label><input name="ahf_ca" type="text"  value={data.ahf_ca || ''} onChange={e => onChange('ahf_ca', e.target.value)} /></div>
-    <div className="field"><label>Nefropatías</label><input name="ahf_nefro" type="text"  value={data.ahf_nefro || ''} onChange={e => onChange('ahf_nefro', e.target.value)} /></div>
-    <div className="field"><label>Enf. mentales / psiquiátricas</label><input name="ahf_mental" type="text"  value={data.ahf_mental || ''} onChange={e => onChange('ahf_mental', e.target.value)} /></div>
-    <div className="field"><label>Tuberculosis</label><input name="ahf_tb" type="text"  value={data.ahf_tb || ''} onChange={e => onChange('ahf_tb', e.target.value)} /></div>
-    <div className="field"><label>Asma / Alergias</label><input name="ahf_asma" type="text"  value={data.ahf_asma || ''} onChange={e => onChange('ahf_asma', e.target.value)} /></div>
-    <div className="field full"><label>Otros (especificar)</label><input name="ahf_otros" type="text"  value={data.ahf_otros || ''} onChange={e => onChange('ahf_otros', e.target.value)} /></div>
+    <div className="field"><label>Diabetes mellitus</label><input name="ahf_dm" type="text" placeholder="NEG / Quién"  value={localData.ahf_dm || ''} onChange={e => handleLocalChange('ahf_dm', e.target.value)} /></div>
+    <div className="field"><label>Hipertensión arterial</label><input name="ahf_hta" type="text"  value={localData.ahf_hta || ''} onChange={e => handleLocalChange('ahf_hta', e.target.value)} /></div>
+    <div className="field"><label>Cardiopatías</label><input name="ahf_cardio" type="text"  value={localData.ahf_cardio || ''} onChange={e => handleLocalChange('ahf_cardio', e.target.value)} /></div>
+    <div className="field"><label>Tiroidopatías</label><input name="ahf_tiroides" type="text"  value={localData.ahf_tiroides || ''} onChange={e => handleLocalChange('ahf_tiroides', e.target.value)} /></div>
+    <div className="field"><label>Cáncer</label><input name="ahf_ca" type="text"  value={localData.ahf_ca || ''} onChange={e => handleLocalChange('ahf_ca', e.target.value)} /></div>
+    <div className="field"><label>Nefropatías</label><input name="ahf_nefro" type="text"  value={localData.ahf_nefro || ''} onChange={e => handleLocalChange('ahf_nefro', e.target.value)} /></div>
+    <div className="field"><label>Enf. mentales / psiquiátricas</label><input name="ahf_mental" type="text"  value={localData.ahf_mental || ''} onChange={e => handleLocalChange('ahf_mental', e.target.value)} /></div>
+    <div className="field"><label>Tuberculosis</label><input name="ahf_tb" type="text"  value={localData.ahf_tb || ''} onChange={e => handleLocalChange('ahf_tb', e.target.value)} /></div>
+    <div className="field"><label>Asma / Alergias</label><input name="ahf_asma" type="text"  value={localData.ahf_asma || ''} onChange={e => handleLocalChange('ahf_asma', e.target.value)} /></div>
+    <div className="field full"><label>Otros (especificar)</label><input name="ahf_otros" type="text"  value={localData.ahf_otros || ''} onChange={e => handleLocalChange('ahf_otros', e.target.value)} /></div>
   </div>
 
   
   <div className="sec">5. ANTECEDENTES PERSONALES NO PATOLÓGICOS</div>
   <div className="grid g2">
-    <div className="field"><label>Hábitos higiénicos</label><input name="apnp_higiene" type="text"  value={data.apnp_higiene || ''} onChange={e => onChange('apnp_higiene', e.target.value)} /></div>
-    <div className="field"><label>Alimentación adecuada</label><input name="apnp_alim" type="text"  value={data.apnp_alim || ''} onChange={e => onChange('apnp_alim', e.target.value)} /></div>
-    <div className="field"><label>Baño diario</label><input name="apnp_bano" type="text" placeholder="Sí / No"  value={data.apnp_bano || ''} onChange={e => onChange('apnp_bano', e.target.value)} /></div>
-    <div className="field"><label>Lavado dental diario</label><input name="apnp_dientes" type="text"  value={data.apnp_dientes || ''} onChange={e => onChange('apnp_dientes', e.target.value)} /></div>
-    <div className="field"><label>Cambio de ropa diario</label><input name="apnp_ropa" type="text"  value={data.apnp_ropa || ''} onChange={e => onChange('apnp_ropa', e.target.value)} /></div>
-    <div className="field"><label>Vivienda (tipo / servicios)</label><input name="apnp_vivienda" type="text"  value={data.apnp_vivienda || ''} onChange={e => onChange('apnp_vivienda', e.target.value)} /></div>
-    <div className="field"><label>N° habitantes / hacinamiento</label><input name="apnp_hab" type="text"  value={data.apnp_hab || ''} onChange={e => onChange('apnp_hab', e.target.value)} /></div>
-    <div className="field"><label>Zona (urbana / rural / marginada)</label><input name="apnp_zona" type="text"  value={data.apnp_zona || ''} onChange={e => onChange('apnp_zona', e.target.value)} /></div>
-    <div className="field"><label>Tabaquismo (cig/día · años · ex)</label><input name="apnp_tabaco" type="text"  value={data.apnp_tabaco || ''} onChange={e => onChange('apnp_tabaco', e.target.value)} /></div>
-    <div className="field"><label>Alcoholismo (tipo · frec. · cant.)</label><input name="apnp_alcohol" type="text"  value={data.apnp_alcohol || ''} onChange={e => onChange('apnp_alcohol', e.target.value)} /></div>
-    <div className="field"><label>Drogas / sustancias psicoactivas</label><input name="apnp_drogas" type="text"  value={data.apnp_drogas || ''} onChange={e => onChange('apnp_drogas', e.target.value)} /></div>
-    <div className="field"><label>Otros hábitos / observaciones</label><input name="apnp_otros" type="text"  value={data.apnp_otros || ''} onChange={e => onChange('apnp_otros', e.target.value)} /></div>
+    <div className="field"><label>Hábitos higiénicos</label><input name="apnp_higiene" type="text"  value={localData.apnp_higiene || ''} onChange={e => handleLocalChange('apnp_higiene', e.target.value)} /></div>
+    <div className="field"><label>Alimentación adecuada</label><input name="apnp_alim" type="text"  value={localData.apnp_alim || ''} onChange={e => handleLocalChange('apnp_alim', e.target.value)} /></div>
+    <div className="field"><label>Baño diario</label><input name="apnp_bano" type="text" placeholder="Sí / No"  value={localData.apnp_bano || ''} onChange={e => handleLocalChange('apnp_bano', e.target.value)} /></div>
+    <div className="field"><label>Lavado dental diario</label><input name="apnp_dientes" type="text"  value={localData.apnp_dientes || ''} onChange={e => handleLocalChange('apnp_dientes', e.target.value)} /></div>
+    <div className="field"><label>Cambio de ropa diario</label><input name="apnp_ropa" type="text"  value={localData.apnp_ropa || ''} onChange={e => handleLocalChange('apnp_ropa', e.target.value)} /></div>
+    <div className="field"><label>Vivienda (tipo / servicios)</label><input name="apnp_vivienda" type="text"  value={localData.apnp_vivienda || ''} onChange={e => handleLocalChange('apnp_vivienda', e.target.value)} /></div>
+    <div className="field"><label>N° habitantes / hacinamiento</label><input name="apnp_hab" type="text"  value={localData.apnp_hab || ''} onChange={e => handleLocalChange('apnp_hab', e.target.value)} /></div>
+    <div className="field"><label>Zona (urbana / rural / marginada)</label><input name="apnp_zona" type="text"  value={localData.apnp_zona || ''} onChange={e => handleLocalChange('apnp_zona', e.target.value)} /></div>
+    <div className="field"><label>Tabaquismo (cig/día · años · ex)</label><input name="apnp_tabaco" type="text"  value={localData.apnp_tabaco || ''} onChange={e => handleLocalChange('apnp_tabaco', e.target.value)} /></div>
+    <div className="field"><label>Alcoholismo (tipo · frec. · cant.)</label><input name="apnp_alcohol" type="text"  value={localData.apnp_alcohol || ''} onChange={e => handleLocalChange('apnp_alcohol', e.target.value)} /></div>
+    <div className="field"><label>Drogas / sustancias psicoactivas</label><input name="apnp_drogas" type="text"  value={localData.apnp_drogas || ''} onChange={e => handleLocalChange('apnp_drogas', e.target.value)} /></div>
+    <div className="field"><label>Otros hábitos / observaciones</label><input name="apnp_otros" type="text"  value={localData.apnp_otros || ''} onChange={e => handleLocalChange('apnp_otros', e.target.value)} /></div>
   </div>
 
   
   <div className="sec">6. ANTECEDENTES PERSONALES PATOLÓGICOS</div>
   <div className="grid g2">
-    <div className="field"><label>Cirugías previas</label><input name="app_cirugias" type="text" placeholder="NEGADAS / cuáles"  value={data.app_cirugias || ''} onChange={e => onChange('app_cirugias', e.target.value)} /></div>
-    <div className="field"><label>Hospitalizaciones</label><input name="app_hosp" type="text"  value={data.app_hosp || ''} onChange={e => onChange('app_hosp', e.target.value)} /></div>
-    <div className="field"><label>Diabetes mellitus</label><input name="app_dm" type="text"  value={data.app_dm || ''} onChange={e => onChange('app_dm', e.target.value)} /></div>
-    <div className="field"><label>Hipertensión arterial</label><input name="app_hta" type="text"  value={data.app_hta || ''} onChange={e => onChange('app_hta', e.target.value)} /></div>
-    <div className="field"><label>Tiroidopatías</label><input name="app_tiroides" type="text"  value={data.app_tiroides || ''} onChange={e => onChange('app_tiroides', e.target.value)} /></div>
-    <div className="field"><label>Cáncer</label><input name="app_ca" type="text"  value={data.app_ca || ''} onChange={e => onChange('app_ca', e.target.value)} /></div>
-    <div className="field"><label>Alergias (meds / alimentos / otras)</label><input name="app_alergias" type="text"  value={data.app_alergias || ''} onChange={e => onChange('app_alergias', e.target.value)} /></div>
-    <div className="field"><label>Traumatismos / fracturas</label><input name="app_trauma" type="text"  value={data.app_trauma || ''} onChange={e => onChange('app_trauma', e.target.value)} /></div>
-    <div className="field"><label>Transfusiones</label><input name="app_transf" type="text"  value={data.app_transf || ''} onChange={e => onChange('app_transf', e.target.value)} /></div>
-    <div className="field"><label>Enf. infectocontagiosas</label><input name="app_infec" type="text"  value={data.app_infec || ''} onChange={e => onChange('app_infec', e.target.value)} /></div>
-    <div className="field full"><label>Medicamentos actuales</label><input name="app_meds" type="text"  value={data.app_meds || ''} onChange={e => onChange('app_meds', e.target.value)} /></div>
-    <div className="field full"><label>Otros (especificar)</label><input name="app_otros" type="text"  value={data.app_otros || ''} onChange={e => onChange('app_otros', e.target.value)} /></div>
+    <div className="field"><label>Cirugías previas</label><input name="app_cirugias" type="text" placeholder="NEGADAS / cuáles"  value={localData.app_cirugias || ''} onChange={e => handleLocalChange('app_cirugias', e.target.value)} /></div>
+    <div className="field"><label>Hospitalizaciones</label><input name="app_hosp" type="text"  value={localData.app_hosp || ''} onChange={e => handleLocalChange('app_hosp', e.target.value)} /></div>
+    <div className="field"><label>Diabetes mellitus</label><input name="app_dm" type="text"  value={localData.app_dm || ''} onChange={e => handleLocalChange('app_dm', e.target.value)} /></div>
+    <div className="field"><label>Hipertensión arterial</label><input name="app_hta" type="text"  value={localData.app_hta || ''} onChange={e => handleLocalChange('app_hta', e.target.value)} /></div>
+    <div className="field"><label>Tiroidopatías</label><input name="app_tiroides" type="text"  value={localData.app_tiroides || ''} onChange={e => handleLocalChange('app_tiroides', e.target.value)} /></div>
+    <div className="field"><label>Cáncer</label><input name="app_ca" type="text"  value={localData.app_ca || ''} onChange={e => handleLocalChange('app_ca', e.target.value)} /></div>
+    <div className="field"><label>Alergias (meds / alimentos / otras)</label><input name="app_alergias" type="text"  value={localData.app_alergias || ''} onChange={e => handleLocalChange('app_alergias', e.target.value)} /></div>
+    <div className="field"><label>Traumatismos / fracturas</label><input name="app_trauma" type="text"  value={localData.app_trauma || ''} onChange={e => handleLocalChange('app_trauma', e.target.value)} /></div>
+    <div className="field"><label>Transfusiones</label><input name="app_transf" type="text"  value={localData.app_transf || ''} onChange={e => handleLocalChange('app_transf', e.target.value)} /></div>
+    <div className="field"><label>Enf. infectocontagiosas</label><input name="app_infec" type="text"  value={localData.app_infec || ''} onChange={e => handleLocalChange('app_infec', e.target.value)} /></div>
+    <div className="field full"><label>Medicamentos actuales</label><input name="app_meds" type="text"  value={localData.app_meds || ''} onChange={e => handleLocalChange('app_meds', e.target.value)} /></div>
+    <div className="field full"><label>Otros (especificar)</label><input name="app_otros" type="text"  value={localData.app_otros || ''} onChange={e => handleLocalChange('app_otros', e.target.value)} /></div>
   </div>
 
   
@@ -245,23 +269,23 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="sec">7. ANTECEDENTES GINECO-OBSTÉTRICOS <span id="go_na_badge" className="go-na-badge" hidden>No aplica · paciente masculino</span></div>
   <div className="sub" id="go_section_hint">Completar en pacientes femeninas o cuando sea clínicamente relevante</div>
   <div className="grid g4" id="go_fields_grid">
-    <div className="field"><label>Menarca</label><input name="go_menarca" type="text"  value={data.go_menarca || ''} onChange={e => onChange('go_menarca', e.target.value)} /></div>
-    <div className="field"><label>Ciclos / Ritmo</label><input name="go_ciclos" type="text"  value={data.go_ciclos || ''} onChange={e => onChange('go_ciclos', e.target.value)} /></div>
-    <div className="field"><label>FUM</label><input name="go_fum" type="text"  value={data.go_fum || ''} onChange={e => onChange('go_fum', e.target.value)} /></div>
-    <div className="field"><label>IVSA</label><input name="go_ivsa" type="text"  value={data.go_ivsa || ''} onChange={e => onChange('go_ivsa', e.target.value)} /></div>
-    <div className="field"><label>Gestas (G)</label><input name="go_g" type="text"  value={data.go_g || ''} onChange={e => onChange('go_g', e.target.value)} /></div>
-    <div className="field"><label>Partos (P)</label><input name="go_p" type="text"  value={data.go_p || ''} onChange={e => onChange('go_p', e.target.value)} /></div>
-    <div className="field"><label>Cesáreas (C)</label><input name="go_c" type="text"  value={data.go_c || ''} onChange={e => onChange('go_c', e.target.value)} /></div>
-    <div className="field"><label>Abortos (A)</label><input name="go_a" type="text"  value={data.go_a || ''} onChange={e => onChange('go_a', e.target.value)} /></div>
-    <div className="field"><label>Ectópicos</label><input name="go_ect" type="text"  value={data.go_ect || ''} onChange={e => onChange('go_ect', e.target.value)} /></div>
-    <div className="field"><label># Parejas</label><input name="go_parejas" type="text"  value={data.go_parejas || ''} onChange={e => onChange('go_parejas', e.target.value)} /></div>
-    <div className="field"><label>MAC</label><input name="go_mac" type="text"  value={data.go_mac || ''} onChange={e => onChange('go_mac', e.target.value)} /></div>
-    <div className="field"><label>Menopausia</label><input name="go_meno" type="text"  value={data.go_meno || ''} onChange={e => onChange('go_meno', e.target.value)} /></div>
-    <div className="field"><label>Últ. Papanicolau</label><input name="go_pap" type="text"  value={data.go_pap || ''} onChange={e => onChange('go_pap', e.target.value)} /></div>
-    <div className="field"><label>Resultado Pap</label><input name="go_pap_res" type="text"  value={data.go_pap_res || ''} onChange={e => onChange('go_pap_res', e.target.value)} /></div>
-    <div className="field"><label>Embarazo actual</label><input name="go_emb" type="text"  value={data.go_emb || ''} onChange={e => onChange('go_emb', e.target.value)} /></div>
-    <div className="field"><label>FPP</label><input name="go_fpp" type="text"  value={data.go_fpp || ''} onChange={e => onChange('go_fpp', e.target.value)} /></div>
-    <div className="field full"><label>Otros / Observaciones</label><input name="go_otros" type="text"  value={data.go_otros || ''} onChange={e => onChange('go_otros', e.target.value)} /></div>
+    <div className="field"><label>Menarca</label><input name="go_menarca" type="text"  value={localData.go_menarca || ''} onChange={e => handleLocalChange('go_menarca', e.target.value)} /></div>
+    <div className="field"><label>Ciclos / Ritmo</label><input name="go_ciclos" type="text"  value={localData.go_ciclos || ''} onChange={e => handleLocalChange('go_ciclos', e.target.value)} /></div>
+    <div className="field"><label>FUM</label><input name="go_fum" type="text"  value={localData.go_fum || ''} onChange={e => handleLocalChange('go_fum', e.target.value)} /></div>
+    <div className="field"><label>IVSA</label><input name="go_ivsa" type="text"  value={localData.go_ivsa || ''} onChange={e => handleLocalChange('go_ivsa', e.target.value)} /></div>
+    <div className="field"><label>Gestas (G)</label><input name="go_g" type="text"  value={localData.go_g || ''} onChange={e => handleLocalChange('go_g', e.target.value)} /></div>
+    <div className="field"><label>Partos (P)</label><input name="go_p" type="text"  value={localData.go_p || ''} onChange={e => handleLocalChange('go_p', e.target.value)} /></div>
+    <div className="field"><label>Cesáreas (C)</label><input name="go_c" type="text"  value={localData.go_c || ''} onChange={e => handleLocalChange('go_c', e.target.value)} /></div>
+    <div className="field"><label>Abortos (A)</label><input name="go_a" type="text"  value={localData.go_a || ''} onChange={e => handleLocalChange('go_a', e.target.value)} /></div>
+    <div className="field"><label>Ectópicos</label><input name="go_ect" type="text"  value={localData.go_ect || ''} onChange={e => handleLocalChange('go_ect', e.target.value)} /></div>
+    <div className="field"><label># Parejas</label><input name="go_parejas" type="text"  value={localData.go_parejas || ''} onChange={e => handleLocalChange('go_parejas', e.target.value)} /></div>
+    <div className="field"><label>MAC</label><input name="go_mac" type="text"  value={localData.go_mac || ''} onChange={e => handleLocalChange('go_mac', e.target.value)} /></div>
+    <div className="field"><label>Menopausia</label><input name="go_meno" type="text"  value={localData.go_meno || ''} onChange={e => handleLocalChange('go_meno', e.target.value)} /></div>
+    <div className="field"><label>Últ. Papanicolau</label><input name="go_pap" type="text"  value={localData.go_pap || ''} onChange={e => handleLocalChange('go_pap', e.target.value)} /></div>
+    <div className="field"><label>Resultado Pap</label><input name="go_pap_res" type="text"  value={localData.go_pap_res || ''} onChange={e => handleLocalChange('go_pap_res', e.target.value)} /></div>
+    <div className="field"><label>Embarazo actual</label><input name="go_emb" type="text"  value={localData.go_emb || ''} onChange={e => handleLocalChange('go_emb', e.target.value)} /></div>
+    <div className="field"><label>FPP</label><input name="go_fpp" type="text"  value={localData.go_fpp || ''} onChange={e => handleLocalChange('go_fpp', e.target.value)} /></div>
+    <div className="field full"><label>Otros / Observaciones</label><input name="go_otros" type="text"  value={localData.go_otros || ''} onChange={e => handleLocalChange('go_otros', e.target.value)} /></div>
   </div>
   </div>
 
@@ -273,127 +297,127 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     <div className="lab">DIGESTIVO</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="dig_dolor"  checked={!!data.dig_dolor} onChange={e => onChange('dig_dolor', e.target.checked)} /> Dolor</label>
-        <label><input type="checkbox" name="dig_naus"  checked={!!data.dig_naus} onChange={e => onChange('dig_naus', e.target.checked)} /> Náuseas</label>
-        <label><input type="checkbox" name="dig_vom"  checked={!!data.dig_vom} onChange={e => onChange('dig_vom', e.target.checked)} /> Vómito</label>
-        <label><input type="checkbox" name="dig_diar"  checked={!!data.dig_diar} onChange={e => onChange('dig_diar', e.target.checked)} /> Diarrea</label>
-        <label><input type="checkbox" name="dig_estr"  checked={!!data.dig_estr} onChange={e => onChange('dig_estr', e.target.checked)} /> Estreñimiento</label>
-        <label><input type="checkbox" name="dig_agr"  checked={!!data.dig_agr} onChange={e => onChange('dig_agr', e.target.checked)} /> Agruras</label>
-        <label><input type="checkbox" name="dig_dist"  checked={!!data.dig_dist} onChange={e => onChange('dig_dist', e.target.checked)} /> Distensión</label>
-        <label><input type="checkbox" name="dig_mel"  checked={!!data.dig_mel} onChange={e => onChange('dig_mel', e.target.checked)} /> Melena</label>
-        <label><input type="checkbox" name="dig_hem"  checked={!!data.dig_hem} onChange={e => onChange('dig_hem', e.target.checked)} /> Hematemesis</label>
+        <label><input type="checkbox" name="dig_dolor"  checked={!!localData.dig_dolor} onChange={e => handleLocalChange('dig_dolor', e.target.checked)} /> Dolor</label>
+        <label><input type="checkbox" name="dig_naus"  checked={!!localData.dig_naus} onChange={e => handleLocalChange('dig_naus', e.target.checked)} /> Náuseas</label>
+        <label><input type="checkbox" name="dig_vom"  checked={!!localData.dig_vom} onChange={e => handleLocalChange('dig_vom', e.target.checked)} /> Vómito</label>
+        <label><input type="checkbox" name="dig_diar"  checked={!!localData.dig_diar} onChange={e => handleLocalChange('dig_diar', e.target.checked)} /> Diarrea</label>
+        <label><input type="checkbox" name="dig_estr"  checked={!!localData.dig_estr} onChange={e => handleLocalChange('dig_estr', e.target.checked)} /> Estreñimiento</label>
+        <label><input type="checkbox" name="dig_agr"  checked={!!localData.dig_agr} onChange={e => handleLocalChange('dig_agr', e.target.checked)} /> Agruras</label>
+        <label><input type="checkbox" name="dig_dist"  checked={!!localData.dig_dist} onChange={e => handleLocalChange('dig_dist', e.target.checked)} /> Distensión</label>
+        <label><input type="checkbox" name="dig_mel"  checked={!!localData.dig_mel} onChange={e => handleLocalChange('dig_mel', e.target.checked)} /> Melena</label>
+        <label><input type="checkbox" name="dig_hem"  checked={!!localData.dig_hem} onChange={e => handleLocalChange('dig_hem', e.target.checked)} /> Hematemesis</label>
       </div>
-      <textarea name="dig_det" placeholder="Detalle / NEGADO" value={data.dig_det || ''} onChange={e => onChange('dig_det', e.target.value)} />
+      <textarea name="dig_det" placeholder="Detalle / NEGADO" value={localData.dig_det || ''} onChange={e => handleLocalChange('dig_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
     <div className="lab">RESPIRATORIO</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="resp_tos"  checked={!!data.resp_tos} onChange={e => onChange('resp_tos', e.target.checked)} /> Tos</label>
-        <label><input type="checkbox" name="resp_disn"  checked={!!data.resp_disn} onChange={e => onChange('resp_disn', e.target.checked)} /> Disnea</label>
-        <label><input type="checkbox" name="resp_dolor"  checked={!!data.resp_dolor} onChange={e => onChange('resp_dolor', e.target.checked)} /> Dolor torácico</label>
-        <label><input type="checkbox" name="resp_exp"  checked={!!data.resp_exp} onChange={e => onChange('resp_exp', e.target.checked)} /> Expectoración</label>
-        <label><input type="checkbox" name="resp_hem"  checked={!!data.resp_hem} onChange={e => onChange('resp_hem', e.target.checked)} /> Hemoptisis</label>
-        <label><input type="checkbox" name="resp_sib"  checked={!!data.resp_sib} onChange={e => onChange('resp_sib', e.target.checked)} /> Sibilancias</label>
+        <label><input type="checkbox" name="resp_tos"  checked={!!localData.resp_tos} onChange={e => handleLocalChange('resp_tos', e.target.checked)} /> Tos</label>
+        <label><input type="checkbox" name="resp_disn"  checked={!!localData.resp_disn} onChange={e => handleLocalChange('resp_disn', e.target.checked)} /> Disnea</label>
+        <label><input type="checkbox" name="resp_dolor"  checked={!!localData.resp_dolor} onChange={e => handleLocalChange('resp_dolor', e.target.checked)} /> Dolor torácico</label>
+        <label><input type="checkbox" name="resp_exp"  checked={!!localData.resp_exp} onChange={e => handleLocalChange('resp_exp', e.target.checked)} /> Expectoración</label>
+        <label><input type="checkbox" name="resp_hem"  checked={!!localData.resp_hem} onChange={e => handleLocalChange('resp_hem', e.target.checked)} /> Hemoptisis</label>
+        <label><input type="checkbox" name="resp_sib"  checked={!!localData.resp_sib} onChange={e => handleLocalChange('resp_sib', e.target.checked)} /> Sibilancias</label>
       </div>
-      <textarea name="resp_det" placeholder="Detalle / NEGADO" value={data.resp_det || ''} onChange={e => onChange('resp_det', e.target.value)} />
+      <textarea name="resp_det" placeholder="Detalle / NEGADO" value={localData.resp_det || ''} onChange={e => handleLocalChange('resp_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
     <div className="lab">CARDIOVASCULAR</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="cv_palp"  checked={!!data.cv_palp} onChange={e => onChange('cv_palp', e.target.checked)} /> Palpitaciones</label>
-        <label><input type="checkbox" name="cv_dolor"  checked={!!data.cv_dolor} onChange={e => onChange('cv_dolor', e.target.checked)} /> Dolor precordial</label>
-        <label><input type="checkbox" name="cv_disn"  checked={!!data.cv_disn} onChange={e => onChange('cv_disn', e.target.checked)} /> Disnea esfuerzo</label>
-        <label><input type="checkbox" name="cv_edema"  checked={!!data.cv_edema} onChange={e => onChange('cv_edema', e.target.checked)} /> Edema</label>
-        <label><input type="checkbox" name="cv_sinc"  checked={!!data.cv_sinc} onChange={e => onChange('cv_sinc', e.target.checked)} /> Síncope</label>
-        <label><input type="checkbox" name="cv_clau"  checked={!!data.cv_clau} onChange={e => onChange('cv_clau', e.target.checked)} /> Claudicación</label>
+        <label><input type="checkbox" name="cv_palp"  checked={!!localData.cv_palp} onChange={e => handleLocalChange('cv_palp', e.target.checked)} /> Palpitaciones</label>
+        <label><input type="checkbox" name="cv_dolor"  checked={!!localData.cv_dolor} onChange={e => handleLocalChange('cv_dolor', e.target.checked)} /> Dolor precordial</label>
+        <label><input type="checkbox" name="cv_disn"  checked={!!localData.cv_disn} onChange={e => handleLocalChange('cv_disn', e.target.checked)} /> Disnea esfuerzo</label>
+        <label><input type="checkbox" name="cv_edema"  checked={!!localData.cv_edema} onChange={e => handleLocalChange('cv_edema', e.target.checked)} /> Edema</label>
+        <label><input type="checkbox" name="cv_sinc"  checked={!!localData.cv_sinc} onChange={e => handleLocalChange('cv_sinc', e.target.checked)} /> Síncope</label>
+        <label><input type="checkbox" name="cv_clau"  checked={!!localData.cv_clau} onChange={e => handleLocalChange('cv_clau', e.target.checked)} /> Claudicación</label>
       </div>
-      <textarea name="cv_det" placeholder="Detalle / NEGADO" value={data.cv_det || ''} onChange={e => onChange('cv_det', e.target.value)} />
+      <textarea name="cv_det" placeholder="Detalle / NEGADO" value={localData.cv_det || ''} onChange={e => handleLocalChange('cv_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
     <div className="lab">GENITOURINARIO</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="gu_disu"  checked={!!data.gu_disu} onChange={e => onChange('gu_disu', e.target.checked)} /> Disuria</label>
-        <label><input type="checkbox" name="gu_pola"  checked={!!data.gu_pola} onChange={e => onChange('gu_pola', e.target.checked)} /> Polaquiuria</label>
-        <label><input type="checkbox" name="gu_hem"  checked={!!data.gu_hem} onChange={e => onChange('gu_hem', e.target.checked)} /> Hematúria</label>
-        <label><input type="checkbox" name="gu_sec"  checked={!!data.gu_sec} onChange={e => onChange('gu_sec', e.target.checked)} /> Secreción</label>
-        <label><input type="checkbox" name="gu_inc"  checked={!!data.gu_inc} onChange={e => onChange('gu_inc', e.target.checked)} /> Incontinencia</label>
-        <label><input type="checkbox" name="gu_lumb"  checked={!!data.gu_lumb} onChange={e => onChange('gu_lumb', e.target.checked)} /> Dolor lumbar</label>
-        <label><input type="checkbox" name="gu_disp"  checked={!!data.gu_disp} onChange={e => onChange('gu_disp', e.target.checked)} /> Dispareunia</label>
+        <label><input type="checkbox" name="gu_disu"  checked={!!localData.gu_disu} onChange={e => handleLocalChange('gu_disu', e.target.checked)} /> Disuria</label>
+        <label><input type="checkbox" name="gu_pola"  checked={!!localData.gu_pola} onChange={e => handleLocalChange('gu_pola', e.target.checked)} /> Polaquiuria</label>
+        <label><input type="checkbox" name="gu_hem"  checked={!!localData.gu_hem} onChange={e => handleLocalChange('gu_hem', e.target.checked)} /> Hematúria</label>
+        <label><input type="checkbox" name="gu_sec"  checked={!!localData.gu_sec} onChange={e => handleLocalChange('gu_sec', e.target.checked)} /> Secreción</label>
+        <label><input type="checkbox" name="gu_inc"  checked={!!localData.gu_inc} onChange={e => handleLocalChange('gu_inc', e.target.checked)} /> Incontinencia</label>
+        <label><input type="checkbox" name="gu_lumb"  checked={!!localData.gu_lumb} onChange={e => handleLocalChange('gu_lumb', e.target.checked)} /> Dolor lumbar</label>
+        <label><input type="checkbox" name="gu_disp"  checked={!!localData.gu_disp} onChange={e => handleLocalChange('gu_disp', e.target.checked)} /> Dispareunia</label>
       </div>
-      <textarea name="gu_det" placeholder="Detalle / NEGADO" value={data.gu_det || ''} onChange={e => onChange('gu_det', e.target.value)} />
+      <textarea name="gu_det" placeholder="Detalle / NEGADO" value={localData.gu_det || ''} onChange={e => handleLocalChange('gu_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
     <div className="lab">SISTEMA NERVIOSO</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="sn_cef"  checked={!!data.sn_cef} onChange={e => onChange('sn_cef', e.target.checked)} /> Cefalea</label>
-        <label><input type="checkbox" name="sn_mar"  checked={!!data.sn_mar} onChange={e => onChange('sn_mar', e.target.checked)} /> Mareo</label>
-        <label><input type="checkbox" name="sn_ver"  checked={!!data.sn_ver} onChange={e => onChange('sn_ver', e.target.checked)} /> Vértigo</label>
-        <label><input type="checkbox" name="sn_conv"  checked={!!data.sn_conv} onChange={e => onChange('sn_conv', e.target.checked)} /> Convulsiones</label>
-        <label><input type="checkbox" name="sn_par"  checked={!!data.sn_par} onChange={e => onChange('sn_par', e.target.checked)} /> Parestesias</label>
-        <label><input type="checkbox" name="sn_deb"  checked={!!data.sn_deb} onChange={e => onChange('sn_deb', e.target.checked)} /> Debilidad</label>
-        <label><input type="checkbox" name="sn_vis"  checked={!!data.sn_vis} onChange={e => onChange('sn_vis', e.target.checked)} /> Alt. visión/audición/olfato</label>
+        <label><input type="checkbox" name="sn_cef"  checked={!!localData.sn_cef} onChange={e => handleLocalChange('sn_cef', e.target.checked)} /> Cefalea</label>
+        <label><input type="checkbox" name="sn_mar"  checked={!!localData.sn_mar} onChange={e => handleLocalChange('sn_mar', e.target.checked)} /> Mareo</label>
+        <label><input type="checkbox" name="sn_ver"  checked={!!localData.sn_ver} onChange={e => handleLocalChange('sn_ver', e.target.checked)} /> Vértigo</label>
+        <label><input type="checkbox" name="sn_conv"  checked={!!localData.sn_conv} onChange={e => handleLocalChange('sn_conv', e.target.checked)} /> Convulsiones</label>
+        <label><input type="checkbox" name="sn_par"  checked={!!localData.sn_par} onChange={e => handleLocalChange('sn_par', e.target.checked)} /> Parestesias</label>
+        <label><input type="checkbox" name="sn_deb"  checked={!!localData.sn_deb} onChange={e => handleLocalChange('sn_deb', e.target.checked)} /> Debilidad</label>
+        <label><input type="checkbox" name="sn_vis"  checked={!!localData.sn_vis} onChange={e => handleLocalChange('sn_vis', e.target.checked)} /> Alt. visión/audición/olfato</label>
       </div>
-      <textarea name="sn_det" placeholder="Detalle / NEGADO" value={data.sn_det || ''} onChange={e => onChange('sn_det', e.target.value)} />
+      <textarea name="sn_det" placeholder="Detalle / NEGADO" value={localData.sn_det || ''} onChange={e => handleLocalChange('sn_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
     <div className="lab">MÚSCULO-ESQUELÉTICO</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="me_mia"  checked={!!data.me_mia} onChange={e => onChange('me_mia', e.target.checked)} /> Mialgias</label>
-        <label><input type="checkbox" name="me_art"  checked={!!data.me_art} onChange={e => onChange('me_art', e.target.checked)} /> Artralgias</label>
-        <label><input type="checkbox" name="me_rig"  checked={!!data.me_rig} onChange={e => onChange('me_rig', e.target.checked)} /> Rigidez</label>
-        <label><input type="checkbox" name="me_lim"  checked={!!data.me_lim} onChange={e => onChange('me_lim', e.target.checked)} /> Limitación mov</label>
-        <label><input type="checkbox" name="me_con"  checked={!!data.me_con} onChange={e => onChange('me_con', e.target.checked)} /> Contractura</label>
-        <label><input type="checkbox" name="me_dol"  checked={!!data.me_dol} onChange={e => onChange('me_dol', e.target.checked)} /> Dolor cervical/dorsal/lumbar</label>
+        <label><input type="checkbox" name="me_mia"  checked={!!localData.me_mia} onChange={e => handleLocalChange('me_mia', e.target.checked)} /> Mialgias</label>
+        <label><input type="checkbox" name="me_art"  checked={!!localData.me_art} onChange={e => handleLocalChange('me_art', e.target.checked)} /> Artralgias</label>
+        <label><input type="checkbox" name="me_rig"  checked={!!localData.me_rig} onChange={e => handleLocalChange('me_rig', e.target.checked)} /> Rigidez</label>
+        <label><input type="checkbox" name="me_lim"  checked={!!localData.me_lim} onChange={e => handleLocalChange('me_lim', e.target.checked)} /> Limitación mov</label>
+        <label><input type="checkbox" name="me_con"  checked={!!localData.me_con} onChange={e => handleLocalChange('me_con', e.target.checked)} /> Contractura</label>
+        <label><input type="checkbox" name="me_dol"  checked={!!localData.me_dol} onChange={e => handleLocalChange('me_dol', e.target.checked)} /> Dolor cervical/dorsal/lumbar</label>
       </div>
-      <textarea name="me_det" placeholder="Detalle / NEGADO" value={data.me_det || ''} onChange={e => onChange('me_det', e.target.value)} />
+      <textarea name="me_det" placeholder="Detalle / NEGADO" value={localData.me_det || ''} onChange={e => handleLocalChange('me_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
     <div className="lab">ENDÓCRINO / METAB.</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="en_poliu"  checked={!!data.en_poliu} onChange={e => onChange('en_poliu', e.target.checked)} /> Poliuria</label>
-        <label><input type="checkbox" name="en_polid"  checked={!!data.en_polid} onChange={e => onChange('en_polid', e.target.checked)} /> Polidipsia</label>
-        <label><input type="checkbox" name="en_polif"  checked={!!data.en_polif} onChange={e => onChange('en_polif', e.target.checked)} /> Polifagia</label>
-        <label><input type="checkbox" name="en_peso"  checked={!!data.en_peso} onChange={e => onChange('en_peso', e.target.checked)} /> Pérdida/ganancia peso</label>
-        <label><input type="checkbox" name="en_temp"  checked={!!data.en_temp} onChange={e => onChange('en_temp', e.target.checked)} /> Intol. calor/frío</label>
+        <label><input type="checkbox" name="en_poliu"  checked={!!localData.en_poliu} onChange={e => handleLocalChange('en_poliu', e.target.checked)} /> Poliuria</label>
+        <label><input type="checkbox" name="en_polid"  checked={!!localData.en_polid} onChange={e => handleLocalChange('en_polid', e.target.checked)} /> Polidipsia</label>
+        <label><input type="checkbox" name="en_polif"  checked={!!localData.en_polif} onChange={e => handleLocalChange('en_polif', e.target.checked)} /> Polifagia</label>
+        <label><input type="checkbox" name="en_peso"  checked={!!localData.en_peso} onChange={e => handleLocalChange('en_peso', e.target.checked)} /> Pérdida/ganancia peso</label>
+        <label><input type="checkbox" name="en_temp"  checked={!!localData.en_temp} onChange={e => handleLocalChange('en_temp', e.target.checked)} /> Intol. calor/frío</label>
       </div>
-      <textarea name="en_det" placeholder="Detalle / NEGADO" value={data.en_det || ''} onChange={e => onChange('en_det', e.target.value)} />
+      <textarea name="en_det" placeholder="Detalle / NEGADO" value={localData.en_det || ''} onChange={e => handleLocalChange('en_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
     <div className="lab">PIEL Y ANEXOS</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="piel_pru"  checked={!!data.piel_pru} onChange={e => onChange('piel_pru', e.target.checked)} /> Prurito</label>
-        <label><input type="checkbox" name="piel_eru"  checked={!!data.piel_eru} onChange={e => onChange('piel_eru', e.target.checked)} /> Erupciones</label>
-        <label><input type="checkbox" name="piel_ulc"  checked={!!data.piel_ulc} onChange={e => onChange('piel_ulc', e.target.checked)} /> Úlceras</label>
-        <label><input type="checkbox" name="piel_col"  checked={!!data.piel_col} onChange={e => onChange('piel_col', e.target.checked)} /> Cambio coloración</label>
-        <label><input type="checkbox" name="piel_cab"  checked={!!data.piel_cab} onChange={e => onChange('piel_cab', e.target.checked)} /> Caída cabello</label>
+        <label><input type="checkbox" name="piel_pru"  checked={!!localData.piel_pru} onChange={e => handleLocalChange('piel_pru', e.target.checked)} /> Prurito</label>
+        <label><input type="checkbox" name="piel_eru"  checked={!!localData.piel_eru} onChange={e => handleLocalChange('piel_eru', e.target.checked)} /> Erupciones</label>
+        <label><input type="checkbox" name="piel_ulc"  checked={!!localData.piel_ulc} onChange={e => handleLocalChange('piel_ulc', e.target.checked)} /> Úlceras</label>
+        <label><input type="checkbox" name="piel_col"  checked={!!localData.piel_col} onChange={e => handleLocalChange('piel_col', e.target.checked)} /> Cambio coloración</label>
+        <label><input type="checkbox" name="piel_cab"  checked={!!localData.piel_cab} onChange={e => handleLocalChange('piel_cab', e.target.checked)} /> Caída cabello</label>
       </div>
-      <textarea name="piel_det" placeholder="Detalle / NEGADO" value={data.piel_det || ''} onChange={e => onChange('piel_det', e.target.value)} />
+      <textarea name="piel_det" placeholder="Detalle / NEGADO" value={localData.piel_det || ''} onChange={e => handleLocalChange('piel_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
     <div className="lab">HEMATOLÓGICO</div>
     <div className="cont">
       <div className="checks">
-        <label><input type="checkbox" name="hem_sang"  checked={!!data.hem_sang} onChange={e => onChange('hem_sang', e.target.checked)} /> Sangrado fácil</label>
-        <label><input type="checkbox" name="hem_equ"  checked={!!data.hem_equ} onChange={e => onChange('hem_equ', e.target.checked)} /> Equimosis</label>
-        <label><input type="checkbox" name="hem_pet"  checked={!!data.hem_pet} onChange={e => onChange('hem_pet', e.target.checked)} /> Petequias</label>
-        <label><input type="checkbox" name="hem_ade"  checked={!!data.hem_ade} onChange={e => onChange('hem_ade', e.target.checked)} /> Adenopatías</label>
+        <label><input type="checkbox" name="hem_sang"  checked={!!localData.hem_sang} onChange={e => handleLocalChange('hem_sang', e.target.checked)} /> Sangrado fácil</label>
+        <label><input type="checkbox" name="hem_equ"  checked={!!localData.hem_equ} onChange={e => handleLocalChange('hem_equ', e.target.checked)} /> Equimosis</label>
+        <label><input type="checkbox" name="hem_pet"  checked={!!localData.hem_pet} onChange={e => handleLocalChange('hem_pet', e.target.checked)} /> Petequias</label>
+        <label><input type="checkbox" name="hem_ade"  checked={!!localData.hem_ade} onChange={e => handleLocalChange('hem_ade', e.target.checked)} /> Adenopatías</label>
       </div>
-      <textarea name="hem_det" placeholder="Detalle / NEGADO" value={data.hem_det || ''} onChange={e => onChange('hem_det', e.target.value)} />
+      <textarea name="hem_det" placeholder="Detalle / NEGADO" value={localData.hem_det || ''} onChange={e => handleLocalChange('hem_det', e.target.value)} />
     </div>
   </div>
 
@@ -401,33 +425,33 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="sec">9. EXPLORACIÓN FÍSICA</div>
   <div className="sub">SIGNOS VITALES Y SOMATOMETRÍA</div>
   <div className="grid g4">
-    <div className="field"><label>Peso (kg)</label><div className="sv-field-wrap"><input name="peso" type="text" inputMode="decimal" placeholder="70"  value={data.peso || ''} onChange={e => onChange('peso', e.target.value)} /><span className="sv-unit-suffix">kg</span></div></div>
-    <div className="field"><label>Talla (cm)</label><div className="sv-field-wrap"><input name="talla" type="text" inputMode="decimal" placeholder="170"  value={data.talla || ''} onChange={e => onChange('talla', e.target.value)} /><span className="sv-unit-suffix">cm</span></div></div>
-    <div className="field"><label>IMC</label><div className="sv-field-wrap"><input name="imc" type="text" placeholder="se calcula solo" readOnly tabIndex="-1" style={{ background: '#eef2f7', cursor: 'default' }} title="Calculado automáticamente: peso (kg) ÷ talla² (m)"  value={data.imc || ''} onChange={e => onChange('imc', e.target.value)} /><span className="sv-unit-suffix">kg/m²</span></div></div>
-    <div className="field"><label>PA (mmHg)</label><div className="sv-field-wrap"><input name="pa" type="text" placeholder="120/80"  value={data.pa || ''} onChange={e => onChange('pa', e.target.value)} /><span className="sv-unit-suffix">mmHg</span></div></div>
-    <div className="field"><label>FC (lpm)</label><div className="sv-field-wrap"><input name="fc" type="text" placeholder="80"  value={data.fc || ''} onChange={e => onChange('fc', e.target.value)} /><span className="sv-unit-suffix">lpm</span></div></div>
-    <div className="field"><label>FR (rpm)</label><div className="sv-field-wrap"><input name="fr" type="text" placeholder="16"  value={data.fr || ''} onChange={e => onChange('fr', e.target.value)} /><span className="sv-unit-suffix">rpm</span></div></div>
-    <div className="field"><label>Temp (°C)</label><div className="sv-field-wrap"><input name="temp" type="text" placeholder="36.5"  value={data.temp || ''} onChange={e => onChange('temp', e.target.value)} /><span className="sv-unit-suffix">°C</span></div></div>
-    <div className="field"><label>SatO₂ (%)</label><div className="sv-field-wrap"><input name="sato2" type="text" placeholder="98"  value={data.sato2 || ''} onChange={e => onChange('sato2', e.target.value)} /><span className="sv-unit-suffix">%</span></div></div>
+    <div className="field"><label>Peso (kg)</label><div className="sv-field-wrap"><input name="peso" type="text" inputMode="decimal" placeholder="70"  value={localData.peso || ''} onChange={e => handleLocalChange('peso', e.target.value)} /><span className="sv-unit-suffix">kg</span></div></div>
+    <div className="field"><label>Talla (cm)</label><div className="sv-field-wrap"><input name="talla" type="text" inputMode="decimal" placeholder="170"  value={localData.talla || ''} onChange={e => handleLocalChange('talla', e.target.value)} /><span className="sv-unit-suffix">cm</span></div></div>
+    <div className="field"><label>IMC</label><div className="sv-field-wrap"><input name="imc" type="text" placeholder="se calcula solo" readOnly tabIndex="-1" style={{ background: '#eef2f7', cursor: 'default' }} title="Calculado automáticamente: peso (kg) ÷ talla² (m)"  value={localData.imc || ''} onChange={e => handleLocalChange('imc', e.target.value)} /><span className="sv-unit-suffix">kg/m²</span></div></div>
+    <div className="field"><label>PA (mmHg)</label><div className="sv-field-wrap"><input name="pa" type="text" placeholder="120/80"  value={localData.pa || ''} onChange={e => handleLocalChange('pa', e.target.value)} /><span className="sv-unit-suffix">mmHg</span></div></div>
+    <div className="field"><label>FC (lpm)</label><div className="sv-field-wrap"><input name="fc" type="text" placeholder="80"  value={localData.fc || ''} onChange={e => handleLocalChange('fc', e.target.value)} /><span className="sv-unit-suffix">lpm</span></div></div>
+    <div className="field"><label>FR (rpm)</label><div className="sv-field-wrap"><input name="fr" type="text" placeholder="16"  value={localData.fr || ''} onChange={e => handleLocalChange('fr', e.target.value)} /><span className="sv-unit-suffix">rpm</span></div></div>
+    <div className="field"><label>Temp (°C)</label><div className="sv-field-wrap"><input name="temp" type="text" placeholder="36.5"  value={localData.temp || ''} onChange={e => handleLocalChange('temp', e.target.value)} /><span className="sv-unit-suffix">°C</span></div></div>
+    <div className="field"><label>SatO₂ (%)</label><div className="sv-field-wrap"><input name="sato2" type="text" placeholder="98"  value={localData.sato2 || ''} onChange={e => handleLocalChange('sato2', e.target.value)} /><span className="sv-unit-suffix">%</span></div></div>
   </div>
   <div className="grid">
-    <div className="field full"><label>Habitus exterior (edad aparente, marcha, actitud, cooperador, orientación ×3, Glasgow, estado general)</label><textarea name="habitus" rows={1} value={data.habitus || ''} onChange={e => onChange('habitus', e.target.value)} /></div>
-    <div className="field full"><label>Piel y anexos</label><textarea name="ef_piel" rows={1} value={data.ef_piel || ''} onChange={e => onChange('ef_piel', e.target.value)} /></div>
-    <div className="field full"><label>Cabeza y cuello</label><textarea name="ef_cabeza" rows={1} value={data.ef_cabeza || ''} onChange={e => onChange('ef_cabeza', e.target.value)} /></div>
-    <div className="field full"><label>Tórax / Pulmones</label><textarea name="ef_torax" rows={1} value={data.ef_torax || ''} onChange={e => onChange('ef_torax', e.target.value)} /></div>
-    <div className="field full"><label>Cardiovascular</label><textarea name="ef_cv" rows={1} value={data.ef_cv || ''} onChange={e => onChange('ef_cv', e.target.value)} /></div>
-    <div className="field full"><label>Abdomen</label><textarea name="ef_abd" rows={1} value={data.ef_abd || ''} onChange={e => onChange('ef_abd', e.target.value)} /></div>
-    <div className="field full"><label>Genitales</label><textarea name="ef_gen" rows={1} value={data.ef_gen || ''} onChange={e => onChange('ef_gen', e.target.value)} /></div>
-    <div className="field full"><label>Extremidades</label><textarea name="ef_ext" rows={1} value={data.ef_ext || ''} onChange={e => onChange('ef_ext', e.target.value)} /></div>
-    <div className="field full"><label>Neurológico</label><textarea name="ef_neuro" rows={1} value={data.ef_neuro || ''} onChange={e => onChange('ef_neuro', e.target.value)} /></div>
-    <div className="field full"><label>Columna / Músculo-esquelético</label><textarea name="ef_columna" rows={1} value={data.ef_columna || ''} onChange={e => onChange('ef_columna', e.target.value)} /></div>
+    <div className="field full"><label>Habitus exterior (edad aparente, marcha, actitud, cooperador, orientación ×3, Glasgow, estado general)</label><textarea name="habitus" rows={1} value={localData.habitus || ''} onChange={e => handleLocalChange('habitus', e.target.value)} /></div>
+    <div className="field full"><label>Piel y anexos</label><textarea name="ef_piel" rows={1} value={localData.ef_piel || ''} onChange={e => handleLocalChange('ef_piel', e.target.value)} /></div>
+    <div className="field full"><label>Cabeza y cuello</label><textarea name="ef_cabeza" rows={1} value={localData.ef_cabeza || ''} onChange={e => handleLocalChange('ef_cabeza', e.target.value)} /></div>
+    <div className="field full"><label>Tórax / Pulmones</label><textarea name="ef_torax" rows={1} value={localData.ef_torax || ''} onChange={e => handleLocalChange('ef_torax', e.target.value)} /></div>
+    <div className="field full"><label>Cardiovascular</label><textarea name="ef_cv" rows={1} value={localData.ef_cv || ''} onChange={e => handleLocalChange('ef_cv', e.target.value)} /></div>
+    <div className="field full"><label>Abdomen</label><textarea name="ef_abd" rows={1} value={localData.ef_abd || ''} onChange={e => handleLocalChange('ef_abd', e.target.value)} /></div>
+    <div className="field full"><label>Genitales</label><textarea name="ef_gen" rows={1} value={localData.ef_gen || ''} onChange={e => handleLocalChange('ef_gen', e.target.value)} /></div>
+    <div className="field full"><label>Extremidades</label><textarea name="ef_ext" rows={1} value={localData.ef_ext || ''} onChange={e => handleLocalChange('ef_ext', e.target.value)} /></div>
+    <div className="field full"><label>Neurológico</label><textarea name="ef_neuro" rows={1} value={localData.ef_neuro || ''} onChange={e => handleLocalChange('ef_neuro', e.target.value)} /></div>
+    <div className="field full"><label>Columna / Músculo-esquelético</label><textarea name="ef_columna" rows={1} value={localData.ef_columna || ''} onChange={e => handleLocalChange('ef_columna', e.target.value)} /></div>
   </div>
 
   
   <div className="sec">10. RESULTADOS DE ESTUDIOS DE LABORATORIO, GABINETE Y OTROS</div>
   <div className="sub">Incluir estudios previos y actuales (fechas y hallazgos relevantes)</div>
   <div className="grid">
-    <div className="field full"><label>Estudios</label><textarea name="estudios" rows={1} value={data.estudios || ''} onChange={e => onChange('estudios', e.target.value)} /></div>
+    <div className="field full"><label>Estudios</label><textarea name="estudios" rows={1} value={localData.estudios || ''} onChange={e => handleLocalChange('estudios', e.target.value)} /></div>
   </div>
 
     
@@ -459,7 +483,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         </div>
         <div id="cie_tags" style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}></div>
       </div>
-      <div className="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows={1} placeholder="Se llenan al agregar de la lista (también puedes escribir libremente)" value={data.dx || ''} onChange={e => onChange('dx', e.target.value)} /></div>
+      <div className="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows={1} placeholder="Se llenan al agregar de la lista (también puedes escribir libremente)" value={localData.dx || ''} onChange={e => handleLocalChange('dx', e.target.value)} /></div>
     </div>
   </div>
 
@@ -468,21 +492,21 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="prognostico-box">
     <div className="label-title">Pronóstico</div>
     <div className="prognostico-opts">
-      <label><input type="radio" name="pronostico" value="Bueno"  checked={data.pronostico === 'Bueno'} onChange={e => onChange('pronostico', 'Bueno')} /> Bueno</label>
-      <label><input type="radio" name="pronostico" value="Regular"  checked={data.pronostico === 'Regular'} onChange={e => onChange('pronostico', 'Regular')} /> Regular</label>
-      <label><input type="radio" name="pronostico" value="Malo"  checked={data.pronostico === 'Malo'} onChange={e => onChange('pronostico', 'Malo')} /> Malo</label>
-      <label><input type="radio" name="pronostico" value="Reservado"  checked={data.pronostico === 'Reservado'} onChange={e => onChange('pronostico', 'Reservado')} /> Reservado</label>
-      <label><input type="radio" name="pronostico" value="Grave"  checked={data.pronostico === 'Grave'} onChange={e => onChange('pronostico', 'Grave')} /> Grave</label>
-      <label><input type="radio" name="pronostico" value="Otro"  checked={data.pronostico === 'Otro'} onChange={e => onChange('pronostico', 'Otro')} /> Otro</label>
+      <label><input type="radio" name="pronostico" value="Bueno"  checked={localData.pronostico === 'Bueno'} onChange={e => handleLocalChange('pronostico', 'Bueno')} /> Bueno</label>
+      <label><input type="radio" name="pronostico" value="Regular"  checked={localData.pronostico === 'Regular'} onChange={e => handleLocalChange('pronostico', 'Regular')} /> Regular</label>
+      <label><input type="radio" name="pronostico" value="Malo"  checked={localData.pronostico === 'Malo'} onChange={e => handleLocalChange('pronostico', 'Malo')} /> Malo</label>
+      <label><input type="radio" name="pronostico" value="Reservado"  checked={localData.pronostico === 'Reservado'} onChange={e => handleLocalChange('pronostico', 'Reservado')} /> Reservado</label>
+      <label><input type="radio" name="pronostico" value="Grave"  checked={localData.pronostico === 'Grave'} onChange={e => handleLocalChange('pronostico', 'Grave')} /> Grave</label>
+      <label><input type="radio" name="pronostico" value="Otro"  checked={localData.pronostico === 'Otro'} onChange={e => handleLocalChange('pronostico', 'Otro')} /> Otro</label>
     </div>
-    <input name="pronostico_fund" type="text" placeholder="Fundamento del pronóstico" style={{ background: '#fff', border: '1px solid #bcd', padding: '6px 8px', width: '100%', borderRadius: '4px', boxSizing: 'border-box' }}  value={data.pronostico_fund || ''} onChange={e => onChange('pronostico_fund', e.target.value)} />
+    <input name="pronostico_fund" type="text" placeholder="Fundamento del pronóstico" style={{ background: '#fff', border: '1px solid #bcd', padding: '6px 8px', width: '100%', borderRadius: '4px', boxSizing: 'border-box' }}  value={localData.pronostico_fund || ''} onChange={e => handleLocalChange('pronostico_fund', e.target.value)} />
   </div>
 
   
   <div className="sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
   <div className="sub">Farmacológico + no farmacológico + interconsultas + estudios + recomendaciones + cita de control</div>
   <div className="grid">
-    <div className="field full"><label>Plan de manejo</label><textarea name="plan" rows={1} value={data.plan || ''} onChange={e => onChange('plan', e.target.value)} /></div>
+    <div className="field full"><label>Plan de manejo</label><textarea name="plan" rows={1} value={localData.plan || ''} onChange={e => handleLocalChange('plan', e.target.value)} /></div>
   </div>
 
   
@@ -492,31 +516,31 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     <div>
       <h4>DATOS DEL MÉDICO</h4>
       <label style={{ fontSize: '10px', fontWeight: '800', color: '#1e3a8a' }}>Médico / Médica que firma</label>
-      <select name="med_firmante_id" className="med-firmante-select" style={{ width: '100%', padding: '8px 10px', border: '1.5px solid #93c5fd', borderRadius: '8px', fontSize: '12.5px', fontWeight: '700', background: '#f0f9ff', marginBottom: '4px', boxSizing: 'border-box' }} value={data.med_firmante_id || ''} onChange={e => onChange('med_firmante_id', e.target.value)}>
+      <select name="med_firmante_id" className="med-firmante-select" style={{ width: '100%', padding: '8px 10px', border: '1.5px solid #93c5fd', borderRadius: '8px', fontSize: '12.5px', fontWeight: '700', background: '#f0f9ff', marginBottom: '4px', boxSizing: 'border-box' }} value={localData.med_firmante_id || ''} onChange={e => handleLocalChange('med_firmante_id', e.target.value)}>
         <option defaultValue="">— Seleccione médico firmante —</option>
       </select>
       <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '8px', lineHeight: '1.35' }}>Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Nombre completo</label>
-      <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)"  value={data.med_nombre || ''} onChange={e => onChange('med_nombre', e.target.value)} />
+      <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)"  value={localData.med_nombre || ''} onChange={e => handleLocalChange('med_nombre', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Cédula profesional</label>
-      <input name="med_cedula" type="text" placeholder="Cédula del firmante"  value={data.med_cedula || ''} onChange={e => onChange('med_cedula', e.target.value)} />
+      <input name="med_cedula" type="text" placeholder="Cédula del firmante"  value={localData.med_cedula || ''} onChange={e => handleLocalChange('med_cedula', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Universidad de egreso (opcional)</label>
-      <input name="med_universidad" type="text" placeholder="Ej. UABC, UNAM…"  value={data.med_universidad || ''} onChange={e => onChange('med_universidad', e.target.value)} />
+      <input name="med_universidad" type="text" placeholder="Ej. UABC, UNAM…"  value={localData.med_universidad || ''} onChange={e => handleLocalChange('med_universidad', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Carácter</label>
-      <input name="med_caracter" type="text"   value={data.med_caracter || ''} onChange={e => onChange('med_caracter', e.target.value)} />
+      <input name="med_caracter" type="text"   value={localData.med_caracter || ''} onChange={e => handleLocalChange('med_caracter', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Firma</label>
-      <input name="med_firma" type="text" placeholder="________________________"  value={data.med_firma || ''} onChange={e => onChange('med_firma', e.target.value)} />
+      <input name="med_firma" type="text" placeholder="________________________"  value={localData.med_firma || ''} onChange={e => handleLocalChange('med_firma', e.target.value)} />
     </div>
     <div>
       <h4>DATOS DEL ESTABLECIMIENTO</h4>
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Fecha y hora de elaboración</label>
-      <input name="med_fecha" type="datetime-local"  value={data.med_fecha || ''} onChange={e => onChange('med_fecha', e.target.value)} />
+      <input name="med_fecha" type="datetime-local"  value={localData.med_fecha || ''} onChange={e => handleLocalChange('med_fecha', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Establecimiento / Consultorio</label>
-      <input name="med_estab" type="text"  value={data.med_estab || ''} onChange={e => onChange('med_estab', e.target.value)} />
+      <input name="med_estab" type="text"  value={localData.med_estab || ''} onChange={e => handleLocalChange('med_estab', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Domicilio del establecimiento</label>
-      <input name="med_dom" type="text"  value={data.med_dom || ''} onChange={e => onChange('med_dom', e.target.value)} />
+      <input name="med_dom" type="text"  value={localData.med_dom || ''} onChange={e => handleLocalChange('med_dom', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Sello (si aplica)</label>
-      <input name="med_sello" type="text" placeholder="(espacio para sello)"  value={data.med_sello || ''} onChange={e => onChange('med_sello', e.target.value)} />
+      <input name="med_sello" type="text" placeholder="(espacio para sello)"  value={localData.med_sello || ''} onChange={e => handleLocalChange('med_sello', e.target.value)} />
     </div>
   </div>
 
@@ -535,3 +559,6 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     </div>
   );
 };
+
+
+
