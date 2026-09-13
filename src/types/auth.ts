@@ -11,7 +11,8 @@ export type UserRole =
 
 /** Pestañas del expediente del paciente en Urgencias. */
 export type ClinicalTabId =
-  | 'signos'
+  | 'hub'
+    | 'signos'
   | 'nota'
   | 'solicitudes'
   | 'receta'

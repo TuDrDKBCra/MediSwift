@@ -13,6 +13,7 @@ import { PatientSidebar } from './PatientSidebar';
 import { PatientQuickToolsRail } from './PatientQuickToolsRail';
 import { BrandLogo } from '../BrandLogo';
 import { SignosVitalesTab } from '../SignosVitalesTab';
+import { PatientVisitHub } from '../PatientVisitHub';
 import { HistoriaClinicaSuite } from '../clinical/HistoriaClinicaSuite';
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 import { SolicitudesTab } from '../SolicitudesTab';
@@ -252,6 +253,12 @@ export function UrgenciasWorkspace({
                     } ${theme.content}`}
                   >
 
+                  {activeTab === 'hub' && (
+                    <div className="w-full max-w-5xl mx-auto">
+                      <PatientVisitHub patient={activePatient} theme={theme} readOnly={tabReadOnly} canWrite={!tabReadOnly} onOpenTab={(tab) => onViewClinicalTab?.(tab as ClinicalTabId)} onSave={onSavePatient} actorName={uiProfile?.nombre} profile={uiProfile} />
+                    </div>
+                  )}
+
                   {activeTab === 'signos' && (
                     <SignosVitalesTab
                       patient={activePatient}
@@ -387,3 +394,5 @@ export function UrgenciasWorkspace({
     </div>
   );
 }
+
+

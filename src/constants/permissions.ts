@@ -73,12 +73,13 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   },
   enfermeria: {
     sections: ['urgencias', 'pacientes', 'comunicacion'],
-    tabs: { signos: 'write', solicitudes: 'write', receta: 'write', consentimiento: 'read' },
+    tabs: { hub: 'write', signos: 'write', solicitudes: 'write', receta: 'write', consentimiento: 'read' },
     actions: ['changeStatus', 'saveClinical'],
   },
   medico: {
     sections: ['urgencias', 'pacientes', 'reportes', 'comunicacion'],
     tabs: {
+      hub: 'write',
       signos: 'write',
       nota: 'write',
       solicitudes: 'write',
@@ -133,6 +134,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   administradora: {
     sections: ALL_SECTIONS,
     tabs: {
+      hub: 'write',
       signos: 'write',
       nota: 'write',
       solicitudes: 'write',
@@ -159,6 +161,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   director: {
     sections: ALL_SECTIONS.filter((s) => s !== 'usuarios'),
     tabs: {
+      hub: 'write',
       signos: 'write',
       nota: 'write',
       solicitudes: 'write',
@@ -231,3 +234,5 @@ export function isReadOnlyRole(_role: UserRole): boolean {
 export function requiresStaffIdentity(_role: UserRole): boolean {
   return false;
 }
+
+

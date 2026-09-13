@@ -188,6 +188,22 @@ export function PatientVisitHub({
       <div className="p-4">
         {panel === 'actual' && (
           <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <button
+                type="button"
+                onClick={() => onOpenTab('nota')}
+                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 font-black transition-all hover:-translate-y-0.5 hover:shadow-md ${theme.panelAlt} border-mdc-blue/30 text-mdc-blue hover:bg-blue-50 dark:hover:bg-mdc-blue/10`}
+              >
+                + NUEVA NOTA
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNom024Modal(true)}
+                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 font-black transition-all hover:-translate-y-0.5 hover:shadow-md ${theme.panelAlt} border-amber-500/30 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10`}
+              >
+                + NUEVA SOLICITUD / FORMATO
+              </button>
+            </div>
             <p className={`text-sm ${theme.muted}`}>
               Resumen de lo solicitado en esta visita (desde el ingreso).
             </p>
@@ -560,3 +576,5 @@ export function PatientVisitHub({
     </div>
   );
 }
+
+

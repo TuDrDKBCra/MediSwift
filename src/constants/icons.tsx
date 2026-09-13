@@ -101,6 +101,7 @@ import {
 } from 'lucide-react';
 
 export const MODULE_ICONS: Record<string, LucideIcon> = {
+  hub: LayoutGrid,
   signos: Activity,
   nota: FileText,
   solicitudes: FlaskConical,
@@ -227,3 +228,4 @@ export {
   Receipt,
   Columns,
 };
+
