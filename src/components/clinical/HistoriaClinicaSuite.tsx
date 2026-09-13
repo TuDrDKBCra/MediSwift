@@ -366,11 +366,12 @@ export function HistoriaClinicaSuite(props: Props) {
           [key]: value
         }
       };
-      saveHistory(updated);
+      historyRef.current = [...historyRef.current.slice(-19), prev];
+      futureRef.current = [];
       return updated;
     });
     scheduleAutosave();
-  }, [saveHistory, scheduleAutosave]);
+  }, [scheduleAutosave]);
 
   const updateField = (key: keyof NotaMedicaNom004, value: string) => {
     setNota((prev) => {
@@ -1810,6 +1811,8 @@ export function HistoriaClinicaSuite(props: Props) {
     </div>
   );
 }
+
+
 
 
 
