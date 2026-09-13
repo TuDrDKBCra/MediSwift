@@ -62,6 +62,7 @@ import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 import { printOfficialByTemplateId } from '../../utils/printOfficialClinical';
+import { printAcheSwiftHistoriaClinica } from '../../utils/printAcheSwiftHc';
 import { makeClinicalEvent, appendClinicalEvent } from '../../utils/clinicalEvents';
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import type {
@@ -902,11 +903,11 @@ export function HistoriaClinicaSuite(props: Props) {
         nota,
       });
       if (!success) {
-        ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
+        printAcheSwiftHistoriaClinica(patient, nota.acheSwiftData || {}, profile);
       }
     } else {
-      ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
-    }
+        printAcheSwiftHistoriaClinica(patient, nota.acheSwiftData || {}, profile);
+      }
   };
 
   const handleSaveActiveFormat = () => {
@@ -1300,7 +1301,7 @@ export function HistoriaClinicaSuite(props: Props) {
 
             <button
               type="button"
-              onClick={() => ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile)}
+              onClick={() => printAcheSwiftHistoriaClinica(patient, nota.acheSwiftData || {}, profile)}
               className="px-2.5 py-1.5 rounded-md text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 min-h-[36px]"
               title="Generar y previsualizar expediente clínico oficial en PDF"
             >
@@ -1809,3 +1810,6 @@ export function HistoriaClinicaSuite(props: Props) {
     </div>
   );
 }
+
+
+
