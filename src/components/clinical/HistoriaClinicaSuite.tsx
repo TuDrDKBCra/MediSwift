@@ -55,6 +55,7 @@ import { ClinicalEditorToolbar } from './ClinicalEditorToolbar';
 import { Cie10ContextModal } from './Cie10ContextModal';
 import { firestoreErrorMessage } from '../../utils/firestore';
 import { LetterSheetCanvas } from './LetterSheetCanvas';
+import { ClinicalErrorBoundary } from '../layout/ClinicalErrorBoundary';
 import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
@@ -2794,13 +2795,15 @@ export function HistoriaClinicaSuite(props: Props) {
               {/* COLUMNA DERECHA SPLIT SCREEN (50% en pantallas grandes): Visor oficial de aseguradora en tiempo real */}
               {isSplitInsuranceOpen && (
                 <div className="min-w-0 w-full sticky top-1 bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-slate-300 dark:border-slate-700 p-2 overflow-hidden">
-                  <SplitInsuranceLiveViewer
-                    patient={patient}
-                    nota={nota}
-                    profile={profile}
-                    onClose={() => setIsSplitInsuranceOpen(false)}
-                    selectedAseguradora={patient.aseguradora || 'qualitas'}
-                  />
+                  <ClinicalErrorBoundary fallbackTitle="No se pudo cargar el formato de aseguradora">
+                    <SplitInsuranceLiveViewer
+                      patient={patient}
+                      nota={nota}
+                      profile={profile}
+                      onClose={() => setIsSplitInsuranceOpen(false)}
+                      selectedAseguradora={patient.aseguradora || 'qualitas'}
+                    />
+                  </ClinicalErrorBoundary>
                 </div>
               )}
             </div>

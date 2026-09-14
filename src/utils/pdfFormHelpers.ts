@@ -12,8 +12,9 @@ const SINGLE_PREFIX_PARTICLES = new Set([
   'del', 'san', 'santa', 'santo', 'van', 'von', 'da', 'di', 'la', 'las', 'los', 'el', 'mc', 'mac'
 ]);
 
-export function tokenizeCompound(str: string): string[] {
-  const words = (str || '').trim().split(/\s+/).filter(Boolean);
+export function tokenizeCompound(str: unknown): string[] {
+  const raw = typeof str === 'string' ? str : (str ? String(str) : '');
+  const words = raw.trim().split(/\s+/).filter(Boolean);
   const result: string[] = [];
   let i = 0;
   while (i < words.length) {
@@ -67,8 +68,9 @@ export function tokenizeCompound(str: string): string[] {
   return result;
 }
 
-export function parseMexicanFullName(input: string): StructuredName {
-  const clean = (input || '').trim().replace(/\s+/g, ' ');
+export function parseMexicanFullName(input: unknown): StructuredName {
+  const raw = typeof input === 'string' ? input : (input ? String(input) : '');
+  const clean = raw.trim().replace(/\s+/g, ' ');
   if (!clean) {
     return {
       primerNombre: '',
@@ -177,7 +179,7 @@ export function parseMexicanFullName(input: string): StructuredName {
   };
 }
 
-export function splitPatientName(fullName: string): {
+export function splitPatientName(fullName: unknown): {
   nombres: string;
   apellidoPaterno: string;
   apellidoMaterno: string;
@@ -215,7 +217,7 @@ export function formatPatientFullName(
 }
 
 export function patientSexo(patient: Patient): string {
-  const raw = (patient.sexo as string | undefined)?.trim();
+  const raw = typeof patient?.sexo === 'string' ? patient.sexo.trim() : (patient?.sexo ? String(patient.sexo).trim() : '');
   if (!raw) return '';
   const u = raw.toUpperCase();
   if (u === 'M' || u.startsWith('MASC')) return 'M';
@@ -224,7 +226,7 @@ export function patientSexo(patient: Patient): string {
 }
 
 export function formatSignosVitales(patient: Patient): string {
-  const sv = patient.signosVitales;
+  const sv = patient?.signosVitales;
   if (!sv) return '';
   const parts: string[] = [];
   if (sv.ta) parts.push(`TA: ${sv.ta}`);
@@ -233,7 +235,8 @@ export function formatSignosVitales(patient: Patient): string {
   if (sv.temp) parts.push(`T: ${sv.temp} °C`);
   if (sv.glucosa) parts.push(`Glucosa: ${sv.glucosa} mg/dL`);
   if (sv.satO2) parts.push(`Sat O₂: ${sv.satO2}%`);
-  if (sv.notasTriage?.trim()) parts.push(sv.notasTriage.trim());
+  const notas = typeof sv.notasTriage === 'string' ? sv.notasTriage.trim() : (sv.notasTriage ? String(sv.notasTriage).trim() : '');
+  if (notas) parts.push(notas);
   return parts.join(' · ');
 }
 
@@ -241,33 +244,39 @@ export function buildPadecimientoText(patient: Patient, hc?: NotaMedicaNom004): 
   const lines: string[] = [];
   const vitals = formatSignosVitales(patient);
   if (vitals) lines.push(`Signos vitales: ${vitals}`);
-  if (hc?.padecimientoActual?.trim()) lines.push(hc.padecimientoActual.trim());
-  if (hc?.exploracionFisica?.trim()) lines.push(`Exploración: ${hc.exploracionFisica.trim()}`);
+  const pad = typeof hc?.padecimientoActual === 'string' ? hc.padecimientoActual.trim() : (hc?.padecimientoActual ? String(hc.padecimientoActual).trim() : '');
+  if (pad) lines.push(pad);
+  const ef = typeof hc?.exploracionFisica === 'string' ? hc.exploracionFisica.trim() : (hc?.exploracionFisica ? String(hc.exploracionFisica).trim() : '');
+  if (ef) lines.push(`Exploración: ${ef}`);
   return lines.join('\n');
 }
 
 export function buildResumenMedico(patient: Patient, hc?: NotaMedicaNom004): string {
   const sections: string[] = [];
-  if (hc?.motivoConsulta?.trim()) sections.push(`Motivo: ${hc.motivoConsulta.trim()}`);
+  const motivo = typeof hc?.motivoConsulta === 'string' ? hc.motivoConsulta.trim() : (hc?.motivoConsulta ? String(hc.motivoConsulta).trim() : '');
+  if (motivo) sections.push(`Motivo: ${motivo}`);
   const pad = buildPadecimientoText(patient, hc);
   if (pad) sections.push(pad);
-  if (hc?.estudiosAuxiliares?.trim()) sections.push(`Estudios: ${hc.estudiosAuxiliares.trim()}`);
-  if (hc?.interrogatorioAparatosSistemas?.trim()) {
-    sections.push(`Interrogatorio: ${hc.interrogatorioAparatosSistemas.trim()}`);
+  const est = typeof hc?.estudiosAuxiliares === 'string' ? hc.estudiosAuxiliares.trim() : (hc?.estudiosAuxiliares ? String(hc.estudiosAuxiliares).trim() : '');
+  if (est) sections.push(`Estudios: ${est}`);
+  const inter = typeof hc?.interrogatorioAparatosSistemas === 'string' ? hc.interrogatorioAparatosSistemas.trim() : (hc?.interrogatorioAparatosSistemas ? String(hc.interrogatorioAparatosSistemas).trim() : '');
+  if (inter) {
+    sections.push(`Interrogatorio: ${inter}`);
   }
   return sections.join('\n\n');
 }
 
 export function recetaText(patient: Patient): string {
-  if (Array.isArray(patient.receta)) {
-    return patient.receta.map((r) => `• ${r.medicamento} — ${r.indicacion}`).join('\n');
+  if (Array.isArray(patient?.receta)) {
+    return patient.receta.map((r) => `• ${r?.medicamento || ''} — ${r?.indicacion || ''}`).join('\n');
   }
-  return typeof patient.receta === 'string' ? patient.receta : '';
+  return typeof patient?.receta === 'string' ? patient.receta : (patient?.receta ? String(patient.receta) : '');
 }
 
 export function buildTratamientoCompleto(patient: Patient, hc?: NotaMedicaNom004): string {
   const parts: string[] = [];
-  if (hc?.tratamientoPlan?.trim()) parts.push(hc.tratamientoPlan.trim());
+  const plan = typeof hc?.tratamientoPlan === 'string' ? hc.tratamientoPlan.trim() : (hc?.tratamientoPlan ? String(hc.tratamientoPlan).trim() : '');
+  if (plan) parts.push(plan);
   const rx = recetaText(patient);
   if (rx.trim()) parts.push(rx.trim());
   return parts.join('\n\n');

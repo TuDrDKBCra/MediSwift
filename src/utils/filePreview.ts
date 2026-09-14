@@ -153,13 +153,25 @@ export function openFilePreview(opts: OpenFilePreviewOptions): Window | null {
   </div>
   ${bodyPreview}
   <script>
-    document.getElementById('close').onclick = function () { window.close(); };
+    document.getElementById('close').onclick = function () {
+      try {
+        if (window.opener) {
+          window.close();
+        } else if (window.history && window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.close();
+        }
+      } catch (e) {
+        window.close();
+      }
+    };
   <\/script>
 </body>
 </html>`;
 
   const pageUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-  const win = window.open(pageUrl, '_blank', 'noopener,noreferrer');
+  const win = window.open(pageUrl, '_blank');
 
   if (!win) {
     URL.revokeObjectURL(pageUrl);

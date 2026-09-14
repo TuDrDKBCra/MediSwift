@@ -21,24 +21,31 @@ export async function fillChubbPdf(
   const pdfDoc = await PDFDocument.load(pdfBytes);
   const form = pdfDoc.getForm();
   const hc = patient.historiaClinicaNom004;
-  const parsed = (patient.primerNombre || patient.apellidoPaterno)
+  const pNom1 = typeof patient.primerNombre === 'string' ? patient.primerNombre.trim() : '';
+  const pNom2 = typeof patient.segundoNombre === 'string' ? patient.segundoNombre.trim() : '';
+  const pApP = typeof patient.apellidoPaterno === 'string' ? patient.apellidoPaterno.trim() : '';
+  const pApM = typeof patient.apellidoMaterno === 'string' ? patient.apellidoMaterno.trim() : '';
+
+  const parsed = (pNom1 || pApP)
     ? {
-        nombres: [patient.primerNombre, patient.segundoNombre].filter(Boolean).map((s) => s?.trim()).filter(Boolean).join(' '),
-        apellidoPaterno: patient.apellidoPaterno || '',
-        apellidoMaterno: patient.apellidoMaterno || '',
+        nombres: [pNom1, pNom2].filter(Boolean).join(' '),
+        apellidoPaterno: pApP,
+        apellidoMaterno: pApM,
       }
-    : splitPatientName(patient.nombre);
+    : splitPatientName(typeof patient.nombre === 'string' ? patient.nombre : String(patient.nombre || ''));
   const apellidos = [parsed.apellidoPaterno, parsed.apellidoMaterno].filter(Boolean).join(' ');
   const nombres = parsed.nombres;
   const ingreso = ingresoDateParts(patient);
   const medico = physicianFields(profile);
 
   const antGineco = [hc?.antecedentesHeredofamiliares, hc?.interrogatorioAparatosSistemas]
-    .filter((v) => v?.trim())
+    .map((v) => (typeof v === 'string' ? v.trim() : (v ? String(v).trim() : '')))
+    .filter(Boolean)
     .join('\n');
 
-  const estudiosLine = hc?.estudiosAuxiliares?.trim()
-    ? `Estudios auxiliares:\n${hc.estudiosAuxiliares.trim()}`
+  const estAux = typeof hc?.estudiosAuxiliares === 'string' ? hc.estudiosAuxiliares.trim() : (hc?.estudiosAuxiliares ? String(hc.estudiosAuxiliares).trim() : '');
+  const estudiosLine = estAux
+    ? `Estudios auxiliares:\n${estAux}`
     : '';
   const padecimiento = [buildPadecimientoText(patient, hc), estudiosLine].filter(Boolean).join('\n\n');
 

@@ -119,38 +119,47 @@ export async function fillQualitasPdf(
     hc?.antecedentesPersonalesNoPatologicos,
     hc?.antecedentesHeredofamiliares,
   ]
-    .filter((s) => s?.trim())
+    .map((s) => (typeof s === 'string' ? s.trim() : (s ? String(s).trim() : '')))
+    .filter(Boolean)
     .join(' | ');
   setField(form, 'Text138', ant.slice(0, 200));
 
   // Resumen médico (área principal)
   const signos = formatSignosVitales(patient);
+  const motivoStr = typeof hc?.motivoConsulta === 'string' ? hc.motivoConsulta.trim() : (hc?.motivoConsulta ? String(hc.motivoConsulta).trim() : '');
+  const padStr = typeof hc?.padecimientoActual === 'string' ? hc.padecimientoActual.trim() : (hc?.padecimientoActual ? String(hc.padecimientoActual).trim() : '');
+  const efStr = typeof hc?.exploracionFisica === 'string' ? hc.exploracionFisica.trim() : (hc?.exploracionFisica ? String(hc.exploracionFisica).trim() : '');
+  const auxStr = typeof hc?.estudiosAuxiliares === 'string' ? hc.estudiosAuxiliares.trim() : (hc?.estudiosAuxiliares ? String(hc.estudiosAuxiliares).trim() : '');
+
   const resumenParts = [
     signos ? `Signos vitales: ${signos}` : '',
-    hc?.motivoConsulta ? `Motivo: ${hc.motivoConsulta}` : '',
-    hc?.padecimientoActual ? `Padecimiento: ${hc.padecimientoActual}` : '',
-    hc?.exploracionFisica ? `Exploración: ${hc.exploracionFisica}` : '',
-    hc?.estudiosAuxiliares ? `Estudios: ${hc.estudiosAuxiliares}` : '',
+    motivoStr ? `Motivo: ${motivoStr}` : '',
+    padStr ? `Padecimiento: ${padStr}` : '',
+    efStr ? `Exploración: ${efStr}` : '',
+    auxStr ? `Estudios: ${auxStr}` : '',
     buildResumenMedico(patient, hc),
   ].filter(Boolean);
   setField(form, 'Text139', resumenParts.join('\n\n'));
 
   // Diagnóstico + CIE-10
-  let diag = hc?.diagnostico?.trim() ?? '';
-  if (hc?.codigoCie10?.trim()) {
+  let diag = typeof hc?.diagnostico === 'string' ? hc.diagnostico.trim() : (hc?.diagnostico ? String(hc.diagnostico).trim() : '');
+  const cie10 = typeof hc?.codigoCie10 === 'string' ? hc.codigoCie10.trim() : (hc?.codigoCie10 ? String(hc.codigoCie10).trim() : '');
+  if (cie10) {
     diag = diag
-      ? `${diag}\nCIE-10: ${hc.codigoCie10.trim()}`
-      : `CIE-10: ${hc.codigoCie10.trim()}`;
+      ? `${diag}\nCIE-10: ${cie10}`
+      : `CIE-10: ${cie10}`;
   }
   setField(form, 'Text140', diag);
 
   // Plan de manejo: marcar "Médico" si hay tratamiento
-  if (hc?.tratamientoPlan?.trim()) {
+  const planTx = typeof hc?.tratamientoPlan === 'string' ? hc.tratamientoPlan.trim() : (hc?.tratamientoPlan ? String(hc.tratamientoPlan).trim() : '');
+  const pronosTx = typeof hc?.pronostico === 'string' ? hc.pronostico.trim() : (hc?.pronostico ? String(hc.pronostico).trim() : '');
+  if (planTx) {
     setField(form, 'Text141', 'X', true);
-    setField(form, 'Text145', hc.tratamientoPlan.trim());
-  } else if (hc?.pronostico?.trim()) {
+    setField(form, 'Text145', planTx);
+  } else if (pronosTx) {
     setField(form, 'Text141', 'X', true);
-    setField(form, 'Text145', hc.pronostico.trim());
+    setField(form, 'Text145', pronosTx);
   }
 
   // Médico tratante

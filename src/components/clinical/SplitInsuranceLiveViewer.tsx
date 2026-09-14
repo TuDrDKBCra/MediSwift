@@ -32,6 +32,34 @@ interface Props {
   onSelectAseguradora?: (aseg: string) => void;
 }
 
+function safeString(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string') return val.trim();
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  if (Array.isArray(val)) {
+    return val.map(safeString).filter(Boolean).join(', ');
+  }
+  if (typeof val === 'object') {
+    try {
+      const rec = val as Record<string, unknown>;
+      if (typeof rec.texto === 'string') return rec.texto.trim();
+      if (typeof rec.text === 'string') return rec.text.trim();
+      if (typeof rec.descripcion === 'string') return rec.descripcion.trim();
+      if (typeof rec.value === 'string') return rec.value.trim();
+      if (typeof rec.nombre === 'string') return rec.nombre.trim();
+      if (typeof rec.label === 'string') return rec.label.trim();
+      if (typeof rec.code === 'string') {
+        const desc = typeof rec.description === 'string' ? ` - ${rec.description}` : '';
+        return `${rec.code}${desc}`;
+      }
+      return Object.values(rec).map(safeString).filter(Boolean).join(' ');
+    } catch {
+      return '';
+    }
+  }
+  return String(val);
+}
+
 export function SplitInsuranceLiveViewer({
   patient,
   nota,
@@ -67,25 +95,30 @@ export function SplitInsuranceLiveViewer({
   const isChubb = activeAseg.toLowerCase().includes('chubb') || activeAseg === 'chubb';
 
   // Sincronización precisa de datos de identidad y siniestro
-  const parsedName = (patient.primerNombre || patient.apellidoPaterno)
+  const primerNombre = safeString(patient?.primerNombre);
+  const segundoNombre = safeString(patient?.segundoNombre);
+  const apellidoPaterno = safeString(patient?.apellidoPaterno);
+  const apellidoMaterno = safeString(patient?.apellidoMaterno);
+
+  const parsedName = (primerNombre || apellidoPaterno)
     ? {
-        nombres: [patient.primerNombre, patient.segundoNombre].filter(Boolean).map((s) => s?.trim()).filter(Boolean).join(' '),
-        apellidoPaterno: patient.apellidoPaterno || '',
-        apellidoMaterno: patient.apellidoMaterno || '',
+        nombres: [primerNombre, segundoNombre].filter(Boolean).join(' '),
+        apellidoPaterno,
+        apellidoMaterno,
       }
     : splitPatientName(
-        patient.nombre ||
-        [nota.demograficos?.nombres, nota.demograficos?.apellidoPaterno, nota.demograficos?.apellidoMaterno].filter(Boolean).join(' ') ||
+        safeString(patient?.nombre) ||
+        [safeString(nota?.demograficos?.nombres), safeString(nota?.demograficos?.apellidoPaterno), safeString(nota?.demograficos?.apellidoMaterno)].filter(Boolean).join(' ') ||
         'PACIENTE NO REGISTRADO'
       );
 
-  const nReporte = String(nota.siniestro?.nReporte || patient.aseguradoraReporte || patient.reporte || '');
-  const nSiniestro = String(nota.siniestro?.nSiniestro || patient.aseguradoraSiniestro || patient.siniestro || '');
-  const nPoliza = String(nota.siniestro?.nPoliza || patient.aseguradoraPoliza || patient.poliza || '');
-  const nInciso = String(nota.siniestro?.nInciso || '');
-  const fechaOcurrido = String(nota.siniestro?.fechaOcurrido || '');
-  const cinematica = String(nota.siniestro?.cinematica || 'Colisión');
-  const planTipo = String(nota.siniestro?.planTipo || 'Médico');
+  const nReporte = safeString(nota?.siniestro?.nReporte || patient?.aseguradoraReporte || patient?.reporte);
+  const nSiniestro = safeString(nota?.siniestro?.nSiniestro || patient?.aseguradoraSiniestro || patient?.siniestro);
+  const nPoliza = safeString(nota?.siniestro?.nPoliza || patient?.aseguradoraPoliza || patient?.poliza);
+  const nInciso = safeString(nota?.siniestro?.nInciso);
+  const fechaOcurrido = safeString(nota?.siniestro?.fechaOcurrido);
+  const cinematica = safeString(nota?.siniestro?.cinematica) || 'Colisión';
+  const planTipo = safeString(nota?.siniestro?.planTipo) || 'Médico';
 
   // Fechas desglosadas
   const today = todayDateParts();
@@ -96,34 +129,40 @@ export function SplitInsuranceLiveViewer({
   // Datos Clínicos
   const signos = formatSignosVitales(patient);
   const antecedentes = [
-    nota.antecedentesPersonalesPatologicos,
-    nota.antecedentesPersonalesNoPatologicos,
-    nota.antecedentesHeredofamiliares,
-  ].filter((s) => s?.trim()).join(' | ') || 'Interrogados y negados.';
+    safeString(nota?.antecedentesPersonalesPatologicos),
+    safeString(nota?.antecedentesPersonalesNoPatologicos),
+    safeString(nota?.antecedentesHeredofamiliares),
+  ].filter(Boolean).join(' | ') || 'Interrogados y negados.';
+
+  const motivoStr = safeString(nota?.motivoConsulta);
+  const padecimientoStr = safeString(nota?.padecimientoActual);
+  const exploracionStr = safeString(nota?.exploracionFisica);
+  const auxiliaresStr = safeString(nota?.estudiosAuxiliares);
 
   const resumenQualitas = [
     signos ? `Signos vitales: ${signos}` : '',
-    nota.motivoConsulta ? `Motivo de atención: ${nota.motivoConsulta}` : '',
-    nota.padecimientoActual ? `Padecimiento actual: ${nota.padecimientoActual}` : '',
-    nota.exploracionFisica ? `Exploración física: ${nota.exploracionFisica}` : '',
-    nota.estudiosAuxiliares ? `Estudios auxiliares: ${nota.estudiosAuxiliares}` : '',
+    motivoStr ? `Motivo de atención: ${motivoStr}` : '',
+    padecimientoStr ? `Padecimiento actual: ${padecimientoStr}` : '',
+    exploracionStr ? `Exploración física: ${exploracionStr}` : '',
+    auxiliaresStr ? `Estudios auxiliares: ${auxiliaresStr}` : '',
     buildResumenMedico(patient, nota),
-  ].filter(Boolean).join('\n\n') || (typeof patient.notaMedica === 'string' ? patient.notaMedica : 'Sin datos capturados.');
+  ].filter(Boolean).join('\n\n') || safeString(patient?.notaMedica) || 'Sin datos capturados.';
 
   const diagnosticoTexto =
-    nota.diagnostico ||
-    (typeof patient.diagnostico === 'string' ? patient.diagnostico : '') ||
+    safeString(nota?.diagnostico) ||
+    safeString(patient?.diagnostico) ||
     'Diagnóstico en estudio';
 
-  const cie10Codigo = nota.codigoCie10 ? `CIE-10: ${nota.codigoCie10}` : '';
+  const rawCie = safeString(nota?.codigoCie10);
+  const cie10Codigo = rawCie ? `CIE-10: ${rawCie}` : '';
   const diagCompleto = [diagnosticoTexto, cie10Codigo].filter(Boolean).join('\n');
 
   const planTexto =
-    nota.tratamientoPlan ||
-    (patient.receta
+    safeString(nota?.tratamientoPlan) ||
+    (patient?.receta
       ? Array.isArray(patient.receta)
-        ? patient.receta.map((r) => `• ${r.medicamento} — ${r.indicacion}`).join('\n')
-        : patient.receta
+        ? patient.receta.map((r) => `• ${safeString(r?.medicamento)} — ${safeString(r?.indicacion)}`).join('\n')
+        : safeString(patient.receta)
       : '') ||
     'Reposo relativo, vigilancia y seguimiento médico.';
 
@@ -641,11 +680,11 @@ export function SplitInsuranceLiveViewer({
               <div className="border border-slate-300 p-1.5 grid grid-cols-2 gap-2 text-[9.5px]">
                 <div className="border-r border-slate-200 pr-2">
                   <span className="text-[8px] text-slate-500 uppercase block font-bold">Antecedentes Personales Patológicos</span>
-                  <p className="text-[9px] text-slate-800 mt-0.5">{nota.antecedentesPersonalesPatologicos || 'Interrogados y negados.'}</p>
+                  <p className="text-[9px] text-slate-800 mt-0.5">{safeString(nota?.antecedentesPersonalesPatologicos) || 'Interrogados y negados.'}</p>
                 </div>
                 <div>
                   <span className="text-[8px] text-slate-500 uppercase block font-bold">Antecedentes Personales no Patológicos</span>
-                  <p className="text-[9px] text-slate-800 mt-0.5">{nota.antecedentesPersonalesNoPatologicos || 'Interrogados y negados.'}</p>
+                  <p className="text-[9px] text-slate-800 mt-0.5">{safeString(nota?.antecedentesPersonalesNoPatologicos) || 'Interrogados y negados.'}</p>
                 </div>
               </div>
             </div>
@@ -665,7 +704,7 @@ export function SplitInsuranceLiveViewer({
                 <div className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-1">
                   <div>
                     <span className="text-[8px] text-slate-500 uppercase block font-bold">Código CIE-10</span>
-                    <span className="font-mono font-bold text-amber-900">{nota.codigoCie10 || '—'}</span>
+                    <span className="font-mono font-bold text-amber-900">{safeString(nota?.codigoCie10) || '—'}</span>
                   </div>
                   <div className="col-span-2">
                     <span className="text-[8px] text-slate-500 uppercase block font-bold">Diagnóstico</span>
