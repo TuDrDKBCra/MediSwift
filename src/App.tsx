@@ -36,8 +36,6 @@ import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
-import { ClinicalWidgetsPanel } from './components/widgets/ClinicalWidgetsPanel';
-import { FloatingWidgetFab } from './components/widgets/FloatingWidgetFab';
 import { LOCKED_IDENTITY_KEY } from './constants/session';
 import { useRoleAttention } from './hooks/useRoleAttention';
 import type { AppSection } from './constants/navigation';
@@ -89,7 +87,6 @@ export default function App() {
   });
   const [sessionIdentity] = useState<SessionIdentity | null>(null);
   const [notification, setNotification] = useState<Notification | null>(null);
-  const [isWidgetsOpen, setIsWidgetsOpen] = useState(false);
 
   // Modals management
   const modals = useAppModals();
@@ -604,29 +601,32 @@ export default function App() {
           onResetToDefaults={resetA11yDefaults}
         />
 
-        <FloatingWidgetFab
-          isOpen={isWidgetsOpen}
-          onClick={() => setIsWidgetsOpen((v) => !v)}
-        />
-
-        <ClinicalWidgetsPanel
-          isOpen={isWidgetsOpen}
-          onClose={() => setIsWidgetsOpen(false)}
-          onSelectShortcut={(templateId) => {
-            handleViewClinicalTab(templateId as any);
-          }}
-        />
         <CommandPalette
           isOpen={isCommandPaletteOpen}
           onClose={() => setIsCommandPaletteOpen(false)}
           patients={patients}
           theme={theme}
+          isDark={isDark}
+          allowedSections={allowedSections}
           onSelectPatient={(patientId) => {
             selectPatient(patientId);
             setIsCommandPaletteOpen(false);
             if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
               setActiveSection('urgencias');
             }
+          }}
+          onNavigateSection={(section) => {
+            handleSectionChange(section);
+            setIsCommandPaletteOpen(false);
+          }}
+          onNewPatient={() => {
+            modals.setShowReceptionModal(true);
+            setIsCommandPaletteOpen(false);
+          }}
+          onToggleTheme={toggleTheme}
+          onOpenAccessibility={() => {
+            setIsAccessibilityModalOpen(true);
+            setIsCommandPaletteOpen(false);
           }}
         />
         </div>

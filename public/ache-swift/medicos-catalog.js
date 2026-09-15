@@ -266,11 +266,7 @@
     set('med_cedula', med.cedula || '');
     if (med.caracter) set('med_caracter', med.caracter);
     set('med_universidad', med.universidad || '');
-    // Firma textual por defecto = nombre (se puede sobrescribir)
-    const firma = panel.querySelector('[name="med_firma"]');
-    if (firma && !String(firma.value || '').trim()) {
-      firma.value = med.nombre || '';
-    }
+    // La línea de firma queda limpia para firma manuscrita/rúbrica (el nombre ya figura arriba)
     try { localStorage.setItem(LAST_KEY, med.id); } catch (e) {}
   }
 

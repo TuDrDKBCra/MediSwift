@@ -165,15 +165,15 @@ export function Header({
             type="button"
             onClick={onOpenUniversalSearch}
             className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[36px]"
-            title="Buscar paciente o folio... (Ctrl+K)"
-            aria-label="Buscar paciente o folio... (Ctrl+K)"
+            title="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
+            aria-label="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Search className="w-4 h-4 text-mdc-teal shrink-0" />
-              <span className="truncate text-slate-300">Buscar paciente o folio en todo el hospital...</span>
+              <Search className="w-4 h-4 text-cyan-300 shrink-0" />
+              <span className="truncate text-slate-200 font-medium">Buscar pacientes, módulos o acciones…</span>
             </div>
-            <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/30 border border-white/20 px-2 py-0.5 rounded text-teal-200">
-              Ctrl + K
+            <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/40 border border-white/20 px-2 py-0.5 rounded text-cyan-200 font-bold">
+              ⌘K / Ctrl+K
             </kbd>
           </button>
         </div>

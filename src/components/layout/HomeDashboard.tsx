@@ -7,7 +7,8 @@ import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { isInConsultStatus, isWaitingStatus } from '../../constants/patientStatus';
 import type { UserRole } from '../../types/auth';
-import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList, Columns } from '../../constants/icons';
+import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList, Columns, Clock } from '../../constants/icons';
+import { displayFolio } from '../../utils/patientFolio';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeWorklist } from './HomeWorklist';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
@@ -89,6 +90,32 @@ export function HomeDashboard({
   );
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateISO());
 
+  // Pacientes recientes desde localStorage
+  const recentPatients = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('mediswift_recent_patients');
+      if (raw) {
+        const ids: string[] = JSON.parse(raw);
+        const matched = ids
+          .map((id) => patients.find((p) => p.id === id && !p.anulado))
+          .filter((p): p is Patient => !!p);
+        if (matched.length > 0) return matched.slice(0, 5);
+      }
+    } catch {}
+    return live.slice(0, 4);
+  }, [patients, live]);
+
+  // Módulos frecuentes permitidos
+  const frequentSections = useMemo(() => {
+    const list: { id: AppSection; label: string }[] = [
+      { id: 'urgencias', label: 'Admisión' },
+      { id: 'pacientes', label: 'Pacientes' },
+      { id: 'farmacia', label: 'Farmacia' },
+      { id: 'aseguradoras', label: 'Seguros' },
+    ];
+    return list.filter((s) => allowedSections.includes(s.id));
+  }, [allowedSections]);
+
   return (
     <div className="h-full min-h-0 max-w-[96rem] mx-auto w-full px-3 sm:px-4 lg:px-6 py-3 flex flex-col gap-3 overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-3 shrink-0" aria-label="Bienvenida">
@@ -158,6 +185,49 @@ export function HomeDashboard({
           </div>
         </button>
       )}
+
+      {/* Barra de Pacientes Recientes y Accesos Frecuentes */}
+      <section className={`shrink-0 rounded-2xl border p-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 ${theme.panel} ${theme.border}`}>
+        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0 pr-1">
+            <Clock className="w-3.5 h-3.5 text-blue-500" />
+            <span>Recientes:</span>
+          </div>
+          {recentPatients.length === 0 ? (
+            <span className="text-xs text-slate-400 italic">Sin pacientes recientes</span>
+          ) : (
+            recentPatients.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onSelectPatient?.(p.id)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 hover:text-blue-600 dark:hover:text-cyan-300 transition shadow-2xs shrink-0 max-w-[200px]"
+                title={`Abrir expediente de ${p.nombre} (${displayFolio(p)})`}
+              >
+                <span className="font-mono text-[10px] text-blue-600 dark:text-cyan-400 font-bold">{displayFolio(p)}</span>
+                <span className="truncate">{p.nombre.split(' ')[0]}</span>
+                {p.camaLabel && <span className="text-[10px] opacity-70">· 🛏️{p.camaLabel}</span>}
+              </button>
+            ))
+          )}
+        </div>
+
+        {frequentSections.length > 0 && (
+          <div className="flex items-center gap-1.5 shrink-0 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-700 pt-2 md:pt-0 md:pl-2.5">
+            <span className="text-[11px] font-bold text-slate-400 hidden lg:inline">Frecuentes:</span>
+            {frequentSections.map((sec) => (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => onNavigate(sec.id)}
+                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition shadow-2xs"
+              >
+                {sec.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
 
       {allowedSections.includes('urgencias') && (
         <section className="shrink-0 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5 items-stretch" aria-label="Primer cuadrante operativo">

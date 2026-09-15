@@ -594,7 +594,7 @@
       ci_firma_paciente_nombre: keep.nombre || group.nombre || '',
       med_nombre: med.med_nombre || keep.med_nombre || '',
       med_cedula: med.med_cedula || keep.med_cedula || '',
-      med_firma: med.med_nombre || ''
+      med_firma: ''
     };
     // fecha ahora
     try {

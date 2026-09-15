@@ -1,16 +1,52 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import type { Patient, Theme } from '../types';
+import type { AppSection } from '../constants/navigation';
+import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../constants/navigation';
 import { displayFolio } from '../utils/patientFolio';
 import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
-import { Search, User, ArrowRight, X } from '../constants/icons';
+import {
+  Search,
+  User,
+  ArrowRight,
+  X,
+  Plus,
+  Bed,
+  Moon,
+  Sun,
+  Keyboard,
+  LayoutGrid,
+  Zap,
+} from '../constants/icons';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   patients: Patient[];
   theme: Theme;
+  isDark?: boolean;
+  allowedSections?: AppSection[];
   onSelectPatient: (patientId: string) => void;
+  onNavigateSection: (section: AppSection) => void;
+  onNewPatient?: () => void;
+  onToggleTheme?: () => void;
+  onOpenAccessibility?: () => void;
+}
+
+type PaletteItemType = 'patient' | 'module' | 'action';
+
+interface PaletteItem {
+  id: string;
+  type: PaletteItemType;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  badgeClass?: string;
+  icon?: any;
+  shortcut?: string;
+  patient?: Patient;
+  section?: AppSection;
+  actionKey?: string;
 }
 
 export function CommandPalette({
@@ -18,41 +54,175 @@ export function CommandPalette({
   onClose,
   patients,
   theme,
+  isDark,
+  allowedSections,
   onSelectPatient,
+  onNavigateSection,
+  onNewPatient,
+  onToggleTheme,
+  onOpenAccessibility,
 }: Props) {
   const [query, setQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'patient' | 'module' | 'action'>('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setQuery('');
+      setActiveFilter('all');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setTimeout(() => inputRef.current?.focus(), 40);
     }
   }, [isOpen]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return patients.slice(0, 8);
+  // Acciones Rápidas predefinidas del Hospital
+  const quickActions: PaletteItem[] = useMemo(() => [
+    {
+      id: 'action-new-patient',
+      type: 'action',
+      title: 'Registrar nuevo paciente',
+      subtitle: 'Recepción, triage y apertura de folio de ingreso',
+      badge: 'Acción',
+      icon: Plus,
+      shortcut: 'Alt + N',
+      actionKey: 'new_patient',
+    },
+    {
+      id: 'action-census',
+      type: 'action',
+      title: 'Consultar censo y camas',
+      subtitle: 'Ver disponibilidad y estado de camas hospitalarias',
+      badge: 'Camas',
+      icon: Bed,
+      shortcut: 'Alt + C',
+      actionKey: 'census_beds',
+    },
+    {
+      id: 'action-toggle-theme',
+      type: 'action',
+      title: isDark ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno / oscuro',
+      subtitle: 'Alternar contraste visual y paleta de colores',
+      badge: 'Tema',
+      icon: isDark ? Sun : Moon,
+      shortcut: 'Alt + T',
+      actionKey: 'toggle_theme',
+    },
+    {
+      id: 'action-a11y',
+      type: 'action',
+      title: 'Accesibilidad y atajos de teclado',
+      subtitle: 'Configurar tamaño de fuente, alto contraste y atajos de teclado',
+      badge: 'Atajos',
+      icon: Keyboard,
+      shortcut: '?',
+      actionKey: 'open_a11y',
+    },
+  ], [isDark]);
+
+  // Módulos HIS disponibles para el usuario
+  const allModules: PaletteItem[] = useMemo(() => {
+    const list = [...APP_SECTIONS, ...ACCOUNT_SECTIONS];
+    return list
+      .filter((m) => !allowedSections || allowedSections.includes(m.id))
+      .map((m) => ({
+        id: `module-${m.id}`,
+        type: 'module' as PaletteItemType,
+        title: m.label,
+        subtitle: `Ir al módulo de ${m.label}`,
+        badge: 'Módulo',
+        icon: m.icon,
+        section: m.id,
+      }));
+  }, [allowedSections]);
+
+  // Pacientes formateados
+  const patientItems: PaletteItem[] = useMemo(() => {
     return patients
-      .filter((p) => {
-        const nameMatch = (p.nombre || '').toLowerCase().includes(q);
-        const folioMatch = displayFolio(p).toLowerCase().includes(q);
-        const idMatch = (p.id || '').toLowerCase().includes(q);
-        const curpMatch = ((p as { curp?: string }).curp || '').toLowerCase().includes(q);
-        const camaMatch = (String(p.camaLabel || p.cama || p.habitacion || '')).toLowerCase().includes(q);
-        const diagMatch = (typeof p.diagnostico === 'string' ? p.diagnostico : '').toLowerCase().includes(q) ||
-          ((p.historiaClinicaNom004 as { diagnostico?: string } | undefined)?.diagnostico || '').toLowerCase().includes(q);
-        const aseMatch = (p.aseguradora || '').toLowerCase().includes(q);
-        return nameMatch || folioMatch || idMatch || curpMatch || camaMatch || diagMatch || aseMatch;
-      })
-      .slice(0, 10);
-  }, [patients, query]);
+      .filter((p) => !p.anulado)
+      .map((p) => ({
+        id: `patient-${p.id}`,
+        type: 'patient' as PaletteItemType,
+        title: p.nombre,
+        subtitle: `${displayFolio(p)} · ${ageLabel(p)} · ${p.aseguradora || 'Particular'}${p.camaLabel ? ` · 🛏️ ${p.camaLabel}` : ''}`,
+        badge: p.prioridad,
+        badgeClass: prioridadStyles[p.prioridad],
+        icon: User,
+        patient: p,
+      }));
+  }, [patients]);
+
+  // Filtrado reactivo de elementos
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+
+    const matchesQuery = (item: PaletteItem) => {
+      if (!q) return true;
+      if (item.title.toLowerCase().includes(q)) return true;
+      if (item.subtitle && item.subtitle.toLowerCase().includes(q)) return true;
+      if (item.patient) {
+        const p = item.patient;
+        const curp = ((p as { curp?: string }).curp || '').toLowerCase();
+        const folio = displayFolio(p).toLowerCase();
+        const idMatch = (p.id || '').toLowerCase();
+        const diag = (typeof p.diagnostico === 'string' ? p.diagnostico : '').toLowerCase();
+        if (curp.includes(q) || folio.includes(q) || idMatch.includes(q) || diag.includes(q)) return true;
+      }
+      return false;
+    };
+
+    let items: PaletteItem[] = [];
+
+    if (activeFilter === 'all') {
+      const matchedPatients = patientItems.filter(matchesQuery);
+      const matchedModules = allModules.filter(matchesQuery);
+      const matchedActions = quickActions.filter(matchesQuery);
+
+      if (q) {
+        items = [...matchedPatients.slice(0, 8), ...matchedModules.slice(0, 4), ...matchedActions.slice(0, 3)];
+      } else {
+        items = [
+          ...matchedActions.slice(0, 3),
+          ...matchedModules.slice(0, 4),
+          ...matchedPatients.slice(0, 6),
+        ];
+      }
+    } else if (activeFilter === 'patient') {
+      items = patientItems.filter(matchesQuery).slice(0, 15);
+    } else if (activeFilter === 'module') {
+      items = allModules.filter(matchesQuery);
+    } else if (activeFilter === 'action') {
+      items = quickActions.filter(matchesQuery);
+    }
+
+    return items;
+  }, [query, activeFilter, patientItems, allModules, quickActions]);
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [filtered]);
+  }, [filteredItems]);
+
+  const handleSelectItem = (item: PaletteItem) => {
+    if (item.type === 'patient' && item.patient) {
+      onSelectPatient(item.patient.id);
+      onClose();
+    } else if (item.type === 'module' && item.section) {
+      onNavigateSection(item.section);
+      onClose();
+    } else if (item.type === 'action') {
+      if (item.actionKey === 'new_patient' && onNewPatient) {
+        onNewPatient();
+      } else if (item.actionKey === 'census_beds') {
+        onNavigateSection('pacientes');
+      } else if (item.actionKey === 'toggle_theme' && onToggleTheme) {
+        onToggleTheme();
+      } else if (item.actionKey === 'open_a11y' && onOpenAccessibility) {
+        onOpenAccessibility();
+      }
+      onClose();
+    }
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -63,111 +233,228 @@ export function CommandPalette({
         onClose();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setSelectedIndex((prev) => (filtered.length === 0 ? 0 : (prev + 1) % filtered.length));
+        setSelectedIndex((prev) => (filteredItems.length === 0 ? 0 : (prev + 1) % filteredItems.length));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setSelectedIndex((prev) =>
-          filtered.length === 0 ? 0 : (prev - 1 + filtered.length) % filtered.length,
+          filteredItems.length === 0 ? 0 : (prev - 1 + filteredItems.length) % filteredItems.length,
         );
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (filtered[selectedIndex]) {
-          onSelectPatient(filtered[selectedIndex].id);
-          onClose();
+        if (filteredItems[selectedIndex]) {
+          handleSelectItem(filteredItems[selectedIndex]);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, filtered, selectedIndex, onSelectPatient, onClose]);
+  }, [isOpen, filteredItems, selectedIndex, onClose]);
+
+  useEffect(() => {
+    if (!listRef.current) return;
+    const selectedEl = listRef.current.querySelector(`[data-index="${selectedIndex}"]`) as HTMLElement | null;
+    if (selectedEl) {
+      selectedEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [selectedIndex]);
 
   if (!isOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
+      aria-label="Comando global de búsqueda MediSwift"
       onClick={onClose}
     >
       <div
-        className={`w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col ${theme.panel} ${theme.border} animate-in zoom-in-95 duration-150`}
+        className={`w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col ${theme.panel} ${theme.border} animate-in zoom-in-95 duration-150`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Barra de Búsqueda */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-          <Search className="w-5 h-5 text-blue-500 shrink-0" />
+        {/* Barra de Búsqueda Protagonista */}
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+          <Search className="w-5 h-5 text-blue-600 dark:text-cyan-400 shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre, folio, CURP, cama o diagnóstico… (Ctrl + K)"
-            className="flex-1 bg-transparent border-none outline-hidden text-sm font-semibold placeholder:text-slate-400 dark:placeholder:text-slate-500"
+            placeholder="Buscar pacientes, módulos o acciones rápidas… (⌘K / Ctrl+K)"
+            className="flex-1 bg-transparent border-none outline-hidden text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white"
+              title="Limpiar búsqueda"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-mono text-slate-500 border border-slate-300 dark:border-slate-700">
+            ESC
+          </span>
+        </div>
+
+        {/* Chips de Categoría Rápida */}
+        <div className="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center gap-1.5 bg-slate-100/60 dark:bg-slate-900/20 overflow-x-auto text-xs no-scrollbar">
           <button
             type="button"
-            onClick={onClose}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white"
+            onClick={() => setActiveFilter('all')}
+            className={`px-2.5 py-1 rounded-lg font-bold text-xs transition whitespace-nowrap ${
+              activeFilter === 'all'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
           >
-            <X className="w-4 h-4" />
+            Todos los resultados
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveFilter('patient')}
+            className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1.5 whitespace-nowrap ${
+              activeFilter === 'patient'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <User className="w-3.5 h-3.5" />
+            <span>Pacientes ({patientItems.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveFilter('module')}
+            className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1.5 whitespace-nowrap ${
+              activeFilter === 'module'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Módulos HIS ({allModules.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveFilter('action')}
+            className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1.5 whitespace-nowrap ${
+              activeFilter === 'action'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Acciones Rápidas</span>
           </button>
         </div>
 
-        {/* Lista de Resultados */}
-        <div className="max-h-[60vh] overflow-y-auto p-2 space-y-1">
-          {filtered.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 space-y-1">
-              <User className="w-8 h-8 mx-auto opacity-30 mb-1" />
-              <p className="font-bold">No se encontraron pacientes que coincidan.</p>
-              <p className="opacity-70">Verifique el folio o nombre ingresado.</p>
+        {/* Lista de Resultados Unificada */}
+        <div ref={listRef} className="max-h-[62vh] overflow-y-auto p-2 space-y-1">
+          {filteredItems.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-500 space-y-2">
+              <Search className="w-8 h-8 mx-auto opacity-30 mb-1 text-slate-400" />
+              <p className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                No se encontraron resultados para &ldquo;{query}&rdquo;
+              </p>
+              <p className="text-slate-400">
+                Intente buscar por nombre de paciente, folio, módulo (p. ej. &quot;Farmacia&quot;) o acción (p. ej. &quot;Nuevo&quot;).
+              </p>
             </div>
           ) : (
-            filtered.map((p, idx) => {
+            filteredItems.map((item, idx) => {
               const isSelected = idx === selectedIndex;
+              const Icon = item.icon || ArrowRight;
+
               return (
                 <button
-                  key={p.id}
+                  key={item.id}
                   type="button"
-                  onClick={() => {
-                    onSelectPatient(p.id);
-                    onClose();
-                  }}
+                  data-index={idx}
+                  onClick={() => handleSelectItem(item)}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full text-left p-3 rounded-xl transition flex items-center justify-between gap-3 ${
+                  className={`w-full text-left p-2.5 sm:p-3 rounded-xl transition flex items-center justify-between gap-3 ${
                     isSelected
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
+                      ? 'bg-blue-600 text-white shadow-sm ring-1 ring-white/20'
+                      : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-200'
                   }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                      <span className={`font-mono text-xs font-black ${isSelected ? 'text-white' : 'text-blue-600 dark:text-teal-400'}`}>
-                        {displayFolio(p)}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${prioridadStyles[p.prioridad]}`}>
-                        {p.prioridad}
-                      </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
-                        {p.estado}
-                      </span>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className={`p-2 rounded-lg shrink-0 ${
+                        isSelected
+                          ? 'bg-white/20 text-white'
+                          : item.type === 'patient'
+                            ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-cyan-400'
+                            : item.type === 'module'
+                              ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400'
+                              : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" strokeWidth={2} />
                     </div>
-                    <p className="text-sm font-bold truncate">{p.nombre}</p>
-                    <div className={`flex items-center gap-3 text-xs mt-0.5 ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
-                      <span>{ageLabel(p)}</span>
-                      <span>·</span>
-                      <span className="truncate">{p.aseguradora}</span>
-                      {p.camaLabel && (
-                        <>
-                          <span>·</span>
-                          <span>🛏️ {p.camaLabel}</span>
-                        </>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                        <span className="font-bold text-sm truncate leading-snug">
+                          {item.title}
+                        </span>
+
+                        {item.type === 'patient' && item.badge && (
+                          <span
+                            className={`px-2 py-0.2 rounded-full text-[10px] font-black ${
+                              isSelected ? 'bg-white/20 text-white' : item.badgeClass
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+
+                        {item.type !== 'patient' && item.badge && (
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
+                              isSelected
+                                ? 'bg-white/20 text-white'
+                                : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </div>
+
+                      {item.subtitle && (
+                        <p
+                          className={`text-xs truncate ${
+                            isSelected ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {item.subtitle}
+                        </p>
                       )}
                     </div>
                   </div>
-                  <div className={`p-1.5 rounded-lg ${isSelected ? 'text-white' : 'text-slate-400'}`}>
-                    <ArrowRight className="w-4 h-4" />
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.shortcut && (
+                      <kbd
+                        className={`hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                          isSelected
+                            ? 'bg-white/20 text-white border border-white/30'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {item.shortcut}
+                      </kbd>
+                    )}
+                    <div
+                      className={`p-1 rounded-lg ${
+                        isSelected ? 'text-white' : 'text-slate-400'
+                      }`}
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                    </div>
                   </div>
                 </button>
               );
@@ -175,10 +462,20 @@ export function CommandPalette({
           )}
         </div>
 
-        {/* Pie de Atajos */}
-        <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Navegar con <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono text-[10px]">↑</kbd> <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono text-[10px]">↓</kbd></span>
-          <span>Abrir con <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono text-[10px]">Enter</kbd></span>
+        {/* Pie de Atajos y Ayuda */}
+        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <div className="flex items-center gap-3">
+            <span>
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">↑</kbd>{' '}
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">↓</kbd> Navegar
+            </span>
+            <span>
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">↵ Enter</kbd> Abrir
+            </span>
+          </div>
+          <span className="text-[11px] font-medium hidden sm:inline">
+            MediSwift Omnisearch
+          </span>
         </div>
       </div>
     </div>

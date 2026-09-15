@@ -14,13 +14,12 @@ interface Props {
 }
 
 const CLINICAL_TAB_LABELS: Record<string, string> = {
-  signos: '1. Triage y Signos',
-  nota: '2. Consulta NOM-004',
-  solicitudes: '3. Solicitudes Médicas',
-  receta: '4. Receta y Farmacia',
-  nom004: '5. Expediente Digital',
-  finanzas: '6. Finanzas y Cobro',
-  informe: '7. Informe Aseguradora',
+  signos: '1. Signos',
+  nota: '2. Historia Clínica',
+  solicitudes: '3. Solicitudes',
+  receta: '4. Receta',
+  hub: '5. Resumen',
+  nom004: '6. Expediente',
 };
 
 export function Breadcrumbs({
@@ -32,7 +31,7 @@ export function Breadcrumbs({
   onClearPatient,
 }: Props) {
   const currentSectionMeta = APP_SECTIONS.find((s) => s.id === activeSection);
-  const sectionLabel = currentSectionMeta?.label || activeSection;
+  const sectionLabel = currentSectionMeta?.shortLabel || currentSectionMeta?.label || activeSection;
 
   return (
     <nav
@@ -61,7 +60,7 @@ export function Breadcrumbs({
               onNavigateSection(activeSection);
             }}
             className={`font-bold transition hover:text-blue-600 dark:hover:text-teal-400 ${
-              !patient ? 'text-blue-600 dark:text-teal-400' : ''
+              !patient ? 'text-blue-600 dark:text-teal-400 font-black' : ''
             }`}
           >
             {sectionLabel}
@@ -76,8 +75,8 @@ export function Breadcrumbs({
           <button
             type="button"
             onClick={() => onNavigateSection('urgencias')}
-            className={`font-bold transition truncate max-w-[200px] sm:max-w-xs hover:text-blue-600 dark:hover:text-teal-400 ${
-              !clinicalTab ? 'text-blue-600 dark:text-teal-400' : ''
+            className={`font-bold transition truncate max-w-[140px] sm:max-w-[200px] hover:text-blue-600 dark:hover:text-teal-400 ${
+              !clinicalTab ? 'text-blue-600 dark:text-teal-400 font-black' : ''
             }`}
             title={`${patient.nombre} (${displayFolio(patient)})`}
           >
@@ -91,7 +90,7 @@ export function Breadcrumbs({
       {patient && clinicalTab && (
         <>
           <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
-          <span className="font-extrabold text-blue-600 dark:text-teal-400">
+          <span className="font-black text-blue-600 dark:text-cyan-300">
             {CLINICAL_TAB_LABELS[clinicalTab] || clinicalTab}
           </span>
         </>

@@ -1537,6 +1537,121 @@
     padding: 4px 8px;
     max-width: 220px;
   }
+
+  /* —— Barra de Navegación Rápida Sticky de Secciones Clínicas —— */
+  .as-clinical-quick-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    position: sticky;
+    top: 6px;
+    z-index: 85;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    backdrop-filter: blur(8px);
+  }
+  .as-quick-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #334155;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+    text-decoration: none;
+    user-select: none;
+  }
+  .as-quick-nav-pill:hover {
+    background: #e0f2fe;
+    color: #0369a1;
+    border-color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+  .as-quick-nav-pill kbd {
+    font-size: 9px;
+    background: #e2e8f0;
+    color: #475569;
+    padding: 1px 4px;
+    border-radius: 4px;
+    font-family: inherit;
+    font-weight: 800;
+  }
+  .as-quick-nav-pill.active {
+    background: #006a6a;
+    color: #ffffff;
+    border-color: #006a6a;
+  }
+  .as-quick-nav-pill.active kbd {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+  }
+
+  /* —— Indicador de Autoguardado Asíncrono no intrusivo —— */
+  .as-autosave-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    transition: all 0.25s ease;
+    white-space: nowrap;
+  }
+  .as-autosave-pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+  }
+  .as-autosave-pill.saving {
+    background: #fefce8;
+    color: #854d0e;
+    border-color: #fde047;
+  }
+  .as-autosave-pill.saving .dot {
+    background: #eab308;
+    animation: asPulse 1s infinite;
+  }
+  @keyframes asPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(1.3); }
+  }
+
+  /* —— Popup flotante de Snippets Médicos —— */
+  .as-snippets-btn {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #0369a1;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .as-snippets-btn:hover {
+    background: #e0f2fe;
+  }
+
   /* FAB solo si herramientas colapsadas */
   body.app-view-documento:not(.tools-collapsed) .fab-quick { display: none !important; }
   /* Rail izquierdo colapsable — solo iconos, sin rastros de texto/pie */
@@ -2382,11 +2497,13 @@
   .row-sys .cont { background: var(--yellow); padding: 3px 6px; }
   .row-sys .cont textarea { width: 100%; border: none; background: transparent; font-size: 12px; min-height: 22px; font-family: inherit; overflow-y: hidden; resize: none; }
   .firma-box {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px;
     border: 1px solid var(--blue); padding: 12px; background: #EDF3F9;
   }
-  .firma-box h4 { font-size: 11px; color: var(--blue); margin-bottom: 6px; }
-  .firma-box input { width: 100%; border: none; border-bottom: 1px solid #999; background: transparent; padding: 4px 0; margin-bottom: 8px; font-size: 13px; }
+  .firma-box h4 { font-size: 11px; color: var(--blue); margin-bottom: 8px; font-weight: 800; letter-spacing: 0.5px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; text-transform: uppercase; }
+  .firma-box label { display: block; font-size: 10px; font-weight: 700; color: #1e3a8a; margin-top: 6px; margin-bottom: 2px; }
+  .firma-box input { width: 100%; border: none; border-bottom: 1px solid #94a3b8; background: #ffffff; padding: 4px 6px; margin-bottom: 6px; font-size: 12.5px; box-sizing: border-box; border-radius: 2px; }
+  .firma-box input:focus { border-bottom-color: var(--blue); outline: none; background: #f0f9ff; }
   .instr {
     margin-top: 18px; background: var(--orange); border: 1px solid #ffb74d; border-radius: 4px; padding: 10px 12px; font-size: 11px;
   }
@@ -2411,6 +2528,10 @@
     .cloud-modal-backdrop,
     .skip-link,
     .no-print,
+    .no-print-dx,
+    .med-firmante-select,
+    .med-firmante-wrap,
+    [name="med_firmante_id"],
     button:not(.keep-print),
     #cie_search,
     #cie_lista,
@@ -2712,11 +2833,17 @@
   body.pdf-export .fab-quick,
   body.pdf-export .recent-patients,
   body.pdf-export .recepcion-panel,
+  body.pdf-export .med-firmante-select,
+  body.pdf-export .med-firmante-wrap,
+  body.pdf-export [name="med_firmante_id"],
   body.pdf-export .no-print-dx {
     display: none !important;
   }
   @media print {
     .no-print-dx,
+    .med-firmante-select,
+    .med-firmante-wrap,
+    [name="med_firmante_id"],
     #cie_search,
     #cie_lista,
     #btn_cie10,
@@ -3632,6 +3759,9 @@
     .skip-link,
     .no-print,
     .no-print-dx,
+    .med-firmante-select,
+    .med-firmante-wrap,
+    [name="med_firmante_id"],
     .lr-brand,
     .lr-nav,
     .lr-footer,
@@ -4036,6 +4166,9 @@
   body.pdf-export .skip-link,
   body.pdf-export .no-print,
   body.pdf-export .no-print-dx,
+  body.pdf-export .med-firmante-select,
+  body.pdf-export .med-firmante-wrap,
+  body.pdf-export [name="med_firmante_id"],
   body.pdf-export button:not(.keep-print),
   body.pdf-export #cie_search,
   body.pdf-export #cie_lista,
@@ -5218,12 +5351,29 @@ service cloud.firestore {
     <div class="dcb-meta" id="dcb_patient_meta"></div>
   </div>
   <div class="dcb-side">
+    <div class="as-autosave-pill" id="as_autosave_indicator" title="Estado de autoguardado asíncrono">
+      <span class="dot"></span>
+      <span id="as_autosave_text">Guardado</span>
+    </div>
     <span class="dcb-state" id="dcb_doc_state">—</span>
     <span class="dcb-alergias" id="dcb_alergias" hidden></span>
     <button type="button" class="btn-ui soft-blue" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="verHistorialPacienteActivo()" title="Ver atenciones previas">Previa</button>
     <button type="button" class="btn-ui primary" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="(function(){var k=typeof selectedPatientKey!=='undefined'?selectedPatientKey:''; if(k&&typeof nuevaAtencionMismoPaciente==='function')nuevaAtencionMismoPaciente(k,'hc');else toast('Seleccione o cargue un paciente');})()" title="Nueva HC del mismo paciente">＋ HC</button>
   </div>
 </div>
+
+<!-- Barra Sticky de Navegación Rápida por Secciones Clínicas -->
+<nav class="as-clinical-quick-nav no-print" id="as_clinical_quick_nav" aria-label="Navegación rápida de historia clínica">
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_ficha')" title="Alt + 1: Ficha"><kbd>Alt+1</kbd> Ficha</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_motivo')" title="Alt + 2: Motivo y Padecimiento"><kbd>Alt+2</kbd> Motivo / Padecimiento</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_antecedentes')" title="Alt + 3: Antecedentes"><kbd>Alt+3</kbd> Antecedentes</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_signos')" title="Alt + 4: Signos Vitales"><kbd>Alt+4</kbd> Signos Vitales</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_ef')" title="Alt + 5: Exploración Física"><kbd>Alt+5</kbd> Exploración</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_dx')" title="Alt + 6: Diagnósticos CIE"><kbd>Alt+6</kbd> Diagnóstico (CIE)</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_plan')" title="Alt + 7: Plan / Receta"><kbd>Alt+7</kbd> Plan / Receta</button>
+  <button type="button" class="as-snippets-btn" onclick="mostrarModalSnippets()" title="Ver macros y atajos de texto clínico">⚡ Macros (.efnormal…)</button>
+</nav>
+
 <div class="wrap">
 <div id="print-area">
 
@@ -5247,7 +5397,7 @@ service cloud.firestore {
 
 <!-- 1. FICHA -->
   
-<div class="sec">1. FICHA DE IDENTIFICACIÓN</div>
+<div class="sec" id="as_sec_ficha">1. FICHA DE IDENTIFICACIÓN</div>
   <div class="grid g3">
     <div class="field">
       <label>Apellido paterno</label>
@@ -5407,7 +5557,7 @@ service cloud.firestore {
   </div>
 
   <!-- 2. MOTIVO -->
-  <div class="sec">2. MOTIVO DE CONSULTA</div>
+  <div class="sec" id="as_sec_motivo">2. MOTIVO DE CONSULTA</div>
   <div class="grid">
     <div class="field full">
       <label>Motivo principal</label>
@@ -5426,7 +5576,7 @@ service cloud.firestore {
   </div>
 
   <!-- 4. AHF -->
-  <div class="sec">4. ANTECEDENTES HEREDOFAMILIARES</div>
+  <div class="sec" id="as_sec_antecedentes">4. ANTECEDENTES HEREDOFAMILIARES</div>
   <div class="grid g3">
     <div class="field"><label>Diabetes mellitus</label><input name="ahf_dm" type="text" placeholder="NEG / Quién"></div>
     <div class="field"><label>Hipertensión arterial</label><input name="ahf_hta" type="text"></div>
@@ -5632,8 +5782,8 @@ service cloud.firestore {
   </div>
 
   <!-- 9. EF -->
-  <div class="sec">9. EXPLORACIÓN FÍSICA</div>
-  <div class="sub">SIGNOS VITALES Y SOMATOMETRÍA</div>
+  <div class="sec" id="as_sec_ef">9. EXPLORACIÓN FÍSICA</div>
+  <div class="sub" id="as_sec_signos">SIGNOS VITALES Y SOMATOMETRÍA</div>
   <div class="grid g4">
     <div class="field"><label>Peso (kg)</label><div class="sv-field-wrap"><input name="peso" type="text" inputmode="decimal" placeholder="70" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">kg</span></div></div>
     <div class="field"><label>Talla (cm)</label><div class="sv-field-wrap"><input name="talla" type="text" inputmode="decimal" placeholder="170" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">cm</span></div></div>
@@ -5665,10 +5815,10 @@ service cloud.firestore {
   </div>
 
     <!-- 11. DX -->
-  <div class="sec">11. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
+  <div class="sec" id="as_sec_dx">11. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
   <div class="grid">
     <div class="field full">
-      <div class="no-print-dx" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:8px;">
+      <div class="no-print-dx no-print" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:8px;">
         <label style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
           <span style="font-weight:700;color:#1e3a8a;font-size:12px;">DIRECTORIO Y BUSCADOR COMPLETO CIE-10 / CIE-11</span>
           <span style="display:inline-flex;border:1px solid #1F4E79;border-radius:6px;overflow:hidden;margin-left:auto;">
@@ -5713,7 +5863,7 @@ service cloud.firestore {
   </div>
 
   <!-- 13. PLAN -->
-  <div class="sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
+  <div class="sec" id="as_sec_plan">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
   <div class="sub">Farmacológico + no farmacológico + interconsultas + estudios + recomendaciones + cita de control</div>
   <div class="grid">
     <div class="field full"><label>Plan de manejo</label><textarea name="plan" rows="1"></textarea></div>
@@ -5725,11 +5875,13 @@ service cloud.firestore {
   <div class="firma-box">
     <div>
       <h4>DATOS DEL MÉDICO</h4>
-      <label style="font-size:10px;font-weight:800;color:#1e3a8a;">Médico / Médica que firma</label>
-      <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
-        <option value="">— Seleccione médico firmante —</option>
-      </select>
-      <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
+      <div class="med-firmante-wrap no-print">
+        <label style="font-size:10px;font-weight:800;color:#1e3a8a;">Médico / Médica que firma</label>
+        <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
+          <option value="">— Seleccione médico firmante —</option>
+        </select>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
+      </div>
       <label style="font-size:10px;font-weight:700;">Nombre completo</label>
       <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
       <label style="font-size:10px;font-weight:700;">Cédula profesional</label>
@@ -5852,28 +6004,37 @@ service cloud.firestore {
   </div>
 
   <div class="sec">MÉDICO TRATANTE</div>
-  <div class="grid g3">
-    <div class="field full">
-      <label style="font-weight:800;color:#1e3a8a;">Médico / Médica que firma</label>
-      <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px;border:1.5px solid #93c5fd;border-radius:8px;font-weight:700;background:#f0f9ff;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
-        <option value="">— Seleccione médico firmante —</option>
-      </select>
-    </div>
-    <div class="field">
-      <label>Nombre</label>
-      <input name="med_nombre" type="text" placeholder="Dr. / Dra.">
-    </div>
-    <div class="field">
-      <label>Cédula</label>
-      <input name="med_cedula" type="text">
-    </div>
-    <div class="field">
-      <label>Universidad (opcional)</label>
-      <input name="med_universidad" type="text" placeholder="UABC…">
-    </div>
-    <div class="field">
+  <div class="firma-box">
+    <div>
+      <h4>DATOS DEL MÉDICO</h4>
+      <div class="med-firmante-wrap no-print">
+        <label style="font-size:10px;font-weight:800;color:#1e3a8a;">Médico / Médica que firma</label>
+        <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
+          <option value="">— Seleccione médico firmante —</option>
+        </select>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
+      </div>
+      <label>Nombre completo</label>
+      <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
+      <label>Cédula profesional</label>
+      <input name="med_cedula" type="text" placeholder="Cédula del firmante">
+      <label>Universidad de egreso (opcional)</label>
+      <input name="med_universidad" type="text" placeholder="Ej. UABC, UNAM…">
+      <label>Carácter</label>
+      <input name="med_caracter" type="text" value="Médico Tratante">
       <label>Firma</label>
-      <input name="med_firma" type="text" placeholder="(firma)">
+      <input name="med_firma" type="text" placeholder="________________________">
+    </div>
+    <div>
+      <h4>DATOS DEL ESTABLECIMIENTO</h4>
+      <label>Fecha y hora de elaboración</label>
+      <input name="med_fecha" type="datetime-local">
+      <label>Establecimiento / Consultorio</label>
+      <input name="med_estab" type="text">
+      <label>Domicilio del establecimiento</label>
+      <input name="med_dom" type="text">
+      <label>Sello (si aplica)</label>
+      <input name="med_sello" type="text" placeholder="(espacio para sello)">
     </div>
   </div>
 
@@ -5976,24 +6137,37 @@ service cloud.firestore {
 
   <!-- SECCIÓN 4: DATOS DEL MÉDICO SOLICITANTE -->
   <div class="sec">4. MÉDICO QUE SOLICITA LA INTERCONSULTA</div>
-  <div class="grid g2">
-    <div class="field full">
-      <label style="font-weight:800;color:#1e3a8a;">Médico / Médica que firma (catálogo)</label>
-      <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px;border:1.5px solid #93c5fd;border-radius:8px;font-weight:700;background:#f0f9ff;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
-        <option value="">— Seleccione médico firmante —</option>
-      </select>
-    </div>
-    <div class="field">
-      <label style="font-weight:700;">MÉDICO QUE SOLICITA LA INTERCONSULTA</label>
+  <div class="firma-box">
+    <div>
+      <h4>DATOS DEL MÉDICO SOLICITANTE</h4>
+      <div class="med-firmante-wrap no-print">
+        <label style="font-size:10px;font-weight:800;color:#1e3a8a;">Médico / Médica que firma (catálogo)</label>
+        <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
+          <option value="">— Seleccione médico firmante —</option>
+        </select>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
+      </div>
+      <label>Nombre completo</label>
       <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
-    </div>
-    <div class="field">
-      <label style="font-weight:700;">CÉDULA PROFESIONAL</label>
+      <label>Cédula profesional</label>
       <input name="med_cedula" type="text" placeholder="Cédula del médico en sesión">
-    </div>
-    <div class="field">
-      <label style="font-weight:700;">UNIVERSIDAD DE EGRESO (opcional)</label>
+      <label>Universidad de egreso (opcional)</label>
       <input name="med_universidad" type="text" placeholder="Ej. UABC">
+      <label>Carácter</label>
+      <input name="med_caracter" type="text" value="Médico Solicitante">
+      <label>Firma</label>
+      <input name="med_firma" type="text" placeholder="________________________">
+    </div>
+    <div>
+      <h4>DATOS DEL ESTABLECIMIENTO</h4>
+      <label>Fecha y hora de solicitud</label>
+      <input name="med_fecha" type="datetime-local">
+      <label>Establecimiento / Servicio</label>
+      <input name="med_estab" type="text">
+      <label>Domicilio del establecimiento</label>
+      <input name="med_dom" type="text">
+      <label>Sello (si aplica)</label>
+      <input name="med_sello" type="text" placeholder="(espacio para sello)">
     </div>
   </div>
 
@@ -9286,6 +9460,57 @@ function rellenarVacios(silent) {
 }
 
 /* ===== Export Clone Host & Prefill Isolation ===== */
+function obtenerNombreArchivoFormato() {
+  const data = typeof getFormData === 'function' ? getFormData() : {};
+  let rawNom = (syncNombreCompleto() || nombreCompletoDesdeForm() || data.nombre || 'Paciente');
+  const cleanNom = rawNom.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 45) || 'Paciente';
+
+  let rawAseg = (data.expediente || document.getElementById('sel_aseg')?.value || 'Particular');
+  if (rawAseg === 'consulta_privada') rawAseg = 'Particular';
+  const cleanAseg = rawAseg.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 25) || 'Particular';
+
+  let rawFecha = (docMode === 'evol'
+    ? (document.querySelector('[name="ne_fecha"]')?.value || '')
+    : (docMode === 'interconsulta'
+      ? (document.querySelector('[name="ic_fecha_hora"]')?.value || '').slice(0, 10)
+      : (document.querySelector('[name="fecha_hc"]')?.value || '')))
+    || localISODate();
+  const cleanFecha = rawFecha.slice(0, 10) || localISODate();
+
+  let prefix = 'HC';
+  if (docMode === 'evol') {
+    prefix = 'NotaEvol';
+  } else if (docMode === 'interconsulta') {
+    const serv = document.getElementById('sel_servicio_ic')?.value || data.ic_servicio_interconsultado || '';
+    if (/trauma|ortop/i.test(serv)) prefix = 'IC_TyO';
+    else if (/cirug/i.test(serv)) prefix = 'IC_Cirugia';
+    else if (/radio|imagen/i.test(serv)) prefix = 'IC_Radiologia';
+    else if (/uro/i.test(serv)) prefix = 'IC_Urologia';
+    else if (/gine|obst/i.test(serv)) prefix = 'IC_Gineco';
+    else if (/oftal/i.test(serv)) prefix = 'IC_Oftalmologia';
+    else if (/interna/i.test(serv)) prefix = 'IC_MedInterna';
+    else if (/cardio/i.test(serv)) prefix = 'IC_Cardiologia';
+    else if (/pediat/i.test(serv)) prefix = 'IC_Pediatria';
+    else if (/neuro/i.test(serv)) prefix = 'IC_Neurologia';
+    else if (/urgenc|intensiv/i.test(serv)) prefix = 'IC_Urgencias';
+    else if (/otorrino/i.test(serv)) prefix = 'IC_ORL';
+    else if (/anest/i.test(serv)) prefix = 'IC_Anestesia';
+    else {
+      const servTag = serv ? serv.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 15) : 'General';
+      prefix = `IC_${servTag}`;
+    }
+  } else if (docMode === 'hc_ped') {
+    prefix = 'HC_Pediatrica';
+  } else if (docMode === 'hc_rn') {
+    prefix = 'HC_RecienNacido';
+  } else if (docMode === 'consent') {
+    prefix = 'Consentimiento';
+  }
+
+  return `${prefix}_${cleanNom}_${cleanAseg}_${cleanFecha}.pdf`;
+}
+window.obtenerNombreArchivoFormato = obtenerNombreArchivoFormato;
+
 function prepareExportClone(options = {}) {
   const scope = options.scope || getExportScope();
   const host = document.createElement('div');
@@ -9308,8 +9533,40 @@ function prepareExportClone(options = {}) {
     delete el.dataset._hadSel;
   });
 
+  // 1. Sincronizar y preservar exactamente las selecciones (radios, checkboxes, selects, textareas e inputs)
+  // Se ejecuta sobre el clon idéntico ANTES de remover elementos para garantizar alineación 1:1 absoluta sin desfase
+  const srcInputs = sourceNode.querySelectorAll('input, select, textarea');
+  const cloneInputs = cloneNode.querySelectorAll('input, select, textarea');
+  const count = Math.min(srcInputs.length, cloneInputs.length);
+  for (let i = 0; i < count; i++) {
+    const s = srcInputs[i];
+    const c = cloneInputs[i];
+    if (s.type === 'radio' || s.type === 'checkbox') {
+      c.checked = s.checked;
+      if (s.checked) {
+        c.setAttribute('checked', 'checked');
+        c.defaultChecked = true;
+      } else {
+        c.removeAttribute('checked');
+        c.defaultChecked = false;
+      }
+    } else if (s.tagName === 'SELECT') {
+      c.value = s.value;
+      Array.from(c.options || []).forEach(opt => {
+        opt.selected = (opt.value === s.value);
+        if (opt.selected) opt.setAttribute('selected', 'selected');
+        else opt.removeAttribute('selected');
+      });
+    } else {
+      c.value = s.value;
+      c.defaultValue = s.value;
+      if (s.value) c.setAttribute('value', s.value);
+      else c.removeAttribute('value');
+    }
+  }
+
   // Remove UI elements in clone
-  cloneNode.querySelectorAll('.no-print, .skip-link, .prefill-banner, .prefill-hint, button:not(.keep-print)').forEach(el => {
+  cloneNode.querySelectorAll('.no-print, .no-print-dx, .med-firmante-select, .med-firmante-wrap, [name="med_firmante_id"], #cie_search, #cie_lista, #cie_status, #btn_cie10, #btn_cie11, #btn_cie11_oms, #cie_tags, .skip-link, .prefill-banner, .prefill-hint, button:not(.keep-print)').forEach(el => {
     el.remove();
   });
 
@@ -9319,13 +9576,35 @@ function prepareExportClone(options = {}) {
     });
   }
 
+  // 2. Reemplazar textareas por bloques contenedores reales (DIVs multilínea) para evitar que html2canvas los corte
   cloneNode.querySelectorAll('textarea').forEach(ta => {
-    ta.style.height = 'auto';
-    ta.style.maxHeight = 'none';
-    ta.style.overflow = 'visible';
-    ta.style.whiteSpace = 'pre-wrap';
-    const h = Math.max(28, ta.scrollHeight + 4);
-    ta.style.height = h + 'px';
+    const textVal = ta.value || '';
+    const replacementDiv = document.createElement('div');
+    replacementDiv.className = ta.className;
+    replacementDiv.style.cssText = ta.style.cssText;
+    replacementDiv.style.display = 'block';
+    replacementDiv.style.width = '100%';
+    replacementDiv.style.minHeight = Math.max(26, ta.offsetHeight || 26) + 'px';
+    replacementDiv.style.height = 'auto';
+    replacementDiv.style.maxHeight = 'none';
+    replacementDiv.style.overflow = 'visible';
+    replacementDiv.style.whiteSpace = 'pre-wrap';
+    replacementDiv.style.wordBreak = 'break-word';
+    replacementDiv.style.overflowWrap = 'break-word';
+    replacementDiv.style.padding = '5px 8px';
+    replacementDiv.style.fontSize = window.getComputedStyle(ta).fontSize || '11px';
+    replacementDiv.style.lineHeight = '1.38';
+    replacementDiv.style.fontFamily = window.getComputedStyle(ta).fontFamily || 'inherit';
+    replacementDiv.style.color = '#0f172a';
+    replacementDiv.style.border = '1px solid #cbd5e1';
+    replacementDiv.style.borderRadius = '4px';
+    replacementDiv.style.background = '#ffffff';
+    replacementDiv.style.boxSizing = 'border-box';
+    replacementDiv.textContent = textVal;
+
+    if (ta.parentNode) {
+      ta.parentNode.replaceChild(replacementDiv, ta);
+    }
   });
 
   host.appendChild(cloneNode);
@@ -9351,7 +9630,6 @@ function assertExportClean(cloneNode) {
 
 async function generarPdfHcBytes(options = {}) {
   syncNombreCompleto();
-  if (options.rellenarNeg !== false && docMode === 'hc') rellenarVacios(true);
   expandAllTextareasForPrint();
 
   const scope = options.scope || getExportScope();
@@ -9359,16 +9637,10 @@ async function generarPdfHcBytes(options = {}) {
 
   try {
     assertExportClean(node);
-    const nombre = (syncNombreCompleto() || 'Paciente').replace(/\s+/g, '_').slice(0, 40);
-    const fecha = (docMode === 'evol'
-      ? (document.querySelector('[name="ne_fecha"]')?.value || '')
-      : (document.querySelector('[name="fecha_hc"]')?.value || ''))
-      || localISODate();
-    const prefix = docMode === 'evol' ? 'NotaEvol' : 'HC';
-    const filename = `${prefix}_${nombre}_${fecha}.pdf`;
+    const filename = options.filename || obtenerNombreArchivoFormato();
 
     const opt = {
-      margin: [12, 12, 14, 12],
+      margin: [10, 12, 12, 12],
       filename: filename,
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: {
@@ -9394,15 +9666,8 @@ async function generarPdfHcBytes(options = {}) {
 async function generarPDF() {
   toast('Generando PDF…');
   try {
-    const nombre = (syncNombreCompleto() || 'Paciente').replace(/\s+/g, '_').slice(0, 40);
-    const fecha = (docMode === 'evol'
-      ? (document.querySelector('[name="ne_fecha"]')?.value || '')
-      : (document.querySelector('[name="fecha_hc"]')?.value || ''))
-      || localISODate();
-    const prefix = docMode === 'evol' ? 'NotaEvol' : 'HC';
-    const filename = `${prefix}_${nombre}_${fecha}.pdf`;
-
-    const bytes = await generarPdfHcBytes({});
+    const filename = obtenerNombreArchivoFormato();
+    const bytes = await generarPdfHcBytes({ filename });
     downloadBytes(bytes, filename);
     saveToHistorial();
     toast('PDF descargado: ' + filename);
@@ -11300,10 +11565,14 @@ async function generarInformeAseg(opts = {}) {
         </div>
       `;
 
+      const cleanNomAseg = (nomAseg || 'Aseguradora').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 25);
+      const cleanNomPac = (data.paciente.nombre || 'Paciente').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 45);
+      const fname = `Informe_${cleanNomAseg}_${cleanNomPac}_${cleanNomAseg}_${fecha}.pdf`;
+
       document.body.appendChild(target);
       const opt = {
         margin: [12, 14, 12, 14],
-        filename: `Informe_${nomAseg.replace(/\s+/g, '_')}_${nombreSafe}_${fecha}.pdf`,
+        filename: fname,
         image: { type: 'jpeg', quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
         jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
@@ -11314,7 +11583,9 @@ async function generarInformeAseg(opts = {}) {
       document.body.removeChild(target);
     }
 
-    const fname = `Informe_${nomAseg.replace(/\s+/g, '_')}_${nombreSafe}_${fecha}.pdf`;
+    const cleanNomAseg = (nomAseg || 'Aseguradora').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 25);
+    const cleanNomPac = (data.paciente.nombre || 'Paciente').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 45);
+    const fname = `Informe_${cleanNomAseg}_${cleanNomPac}_${cleanNomAseg}_${fecha}.pdf`;
     
     // Siempre vista previa en modal de la app (formato limpio, campos rellenados)
     openInformePreviewModal(outBytes, fname);
@@ -13099,7 +13370,8 @@ function generarResumenMedico(mode) {
   const medCed = g('med_cedula') || '';
   const medEsp = g('med_caracter') || 'Médico General';
   const fecha = localISODate();
-  const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + fecha + '.pdf';
+  const rawAseg = (g('expediente') || document.getElementById('sel_aseg')?.value || 'Particular').replace(/\s+/g, '_').slice(0, 20);
+  const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + rawAseg + '_' + fecha + '.pdf';
 
   if (mode === 'download') {
     toast('Generando resumen…');
@@ -17956,56 +18228,28 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 })();
 
-/* Universal Auto-Expansión de Campos de Historia Clínica Ache-Swift */
+/* Universal Auto-Expansión de Campos de Historia Clínica Ache-Swift (Optimizada sin bloqueo de hilo) */
 (function initAcheSwiftAutoExpand() {
   function autoExpandField(el) {
-    if (!el) return;
-    if (el.tagName === 'TEXTAREA') {
+    if (!el || el.tagName !== 'TEXTAREA') return;
+    requestAnimationFrame(function () {
       el.style.height = 'auto';
       var scrollH = el.scrollHeight;
       if (scrollH > 0) {
         el.style.height = Math.max(28, scrollH) + 'px';
       }
-    } else if (el.tagName === 'INPUT' && (el.type === 'text' || !el.type)) {
-      // Si el texto de un input supera el ancho visible de la celda o tiene más de 35 caracteres en un contenedor estrecho
-      var isOverflowing = (el.scrollWidth > el.clientWidth + 4) || (el.value && el.value.length > 35 && el.clientWidth < 280);
-      if (isOverflowing && !el.dataset.preventExpand && el.name !== 'curp' && el.name !== 'fnac' && el.name !== 'fecha_hc' && !el.name.startsWith('fecha_')) {
-        try {
-          var ta = document.createElement('textarea');
-          for (var i = 0; i < el.attributes.length; i++) {
-            var attr = el.attributes[i];
-            if (attr.name !== 'type' && attr.name !== 'value') {
-              ta.setAttribute(attr.name, attr.value);
-            }
-          }
-          ta.value = el.value;
-          ta.className = (el.className || '') + ' auto-expanded-field';
-          ta.rows = 1;
-          ta.style.width = '100%';
-          ta.style.height = 'auto';
-          el.parentNode.replaceChild(ta, el);
-          ta.style.height = Math.max(28, ta.scrollHeight) + 'px';
-          attachListeners(ta);
-          return ta;
-        } catch (err) {}
-      }
-    }
+    });
   }
 
   function attachListeners(el) {
-    if (!el || el._hasAutoExpand) return;
+    if (!el || el._hasAutoExpand || el.tagName !== 'TEXTAREA') return;
     el._hasAutoExpand = true;
-    el.addEventListener('input', function() { autoExpandField(el); });
-    el.addEventListener('change', function() { autoExpandField(el); });
-    el.addEventListener('paste', function() { setTimeout(function(){ autoExpandField(el); }, 20); });
-    el.addEventListener('focus', function() { autoExpandField(el); });
-    el.addEventListener('keyup', function() { autoExpandField(el); });
+    el.addEventListener('input', function() { autoExpandField(el); }, { passive: true });
+    el.addEventListener('focus', function() { autoExpandField(el); }, { passive: true });
   }
 
   function refreshAllClinicalFields() {
-    var targets = document.querySelectorAll(
-      '.field textarea, .field input[type="text"], .field input:not([type]), .row-sys .cont textarea, .ne-block-body textarea, textarea.auto-grow, #doc_hc textarea, #doc_evol textarea, #doc_interconsulta textarea, #doc_rn textarea, #doc_ped textarea, #doc_hc_ped textarea, #doc_hc_rn textarea'
-    );
+    var targets = document.querySelectorAll('textarea');
     for (var i = 0; i < targets.length; i++) {
       attachListeners(targets[i]);
       autoExpandField(targets[i]);
@@ -18018,8 +18262,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshAllClinicalFields();
   }
 
-  window.addEventListener('load', refreshAllClinicalFields);
-  window.addEventListener('resize', refreshAllClinicalFields);
+  window.addEventListener('load', refreshAllClinicalFields, { passive: true });
   document.addEventListener('hc:loaded', function() { setTimeout(refreshAllClinicalFields, 50); });
   document.addEventListener('patient:selected', function() { setTimeout(refreshAllClinicalFields, 50); });
   document.addEventListener('docMode:changed', function() { setTimeout(refreshAllClinicalFields, 50); });
@@ -18047,6 +18290,126 @@ window.toggleToolsPanel = toggleToolsPanel;
 window.setToolsPanelCollapsed = setToolsPanelCollapsed;
 window.restoreToolsPanelState = restoreToolsPanelState;
 
+/* ==========================================================================
+   ACHE-SWIFT: NAVEGACIÓN RÁPIDA, SNIPPETS MÉDICOS Y AUTOGUARDADO ASÍNCRONO
+   ========================================================================== */
+(function initAcheSwiftEnhancements() {
+  /* 1. Salto de Secciones Clínicas */
+  window.saltarASeccionClinica = function (sectionId) {
+    var el = document.getElementById(sectionId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.style.transition = 'background 0.3s ease';
+    var origBg = el.style.backgroundColor;
+    el.style.backgroundColor = '#fef08a';
+    setTimeout(function () {
+      el.style.backgroundColor = origBg;
+    }, 900);
+  };
+
+  /* 2. Atajos de Teclado Alt + 1..7 */
+  window.addEventListener('keydown', function (e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    var map = {
+      '1': 'as_sec_ficha',
+      '2': 'as_sec_motivo',
+      '3': 'as_sec_antecedentes',
+      '4': 'as_sec_signos',
+      '5': 'as_sec_ef',
+      '6': 'as_sec_dx',
+      '7': 'as_sec_plan'
+    };
+    if (map[e.key]) {
+      e.preventDefault();
+      window.saltarASeccionClinica(map[e.key]);
+    }
+  });
+
+  /* 3. Snippets / Macros Médicas Rápidas */
+  var CLINICAL_SNIPPETS = {
+    '.efnormal': 'Paciente consciente, orientado en sus tres esferas neurológicas, normocéfalo, pupilas isocóricas y normorreflécticas. Cuello cilíndrico sin adenomegalias. Tórax simétrico, ruidos cardiacos rítmicos sin soplos, campos pulmonares bien ventilados sin estertores. Abdomen blando, depresible, no doloroso a la palpación, sin visceromegalias, peristalsis normoactiva. Extremidades íntegras, simétricas, pulsos periféricos presentes y llenado capilar inmediato.',
+    '.faringo': 'Faringe hiperémica con amígdalas eutróficas, presencia de exudado blanquecino no confluente, úvula central y simétrica, sin datos de compromiso de la vía aérea.',
+    '.abdomen': 'Abdomen plano, blando, depresible, dolor leve a la palpación media en marco colónico, sin datos de irritación peritoneal, signos de Murphy y McBurney negativos, ruidos peristálticos presentes de buen tono y frecuencia.',
+    '.control': 'Paciente acude a consulta de control y seguimiento. Refiere evolución clínica favorable con apego terapéutico adecuado. Niega sintomatología agregada, datos de alarma o efectos adversos a medicamentos.',
+    '.trauma': 'Paciente consciente, alerta, escala de Glasgow 15 puntos. Sin compromiso cardiorrespiratorio evidente. Zona de contusión con dolor a la palpación, arcos de movilidad conservados, sin deformidades óseas evidentes, pulsos distales conservados.'
+  };
+
+  function checkAndExpandSnippet(ta) {
+    if (!ta || !ta.value) return;
+    var val = ta.value;
+    var cursor = ta.selectionStart;
+    for (var code in CLINICAL_SNIPPETS) {
+      if (val.slice(0, cursor).endsWith(code)) {
+        var replacement = CLINICAL_SNIPPETS[code];
+        var startIdx = cursor - code.length;
+        var newVal = val.slice(0, startIdx) + replacement + val.slice(cursor);
+        ta.value = newVal;
+        var newCursor = startIdx + replacement.length;
+        ta.setSelectionRange(newCursor, newCursor);
+        if (typeof toast === 'function') toast('⚡ Macro aplicada: ' + code);
+        triggerAsyncAutosave();
+        break;
+      }
+    }
+  }
+
+  document.addEventListener('keyup', function (e) {
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
+      if (e.key === ' ' || e.key === 'Enter') {
+        checkAndExpandSnippet(e.target);
+      }
+    }
+  });
+
+  window.mostrarModalSnippets = function () {
+    var msg = "⚡ MACROS Y SNIPPETS MÉDICOS DE ACHE-SWIFT:\n\n" +
+      "Escriba cualquiera de estos códigos y presione Espacio o Enter:\n\n" +
+      "• .efnormal -> Exploración física general normal completa\n" +
+      "• .faringo  -> Faringitis / exploración faríngea típica\n" +
+      "• .abdomen  -> Exploración abdominal sin datos de irritación\n" +
+      "• .control  -> Paciente en consulta de control y evolución favorable\n" +
+      "• .trauma   -> Valoración de traumatismo leve con Glasgow 15\n\n" +
+      "Atajos de secciones:\n" +
+      "Alt+1: Ficha | Alt+2: Motivo | Alt+3: Antecedentes\n" +
+      "Alt+4: Signos | Alt+5: Exploración | Alt+6: CIE-10 | Alt+7: Plan/Tx";
+    alert(msg);
+  };
+
+  /* 4. Autoguardado Asíncrono no intrusivo con Debounce */
+  var saveTimer = null;
+  function triggerAsyncAutosave() {
+    var indicator = document.getElementById('as_autosave_indicator');
+    var textEl = document.getElementById('as_autosave_text');
+    if (indicator) {
+      indicator.classList.add('saving');
+      if (textEl) textEl.textContent = 'Guardando…';
+    }
+
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try {
+        if (typeof guardarLocalSilencioso === 'function') {
+          guardarLocalSilencioso();
+        } else if (typeof guardarLocal === 'function') {
+          /* Ejecutar guardado local nativo de Ache-Swift */
+          guardarLocal();
+        }
+      } catch (err) {
+        console.warn('[Ache-Swift Autosave]', err);
+      }
+      if (indicator) {
+        indicator.classList.remove('saving');
+        if (textEl) textEl.textContent = 'Guardado ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+    }, 1800);
+  }
+
+  document.addEventListener('input', function (e) {
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
+      triggerAsyncAutosave();
+    }
+  }, { passive: true });
+})();
 </script>
 
 <script>

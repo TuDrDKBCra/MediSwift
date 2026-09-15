@@ -1,7 +1,7 @@
-import { HIS_MODULE_GROUPS, MODULOS_HIS } from '../../constants/catalogs';
+import { useRef } from 'react';
+import { MODULOS_HIS } from '../../constants/catalogs';
 import { MODULE_ICONS } from '../../constants/icons';
 import type { ClinicalTabId } from '../../types/auth';
-import type { HisModuleGroup } from '../../constants/catalogs';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 
@@ -11,155 +11,138 @@ interface Props {
   onTabChange: (id: string) => void;
   /** Resalta "Nota médica" si falta historia clínica inicial. */
   missingHistoriaClinica?: boolean;
-  /** Tira horizontal compacta (p. ej. al editar HC) en lugar del rail de escritorio. */
+  /** Tira horizontal compacta bajo el paciente. */
   strip?: boolean;
   tabAlerts?: Partial<Record<ClinicalTabId, AttentionPriority>>;
 }
 
-export function HisModuleNav({ activeTab, allowedTabs, onTabChange, missingHistoriaClinica, strip, tabAlerts }: Props) {
+export function HisModuleNav({
+  activeTab,
+  allowedTabs,
+  onTabChange,
+  missingHistoriaClinica,
+  tabAlerts,
+}: Props) {
   const tabs = MODULOS_HIS.filter((t) => allowedTabs.includes(t.id as ClinicalTabId));
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  // Navegación gestual por deslizamiento (Swipe) en móvil
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      touchStartX.current = e.touches[0].clientX;
+      touchStartY.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    const deltaX = touchStartX.current - e.changedTouches[0].clientX;
+    const deltaY = touchStartY.current - e.changedTouches[0].clientY;
+
+    // Solo activar si el gesto fue predominantemente horizontal y supera el umbral de 40px
+    if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
+      const currentIndex = tabs.findIndex((t) => t.id === activeTab);
+      if (currentIndex !== -1) {
+        if (deltaX > 0 && currentIndex < tabs.length - 1) {
+          // Swipe izquierda -> Siguiente pestaña
+          onTabChange(tabs[currentIndex + 1].id);
+        } else if (deltaX < 0 && currentIndex > 0) {
+          // Swipe derecha -> Pestaña previa
+          onTabChange(tabs[currentIndex - 1].id);
+        }
+      }
+    }
+    touchStartX.current = null;
+    touchStartY.current = null;
+  };
 
   if (!tabs.length) return null;
 
-  const byGroup = HIS_MODULE_GROUPS.map((g) => ({
-    ...g,
-    tabs: tabs.filter((t) => t.group === g.id),
-  })).filter((g) => g.tabs.length > 0);
-
-  const renderTab = (tab: (typeof MODULOS_HIS)[number], compact: boolean) => {
-    const active = activeTab === tab.id;
-    const Icon = MODULE_ICONS[tab.iconKey];
-    const warn = tab.id === 'nota' && missingHistoriaClinica;
-    const alertPriority = tabAlerts?.[tab.id as ClinicalTabId] ?? (warn ? 'high' : null);
-    const base = compact
-      ? `relative flex items-center gap-1.5 px-2.5 py-1.5 text-xs whitespace-nowrap border-b-2 transition min-h-[36px] ${
-          active
-            ? 'border-b-cyan-300 text-white font-bold'
-            : warn
-              ? 'border-b-amber-400 text-amber-100 font-bold'
-              : 'border-b-transparent text-white/90 hover:text-white hover:bg-white/10 font-semibold'
-        }`
-      : `relative text-left px-4 py-3 text-sm border-l-[3px] transition min-h-[44px] flex items-center gap-2.5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mdc-teal w-full ${
-          active
-            ? 'border-l-cyan-300 bg-slate-800 text-white font-bold'
-            : warn
-              ? 'border-l-amber-400 bg-amber-500/20 text-amber-100 font-bold animate-pulse'
-              : 'border-l-transparent text-white/90 hover:bg-slate-800/60 hover:text-white font-semibold'
-        }`;
-
-    return (
-      <button
-        key={tab.id}
-        type="button"
-        role="tab"
-        aria-selected={active}
-        aria-controls={`panel-${tab.id}`}
-        onClick={() => onTabChange(tab.id)}
-        className={base}
-        title={
-          warn
-            ? 'Falta nota médica inicial / historia clínica'
-            : tab.shortcut
-              ? `${tab.label} (${tab.shortcut})`
-              : undefined
-        }
-      >
-        {Icon && <Icon className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} shrink-0 opacity-80`} strokeWidth={1.75} />}
-        <span className="flex-1 text-left">{tab.label}</span>
-        {tab.shortcut && (
-          <kbd
-            className={`font-mono font-normal opacity-70 shrink-0 ${
-              compact
-                ? 'text-[9px] px-1 py-0 rounded bg-black/30 border border-white/15'
-                : 'text-[10px] px-1.5 py-0.5 rounded bg-black/30 border border-white/15'
-            }`}
-          >
-            {tab.shortcut}
-          </kbd>
-        )}
-        {warn &&
-          (compact ? (
-            <span className="text-amber-300 font-black">!</span>
-          ) : (
-            <span className="text-[9px] font-black uppercase bg-amber-400 text-mdc-navy px-1.5 py-0.5 rounded">
-              Falta HC
-            </span>
-          ))}
-        {alertPriority ? (
-          <span
-            className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-mdc-navy ${ATTENTION_DOT_CLASS[alertPriority]}`}
-            aria-hidden
-          />
-        ) : null}
-      </button>
-    );
-  };
-
-  const groupAccent = (_id: HisModuleGroup) => {
-    return 'text-mdc-teal';
-  };
-
-  if (strip) {
-    return (
-      <nav
-        className="shrink-0 bg-mdc-navy border-b border-slate-700 overflow-x-auto"
-        role="tablist"
-        aria-label="Áreas del expediente del paciente"
-      >
-        <div className="flex min-w-max px-1">
-          {tabs.map((tab) => renderTab(tab, true))}
-        </div>
-      </nav>
-    );
-  }
-
   return (
-    <>
-      {/* Escritorio */}
-      <nav
-        className="hidden lg:flex w-56 shrink-0 bg-mdc-navy border-r border-slate-700 flex-col overflow-y-auto"
-        role="tablist"
-        aria-label="Áreas del expediente del paciente"
-      >
-        <div className="px-4 py-3 border-b border-slate-700">
-          <span className="text-[10px] uppercase tracking-widest text-slate-300 font-bold">
-            Expediente
-          </span>
-          <p className="text-[10px] text-slate-500 mt-1 leading-snug">
-            Atención Médica y Expediente Clínico
-          </p>
+    <nav
+      className="shrink-0 bg-[#0B2F64] border-b border-slate-700/80 select-none shadow-xs"
+      role="tablist"
+      aria-label="Pills clínicas del expediente del paciente"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      <div className="flex items-center justify-between px-2 py-1 overflow-x-auto no-scrollbar gap-1 touch-pan-x">
+        <div className="flex items-center gap-1.5 min-w-max">
+          {tabs.map((tab) => {
+            const active = activeTab === tab.id;
+            const Icon = MODULE_ICONS[tab.iconKey];
+            const warn = tab.id === 'nota' && missingHistoriaClinica;
+            const alertPriority = tabAlerts?.[tab.id as ClinicalTabId] ?? (warn ? 'high' : null);
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`panel-${tab.id}`}
+                onClick={() => onTabChange(tab.id)}
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all font-bold min-h-[38px] ${
+                  active
+                    ? 'bg-blue-600 text-white shadow-md ring-1 ring-white/30 border-b-2 border-cyan-300 scale-102'
+                    : warn
+                      ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30'
+                      : 'text-slate-200 hover:text-white hover:bg-white/10'
+                }`}
+                title={
+                  warn
+                    ? 'Falta nota médica inicial / historia clínica'
+                    : tab.shortcut
+                      ? `${tab.label} (Atajo: ${tab.shortcut})`
+                      : undefined
+                }
+              >
+                {Icon && (
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-300 opacity-90'}`}
+                    strokeWidth={active ? 2.25 : 1.8}
+                  />
+                )}
+                <span>{tab.label}</span>
+
+                {/* Atajos 1-5 visibles en escritorio */}
+                {tab.shortcut && (
+                  <kbd
+                    className={`hidden sm:inline-block font-mono font-black text-[10px] px-1.5 py-0.2 rounded border shadow-2xs ${
+                      active
+                        ? 'bg-black/40 text-cyan-300 border-white/20'
+                        : 'bg-black/30 text-slate-300 border-white/10'
+                    }`}
+                  >
+                    {tab.shortcut}
+                  </kbd>
+                )}
+
+                {/* Alerta de HC pendiente */}
+                {warn && (
+                  <span className="text-[10px] font-black uppercase bg-amber-400 text-slate-950 px-1 rounded shadow-2xs">
+                    !
+                  </span>
+                )}
+
+                {/* Punto de prioridad de atención */}
+                {alertPriority && !warn && (
+                  <span
+                    className={`w-2 h-2 rounded-full ring-2 ring-[#0B2F64] ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                    aria-hidden
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {byGroup.map((group) => (
-          <div key={group.id} className="border-b border-slate-800/80 pb-1">
-            <div className="px-4 pt-3 pb-1">
-              <div className={`text-[10px] font-black uppercase tracking-wider ${groupAccent(group.id)}`}>
-                {group.label}
-              </div>
-              <p className="text-[9px] text-slate-500 leading-snug mt-0.5">{group.hint}</p>
-            </div>
-            {group.tabs.map((tab) => renderTab(tab, false))}
-          </div>
-        ))}
-      </nav>
-
-      {/* Móvil — grupos en filas */}
-      <nav
-        className="lg:hidden shrink-0 bg-mdc-navy border-b border-slate-700"
-        role="tablist"
-        aria-label="Áreas del expediente del paciente"
-      >
-        {byGroup.map((group) => (
-          <div key={group.id} className="border-b border-slate-800 last:border-0">
-            <div className={`px-3 pt-1.5 text-[9px] font-black uppercase tracking-wider ${groupAccent(group.id)}`}>
-              {group.label}
-            </div>
-            <div className="flex min-w-max overflow-x-auto px-1 pb-0.5">
-              {group.tabs.map((tab) => renderTab(tab, true))}
-            </div>
-          </div>
-        ))}
-      </nav>
-    </>
+        {/* Indicador sutil de navegación por swipe en móvil */}
+        <div className="hidden sm:flex items-center gap-2 pr-2 text-[10px] font-semibold text-slate-400">
+          <span>Atajos 1–5 para alternar</span>
+        </div>
+      </div>
+    </nav>
   );
 }

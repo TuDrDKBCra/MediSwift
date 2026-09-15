@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AppSection } from '../../constants/navigation';
-import { APP_SECTIONS, PRIMARY_NAV } from '../../constants/navigation';
-import { MoreHorizontal } from '../../constants/icons';
+import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../../constants/navigation';
+import { MoreHorizontal, X } from '../../constants/icons';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 
@@ -14,8 +14,26 @@ interface Props {
   onSectionChange: (s: AppSection) => void;
 }
 
-/** Misma cáscara que el menú de escritorio (sin duplicar Chat / Reportes / Usuarios). */
-const MOBILE_PRIORITY: AppSection[] = PRIMARY_NAV;
+/** 4 destinos principales en la barra inferior fija */
+const PRIMARY_MOBILE_SECTIONS: AppSection[] = [
+  'inicio',
+  'urgencias',
+  'pacientes',
+  'farmacia',
+];
+
+/** Módulos clasificados para el panel "Más" */
+const TURNO_SECTIONS: AppSection[] = [
+  'aseguradoras',
+  'comunicacion',
+];
+
+const ADMIN_SECTIONS: AppSection[] = [
+  'reportes',
+  'usuarios',
+  'apariencia',
+  'configuracion',
+];
 
 export function MobileBottomNav({
   activeSection,
@@ -26,17 +44,25 @@ export function MobileBottomNav({
   onSectionChange,
 }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
-  const byId = new Map(APP_SECTIONS.map((s) => [s.id, s]));
-  const sections = MOBILE_PRIORITY.map((id) => byId.get(id)).filter(
-    (s): s is (typeof APP_SECTIONS)[number] => !!s && allowedSections.includes(s.id),
-  );
+  const allSections = [...APP_SECTIONS, ...ACCOUNT_SECTIONS];
+  const byId = new Map(allSections.map((s) => [s.id, s]));
 
-  if (sections.length <= 1) return null;
+  // 4 destinos principales permitidos
+  const primary = PRIMARY_MOBILE_SECTIONS
+    .map((id) => byId.get(id))
+    .filter((s): s is (typeof allSections)[number] => !!s && allowedSections.includes(s.id));
 
-  const overflow = sections.length > 5;
-  const primary = overflow ? sections.slice(0, 4) : sections;
-  const extra = overflow ? sections.slice(4) : [];
-  const extraActive = extra.some((s) => s.id === activeSection);
+  // Módulos para "Más" agrupados
+  const turnoItems = TURNO_SECTIONS
+    .map((id) => byId.get(id))
+    .filter((s): s is (typeof allSections)[number] => !!s && allowedSections.includes(s.id));
+
+  const adminItems = ADMIN_SECTIONS
+    .map((id) => byId.get(id))
+    .filter((s): s is (typeof allSections)[number] => !!s && allowedSections.includes(s.id));
+
+  const hasMore = turnoItems.length > 0 || adminItems.length > 0;
+  const isMoreActive = [...turnoItems, ...adminItems].some((s) => s.id === activeSection);
 
   const badgeFor = (id: AppSection) => {
     if (id === 'comunicacion' && unreadMessages > 0) return unreadMessages;
@@ -51,62 +77,139 @@ export function MobileBottomNav({
 
   return (
     <>
-      {moreOpen && extra.length > 0 && (
+      {moreOpen && hasMore && (
         <>
           <button
             type="button"
-            className="md:hidden fixed inset-0 z-40 bg-black/40"
-            aria-label="Cerrar más módulos"
+            className="md:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs transition-opacity"
+            aria-label="Cerrar menú de módulos"
             onClick={() => setMoreOpen(false)}
           />
           <div
-            className="md:hidden fixed inset-x-0 z-50 bg-mdc-navy border-t border-slate-500 rounded-t-2xl px-3 pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.35)]"
+            className="md:hidden fixed inset-x-0 z-50 bg-[#0B2F64] border-t border-slate-700 rounded-t-3xl p-4 shadow-[0_-12px_32px_rgba(0,0,0,0.4)] animate-in slide-in-from-bottom duration-200"
             style={{ bottom: 'calc(3.75rem + env(safe-area-inset-bottom, 0px))' }}
             role="dialog"
-            aria-label="Más módulos"
+            aria-label="Más módulos del hospital"
           >
-            <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold px-1 mb-2">
-              Más módulos
-            </p>
-            <div className="grid grid-cols-3 gap-2 pb-3">
-              {extra.map((s) => {
-                const Icon = s.icon;
-                const active = activeSection === s.id;
-                const count = badgeFor(s.id);
-                const alertPriority = sectionAlerts[s.id] ?? null;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => go(s.id)}
-                    className={`relative flex flex-col items-center justify-center gap-1 min-h-[64px] rounded-xl px-2 py-2 ${
-                      active ? 'bg-white/10 text-cyan-300' : 'text-white'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
-                    {count > 0 && (
-                      <span className="absolute top-1.5 right-3 min-w-[16px] h-4 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black flex items-center justify-center px-1">
-                        {count > 9 ? '9+' : count}
-                      </span>
-                    )}
-                    {alertPriority ? (
-                      <span
-                        className={`absolute top-1.5 right-2 w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                        aria-hidden
-                      />
-                    ) : null}
-                    <span className="text-[11px] font-semibold text-center">{s.label}</span>
-                  </button>
-                );
-              })}
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
+              <div>
+                <p className="text-xs font-black uppercase tracking-widest text-cyan-300">
+                  Más Módulos
+                </p>
+                <p className="text-[11px] text-slate-300">Gestión de turno y administración</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                className="p-1 rounded-full text-slate-300 hover:text-white hover:bg-white/10"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="max-h-[60vh] overflow-y-auto space-y-4 pr-1">
+              {/* Sección 1: Turno / Operación */}
+              {turnoItems.length > 0 && (
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 px-1 block mb-1.5">
+                    Turno / Operación
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {turnoItems.map((s) => {
+                      const Icon = s.icon;
+                      const active = activeSection === s.id;
+                      const count = badgeFor(s.id);
+                      const alertPriority = sectionAlerts[s.id] ?? null;
+
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => go(s.id)}
+                          className={`relative flex items-center gap-2.5 p-3 rounded-xl text-left transition ${
+                            active
+                              ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                              : 'bg-white/5 hover:bg-white/10 text-white'
+                          }`}
+                        >
+                          <div className={`p-2 rounded-lg ${active ? 'bg-white/20' : 'bg-white/10'}`}>
+                            <Icon className="w-4 h-4" strokeWidth={2} aria-hidden />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="text-xs font-semibold block truncate leading-tight">
+                              {s.label}
+                            </span>
+                            {count > 0 && (
+                              <span className="text-[10px] text-amber-300 font-bold">
+                                {count} pendientes
+                              </span>
+                            )}
+                          </div>
+                          {alertPriority && (
+                            <span
+                              className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                              aria-hidden
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Sección 2: Administración */}
+              {adminItems.length > 0 && (
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 px-1 block mb-1.5">
+                    Administración y Ajustes
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {adminItems.map((s) => {
+                      const Icon = s.icon;
+                      const active = activeSection === s.id;
+                      const alertPriority = sectionAlerts[s.id] ?? null;
+
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => go(s.id)}
+                          className={`relative flex items-center gap-2.5 p-3 rounded-xl text-left transition ${
+                            active
+                              ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                              : 'bg-white/5 hover:bg-white/10 text-white'
+                          }`}
+                        >
+                          <div className={`p-2 rounded-lg ${active ? 'bg-white/20' : 'bg-white/10'}`}>
+                            <Icon className="w-4 h-4" strokeWidth={2} aria-hidden />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="text-xs font-semibold block truncate leading-tight">
+                              {s.label}
+                            </span>
+                          </div>
+                          {alertPriority && (
+                            <span
+                              className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                              aria-hidden
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </>
       )}
 
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-mdc-navy border-t border-slate-600 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.25)]"
-        aria-label="Navegación principal"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#0B2F64] border-t border-slate-700 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.3)]"
+        aria-label="Navegación principal móvil"
       >
         <div className="flex items-stretch px-1">
           {primary.map((s) => {
@@ -114,48 +217,54 @@ export function MobileBottomNav({
             const active = activeSection === s.id;
             const count = badgeFor(s.id);
             const alertPriority = sectionAlerts[s.id] ?? null;
+
             return (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => go(s.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 min-h-[60px] px-1 transition ${
-                  active ? 'text-cyan-300 bg-white/5' : 'text-white'
+                className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 min-h-[58px] px-1 transition ${
+                  active
+                    ? 'text-cyan-300 bg-white/10 font-bold border-t-2 border-cyan-300 -mt-[1px]'
+                    : 'text-slate-200 hover:text-white hover:bg-white/5'
                 }`}
                 aria-current={active ? 'page' : undefined}
                 aria-label={s.label}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
                 {count > 0 && (
-                  <span className="absolute top-1.5 right-[18%] min-w-[16px] h-4 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black flex items-center justify-center px-1">
+                  <span className="absolute top-1 right-[18%] min-w-[16px] h-4 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black flex items-center justify-center px-1">
                     {count > 9 ? '9+' : count}
                   </span>
                 )}
-                {alertPriority ? (
+                {alertPriority && (
                   <span
                     className={`absolute top-1 right-[22%] w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alertPriority]}`}
                     aria-hidden
                   />
-                ) : null}
+                )}
                 <span className="text-[10px] font-semibold leading-tight text-center max-w-full truncate px-0.5">
-                  {s.shortLabel ?? s.label}
+                  {(s as { shortLabel?: string }).shortLabel ?? s.label}
                 </span>
               </button>
             );
           })}
-          {overflow && (
+
+          {hasMore && (
             <button
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 min-h-[60px] px-1 transition ${
-                extraActive || moreOpen ? 'text-mdc-teal bg-white/5' : 'text-slate-100'
+              className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 min-h-[58px] px-1 transition ${
+                isMoreActive || moreOpen
+                  ? 'text-cyan-300 bg-white/10 font-bold border-t-2 border-cyan-300 -mt-[1px]'
+                  : 'text-slate-200 hover:text-white hover:bg-white/5'
               }`}
               aria-expanded={moreOpen}
               aria-label="Más módulos"
             >
-              <MoreHorizontal className="w-5 h-5" strokeWidth={extraActive || moreOpen ? 2.25 : 1.75} aria-hidden />
-              {(extra.some((s) => badgeFor(s.id) > 0) || extra.some((s) => sectionAlerts[s.id])) && (
-                <span className="absolute top-1.5 right-[18%] w-2 h-2 rounded-full bg-red-500" aria-hidden />
+              <MoreHorizontal className="w-5 h-5" strokeWidth={isMoreActive || moreOpen ? 2.25 : 1.75} aria-hidden />
+              {(turnoItems.some((s) => badgeFor(s.id) > 0) || [...turnoItems, ...adminItems].some((s) => sectionAlerts[s.id])) && (
+                <span className="absolute top-1 right-[18%] w-2 h-2 rounded-full bg-red-500 ring-1 ring-white" aria-hidden />
               )}
               <span className="text-[10px] font-semibold leading-tight">Más</span>
             </button>

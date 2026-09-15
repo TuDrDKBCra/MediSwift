@@ -778,7 +778,8 @@ ${signBlock}
     const medCed = meta.medCed;
     const medEsp = meta.medEsp;
     const fecha = new Date().toISOString().slice(0, 10);
-    const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + fecha + '.pdf';
+    const aseg = (meta.aseguradora || (typeof global.getFormData === 'function' ? global.getFormData().expediente : '') || 'Particular').replace(/\s+/g, '_').slice(0, 20);
+    const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + aseg + '_' + fecha + '.pdf';
 
     toast('Generando resumen…');
     const target = document.getElementById('print-area-resumen');

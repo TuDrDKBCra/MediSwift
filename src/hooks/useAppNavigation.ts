@@ -238,6 +238,14 @@ export function useAppNavigation({
   const selectPatient = useCallback(
     (id: string) => {
       setSelectedPatientIdState(id);
+      if (id) {
+        try {
+          const raw = localStorage.getItem('mediswift_recent_patients');
+          const list: string[] = raw ? JSON.parse(raw) : [];
+          const updated = [id, ...list.filter((x) => x !== id)].slice(0, 10);
+          localStorage.setItem('mediswift_recent_patients', JSON.stringify(updated));
+        } catch {}
+      }
       if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
         setActiveSectionState('urgencias');
         const tab = getDefaultTab(effectiveRole) || 'signos';
@@ -270,7 +278,13 @@ export function useAppNavigation({
         (p.id || '').toLowerCase().includes(q) ||
         folio.includes(q) ||
         (p.aseguradora || '').toLowerCase().includes(q);
-      return (statusFilter === 'Todos' || p.estado === statusFilter) && match;
+      const statusMatch =
+        statusFilter === 'Todos' ||
+        p.estado === statusFilter ||
+        (statusFilter === 'Urgencias' && (p.estado === 'Registrado' || p.estado === 'En toma de signos vitales' || p.estado === 'Pendiente de autorización' || p.prioridad === 'Rojo')) ||
+        (statusFilter === 'Hospitalizados' && (p.estado === 'Hospitalizado' || p.hospitalizado)) ||
+        (statusFilter === 'Espera consulta' && (p.estado === 'En consulta' || p.estado === 'En sala de espera'));
+      return statusMatch && match;
     });
   }, [patients, searchQuery, statusFilter]);
 

@@ -228,8 +228,8 @@ export function UrgenciasWorkspace({
               <div className="flex flex-1 overflow-hidden min-h-0 flex-row">
                 {/* Contenido clínico central */}
                 <div className="flex flex-1 overflow-hidden min-h-0 flex-col">
-                  {/* Navegación horizontal sólo visible en móviles o pantallas pequeñas donde no está el sidebar izquierdo */}
-                  <div className="md:hidden">
+                  {/* Pills clínicas bajo el banner del paciente (con atajos 1-5 en desktop y swipe en móvil) */}
+                  <div className="w-full shrink-0">
                     <HisModuleNav
                       activeTab={activeTab}
                       allowedTabs={allowedTabs}
