@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { Patient, Theme, RecetaItem } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import {
   compileNotaMedicaText,
   parseNotaFromPatient,
   autorellenarNegados,
+  emptyNotaNom004,
   NOM004_SECTIONS,
   type NotaMedicaNom004,
   type PediatricoInfo,
@@ -77,6 +78,17 @@ import {
   appendClinicalBlock,
   type MarkdownFormat,
 } from '../../utils/clinicalEditor';
+import { OverlayPortal } from '../ui/OverlayPortal';
+import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import type { ClinicalNoteRecord } from '../../types/clinicalNote';
+import {
+  closeClinicalNote,
+  createClosedNote,
+  kindFromDocTipo,
+  subscribeClinicalNotes,
+  upsertDraftNote,
+} from '../../services/clinicalNotesService';
 
 interface Props {
   patient: Patient;
@@ -185,6 +197,18 @@ export function HistoriaClinicaSuite(props: Props) {
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const historyRef = useRef<NotaMedicaNom004[]>([]);
   const futureRef = useRef<NotaMedicaNom004[]>([]);
+  const forceNewNoteKey = `mediswift_force_new_note_${patient.id}`;
+  const [confirmNew, setConfirmNew] = useState(() => {
+    try {
+      return sessionStorage.getItem(forceNewNoteKey) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
+  const confirmDialogRef = useRef<HTMLDivElement>(null);
+  const confirmCancelRef = useRef<HTMLButtonElement>(null);
+  const closeConfirmNew = useCallback(() => setConfirmNew(false), []);
   const [toolbarDock, setToolbarDock] = useState<'bottom' | 'top'>(() => {
     try {
       return (localStorage.getItem('mediswift_toolbar_dock') as 'bottom' | 'top') || 'top';
@@ -235,6 +259,24 @@ export function HistoriaClinicaSuite(props: Props) {
     [patient.historiaClinicaNom004, legacyNota],
   );
   const lock = useSectionLock(hasData, readOnly, patient.id);
+
+  useExclusiveOverlay('nueva-nota-confirm', confirmNew, closeConfirmNew);
+  useFocusTrap(confirmNew, confirmDialogRef, { onEscape: closeConfirmNew, initialFocusRef: confirmCancelRef });
+
+  useEffect(() => subscribeClinicalNotes(patient.id, setNotes), [patient.id]);
+
+  // Hub «+ NUEVA NOTA» / amber CTA set this flag; this tab mounts the Suite, not NotaMedicaTab.
+  useEffect(() => {
+    if (!confirmNew) return;
+    try {
+      sessionStorage.removeItem(forceNewNoteKey);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [confirmNew, forceNewNoteKey]);
+
+  const noteKind = kindFromDocTipo('hc');
+  const draftNote = notes.find((n) => n.status === 'borrador' && n.kind === noteKind);
 
   // Determina la modalidad clínica inicial según edad del paciente
   const autoModalidad = useMemo(() => {
@@ -822,6 +864,97 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   const onSavePatient = onSave;
+
+  const handleConfirmNew = () => {
+    closeConfirmNew();
+    if (readOnly || isManualSaving) return;
+
+    const actor = actorFromProfile(profile);
+    const snapshot = compileNotaMedicaText(nota);
+    const emptyNota: NotaMedicaNom004 = {
+      ...emptyNotaNom004(),
+      tipoModalidad: autoModalidad,
+    };
+
+    setIsManualSaving(true);
+    setAutosaveStatus('saving');
+    void (async () => {
+      if (draftNote) {
+        await closeClinicalNote({
+          patientId: patient.id,
+          noteId: draftNote.id,
+          body: snapshot || draftNote.body,
+          autorNombre: actor.actorNombre,
+          autorCedula: actor.actorCedula,
+          autorUid: actor.actorUid,
+        });
+      } else if (snapshot.trim()) {
+        await createClosedNote({
+          patientId: patient.id,
+          kind: noteKind,
+          title: 'Historia clínica',
+          body: snapshot,
+          autorNombre: actor.actorNombre,
+          autorCedula: actor.actorCedula,
+          autorUid: actor.actorUid,
+        });
+      }
+
+      await upsertDraftNote({
+        patientId: patient.id,
+        kind: noteKind,
+        title: 'Historia clínica',
+        body: '',
+        autorNombre: actor.actorNombre,
+        autorCedula: actor.actorCedula,
+        autorUid: actor.actorUid,
+      });
+
+      await onSavePatient({
+        id: patient.id,
+        historiaClinicaNom004: emptyNota,
+        notaMedica: '',
+        historiaClinicaCompleta: false,
+        notaCerrada: false,
+        bitacora: appendAudit(patient, {
+          ...actor,
+          action: 'nota',
+          detalle: 'Cerró la nota previa e inició una nueva (5.10)',
+        }),
+      });
+
+      try {
+        localStorage.removeItem(`mediswift_draft_hc_${patient.id}`);
+      } catch {
+        /* storage unavailable */
+      }
+      historyRef.current = [];
+      futureRef.current = [];
+      setNota(emptyNota);
+      setModalidad(autoModalidad);
+      setActiveDocumentId('hc');
+      setActiveSectionId('sec-identificacion');
+      lock.startEdit();
+      setAutosaveStatus('saved');
+      setLastSavedAt(new Date());
+      triggerNotification({
+        type: 'success',
+        title: 'Nueva nota iniciada',
+        message: 'La nota previa se cerró y se abrió un documento nuevo.',
+      });
+      window.setTimeout(() => setAutosaveStatus('idle'), 2500);
+    })()
+      .catch((err: unknown) => {
+        console.error('Error al iniciar nueva nota:', err);
+        setAutosaveStatus('error');
+        triggerNotification({
+          type: 'error',
+          title: 'No se pudo crear la nota',
+          message: firestoreErrorMessage(err, 'No se pudo abrir un documento nuevo.'),
+        });
+      })
+      .finally(() => setIsManualSaving(false));
+  };
 
   const handleSave = async () => {
     setIsManualSaving(true);
@@ -2929,6 +3062,51 @@ export function HistoriaClinicaSuite(props: Props) {
           triggerNotification('Expediente firmado y bloqueado con sello digital SHA-256 e.firma', 'success');
         }}
       />
+
+      <OverlayPortal open={confirmNew}>
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4">
+          <button
+            type="button"
+            className="absolute inset-0 cursor-default"
+            aria-label="Cancelar nueva nota"
+            onClick={closeConfirmNew}
+          />
+          <div
+            ref={confirmDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="suite-nueva-nota-title"
+            aria-describedby="suite-nueva-nota-desc"
+            className={`relative max-w-sm w-full rounded-xl p-5 shadow-xl ${theme.panel}`}
+          >
+            <h3 id="suite-nueva-nota-title" className={`font-bold text-sm ${theme.text}`}>
+              ¿Crear una nota nueva?
+            </h3>
+            <p id="suite-nueva-nota-desc" className={`text-xs mt-2 ${theme.muted}`}>
+              La nota actual se cerrará y se abrirá un documento clínico nuevo.
+            </p>
+            <div className="flex justify-end gap-2 mt-4">
+              <button
+                ref={confirmCancelRef}
+                type="button"
+                className="his-btn-secondary text-xs min-h-[44px] px-3"
+                onClick={closeConfirmNew}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="his-btn-primary text-xs min-h-[44px] px-3"
+                disabled={readOnly || isManualSaving}
+                onClick={handleConfirmNew}
+              >
+                Crear
+              </button>
+            </div>
+          </div>
+        </div>
+      </OverlayPortal>
 
       {/* Toast Flotante de Notificación de Persistencia */}
       {toastNotification && (

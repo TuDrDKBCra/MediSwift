@@ -155,7 +155,7 @@ export function PatientVisitHub({
           <button
             type="button"
             onClick={() => {
-              try { sessionStorage.setItem(`mediswift_force_new_note_${patient.id}`, '1'); } catch {}
+              try { sessionStorage.setItem(`mediswift_force_new_note_${patient.id}`, '1'); } catch { /* storage unavailable */ }
               onOpenTab('nota');
             }}
             className="his-btn-primary text-xs min-h-[44px] px-3 inline-flex items-center gap-1.5"
@@ -204,8 +204,12 @@ export function PatientVisitHub({
             <div className="grid grid-cols-2 gap-3 mb-4">
               <button
                 type="button"
-                onClick={() => onOpenTab('nota')}
-                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 font-black transition-all hover:-translate-y-0.5 hover:shadow-md ${theme.panelAlt} border-mdc-blue/30 text-mdc-blue hover:bg-blue-50 dark:hover:bg-mdc-blue/10`}
+                onClick={() => {
+                  try { sessionStorage.setItem(`mediswift_force_new_note_${patient.id}`, '1'); } catch { /* storage unavailable */ }
+                  onOpenTab('nota');
+                }}
+                disabled={readOnly || !canWrite}
+                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 font-black transition-all hover:-translate-y-0.5 hover:shadow-md disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none ${theme.panelAlt} border-mdc-blue/30 text-mdc-blue hover:bg-blue-50 dark:hover:bg-mdc-blue/10`}
               >
                 + NUEVA NOTA
               </button>
