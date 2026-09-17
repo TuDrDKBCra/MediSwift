@@ -1,18 +1,16 @@
-// @ts-nocheck
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import './HistoriaClinicaAcheSwift.css';
 
 export interface AcheSwiftFormProps {
-  data: Record<string, any>;
-  onChange: (key: string, value: any) => void;
+  data: Record<string, string>;
+  onChange: (key: string, value: string) => void;
 }
 
-import { useState, useEffect, useRef } from 'react';
 export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, onChange }) => {
-  const [localData, setLocalData] = useState(data);
-  const debounceTimer = useRef<any>(null);
+  const [localData, setLocalData] = useState<Record<string, string>>(data);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTyping = useRef(false);
-  const pendingChanges = useRef<Record<string, any>>({});
+  const pendingChanges = useRef<Record<string, string>>({});
 
   useEffect(() => {
     if (!isTyping.current) {
@@ -427,7 +425,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="grid g4">
     <div className="field"><label>Peso (kg)</label><div className="sv-field-wrap"><input name="peso" type="text" inputMode="decimal" placeholder="70"  value={localData.peso || ''} onChange={e => handleLocalChange('peso', e.target.value)} /><span className="sv-unit-suffix">kg</span></div></div>
     <div className="field"><label>Talla (cm)</label><div className="sv-field-wrap"><input name="talla" type="text" inputMode="decimal" placeholder="170"  value={localData.talla || ''} onChange={e => handleLocalChange('talla', e.target.value)} /><span className="sv-unit-suffix">cm</span></div></div>
-    <div className="field"><label>IMC</label><div className="sv-field-wrap"><input name="imc" type="text" placeholder="se calcula solo" readOnly tabIndex="-1" style={{ background: '#eef2f7', cursor: 'default' }} title="Calculado automáticamente: peso (kg) ÷ talla² (m)"  value={localData.imc || ''} onChange={e => handleLocalChange('imc', e.target.value)} /><span className="sv-unit-suffix">kg/m²</span></div></div>
+    <div className="field"><label>IMC</label><div className="sv-field-wrap"><input name="imc" type="text" placeholder="se calcula solo" readOnly tabIndex={-1} style={{ background: '#eef2f7', cursor: 'default' }} title="Calculado automáticamente: peso (kg) ÷ talla² (m)"  value={localData.imc || ''} onChange={e => handleLocalChange('imc', e.target.value)} /><span className="sv-unit-suffix">kg/m²</span></div></div>
     <div className="field"><label>PA (mmHg)</label><div className="sv-field-wrap"><input name="pa" type="text" placeholder="120/80"  value={localData.pa || ''} onChange={e => handleLocalChange('pa', e.target.value)} /><span className="sv-unit-suffix">mmHg</span></div></div>
     <div className="field"><label>FC (lpm)</label><div className="sv-field-wrap"><input name="fc" type="text" placeholder="80"  value={localData.fc || ''} onChange={e => handleLocalChange('fc', e.target.value)} /><span className="sv-unit-suffix">lpm</span></div></div>
     <div className="field"><label>FR (rpm)</label><div className="sv-field-wrap"><input name="fr" type="text" placeholder="16"  value={localData.fr || ''} onChange={e => handleLocalChange('fr', e.target.value)} /><span className="sv-unit-suffix">rpm</span></div></div>
@@ -479,7 +477,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
               💡 <i>Catálogo en <b>español</b>. Se ordena por sus diagnósticos más usados y el contexto clínico. CIE-11: pestaña OMS en español.</i>
             </div>
           </div>
-          <select id="cie_lista" size="8" style={{ flex: '2', minWidth: '280px', padding: '6px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff', maxHeight: '220px', fontSize: '12px' }}></select>
+          <select id="cie_lista" size={8} style={{ flex: '2', minWidth: '280px', padding: '6px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff', maxHeight: '220px', fontSize: '12px' }}></select>
         </div>
         <div id="cie_tags" style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}></div>
       </div>
@@ -492,12 +490,12 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="prognostico-box">
     <div className="label-title">Pronóstico</div>
     <div className="prognostico-opts">
-      <label><input type="radio" name="pronostico" value="Bueno"  checked={localData.pronostico === 'Bueno'} onChange={e => handleLocalChange('pronostico', 'Bueno')} /> Bueno</label>
-      <label><input type="radio" name="pronostico" value="Regular"  checked={localData.pronostico === 'Regular'} onChange={e => handleLocalChange('pronostico', 'Regular')} /> Regular</label>
-      <label><input type="radio" name="pronostico" value="Malo"  checked={localData.pronostico === 'Malo'} onChange={e => handleLocalChange('pronostico', 'Malo')} /> Malo</label>
-      <label><input type="radio" name="pronostico" value="Reservado"  checked={localData.pronostico === 'Reservado'} onChange={e => handleLocalChange('pronostico', 'Reservado')} /> Reservado</label>
-      <label><input type="radio" name="pronostico" value="Grave"  checked={localData.pronostico === 'Grave'} onChange={e => handleLocalChange('pronostico', 'Grave')} /> Grave</label>
-      <label><input type="radio" name="pronostico" value="Otro"  checked={localData.pronostico === 'Otro'} onChange={e => handleLocalChange('pronostico', 'Otro')} /> Otro</label>
+      <label><input type="radio" name="pronostico" value="Bueno"  checked={localData.pronostico === 'Bueno'} onChange={() => handleLocalChange('pronostico', 'Bueno')} /> Bueno</label>
+      <label><input type="radio" name="pronostico" value="Regular"  checked={localData.pronostico === 'Regular'} onChange={() => handleLocalChange('pronostico', 'Regular')} /> Regular</label>
+      <label><input type="radio" name="pronostico" value="Malo"  checked={localData.pronostico === 'Malo'} onChange={() => handleLocalChange('pronostico', 'Malo')} /> Malo</label>
+      <label><input type="radio" name="pronostico" value="Reservado"  checked={localData.pronostico === 'Reservado'} onChange={() => handleLocalChange('pronostico', 'Reservado')} /> Reservado</label>
+      <label><input type="radio" name="pronostico" value="Grave"  checked={localData.pronostico === 'Grave'} onChange={() => handleLocalChange('pronostico', 'Grave')} /> Grave</label>
+      <label><input type="radio" name="pronostico" value="Otro"  checked={localData.pronostico === 'Otro'} onChange={() => handleLocalChange('pronostico', 'Otro')} /> Otro</label>
     </div>
     <input name="pronostico_fund" type="text" placeholder="Fundamento del pronóstico" style={{ background: '#fff', border: '1px solid #bcd', padding: '6px 8px', width: '100%', borderRadius: '4px', boxSizing: 'border-box' }}  value={localData.pronostico_fund || ''} onChange={e => handleLocalChange('pronostico_fund', e.target.value)} />
   </div>

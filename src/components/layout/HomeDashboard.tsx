@@ -5,7 +5,7 @@ import type { PharmacyRequest } from '../../types/pharmacy';
 import type { AppSection } from '../../constants/navigation';
 import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
-import { patientOperationalCensus, CENSUS_LABELS } from '../../utils/operationalCensus';
+import { patientOperationalCensus, CENSUS_LABELS, nextWaitingPatient } from '../../utils/operationalCensus';
 import { useBedContext } from '../../contexts/BedContext';
 import type { UserRole } from '../../types/auth';
 import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList, Columns, Clock, Heart } from '../../constants/icons';
@@ -43,6 +43,7 @@ interface Props {
   unreadMessages?: number;
   onNavigate: (section: AppSection) => void;
   onSelectPatient?: (id: string) => void;
+  onStartTurn?: (id: string) => void;
 }
 
 export function HomeDashboard({
@@ -56,6 +57,7 @@ export function HomeDashboard({
   medStock,
   onNavigate,
   onSelectPatient,
+  onStartTurn,
 }: Props) {
   const { config: appConfig } = useAppConfig();
   const hospitalName = appConfig.hospitalDisplayName || BRAND_NAME;
@@ -73,6 +75,7 @@ export function HomeDashboard({
 
   const primaryUrgent =
     allowedSections.includes('urgencias') && (waitingTriage > 0 || urgentRed > 0);
+  const nextPatient = useMemo(() => nextWaitingPatient(patients), [patients]);
 
   const workItems = useMemo(
     () => buildDashboardWorklist({ patients, pharmacyRequests, medStock }),
@@ -192,20 +195,29 @@ export function HomeDashboard({
       </header>
 
       {primaryUrgent && (
+        <div className="shrink-0 w-full flex flex-col sm:flex-row gap-2">
         <button
           type="button"
-          onClick={() => onNavigate('urgencias')}
-          className="shrink-0 w-full rounded-xl border-2 border-red-600 bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 text-left shadow-md transition group"
+          onClick={() => {
+            if (nextPatient && onStartTurn) onStartTurn(nextPatient.id);
+            else onNavigate('urgencias');
+          }}
+          className="flex-1 rounded-xl border-2 border-red-600 bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 text-left shadow-md transition group min-h-[44px]"
         >
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-bold">
-              Cola de urgencias: {waitingTriage} en espera
-              {urgentRed > 0 ? ` · ${urgentRed} clasificados en rojo` : ''}
-              {inConsult > 0 ? ` · ${inConsult} en consulta activa` : ''}
+              {nextPatient
+                ? `Siguiente: ${nextPatient.nombre}`
+                : `Cola de urgencias: ${waitingTriage} en espera`}
+              {urgentRed > 0 ? ` · ${urgentRed} en rojo` : ''}
             </p>
             <ArrowRight className="w-5 h-5 shrink-0 group-hover:translate-x-1 transition" strokeWidth={2} />
           </div>
+          {nextPatient && (
+            <p className="text-[11px] mt-0.5 text-red-100">Abre Admisión → Signos. Luego Historia y Receta.</p>
+          )}
         </button>
+        </div>
       )}
 
       {/* Barra de Pacientes Recientes / Favoritos y Accesos Frecuentes */}

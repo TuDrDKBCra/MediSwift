@@ -61,8 +61,7 @@ import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
-import { printOfficialByTemplateId } from '../../utils/printOfficialClinical';
-import { printAcheSwiftHistoriaClinica } from '../../utils/printAcheSwiftHc';
+import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica } from '../../utils/clinicalPrint';
 import { makeClinicalEvent, appendClinicalEvent } from '../../utils/clinicalEvents';
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import type {

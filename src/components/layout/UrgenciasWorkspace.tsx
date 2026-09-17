@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import type { Theme, Patient, Med } from '../../types';
 import type { ServicePrice } from '../../types/settings';
 import type { UserProfile, ClinicalTabId } from '../../types/auth';
@@ -14,7 +14,9 @@ import { PatientQuickToolsRail } from './PatientQuickToolsRail';
 import { BrandLogo } from '../BrandLogo';
 import { SignosVitalesTab } from '../SignosVitalesTab';
 import { PatientVisitHub } from '../PatientVisitHub';
-import { HistoriaClinicaSuite } from '../clinical/HistoriaClinicaSuite';
+const HistoriaClinicaSuite = lazy(() =>
+  import('../clinical/HistoriaClinicaSuite').then((m) => ({ default: m.HistoriaClinicaSuite })),
+);
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 import { SolicitudesTab } from '../SolicitudesTab';
 import { RecetaTab } from '../RecetaTab';
@@ -275,6 +277,7 @@ export function UrgenciasWorkspace({
                   {activeTab === 'nota' && (
                     <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
                       <ClinicalErrorBoundary fallbackTitle="No se pudo cargar la Historia Clínica">
+                        <Suspense fallback={<div className="p-6 text-sm opacity-70">Cargando historia clínica…</div>}>
                         <HistoriaClinicaSuite
                           patient={activePatient}
                           onSave={onSavePatient}
@@ -282,6 +285,7 @@ export function UrgenciasWorkspace({
                           readOnly={tabReadOnly}
                           profile={uiProfile}
                         />
+                        </Suspense>
                       </ClinicalErrorBoundary>
                     </div>
                   )}

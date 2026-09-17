@@ -123,7 +123,8 @@ export interface AppMainContentProps {
   onSavePatient: (updatedPatient: Partial<Patient> & { id: string }) => Promise<void>;
   onUpdateMed: (med: any) => Promise<void>;
   onImportMeds: (meds: any[]) => Promise<void>;
-  onAcceptPharmacyRequest: (req: PharmacyRequest) => Promise<void>;
+  onAcceptPharmacyRequest: (req: PharmacyRequest, notes?: string) => Promise<void>;
+  onRejectPharmacyRequest?: (req: PharmacyRequest, notes?: string) => Promise<void>;
   onDispatchPharmacyRequest: (req: PharmacyRequest) => Promise<void>;
   onPharmacyRequest?: (patientId: string, patientNombre: string, items: PharmacyRequestItem[]) => Promise<void>;
   onSendMessage: (toUid: string, toName: string, text: string, replyToId?: string) => Promise<void>;
@@ -168,6 +169,7 @@ export function AppMainContent({
   onUpdateMed,
   onImportMeds,
   onAcceptPharmacyRequest,
+  onRejectPharmacyRequest,
   onDispatchPharmacyRequest,
   onPharmacyRequest,
   onSendMessage,
@@ -267,7 +269,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'inicio' && allowedSections.includes('inicio') && (
-        <main className={`home-fit flex-1 min-h-0 overflow-hidden ${theme.content}`}>
+        <main className={`home-fit flex-1 min-h-0 overflow-y-auto ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Inicio">
             <HomeDashboard
               theme={theme}
@@ -282,6 +284,7 @@ export function AppMainContent({
               unreadMessages={unreadMessages}
               onNavigate={onNavigate}
               onSelectPatient={nav.selectPatient}
+              onStartTurn={nav.startTurn}
             />
           </ClinicalErrorBoundary>
         </main>
@@ -301,6 +304,7 @@ export function AppMainContent({
                   pharmacyRequests={pharmacyRequests}
                   requestsLoading={false}
                   onAcceptRequest={onAcceptPharmacyRequest}
+                  onRejectRequest={onRejectPharmacyRequest}
                   onDispatchRequest={onDispatchPharmacyRequest}
                   onNotify={triggerNotification}
               />

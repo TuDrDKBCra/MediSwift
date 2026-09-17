@@ -235,17 +235,22 @@ export function useAppNavigation({
     }
   }, [effectiveRole, allowedTabs, activeTab]);
 
+  const rememberRecentPatient = (id: string) => {
+    if (!id) return;
+    try {
+      const raw = localStorage.getItem('mediswift_recent_patients');
+      const list: string[] = raw ? JSON.parse(raw) : [];
+      localStorage.setItem(
+        'mediswift_recent_patients',
+        JSON.stringify([id, ...list.filter((x) => x !== id)].slice(0, 10)),
+      );
+    } catch {}
+  };
+
   const selectPatient = useCallback(
     (id: string) => {
       setSelectedPatientIdState(id);
-      if (id) {
-        try {
-          const raw = localStorage.getItem('mediswift_recent_patients');
-          const list: string[] = raw ? JSON.parse(raw) : [];
-          const updated = [id, ...list.filter((x) => x !== id)].slice(0, 10);
-          localStorage.setItem('mediswift_recent_patients', JSON.stringify(updated));
-        } catch {}
-      }
+      rememberRecentPatient(id);
       if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
         setActiveSectionState('urgencias');
         const tab = getDefaultTab(effectiveRole) || 'signos';
@@ -256,6 +261,19 @@ export function useAppNavigation({
       }
     },
     [activeSection, activeTab, effectiveRole, pushHistory],
+  );
+
+  /** Abre al paciente en Admisión → Signos (flujo de 30 s). */
+  const startTurn = useCallback(
+    (id: string) => {
+      setSelectedPatientIdState(id);
+      rememberRecentPatient(id);
+      setActiveSectionState('urgencias');
+      setActiveTabState('signos');
+      setIsSidebarOpen(true);
+      pushHistory({ section: 'urgencias', tab: 'signos', patientId: id });
+    },
+    [pushHistory],
   );
 
   const PATIENT_SCOPED_SECTIONS = new Set<AppSection>(['urgencias', 'pacientes', 'aseguradoras']);
@@ -312,6 +330,7 @@ export function useAppNavigation({
     isSidebarOpen,
     setIsSidebarOpen,
     selectPatient,
+    startTurn,
     navigateToSection,
     activePatient,
     filteredPatients,
