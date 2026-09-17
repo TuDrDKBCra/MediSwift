@@ -142,7 +142,7 @@ export function HomeDashboard({
   }, [allowedSections]);
 
   return (
-    <div className="h-full min-h-0 max-w-[96rem] mx-auto w-full px-3 sm:px-4 lg:px-6 py-3 flex flex-col gap-3 overflow-hidden">
+    <div className="h-full min-h-0 max-w-[96rem] mx-auto w-full px-3 sm:px-4 lg:px-6 py-3 flex flex-col gap-3 overflow-y-auto">
       <header className="flex flex-wrap items-center justify-between gap-3 shrink-0" aria-label="Bienvenida">
         <div className="min-w-0">
           <h1 className={`text-base sm:text-lg font-black leading-tight ${theme.text}`}>{hospitalName}</h1>
@@ -317,31 +317,31 @@ export function HomeDashboard({
         </section>
       )}
 
-      <div className="flex-1 min-h-0 overflow-hidden">
+      <div className="flex-1 min-h-[52rem]">
         {activeTab === 'split' ? (
-          <div className="h-full min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch overflow-hidden">
-            <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+          <div className="min-h-[52rem] grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-[52rem] flex flex-col">
               <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
             </div>
-            <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
-              <Suspense fallback={<div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
+            <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-[52rem] flex flex-col">
+              <Suspense fallback={<div className={`min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
                 <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
               </Suspense>
             </div>
           </div>
         ) : activeTab === 'itinerario' ? (
-          <div className="h-full min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start overflow-hidden">
-            <div className="lg:col-span-8 min-w-0 min-h-0 h-full flex flex-col overflow-hidden">
+          <div className="min-h-[40rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-8 min-w-0 min-h-[40rem] flex flex-col">
               <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
             </div>
-            <div className="lg:col-span-4 min-w-0 min-h-0 h-full overflow-y-auto space-y-3 pr-1 no-scrollbar">
+            <div className="lg:col-span-4 min-w-0 space-y-3 pr-1">
               <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
               <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showBeds={false} showConsult />
             </div>
           </div>
         ) : (
-          <div className="h-full min-h-0 overflow-hidden">
-            <Suspense fallback={<div className={`h-full min-h-[20rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
+          <div className="min-h-[52rem]">
+            <Suspense fallback={<div className={`min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
               <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
             </Suspense>
           </div>

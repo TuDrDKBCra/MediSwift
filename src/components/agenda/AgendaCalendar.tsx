@@ -13,7 +13,7 @@ import { AGENDA_KIND_LABEL, SURGERY_PROCEDURE_LABEL, agendaEventColor } from '..
 import { useAgenda } from '../../hooks/useAgenda';
 import { AgendaEventModal } from './AgendaEventModal';
 import { SurgeryQuickView } from './SurgeryQuickView';
-import { Calendar, Plus } from '../../constants/icons';
+import { Calendar, Plus, Maximize, Minimize } from '../../constants/icons';
 import { formatElapsed, elapsedMs, resolveProcedureStatus } from '../../utils/surgeryTimer';
 import { localDateISO, parseFlexibleDate } from '../../utils/datetime';
 
@@ -58,11 +58,18 @@ export function AgendaCalendar({
   onSelectDate,
 }: Props) {
   const { events, loading, error, saveEvent, moveEvent, postponeEvent, deleteEvent } = useAgenda(true);
-  const [kindFilter, setKindFilter] = useState<AgendaKind | 'todas'>('todas');
+  const [kindFilter, setKindFilter] = useState<AgendaKind | 'todas'>(() => {
+    const saved = localStorage.getItem('mediswift_agenda_kind');
+    return (saved as AgendaKind | 'todas') || 'todas';
+  });
+  const [savedView] = useState<string>(() => {
+    return localStorage.getItem('mediswift_agenda_view') || 'dayGridMonth';
+  });
   const [internalSelectedDate, setInternalSelectedDate] = useState<string>(() => selectedDate || localDateISO());
   const [editing, setEditing] = useState<AgendaEvent | null>(null);
   const [quick, setQuick] = useState<AgendaEvent | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const activeDate = selectedDate || internalSelectedDate;
 
@@ -172,49 +179,88 @@ export function AgendaCalendar({
   }, [visible]);
 
   return (
-    <section className={`rounded-2xl border overflow-hidden ${theme.panel} ${fill ? 'h-full min-h-0 flex flex-col' : ''}`} aria-label="Agenda hospitalaria">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-700 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Calendar className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
-          <div className="min-w-0">
-            <h2 className={`text-sm font-black ${theme.text}`}>Agenda</h2>
-            {!fill && (
-              <p className={`text-xs ${theme.muted}`}>Mes · pulse una casilla para activar · arrastre para reagendar</p>
-            )}
+    <>
+      {isFullscreen && (
+        <div
+          className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-40 animate-in fade-in duration-150"
+          onClick={() => setIsFullscreen(false)}
+        />
+      )}
+      <section
+        className={`rounded-2xl border overflow-hidden transition-all ${theme.panel} ${
+          isFullscreen
+            ? 'fixed inset-2 md:inset-4 z-50 shadow-2xl flex flex-col'
+            : fill
+              ? 'min-h-[52rem] flex flex-col'
+              : ''
+        }`}
+        aria-label="Agenda hospitalaria"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-700 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Calendar className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
+            <div className="min-w-0">
+              <h2 className={`text-sm font-black ${theme.text}`}>Agenda</h2>
+              {!fill && (
+                <p className={`text-xs ${theme.muted}`}>Mes · pulse una casilla para activar · arrastre para reagendar</p>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 sm:p-1">
+              {KINDS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => {
+                    setKindFilter(k);
+                    localStorage.setItem('mediswift_agenda_kind', k);
+                  }}
+                  className={`px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg text-[11px] font-bold min-h-[32px] sm:min-h-[34px] transition ${
+                    kindFilter === k ? 'bg-mdc-teal text-white shadow-xs' : theme.muted
+                  }`}
+                >
+                  {k === 'todas' ? 'Todas' : AGENDA_KIND_LABEL[k]}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((prev) => !prev)}
+              className="his-btn-secondary text-xs py-1.5 px-2.5 min-h-[32px] sm:min-h-[34px] flex items-center gap-1.5"
+              title={isFullscreen ? 'Salir de pantalla completa' : 'Ampliar a pantalla completa'}
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Restaurar</span>
+                </>
+              ) : (
+                <>
+                  <Maximize className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Pantalla Completa</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="his-btn-primary text-xs py-1.5 px-2.5 min-h-[32px] sm:min-h-[34px]"
+              onClick={() => {
+                const start = parseFlexibleDate(activeDate) || new Date();
+                const currentNow = new Date();
+                start.setHours(currentNow.getHours() + 1, 0, 0, 0);
+                const kind = kindFilter === 'todas' ? 'cita' : kindFilter;
+                const end = new Date(start.getTime() + (kind === 'cirugia' ? 90 : 30) * 60_000);
+                setEditing(newDraft(start, end, kind));
+              }}
+            >
+              <Plus className="w-4 h-4" />
+              Nueva
+            </button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 sm:p-1">
-            {KINDS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setKindFilter(k)}
-                className={`px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg text-[11px] font-bold min-h-[32px] sm:min-h-[34px] transition ${
-                  kindFilter === k ? 'bg-mdc-teal text-white shadow-xs' : theme.muted
-                }`}
-              >
-                {k === 'todas' ? 'Todas' : AGENDA_KIND_LABEL[k]}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="his-btn-primary text-xs py-1.5 px-2.5 min-h-[32px] sm:min-h-[34px]"
-            onClick={() => {
-              const start = parseFlexibleDate(activeDate) || new Date();
-              const currentNow = new Date();
-              start.setHours(currentNow.getHours() + 1, 0, 0, 0);
-              const kind = kindFilter === 'todas' ? 'cita' : kindFilter;
-              const end = new Date(start.getTime() + (kind === 'cirugia' ? 90 : 30) * 60_000);
-              setEditing(newDraft(start, end, kind));
-            }}
-          >
-            <Plus className="w-4 h-4" />
-            Nueva
-          </button>
-        </div>
-      </div>
 
       {error && (
         <p className="px-4 py-2 text-sm text-red-600" role="alert">
@@ -252,18 +298,26 @@ export function AgendaCalendar({
 
       <div
         className={`agenda-calendar px-3 sm:px-4 py-2 ${
-          fill
+          isFullscreen
             ? 'flex-1 min-h-0'
-            : compact
-              ? 'h-[min(52vh,480px)] min-h-[380px]'
-              : 'h-[min(58vh,560px)] min-h-[440px]'
+            : fill
+              ? 'min-h-[52rem]'
+              : compact
+                ? 'min-h-[40rem]'
+                : 'min-h-[52rem]'
         } ${isDark ? 'agenda-calendar-dark' : ''}`}
       >
         {loading && <p className={`text-center text-xs py-6 ${theme.muted}`}>Cargando agenda…</p>}
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
           locale={esLocale}
-          initialView="timeGridWeek"
+          initialView={savedView}
+          datesSet={(arg) => {
+            localStorage.setItem('mediswift_agenda_view', arg.view.type);
+          }}
+          dayMaxEvents={6}
+          dayMaxEventRows={true}
+          moreLinkText={(num) => `+${num} más`}
           headerToolbar={{
             left: 'prev,next today',
             center: 'title',
@@ -288,8 +342,9 @@ export function AgendaCalendar({
             prev: 'Anterior',
             next: 'Siguiente',
           }}
-          height="100%"
-          expandRows
+          height={isFullscreen ? '100%' : 'auto'}
+          contentHeight={isFullscreen ? undefined : 'auto'}
+          expandRows={!isFullscreen}
           nowIndicator
           selectable
           selectMirror
@@ -391,5 +446,6 @@ export function AgendaCalendar({
         />
       )}
     </section>
+    </>
   );
 }
