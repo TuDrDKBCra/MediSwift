@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS, PRIMARY_NAV, SECONDARY_NAV } from '../../constants/navigation';
 import { MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
-import { MODULE_ICONS, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from '../../constants/icons';
+import { MODULE_ICONS, ChevronLeft, ChevronRight } from '../../constants/icons';
 import type { ClinicalTabId } from '../../types/auth';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
@@ -54,7 +55,36 @@ export function AppSidebar({
     }
   });
 
-  const [isSegurosOpen, setIsSegurosOpen] = useState<boolean>(true);
+  const [segurosMenuOpen, setSegurosMenuOpen] = useState(false);
+  const [segurosMenuPos, setSegurosMenuPos] = useState({ top: 0, left: 0 });
+  const segurosWrapRef = useRef<HTMLDivElement>(null);
+  const segurosCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const openSegurosMenu = () => {
+    if (segurosCloseTimer.current) {
+      clearTimeout(segurosCloseTimer.current);
+      segurosCloseTimer.current = null;
+    }
+    const el = segurosWrapRef.current;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const menuH = 168;
+      const top = Math.max(8, Math.min(r.top, window.innerHeight - menuH - 8));
+      setSegurosMenuPos({ top, left: r.right + 6 });
+    }
+    setSegurosMenuOpen(true);
+  };
+
+  const scheduleCloseSegurosMenu = () => {
+    if (segurosCloseTimer.current) clearTimeout(segurosCloseTimer.current);
+    segurosCloseTimer.current = setTimeout(() => setSegurosMenuOpen(false), 160);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (segurosCloseTimer.current) clearTimeout(segurosCloseTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -111,121 +141,66 @@ export function AppSidebar({
           const hasBadge = badgeCount > 0;
           const alertPriority = sectionAlerts[s.id] ?? null;
 
+          const isSeguros = s.id === 'aseguradoras';
+
           return (
-            <div key={s.id} className="space-y-1">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onSectionChange(s.id)}
-                  className={`relative flex-1 flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
-                    collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
-                  } ${
-                    active
-                      ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
-                      : 'text-slate-200 hover:text-white hover:bg-white/10'
-                  }`}
-                  title={s.label}
-                  aria-current={active ? 'page' : undefined}
-                  aria-label={s.label}
-                >
-                  <Icon className="w-4 h-4 shrink-0" strokeWidth={active ? 2.25 : 1.85} aria-hidden />
+            <div
+              key={s.id}
+              ref={isSeguros ? segurosWrapRef : undefined}
+              className="space-y-1"
+              onMouseEnter={isSeguros ? openSegurosMenu : undefined}
+              onMouseLeave={isSeguros ? scheduleCloseSegurosMenu : undefined}
+              onFocus={isSeguros ? openSegurosMenu : undefined}
+              onBlur={isSeguros ? scheduleCloseSegurosMenu : undefined}
+            >
+              <button
+                type="button"
+                onClick={() => onSectionChange(s.id)}
+                className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
+                  collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
+                } ${
+                  active
+                    ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
+                    : 'text-slate-200 hover:text-white hover:bg-white/10'
+                }`}
+                title={isSeguros ? `${s.label}: Cobranza, Informes, Tarifario` : s.label}
+                aria-current={active ? 'page' : undefined}
+                aria-label={s.label}
+                aria-haspopup={isSeguros ? 'menu' : undefined}
+                aria-expanded={isSeguros ? segurosMenuOpen : undefined}
+              >
+                <Icon className="w-4 h-4 shrink-0" strokeWidth={active ? 2.25 : 1.85} aria-hidden />
 
-                  {!collapsed && (
-                    <span className="truncate flex-1 text-left">
-                      {s.label}
-                    </span>
-                  )}
-
-                  {/* Badge numérico de pendientes */}
-                  {hasBadge && (
-                    <span
-                      className={`${
-                        collapsed
-                          ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
-                          : 'min-w-[18px] h-[18px] text-[10px]'
-                      } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
-                      aria-label={`${badgeCount} pendientes`}
-                    >
-                      {badgeCount > 9 ? '9+' : badgeCount}
-                    </span>
-                  )}
-
-                  {/* Punto de alerta de atención médica */}
-                  {alertPriority && (
-                    <span
-                      className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                      aria-hidden
-                    />
-                  )}
-                </button>
-
-                {!collapsed && s.id === 'aseguradoras' && active && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsSegurosOpen((prev) => !prev);
-                    }}
-                    className="p-1 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition"
-                    title={isSegurosOpen ? 'Ocultar apartados de seguros' : 'Mostrar apartados de seguros'}
-                    aria-label={isSegurosOpen ? 'Ocultar apartados de seguros' : 'Mostrar apartados de seguros'}
-                  >
-                    {isSegurosOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  </button>
+                {!collapsed && (
+                  <span className="truncate flex-1 text-left">
+                    {s.label}
+                  </span>
                 )}
-              </div>
 
-              {/* Sub-módulos de Seguros anidados bajo Aseguradoras */}
-              {s.id === 'aseguradoras' && active && isSegurosOpen && (
-                <div
-                  className={`${
-                    collapsed
-                      ? 'flex flex-col items-center py-1 space-y-1 border-l-2 border-sky-500/40 ml-4 pl-1'
-                      : 'ml-3 pl-2.5 border-l-2 border-sky-500/40 py-1 space-y-1'
-                  }`}
-                  role="group"
-                  aria-label="Sub-encabezados del módulo de seguros"
-                >
-                  {!collapsed && (
-                    <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-sky-300/80 px-1 py-0.5">
-                      <span>Apartados</span>
-                    </div>
-                  )}
-                  {MODULOS_SEGUROS.map((st) => {
-                    const SubIcon = MODULE_ICONS[st.iconKey];
-                    const isTabActive = activeSegurosTab === st.id;
+                {isSeguros && !collapsed && (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden />
+                )}
 
-                    return (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!active) onSectionChange('aseguradoras');
-                          onSegurosTabChange?.(st.id);
-                        }}
-                        className={`relative w-full flex items-center gap-2 rounded-lg text-xs transition min-h-[34px] ${
-                          collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5'
-                        } ${
-                          isTabActive
-                            ? 'bg-sky-500/30 text-sky-100 font-bold border-l-4 border-sky-300 shadow-xs'
-                            : 'text-slate-300 hover:text-white hover:bg-white/5 font-medium'
-                        }`}
-                        title={st.label}
-                        aria-current={isTabActive ? 'true' : undefined}
-                      >
-                        {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
+                {hasBadge && (
+                  <span
+                    className={`${
+                      collapsed
+                        ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
+                        : 'min-w-[18px] h-[18px] text-[10px]'
+                    } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
+                    aria-label={`${badgeCount} pendientes`}
+                  >
+                    {badgeCount > 9 ? '9+' : badgeCount}
+                  </span>
+                )}
 
-                        {!collapsed && (
-                          <span className="truncate flex-1 text-left text-[11px]">
-                            {st.label}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                {alertPriority && (
+                  <span
+                    className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                    aria-hidden
+                  />
+                )}
+              </button>
             </div>
           );
         })}
@@ -294,6 +269,47 @@ export function AppSidebar({
           </div>
         )}
       </nav>
+
+      {segurosMenuOpen &&
+        createPortal(
+          <div
+            role="menu"
+            aria-label="Apartados de Seguros"
+            className="fixed z-[80] w-52 rounded-xl border border-white/15 bg-[#0b1c30] shadow-2xl py-1.5 px-1"
+            style={{ top: segurosMenuPos.top, left: segurosMenuPos.left }}
+            onMouseEnter={openSegurosMenu}
+            onMouseLeave={scheduleCloseSegurosMenu}
+          >
+            <p className="px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-sky-300/80">
+              Seguros
+            </p>
+            {MODULOS_SEGUROS.map((st) => {
+              const SubIcon = MODULE_ICONS[st.iconKey];
+              const isTabActive = activeSection === 'aseguradoras' && activeSegurosTab === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onSectionChange('aseguradoras');
+                    onSegurosTabChange?.(st.id);
+                    setSegurosMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs min-h-[40px] transition ${
+                    isTabActive
+                      ? 'bg-sky-500/30 text-sky-100 font-bold'
+                      : 'text-slate-200 hover:text-white hover:bg-white/10 font-medium'
+                  }`}
+                >
+                  {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
+                  <span className="truncate">{st.label}</span>
+                </button>
+              );
+            })}
+          </div>,
+          document.body,
+        )}
     </aside>
   );
 }
