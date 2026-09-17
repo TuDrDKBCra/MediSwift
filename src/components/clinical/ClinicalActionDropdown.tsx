@@ -56,9 +56,29 @@ export function ClinicalActionDropdown({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const physician = physicianFromProfile(profile);
 
   const close = useCallback(() => setIsOpen(false), []);
+
+  const openMenu = useCallback(() => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    setIsOpen(true);
+  }, []);
+
+  const scheduleClose = useCallback(() => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setIsOpen(false), 160);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    };
+  }, []);
   useExclusiveOverlay('clinical-formats', isOpen, close);
   useFocusTrap(isOpen, panelRef, { onEscape: close });
 
@@ -67,10 +87,15 @@ export function ClinicalActionDropdown({
     if (!el) return;
     const r = el.getBoundingClientRect();
     const panelW = Math.min(384, window.innerWidth - 16);
-    let left = r.left;
-    if (left + panelW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - panelW - 8);
-    if (left < 8) left = 8;
-    const top = Math.min(r.bottom + 6, window.innerHeight - 24);
+    const gap = 6;
+    let left = r.left - panelW - gap;
+    if (left < 8) {
+      left = r.right + gap;
+      if (left + panelW > window.innerWidth - 8) {
+        left = Math.max(8, window.innerWidth - panelW - 8);
+      }
+    }
+    const top = Math.max(8, Math.min(r.top, window.innerHeight - 24));
     setCoords({ top, left, width: panelW });
   }, []);
 
@@ -196,11 +221,17 @@ export function ClinicalActionDropdown({
   };
 
   return (
-    <div className={`relative inline-block text-left ${className}`} ref={dropdownRef}>
+    <div
+      className={`relative inline-block text-left ${className}`}
+      ref={dropdownRef}
+      onMouseEnter={openMenu}
+      onMouseLeave={scheduleClose}
+    >
       <button
         ref={btnRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
+        onFocus={openMenu}
         className={`his-btn-primary w-full rounded-lg text-xs font-bold flex items-center justify-center min-h-[44px] ${
           buttonLabel ? 'gap-2 py-2 px-3.5' : 'p-2'
         }`}
@@ -224,6 +255,8 @@ export function ClinicalActionDropdown({
           style={{ top: coords.top, left: coords.left, width: coords.width }}
           role="menu"
           aria-label="Formatos clínicos"
+          onMouseEnter={openMenu}
+          onMouseLeave={scheduleClose}
         >
           <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between sticky top-0 z-10">
             <span className="text-[11px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400">Documentos clínicos</span>
