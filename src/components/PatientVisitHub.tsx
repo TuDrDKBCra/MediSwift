@@ -152,6 +152,19 @@ export function PatientVisitHub({
           >
             Ir a historia clínica
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              try { sessionStorage.setItem(`mediswift_force_new_note_${patient.id}`, '1'); } catch {}
+              onOpenTab('nota');
+            }}
+            className="his-btn-primary text-xs min-h-[44px] px-3 inline-flex items-center gap-1.5"
+            disabled={readOnly || !canWrite}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Nueva nota
+          </button>
+
         </div>
       )}
 

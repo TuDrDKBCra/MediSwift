@@ -34,12 +34,13 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function attendingName(p: Patient): string {
-  return (
-    p.medicoAtencion ||
-    p.notaFirma?.nombre ||
-    (typeof p.lastModifiedBy === 'string' ? p.lastModifiedBy : '') ||
-    'Sin profesionista asignado'
-  );
+  const medico = (p.medicoAtencion || '').trim();
+  const enf = (p.enfermeraAtencion || '').trim();
+  if (medico && enf) return `${medico} · Enf. ${enf}`;
+  if (medico) return medico;
+  if (enf) return `Enf. ${enf}`;
+  // No usar lastModifiedBy: genera falsos «profesionistas» y oculta la falta de asignación.
+  return 'Sin profesionista asignado';
 }
 
 function BedChip({

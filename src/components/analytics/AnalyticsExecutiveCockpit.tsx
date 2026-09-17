@@ -1,4 +1,6 @@
 import type { Patient, Theme, Med } from '../../types';
+import { useBedContext } from '../../contexts/BedContext';
+import { patientOperationalCensus } from '../../utils/operationalCensus';
 import {
   Users,
   DollarSign,
@@ -32,19 +34,21 @@ export function AnalyticsExecutiveCockpit({
   metrics,
   onQuickFilter,
 }: Props) {
+  const { censusStats } = useBedContext();
+  const ops = patientOperationalCensus(patients);
   const triageRed = patients.filter((p) => p.prioridad === 'Rojo').length;
   const triageYellow = patients.filter((p) => p.prioridad === 'Amarillo').length;
 
-  const inConsult = patients.filter((p) => p.estado === 'En Consulta').length;
-  const hospitalizados = patients.filter((p) => p.estado === 'Hospitalizado').length;
-  const esperaAseg = patients.filter((p) => p.estado === 'Espera Aseguradora').length;
+  const inConsult = ops.inConsult;
+  const waiting = ops.waiting;
   const altas = patients.filter((p) => p.estado === 'Alta').length;
 
   const ticketPromedio = Math.round(metrics.totalIngresos / (patients.length || 1));
 
-  // Tasa de ocupación estimada (sobre capacidad instalada de 16 camas de urgencias/observación)
-  const camasOcupadas = inConsult + hospitalizados + esperaAseg;
-  const tasaOcupacion = Math.min(100, Math.round((camasOcupadas / 16) * 100));
+  // Ocupación real del mapa de camas (misma fuente que Inicio / censo)
+  const camasOcupadas = censusStats.occupiedBeds;
+  const camasTotal = Math.max(1, censusStats.totalBeds);
+  const tasaOcupacion = censusStats.occupancyRate;
 
   // Stock crítico
   const itemsCriticos = medStock.filter((m) => m.stock <= (m.stockMinimo || 5)).length;
@@ -99,10 +103,10 @@ export function AnalyticsExecutiveCockpit({
         <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 ${tasaOcupacion > 80 ? 'border-l-amber-500' : 'border-l-mdc-teal'}`}>
           <div className="flex justify-between items-start">
             <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
-              Ocupación Activa
+              Ocupación de camas
             </span>
             <div className="text-xs font-black text-mdc-teal">
-              {camasOcupadas}/16 camas
+              {camasOcupadas}/{camasTotal} camas · {waiting} en espera · {inConsult} en consulta
             </div>
           </div>
           <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">

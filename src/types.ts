@@ -44,6 +44,8 @@ export interface Patient {
   folioNumero?: string;
   /** Médico o profesionista que atiende la consulta actual. */
   medicoAtencion?: string;
+  /** Enfermería asignada al paciente (triage / signos / cuidados). */
+  enfermeraAtencion?: string;
   primerNombre?: string;
   segundoNombre?: string;
   apellidoPaterno?: string;

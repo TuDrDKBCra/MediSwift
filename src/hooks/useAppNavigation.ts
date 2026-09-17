@@ -258,9 +258,15 @@ export function useAppNavigation({
     [activeSection, activeTab, effectiveRole, pushHistory],
   );
 
+  const PATIENT_SCOPED_SECTIONS = new Set<AppSection>(['urgencias', 'pacientes', 'aseguradoras']);
+
   const navigateToSection = useCallback((section: AppSection) => {
+    // Evita arrastrar un expediente abierto a módulos no clínicos (reportes, usuarios, etc.).
+    if (selectedPatientId && !PATIENT_SCOPED_SECTIONS.has(section)) {
+      setSelectedPatientIdState(null);
+    }
     setActiveSection(section);
-  }, [setActiveSection]);
+  }, [setActiveSection, selectedPatientId]);
 
   const activePatient = useMemo(
     () => patients.find((p) => p.id === selectedPatientId),

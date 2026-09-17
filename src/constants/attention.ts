@@ -16,6 +16,8 @@ export interface AttentionItem {
   title: string;
   message: string;
   count?: number;
+  /** Si el aviso apunta a un solo paciente, abrir su expediente. */
+  patientId?: string;
 }
 
 export const ATTENTION_PRIORITY_ORDER: Record<AttentionPriority, number> = {
@@ -139,6 +141,7 @@ export function buildRoleAttentionItems(input: {
           ? `${missingHc[0].nombre} no tiene historia clínica inicial`
           : `${missingHc.length} pacientes sin historia clínica inicial`,
       count: missingHc.length,
+      patientId: missingHc.length === 1 ? missingHc[0].id : undefined,
     });
   }
 
@@ -157,6 +160,7 @@ export function buildRoleAttentionItems(input: {
           ? `${rojo[0].nombre} está en prioridad roja`
           : `${rojo.length} pacientes en prioridad roja`,
       count: rojo.length,
+      patientId: rojo.length === 1 ? rojo[0].id : undefined,
     });
   }
 
@@ -178,6 +182,7 @@ export function buildRoleAttentionItems(input: {
           ? `${newAdmissions[0].nombre} acaba de ingresar`
           : `${newAdmissions.length} pacientes recién ingresados`,
       count: newAdmissions.length,
+      patientId: newAdmissions.length === 1 ? newAdmissions[0].id : undefined,
     });
   }
 
@@ -197,6 +202,7 @@ export function buildRoleAttentionItems(input: {
           ? `${waitSigns[0].nombre} espera toma de signos`
           : `${waitSigns.length} pacientes en toma de signos vitales`,
       count: waitSigns.length,
+      patientId: waitSigns.length === 1 ? waitSigns[0].id : undefined,
     });
   }
 

@@ -27,6 +27,7 @@ import {
   getWorkflowTransitions,
 } from '../../constants/patientStatus';
 import { displayFolio } from '../../utils/patientFolio';
+import { StaffAssignmentBar } from '../StaffAssignmentBar';
 
 interface Props {
   patient: Patient;
@@ -48,6 +49,8 @@ interface Props {
   hasNextPatient?: boolean;
   /** Banner corto al editar historia clínica: nombre, estado, sin herramientas extra. */
   compact?: boolean;
+  /** Persiste médico / enfermería asignados. */
+  onSavePatient?: (patch: Partial<Patient> & { id: string }) => void | Promise<void>;
 }
 
 export function PatientBanner({
@@ -69,6 +72,7 @@ export function PatientBanner({
   hasPrevPatient = false,
   hasNextPatient = false,
   compact,
+  onSavePatient,
 }: Props) {
   const [showBedModal, setShowBedModal] = useState(false);
   const [showFormatEditor, setShowFormatEditor] = useState(false);
@@ -251,6 +255,18 @@ export function PatientBanner({
 
           {/* Folio */}
           <span className="text-[11px] font-mono text-slate-300 hidden sm:inline shrink-0">{displayFolio(patient)}</span>
+
+          
+          {onSavePatient && (
+            <div className="w-full basis-full sm:basis-auto sm:w-auto order-last sm:order-none">
+              <StaffAssignmentBar
+                patient={patient}
+                canEdit={Boolean(canChangeStatus)}
+                compact
+                onAssign={onSavePatient}
+              />
+            </div>
+          )}
 
           {/* Botón interactivo de cama asignada */}
           {!compact && (

@@ -12,6 +12,11 @@ const WAITING_ESTADOS = new Set([
   'Espera Aseguradora',
   'En toma de signos vitales',
   'En sala de espera',
+  // Alias legados / variantes de mayúsculas usadas en datos históricos
+  'Pendiente de autorizacion',
+  'Espera triage',
+  'En Toma de Signos Vitales',
+  'En Sala de Espera',
 ]);
 
 export function isWaitingStatus(estado?: string | null): boolean {

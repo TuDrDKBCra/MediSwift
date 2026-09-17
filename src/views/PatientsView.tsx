@@ -406,15 +406,29 @@ export function PatientsView({
                           <MoreHorizontal className="w-4 h-4" />
                         </button>
                         {activeMenuPatientId === p.id && (
-                          <div className="absolute right-0 bottom-full mb-1 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-20 animate-in fade-in">
+                          <div className="absolute right-0 bottom-full mb-1 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-20 animate-in fade-in" role="menu">
                             <button
                               type="button"
+                              role="menuitem"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveMenuPatientId(null);
+                                onSelect(p.id);
+                              }}
+                              className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-bold text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Abrir expediente</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setActiveMenuPatientId(null);
                                 setDeletingPatient(p);
                               }}
-                              className="w-full px-3 py-2 text-left text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
+                              className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               <span>Anular expediente</span>

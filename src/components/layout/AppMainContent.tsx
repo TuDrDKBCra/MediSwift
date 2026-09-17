@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React from 'react';
 import type {
   Theme,
   Patient,
@@ -38,12 +38,54 @@ const ChatView = React.lazy(() =>
   import('../../views/ChatView').then((m) => ({ default: m.ChatView })),
 );
 
-function ViewLoader() {
+function ViewLoader({ onRetry }: { onRetry?: () => void }) {
+  const [timedOut, setTimedOut] = React.useState(false);
+  React.useEffect(() => {
+    setTimedOut(false);
+    const id = window.setTimeout(() => setTimedOut(true), 10000);
+    return () => window.clearTimeout(id);
+  }, []);
   return (
-    <div className="flex items-center justify-center p-12 text-sm opacity-60">
-      <div className="animate-spin rounded-full h-5 w-5 border-2 border-current border-t-transparent mr-3" />
-      Cargando módulo...
+    <div className="flex flex-col items-center justify-center gap-3 p-12 text-sm opacity-80">
+      {!timedOut ? (
+        <div className="flex items-center">
+          <div className="animate-spin rounded-full h-5 w-5 border-2 border-current border-t-transparent mr-3" />
+          Cargando módulo…
+        </div>
+      ) : (
+        <>
+          <p className="text-center max-w-sm">
+            El módulo tarda demasiado en responder. Compruebe la red o reintente.
+          </p>
+          <button
+            type="button"
+            className="his-btn-primary min-h-[44px] px-4"
+            onClick={() => {
+              setTimedOut(false);
+              onRetry?.();
+              // Fuerza remount de lazy boundaries vecinos
+              window.dispatchEvent(new CustomEvent('mediswift:retry-module'));
+            }}
+          >
+            Reintentar
+          </button>
+        </>
+      )}
     </div>
+  );
+}
+
+function SuspenseWithRetry({ children }: { children: React.ReactNode }) {
+  const [tick, setTick] = React.useState(0);
+  React.useEffect(() => {
+    const onRetry = () => setTick((n) => n + 1);
+    window.addEventListener('mediswift:retry-module', onRetry);
+    return () => window.removeEventListener('mediswift:retry-module', onRetry);
+  }, []);
+  return (
+    <React.Suspense key={tick} fallback={<ViewLoader onRetry={() => setTick((n) => n + 1)} />}>
+      {children}
+    </React.Suspense>
   );
 }
 
@@ -243,7 +285,7 @@ export function AppMainContent({
       {activeSection === 'farmacia' && (
         <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Farmacia">
-            <Suspense fallback={<ViewLoader />}>
+            <SuspenseWithRetry>
               <PharmacyView
                   theme={theme}
                   medStock={medStock}
@@ -257,7 +299,7 @@ export function AppMainContent({
                   onDispatchRequest={onDispatchPharmacyRequest}
                   onNotify={triggerNotification}
               />
-            </Suspense>
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}
@@ -265,7 +307,7 @@ export function AppMainContent({
       {activeSection === 'pacientes' && (
         <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Pacientes">
-            <Suspense fallback={<ViewLoader />}>
+            <SuspenseWithRetry>
               <PatientsView
                   patients={patients}
                   theme={theme}
@@ -276,7 +318,7 @@ export function AppMainContent({
                   onRestorePatient={onRestorePatient}
                   onImportAcheSwift={onImportAcheSwift}
               />
-            </Suspense>
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}
@@ -284,7 +326,7 @@ export function AppMainContent({
       {activeSection === 'reportes' && (
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Reportes">
-            <Suspense fallback={<ViewLoader />}>
+            <SuspenseWithRetry>
               <ReportsView
                 patients={patients}
                 theme={theme}
@@ -292,7 +334,7 @@ export function AppMainContent({
                 servicePrices={servicePrices}
                 onSelectPatient={onSelectPatientFromReports}
               />
-            </Suspense>
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}
@@ -300,14 +342,14 @@ export function AppMainContent({
       {activeSection === 'usuarios' && canManageUsers && (
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Usuarios">
-            <Suspense fallback={<ViewLoader />}>
+            <SuspenseWithRetry>
               <UsersAdminView
                 theme={theme}
                 currentUserProfile={uiProfile}
                 isAdminAccount={isAdminAccount}
                 onNotify={triggerNotification}
               />
-            </Suspense>
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}
@@ -315,9 +357,9 @@ export function AppMainContent({
       {activeSection === 'apariencia' && allowedSections.includes('apariencia') && (
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Apariencia">
-            <Suspense fallback={<ViewLoader />}>
+            <SuspenseWithRetry>
               <AppCustomizerView theme={theme} onNotify={triggerNotification} />
-            </Suspense>
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}
@@ -325,13 +367,13 @@ export function AppMainContent({
       {activeSection === 'configuracion' && allowedSections.includes('configuracion') && (
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Configuración">
-            <Suspense fallback={<ViewLoader />}>
+            <SuspenseWithRetry>
               <GeneralSettingsView
                 theme={theme}
                 onNotify={triggerNotification}
                 isAdmin={isAdminAccount}
               />
-            </Suspense>
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}
@@ -339,7 +381,7 @@ export function AppMainContent({
       {activeSection === 'comunicacion' && (
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Comunicación">
-            <Suspense fallback={<ViewLoader />}>
+            <SuspenseWithRetry>
               <ChatView
                 theme={theme}
                 currentUid={currentUid}
@@ -356,7 +398,7 @@ export function AppMainContent({
                 onBroadcast={onBroadcast}
                 onDeleteAnnouncement={onDeleteAnnouncement}
               />
-            </Suspense>
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}

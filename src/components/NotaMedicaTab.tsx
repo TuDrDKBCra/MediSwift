@@ -109,6 +109,16 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
   const [confirmNew, setConfirmNew] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  useEffect(() => {
+    try {
+      const key = `mediswift_force_new_note_${patient.id}`;
+      if (sessionStorage.getItem(key) === '1') {
+        sessionStorage.removeItem(key);
+        setConfirmNew(true);
+      }
+    } catch {}
+  }, [patient.id]);
+
   const [iframeError, setIframeError] = useState(false);
   const [iframeGen, setIframeGen] = useState(0);
   const [showResumenModal, setShowResumenModal] = useState(false);
@@ -308,7 +318,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
     });
   };
 
-  const handleConfirmNew = () => {
+    const handleConfirmNew = () => {
     setConfirmNew(false);
     const actor = actorFromProfile(profile);
     const snapshot = compileNotaMedicaText(
@@ -317,6 +327,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
         typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
       ),
     );
+    setSaveState('saving');
     void (async () => {
       if (draftNote) {
         await closeClinicalNote({
@@ -338,16 +349,29 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
           autorUid: actor.actorUid,
         });
       }
-      onSave({
-        id: patient.id,
-        notaCerrada: false,
-        bitacora: appendAudit(patient, {
-          ...actor,
-          action: 'nota',
-          detalle: 'Cerró la nota previa e inició una nueva (5.10)',
-        }),
+      await upsertDraftNote({
+        patientId: patient.id,
+        kind,
+        title: DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Nota clínica',
+        body: '',
+        autorNombre: actor.actorNombre,
+        autorCedula: actor.actorCedula,
+        autorUid: actor.actorUid,
       });
+      await Promise.resolve(
+        onSave({
+          id: patient.id,
+          notaCerrada: false,
+          bitacora: appendAudit(patient, {
+            ...actor,
+            action: 'nota',
+            detalle: 'Cerró la nota previa e inició una nueva (5.10)',
+          }),
+        }),
+      );
       postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_NEW_DOC' });
+      setSaveState('saved');
+      window.setTimeout(() => setSaveState('idle'), 2500);
     })().catch(() => setSaveState('error'));
   };
 
@@ -655,7 +679,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
               <CheckCircle className="w-3.5 h-3.5" /> Guardado
             </span>
           )}
-          {saveState === 'error' && 'No se pudo guardar'}
+          {saveState === 'error' && 'Error'}
         </span>
 
         <button

@@ -221,6 +221,7 @@ export function UrgenciasWorkspace({
                     } catch {}
                   }}
                   compact={true}
+                  onSavePatient={onSavePatient}
                 />
               );
             })()}

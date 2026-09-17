@@ -5,7 +5,8 @@ import type { PharmacyRequest } from '../../types/pharmacy';
 import type { AppSection } from '../../constants/navigation';
 import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
-import { isInConsultStatus, isWaitingStatus } from '../../constants/patientStatus';
+import { patientOperationalCensus, CENSUS_LABELS } from '../../utils/operationalCensus';
+import { useBedContext } from '../../contexts/BedContext';
 import type { UserRole } from '../../types/auth';
 import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList, Columns, Clock, Heart } from '../../constants/icons';
 import { displayFolio } from '../../utils/patientFolio';
@@ -59,23 +60,16 @@ export function HomeDashboard({
   const { config: appConfig } = useAppConfig();
   const hospitalName = appConfig.hospitalDisplayName || BRAND_NAME;
 
+  const { censusStats } = useBedContext();
+  const census = useMemo(() => patientOperationalCensus(patients), [patients]);
+  const waitingTriage = census.waiting;
+  const inConsult = census.inConsult;
+  const urgentRed = census.urgentRed;
+  const totalActive = census.active;
   const live = useMemo(
     () => patients.filter((p) => !p.anulado && p.estado !== 'Alta'),
     [patients],
   );
-  const waitingTriage = useMemo(
-    () => live.filter((p) => isWaitingStatus(p.estado)).length,
-    [live],
-  );
-  const inConsult = useMemo(
-    () => live.filter((p) => isInConsultStatus(p.estado)).length,
-    [live],
-  );
-  const urgentRed = useMemo(
-    () => live.filter((p) => p.prioridad === 'Rojo').length,
-    [live],
-  );
-  const totalActive = live.length;
 
   const primaryUrgent =
     allowedSections.includes('urgencias') && (waitingTriage > 0 || urgentRed > 0);
@@ -297,10 +291,13 @@ export function HomeDashboard({
       {allowedSections.includes('urgencias') && (
         <section className="shrink-0 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5 items-stretch" aria-label="Primer cuadrante operativo">
           <div className="col-span-2 sm:col-span-4 lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <StatCard theme={theme} label="En espera" value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
-            <StatCard theme={theme} label="En consulta" value={inConsult} accent="text-mdc-teal" icon={Users} />
-            <StatCard theme={theme} label="Activos" value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
-            <StatCard theme={theme} label="Urgentes (Rojo)" value={urgentRed} accent={urgentRed > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'} icon={AlertTriangle} />
+            <StatCard theme={theme} label={CENSUS_LABELS.waitingShort} value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
+            <StatCard theme={theme} label={CENSUS_LABELS.inConsult} value={inConsult} accent="text-mdc-teal" icon={Users} />
+            <StatCard theme={theme} label={CENSUS_LABELS.active} value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
+            <StatCard theme={theme} label={CENSUS_LABELS.urgentRed} value={urgentRed} accent={urgentRed > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'} icon={AlertTriangle} />
+
+            <StatCard theme={theme} label={CENSUS_LABELS.bedsOccupied} value={censusStats.occupiedBeds} accent={censusStats.occupancyRate > 80 ? 'text-amber-600 dark:text-amber-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
+            <StatCard theme={theme} label={CENSUS_LABELS.bedsAvailable} value={censusStats.availableBeds} accent="text-emerald-600 dark:text-emerald-400" icon={Users} />
           </div>
           <div className="col-span-2 sm:col-span-4 lg:col-span-7 min-w-0">
             <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showConsult={false} />

@@ -89,7 +89,22 @@ export function usePatientWorkflows({
         !payload.medicoAtencion &&
         !current.medicoAtencion
       ) {
-        payload = { ...payload, medicoAtencion: senderName };
+        const role = profile?.role || '';
+        const isMedico = ['medico', 'cirujano', 'especialista', 'director'].includes(String(role));
+        if (isMedico || !current.medicoAtencion) {
+          payload = { ...payload, medicoAtencion: senderName };
+        }
+      }
+      if (
+        payload.estado === 'En toma de signos vitales' &&
+        current &&
+        !payload.enfermeraAtencion &&
+        !current.enfermeraAtencion
+      ) {
+        const role = profile?.role || '';
+        if (String(role) === 'enfermeria' || String(role) === 'paramedico') {
+          payload = { ...payload, enfermeraAtencion: senderName };
+        }
       }
       if (payload.estado === 'Hospitalizado') {
         payload = { ...payload, hospitalizado: true, esAmbulatorio: false };

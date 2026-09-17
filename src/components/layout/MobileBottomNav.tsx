@@ -67,6 +67,14 @@ export function MobileBottomNav({
     .map((id) => byId.get(id))
     .filter((s): s is (typeof allSections)[number] => !!s && allowedSections.includes(s.id));
 
+  const MORE_HINTS: Partial<Record<AppSection, string>> = {
+    aseguradoras: 'Pólizas e informes',
+    comunicacion: 'Chat y avisos',
+    reportes: 'Indicadores y censo',
+    usuarios: 'Personal y accesos',
+    apariencia: 'Tema visual',
+    configuracion: 'Hospital y catálogos',
+  };
   const hasMore = turnoItems.length > 0 || adminItems.length > 0;
   useFocusTrap(moreOpen && hasMore, morePanelRef, { onEscape: closeMore });
   const isMoreActive = [...turnoItems, ...adminItems].some((s) => s.id === activeSection);
@@ -103,9 +111,9 @@ export function MobileBottomNav({
             <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
               <div>
                 <p id="mobile-more-title" className="text-xs font-black uppercase tracking-widest text-cyan-300">
-                  Más Módulos
+                  Más · módulos del hospital
                 </p>
-                <p className="text-[11px] text-slate-300">Gestión de turno y administración</p>
+                <p className="text-[11px] text-slate-300">Seguros, chat, reportes y ajustes (lo que no cabe abajo)</p>
               </div>
               <button
                 type="button"
@@ -118,11 +126,11 @@ export function MobileBottomNav({
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 pr-1">
-              {/* Sección 1: Turno / Operación */}
+              {/* Sección 1: Operación del turno */}
               {turnoItems.length > 0 && (
                 <div>
                   <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 px-1 block mb-1.5">
-                    Turno / Operación
+                    Operación del turno
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     {turnoItems.map((s) => {
@@ -149,6 +157,9 @@ export function MobileBottomNav({
                             <span className="text-xs font-semibold block truncate leading-tight">
                               {s.label}
                             </span>
+                            <span className="text-[10px] text-slate-400 block truncate">
+                              {MORE_HINTS[s.id] || 'Abrir módulo'}
+                            </span>
                             {count > 0 && (
                               <span className="text-[10px] text-amber-300 font-bold">
                                 {count} pendientes
@@ -172,7 +183,7 @@ export function MobileBottomNav({
               {adminItems.length > 0 && (
                 <div>
                   <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 px-1 block mb-1.5">
-                    Administración y Ajustes
+                    Administración
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     {adminItems.map((s) => {
@@ -197,6 +208,9 @@ export function MobileBottomNav({
                           <div className="min-w-0 flex-1">
                             <span className="text-xs font-semibold block truncate leading-tight">
                               {s.label}
+                            </span>
+                            <span className="text-[10px] text-slate-400 block truncate">
+                              {MORE_HINTS[s.id] || 'Abrir módulo'}
                             </span>
                           </div>
                           {alertPriority && (
@@ -268,7 +282,7 @@ export function MobileBottomNav({
                   : 'text-slate-200 hover:text-white hover:bg-white/5'
               }`}
               aria-expanded={moreOpen}
-              aria-label="Más módulos"
+              aria-label="Más módulos del hospital"
             >
               <MoreHorizontal className="w-5 h-5" strokeWidth={isMoreActive || moreOpen ? 2.25 : 1.75} aria-hidden />
               {(turnoItems.some((s) => badgeFor(s.id) > 0) || [...turnoItems, ...adminItems].some((s) => sectionAlerts[s.id])) && (

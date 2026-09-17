@@ -1,0 +1,113 @@
+import { useMemo } from 'react';
+import type { Patient } from '../types';
+import { useStaffDirectory } from '../hooks/useStaffDirectory';
+
+interface Props {
+  patient: Patient;
+  canEdit?: boolean;
+  compact?: boolean;
+  onAssign: (patch: Partial<Patient> & { id: string }) => void | Promise<void>;
+}
+
+const MEDICO_ROLES = new Set([
+  'medico',
+  'cirujano',
+  'especialista',
+  'director',
+  'direccion',
+]);
+const ENFERMERIA_ROLES = new Set(['enfermeria', 'paramedico']);
+
+/**
+ * Asignación explícita de médico / enfermería en Admisión·consulta.
+ * Evita el falso «Sin profesionista» por lastModifiedBy genérico.
+ */
+export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign }: Props) {
+  const { staff } = useStaffDirectory(true);
+
+  const medicos = useMemo(
+    () => staff.filter((s) => s.activo && MEDICO_ROLES.has(s.rol)),
+    [staff],
+  );
+  const enfermeras = useMemo(
+    () => staff.filter((s) => s.activo && ENFERMERIA_ROLES.has(s.rol)),
+    [staff],
+  );
+
+  const medico = (patient.medicoAtencion || '').trim();
+  const enfermera = (patient.enfermeraAtencion || '').trim();
+
+  if (compact && !canEdit) {
+    return (
+      <span className="text-[11px] font-semibold text-cyan-200/90 truncate max-w-[14rem]" title={`${medico || 'Sin médico'} · ${enfermera || 'Sin enfermería'}`}>
+        {medico ? `Dr(a). ${medico}` : 'Sin médico'}
+        {' · '}
+        {enfermera ? `Enf. ${enfermera}` : 'Sin enfermería'}
+      </span>
+    );
+  }
+
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-1.5 ${compact ? '' : 'mt-1'}`}
+      role="group"
+      aria-label="Asignación de personal clínico"
+    >
+      <label className="inline-flex items-center gap-1 min-h-[44px]">
+        <span className="text-[10px] font-black uppercase tracking-wide text-slate-400 shrink-0">Médico</span>
+        <select
+          className="text-xs font-semibold rounded-lg border border-slate-600 bg-slate-900/80 text-white px-2 py-1.5 min-h-[36px] max-w-[11rem] disabled:opacity-60"
+          value={medico}
+          disabled={!canEdit}
+          aria-label="Médico asignado"
+          onChange={(e) => {
+            const value = e.target.value;
+            void onAssign({ id: patient.id, medicoAtencion: value || '' });
+          }}
+        >
+          <option value="">Sin médico asignado</option>
+          {medico && !medicos.some((m) => m.nombre === medico) && (
+            <option value={medico}>{medico}</option>
+          )}
+          {medicos.map((m) => (
+            <option key={m.id} value={m.nombre}>
+              {m.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="inline-flex items-center gap-1 min-h-[44px]">
+        <span className="text-[10px] font-black uppercase tracking-wide text-slate-400 shrink-0">Enfermería</span>
+        <select
+          className="text-xs font-semibold rounded-lg border border-slate-600 bg-slate-900/80 text-white px-2 py-1.5 min-h-[36px] max-w-[11rem] disabled:opacity-60"
+          value={enfermera}
+          disabled={!canEdit}
+          aria-label="Enfermería asignada"
+          onChange={(e) => {
+            const value = e.target.value;
+            void onAssign({ id: patient.id, enfermeraAtencion: value || '' });
+          }}
+        >
+          <option value="">Sin enfermería asignada</option>
+          {enfermera && !enfermeras.some((m) => m.nombre === enfermera) && (
+            <option value={enfermera}>{enfermera}</option>
+          )}
+          {enfermeras.map((m) => (
+            <option key={m.id} value={m.nombre}>
+              {m.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+export function formatAssignees(patient: Patient): string {
+  const medico = (patient.medicoAtencion || '').trim();
+  const enfermera = (patient.enfermeraAtencion || '').trim();
+  if (medico && enfermera) return `${medico} · Enf. ${enfermera}`;
+  if (medico) return medico;
+  if (enfermera) return `Enf. ${enfermera}`;
+  return 'Sin profesionista asignado';
+}

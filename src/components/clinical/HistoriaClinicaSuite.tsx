@@ -296,7 +296,7 @@ export function HistoriaClinicaSuite(props: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar paciente o estado de nota
   }, [patient.id, patient.notaCerrada, readOnly]);
-  const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'draft' | 'saved' | 'error'>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const isFirstRender = useRef(true);
 
@@ -345,7 +345,7 @@ export function HistoriaClinicaSuite(props: Props) {
           sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
         } catch (e) {}
 
-        setAutosaveStatus('saved');
+        setAutosaveStatus('draft');
         setLastSavedAt(new Date());
       } catch (err) {
         console.error('Error al guardar borrador local:', err);
@@ -1301,13 +1301,21 @@ export function HistoriaClinicaSuite(props: Props) {
               {autosaveStatus === 'saving' && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 animate-pulse text-[11px]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Sincronizando…
+                  Guardando…
+                </span>
+              )}
+              {autosaveStatus === 'draft' && (
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-slate-500/10 border border-slate-400/30 text-slate-600 dark:text-slate-300 text-[11px]"
+                  title="Borrador solo en este dispositivo; use Guardar para persistir en el expediente"
+                >
+                  Borrador local{lastSavedAt && ` (${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
                 </span>
               )}
               {autosaveStatus === 'saved' && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px]">
                   <CheckCircle className="w-3.5 h-3.5" />
-                  Sincronizado {lastSavedAt && `(${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
+                  Guardado{lastSavedAt && ` (${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
                 </span>
               )}
               {autosaveStatus === 'error' && (
@@ -1316,12 +1324,12 @@ export function HistoriaClinicaSuite(props: Props) {
                   title="Error al guardar datos en el servidor"
                 >
                   <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                  Error al guardar
+                  Error
                 </span>
               )}
               {autosaveStatus === 'idle' && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-slate-500 text-[11px]">
-                  ☁️ Autoguardado activo
+                  Sin cambios pendientes
                 </span>
               )}
             </div>
@@ -1596,7 +1604,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 onInsertEfNormal={handleInsertExamTemplate}
                 onInsertPrescription={handleInsertPrescriptionTable}
                 onAutorellenarNeg={handleAutorellenarNeg}
-                autosaveStatus={autosaveStatus}
+                autosaveStatus={autosaveStatus === 'draft' ? 'idle' : autosaveStatus}
                 lastSavedAt={lastSavedAt}
                 onManualSave={activeTemplateDef ? handleSaveActiveFormat : handleSave}
                 isManualSaving={isManualSaving}
@@ -2824,7 +2832,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 onInsertEfNormal={handleInsertExamTemplate}
                 onInsertPrescription={handleInsertPrescriptionTable}
                 onAutorellenarNeg={handleAutorellenarNeg}
-                autosaveStatus={autosaveStatus}
+                autosaveStatus={autosaveStatus === 'draft' ? 'idle' : autosaveStatus}
                 lastSavedAt={lastSavedAt}
                 onManualSave={activeTemplateDef ? handleSaveActiveFormat : handleSave}
                 isManualSaving={isManualSaving}

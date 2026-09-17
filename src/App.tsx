@@ -342,6 +342,9 @@ export default function App() {
   const handleOpenAttentionItem = useCallback(
     (item: AttentionItem) => {
       attention.dismissItem(item);
+      if (item.patientId) {
+        nav.selectPatient(item.patientId);
+      }
       if (item.section && allowedSections.includes(item.section)) {
         setActiveSection(item.section);
       }
