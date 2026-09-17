@@ -173,7 +173,7 @@ export function PatientVisitHub({
         </div>
       )}
 
-      <div className="flex border-b overflow-x-auto">
+      <div className="flex border-b overflow-x-auto" role="tablist" aria-label="Perfil de solicitudes y notas">
         {(
           [
             ['actual', 'Atención actual', ClipboardList],
@@ -184,8 +184,13 @@ export function PatientVisitHub({
           <button
             key={id}
             type="button"
+            role="tab"
+            id={`visit-tab-${id}`}
+            aria-selected={panel === id}
+            aria-controls={`visit-panel-${id}`}
+            tabIndex={panel === id ? 0 : -1}
             onClick={() => setPanel(id)}
-            className={`flex items-center gap-1.5 px-4 py-3 text-xs font-bold uppercase tracking-wide min-h-[48px] border-b-2 shrink-0 ${
+            className={`flex items-center gap-1.5 px-4 py-3 text-xs font-bold uppercase tracking-wide min-h-[48px] border-b-2 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-mdc-teal ${
               panel === id
                 ? 'border-mdc-teal text-mdc-blue dark:text-mdc-teal'
                 : `border-transparent ${theme.muted}`
@@ -199,7 +204,7 @@ export function PatientVisitHub({
 
       <div className="p-4">
         {panel === 'actual' && (
-          <div className="space-y-3">
+          <div className="space-y-3" role="tabpanel" id="visit-panel-actual" aria-labelledby="visit-tab-actual">
             <div className="grid grid-cols-2 gap-3 mb-4">
               <button
                 type="button"
@@ -225,7 +230,7 @@ export function PatientVisitHub({
             </p>
             {visitEvents.filter((e) => !e.deleted || isAdmin).length === 0 &&
             notes.filter((n) => !n.deleted || isAdmin).length === 0 ? (
-              <p className={`text-sm ${theme.muted}`}>Aún no hay documentos en esta atención.</p>
+              <p className={`text-sm ${theme.muted}`}>Aún no hay documentos en esta atención. Use Nueva nota o Nueva solicitud.</p>
             ) : (
               <>
               {!docsExpanded && (
@@ -233,11 +238,12 @@ export function PatientVisitHub({
                   type="button"
                   onClick={() => setDocsExpanded(true)}
                   className={`w-full text-left px-3 py-2 rounded-lg border text-sm font-semibold min-h-[44px] ${theme.border} ${theme.panelAlt}`}
+                  aria-expanded="false"
                 >
                   {visitEvents.filter((e) => !e.deleted || isAdmin).length + notes.filter((n) => !n.deleted || isAdmin).length} documentos en esta visita — ver lista
                 </button>
               )}
-              <ul className={`space-y-2 ${docsExpanded ? '' : 'hidden'}`}>
+              <ul className={`space-y-2 ${docsExpanded ? '' : 'hidden'}`} aria-label="Documentos de esta visita">
                 {visibleEvents(visitEvents).map((e) => (
                   <ClinicalDocRow
                     key={e.id}
@@ -325,7 +331,7 @@ export function PatientVisitHub({
         )}
 
         {panel === 'acciones' && (
-          <div className="space-y-3">
+          <div className="space-y-3" role="tabpanel" id="visit-panel-acciones" aria-labelledby="visit-tab-acciones">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className={`text-sm ${theme.muted}`}>
                 Elija un documento: se registra en el expediente y se abre su formato oficial de impresión.
@@ -424,7 +430,7 @@ export function PatientVisitHub({
         )}
 
         {panel === 'historial' && (
-          <div className="space-y-4">
+          <div className="space-y-4" role="tabpanel" id="visit-panel-historial" aria-labelledby="visit-tab-historial">
             <p className={`text-sm ${theme.muted}`}>
               Historial digital agrupado por día. Incluye hospitalizaciones y notas previas.
             </p>

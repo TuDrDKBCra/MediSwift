@@ -249,6 +249,7 @@ export function UrgenciasWorkspace({
                   <main
                     id={`panel-${activeTab}`}
                     role="tabpanel"
+                    aria-labelledby={`tab-${activeTab}`}
                     className={`flex-1 min-h-0 min-w-0 ${
                       hcFocus
                         ? 'overflow-hidden p-0 pb-16 md:pb-0'

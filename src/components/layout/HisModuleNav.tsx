@@ -23,7 +23,9 @@ export function HisModuleNav({
   missingHistoriaClinica,
   tabAlerts,
 }: Props) {
-  const tabs = MODULOS_HIS.filter((t) => allowedTabs.includes(t.id as ClinicalTabId));
+  const tabs = MODULOS_HIS.filter((t) =>
+    allowedTabs.includes(t.id as ClinicalTabId),
+  ) as Array<(typeof MODULOS_HIS)[number]>;
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
@@ -59,55 +61,78 @@ export function HisModuleNav({
 
   if (!tabs.length) return null;
 
+  const moveTab = (dir: 1 | -1) => {
+    const idx = tabs.findIndex((t) => t.id === activeTab);
+    if (idx < 0) return;
+    const next = tabs[idx + dir];
+    if (next) onTabChange(next.id);
+  };
+
   return (
     <nav
       className="shrink-0 bg-[#0B2F64] border-b border-slate-700/80 select-none shadow-xs"
       role="tablist"
-      aria-label="Pills clínicas del expediente del paciente"
+      aria-label="Expediente clínico: signos, historia, solicitudes y notas"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          moveTab(1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          moveTab(-1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          if (tabs[0]) onTabChange(tabs[0].id);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          const last = tabs[tabs.length - 1];
+          if (last) onTabChange(last.id);
+        }
+      }}
     >
       <div className="flex items-center justify-between px-2 py-1 overflow-x-auto no-scrollbar gap-1 touch-pan-x">
         <div className="flex items-center gap-1.5 min-w-max">
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id;
-            const Icon = MODULE_ICONS[tab.iconKey];
-            const warn = tab.id === 'nota' && missingHistoriaClinica;
-            const alertPriority = tabAlerts?.[tab.id as ClinicalTabId] ?? (warn ? 'high' : null);
+          {tabs.map((mod) => {
+            const active = activeTab === mod.id;
+            const Icon = MODULE_ICONS[mod.iconKey];
+            const warn = mod.id === 'nota' && missingHistoriaClinica;
+            const alertPriority = tabAlerts?.[mod.id as ClinicalTabId] ?? (warn ? 'high' : null);
+            const name = mod.label;
+            const shortcutHint = mod.shortcut ? ` (Atajo: ${mod.shortcut})` : '';
 
             return (
               <button
-                key={tab.id}
+                key={mod.id}
                 type="button"
                 role="tab"
+                id={`tab-${mod.id}`}
                 aria-selected={active}
-                aria-controls={`panel-${tab.id}`}
-                onClick={() => onTabChange(tab.id)}
-                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all font-bold min-h-[38px] ${
+                aria-controls={`panel-${mod.id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => onTabChange(mod.id)}
+                className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap transition-all font-bold min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
                   active
-                    ? 'bg-blue-600 text-white shadow-md ring-1 ring-white/30 border-b-2 border-cyan-300 scale-102'
+                    ? 'bg-blue-600 text-white shadow-md ring-1 ring-white/30 border-b-2 border-cyan-300'
                     : warn
                       ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30'
                       : 'text-slate-200 hover:text-white hover:bg-white/10'
                 }`}
-                title={
-                  warn
-                    ? 'Falta nota médica inicial / historia clínica'
-                    : tab.shortcut
-                      ? `${tab.label} (Atajo: ${tab.shortcut})`
-                      : undefined
-                }
+                title={warn ? 'Falta nota médica inicial / historia clínica' : `${name}${shortcutHint}`}
+                aria-label={warn ? `${name}, pendiente de completar` : `${name}${shortcutHint}`}
               >
                 {Icon && (
                   <Icon
                     className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-300 opacity-90'}`}
                     strokeWidth={active ? 2.25 : 1.8}
+                    aria-hidden
                   />
                 )}
-                <span>{tab.label}</span>
+                <span>{name}</span>
 
                 {/* Atajos 1-5 visibles en escritorio */}
-                {tab.shortcut && (
+                {mod.shortcut && (
                   <kbd
                     className={`hidden sm:inline-block font-mono font-black text-[10px] px-1.5 py-0.2 rounded border shadow-2xs ${
                       active
@@ -115,13 +140,13 @@ export function HisModuleNav({
                         : 'bg-black/30 text-slate-300 border-white/10'
                     }`}
                   >
-                    {tab.shortcut}
+                    {mod.shortcut}
                   </kbd>
                 )}
 
                 {/* Alerta de HC pendiente */}
                 {warn && (
-                  <span className="text-[10px] font-black uppercase bg-amber-400 text-slate-950 px-1 rounded shadow-2xs">
+                  <span className="text-[10px] font-black uppercase bg-amber-400 text-slate-950 px-1 rounded shadow-2xs" aria-hidden>
                     !
                   </span>
                 )}

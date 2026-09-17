@@ -1279,6 +1279,12 @@ export function HistoriaClinicaSuite(props: Props) {
           Reemplaza >400px de contenedores apilados por una barra unificada.
           ========================================================================= */}
       <header className="shrink-0 relative z-40 bg-white dark:bg-slate-900 border-b border-[#cbd5e1] dark:border-slate-800 px-2 py-1 space-y-1">
+        <a
+          href="#print-area"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-mdc-navy focus:text-white focus:text-xs focus:font-bold"
+        >
+          Saltar al formulario de historia clínica
+        </a>
         <details className="group">
           <summary className="cursor-pointer text-[10px] font-bold uppercase tracking-wide text-slate-500 px-1 py-0.5 list-none flex items-center gap-1.5 [&::-webkit-details-marker]:hidden">
             <span className="text-[#1F4E79]">Asistente y signos</span>
@@ -1301,50 +1307,60 @@ export function HistoriaClinicaSuite(props: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
           <div className="flex flex-wrap items-center gap-2">
             {alergiasTexto.trim().length > 0 && (
-              <span className="text-[11px] font-bold text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-950/60 border border-red-300 dark:border-red-800 px-2 py-1 rounded-md truncate max-w-[220px]">
+              <span
+                className="text-[11px] font-bold text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-950/60 border border-red-300 dark:border-red-800 px-2 py-1 rounded-md truncate max-w-[220px]"
+                role="status"
+              >
                 Alergias: {alergiasTexto}
               </span>
             )}
 
             {/* Selector de Modalidad Clínica */}
-            <div className={`flex items-center gap-1 p-0.5 rounded-lg border ${theme.border} ${theme.panelAlt}`}>
+            <div
+              className={`flex items-center gap-1 p-0.5 rounded-lg border ${theme.border} ${theme.panelAlt}`}
+              role="group"
+              aria-label="Modalidad de historia clínica"
+            >
               <button
                 type="button"
                 onClick={() => setModalidad('adulto')}
                 disabled={fieldsLocked}
-                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 ${
+                aria-pressed={modalidad === 'adulto'}
+                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
                   modalidad === 'adulto'
                     ? 'bg-[#0B2F64] text-white shadow-xs'
                     : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <User className="w-3.5 h-3.5" />
+                <User className="w-3.5 h-3.5" aria-hidden />
                 <span>Adulto</span>
               </button>
               <button
                 type="button"
                 onClick={() => setModalidad('pediatrico')}
                 disabled={fieldsLocked}
-                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 ${
+                aria-pressed={modalidad === 'pediatrico'}
+                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
                   modalidad === 'pediatrico'
                     ? 'bg-[#1F4E79] text-white shadow-xs'
                     : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Heart className="w-3.5 h-3.5" />
+                <Heart className="w-3.5 h-3.5" aria-hidden />
                 <span>Ped</span>
               </button>
               <button
                 type="button"
                 onClick={() => setModalidad('rn')}
                 disabled={fieldsLocked}
-                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 ${
+                aria-pressed={modalidad === 'rn'}
+                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
                   modalidad === 'rn'
                     ? 'bg-[#2563eb] text-white shadow-xs'
                     : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Baby className="w-3.5 h-3.5" />
+                <Baby className="w-3.5 h-3.5" aria-hidden />
                 <span>RN</span>
               </button>
             </div>
@@ -1382,37 +1398,41 @@ export function HistoriaClinicaSuite(props: Props) {
             <button
               type="button"
               onClick={() => setShowCalculatorsModal(true)}
-              className={`p-2 rounded-md border min-h-[36px] min-w-[36px] ${theme.border} ${theme.panelAlt} text-amber-700 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-800`}
+              className={`p-2 rounded-md border min-h-[44px] min-w-[44px] ${theme.border} ${theme.panelAlt} text-amber-700 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-800`}
               title="Calculadoras clínicas"
+              aria-label="Abrir calculadoras clínicas"
             >
-              <Zap className="w-4 h-4" />
+              <Zap className="w-4 h-4" aria-hidden />
             </button>
 
             <button
               type="button"
               onClick={() => setShowVademecumModal(true)}
-              className={`p-2 rounded-md border min-h-[36px] min-w-[36px] ${theme.border} ${theme.panelAlt} text-[#1F4E79] dark:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800`}
+              className={`p-2 rounded-md border min-h-[44px] min-w-[44px] ${theme.border} ${theme.panelAlt} text-[#1F4E79] dark:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800`}
               title="Vademécum"
+              aria-label="Abrir vademécum"
             >
-              <BookOpen className="w-4 h-4" />
+              <BookOpen className="w-4 h-4" aria-hidden />
             </button>
 
             <button
               type="button"
               onClick={() => setShowResumenModal(true)}
-              className={`p-2 rounded-md border min-h-[36px] min-w-[36px] ${theme.border} ${theme.panelAlt} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`}
+              className={`p-2 rounded-md border min-h-[44px] min-w-[44px] ${theme.border} ${theme.panelAlt} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`}
               title="Resumen clínico SOAP"
+              aria-label="Abrir resumen clínico SOAP"
             >
-              <FileText className="w-4 h-4" />
+              <FileText className="w-4 h-4" aria-hidden />
             </button>
 
             <button
               type="button"
               onClick={() => downloadHistoriaClinicaDocx({ ...patient, historiaClinicaNom004: nota }, profile, nota)}
-              className={`p-2 rounded-md border min-h-[36px] min-w-[36px] ${theme.border} ${theme.panelAlt} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`}
+              className={`p-2 rounded-md border min-h-[44px] min-w-[44px] ${theme.border} ${theme.panelAlt} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`}
               title="Descargar Word"
+              aria-label="Descargar historia clínica en Word"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4" aria-hidden />
             </button>
 
             <button
@@ -1488,8 +1508,10 @@ export function HistoriaClinicaSuite(props: Props) {
               onClick={() => setIsFullScreen((prev) => !prev)}
               className="p-2 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition border border-slate-300 dark:border-slate-700 min-h-[36px] min-w-[36px] flex items-center justify-center"
               title={isFullScreen ? 'Salir de pantalla completa' : 'Modo Focus / Pantalla Completa'}
+              aria-label={isFullScreen ? 'Salir de pantalla completa' : 'Ampliar historia clínica a pantalla completa'}
+              aria-pressed={isFullScreen}
             >
-              {isFullScreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+              {isFullScreen ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />}
             </button>
           </div>
         </div>

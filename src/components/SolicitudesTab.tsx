@@ -21,7 +21,6 @@ import {
   Stethoscope,
   FlaskConical,
   ShieldCheck,
-  CheckCircle,
 } from '../constants/icons';
 import { EMERGENCY_ORDER_BUNDLES, type EmergencyBundle } from '../constants/clinicalMacros';
 import { syncPatientFinanzas } from '../services/billingEngine';
@@ -252,56 +251,56 @@ export const SolicitudesTab = ({
     }));
   };
 
+  const subTabs: { id: SolicitudSubTab; label: string; hint: string; Icon: typeof FlaskConical }[] = [
+    { id: 'ordenes', label: 'Órdenes', hint: 'Laboratorio e imagen', Icon: FlaskConical },
+    { id: 'consentimiento', label: 'Consentimiento', hint: 'NOM-004 10.1', Icon: ShieldCheck },
+    { id: 'interconsulta', label: 'Interconsulta', hint: 'Especialidad', Icon: Stethoscope },
+  ];
+
   return (
     <div className="max-w-5xl mx-auto w-full space-y-4">
-      {/* Selector de Sub-Navegación de Solicitudes (3 Opciones Requeridas) */}
-      <div className="p-1.5 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 border border-slate-300/80 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-1.5 shadow-xs">
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('ordenes')}
-          className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 ${
-            activeSubTab === 'ordenes'
-              ? 'bg-mdc-blue text-white shadow-sm ring-1 ring-blue-500'
-              : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
-          }`}
-        >
-          <FlaskConical className="w-4 h-4 shrink-0" />
-          <span className="truncate">1. Órdenes Diagnósticas</span>
-          {activeSubTab === 'ordenes' && <CheckCircle className="w-3.5 h-3.5 ml-auto shrink-0 hidden sm:inline" />}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('consentimiento')}
-          className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 ${
-            activeSubTab === 'consentimiento'
-              ? 'bg-blue-600 text-white shadow-sm ring-1 ring-blue-400'
-              : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
-          }`}
-        >
-          <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-400" />
-          <span className="truncate">⭐ 2. Consentimiento (10.1)</span>
-          {activeSubTab === 'consentimiento' && <CheckCircle className="w-3.5 h-3.5 ml-auto shrink-0 hidden sm:inline" />}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('interconsulta')}
-          className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 ${
-            activeSubTab === 'interconsulta'
-              ? 'bg-teal-600 text-white shadow-sm ring-1 ring-teal-400'
-              : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
-          }`}
-        >
-          <Stethoscope className="w-4 h-4 shrink-0" />
-          <span className="truncate">3. Interconsulta</span>
-          {activeSubTab === 'interconsulta' && <CheckCircle className="w-3.5 h-3.5 ml-auto shrink-0 hidden sm:inline" />}
-        </button>
+      <div
+        className="p-1.5 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 border border-slate-300/80 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-1.5 shadow-xs"
+        role="tablist"
+        aria-label="Solicitudes y notas del paciente"
+      >
+        {subTabs.map((tab) => {
+          const selected = activeSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`sol-tab-${tab.id}`}
+              aria-selected={selected}
+              aria-controls={`sol-panel-${tab.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setActiveSubTab(tab.id)}
+              className={`py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 min-h-[48px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${
+                selected
+                  ? tab.id === 'consentimiento'
+                    ? 'bg-blue-600 text-white shadow-sm ring-1 ring-blue-400'
+                    : tab.id === 'interconsulta'
+                      ? 'bg-teal-600 text-white shadow-sm ring-1 ring-teal-400'
+                      : 'bg-mdc-blue text-white shadow-sm ring-1 ring-blue-500'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/80'
+              }`}
+            >
+              <tab.Icon className="w-4 h-4 shrink-0" aria-hidden />
+              <span className="truncate text-left leading-tight">
+                {tab.label}
+                <span className={`block text-[10px] font-semibold normal-case tracking-normal ${selected ? 'text-white/80' : 'text-slate-500'}`}>
+                  {tab.hint}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Opción 1: Órdenes Diagnósticas (Laboratorio e Imagen) */}
       {activeSubTab === 'ordenes' && (
-        <div className="space-y-4">
+        <div className="space-y-4" role="tabpanel" id="sol-panel-ordenes" aria-labelledby="sol-tab-ordenes">
           {/* Gatillos de Órdenes de Emergencia 1-Click */}
           {!fieldsLocked && (
             <div className={`p-3.5 rounded-2xl border ${theme.panelAlt} ${theme.border} shadow-xs`}>
@@ -367,13 +366,19 @@ export const SolicitudesTab = ({
               {/* Laboratorio */}
               <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 <div className="px-4 py-2.5 bg-mdc-blue text-white text-sm font-bold uppercase tracking-wide flex justify-between items-center">
-                  <span>Laboratorio Clínico</span>
-                  <button type="button" onClick={printLab} className="text-xs bg-white/20 hover:bg-white/30 px-2 py-1 rounded">
+                  <span>Laboratorio clínico</span>
+                  <button
+                    type="button"
+                    onClick={printLab}
+                    className="text-xs bg-white/20 hover:bg-white/30 px-2 py-1.5 rounded min-h-[36px]"
+                    aria-label="Imprimir solicitud de laboratorio"
+                  >
                     Imprimir
                   </button>
                 </div>
                 <div className="p-4 space-y-3">
-                  <p className={`text-xs font-semibold uppercase ${theme.muted}`}>Catálogo de estudios</p>
+                  <fieldset className="m-0 p-0 border-0">
+                  <legend className={`text-xs font-semibold uppercase ${theme.muted}`}>Catálogo de estudios</legend>
                   <div className="his-study-grid" role="group" aria-label="Estudios de laboratorio">
                     {ESTUDIOS_LAB.map((study) => (
                       <label key={study} className="his-study-item min-h-[44px] flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 cursor-pointer transition">
@@ -388,6 +393,25 @@ export const SolicitudesTab = ({
                       </label>
                     ))}
                   </div>
+                  </fieldset>
+                  {labList.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5" aria-label="Estudios de laboratorio seleccionados">
+                      {labList.map((study) => (
+                        <li key={study}>
+                          <button
+                            type="button"
+                            disabled={fieldsLocked}
+                            onClick={() => toggleStudy('lab', study)}
+                            className="inline-flex items-center gap-1 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-900 dark:text-blue-100 text-[11px] font-semibold px-2.5 py-1 min-h-[32px]"
+                            aria-label={`Quitar ${study}`}
+                          >
+                            {study}
+                            <span aria-hidden>×</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <TextArea
                     label="Notas / Indicaciones clínicas"
                     name="labNotas"
@@ -410,13 +434,19 @@ export const SolicitudesTab = ({
               {/* Imagenología */}
               <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 <div className="px-4 py-2.5 bg-mdc-navy text-white text-sm font-bold uppercase tracking-wide flex justify-between items-center">
-                  <span>Imagenología y Radiología</span>
-                  <button type="button" onClick={printImaging} className="text-xs bg-white/20 hover:bg-white/30 px-2 py-1 rounded">
+                  <span>Imagenología y radiología</span>
+                  <button
+                    type="button"
+                    onClick={printImaging}
+                    className="text-xs bg-white/20 hover:bg-white/30 px-2 py-1.5 rounded min-h-[36px]"
+                    aria-label="Imprimir solicitud de imagenología"
+                  >
                     Imprimir
                   </button>
                 </div>
                 <div className="p-4 space-y-3">
-                  <p className={`text-xs font-semibold uppercase ${theme.muted}`}>Catálogo de estudios</p>
+                  <fieldset className="m-0 p-0 border-0">
+                  <legend className={`text-xs font-semibold uppercase ${theme.muted}`}>Catálogo de estudios</legend>
                   <div className="his-study-grid" role="group" aria-label="Estudios de imagenología">
                     {ESTUDIOS_IMAGEN.map((study) => (
                       <label key={study} className="his-study-item min-h-[44px] flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 cursor-pointer transition">
@@ -431,6 +461,25 @@ export const SolicitudesTab = ({
                       </label>
                     ))}
                   </div>
+                  </fieldset>
+                  {imgList.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5" aria-label="Estudios de imagen seleccionados">
+                      {imgList.map((study) => (
+                        <li key={study}>
+                          <button
+                            type="button"
+                            disabled={fieldsLocked}
+                            onClick={() => toggleStudy('imaging', study)}
+                            className="inline-flex items-center gap-1 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-semibold px-2.5 py-1 min-h-[32px]"
+                            aria-label={`Quitar ${study}`}
+                          >
+                            {study}
+                            <span aria-hidden>×</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <TextArea
                     label="Notas / Proyecciones / Contraste"
                     name="imagingNotas"
@@ -456,6 +505,7 @@ export const SolicitudesTab = ({
 
       {/* Opción 2: Consentimiento Informado ⭐ */}
       {activeSubTab === 'consentimiento' && (
+        <div role="tabpanel" id="sol-panel-consentimiento" aria-labelledby="sol-tab-consentimiento">
         <ConsentimientoTab
           patient={patient}
           theme={theme}
@@ -463,10 +513,12 @@ export const SolicitudesTab = ({
           profile={profile}
           onSave={onSave}
         />
+        </div>
       )}
 
       {/* Opción 3: Interconsulta Médica Especializada */}
       {activeSubTab === 'interconsulta' && (
+        <div role="tabpanel" id="sol-panel-interconsulta" aria-labelledby="sol-tab-interconsulta">
         <HisPanel
           title="Interconsulta Médica Especializada"
           subtitle="Valoración diagnóstica y terapéutica interdepartamental"
@@ -597,6 +649,7 @@ export const SolicitudesTab = ({
             </div>
           </div>
         </HisPanel>
+        </div>
       )}
 
       <FormatoEditorModal
