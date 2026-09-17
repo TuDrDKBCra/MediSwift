@@ -1297,10 +1297,15 @@ export function HistoriaClinicaSuite(props: Props) {
           {/* Bloque Derecho: Estado de Guardado + Bloqueo/Edición + Fullscreen */}
           <div className="flex items-center gap-2">
             {/* Indicador de Autoguardado Continuo */}
-            <div className="text-xs font-medium">
+            <div
+              className="text-xs font-medium"
+              role="status"
+              aria-live={autosaveStatus === 'error' ? 'assertive' : 'polite'}
+              aria-atomic="true"
+            >
               {autosaveStatus === 'saving' && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 animate-pulse text-[11px]">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
                   Guardando…
                 </span>
               )}
@@ -1314,7 +1319,7 @@ export function HistoriaClinicaSuite(props: Props) {
               )}
               {autosaveStatus === 'saved' && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px]">
-                  <CheckCircle className="w-3.5 h-3.5" />
+                  <CheckCircle className="w-3.5 h-3.5" aria-hidden />
                   Guardado{lastSavedAt && ` (${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
                 </span>
               )}
@@ -1323,7 +1328,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-[11px]"
                   title="Error al guardar datos en el servidor"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" aria-hidden />
                   Error
                 </span>
               )}

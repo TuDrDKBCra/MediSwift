@@ -1,4 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback, useLayoutEffect, useRef } from 'react';
+import { OverlayPortal } from '../components/ui/OverlayPortal';
+import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { Patient, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
 import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
@@ -47,6 +50,39 @@ export function PatientsView({
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeMenuPatientId, setActiveMenuPatientId] = useState<string | null>(null);
+  const [menuCoords, setMenuCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
+  const closePatientMenu = useCallback(() => setActiveMenuPatientId(null), []);
+  const menuOpen = activeMenuPatientId != null;
+  useExclusiveOverlay('patient-row-menu', menuOpen, closePatientMenu);
+  useFocusTrap(menuOpen, menuPanelRef, { onEscape: closePatientMenu });
+
+  const openPatientMenu = useCallback((patientId: string, btn: HTMLButtonElement | null) => {
+    if (activeMenuPatientId === patientId) {
+      setActiveMenuPatientId(null);
+      return;
+    }
+    menuBtnRef.current = btn;
+    setActiveMenuPatientId(patientId);
+  }, [activeMenuPatientId]);
+
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const el = menuBtnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const panelW = 208;
+    const panelH = 120;
+    let left = r.right - panelW;
+    if (left < 8) left = 8;
+    if (left + panelW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - panelW - 8);
+    const preferBelow = r.bottom + panelH + 8 < window.innerHeight;
+    const top = preferBelow
+      ? Math.min(r.bottom + 4, window.innerHeight - 8)
+      : Math.max(8, r.top - panelH - 4);
+    setMenuCoords({ top, left });
+  }, [menuOpen, activeMenuPatientId]);
 
   const insurers = useMemo(() => uniqueInsurers(patients), [patients]);
 
@@ -397,44 +433,16 @@ export function PatientsView({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setActiveMenuPatientId(activeMenuPatientId === p.id ? null : p.id);
+                            openPatientMenu(p.id, e.currentTarget);
                           }}
-                          className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition"
+                          className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition"
                           title="Más opciones"
                           aria-label="Más opciones"
+                          aria-haspopup="menu"
+                          aria-expanded={activeMenuPatientId === p.id}
                         >
-                          <MoreHorizontal className="w-4 h-4" />
+                          <MoreHorizontal className="w-4 h-4" aria-hidden />
                         </button>
-                        {activeMenuPatientId === p.id && (
-                          <div className="absolute right-0 bottom-full mb-1 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-20 animate-in fade-in" role="menu">
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveMenuPatientId(null);
-                                onSelect(p.id);
-                              }}
-                              className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-bold text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>Abrir expediente</span>
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveMenuPatientId(null);
-                                setDeletingPatient(p);
-                              }}
-                              className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Anular expediente</span>
-                            </button>
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>
@@ -591,29 +599,16 @@ export function PatientsView({
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setActiveMenuPatientId(activeMenuPatientId === p.id ? null : p.id);
+                                    openPatientMenu(p.id, e.currentTarget);
                                   }}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+                                  className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
                                   title="Opciones del paciente"
+                                  aria-label="Opciones del paciente"
+                                  aria-haspopup="menu"
+                                  aria-expanded={activeMenuPatientId === p.id}
                                 >
-                                  <MoreHorizontal className="w-4 h-4" />
+                                  <MoreHorizontal className="w-4 h-4" aria-hidden />
                                 </button>
-                                {activeMenuPatientId === p.id && (
-                                  <div className="absolute right-0 mt-1 w-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 z-30 animate-in fade-in">
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setActiveMenuPatientId(null);
-                                        setDeletingPatient(p);
-                                      }}
-                                      className="w-full px-3 py-2 text-left text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                      <span>Anular expediente</span>
-                                    </button>
-                                  </div>
-                                )}
                               </div>
                             )
                           )}
@@ -632,6 +627,57 @@ export function PatientsView({
               No se encontraron pacientes que coincidan con la búsqueda o filtro.
             </p>
           )}
+
+          <OverlayPortal open={menuOpen}>
+            <button
+              type="button"
+              className="fixed inset-0 z-[70] bg-transparent"
+              aria-label="Cerrar opciones del paciente"
+              onClick={closePatientMenu}
+            />
+            <div
+              ref={menuPanelRef}
+              tabIndex={-1}
+              role="menu"
+              aria-label="Opciones del paciente"
+              className="fixed z-[80] w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 animate-in fade-in"
+              style={{ top: menuCoords.top, left: menuCoords.left }}
+            >
+              {activeMenuPatientId && viewMode !== 'papelera' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const id = activeMenuPatientId;
+                    closePatientMenu();
+                    onSelect(id);
+                  }}
+                  className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-bold text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2"
+                >
+                  <Eye className="w-3.5 h-3.5" aria-hidden />
+                  <span>Abrir expediente</span>
+                </button>
+              )}
+              {activeMenuPatientId && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const id = activeMenuPatientId;
+                    const patient = filteredPatients.find((x) => x.id === id) || patients.find((x) => x.id === id);
+                    closePatientMenu();
+                    if (patient) setDeletingPatient(patient);
+                  }}
+                  className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden />
+                  <span>Anular expediente</span>
+                </button>
+              )}
+            </div>
+          </OverlayPortal>
 
           {/* Modal de Confirmación de Eliminación Individual */}
           {deletingPatient && (

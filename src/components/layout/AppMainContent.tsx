@@ -46,10 +46,15 @@ function ViewLoader({ onRetry }: { onRetry?: () => void }) {
     return () => window.clearTimeout(id);
   }, []);
   return (
-    <div className="flex flex-col items-center justify-center gap-3 p-12 text-sm opacity-80">
+    <div
+      className="flex flex-col items-center justify-center gap-3 p-12 text-sm opacity-80"
+      role="status"
+      aria-live="polite"
+      aria-busy={!timedOut}
+    >
       {!timedOut ? (
         <div className="flex items-center">
-          <div className="animate-spin rounded-full h-5 w-5 border-2 border-current border-t-transparent mr-3" />
+          <div className="animate-spin rounded-full h-5 w-5 border-2 border-current border-t-transparent mr-3" aria-hidden />
           Cargando módulo…
         </div>
       ) : (

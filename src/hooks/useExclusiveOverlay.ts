@@ -11,6 +11,9 @@ const OVERLAY_LABELS: Record<string, string> = {
   'mobile-more': 'Más módulos',
   'clinical-tools-mobile': 'Herramientas del paciente',
   'command-palette': 'Búsqueda global',
+  'patient-row-menu': 'Opciones del paciente',
+  'nota-mas-menu': 'Más acciones de nota',
+  'nueva-nota-confirm': 'Confirmar nueva nota',
 };
 
 /**

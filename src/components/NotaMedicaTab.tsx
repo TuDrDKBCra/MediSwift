@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { OverlayPortal } from './ui/OverlayPortal';
+import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
 import {
@@ -109,6 +112,37 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
   const [confirmNew, setConfirmNew] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const morePanelRef = useRef<HTMLDivElement>(null);
+  const [moreCoords, setMoreCoords] = useState<{ top: number; right: number }>({ top: 0, right: 8 });
+  const confirmDialogRef = useRef<HTMLDivElement>(null);
+  const confirmCancelRef = useRef<HTMLButtonElement>(null);
+  const closeMore = useCallback(() => setMoreOpen(false), []);
+  const closeConfirmNew = useCallback(() => setConfirmNew(false), []);
+  useExclusiveOverlay('nota-mas-menu', moreOpen, closeMore);
+  useFocusTrap(moreOpen, morePanelRef, { onEscape: closeMore });
+  useExclusiveOverlay('nueva-nota-confirm', confirmNew, closeConfirmNew);
+  useFocusTrap(confirmNew, confirmDialogRef, { onEscape: closeConfirmNew, initialFocusRef: confirmCancelRef });
+  useLayoutEffect(() => {
+    if (!moreOpen) return;
+    const el = moreBtnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setMoreCoords({
+      top: Math.min(r.bottom + 4, window.innerHeight - 8),
+      right: Math.max(8, window.innerWidth - r.right),
+    });
+  }, [moreOpen]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (moreBtnRef.current?.contains(target) || morePanelRef.current?.contains(target)) return;
+      closeMore();
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [moreOpen, closeMore]);
   useEffect(() => {
     try {
       const key = `mediswift_force_new_note_${patient.id}`;
@@ -672,11 +706,16 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
 
         <div className="flex-1" />
 
-        <span className={`text-[11px] ${theme.muted} hidden sm:inline`}>
+        <span
+          className={`text-[11px] ${theme.muted} hidden sm:inline`}
+          role="status"
+          aria-live={saveState === 'error' ? 'assertive' : 'polite'}
+          aria-atomic="true"
+        >
           {saveState === 'saving' && 'Guardando…'}
           {saveState === 'saved' && (
             <span className="inline-flex items-center gap-1 text-emerald-600">
-              <CheckCircle className="w-3.5 h-3.5" /> Guardado
+              <CheckCircle className="w-3.5 h-3.5" aria-hidden /> Guardado
             </span>
           )}
           {saveState === 'error' && 'Error'}
@@ -708,46 +747,61 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
 
         <div className="relative">
           <button
+            ref={moreBtnRef}
             type="button"
             onClick={() => setMoreOpen((v) => !v)}
-            className="his-btn-secondary text-xs min-h-[36px] px-2.5 inline-flex items-center gap-1"
+            className="his-btn-secondary text-xs min-h-[44px] min-w-[44px] px-2.5 inline-flex items-center justify-center gap-1"
             aria-expanded={moreOpen}
             aria-haspopup="menu"
+            aria-label="Más acciones"
           >
-            <Menu className="w-4 h-4" />
+            <Menu className="w-4 h-4" aria-hidden />
             <span className="hidden sm:inline">Más</span>
           </button>
-          {moreOpen && (
+          <OverlayPortal open={moreOpen}>
+            <button
+              type="button"
+              className="fixed inset-0 z-[70] bg-transparent"
+              aria-label="Cerrar menú Más"
+              onClick={closeMore}
+            />
             <div
-              className={`absolute right-0 mt-1 z-20 min-w-[200px] rounded-lg border shadow-lg py-1 ${theme.panel} ${theme.border}`}
+              ref={morePanelRef}
+              tabIndex={-1}
+              className={`fixed z-[80] min-w-[220px] rounded-lg border shadow-lg py-1 ${theme.panel} ${theme.border}`}
+              style={{ top: moreCoords.top, right: moreCoords.right }}
               role="menu"
+              aria-label="Más acciones de nota"
             >
               <button
                 type="button"
-                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2"
+                role="menuitem"
+                className="w-full text-left px-3 py-2.5 min-h-[44px] text-xs hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2"
                 onClick={() => {
-                  setMoreOpen(false);
+                  closeMore();
                   downloadHistoriaClinicaDocx(patient, profile);
                 }}
               >
-                <Download className="w-3.5 h-3.5" /> Expediente Word
+                <Download className="w-3.5 h-3.5" aria-hidden /> Expediente Word
               </button>
               <button
                 type="button"
-                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2"
+                role="menuitem"
+                className="w-full text-left px-3 py-2.5 min-h-[44px] text-xs hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2"
                 onClick={() => {
-                  setMoreOpen(false);
+                  closeMore();
                   setShowResumenModal(true);
                 }}
               >
-                <FileText className="w-3.5 h-3.5" /> Resumen SOAP
+                <FileText className="w-3.5 h-3.5" aria-hidden /> Resumen SOAP
               </button>
               <button
                 type="button"
+                role="menuitem"
                 disabled={readOnly}
-                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="w-full text-left px-3 py-2.5 min-h-[44px] text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
                 onClick={() => {
-                  setMoreOpen(false);
+                  closeMore();
                   postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_RELLENAR_NEG' });
                 }}
               >
@@ -755,9 +809,10 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
               </button>
               <button
                 type="button"
-                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                role="menuitem"
+                className="w-full text-left px-3 py-2.5 min-h-[44px] text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
                 onClick={() => {
-                  setMoreOpen(false);
+                  closeMore();
                   setShowBitacora((v) => !v);
                 }}
               >
@@ -765,16 +820,17 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
               </button>
               <button
                 type="button"
-                className="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-blue-700 dark:text-blue-300"
+                role="menuitem"
+                className="w-full text-left px-3 py-2.5 min-h-[44px] text-xs hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-blue-700 dark:text-blue-300"
                 onClick={() => {
-                  setMoreOpen(false);
+                  closeMore();
                   setShowCie9Panel((v) => !v);
                 }}
               >
                 Procedimientos CIE-9-MC {(patient.procedimientosCie9?.length ?? 0) > 0 ? `(${patient.procedimientosCie9?.length})` : ''}
               </button>
             </div>
-          )}
+          </OverlayPortal>
         </div>
       </div>
 
@@ -968,11 +1024,18 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
                   saveState === 'saving' ? 'bg-amber-500' : 'bg-emerald-500'
                 }`} />
               </span>
-              <span className="text-xs font-semibold text-slate-200">
+              <span
+                className="text-xs font-semibold text-slate-200"
+                role="status"
+                aria-live={saveState === 'error' ? 'assertive' : 'polite'}
+                aria-atomic="true"
+              >
                 {saveState === 'saving'
                   ? 'Guardando cambios en la nube…'
                   : saveState === 'saved'
                   ? '✓ Guardado en la nube'
+                  : saveState === 'error'
+                  ? 'Error al guardar'
                   : '● Cambios sincronizados'}
               </span>
             </div>
@@ -1039,24 +1102,43 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
         </div>
       )}
 
-      {confirmNew && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-          <div className={`max-w-sm w-full rounded-xl p-5 shadow-xl ${theme.panel}`}>
-            <h3 className={`font-bold text-sm ${theme.text}`}>¿Crear una nota nueva?</h3>
-            <p className={`text-xs mt-2 ${theme.muted}`}>
+      <OverlayPortal open={confirmNew}>
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4">
+          <button
+            type="button"
+            className="absolute inset-0 cursor-default"
+            aria-label="Cancelar nueva nota"
+            onClick={closeConfirmNew}
+          />
+          <div
+            ref={confirmDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="nueva-nota-title"
+            aria-describedby="nueva-nota-desc"
+            className={`relative max-w-sm w-full rounded-xl p-5 shadow-xl ${theme.panel}`}
+          >
+            <h3 id="nueva-nota-title" className={`font-bold text-sm ${theme.text}`}>¿Crear una nota nueva?</h3>
+            <p id="nueva-nota-desc" className={`text-xs mt-2 ${theme.muted}`}>
               Esto abre un documento nuevo. Para solo cambiar la vista use el menú de tipo de nota.
             </p>
             <div className="flex justify-end gap-2 mt-4">
-              <button type="button" className="his-btn-secondary text-xs" onClick={() => setConfirmNew(false)}>
+              <button
+                ref={confirmCancelRef}
+                type="button"
+                className="his-btn-secondary text-xs min-h-[44px] px-3"
+                onClick={closeConfirmNew}
+              >
                 Cancelar
               </button>
-              <button type="button" className="his-btn-primary text-xs" onClick={handleConfirmNew}>
+              <button type="button" className="his-btn-primary text-xs min-h-[44px] px-3" onClick={handleConfirmNew}>
                 Crear
               </button>
             </div>
           </div>
         </div>
-      )}
+      </OverlayPortal>
 
       {showResumenModal && (
         <ResumenClinicoModal

@@ -56,7 +56,7 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
       <label className="inline-flex items-center gap-1 min-h-[44px]">
         <span className="text-[10px] font-black uppercase tracking-wide text-slate-400 shrink-0">Médico</span>
         <select
-          className="text-xs font-semibold rounded-lg border border-slate-600 bg-slate-900/80 text-white px-2 py-1.5 min-h-[36px] max-w-[11rem] disabled:opacity-60"
+          className="text-xs font-semibold rounded-lg border border-slate-600 bg-slate-900/80 text-white px-2 py-1.5 min-h-[44px] max-w-[11rem] disabled:opacity-60"
           value={medico}
           disabled={!canEdit}
           aria-label="Médico asignado"
@@ -79,7 +79,7 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
       <label className="inline-flex items-center gap-1 min-h-[44px]">
         <span className="text-[10px] font-black uppercase tracking-wide text-slate-400 shrink-0">Enfermería</span>
         <select
-          className="text-xs font-semibold rounded-lg border border-slate-600 bg-slate-900/80 text-white px-2 py-1.5 min-h-[36px] max-w-[11rem] disabled:opacity-60"
+          className="text-xs font-semibold rounded-lg border border-slate-600 bg-slate-900/80 text-white px-2 py-1.5 min-h-[44px] max-w-[11rem] disabled:opacity-60"
           value={enfermera}
           disabled={!canEdit}
           aria-label="Enfermería asignada"
