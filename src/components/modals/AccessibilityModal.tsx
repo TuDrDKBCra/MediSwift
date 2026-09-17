@@ -7,11 +7,12 @@ import {
   Maximize,
   CheckCircle,
   Sun,
-  Moon,
   Sparkles,
   SlidersHorizontal,
   RotateCcw,
 } from '../../constants/icons';
+import { ThemeToggle } from '../ThemeToggle';
+import type { ThemeMode } from '../../hooks/useThemeMode';
 import {
   type UserAccessibilitySettings,
   TEXT_SIZE_OPTIONS,
@@ -27,6 +28,8 @@ interface Props {
   theme: Theme;
   isDark: boolean;
   onToggleTheme: () => void;
+  themeMode?: ThemeMode;
+  onSetThemeMode?: (mode: ThemeMode) => void;
   settings: UserAccessibilitySettings;
   onUpdateSettings: (partial: Partial<UserAccessibilitySettings>) => Promise<void>;
   onResetToDefaults: () => Promise<void>;
@@ -38,6 +41,8 @@ export function AccessibilityModal({
   theme,
   isDark,
   onToggleTheme,
+  themeMode = isDark ? 'dark' : 'light',
+  onSetThemeMode,
   settings,
   onUpdateSettings,
   onResetToDefaults,
@@ -61,7 +66,7 @@ export function AccessibilityModal({
       textWeight: 'standard',
       layoutDensity: 'standard',
       fontFamily: 'plus-jakarta',
-      themeMode: isDark ? 'dark' : 'light',
+      themeMode: themeMode === 'system' ? undefined : (isDark ? 'dark' : 'light'),
     });
   };
 
@@ -111,44 +116,23 @@ export function AccessibilityModal({
 
         {/* Cuerpo del modal con scroll */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          {/* 1. Modo de Color (Claro / Oscuro) */}
+          {/* 1. Modo de Color (Claro / Oscuro / Sistema) */}
           <section className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
               <Sun className="w-4 h-4 text-amber-500" />
               Tema de Color
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  if (isDark) onToggleTheme();
-                  handleChange({ themeMode: 'light' });
-                }}
-                className={`flex items-center justify-center gap-2.5 p-3 rounded-xl border-2 font-bold text-sm transition min-h-[48px] ${
-                  !isDark
-                    ? 'border-mdc-blue bg-blue-50/80 text-mdc-navy shadow-sm ring-2 ring-mdc-blue/20'
-                    : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400'
-                }`}
-              >
-                <Sun className="w-4 h-4 text-amber-500" />
-                Modo Claro
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!isDark) onToggleTheme();
-                  handleChange({ themeMode: 'dark' });
-                }}
-                className={`flex items-center justify-center gap-2.5 p-3 rounded-xl border-2 font-bold text-sm transition min-h-[48px] ${
-                  isDark
-                    ? 'border-blue-400 bg-slate-800 text-white shadow-sm ring-2 ring-blue-400/20'
-                    : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400'
-                }`}
-              >
-                <Moon className="w-4 h-4 text-blue-400" />
-                Modo Oscuro
-              </button>
-            </div>
+            <ThemeToggle
+              mode={themeMode}
+              onChange={(m) => {
+                if (onSetThemeMode) onSetThemeMode(m);
+                else if ((m === 'dark') !== isDark) onToggleTheme();
+                handleChange({ themeMode: m === 'system' ? undefined : m });
+              }}
+            />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Sistema sigue la preferencia del dispositivo (prefers-color-scheme) y se guarda en este navegador.
+            </p>
           </section>
 
           {/* 2. Tamaño de Letra (Text Size / Scale) */}

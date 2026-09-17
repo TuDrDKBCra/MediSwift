@@ -5,8 +5,6 @@ import type { SessionIdentity } from '../types/comms';
 import { ROLE_LABELS } from '../constants/permissions';
 import { APP_SECTIONS, SECONDARY_NAV, type AppSection } from '../constants/navigation';
 import {
-  Sun,
-  Moon,
   LogOut,
   KeyRound,
   Settings,
@@ -21,6 +19,7 @@ import {
   SlidersHorizontal,
 } from '../constants/icons';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { ThemeToggle } from './ThemeToggle';
 import type { AttentionPriority } from '../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../constants/attention';
 
@@ -31,6 +30,7 @@ interface Props {
   canOpenAppearance?: boolean;
   canOpenGeneralSettings?: boolean;
   onToggleTheme: () => void;
+  onSetThemeMode?: (mode: ThemeMode) => void;
   onAccountSettings: () => void;
   onChangePassword: () => void;
   onLogout: () => void;
@@ -54,6 +54,7 @@ export function UserAccountMenu({
   canOpenAppearance,
   canOpenGeneralSettings,
   onToggleTheme,
+  onSetThemeMode,
   onAccountSettings,
   onChangePassword,
   onLogout,
@@ -147,10 +148,16 @@ export function UserAccountMenu({
               Configuración de cuenta
             </button>
 
-            <button type="button" onClick={() => { close(); onToggleTheme(); }} className="menu-item">
-              {themeMode === 'dark' ? <Sun className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} /> : <Moon className="w-4 h-4" strokeWidth={1.75} />}
-              {themeMode === 'dark' ? 'Modo claro' : 'Modo oscuro'}
-            </button>
+            <div className="px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tema</p>
+              <ThemeToggle
+                mode={themeMode}
+                onChange={(m) => {
+                  if (onSetThemeMode) onSetThemeMode(m);
+                  else onToggleTheme();
+                }}
+              />
+            </div>
 
             {canInstall && (
               <button

@@ -15,6 +15,7 @@ import type { RolePreviewState } from '../AdminRolePreviewModal';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { Search } from '../../constants/icons';
+import { ThemeToggle } from '../ThemeToggle';
 
 interface Props {
   connectionStatus: ConnectionStatus;
@@ -39,6 +40,7 @@ interface Props {
   onToggleSidebar: () => void;
   onNewPatient: () => void;
   onToggleTheme: () => void;
+  onSetThemeMode?: (mode: ThemeMode) => void;
   onLogout: () => void;
   onChangePassword: () => void;
   onAccountSettings: () => void;
@@ -82,6 +84,7 @@ export function Header({
   onToggleSidebar,
   onNewPatient,
   onToggleTheme,
+  onSetThemeMode,
   onLogout,
   onChangePassword,
   onAccountSettings,
@@ -277,11 +280,18 @@ export function Header({
           </button>
         )}
 
+        <ThemeToggle
+          mode={themeMode}
+          onChange={(m) => (onSetThemeMode ? onSetThemeMode(m) : onToggleTheme())}
+          compact
+        />
+
         <UserAccountMenu
           profile={profile}
           identity={identity}
           themeMode={themeMode}
           onToggleTheme={onToggleTheme}
+          onSetThemeMode={onSetThemeMode}
           onAccountSettings={onAccountSettings}
           onChangePassword={onChangePassword}
           onLogout={onLogout}

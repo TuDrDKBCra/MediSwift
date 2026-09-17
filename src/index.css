@@ -11,7 +11,7 @@
     --mdc-blue-dark: #0B2F64;
     --mdc-light: #F3F8FC;
     --app-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --his-content: #e2e8f0;
+    --his-content: #F3F8FC;
     --his-surface: #ffffff;
     --his-panel-header: #dbe4e8;
     --his-text: #0f172a;
@@ -179,7 +179,8 @@
     --his-text: #ffffff;
     --his-text-muted: #f1f5f9;
     --his-text-subtle: #cbd5e1;
-    --his-border: #475569;
+    --his-border: rgba(255, 255, 255, 0.1);
+    --his-accent-sky: #7dd3fc;
   }
 
   /* Contraste reforzado WCAG AAA/AA en modo claro */
@@ -1469,5 +1470,41 @@ html.dark .hc-sheet select {
 @layer components {
   .clinical-editor-toolbar button {
     @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:-outline-offset-1;
+  }
+}
+
+
+/* MediSwift aesthetic motion + empty states */
+@layer utilities {
+  .ms-ease {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .ms-radius-card {
+    border-radius: 14px;
+  }
+  .ms-shadow-soft {
+    box-shadow: 0 4px 18px rgba(11, 47, 100, 0.08);
+  }
+  .dark .ms-shadow-soft {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .ms-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 2rem 1.25rem;
+    text-align: center;
+    border-radius: 14px;
+    border: 1px dashed rgba(100, 116, 139, 0.45);
+    color: #475569;
+    background: color-mix(in srgb, var(--his-surface, #fff) 88%, transparent);
+  }
+  .dark .ms-empty {
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #cbd5e1;
   }
 }

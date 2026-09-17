@@ -52,7 +52,7 @@ import { publishAndroidWidgetSnapshot } from './utils/androidWidgetBridge';
 const IDENTITY_KEY = 'mediswift_session_identity';
 
 export default function App() {
-  const { mode, isDark, toggleTheme, theme } = useTheme();
+  const { mode, isDark, toggleTheme, setThemeMode, theme } = useTheme();
   const { config: appConfig } = useAppConfig();
 
   const {
@@ -414,6 +414,7 @@ export default function App() {
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
           onNewPatient={() => modals.setShowReceptionModal(true)}
           onToggleTheme={toggleTheme}
+          onSetThemeMode={setThemeMode}
           onLogout={handleLogout}
           onChangePassword={() => modals.setShowPasswordModal(true)}
           onAccountSettings={() => modals.setShowAccountSettings(true)}
@@ -596,6 +597,8 @@ export default function App() {
           theme={theme}
           isDark={isDark}
           onToggleTheme={toggleTheme}
+          themeMode={mode}
+          onSetThemeMode={setThemeMode}
           settings={a11ySettings}
           onUpdateSettings={updateA11ySettings}
           onResetToDefaults={resetA11yDefaults}

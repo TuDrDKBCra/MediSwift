@@ -9,7 +9,7 @@ export interface UserAccessibilitySettings {
   textWeight: TextWeightOption;
   layoutDensity: LayoutDensity;
   fontFamily: string;
-  themeMode?: 'light' | 'dark';
+  themeMode?: 'light' | 'dark' | 'system';
 }
 
 export const DEFAULT_ACCESSIBILITY_SETTINGS: UserAccessibilitySettings = {

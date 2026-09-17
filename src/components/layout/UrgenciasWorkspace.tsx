@@ -141,7 +141,7 @@ export function UrgenciasWorkspace({
       {isSidebarOpen && !hcFocus && (
         <button
           type="button"
-          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          className="fixed inset-0 bg-black/40 z-10 md:hidden"
           aria-label="Cerrar lista"
           onClick={() => setIsSidebarOpen(false)}
         />

@@ -13,6 +13,8 @@ export const BRAND = {
   surfaceBlueMedium: '#D6E3F0',
   light: '#F3F8FC',
   white: '#ffffff',
+  darkCanvas: '#0B132B',
+  darkSurface: '#131D33',
   m3Primary: '#0B2F64',
   m3PrimaryContainer: '#D6E3F0',
   m3OnPrimary: '#ffffff',
@@ -21,32 +23,32 @@ export const BRAND = {
 } as const;
 
 export const lightTheme: Theme = {
-  bg: 'bg-slate-200',
-  panel: 'bg-white border-slate-400 shadow-md text-slate-950 rounded-2xl',
-  panelAlt: 'bg-slate-100 border-slate-400 text-slate-950 rounded-xl',
-  input: 'bg-white border-slate-500 text-slate-950 placeholder:text-slate-700 focus:border-[#0B2F64] focus:ring-2 focus:ring-[#0B2F64]/30 font-semibold rounded-xl transition shadow-sm',
+  bg: 'bg-[#F3F8FC]',
+  panel: 'bg-white border-slate-300/90 shadow-md text-slate-950 rounded-2xl',
+  panelAlt: 'bg-[#EAF2FA] border-slate-300 text-slate-950 rounded-xl',
+  input: 'bg-white border-slate-400 text-slate-950 placeholder:text-slate-600 focus:border-[#0B2F64] focus:ring-2 focus:ring-[#0B2F64]/30 font-semibold rounded-xl transition duration-150 shadow-sm',
   text: 'text-slate-950 font-medium',
-  muted: 'text-slate-800 font-semibold',
-  accent: 'bg-[#0B2F64] hover:bg-[#1F4E79] text-white font-black rounded-full shadow-md transition',
-  accentGreen: 'bg-[#1F4E79] hover:bg-[#0B2F64] text-white font-black rounded-full shadow-md transition',
-  header: 'bg-white border-slate-400 shadow-sm',
-  border: 'border-slate-400',
+  muted: 'text-slate-700 font-semibold',
+  accent: 'bg-[#0B2F64] hover:bg-[#1F4E79] text-white font-black rounded-full shadow-md transition duration-150',
+  accentGreen: 'bg-[#1F4E79] hover:bg-[#0B2F64] text-white font-black rounded-full shadow-md transition duration-150',
+  header: 'bg-white border-slate-300 shadow-sm',
+  border: 'border-slate-300',
   textAccent: 'text-[#0B2F64] font-black',
-  content: 'bg-slate-200',
+  content: 'bg-[#F3F8FC]',
   surface: 'bg-white',
 };
 
 export const darkTheme: Theme = {
   bg: 'bg-[#0B132B]',
-  panel: 'bg-[#131D33] border-slate-600 shadow-xl text-white rounded-2xl',
-  panelAlt: 'bg-[#192642] border-slate-600 text-white rounded-xl',
-  input: 'bg-[#0F172A] border-slate-500 text-white placeholder:text-slate-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 font-semibold rounded-xl transition shadow-sm',
+  panel: 'bg-[#131D33] border-white/10 shadow-xl text-white rounded-2xl',
+  panelAlt: 'bg-[#192642] border-white/10 text-white rounded-xl',
+  input: 'bg-[#0F172A] border-white/10 text-white placeholder:text-slate-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30 font-semibold rounded-xl transition duration-150 shadow-sm',
   text: 'text-white font-medium',
-  muted: 'text-slate-100 font-semibold',
-  accent: 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black rounded-full shadow-md transition',
-  accentGreen: 'bg-[#2E75B6] hover:bg-[#38bdf8] text-white font-black rounded-full shadow-md transition',
-  header: 'bg-[#0F172A] backdrop-blur-md border-slate-700 shadow-sm',
-  border: 'border-slate-600',
+  muted: 'text-slate-200 font-semibold',
+  accent: 'bg-sky-400 hover:bg-sky-300 text-slate-950 font-black rounded-full shadow-md transition duration-150',
+  accentGreen: 'bg-[#2E75B6] hover:bg-sky-400 text-white font-black rounded-full shadow-md transition duration-150',
+  header: 'bg-[#0F172A]/95 backdrop-blur-md border-white/10 shadow-sm',
+  border: 'border-white/10',
   textAccent: 'text-sky-300 font-black',
   content: 'bg-[#0B132B]',
   surface: 'bg-[#131D33]',
@@ -58,8 +60,9 @@ export function getTheme(isDark: boolean): Theme {
 
 export const hospitalTheme = lightTheme;
 
+/** Triage: contraste legible en claro y oscuro */
 export const prioridadStyles = {
-  Rojo: 'bg-red-600/90 text-white font-black shadow-sm rounded-full px-3 py-1 border border-red-500/30',
-  Amarillo: 'bg-amber-400 text-slate-950 font-black shadow-sm rounded-full px-3 py-1 border border-amber-300',
-  Verde: 'bg-emerald-600 dark:bg-emerald-500 text-white font-bold shadow-sm rounded-full px-3 py-1 border border-emerald-400/30',
+  Rojo: 'bg-red-600 text-white font-black shadow-sm rounded-full px-3 py-1 border border-red-400/40 dark:border-red-300/40',
+  Amarillo: 'bg-amber-400 text-slate-950 font-black shadow-sm rounded-full px-3 py-1 border border-amber-300 dark:border-amber-200/50',
+  Verde: 'bg-emerald-600 dark:bg-emerald-500 text-white font-bold shadow-sm rounded-full px-3 py-1 border border-emerald-400/40',
 } as const;

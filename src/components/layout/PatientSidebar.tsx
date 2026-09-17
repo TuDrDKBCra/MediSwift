@@ -37,11 +37,11 @@ export function PatientSidebar({
 }: Props) {
   return (
     <aside
-      className={`transition-all duration-200 border-r flex flex-col shrink-0 his-sidebar z-40 min-h-0
-        fixed lg:relative inset-y-0 left-0 top-12 lg:top-auto h-[calc(100%-3rem)] lg:h-full lg:max-h-full shadow-2xl lg:shadow-none
+      className={`transition-all duration-200 border-r flex flex-col shrink-0 his-sidebar z-20 md:z-auto min-h-0
+        fixed md:relative inset-y-0 left-0 top-[var(--app-header-offset,3.5rem)] md:top-auto h-[calc(100%-var(--app-header-offset,3.5rem))] md:h-full md:max-h-full shadow-2xl md:shadow-none
         ${isOpen
           ? 'translate-x-0 w-72 sm:w-80'
-          : '-translate-x-full w-72 lg:hidden lg:w-0 lg:overflow-hidden lg:border-none'}`}
+          : '-translate-x-full w-72 md:hidden md:w-0 md:overflow-hidden md:border-none'}`}
       role="navigation"
       aria-label="Cola de pacientes"
     >

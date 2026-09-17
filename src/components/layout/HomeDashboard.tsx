@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { Patient, Theme, Med } from '../../types';
 import type { PharmacyRequest } from '../../types/pharmacy';
@@ -7,7 +7,7 @@ import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { isInConsultStatus, isWaitingStatus } from '../../constants/patientStatus';
 import type { UserRole } from '../../types/auth';
-import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList, Columns, Clock } from '../../constants/icons';
+import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList, Columns, Clock, Heart } from '../../constants/icons';
 import { displayFolio } from '../../utils/patientFolio';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeWorklist } from './HomeWorklist';
@@ -89,6 +89,34 @@ export function HomeDashboard({
     OPERATIONAL_HOME_ROLES.has(role) ? 'itinerario' : 'split',
   );
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateISO());
+
+
+  // Pacientes favoritos persistentes
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('mediswift_favorite_patients');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const favoritePatients = useMemo(() => {
+    return favoriteIds
+      .map((id) => patients.find((p) => p.id === id && !p.anulado))
+      .filter((p): p is Patient => !!p)
+      .slice(0, 5);
+  }, [favoriteIds, patients]);
+
+  const toggleFavorite = useCallback((id: string) => {
+    setFavoriteIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev].slice(0, 8);
+      try {
+        localStorage.setItem('mediswift_favorite_patients', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
 
   // Pacientes recientes desde localStorage
   const recentPatients = useMemo(() => {
@@ -186,30 +214,67 @@ export function HomeDashboard({
         </button>
       )}
 
-      {/* Barra de Pacientes Recientes y Accesos Frecuentes */}
+      {/* Barra de Pacientes Recientes / Favoritos y Accesos Frecuentes */}
       <section className={`shrink-0 rounded-2xl border p-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 ${theme.panel} ${theme.border}`}>
-        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0 pr-1">
-            <Clock className="w-3.5 h-3.5 text-blue-500" />
-            <span>Recientes:</span>
+        <div className="flex flex-col gap-1.5 min-w-0 flex-1">
+          <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0 pr-1">
+              <Clock className="w-3.5 h-3.5 text-blue-500" />
+              <span>Recientes:</span>
+            </div>
+            {recentPatients.length === 0 ? (
+              <span className="text-xs text-slate-400 italic ms-empty !p-2 !border-0 !bg-transparent">Sin pacientes recientes</span>
+            ) : (
+              recentPatients.map((p) => {
+                const isFav = favoriteIds.includes(p.id);
+                return (
+                  <div key={p.id} className="inline-flex items-center gap-0.5 shrink-0 max-w-[220px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 shadow-2xs">
+                    <button
+                      type="button"
+                      onClick={() => onSelectPatient?.(p.id)}
+                      className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs font-semibold hover:text-blue-600 dark:hover:text-cyan-300 transition min-w-0"
+                      title={`Abrir expediente de ${p.nombre} (${displayFolio(p)})`}
+                    >
+                      <span className="font-mono text-[10px] text-blue-600 dark:text-cyan-400 font-bold">{displayFolio(p)}</span>
+                      <span className="truncate">{p.nombre.split(' ')[0]}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(p.id)}
+                      className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                      title={isFav ? 'Quitar de favoritos' : 'Marcar favorito'}
+                      aria-label={isFav ? 'Quitar de favoritos' : 'Marcar favorito'}
+                    >
+                      <Heart className={`w-3.5 h-3.5 ${isFav ? 'text-rose-500 fill-rose-500' : 'text-slate-400'}`} strokeWidth={2} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
           </div>
-          {recentPatients.length === 0 ? (
-            <span className="text-xs text-slate-400 italic">Sin pacientes recientes</span>
-          ) : (
-            recentPatients.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onSelectPatient?.(p.id)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 hover:text-blue-600 dark:hover:text-cyan-300 transition shadow-2xs shrink-0 max-w-[200px]"
-                title={`Abrir expediente de ${p.nombre} (${displayFolio(p)})`}
-              >
-                <span className="font-mono text-[10px] text-blue-600 dark:text-cyan-400 font-bold">{displayFolio(p)}</span>
-                <span className="truncate">{p.nombre.split(' ')[0]}</span>
-                {p.camaLabel && <span className="text-[10px] opacity-70">· 🛏️{p.camaLabel}</span>}
-              </button>
-            ))
-          )}
+          <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0 pr-1">
+              <Heart className="w-3.5 h-3.5 text-rose-500" />
+              <span>Favoritos:</span>
+            </div>
+            {favoritePatients.length === 0 ? (
+              <span className="text-xs text-slate-400 italic">Marca un paciente reciente con ♥</span>
+            ) : (
+              favoritePatients.map((p) => (
+                <button
+                  key={`fav-${p.id}`}
+                  type="button"
+                  onClick={() => onSelectPatient?.(p.id)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 hover:border-rose-400 text-slate-800 dark:text-slate-100 transition shadow-2xs shrink-0 max-w-[200px]"
+                  title={`Favorito: ${p.nombre}`}
+                >
+                  <Heart className="w-3 h-3 text-rose-500 fill-rose-500 shrink-0" />
+                  <span className="font-mono text-[10px] text-rose-600 dark:text-rose-300 font-bold">{displayFolio(p)}</span>
+                  <span className="truncate">{p.nombre.split(' ')[0]}</span>
+                </button>
+              ))
+            )}
+          </div>
         </div>
 
         {frequentSections.length > 0 && (
