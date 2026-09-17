@@ -301,19 +301,16 @@ export function HomeDashboard({
       </section>
 
       {allowedSections.includes('urgencias') && (
-        <section className="shrink-0 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5 items-stretch" aria-label="Primer cuadrante operativo">
-          <div className="col-span-2 sm:col-span-4 lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <section className="shrink-0 space-y-1.5" aria-label="Conteo operativo">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
             <StatCard theme={theme} label={CENSUS_LABELS.waitingShort} value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
             <StatCard theme={theme} label={CENSUS_LABELS.inConsult} value={inConsult} accent="text-mdc-teal" icon={Users} />
             <StatCard theme={theme} label={CENSUS_LABELS.active} value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
             <StatCard theme={theme} label={CENSUS_LABELS.urgentRed} value={urgentRed} accent={urgentRed > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'} icon={AlertTriangle} />
-
             <StatCard theme={theme} label={CENSUS_LABELS.bedsOccupied} value={censusStats.occupiedBeds} accent={censusStats.occupancyRate > 80 ? 'text-amber-600 dark:text-amber-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
             <StatCard theme={theme} label={CENSUS_LABELS.bedsAvailable} value={censusStats.availableBeds} accent="text-emerald-600 dark:text-emerald-400" icon={Users} />
           </div>
-          <div className="col-span-2 sm:col-span-4 lg:col-span-7 min-w-0">
-            <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showConsult={false} />
-          </div>
+          <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showConsult={false} />
         </section>
       )}
 
@@ -365,12 +362,14 @@ function StatCard({
   icon: LucideIcon;
 }) {
   return (
-    <div className={`rounded-xl border px-3 py-2 min-w-[4.5rem] ${theme.panel}`} role="group" aria-label={`${label}: ${value}`}>
-      <div className="flex items-center gap-1.5">
-        <Icon className={`w-3.5 h-3.5 ${accent}`} strokeWidth={1.75} aria-hidden />
-        <span className={`text-[10px] uppercase font-bold ${theme.muted}`}>{label}</span>
-      </div>
-      <div className={`text-xl font-black ${accent}`}>{value}</div>
+    <div
+      className={`rounded-lg border px-2 py-1 min-h-0 flex items-center gap-1.5 min-w-0 ${theme.panel}`}
+      role="group"
+      aria-label={`${label}: ${value}`}
+    >
+      <Icon className={`w-3 h-3 shrink-0 ${accent}`} strokeWidth={1.75} aria-hidden />
+      <span className={`text-[10px] uppercase font-bold truncate ${theme.muted}`}>{label}</span>
+      <span className={`text-sm font-black tabular-nums ml-auto leading-none ${accent}`}>{value}</span>
     </div>
   );
 }
