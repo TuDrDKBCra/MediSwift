@@ -451,7 +451,7 @@ export class AcheSwiftSyncService {
 
     if (typeof fetch === 'function') {
       try {
-        const res = await fetch('/ache-swift/data/recovered-hc-backup.json');
+        const res = await fetch('/ache-swift-his/data/recovered-hc-backup.json');
         if (res.ok) {
           const json = (await res.json()) as { historial?: Array<Record<string, unknown>> };
           const list = Array.isArray(json?.historial) ? json.historial : [];

@@ -1,0 +1,404 @@
+/**
+ * Ache-Swift · HC alternativa pediátrica y de recién nacido
+ * Base: NOM-004-SSA3-2012 (contenido mínimo de historia clínica)
+ * Pediatría: historia perinatal, vacunación, crecimiento/desarrollo (enfoque NOM-031 / práctica pediátrica MX)
+ * RN: elementos de atención del recién nacido (NOM-007-SSA2-2016: APGAR, valoración, tamiz, lactancia, etc.)
+ *
+ * Inyecta paneles #doc_hc_ped y #doc_hc_rn en #print-area
+ * Expone: AchePedRN.ensurePanels(), docMode ids: hc_ped | hc_rn
+ */
+(function (global) {
+  'use strict';
+
+  const FOOTER =
+    '<div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">' +
+    '<div style="font-weight:700;margin-bottom:3px;">Hospital Médica de la Ciudad</div>' +
+    '<div>Dirección: Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>' +
+    '<div>Teléfono: 686 552 5220</div>' +
+    '<div style="margin-top:4px;font-size:10px;color:#777;">Confidencial</div></div>';
+
+  function logoHtml() {
+    let src = '';
+    try {
+      const img = document.querySelector('#doc_hc .header img, #doc_hc .logo-box img');
+      if (img) src = img.getAttribute('src') || '';
+    } catch (e) {}
+    if (!src) src = 'icons/icon-192.png';
+    return '<div class="logo-box"><img src="' + src.replace(/"/g, '&quot;') + '" alt="Logo Médica de la Ciudad" style="height:90px;width:auto;"></div>';
+  }
+
+  function fichaBase(prefixFecha) {
+    return (
+      '<div class="sec">1. FICHA DE IDENTIFICACIÓN</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>Apellido paterno</label><input name="apellido_paterno" type="text" autocomplete="family-name"></div>' +
+      '<div class="field"><label>Apellido materno</label><input name="apellido_materno" type="text"></div>' +
+      '<div class="field"><label>Nombre(s)</label><input name="nombres" type="text" autocomplete="given-name"></div>' +
+      '<div class="field"><label>Expediente / Aseguradora</label>' +
+      '<select name="expediente" class="sel_aseg_dyn" onchange="typeof toggleAsegFields===\'function\'&&toggleAsegFields()">' +
+      '<option value="">— Seleccione —</option></select></div>' +
+      '<div class="field"><label>Fecha HC</label><input name="' + prefixFecha + '" type="date"></div>' +
+      '<div class="field"><label>Fecha de nacimiento</label><input name="fnac" type="date" onchange="calcularEdad()" oninput="calcularEdad()"></div>' +
+      '<div class="field"><label>Edad</label><input name="edad" type="text" placeholder="años / meses / días"></div>' +
+      '<div class="field"><label>Sexo</label><select name="genero"><option value="">—</option><option>Femenino</option><option>Masculino</option><option>Indeterminado</option><option>Otro</option></select></div>' +
+      '<div class="field"><label>CURP / ID</label><input name="curp" type="text" style="text-transform:uppercase"></div>' +
+      '<div class="field"><label>Alergias</label><input name="alergias_lista" type="text" placeholder="Medicamentos / alimentos / otras"></div>' +
+      '<div class="field"><label>Grupo sanguíneo / Rh</label><input name="hemotipo" type="text" placeholder="Ej. O+"></div>' +
+      '<div class="field"><label>Teléfono (tutor)</label><input name="tel" type="tel"></div>' +
+      '<div class="field" style="grid-column:span 2;"><label>Dirección</label><input name="direccion" type="text"></div>' +
+      '<div class="field"><label>Grupo étnico</label><input name="etnico" type="text"></div>' +
+      '<div class="field"><label>Servicio / Cuarto</label><input name="servicio" type="text" placeholder="Pediatría / UCIN / Cunero…"></div>' +
+      '<div class="field"><label>Fuente de información</label><input name="fuente" type="text" placeholder="Madre / Padre / Tutor / Expediente"></div>' +
+      '</div>' +
+      '<input type="hidden" name="nombre" value="">'
+    );
+  }
+
+  function tutorSection() {
+    return (
+      '<div class="sec">1b. MADRE / PADRE / TUTOR RESPONSABLE</div>' +
+      '<div class="sub">Identificación del responsable legal (práctica pediátrica / consentimiento)</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>Nombre del tutor</label><input name="tutor_nombre" type="text"></div>' +
+      '<div class="field"><label>Parentesco</label><input name="tutor_parentesco" type="text" placeholder="Madre / Padre / Abuelo(a)…"></div>' +
+      '<div class="field"><label>Edad del tutor</label><input name="tutor_edad" type="text"></div>' +
+      '<div class="field"><label>Ocupación</label><input name="tutor_ocupacion" type="text"></div>' +
+      '<div class="field"><label>Escolaridad</label><input name="tutor_escolaridad" type="text"></div>' +
+      '<div class="field"><label>Teléfono alterno</label><input name="tutor_tel" type="tel"></div>' +
+      '</div>'
+    );
+  }
+
+  function medicoBlock() {
+    return (
+      '<div class="sec">MÉDICO TRATANTE</div>' +
+      '<div class="firma-box">' +
+      '<div><h4>DATOS DEL MÉDICO</h4>' +
+      '<label style="font-size:10px;font-weight:800;color:#1e3a8a;">Médico / Médica que firma</label>' +
+      '<select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px;border:1.5px solid #93c5fd;border-radius:8px;font-weight:700;background:#f0f9ff;margin-bottom:8px;box-sizing:border-box;">' +
+      '<option value="">— Seleccione médico firmante —</option></select>' +
+      '<label style="font-size:10px;font-weight:700;">Nombre completo</label><input name="med_nombre" type="text">' +
+      '<label style="font-size:10px;font-weight:700;">Cédula profesional</label><input name="med_cedula" type="text">' +
+      '<label style="font-size:10px;font-weight:700;">Universidad de egreso (opcional)</label><input name="med_universidad" type="text" placeholder="Ej. UABC">' +
+      '<label style="font-size:10px;font-weight:700;">Carácter</label><input name="med_caracter" type="text" value="Médico Pediatra">' +
+      '<label style="font-size:10px;font-weight:700;">Firma</label><input name="med_firma" type="text" placeholder="________________________">' +
+      '</div><div><h4>DATOS DEL ESTABLECIMIENTO</h4>' +
+      '<label style="font-size:10px;font-weight:700;">Fecha y hora</label><input name="med_fecha" type="datetime-local">' +
+      '<label style="font-size:10px;font-weight:700;">Establecimiento</label><input name="med_estab" type="text">' +
+      '<label style="font-size:10px;font-weight:700;">Domicilio</label><input name="med_dom" type="text">' +
+      '<label style="font-size:10px;font-weight:700;">Sello</label><input name="med_sello" type="text">' +
+      '</div></div>'
+    );
+  }
+
+  function dxPlanPronostico() {
+    return (
+      '<div class="sec">DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>' +
+      '<div class="grid"><div class="field full"><label>Diagnóstico(s)</label>' +
+      '<textarea name="dx" rows="2" placeholder="Problemas clínicos / CIE-10 si aplica"></textarea></div></div>' +
+      '<div class="sec">PRONÓSTICO</div>' +
+      '<div class="prognostico-box"><div class="label-title">Pronóstico</div>' +
+      '<div class="prognostico-opts">' +
+      '<label><input type="radio" name="pronostico" value="Bueno"> Bueno</label>' +
+      '<label><input type="radio" name="pronostico" value="Regular"> Regular</label>' +
+      '<label><input type="radio" name="pronostico" value="Malo"> Malo</label>' +
+      '<label><input type="radio" name="pronostico" value="Reservado"> Reservado</label>' +
+      '<label><input type="radio" name="pronostico" value="Grave"> Grave</label>' +
+      '</div>' +
+      '<input name="pronostico_fund" type="text" placeholder="Fundamento" style="background:#fff;border:1px solid #bcd;padding:6px 8px;width:100%;border-radius:4px;box-sizing:border-box;">' +
+      '</div>' +
+      '<div class="sec">PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>' +
+      '<div class="grid"><div class="field full"><label>Plan (farmacológico, no farmacológico, interconsultas, cita)</label>' +
+      '<textarea name="plan" rows="2"></textarea></div></div>'
+    );
+  }
+
+  function buildPedHtml() {
+    return (
+      '<div id="doc_hc_ped" class="doc-panel" hidden data-doc-kind="hc_ped">' +
+      '<div class="header">' + logoHtml() +
+      '<h2>HISTORIA CLÍNICA PEDIÁTRICA</h2></div>' +
+      '<div class="sub" style="margin:-4px 0 10px;color:#1e3a8a;font-weight:600;">Adaptación pediátrica (perinatal, vacunas, crecimiento y desarrollo)</div>' +
+      fichaBase('fecha_hc') +
+      tutorSection() +
+      '<div class="sec">2. MOTIVO DE CONSULTA</div>' +
+      '<div class="grid"><div class="field full"><label>Motivo (referido por tutor / paciente)</label><textarea name="motivo" rows="1"></textarea></div></div>' +
+      '<div class="sec">3. PADECIMIENTO ACTUAL</div>' +
+      '<div class="sub">Inicio, evolución, tratamientos previos, inmunizaciones recientes, exposiciones</div>' +
+      '<div class="grid"><div class="field full"><textarea name="padecimiento" rows="2"></textarea></div></div>' +
+      '<div class="sec">4. ANTECEDENTES PERINATALES</div>' +
+      '<div class="sub">Relevantes en pediatría (gestación, parto, periodo neonatal)</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="ped_gesta" type="text" placeholder="G P A C"></div>' +
+      '<div class="field"><label>Control prenatal</label><select name="ped_cpn"><option value="">—</option><option>Adecuado</option><option>Inadecuado</option><option>Ninguno</option><option>Desconocido</option></select></div>' +
+      '<div class="field"><label>Edad gestacional al nacer (sem)</label><input name="ped_eg_sem" type="text" placeholder="Ej. 38"></div>' +
+      '<div class="field"><label>Tipo de parto</label><select name="ped_parto"><option value="">—</option><option>Vaginal</option><option>Cesárea</option><option>Instrumentado</option><option>Desconocido</option></select></div>' +
+      '<div class="field"><label>Peso al nacer (g)</label><input name="ped_peso_nacer" type="text"></div>' +
+      '<div class="field"><label>APGAR (1 / 5 min)</label><input name="ped_apgar" type="text" placeholder="8/9"></div>' +
+      '<div class="field full"><label>Complicaciones perinatales / UCIN</label><input name="ped_perinatal_comp" type="text"></div>' +
+      '</div>' +
+      '<div class="sec">5. ALIMENTACIÓN Y DESARROLLO</div>' +
+      '<div class="grid g2">' +
+      '<div class="field"><label>Alimentación actual</label><input name="ped_alimentacion" type="text" placeholder="Seno materno / Fórmula / Mixta / Sólidos"></div>' +
+      '<div class="field"><label>Destete / ablactación</label><input name="ped_ablactacion" type="text"></div>' +
+      '<div class="field full"><label>Desarrollo psicomotor (hitos)</label><textarea name="ped_desarrollo" rows="1" placeholder="Sostén cefálico, sedestación, marcha, lenguaje…"></textarea></div>' +
+      '<div class="field"><label>Escolaridad / guardería</label><input name="ped_escuela" type="text"></div>' +
+      '<div class="field"><label>Sueño / conducta</label><input name="ped_sueno" type="text"></div>' +
+      '</div>' +
+      '<div class="sec">6. ESQUEMA DE VACUNACIÓN</div>' +
+      '<div class="sub">Cartilla Nacional de Salud / esquema vigente</div>' +
+      '<div class="grid">' +
+      '<div class="field full"><label>Vacunas (completas / incompletas / pendientes)</label><textarea name="ped_vacunas" rows="2" placeholder="BCG, Hepatitis B, Hexavalente, Neumococo, Rotavirus, SRP, DPT, COVID…"></textarea></div>' +
+      '</div>' +
+      '<div class="sec">7. ANTECEDENTES HEREDOFAMILIARES</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>Diabetes / HTA / Cardiopatías</label><input name="ahf_dm" type="text" placeholder="NEG / Quién"></div>' +
+      '<div class="field"><label>Asma / Alergias / Atopia</label><input name="ahf_asma" type="text"></div>' +
+      '<div class="field"><label>Convulsiones / Neurológicos</label><input name="ahf_mental" type="text"></div>' +
+      '<div class="field full"><label>Otros</label><input name="ahf_otros" type="text"></div>' +
+      '</div>' +
+      '<div class="sec">8. ANTECEDENTES PERSONALES PATOLÓGICOS</div>' +
+      '<div class="grid g2">' +
+      '<div class="field"><label>Enfermedades previas / hospitalizaciones</label><input name="app_hosp" type="text"></div>' +
+      '<div class="field"><label>Cirugías / traumatismos</label><input name="app_qx" type="text"></div>' +
+      '<div class="field"><label>Medicamentos actuales</label><input name="app_meds" type="text"></div>' +
+      '<div class="field"><label>Transfusiones</label><input name="app_tx" type="text"></div>' +
+      '</div>' +
+      '<div class="sec">9. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>' +
+      '<div class="sub">Signos vitales y somatometría (percentiles según curvas oficiales / OMS-CDC según uso local)</div>' +
+      '<div class="grid g4">' +
+      '<div class="field"><label>Peso (kg)</label><input name="peso" type="text" inputmode="decimal" oninput="calcularIMC()" onchange="calcularIMC()"></div>' +
+      '<div class="field"><label>Talla / Longitud (cm)</label><input name="talla" type="text" inputmode="decimal" oninput="calcularIMC()" onchange="calcularIMC()"></div>' +
+      '<div class="field"><label>Perímetro cefálico (cm)</label><input name="ped_pc" type="text" inputmode="decimal"></div>' +
+      '<div class="field"><label>IMC / estado nutrición</label><input name="imc" type="text" readonly style="background:#eef2f7;"></div>' +
+      '<div class="field"><label>FC (lpm)</label><input name="fc" type="text"></div>' +
+      '<div class="field"><label>FR (rpm)</label><input name="fr" type="text"></div>' +
+      '<div class="field"><label>Temp (°C)</label><input name="temp" type="text"></div>' +
+      '<div class="field"><label>SatO₂ (%)</label><input name="sato2" type="text"></div>' +
+      '<div class="field"><label>PA (si aplica)</label><input name="pa" type="text" placeholder="mmHg"></div>' +
+      '<div class="field"><label>Percentil peso / talla / PC</label><input name="ped_percentiles" type="text" placeholder="P50 / P25…"></div>' +
+      '</div>' +
+      '<div class="grid">' +
+      '<div class="field full"><label>Habitus / estado general</label><textarea name="habitus" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Cabeza / fontanelas / cuello</label><textarea name="ef_cabeza" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Tórax / pulmones</label><textarea name="ef_torax" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Cardiovascular</label><textarea name="ef_cv" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Abdomen</label><textarea name="ef_abd" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Genitales / tanner (si aplica)</label><textarea name="ef_gen" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Extremidades / caderas / columna</label><textarea name="ef_ext" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Neurológico / reflejos</label><textarea name="ef_neuro" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Piel y anexos</label><textarea name="ef_piel" rows="1"></textarea></div>' +
+      '</div>' +
+      '<div class="sec">10. ESTUDIOS DE LABORATORIO Y GABINETE</div>' +
+      '<div class="grid"><div class="field full"><textarea name="estudios" rows="1"></textarea></div></div>' +
+      dxPlanPronostico() +
+      medicoBlock() +
+      FOOTER +
+      '</div>'
+    );
+  }
+
+  function buildRnHtml() {
+    return (
+      '<div id="doc_hc_rn" class="doc-panel" hidden data-doc-kind="hc_rn">' +
+      '<div class="header">' + logoHtml() +
+      '<h2>HISTORIA CLÍNICA · RECIÉN NACIDO</h2></div>' +
+      '<div class="sub" style="margin:-4px 0 10px;color:#0f766e;font-weight:600;">Atención del RN (valoración, APGAR, tamiz, lactancia)</div>' +
+      fichaBase('fecha_hc') +
+      '<div class="sec">1b. DATOS DE LA MADRE</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>Nombre de la madre</label><input name="rn_madre_nombre" type="text"></div>' +
+      '<div class="field"><label>Edad materna</label><input name="rn_madre_edad" type="text"></div>' +
+      '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="rn_gesta" type="text" placeholder="G P A C"></div>' +
+      '<div class="field"><label>Grupo y Rh materno</label><input name="rn_madre_grupo" type="text"></div>' +
+      '<div class="field"><label>Control prenatal</label><select name="rn_cpn"><option value="">—</option><option>Adecuado</option><option>Inadecuado</option><option>Ninguno</option></select></div>' +
+      '<div class="field"><label>Patologías maternas</label><input name="rn_madre_pat" type="text" placeholder="DMG, preeclampsia, ITU…"></div>' +
+      '<div class="field full"><label>Medicamentos / exposiciones en el embarazo</label><input name="rn_madre_meds" type="text"></div>' +
+      '</div>' +
+      '<div class="sec">2. DATOS DEL PARTO Y NACIMIENTO</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>Fecha y hora de nacimiento</label><input name="rn_fecha_nac" type="datetime-local"></div>' +
+      '<div class="field"><label>Lugar del nacimiento</label><input name="rn_lugar" type="text" placeholder="Hospital / Domicilio"></div>' +
+      '<div class="field"><label>Tipo de parto</label><select name="rn_parto"><option value="">—</option><option>Vaginal eutócico</option><option>Vaginal distócico</option><option>Cesárea</option><option>Fórceps / vacuum</option></select></div>' +
+      '<div class="field"><label>Presentación</label><input name="rn_presentacion" type="text" placeholder="Cefálica / Podálica…"></div>' +
+      '<div class="field"><label>Líquido amniótico</label><input name="rn_la" type="text" placeholder="Claro / Meconial / …"></div>' +
+      '<div class="field"><label>Edad gestacional (sem + días)</label><input name="rn_eg" type="text" placeholder="39 + 2"></div>' +
+      '<div class="field"><label>Peso al nacer (g)</label><input name="rn_peso" type="text"></div>' +
+      '<div class="field"><label>Longitud (cm)</label><input name="rn_talla" type="text"></div>' +
+      '<div class="field"><label>Perímetro cefálico (cm)</label><input name="rn_pc" type="text"></div>' +
+      '<div class="field"><label>Clasificación peso/EG</label><select name="rn_clasif"><option value="">—</option><option>Adecuado para EG (AEG)</option><option>Pequeño para EG (PEG)</option><option>Grande para EG (GEG)</option><option>Prematuro</option><option>Postérmino</option></select></div>' +
+      '</div>' +
+      '<div class="sec">3. VALORACIÓN INMEDIATA DEL RN</div>' +
+      '<div class="sub">APGAR y dificultad respiratoria (Silverman-Andersen) — práctica neonatal / NOM-007</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>APGAR 1 min</label><input name="rn_apgar1" type="text" placeholder="0–10"></div>' +
+      '<div class="field"><label>APGAR 5 min</label><input name="rn_apgar5" type="text" placeholder="0–10"></div>' +
+      '<div class="field"><label>APGAR 10 min (si aplica)</label><input name="rn_apgar10" type="text"></div>' +
+      '<div class="field"><label>Silverman-Andersen</label><input name="rn_silverman" type="text" placeholder="0–10"></div>' +
+      '<div class="field"><label>Reanimación</label><select name="rn_reanim"><option value="">No</option><option>Estímulos</option><option>VPP</option><option>Intubación</option><option>Masaje / fármacos</option></select></div>' +
+      '<div class="field"><label>Método EG clínica</label><select name="rn_metodo_eg"><option value="">—</option><option>Capurro</option><option>Ballard</option><option>USG obstétrico</option><option>FUM</option></select></div>' +
+      '<div class="field full"><label>Observaciones del reanimación / transición</label><textarea name="rn_reanim_obs" rows="1"></textarea></div>' +
+      '</div>' +
+      '<div class="sec">4. TAMIZAJES Y PROFILAXIS</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>Vitamina K</label><select name="rn_vitk"><option value="">—</option><option>Aplicada</option><option>No</option><option>Pendiente</option></select></div>' +
+      '<div class="field"><label>Profilaxis oftálmica</label><select name="rn_oftal"><option value="">—</option><option>Aplicada</option><option>No</option></select></div>' +
+      '<div class="field"><label>BCG / Hep B (si aplica)</label><input name="rn_vacunas_nac" type="text"></div>' +
+      '<div class="field"><label>Tamiz metabólico</label><select name="rn_tamiz_met"><option value="">—</option><option>Tomado</option><option>Pendiente</option><option>Resultado normal</option><option>Anormal / seguimiento</option></select></div>' +
+      '<div class="field"><label>Tamiz auditivo</label><select name="rn_tamiz_aud"><option value="">—</option><option>Pasa</option><option>No pasa / retest</option><option>Pendiente</option></select></div>' +
+      '<div class="field"><label>Tamiz cardiaco (SpO₂)</label><select name="rn_tamiz_card"><option value="">—</option><option>Normal</option><option>Sospechoso</option><option>Pendiente</option></select></div>' +
+      '<div class="field full"><label>Resultados / observaciones de tamiz</label><textarea name="rn_tamiz_obs" rows="1"></textarea></div>' +
+      '</div>' +
+      '<div class="sec">5. ALIMENTACIÓN Y CUIDADOS</div>' +
+      '<div class="grid g2">' +
+      '<div class="field"><label>Lactancia / alimentación</label><select name="rn_lactancia"><option value="">—</option><option>Seno materno exclusivo</option><option>Mixta</option><option>Fórmula</option><option>Ayuno / NP</option></select></div>' +
+      '<div class="field"><label>Primera orina / meconio</label><input name="rn_orina_mec" type="text" placeholder="Sí/No · horas de vida"></div>' +
+      '<div class="field full"><label>Cuidados / alojamiento conjunto / incubadora</label><textarea name="rn_cuidados" rows="1"></textarea></div>' +
+      '</div>' +
+      '<div class="sec">6. MOTIVO DE ATENCIÓN / PADECIMIENTO ACTUAL</div>' +
+      '<div class="grid"><div class="field full"><textarea name="padecimiento" rows="2" placeholder="Motivo de valoración del RN o problema actual"></textarea></div></div>' +
+      '<div class="sec">7. EXPLORACIÓN FÍSICA DEL RECIÉN NACIDO</div>' +
+      '<div class="grid g4">' +
+      '<div class="field"><label>Peso actual (g o kg)</label><input name="peso" type="text"></div>' +
+      '<div class="field"><label>Longitud (cm)</label><input name="talla" type="text"></div>' +
+      '<div class="field"><label>PC (cm)</label><input name="rn_pc_act" type="text"></div>' +
+      '<div class="field"><label>Temp (°C)</label><input name="temp" type="text"></div>' +
+      '<div class="field"><label>FC (lpm)</label><input name="fc" type="text"></div>' +
+      '<div class="field"><label>FR (rpm)</label><input name="fr" type="text"></div>' +
+      '<div class="field"><label>SatO₂ (%)</label><input name="sato2" type="text"></div>' +
+      '<div class="field"><label>Color / ictericia</label><input name="rn_ictericia" type="text" placeholder="Kramer / no"></div>' +
+      '</div>' +
+      '<div class="grid">' +
+      '<div class="field full"><label>Aspecto general / tono / actividad</label><textarea name="habitus" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Cabeza, fontanelas, suturas, ojos, oídos, boca</label><textarea name="ef_cabeza" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Tórax / ruidos respiratorios / cardiaco</label><textarea name="ef_torax" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Abdomen / cordón / hernia</label><textarea name="ef_abd" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Genitales / ano</label><textarea name="ef_gen" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Caderas (Ortolani/Barlow) / extremidades</label><textarea name="ef_ext" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Piel (eritema tóxico, mancha mongólica…)</label><textarea name="ef_piel" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Neurológico / reflejos primitivos</label><textarea name="ef_neuro" rows="1" placeholder="Moro, succión, prensión, marcha automática…"></textarea></div>' +
+      '</div>' +
+      '<div class="sec">8. ESTUDIOS</div>' +
+      '<div class="grid"><div class="field full"><textarea name="estudios" rows="1" placeholder="BH, bilirrubinas, gases, RX, eco…"></textarea></div></div>' +
+      dxPlanPronostico() +
+      medicoBlock().replace('Médico Pediatra', 'Médico Neonatólogo / Pediatra') +
+      FOOTER +
+      '</div>'
+    );
+  }
+
+  function syncAsegSelects() {
+    try {
+      if (typeof global.getAseguradorasList !== 'function') return;
+      const list = global.getAseguradorasList() || [];
+      document.querySelectorAll('#doc_hc_ped .sel_aseg_dyn, #doc_hc_rn .sel_aseg_dyn').forEach(function (sel) {
+        const cur = sel.value;
+        let html = '<option value="">— Seleccione tipo de atención —</option>';
+        list.forEach(function (a) {
+          html += '<option value="' + String(a.id).replace(/"/g, '') + '">' +
+            String(a.alias || a.nombre || a.id).replace(/</g, '') + '</option>';
+        });
+        sel.innerHTML = html;
+        if (cur) sel.value = cur;
+      });
+    } catch (e) {}
+  }
+
+  function ensurePanels() {
+    const area = document.getElementById('print-area');
+    if (!area) return false;
+    if (!document.getElementById('doc_hc_ped')) {
+      area.insertAdjacentHTML('beforeend', buildPedHtml());
+    }
+    if (!document.getElementById('doc_hc_rn')) {
+      area.insertAdjacentHTML('beforeend', buildRnHtml());
+    }
+    syncAsegSelects();
+    try {
+      if (typeof global.initAutoGrow === 'function') global.initAutoGrow();
+    } catch (e) {}
+    try {
+      if (global.AcheMedicos && typeof global.AcheMedicos.ensureInjected === 'function') {
+        global.AcheMedicos.ensureInjected({ preferSession: true });
+      }
+    } catch (e) {}
+    // Wire selects of ped/RN panels
+    document.querySelectorAll('#doc_hc_ped [name="med_firmante_id"], #doc_hc_rn [name="med_firmante_id"]').forEach(function (sel) {
+      if (sel._medWired) return;
+      sel._medWired = true;
+      sel.addEventListener('change', function () {
+        if (!sel.value || !global.AcheMedicos) return;
+        global.AcheMedicos.applyMedicoById(sel.value, sel.closest('.doc-panel'));
+      });
+    });
+    return true;
+  }
+
+  function isPedMode(m) {
+    return m === 'hc_ped' || m === 'hc_rn';
+  }
+
+  function panelIdForMode(mode) {
+    if (mode === 'evol') return 'doc_evol';
+    if (mode === 'interconsulta') return 'doc_interconsulta';
+    if (mode === 'hc_ped') return 'doc_hc_ped';
+    if (mode === 'hc_rn') return 'doc_hc_rn';
+    return 'doc_hc';
+  }
+
+  function labelForMode(mode) {
+    const map = {
+      hc: 'Historia clínica',
+      hc_ped: 'Historia clínica pediátrica',
+      hc_rn: 'Historia clínica · recién nacido',
+      evol: 'Nota de evolución',
+      interconsulta: 'Interconsulta médica'
+    };
+    return map[mode] || 'Documento';
+  }
+
+  function tipoHistorialForMode(mode) {
+    if (mode === 'evol') return 'Nota evol.';
+    if (mode === 'interconsulta') return 'Interconsulta';
+    if (mode === 'hc_ped') return 'HC Ped.';
+    if (mode === 'hc_rn') return 'HC RN';
+    if (mode === 'resumen_medico') return 'Resumen';
+    return 'HC';
+  }
+
+  function docTipoFromMode(mode) {
+    if (mode === 'evol') return 'nota_evolucion';
+    if (mode === 'interconsulta') return 'interconsulta_medica';
+    if (mode === 'hc_ped') return 'historia_clinica_pediatrica';
+    if (mode === 'hc_rn') return 'historia_clinica_rn';
+    return 'historia_clinica';
+  }
+
+  function modeFromDocTipo(t) {
+    if (t === 'nota_evolucion') return 'evol';
+    if (t === 'interconsulta_medica') return 'interconsulta';
+    if (t === 'historia_clinica_pediatrica') return 'hc_ped';
+    if (t === 'historia_clinica_rn') return 'hc_rn';
+    if (t === 'resumen_medico' || t === 'historia_clinica') return 'hc';
+    return 'hc';
+  }
+
+  global.AchePedRN = {
+    ensurePanels: ensurePanels,
+    syncAsegSelects: syncAsegSelects,
+    isPedMode: isPedMode,
+    panelIdForMode: panelIdForMode,
+    labelForMode: labelForMode,
+    tipoHistorialForMode: tipoHistorialForMode,
+    docTipoFromMode: docTipoFromMode,
+    modeFromDocTipo: modeFromDocTipo
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      try { ensurePanels(); } catch (e) { console.warn('[HC ped/RN]', e); }
+    });
+  } else {
+    try { ensurePanels(); } catch (e) { console.warn('[HC ped/RN]', e); }
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

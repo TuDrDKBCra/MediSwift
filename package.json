@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "test": "npx tsx scripts/test-e2e-suite.mjs",
+    "ache-swift:snapshot": "node scripts/snapshot-ache-swift-his.mjs",
     "test:ache-swift": "node --experimental-strip-types scripts/test-ache-swift-sync.mjs",
     "test:all": "node --experimental-strip-types scripts/test-e2e-suite.mjs && node --experimental-strip-types scripts/test-ache-swift-sync.mjs",
     "build": "node scripts/bundle-ache-firebase.mjs && npm run build:cie10 && node scripts/build-ache-mirror.mjs && tsc -b && vite build",

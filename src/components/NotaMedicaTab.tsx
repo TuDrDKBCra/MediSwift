@@ -195,7 +195,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
     });
   };
 
-  const paperSrc = `/ache-swift/index.html?embed=1&folio=${encodeURIComponent(patient.id || '')}&nombre=${encodeURIComponent(patient.nombre || '')}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}`;
+  const paperSrc = `/ache-swift-his/index.html?embed=1&folio=${encodeURIComponent(patient.id || '')}&nombre=${encodeURIComponent(patient.nombre || '')}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}`;
 
   useEffect(() => {
     return subscribeClinicalNotes(patient.id, setNotes);

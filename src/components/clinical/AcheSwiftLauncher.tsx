@@ -3,6 +3,7 @@ import type { Patient } from '../../types.ts';
 import type { UserProfile } from '../../types/auth.ts';
 import { ExternalLink, Stethoscope, Sparkles } from '../../constants/icons.tsx';
 import { mediSwiftToAcheSwiftFormData } from '../../utils/acheSwiftAdapter.ts';
+import { acheSwiftHisUrl, ACHE_SWIFT_ORIGINAL_BASE } from '../../constants/acheSwiftHis.ts';
 
 interface Props {
   patient: Patient;
@@ -76,26 +77,38 @@ function prepareSharedSession(patient: Patient, profile?: UserProfile | null) {
  * Abre el Mirror de Ache-Swift con Zero-Login y sincronización bidireccional continua
  */
 export function openAcheSwiftMirrorWindow(patient: Patient, profile?: UserProfile | null, docTipo: string = 'hc') {
+  openAcheSwiftHisWindow(patient, profile, docTipo);
+}
+
+/** Abre el clon HIS (integración). El original en /ache-swift no se toca. */
+export function openAcheSwiftHisWindow(patient: Patient, profile?: UserProfile | null, docTipo: string = 'hc') {
   prepareSharedSession(patient, profile);
-  const url = `/ache-swift-mirror/index.html?folio=${encodeURIComponent(patient.id)}&nombre=${encodeURIComponent(patient.nombre)}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}&mirror=1&noauth=1`;
+  const url = acheSwiftHisUrl({
+    folio: patient.id || '',
+    nombre: patient.nombre || '',
+    tipo: docTipo,
+    doc: docTipo,
+    embed: '0',
+    his: '1',
+  });
   const w = window.open(
     url,
-    `AcheSwiftMirror_${patient.id}_${docTipo}`,
+    `AcheSwiftHis_${patient.id}_${docTipo}`,
     'width=1280,height=940,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes',
   );
   if (!w) {
-    alert('Permita las ventanas emergentes en su navegador para abrir el Mirror de Ache-Swift.');
+    alert('Permita las ventanas emergentes para abrir el clon HIS de Ache-Swift.');
   } else {
     w.focus();
   }
 }
 
 /**
- * Abre la web app de Ache-Swift por defecto en una ventana emergente (pop-out)
+ * Abre el Ache-Swift original (intacta). No es la vía de integración.
  */
 export function openAcheSwiftWindow(patient: Patient, profile?: UserProfile | null, docTipo: string = 'hc') {
   prepareSharedSession(patient, profile);
-  const url = `/ache-swift/index.html?folio=${encodeURIComponent(patient.id)}&nombre=${encodeURIComponent(patient.nombre)}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}`;
+  const url = `${ACHE_SWIFT_ORIGINAL_BASE}/index.html?folio=${encodeURIComponent(patient.id)}&nombre=${encodeURIComponent(patient.nombre)}&tipo=${encodeURIComponent(docTipo)}&doc=${encodeURIComponent(docTipo)}`;
   const w = window.open(
     url,
     `AcheSwift_${patient.id}_${docTipo}`,
@@ -124,7 +137,7 @@ export function AcheSwiftLauncher({
       onOpenIntegrated(targetTipo);
       return;
     }
-    openAcheSwiftWindow(patient, profile, targetTipo);
+    openAcheSwiftHisWindow(patient, profile, targetTipo);
   };
 
   if (variant === 'banner') {
@@ -166,7 +179,7 @@ export function AcheSwiftLauncher({
             type="button"
             onClick={() => handleLaunch()}
             className="his-btn-primary text-xs font-bold px-4 py-2 shrink-0 flex items-center gap-1.5 min-h-[40px]"
-            title="Abrir nota seleccionada en Ache-Swift"
+            title="Abrir nota en el clon HIS de Ache-Swift"
           >
             <span>Abrir nota</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -174,12 +187,12 @@ export function AcheSwiftLauncher({
 
           <button
             type="button"
-            onClick={() => openAcheSwiftMirrorWindow(patient, profile, selectedDocTipo)}
+            onClick={() => openAcheSwiftHisWindow(patient, profile, selectedDocTipo)}
             className="px-3.5 py-2 text-xs font-bold rounded-lg bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-500 hover:to-teal-500 text-white shadow-sm flex items-center gap-1.5 min-h-[40px] transition active:scale-95"
-            title="Abrir copia Mirror (Zero-Login y sincronización en caliente continua)"
+            title="Clon HIS: misma hoja, integrado a MediSwift. El Ache-Swift original no se modifica."
           >
             <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-            <span>Mirror Sync</span>
+            <span>Clon HIS</span>
           </button>
         </div>
       </div>
