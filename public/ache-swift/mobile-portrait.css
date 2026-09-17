@@ -1,0 +1,206 @@
+/* Portrait / small screens: overlay chrome, full-width clinical sheet.
+   Loaded after the giant inline stylesheet so these rules win. */
+@media screen and (max-width: 900px) {
+  html, body {
+    overflow-x: hidden !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  body:not(.pdf-export) {
+    min-height: 100dvh;
+  }
+
+  body.app-view-documento:not(.pdf-export) {
+    overflow: auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  /* Left rail: off-canvas drawer, never a full-width stack on top of the form */
+  body:not(.pdf-export) .his-patient-bar.app-left-rail {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: min(86vw, 300px) !important;
+    min-width: min(86vw, 300px) !important;
+    max-width: 300px !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    z-index: 80 !important;
+    transform: translateX(-105%) !important;
+    transition: transform 0.2s ease !important;
+    overflow-y: auto !important;
+    align-items: stretch !important;
+  }
+  body.rail-open-phone:not(.pdf-export) .his-patient-bar.app-left-rail {
+    transform: translateX(0) !important;
+  }
+  /* Overlay uses the full rail, not the 56px icon strip */
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-brand,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-mid,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-foot,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-brand-sub,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-brand-title,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav-hint,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav-btn > span,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-toggle-label {
+    display: revert !important;
+    width: auto !important;
+    height: auto !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    overflow: visible !important;
+  }
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav-btn {
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    justify-content: flex-start !important;
+    padding: 8px 10px !important;
+  }
+
+  body.rail-open-phone::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 70;
+  }
+
+  .rail-reopen-fab {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    position: fixed !important;
+    left: 10px;
+    top: 10px;
+    z-index: 90 !important;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: #0f172a;
+    color: #fff;
+    font-size: 20px;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.35);
+  }
+  body.rail-open-phone .rail-reopen-fab {
+    display: none !important;
+  }
+
+  body.app-view-documento .app-shell,
+  body.app-view-documento.tools-collapsed .app-shell,
+  .app-shell {
+    display: flex !important;
+    flex-direction: column !important;
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    grid-template-columns: none !important;
+    padding: 52px 0 80px !important;
+  }
+
+  body.app-view-documento .app-main {
+    order: 1 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 8px 8px 24px !important;
+    grid-column: auto !important;
+  }
+
+  body.app-view-documento .app-main .wrap,
+  .wrap,
+  .app-main .wrap {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  #print-area {
+    padding: 10px 10px 24px !important;
+  }
+
+  /* Tools stay in the hamburger/FAB — never a 42vh slab over the sheet */
+  body.app-view-documento .doc-sidebar,
+  body.app-view-documento:not(.tools-collapsed) .doc-sidebar,
+  .doc-sidebar {
+    display: none !important;
+  }
+
+  body.app-view-documento .fab-quick,
+  body.app-view-documento:not(.tools-collapsed) .fab-quick,
+  body.app-view-documento.tools-collapsed .fab-quick {
+    display: flex !important;
+    right: 12px;
+    bottom: 16px;
+    z-index: 50;
+  }
+
+  .g2, .g3, .g4, .g6, .ne-sv-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .grid.g6, .g6 {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .header .logo-box img {
+    height: 56px !important;
+  }
+  .header h2 {
+    font-size: 15px !important;
+    letter-spacing: 1px !important;
+  }
+
+  .historial-panel,
+  .config-panel,
+  .recepcion-panel,
+  #papelera_panel,
+  .his-work-panel {
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    padding-top: 56px !important;
+    box-sizing: border-box !important;
+  }
+  .historial-panel .menu-section-head,
+  .historial-panel h2,
+  .historial-panel .menu-section-h2 {
+    padding-left: 48px !important;
+    max-width: 100%;
+  }
+  .historial-panel table,
+  .recepcion-panel table {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto;
+  }
+
+  .cloud-modal,
+  .publish-modal {
+    width: min(96vw, 520px) !important;
+    max-height: 90dvh !important;
+  }
+
+  input, select, textarea, button {
+    max-width: 100%;
+  }
+}
+
+@media screen and (max-width: 560px) {
+  .grid, .g2, .g3, .g4, .g6, .ne-sv-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .field {
+    border-right: none !important;
+  }
+}

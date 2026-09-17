@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20260909-restore-nube';
+const CACHE = 'ache-swift-v20260917-boot-mobile';
 const PRECACHE = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const PRECACHE = [
   './medicos-catalog.js',
   './expediente-hub.js',
   './quality-suite.js',
+  './boot-idle.js',
+  './mobile-portrait.css',
   './manifest.webmanifest',
   './favicon.png',
   './icons/icon.svg',

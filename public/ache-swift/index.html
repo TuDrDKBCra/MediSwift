@@ -108,8 +108,6 @@
   });
 </script>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="./his-system.js"></script>
 <script src="./resumen-engine.js"></script>
 <script src="./consulta-flow.js"></script>
@@ -117,16 +115,13 @@
 <script src="./hc-ped-rn.js"></script>
 <script src="./medicos-catalog.js"></script>
 <script src="./expediente-hub.js"></script>
-<script src="./quality-suite.js"></script>
-<!-- Lucide Icons · MIT · open-source (paquete por defecto en UI) -->
-<script src="https://unpkg.com/lucide@0.469.0"></script>
+<script src="./quality-suite.js" defer></script>
+<script src="./boot-idle.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@500;600;700;800&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
     --blue: #006a6a;
@@ -4226,6 +4221,7 @@
   /* ===== /ACHE-SWIFT PRINT / PDF v2 ===== */
 
 </style>
+<link rel="stylesheet" href="./mobile-portrait.css">
 
 
 </head>
@@ -5801,7 +5797,7 @@ service cloud.firestore {
         </label>
         <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">
           <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;">
-            <input type="search" id="cie_search" placeholder="Buscar en español: código o diagnóstico (ej. M54.5, lumbalgia, diabetes)…" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
+            <input type="search" id="cie_search" placeholder="Buscar en español: código o diagnóstico (ej. M54.5, lumbalgia, diabetes)…" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <button type="button" onclick="agregarCIESeleccionado()" style="padding:6px 12px;background:#1F4E79;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;">＋ Agregar seleccionado</button>
               <button type="button" onclick="cargarCatalogoCIE10Espanol(true).then(()=>{depurarCIE10ListaEspanol();filtrarCIE(true);toast('Catálogo CIE-10 en español actualizado');});" style="padding:6px 10px;background:#0f766e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;" title="Recargar catálogo completo CIE-10 en español">🇪🇸 Actualizar catálogo ES</button>
@@ -13718,6 +13714,10 @@ function abrirHistorialPacienteModal(patientKey) {
     AcheExpediente.open(patientKey);
     return;
   }
+  if (typeof abrirInterfazPaciente === 'function') {
+    abrirInterfazPaciente(patientKey);
+    return;
+  }
   toast('Módulo de expediente no cargado');
 }
 
@@ -13878,7 +13878,7 @@ function renderHistorial() {
         </td>
         <td class="hist-no-row-open" style="padding:10px 12px;text-align:center;white-space:nowrap;" onclick="event.stopPropagation()">
           <div class="hist-row-actions" style="display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:center;">
-            <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Consultar última atención">
+            <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Consultar última atención">
               Abrir
             </button>
             <button type="button" class="btn-ui primary" data-hist-act="nueva-hc" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Nueva HC con ficha del paciente">
@@ -13952,10 +13952,13 @@ function bindHistorialTablaActions(box) {
       const pkey = btn.getAttribute('data-patient-key') || '';
       try {
         if (act === 'open-last') {
-          if (pkey && typeof abrirHistorialPacienteModal === 'function') {
+          if (docId && typeof cargarDesdeHistorial === 'function') {
+            cargarDesdeHistorial(docId);
+          } else if (docId && typeof abrirDocumentoPaciente === 'function') {
+            abrirDocumentoPaciente(docId, false);
+            if (typeof setAppView === 'function') setAppView('documento');
+          } else if (pkey && typeof abrirHistorialPacienteModal === 'function') {
             abrirHistorialPacienteModal(pkey);
-          } else if (docId && typeof cargarItemHistorial === 'function') {
-            cargarItemHistorial(docId);
           } else {
             toast('Documento no disponible');
           }
@@ -13964,8 +13967,15 @@ function bindHistorialTablaActions(box) {
           if (typeof nuevaAtencionMismoPaciente === 'function') nuevaAtencionMismoPaciente(pkey, 'hc');
           else toast('Función de nueva atención no disponible');
         } else if (act === 'previa') {
-          if (!pkey) { toast('Paciente no identificado'); return; }
-          abrirHistorialPacienteModal(pkey);
+          const targetKey = pkey || docId;
+          if (!targetKey) { toast('Paciente no identificado'); return; }
+          if (typeof abrirHistorialPacienteModal === 'function') {
+            abrirHistorialPacienteModal(targetKey);
+          } else if (typeof abrirInterfazPaciente === 'function') {
+            abrirInterfazPaciente(targetKey);
+          } else {
+            toast('Módulo de historial no disponible');
+          }
         } else if (act === 'papelera') {
           if (!pkey) return;
           if (typeof eliminarPacienteCompletoHistorial === 'function') eliminarPacienteCompletoHistorial(pkey);
@@ -17184,25 +17194,31 @@ window.addEventListener('DOMContentLoaded', () => {
   // Verificación de Acceso de Seguridad para Personal Hospitalario
   verificarAutenticacionInicial();
 
-  // AUTO_RECOVER_HC_BACKUP: si no hay historial local, restaurar el respaldo recuperado bajo demanda
+  // Respaldo de expedientes: después del primer pintado, no en el hilo de arranque
   try {
-    const localN = (typeof getHistorial === 'function' ? getHistorial() : []).length;
-    if (localN === 0) {
-      fetchRecoveredBackup().then(emb => {
-        if (emb && emb.historial && emb.historial.length) {
-          const currentN = (typeof getHistorial === 'function' ? getHistorial() : []).length;
-          if (currentN === 0) {
-            applyHistorialBackupData(emb, 'reemplazar');
-            ensureAcheSwiftFirebaseConfig();
-            console.log('[HC] Auto-restaurados', emb.historial.length, 'expedientes del respaldo');
-            setTimeout(() => toast('♻️ ' + emb.historial.length + ' expedientes recuperados automáticamente'), 600);
-            try { if (typeof renderHistorial === 'function') renderHistorial(); } catch(e){}
-          }
+    const scheduleIdle = (fn) => {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 4000 });
+      else setTimeout(fn, 1200);
+    };
+    scheduleIdle(() => {
+      try {
+        const localN = (typeof getHistorial === 'function' ? getHistorial() : []).length;
+        if (localN === 0) {
+          fetchRecoveredBackup().then(emb => {
+            if (emb && emb.historial && emb.historial.length) {
+              const currentN = (typeof getHistorial === 'function' ? getHistorial() : []).length;
+              if (currentN === 0) {
+                applyHistorialBackupData(emb, 'reemplazar');
+                ensureAcheSwiftFirebaseConfig();
+                try { if (typeof renderHistorial === 'function') renderHistorial(); } catch(e){}
+              }
+            }
+          }).catch(e => console.warn('auto recover fetch', e));
+        } else {
+          ensureAcheSwiftFirebaseConfig();
         }
-      }).catch(e => console.warn('auto recover fetch', e));
-    } else {
-      ensureAcheSwiftFirebaseConfig();
-    }
+      } catch (e) { console.warn('auto recover', e); }
+    });
   } catch (e) { console.warn('auto recover', e); }
 
 
@@ -17244,15 +17260,9 @@ window.addEventListener('DOMContentLoaded', () => {
     } catch (eFilt) {}
   } catch(e) {}
 
-  // CIE-10/11 en español: depurar inglés residual + cargar catálogo ES completo
+  // CIE-10 completo (724 KB) solo cuando el médico busca, no al abrir la app
   try {
     if (typeof depurarCIE10ListaEspanol === 'function') depurarCIE10ListaEspanol();
-    filtrarCIE();
-    if (typeof cargarCatalogoCIE10Espanol === 'function') {
-      cargarCatalogoCIE10Espanol(false).then((ok) => {
-        if (ok) filtrarCIE(true);
-      }).catch(() => {});
-    }
   } catch (e) {}
 
   // Prellenados del médico
@@ -17289,13 +17299,17 @@ window.addEventListener('DOMContentLoaded', () => {
   if (getFirebaseConfigStored()) {
     setCloudStatus(navigator.onLine ? 'conectando' : 'offline');
     const embed = typeof isEmbedHc === 'function' && isEmbedHc();
-    if (navigator.onLine && !embed && typeof bootstrapCloudSync === 'function') {
-      bootstrapCloudSync().catch(() => {
-        try { startColaListenerIfNeeded(); } catch (e2) {}
-      });
-    } else if (navigator.onLine && !embed) {
-      try { startColaListenerIfNeeded(); } catch (e) {}
-    }
+    const startCloud = () => {
+      if (navigator.onLine && !embed && typeof bootstrapCloudSync === 'function') {
+        bootstrapCloudSync().catch(() => {
+          try { startColaListenerIfNeeded(); } catch (e2) {}
+        });
+      } else if (navigator.onLine && !embed) {
+        try { startColaListenerIfNeeded(); } catch (e) {}
+      }
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(startCloud, { timeout: 3500 });
+    else setTimeout(startCloud, 800);
   } else {
     setCloudStatus('sin_config');
   }
@@ -18224,7 +18238,6 @@ document.addEventListener('DOMContentLoaded', () => {
     var targets = document.querySelectorAll('textarea');
     for (var i = 0; i < targets.length; i++) {
       attachListeners(targets[i]);
-      autoExpandField(targets[i]);
     }
   }
 
@@ -18233,8 +18246,6 @@ document.addEventListener('DOMContentLoaded', () => {
   } else {
     refreshAllClinicalFields();
   }
-
-  window.addEventListener('load', refreshAllClinicalFields, { passive: true });
   document.addEventListener('hc:loaded', function() { setTimeout(refreshAllClinicalFields, 50); });
   document.addEventListener('patient:selected', function() { setTimeout(refreshAllClinicalFields, 50); });
   document.addEventListener('docMode:changed', function() { setTimeout(refreshAllClinicalFields, 50); });
