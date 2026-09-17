@@ -141,7 +141,7 @@ export function UrgenciasWorkspace({
       {isSidebarOpen && !hcFocus && (
         <button
           type="button"
-          className="fixed inset-0 bg-black/40 z-10 md:hidden"
+          className="fixed inset-0 bg-black/40 z-[40] md:hidden"
           aria-label="Cerrar lista"
           onClick={() => setIsSidebarOpen(false)}
         />
@@ -246,10 +246,10 @@ export function UrgenciasWorkspace({
                   <main
                     id={`panel-${activeTab}`}
                     role="tabpanel"
-                    className={`flex-1 min-h-0 ${
+                    className={`flex-1 min-h-0 min-w-0 ${
                       hcFocus
                         ? 'overflow-hidden p-0 pb-16 md:pb-0'
-                        : 'overflow-y-auto p-2 sm:p-3 lg:p-4 pb-20 md:pb-6'
+                        : 'overflow-y-auto overscroll-contain p-2 sm:p-3 lg:p-4 pb-20 md:pb-6'
                     } ${theme.content}`}
                   >
 
@@ -342,7 +342,7 @@ export function UrgenciasWorkspace({
               />
             </div>
             ) : (
-              <main className={`flex-1 overflow-y-auto p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+              <main className={`flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
                 <div className="his-panel p-6 max-w-lg">
                   <h3 className={`font-bold ${theme.text}`}>Registro de paciente</h3>
                   <p className={`mt-2 text-sm ${theme.muted}`}>
@@ -354,7 +354,7 @@ export function UrgenciasWorkspace({
             )}
           </div>
         ) : (
-          <main className={`flex-1 overflow-y-auto p-3 sm:p-5 pb-24 md:pb-6 ${theme.content}`}>
+          <main className={`flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5 pb-24 md:pb-6 ${theme.content}`}>
             <div className="max-w-5xl mx-auto space-y-4">
               <div className={`flex flex-wrap items-center justify-between gap-3 ${theme.panel} rounded-2xl border px-4 py-3`}>
                 <div className="flex items-center gap-3 min-w-0">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ThemeMode } from '../hooks/useThemeMode';
 import type { UserProfile } from '../types/auth';
 import type { SessionIdentity } from '../types/comms';
@@ -22,6 +22,8 @@ import { usePwaInstall } from '../hooks/usePwaInstall';
 import { ThemeToggle } from './ThemeToggle';
 import type { AttentionPriority } from '../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../constants/attention';
+import { OverlayPortal } from './ui/OverlayPortal';
+import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
 
 interface Props {
   profile: UserProfile;
@@ -71,24 +73,49 @@ export function UserAccountMenu({
   sectionAlerts = {},
 }: Props) {
   const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
+  const btnRef = useRef<HTMLButtonElement>(null);
   const displayName = identity?.staffNombre ?? profile.nombre;
   const { canInstall, install } = usePwaInstall();
 
-  const close = () => setOpen(false);
+  const close = useCallback(() => setOpen(false), []);
+  useExclusiveOverlay('account-menu', open, close);
+
+  const updateCoords = useCallback(() => {
+    const el = btnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setCoords({
+      top: Math.min(r.bottom + 4, window.innerHeight - 8),
+      right: Math.max(8, window.innerWidth - r.right),
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updateCoords();
+  }, [open, updateCoords]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close();
     };
+    const onResize = () => updateCoords();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onResize, true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onResize, true);
+    };
+  }, [open, close, updateCoords]);
 
   return (
-    <div className="relative" ref={menuRef}>
+    <div className="relative shrink-0">
       <button
+        ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-700/80 min-h-[44px] border border-slate-500"
@@ -103,194 +130,202 @@ export function UserAccountMenu({
         </div>
       </button>
 
-      {open && (
-        <>
-          <button type="button" className="fixed inset-0 z-40" aria-label="Cerrar menú" onClick={close} />
-          <div className="absolute right-0 top-full mt-1 z-50 w-64 max-h-[min(80vh,36rem)] overflow-y-auto rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100">
-            <div className="px-3 py-2.5 border-b border-slate-600">
-              <p className="font-semibold truncate">{displayName}</p>
-              <p className="text-[10px] text-mdc-teal">{ROLE_LABELS[profile.role]}</p>
-              {identity?.area && <p className="text-[10px] text-slate-300 mt-0.5">{identity.area}</p>}
-            </div>
+      <OverlayPortal open={open}>
+        <button
+          type="button"
+          className="fixed inset-0 z-[60] bg-transparent"
+          aria-label="Cerrar menú"
+          onClick={close}
+        />
+        <div
+          className="fixed z-[70] w-[min(16rem,calc(100vw-1rem))] max-h-[min(80vh,36rem)] overflow-y-auto overscroll-contain rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100"
+          style={{ top: coords.top, right: coords.right }}
+          role="menu"
+          aria-label="Menú de cuenta"
+        >
+          <div className="px-3 py-2.5 border-b border-slate-600">
+            <p className="font-semibold truncate">{displayName}</p>
+            <p className="text-[10px] text-mdc-teal">{ROLE_LABELS[profile.role]}</p>
+            {identity?.area && <p className="text-[10px] text-slate-300 mt-0.5">{identity.area}</p>}
+          </div>
 
-            <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Cuenta</p>
+          <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Cuenta</p>
 
-            {onOpenAccessibility && (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  onOpenAccessibility();
-                }}
-                className="menu-item"
-              >
-                <SlidersHorizontal className="w-4 h-4 text-cyan-400" strokeWidth={2} />
-                Accesibilidad
-              </button>
-            )}
-
-            {canOpenAppearance && onOpenAppearance && (
-              <button type="button" onClick={() => { close(); onOpenAppearance(); }} className="menu-item">
-                <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                Apariencia
-              </button>
-            )}
-
-            {onOpenShortcuts && (
-              <button type="button" onClick={() => { close(); onOpenShortcuts(); }} className="menu-item">
-                <Keyboard className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                Atajos de teclado
-              </button>
-            )}
-
-            <button type="button" onClick={() => { close(); onAccountSettings(); }} className="menu-item">
-              <User className="w-4 h-4" strokeWidth={1.75} />
-              Configuración de cuenta
+          {onOpenAccessibility && (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onOpenAccessibility();
+              }}
+              className="menu-item"
+            >
+              <SlidersHorizontal className="w-4 h-4 text-cyan-400" strokeWidth={2} />
+              Accesibilidad
             </button>
+          )}
 
-            <div className="px-3 py-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tema</p>
-              <ThemeToggle
-                mode={themeMode}
-                onChange={(m) => {
-                  if (onSetThemeMode) onSetThemeMode(m);
-                  else onToggleTheme();
-                }}
-              />
-            </div>
+          {canOpenAppearance && onOpenAppearance && (
+            <button type="button" onClick={() => { close(); onOpenAppearance(); }} className="menu-item">
+              <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+              Apariencia
+            </button>
+          )}
 
-            {canInstall && (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  void install();
-                }}
-                className="menu-item"
-              >
-                <Download className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                Instalar en este dispositivo
-              </button>
-            )}
+          {onOpenShortcuts && (
+            <button type="button" onClick={() => { close(); onOpenShortcuts(); }} className="menu-item">
+              <Keyboard className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+              Atajos de teclado
+            </button>
+          )}
 
-            {!profile.isDemoAccount && (
-              <button type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">
-                <KeyRound className="w-4 h-4" strokeWidth={1.75} />
-                Cambiar contraseña
-              </button>
-            )}
+          <button type="button" onClick={() => { close(); onAccountSettings(); }} className="menu-item">
+            <User className="w-4 h-4" strokeWidth={1.75} />
+            Configuración de cuenta
+          </button>
 
-            <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
+          <div className="px-3 py-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tema</p>
+            <ThemeToggle
+              mode={themeMode}
+              onChange={(m) => {
+                if (onSetThemeMode) onSetThemeMode(m);
+                else onToggleTheme();
+              }}
+            />
+          </div>
 
-            {onRolePreview && (
-              <button type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">
-                <Eye className="w-4 h-4" strokeWidth={1.75} />
-                Vista previa de rol
-              </button>
-            )}
+          {canInstall && (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                void install();
+              }}
+              className="menu-item"
+            >
+              <Download className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+              Instalar en este dispositivo
+            </button>
+          )}
 
-            {canOpenGeneralSettings && onOpenGeneralSettings && (
-              <button type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
-                <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
-                Configuración general
-              </button>
-            )}
+          {!profile.isDemoAccount && (
+            <button type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">
+              <KeyRound className="w-4 h-4" strokeWidth={1.75} />
+              Cambiar contraseña
+            </button>
+          )}
 
-            {onOpenModule &&
-              SECONDARY_NAV.filter((id) => allowedSections.includes(id)).map((id) => {
-                const s = APP_SECTIONS.find((x) => x.id === id);
-                if (!s) return null;
-                const Icon = s.icon;
-                const badge = id === 'comunicacion' && unreadMessages > 0;
-                const alertPriority = sectionAlerts[id] ?? null;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      close();
-                      onOpenModule(id);
-                    }}
-                    className="menu-item relative"
-                  >
-                    <Icon className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
-                    <span className="flex-1">{s.label}</span>
-                    {badge ? (
-                      <span className="min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1">
-                        {unreadMessages > 9 ? '9+' : unreadMessages}
-                      </span>
-                    ) : null}
-                    {alertPriority ? (
-                      <span
-                        className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                        aria-hidden
-                      />
-                    ) : null}
-                  </button>
-                );
-              })}
+          <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
 
-            <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Ayuda</p>
+          {onRolePreview && (
+            <button type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">
+              <Eye className="w-4 h-4" strokeWidth={1.75} />
+              Vista previa de rol
+            </button>
+          )}
 
-            {onOpenPresentation ? (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  onOpenPresentation();
-                }}
-                className="menu-item text-teal-300 font-semibold"
-              >
-                <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
-                Presentaciones Ejecutivas (MS / AS)
-              </button>
-            ) : (
-              <a
-                href="/docs/presentacion-mediswift.html"
-                target="_blank"
-                rel="noreferrer"
-                onClick={close}
-                className="menu-item text-teal-300 font-semibold"
-              >
-                <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
-                Presentaciones Ejecutivas (MS / AS)
-              </a>
-            )}
+          {canOpenGeneralSettings && onOpenGeneralSettings && (
+            <button type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
+              <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
+              Configuración general
+            </button>
+          )}
 
+          {onOpenModule &&
+            SECONDARY_NAV.filter((id) => allowedSections.includes(id)).map((id) => {
+              const s = APP_SECTIONS.find((x) => x.id === id);
+              if (!s) return null;
+              const Icon = s.icon;
+              const badge = id === 'comunicacion' && unreadMessages > 0;
+              const alertPriority = sectionAlerts[id] ?? null;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    close();
+                    onOpenModule(id);
+                  }}
+                  className="menu-item relative"
+                >
+                  <Icon className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
+                  <span className="flex-1">{s.label}</span>
+                  {badge ? (
+                    <span className="min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1">
+                      {unreadMessages > 9 ? '9+' : unreadMessages}
+                    </span>
+                  ) : null}
+                  {alertPriority ? (
+                    <span
+                      className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                      aria-hidden
+                    />
+                  ) : null}
+                </button>
+              );
+            })}
+
+          <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Ayuda</p>
+
+          {onOpenPresentation ? (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onOpenPresentation();
+              }}
+              className="menu-item text-teal-300 font-semibold"
+            >
+              <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
+              Presentaciones Ejecutivas (MS / AS)
+            </button>
+          ) : (
             <a
-              href="/docs/tutorial-mediswift.html"
+              href="/docs/presentacion-mediswift.html"
               target="_blank"
               rel="noreferrer"
               onClick={close}
-              className="menu-item text-emerald-300 font-semibold"
+              className="menu-item text-teal-300 font-semibold"
             >
-              <FileText className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
-              Tutorial en Diapositivas (Paso a Paso)
+              <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
+              Presentaciones Ejecutivas (MS / AS)
             </a>
+          )}
 
-            {onOpenStatus && (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  onOpenStatus();
-                }}
-                className="menu-item text-sky-300"
-              >
-                <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
-                Estado de Plataforma & Roadmap
-              </button>
-            )}
+          <a
+            href="/docs/tutorial-mediswift.html"
+            target="_blank"
+            rel="noreferrer"
+            onClick={close}
+            className="menu-item text-emerald-300 font-semibold"
+          >
+            <FileText className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
+            Tutorial en Diapositivas (Paso a Paso)
+          </a>
 
-            <div className="border-t border-slate-600 mt-1 pt-1">
-              <button type="button" onClick={() => { close(); onLogout(); }} className="menu-item text-red-300 hover:bg-red-950/40">
-                <LogOut className="w-4 h-4" strokeWidth={1.75} />
-                Cerrar sesión
-              </button>
-            </div>
+          {onOpenStatus && (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onOpenStatus();
+              }}
+              className="menu-item text-sky-300"
+            >
+              <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
+              Estado de Plataforma & Roadmap
+            </button>
+          )}
+
+          <div className="border-t border-slate-600 mt-1 pt-1">
+            <button type="button" onClick={() => { close(); onLogout(); }} className="menu-item text-red-300 hover:bg-red-950/40">
+              <LogOut className="w-4 h-4" strokeWidth={1.75} />
+              Cerrar sesión
+            </button>
           </div>
-        </>
-      )}
+        </div>
+      </OverlayPortal>
 
       <style>{`
         .menu-item {

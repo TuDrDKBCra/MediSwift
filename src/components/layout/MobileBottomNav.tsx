@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../../constants/navigation';
 import { MoreHorizontal, X } from '../../constants/icons';
@@ -44,6 +45,8 @@ export function MobileBottomNav({
   onSectionChange,
 }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const closeMore = useCallback(() => setMoreOpen(false), []);
+  useExclusiveOverlay('mobile-more', moreOpen, closeMore);
   const allSections = [...APP_SECTIONS, ...ACCOUNT_SECTIONS];
   const byId = new Map(allSections.map((s) => [s.id, s]));
 
@@ -81,12 +84,12 @@ export function MobileBottomNav({
         <>
           <button
             type="button"
-            className="md:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs transition-opacity"
+            className="md:hidden fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs transition-opacity"
             aria-label="Cerrar menú de módulos"
-            onClick={() => setMoreOpen(false)}
+            onClick={closeMore}
           />
           <div
-            className="md:hidden fixed inset-x-0 z-50 bg-[#0B2F64] border-t border-slate-700 rounded-t-3xl p-4 shadow-[0_-12px_32px_rgba(0,0,0,0.4)] animate-in slide-in-from-bottom duration-200"
+            className="md:hidden fixed inset-x-0 z-[65] bg-[#0B2F64] border-t border-slate-700 rounded-t-3xl p-4 shadow-[0_-12px_32px_rgba(0,0,0,0.4)] animate-in slide-in-from-bottom duration-200 max-h-[min(70vh,calc(100dvh-5rem))] flex flex-col min-h-0"
             style={{ bottom: 'calc(3.75rem + env(safe-area-inset-bottom, 0px))' }}
             role="dialog"
             aria-label="Más módulos del hospital"
@@ -108,7 +111,7 @@ export function MobileBottomNav({
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-y-auto space-y-4 pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 pr-1">
               {/* Sección 1: Turno / Operación */}
               {turnoItems.length > 0 && (
                 <div>
@@ -208,7 +211,7 @@ export function MobileBottomNav({
       )}
 
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#0B2F64] border-t border-slate-700 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.3)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-[#0B2F64] border-t border-slate-700 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.3)]"
         aria-label="Navegación principal móvil"
       >
         <div className="flex items-stretch px-1">

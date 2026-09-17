@@ -74,7 +74,7 @@ export function AppSidebar({
 
   return (
     <aside
-      className={`hidden md:flex flex-col shrink-0 transition-all duration-200 select-none border-r z-20 ${
+      className={`hidden md:flex flex-col shrink-0 transition-all duration-200 select-none border-r z-20 min-h-0 self-stretch ${
         isDark
           ? 'bg-[#091728] border-slate-800 text-slate-200'
           : 'bg-[#0e2138] border-slate-700 text-slate-100 shadow-md'
@@ -103,7 +103,7 @@ export function AppSidebar({
       </div>
 
       {/* Lista de módulos principales con scroll si es necesario */}
-      <nav className="flex-1 overflow-y-auto py-2 px-1.5 space-y-1 no-scrollbar">
+      <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-2 px-1.5 space-y-1 no-scrollbar">
         {visiblePrimary.map((s) => {
           const Icon = s.icon;
           const active = activeSection === s.id;

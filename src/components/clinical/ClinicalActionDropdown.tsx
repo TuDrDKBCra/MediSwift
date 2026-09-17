@@ -1,4 +1,6 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react';
+import { OverlayPortal } from '../ui/OverlayPortal';
+import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import type { Patient, Theme } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { NotaMedicaNom004 } from '../../types/nom004';
@@ -49,22 +51,54 @@ export function ClinicalActionDropdown({
   buttonLabel = 'Formatos / Imprimir',
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 320 });
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const physician = physicianFromProfile(profile);
 
+  const close = useCallback(() => setIsOpen(false), []);
+  useExclusiveOverlay('clinical-formats', isOpen, close);
+
+  const updateCoords = useCallback(() => {
+    const el = btnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const panelW = Math.min(384, window.innerWidth - 16);
+    let left = r.left;
+    if (left + panelW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - panelW - 8);
+    if (left < 8) left = 8;
+    const top = Math.min(r.bottom + 6, window.innerHeight - 24);
+    setCoords({ top, left, width: panelW });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    updateCoords();
+  }, [isOpen, updateCoords]);
+
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
     };
-  }, [isOpen]);
+    const onResize = () => updateCoords();
+    const onDoc = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (btnRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      close();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onResize, true);
+    document.addEventListener('mousedown', onDoc);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onResize, true);
+      document.removeEventListener('mousedown', onDoc);
+    };
+  }, [isOpen, close, updateCoords]);
 
   const handleAction = (actionKey: string) => {
     setIsOpen(false);
@@ -167,6 +201,7 @@ export function ClinicalActionDropdown({
   return (
     <div className={`relative inline-block text-left ${className}`} ref={dropdownRef}>
       <button
+        ref={btnRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={`his-btn-primary w-full rounded-lg text-xs font-bold flex items-center justify-center min-h-[38px] ${
@@ -184,8 +219,14 @@ export function ClinicalActionDropdown({
         ) : null}
       </button>
 
-      {isOpen && (
-        <div className="absolute right-0 sm:left-0 sm:right-auto mt-2 w-80 md:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-[100] overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-150 max-h-[85vh] overflow-y-auto">
+      <OverlayPortal open={isOpen}>
+        <div
+          ref={panelRef}
+          className="fixed z-[80] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-150 max-h-[min(85vh,calc(100dvh-4rem))] overflow-y-auto overscroll-contain"
+          style={{ top: coords.top, left: coords.left, width: coords.width }}
+          role="menu"
+          aria-label="Formatos clínicos"
+        >
           <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between sticky top-0 z-10">
             <span className="text-[11px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-blue-400">Documentos clínicos</span>
             <span className="text-[10px] font-medium text-slate-400">{ALL_CLINICAL_TEMPLATES.length} formatos</span>
@@ -243,7 +284,7 @@ export function ClinicalActionDropdown({
             </div>
           )}
         </div>
-      )}
+      </OverlayPortal>
     </div>
   );
 }

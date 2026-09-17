@@ -125,7 +125,7 @@ export function Header({
 
   return (
     <header
-      className="h-app-header min-h-12 sm:min-h-14 bg-mdc-navy text-white flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-4 shrink-0 border-b border-slate-700/80 pt-[env(safe-area-inset-top,0px)] select-none"
+      className="h-app-header min-h-12 sm:min-h-14 bg-mdc-navy text-white flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-3 lg:px-4 shrink-0 border-b border-slate-700/80 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[30]"
       role="banner"
     >
       <h1 className="sr-only">{institutionName}</h1>
@@ -163,19 +163,22 @@ export function Header({
 
       {/* Buscador Global Rápido Central Expandido (única entrada de búsqueda) */}
       {onOpenUniversalSearch ? (
-        <div className="flex-1 max-w-xl mx-2 hidden sm:flex items-center">
+        <div className="flex-1 max-w-xl mx-1 sm:mx-2 flex items-center min-w-0">
           <button
             type="button"
             onClick={onOpenUniversalSearch}
-            className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[36px]"
+            className="w-full flex items-center justify-between gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[40px] touch-manipulation"
             title="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
             aria-label="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
           >
             <div className="flex items-center gap-2 min-w-0">
               <Search className="w-4 h-4 text-cyan-300 shrink-0" />
-              <span className="truncate text-slate-200 font-medium">Buscar pacientes, módulos o acciones…</span>
+              <span className="truncate text-slate-200 font-medium">
+                <span className="sm:hidden">Buscar…</span>
+                <span className="hidden sm:inline">Buscar pacientes, módulos o acciones…</span>
+              </span>
             </div>
-            <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/40 border border-white/20 px-2 py-0.5 rounded text-cyan-200 font-bold">
+            <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/40 border border-white/20 px-2 py-0.5 rounded text-cyan-200 font-bold shrink-0">
               ⌘K / Ctrl+K
             </kbd>
           </button>
@@ -187,7 +190,9 @@ export function Header({
       {/* Controles del extremo derecho */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 
-        <HomeClock variant="header" />
+        <div className="hidden sm:block shrink-0">
+          <HomeClock variant="header" />
+        </div>
 
         {/* Chip compacto de simulación de rol o demo */}
         {rolePreview && isAdminAccount ? (

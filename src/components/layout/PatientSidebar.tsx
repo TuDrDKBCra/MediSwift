@@ -37,15 +37,15 @@ export function PatientSidebar({
 }: Props) {
   return (
     <aside
-      className={`transition-all duration-200 border-r flex flex-col shrink-0 his-sidebar z-20 md:z-auto min-h-0
-        fixed md:relative inset-y-0 left-0 top-[var(--app-header-offset,3.5rem)] md:top-auto h-[calc(100%-var(--app-header-offset,3.5rem))] md:h-full md:max-h-full shadow-2xl md:shadow-none
+      className={`transition-all duration-200 border-r flex flex-col shrink-0 his-sidebar z-[45] md:z-auto min-h-0 min-w-0
+        fixed md:relative inset-y-0 left-0 top-[var(--app-header-offset,3.5rem)] md:top-auto h-[calc(100dvh-var(--app-header-offset,3.5rem))] md:h-full md:max-h-full shadow-2xl md:shadow-none
         ${isOpen
-          ? 'translate-x-0 w-72 sm:w-80'
-          : '-translate-x-full w-72 md:hidden md:w-0 md:overflow-hidden md:border-none'}`}
+          ? 'translate-x-0 w-[min(100vw-2.5rem,20rem)] sm:w-80'
+          : '-translate-x-full w-72 md:hidden md:w-0 md:overflow-hidden md:border-none pointer-events-none'}`}
       role="navigation"
       aria-label="Cola de pacientes"
     >
-      <div className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-200 border-slate-300'}`}>
+      <div className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 shrink-0 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-200 border-slate-300'}`}>
         <span className={`text-[10px] font-bold uppercase tracking-widest ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
           Cola de urgencias ({patients.length})
         </span>
@@ -63,7 +63,7 @@ export function PatientSidebar({
         )}
       </div>
 
-      <div className={`p-3 border-b ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
+      <div className={`p-3 border-b shrink-0 ${isDark ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
         <input
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
@@ -113,7 +113,7 @@ export function PatientSidebar({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {loading && <p className={`text-xs text-center py-6 ${theme.muted}`}>Cargando…</p>}
         {!loading && patients.length === 0 && (
           <p className={`text-xs text-center py-6 ${theme.muted}`}>Sin pacientes</p>

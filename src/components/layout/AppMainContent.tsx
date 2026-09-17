@@ -241,7 +241,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'farmacia' && (
-        <main className={`flex-1 min-h-0 w-full overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Farmacia">
             <Suspense fallback={<ViewLoader />}>
               <PharmacyView
@@ -263,7 +263,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'pacientes' && (
-        <main className={`flex-1 min-h-0 w-full overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Pacientes">
             <Suspense fallback={<ViewLoader />}>
               <PatientsView
@@ -282,7 +282,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'reportes' && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Reportes">
             <Suspense fallback={<ViewLoader />}>
               <ReportsView
@@ -298,7 +298,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'usuarios' && canManageUsers && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Usuarios">
             <Suspense fallback={<ViewLoader />}>
               <UsersAdminView
@@ -313,7 +313,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'apariencia' && allowedSections.includes('apariencia') && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Apariencia">
             <Suspense fallback={<ViewLoader />}>
               <AppCustomizerView theme={theme} onNotify={triggerNotification} />
@@ -323,7 +323,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'configuracion' && allowedSections.includes('configuracion') && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Configuración">
             <Suspense fallback={<ViewLoader />}>
               <GeneralSettingsView
@@ -337,7 +337,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'comunicacion' && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+        <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Comunicación">
             <Suspense fallback={<ViewLoader />}>
               <ChatView
@@ -362,7 +362,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'aseguradoras' && (
-        <main className={`flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content} space-y-4`}>
+        <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content} space-y-4`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Seguros">
             <SegurosHub
               theme={theme}

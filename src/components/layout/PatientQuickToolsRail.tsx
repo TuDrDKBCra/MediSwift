@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import {
@@ -47,11 +48,16 @@ export function PatientQuickToolsRail({
 }: Props) {
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('mediswift_tools_rail_collapsed') === 'true';
+      const saved = localStorage.getItem('mediswift_tools_rail_collapsed');
+      if (saved !== null) return saved === 'true';
+      return true; // rail estrecho por defecto en desktop
     } catch {
-      return false;
+      return true;
     }
   });
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+  useExclusiveOverlay('clinical-tools-mobile', mobileOpen, closeMobile);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -109,11 +115,124 @@ export function PatientQuickToolsRail({
     }
   };
 
-  return (
-    <aside
-      className={`hidden lg:flex flex-col shrink-0 border-l transition-all duration-200 select-none z-10 ${
+  const railShell = `flex flex-col shrink-0 border-l transition-all duration-200 select-none z-10 min-h-0 ${
         isDark ? 'bg-[#0a1829] border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-      } ${collapsed ? 'w-12' : 'w-48 xl:w-52'}`}
+      } ${collapsed ? 'w-12' : 'w-44 xl:w-52'}`;
+
+  return (
+    <>
+      {/* Phone/tablet: herramientas alcanzables sin robar canvas (no Widgets FAB) */}
+      <button
+        type="button"
+        onClick={() => setMobileOpen(true)}
+        className="lg:hidden fixed right-3 z-[50] min-h-[48px] min-w-[48px] rounded-full bg-mdc-navy text-white shadow-xl border border-cyan-400/40 flex items-center justify-center touch-manipulation"
+        style={{ bottom: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))' }}
+        aria-label="Abrir herramientas del paciente"
+        title="Herramientas clínicas"
+      >
+        <Calculator className="w-5 h-5" aria-hidden />
+      </button>
+
+      {mobileOpen && (
+        <div className="lg:hidden fixed inset-0 z-[75] flex flex-col justify-end" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/50"
+            aria-label="Cerrar herramientas"
+            onClick={closeMobile}
+          />
+          <div
+            className={`relative z-10 max-h-[min(70vh,calc(100dvh-5rem))] min-h-0 overflow-y-auto overscroll-contain rounded-t-2xl border-t shadow-2xl p-3 pb-[max(1rem,env(safe-area-inset-bottom))] ${
+              isDark ? 'bg-[#0a1829] border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-800'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2 px-1 shrink-0">
+              <span className="text-[10px] font-black uppercase tracking-widest text-teal-400">Herramientas</span>
+              <button
+                type="button"
+                onClick={closeMobile}
+                className="p-2 rounded-lg min-h-[40px] min-w-[40px] hover:bg-white/10"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <ClinicalActionDropdown
+                patient={patient}
+                profile={profile}
+                buttonLabel="Formatos / Imprimir"
+                onOpenFormatEditor={(id) => {
+                  closeMobile();
+                  openFormatEditor(id);
+                }}
+                onOpenNom024Modal={() => {
+                  closeMobile();
+                  setShowFormatCatalog(true);
+                }}
+                className="w-full"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobile();
+                  setShowBedModal(true);
+                }}
+                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation"
+              >
+                <Bed className="w-4 h-4" /> Asignar / gestionar cama
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobile();
+                  openPatientWristbandPrint(patient);
+                }}
+                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation"
+              >
+                <Printer className="w-4 h-4" /> Brazalete
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobile();
+                  setShowCalculators(true);
+                }}
+                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation"
+              >
+                <Calculator className="w-4 h-4" /> Calculadoras
+              </button>
+              {canEditDemographics && onEditDemographics && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobile();
+                    onEditDemographics();
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px]"
+                >
+                  <Pencil className="w-4 h-4" /> Editar datos
+                </button>
+              )}
+              {onClosePatient && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobile();
+                    onClosePatient();
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-bold border border-red-500/60 bg-red-950/60 text-white min-h-[48px]"
+                >
+                  <X className="w-4 h-4" /> Cerrar paciente
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+    <aside
+      className={`hidden lg:flex ${railShell}`}
       aria-label="Herramientas rápidas del paciente"
     >
       <div className="flex items-center justify-between px-2.5 py-2 border-b border-slate-700/50 min-h-[40px]">
@@ -133,7 +252,7 @@ export function PatientQuickToolsRail({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-1.5 no-scrollbar">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-1.5 space-y-1.5 no-scrollbar">
         {!collapsed && (
           <div className="px-1 pt-0.5 text-[9px] font-black uppercase tracking-widest text-teal-500/80">
             Turno
@@ -226,12 +345,14 @@ export function PatientQuickToolsRail({
         </div>
       </div>
 
+    </aside>
+
       {showCalculators && (
         <ClinicalCalculatorsModal onClose={() => setShowCalculators(false)} patient={patient} theme={isDark ? darkTheme : lightTheme} />
       )}
 
       {showBedModal && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" onClick={() => setShowBedModal(false)} role="dialog" aria-modal="true">
+        <div className="fixed inset-0 bg-black/60 z-[85] flex items-center justify-center p-4" onClick={() => setShowBedModal(false)} role="dialog" aria-modal="true">
           <div className={`w-full max-w-2xl rounded-2xl p-5 border shadow-2xl space-y-4 max-h-[85vh] flex flex-col ${
               isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
             }`} onClick={(e) => e.stopPropagation()}>
@@ -283,6 +404,6 @@ export function PatientQuickToolsRail({
 
       <FormatoEditorModal isOpen={showFormatEditor} onClose={() => setShowFormatEditor(false)} patient={patient} profile={profile} initialFormatId={formatEditorId} />
       <Nom024PrintModal isOpen={showFormatCatalog} onClose={() => setShowFormatCatalog(false)} patient={patient} theme={isDark ? darkTheme : lightTheme} profile={profile} />
-    </aside>
+    </>
   );
 }

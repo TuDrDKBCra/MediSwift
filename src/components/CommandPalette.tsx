@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
 import type { Patient, Theme } from '../types';
 import type { AppSection } from '../constants/navigation';
 import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../constants/navigation';
@@ -259,18 +260,22 @@ export function CommandPalette({
     }
   }, [selectedIndex]);
 
+
+  const closePalette = useCallback(() => onClose(), [onClose]);
+  useExclusiveOverlay('command-palette', isOpen, closePalette);
+
   if (!isOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-[90] flex items-start justify-center pt-12 sm:pt-20 p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
       aria-label="Comando global de búsqueda MediSwift"
       onClick={onClose}
     >
       <div
-        className={`w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col ${theme.panel} ${theme.border} animate-in zoom-in-95 duration-150`}
+        className={`w-full max-w-2xl max-h-[min(88vh,calc(100dvh-3rem))] rounded-2xl border shadow-2xl overflow-hidden flex flex-col min-h-0 ${theme.panel} ${theme.border} animate-in zoom-in-95 duration-150`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Barra de Búsqueda Protagonista */}
@@ -351,7 +356,7 @@ export function CommandPalette({
         </div>
 
         {/* Lista de Resultados Unificada */}
-        <div ref={listRef} className="max-h-[62vh] overflow-y-auto p-2 space-y-1">
+        <div ref={listRef} className="flex-1 min-h-0 max-h-[62vh] overflow-y-auto overscroll-contain p-2 space-y-1">
           {filteredItems.length === 0 ? (
             <div className="p-10 text-center text-xs text-slate-500 space-y-2">
               <Search className="w-8 h-8 mx-auto opacity-30 mb-1 text-slate-400" />

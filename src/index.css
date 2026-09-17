@@ -1508,3 +1508,22 @@ html.dark .hc-sheet select {
     color: #cbd5e1;
   }
 }
+
+
+/* overlay stack / flex scroll helpers (MediSwift shell v18) */
+.ms-scroll {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ms-flex-clip {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+/* Evita bleed horizontal en móvil sin romper overlays portaleados a body */
+#root {
+  overflow-x: clip;
+  max-width: 100vw;
+}
