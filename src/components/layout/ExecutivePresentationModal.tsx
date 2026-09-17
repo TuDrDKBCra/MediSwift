@@ -23,14 +23,14 @@ export function ExecutivePresentationModal({ isOpen, theme, onClose, initialTab 
 
   const currentTitle =
     activeTab === 'mediswift'
-      ? 'Presentación Ejecutiva Institucional — Medi-Swift HIS v2.5'
+      ? 'Presentación Ejecutiva Institucional — MediSwift HIS'
       : activeTab === 'acheswift'
-      ? 'Presentación Técnica — Ache-Swift EMR v2.5'
-      : 'Tutorial Interactivo en Diapositivas — Medi-Swift & Ache-Swift';
+      ? 'Presentación Técnica — Ache-Swift EMR'
+      : 'Tutorial Interactivo en Diapositivas — MediSwift & Ache-Swift';
 
   const currentSubtitle =
     activeTab === 'mediswift'
-      ? '14 diapositivas para Dirección General, Jefaturas, Modelo Comercial & ROI'
+      ? '14 diapositivas · producto operativo 2026 · Dirección, jefaturas y comercial'
       : activeTab === 'acheswift'
       ? '10 diapositivas de historia clínica, CIE-10/11 y puente de sincronización'
       : '12 pasos interactivos para recepción, médicos, farmacia y aseguradoras';
@@ -147,7 +147,7 @@ export function ExecutivePresentationModal({ isOpen, theme, onClose, initialTab 
             Material institucional compatible con Microsoft PowerPoint, Google Slides, tablets y navegadores modernos.
           </span>
           <span className="font-bold text-slate-700 dark:text-slate-300">
-            Medi-Swift HIS & Ache-Swift EMR Suite · Google Material 3
+            MediSwift HIS & Ache-Swift · Médica de la Ciudad
           </span>
         </div>
       </div>
