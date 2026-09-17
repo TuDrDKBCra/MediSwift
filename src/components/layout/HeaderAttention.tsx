@@ -10,6 +10,7 @@ import {
 import { Bell } from '../../constants/icons';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 interface Props {
   items: AttentionItem[];
@@ -23,9 +24,11 @@ export function HeaderAttention({ items, flash, onOpenItem, onDismissItem }: Pro
   const [toast, setToast] = useState<AttentionItem | null>(null);
   const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const close = useCallback(() => setOpen(false), []);
   useExclusiveOverlay('header-attention', open, close);
+  useFocusTrap(open, panelRef, { onEscape: close });
 
   const updateCoords = useCallback(() => {
     const el = btnRef.current;
@@ -51,19 +54,14 @@ export function HeaderAttention({ items, flash, onOpenItem, onDismissItem }: Pro
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
     const onResize = () => updateCoords();
-    window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onResize, true);
     return () => {
-      window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onResize, true);
     };
-  }, [open, close, updateCoords]);
+  }, [open, updateCoords]);
 
   const count = items.length;
   const top = items[0];
@@ -121,9 +119,12 @@ export function HeaderAttention({ items, flash, onOpenItem, onDismissItem }: Pro
           onClick={close}
         />
         <div
+          ref={panelRef}
+          tabIndex={-1}
           className="fixed z-[70] w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-slate-500 bg-slate-900 text-white shadow-2xl overflow-hidden max-h-[min(80vh,28rem)] flex flex-col"
           style={{ top: coords.top, right: coords.right }}
           role="dialog"
+          aria-modal="true"
           aria-label="Avisos de atención"
         >
           <div className="px-3 py-2 border-b border-slate-700 flex items-center justify-between shrink-0">

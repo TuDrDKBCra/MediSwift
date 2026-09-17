@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { Patient, Theme } from '../types';
 import type { AppSection } from '../constants/navigation';
 import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../constants/navigation';
@@ -68,6 +69,7 @@ export function CommandPalette({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const paletteRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -229,10 +231,7 @@ export function CommandPalette({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
 
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown') {
         e.preventDefault();
         setSelectedIndex((prev) => (filteredItems.length === 0 ? 0 : (prev + 1) % filteredItems.length));
       } else if (e.key === 'ArrowUp') {
@@ -263,11 +262,13 @@ export function CommandPalette({
 
   const closePalette = useCallback(() => onClose(), [onClose]);
   useExclusiveOverlay('command-palette', isOpen, closePalette);
+  useFocusTrap(isOpen, paletteRef, { onEscape: closePalette, initialFocusRef: inputRef });
 
   if (!isOpen) return null;
 
   return (
     <div
+      ref={paletteRef}
       className="fixed inset-0 z-[90] flex items-start justify-center pt-12 sm:pt-20 p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
@@ -293,8 +294,9 @@ export function CommandPalette({
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white"
+              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center"
               title="Limpiar búsqueda"
+              aria-label="Limpiar búsqueda"
             >
               <X className="w-4 h-4" />
             </button>

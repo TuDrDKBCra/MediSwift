@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { Patient, Theme } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { NotaMedicaNom004 } from '../../types/nom004';
@@ -59,6 +60,7 @@ export function ClinicalActionDropdown({
 
   const close = useCallback(() => setIsOpen(false), []);
   useExclusiveOverlay('clinical-formats', isOpen, close);
+  useFocusTrap(isOpen, panelRef, { onEscape: close });
 
   const updateCoords = useCallback(() => {
     const el = btnRef.current;
@@ -79,21 +81,16 @@ export function ClinicalActionDropdown({
 
   useEffect(() => {
     if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
     const onResize = () => updateCoords();
     const onDoc = (e: MouseEvent) => {
       const t = e.target as Node;
       if (btnRef.current?.contains(t) || panelRef.current?.contains(t)) return;
       close();
     };
-    window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onResize, true);
     document.addEventListener('mousedown', onDoc);
     return () => {
-      window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onResize, true);
       document.removeEventListener('mousedown', onDoc);
@@ -204,10 +201,10 @@ export function ClinicalActionDropdown({
         ref={btnRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`his-btn-primary w-full rounded-lg text-xs font-bold flex items-center justify-center min-h-[38px] ${
+        className={`his-btn-primary w-full rounded-lg text-xs font-bold flex items-center justify-center min-h-[44px] ${
           buttonLabel ? 'gap-2 py-2 px-3.5' : 'p-2'
         }`}
-        aria-haspopup="true"
+        aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label="Formatos / Imprimir"
         title="Formatos / Imprimir"
@@ -222,6 +219,7 @@ export function ClinicalActionDropdown({
       <OverlayPortal open={isOpen}>
         <div
           ref={panelRef}
+          tabIndex={-1}
           className="fixed z-[80] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in zoom-in-95 duration-150 max-h-[min(85vh,calc(100dvh-4rem))] overflow-y-auto overscroll-contain"
           style={{ top: coords.top, left: coords.left, width: coords.width }}
           role="menu"
@@ -233,7 +231,7 @@ export function ClinicalActionDropdown({
           </div>
 
           <div className="p-2 pb-0">
-            <button type="button" onClick={() => openDocument('hc')} className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-[#1F4E79] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition border border-blue-100 dark:border-slate-700 bg-blue-50/50 dark:bg-slate-800/40">
+            <button type="button" role="menuitem" onClick={() => openDocument('hc')} className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-[#1F4E79] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition border border-blue-100 dark:border-slate-700 bg-blue-50/50 dark:bg-slate-800/40">
               <div className="p-1.5 rounded-lg bg-[#1F4E79] text-white"><FileText className="w-4 h-4" /></div>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-black">Historia Clínica</div>
@@ -246,7 +244,7 @@ export function ClinicalActionDropdown({
           <div key={category} className="p-2 space-y-1">
             <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">{category === 'solicitudes' ? 'Solicitudes y órdenes' : 'Notas clínicas'}</div>
             {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === category).map((tpl) => (
-            <button key={tpl.id} type="button" onClick={() => openDocument(tpl.id)} className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition">
+            <button role="menuitem" key={tpl.id} type="button" onClick={() => openDocument(tpl.id)} className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center gap-2.5 transition">
               <div className="p-1.5 rounded-lg bg-[#1F4E79]/10 text-[#1F4E79] dark:text-blue-300"><FileText className="w-4 h-4" /></div>
               <div className="min-w-0 flex-1">
                 <div className="truncate">{tpl.title}</div>
@@ -265,7 +263,7 @@ export function ClinicalActionDropdown({
                 { type: 'GIIS-B001' as DgisPackageType, label: 'Consulta Externa (GIIS-B001)', desc: 'Dataset de atención ambulatoria y valoración' },
                 { type: 'GIIS-B002' as DgisPackageType, label: 'Egreso Hospitalario (GIIS-B002)', desc: 'Dataset de cama, alta y estancia hospitalaria' },
               ].map((pkg) => (
-                <button key={pkg.type} type="button" onClick={() => { setIsOpen(false); DgisXmlService.downloadXml(pkg.type, patient, nota); }} className="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2 transition">
+                <button role="menuitem" key={pkg.type} type="button" onClick={() => { setIsOpen(false); DgisXmlService.downloadXml(pkg.type, patient, nota); }} className="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2 transition">
                   <div className="p-1 rounded bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 shrink-0"><Download className="w-3.5 h-3.5" /></div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[11px]">{pkg.label}</div>
@@ -278,7 +276,7 @@ export function ClinicalActionDropdown({
 
           {onOpenNom024Modal && (
             <div className="p-2">
-              <button type="button" onClick={() => { setIsOpen(false); onOpenNom024Modal(); }} className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <button type="button" role="menuitem" onClick={() => { setIsOpen(false); onOpenNom024Modal(); }} className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                 Ver catálogo de formatos…
               </button>
             </div>

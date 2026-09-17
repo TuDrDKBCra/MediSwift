@@ -1421,7 +1421,7 @@ html.dark .hc-sheet select {
 
 @media (pointer: coarse) {
   button, select, input[type="button"], input[type="submit"] {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 

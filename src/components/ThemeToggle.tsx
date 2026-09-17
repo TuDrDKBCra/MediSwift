@@ -25,7 +25,7 @@ export function ThemeToggle({ mode, onChange, compact = false, className = '' }:
       <button
         type="button"
         onClick={() => onChange(next)}
-        className={`p-2 rounded-xl hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan-300/60 min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-200 hover:text-white border border-white/10 transition-all duration-150 ${className}`}
+        className={`p-2 rounded-xl hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan-300/60 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-200 hover:text-white border border-white/10 transition-all duration-150 ${className}`}
         title={`Tema: ${current.label}. Clic para ${nextLabel}.`}
         aria-label={`Tema actual: ${current.label}. Cambiar a ${nextLabel}.`}
       >

@@ -24,6 +24,7 @@ import type { AttentionPriority } from '../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../constants/attention';
 import { OverlayPortal } from './ui/OverlayPortal';
 import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface Props {
   profile: UserProfile;
@@ -75,11 +76,13 @@ export function UserAccountMenu({
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
   const displayName = identity?.staffNombre ?? profile.nombre;
   const { canInstall, install } = usePwaInstall();
 
   const close = useCallback(() => setOpen(false), []);
   useExclusiveOverlay('account-menu', open, close);
+  useFocusTrap(open, menuPanelRef, { onEscape: close });
 
   const updateCoords = useCallback(() => {
     const el = btnRef.current;
@@ -98,19 +101,14 @@ export function UserAccountMenu({
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
     const onResize = () => updateCoords();
-    window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onResize, true);
     return () => {
-      window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', onResize, true);
     };
-  }, [open, close, updateCoords]);
+  }, [open, updateCoords]);
 
   return (
     <div className="relative shrink-0">
@@ -123,10 +121,10 @@ export function UserAccountMenu({
         aria-haspopup="menu"
         aria-label="Menú de cuenta y configuración"
       >
-        <Settings className="w-4 h-4 text-mdc-teal shrink-0" strokeWidth={1.75} />
+        <Settings className="w-4 h-4 text-cyan-300 shrink-0" strokeWidth={1.75} />
         <div className="hidden lg:flex flex-col items-end text-[10px] leading-tight max-w-[150px]">
           <span className="font-semibold truncate w-full text-right text-white">{displayName}</span>
-          <span className="text-mdc-teal truncate w-full text-right">{ROLE_LABELS[profile.role]}</span>
+          <span className="text-cyan-300 truncate w-full text-right">{ROLE_LABELS[profile.role]}</span>
         </div>
       </button>
 
@@ -138,6 +136,8 @@ export function UserAccountMenu({
           onClick={close}
         />
         <div
+          ref={menuPanelRef}
+          tabIndex={-1}
           className="fixed z-[70] w-[min(16rem,calc(100vw-1rem))] max-h-[min(80vh,36rem)] overflow-y-auto overscroll-contain rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100"
           style={{ top: coords.top, right: coords.right }}
           role="menu"
@@ -145,7 +145,7 @@ export function UserAccountMenu({
         >
           <div className="px-3 py-2.5 border-b border-slate-600">
             <p className="font-semibold truncate">{displayName}</p>
-            <p className="text-[10px] text-mdc-teal">{ROLE_LABELS[profile.role]}</p>
+            <p className="text-[10px] text-cyan-300">{ROLE_LABELS[profile.role]}</p>
             {identity?.area && <p className="text-[10px] text-slate-300 mt-0.5">{identity.area}</p>}
           </div>
 
@@ -154,6 +154,7 @@ export function UserAccountMenu({
           {onOpenAccessibility && (
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 close();
                 onOpenAccessibility();
@@ -166,20 +167,20 @@ export function UserAccountMenu({
           )}
 
           {canOpenAppearance && onOpenAppearance && (
-            <button type="button" onClick={() => { close(); onOpenAppearance(); }} className="menu-item">
-              <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+            <button role="menuitem" type="button" onClick={() => { close(); onOpenAppearance(); }} className="menu-item">
+              <Palette className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
               Apariencia
             </button>
           )}
 
           {onOpenShortcuts && (
-            <button type="button" onClick={() => { close(); onOpenShortcuts(); }} className="menu-item">
-              <Keyboard className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+            <button role="menuitem" type="button" onClick={() => { close(); onOpenShortcuts(); }} className="menu-item">
+              <Keyboard className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
               Atajos de teclado
             </button>
           )}
 
-          <button type="button" onClick={() => { close(); onAccountSettings(); }} className="menu-item">
+          <button role="menuitem" type="button" onClick={() => { close(); onAccountSettings(); }} className="menu-item">
             <User className="w-4 h-4" strokeWidth={1.75} />
             Configuración de cuenta
           </button>
@@ -198,19 +199,20 @@ export function UserAccountMenu({
           {canInstall && (
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 close();
                 void install();
               }}
               className="menu-item"
             >
-              <Download className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+              <Download className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
               Instalar en este dispositivo
             </button>
           )}
 
           {!profile.isDemoAccount && (
-            <button type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">
+            <button role="menuitem" type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">
               <KeyRound className="w-4 h-4" strokeWidth={1.75} />
               Cambiar contraseña
             </button>
@@ -219,14 +221,14 @@ export function UserAccountMenu({
           <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
 
           {onRolePreview && (
-            <button type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">
+            <button role="menuitem" type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">
               <Eye className="w-4 h-4" strokeWidth={1.75} />
               Vista previa de rol
             </button>
           )}
 
           {canOpenGeneralSettings && onOpenGeneralSettings && (
-            <button type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
+            <button role="menuitem" type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
               <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
               Configuración general
             </button>
@@ -243,6 +245,7 @@ export function UserAccountMenu({
                 <button
                   key={id}
                   type="button"
+                  role="menuitem"
                   onClick={() => {
                     close();
                     onOpenModule(id);
@@ -271,6 +274,7 @@ export function UserAccountMenu({
           {onOpenPresentation ? (
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 close();
                 onOpenPresentation();
@@ -282,6 +286,7 @@ export function UserAccountMenu({
             </button>
           ) : (
             <a
+              role="menuitem"
               href="/docs/presentacion-mediswift.html"
               target="_blank"
               rel="noreferrer"
@@ -294,6 +299,7 @@ export function UserAccountMenu({
           )}
 
           <a
+            role="menuitem"
             href="/docs/tutorial-mediswift.html"
             target="_blank"
             rel="noreferrer"
@@ -307,6 +313,7 @@ export function UserAccountMenu({
           {onOpenStatus && (
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 close();
                 onOpenStatus();
@@ -319,7 +326,7 @@ export function UserAccountMenu({
           )}
 
           <div className="border-t border-slate-600 mt-1 pt-1">
-            <button type="button" onClick={() => { close(); onLogout(); }} className="menu-item text-red-300 hover:bg-red-950/40">
+            <button role="menuitem" type="button" onClick={() => { close(); onLogout(); }} className="menu-item text-red-300 hover:bg-red-950/40">
               <LogOut className="w-4 h-4" strokeWidth={1.75} />
               Cerrar sesión
             </button>

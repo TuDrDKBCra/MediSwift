@@ -91,7 +91,7 @@ export function AppSidebar({
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
-          className={`p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
+          className={`p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[44px] min-w-[44px] flex items-center justify-center ${
             collapsed ? 'mx-auto' : ''
           }`}
           title={collapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
@@ -117,7 +117,7 @@ export function AppSidebar({
                 <button
                   type="button"
                   onClick={() => onSectionChange(s.id)}
-                  className={`relative flex-1 flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[42px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
+                  className={`relative flex-1 flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
                     collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
                   } ${
                     active
@@ -250,7 +250,7 @@ export function AppSidebar({
                   key={s.id}
                   type="button"
                   onClick={() => onSectionChange(s.id)}
-                  className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[42px] ${
+                  className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] ${
                     collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
                   } ${
                     active

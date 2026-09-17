@@ -1,5 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { OverlayPortal } from '../ui/OverlayPortal';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import {
@@ -57,7 +59,9 @@ export function PatientQuickToolsRail({
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const toolsPanelRef = useRef<HTMLDivElement>(null);
   useExclusiveOverlay('clinical-tools-mobile', mobileOpen, closeMobile);
+  useFocusTrap(mobileOpen, toolsPanelRef, { onEscape: closeMobile });
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -133,8 +137,8 @@ export function PatientQuickToolsRail({
         <Calculator className="w-5 h-5" aria-hidden />
       </button>
 
-      {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-[75] flex flex-col justify-end" role="dialog" aria-modal="true">
+      <OverlayPortal open={mobileOpen}>
+        <div className="lg:hidden fixed inset-0 z-[75] flex flex-col justify-end" role="dialog" aria-modal="true" aria-labelledby="tools-sheet-title">
           <button
             type="button"
             className="absolute inset-0 bg-black/50"
@@ -142,16 +146,18 @@ export function PatientQuickToolsRail({
             onClick={closeMobile}
           />
           <div
+            ref={toolsPanelRef}
+            tabIndex={-1}
             className={`relative z-10 max-h-[min(70vh,calc(100dvh-5rem))] min-h-0 overflow-y-auto overscroll-contain rounded-t-2xl border-t shadow-2xl p-3 pb-[max(1rem,env(safe-area-inset-bottom))] ${
               isDark ? 'bg-[#0a1829] border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-800'
             }`}
           >
             <div className="flex items-center justify-between mb-2 px-1 shrink-0">
-              <span className="text-[10px] font-black uppercase tracking-widest text-teal-400">Herramientas</span>
+              <span id="tools-sheet-title" className="text-[10px] font-black uppercase tracking-widest text-teal-400">Herramientas</span>
               <button
                 type="button"
                 onClick={closeMobile}
-                className="p-2 rounded-lg min-h-[40px] min-w-[40px] hover:bg-white/10"
+                className="p-2 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-white/10"
                 aria-label="Cerrar"
               >
                 <X className="w-4 h-4" />
@@ -229,7 +235,7 @@ export function PatientQuickToolsRail({
             </div>
           </div>
         </div>
-      )}
+      </OverlayPortal>
 
     <aside
       className={`hidden lg:flex ${railShell}`}

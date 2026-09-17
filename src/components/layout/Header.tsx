@@ -167,7 +167,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenUniversalSearch}
-            className="w-full flex items-center justify-between gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[40px] touch-manipulation"
+            className="w-full flex items-center justify-between gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[44px] touch-manipulation"
             title="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
             aria-label="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
           >
@@ -276,7 +276,7 @@ export function Header({
           <button
             type="button"
             onClick={onNewPatient}
-            className="his-btn-ingreso text-xs px-2.5 sm:px-3 py-1.5 rounded-xl min-h-[38px] flex items-center gap-1 font-bold shadow-xs transition"
+            className="his-btn-ingreso text-xs px-2.5 sm:px-3 py-1.5 rounded-xl min-h-[44px] flex items-center gap-1 font-bold shadow-xs transition"
             aria-label="Registrar nuevo ingreso de paciente"
             title="Ingreso de paciente"
           >

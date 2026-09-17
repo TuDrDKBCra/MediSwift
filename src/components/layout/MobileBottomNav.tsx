@@ -1,5 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { OverlayPortal } from '../ui/OverlayPortal';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../../constants/navigation';
 import { MoreHorizontal, X } from '../../constants/icons';
@@ -46,6 +48,7 @@ export function MobileBottomNav({
 }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const closeMore = useCallback(() => setMoreOpen(false), []);
+  const morePanelRef = useRef<HTMLDivElement>(null);
   useExclusiveOverlay('mobile-more', moreOpen, closeMore);
   const allSections = [...APP_SECTIONS, ...ACCOUNT_SECTIONS];
   const byId = new Map(allSections.map((s) => [s.id, s]));
@@ -65,6 +68,7 @@ export function MobileBottomNav({
     .filter((s): s is (typeof allSections)[number] => !!s && allowedSections.includes(s.id));
 
   const hasMore = turnoItems.length > 0 || adminItems.length > 0;
+  useFocusTrap(moreOpen && hasMore, morePanelRef, { onEscape: closeMore });
   const isMoreActive = [...turnoItems, ...adminItems].some((s) => s.id === activeSection);
 
   const badgeFor = (id: AppSection) => {
@@ -80,8 +84,7 @@ export function MobileBottomNav({
 
   return (
     <>
-      {moreOpen && hasMore && (
-        <>
+      <OverlayPortal open={moreOpen && hasMore}>
           <button
             type="button"
             className="md:hidden fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs transition-opacity"
@@ -89,22 +92,25 @@ export function MobileBottomNav({
             onClick={closeMore}
           />
           <div
+            ref={morePanelRef}
+            tabIndex={-1}
             className="md:hidden fixed inset-x-0 z-[65] bg-[#0B2F64] border-t border-slate-700 rounded-t-3xl p-4 shadow-[0_-12px_32px_rgba(0,0,0,0.4)] animate-in slide-in-from-bottom duration-200 max-h-[min(70vh,calc(100dvh-5rem))] flex flex-col min-h-0"
             style={{ bottom: 'calc(3.75rem + env(safe-area-inset-bottom, 0px))' }}
             role="dialog"
-            aria-label="Más módulos del hospital"
+            aria-modal="true"
+            aria-labelledby="mobile-more-title"
           >
             <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
               <div>
-                <p className="text-xs font-black uppercase tracking-widest text-cyan-300">
+                <p id="mobile-more-title" className="text-xs font-black uppercase tracking-widest text-cyan-300">
                   Más Módulos
                 </p>
                 <p className="text-[11px] text-slate-300">Gestión de turno y administración</p>
               </div>
               <button
                 type="button"
-                onClick={() => setMoreOpen(false)}
-                className="p-1 rounded-full text-slate-300 hover:text-white hover:bg-white/10"
+                onClick={closeMore}
+                className="p-2 rounded-full text-slate-300 hover:text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center"
                 aria-label="Cerrar"
               >
                 <X className="w-5 h-5" />
@@ -207,8 +213,7 @@ export function MobileBottomNav({
               )}
             </div>
           </div>
-        </>
-      )}
+      </OverlayPortal>
 
       <nav
         className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-[#0B2F64] border-t border-slate-700 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.3)]"
