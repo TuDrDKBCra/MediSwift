@@ -256,7 +256,10 @@ export function UrgenciasWorkspace({
 
                   {activeTab === 'hub' && (
                     <div className="w-full max-w-5xl mx-auto">
-                      <PatientVisitHub patient={activePatient} theme={theme} readOnly={tabReadOnly} canWrite={!tabReadOnly} onOpenTab={(tab) => onViewClinicalTab?.(tab as ClinicalTabId)} onSave={onSavePatient} actorName={uiProfile?.nombre} profile={uiProfile} />
+                      <PatientVisitHub patient={activePatient} theme={theme} readOnly={tabReadOnly} canWrite={!tabReadOnly} onOpenTab={(tab) => {
+                        onViewClinicalTab?.(tab as ClinicalTabId);
+                        onTabChange(tab);
+                      }} onSave={onSavePatient} actorName={uiProfile?.nombre} profile={uiProfile} />
                     </div>
                   )}
 
