@@ -74,7 +74,11 @@ export function UserAccountMenu({
   sectionAlerts = {},
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
+  const [coords, setCoords] = useState<{ top: number; right: number; maxHeight: number }>({
+    top: 0,
+    right: 0,
+    maxHeight: 480,
+  });
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
   const displayName = identity?.staffNombre ?? profile.nombre;
@@ -88,10 +92,14 @@ export function UserAccountMenu({
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    setCoords({
-      top: Math.min(r.bottom + 4, window.innerHeight - 8),
-      right: Math.max(8, window.innerWidth - r.right),
-    });
+    const gap = 6;
+    const right = Math.max(8, window.innerWidth - r.right);
+    const spaceBelow = window.innerHeight - r.bottom - gap - 8;
+    const spaceAbove = r.top - gap - 8;
+    const openDown = spaceBelow >= 220 || spaceBelow >= spaceAbove;
+    const maxHeight = Math.max(180, openDown ? spaceBelow : spaceAbove);
+    const top = openDown ? r.bottom + gap : Math.max(8, r.top - maxHeight - gap);
+    setCoords({ top, right, maxHeight });
   }, []);
 
   useLayoutEffect(() => {
@@ -138,8 +146,8 @@ export function UserAccountMenu({
         <div
           ref={menuPanelRef}
           tabIndex={-1}
-          className="fixed z-[70] w-[min(16rem,calc(100vw-1rem))] max-h-[min(80vh,36rem)] overflow-y-auto overscroll-contain rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100"
-          style={{ top: coords.top, right: coords.right }}
+          className="fixed z-[70] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100"
+          style={{ top: coords.top, right: coords.right, maxHeight: coords.maxHeight }}
           role="menu"
           aria-label="Menú de cuenta"
         >
@@ -159,7 +167,7 @@ export function UserAccountMenu({
                 close();
                 onOpenAccessibility();
               }}
-              className="menu-item"
+              className="account-menu-item"
             >
               <SlidersHorizontal className="w-4 h-4 text-cyan-400" strokeWidth={2} />
               Accesibilidad
@@ -167,20 +175,20 @@ export function UserAccountMenu({
           )}
 
           {canOpenAppearance && onOpenAppearance && (
-            <button role="menuitem" type="button" onClick={() => { close(); onOpenAppearance(); }} className="menu-item">
+            <button role="menuitem" type="button" onClick={() => { close(); onOpenAppearance(); }} className="account-menu-item">
               <Palette className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
               Apariencia
             </button>
           )}
 
           {onOpenShortcuts && (
-            <button role="menuitem" type="button" onClick={() => { close(); onOpenShortcuts(); }} className="menu-item">
+            <button role="menuitem" type="button" onClick={() => { close(); onOpenShortcuts(); }} className="account-menu-item">
               <Keyboard className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
               Atajos de teclado
             </button>
           )}
 
-          <button role="menuitem" type="button" onClick={() => { close(); onAccountSettings(); }} className="menu-item">
+          <button role="menuitem" type="button" onClick={() => { close(); onAccountSettings(); }} className="account-menu-item">
             <User className="w-4 h-4" strokeWidth={1.75} />
             Configuración de cuenta
           </button>
@@ -204,7 +212,7 @@ export function UserAccountMenu({
                 close();
                 void install();
               }}
-              className="menu-item"
+              className="account-menu-item"
             >
               <Download className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
               Instalar en este dispositivo
@@ -212,7 +220,7 @@ export function UserAccountMenu({
           )}
 
           {!profile.isDemoAccount && (
-            <button role="menuitem" type="button" onClick={() => { close(); onChangePassword(); }} className="menu-item">
+            <button role="menuitem" type="button" onClick={() => { close(); onChangePassword(); }} className="account-menu-item">
               <KeyRound className="w-4 h-4" strokeWidth={1.75} />
               Cambiar contraseña
             </button>
@@ -221,14 +229,14 @@ export function UserAccountMenu({
           <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
 
           {onRolePreview && (
-            <button role="menuitem" type="button" onClick={() => { close(); onRolePreview(); }} className="menu-item text-amber-200">
+            <button role="menuitem" type="button" onClick={() => { close(); onRolePreview(); }} className="account-menu-item text-amber-200">
               <Eye className="w-4 h-4" strokeWidth={1.75} />
               Vista previa de rol
             </button>
           )}
 
           {canOpenGeneralSettings && onOpenGeneralSettings && (
-            <button role="menuitem" type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="menu-item">
+            <button role="menuitem" type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="account-menu-item">
               <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
               Configuración general
             </button>
@@ -250,7 +258,7 @@ export function UserAccountMenu({
                     close();
                     onOpenModule(id);
                   }}
-                  className="menu-item relative"
+                  className="account-menu-item relative"
                 >
                   <Icon className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
                   <span className="flex-1">{s.label}</span>
@@ -279,7 +287,7 @@ export function UserAccountMenu({
                 close();
                 onOpenPresentation();
               }}
-              className="menu-item text-teal-300 font-semibold"
+              className="account-menu-item text-teal-300 font-semibold"
             >
               <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
               Presentaciones Ejecutivas (MS / AS)
@@ -291,7 +299,7 @@ export function UserAccountMenu({
               target="_blank"
               rel="noreferrer"
               onClick={close}
-              className="menu-item text-teal-300 font-semibold"
+              className="account-menu-item text-teal-300 font-semibold"
             >
               <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
               Presentaciones Ejecutivas (MS / AS)
@@ -304,7 +312,7 @@ export function UserAccountMenu({
             target="_blank"
             rel="noreferrer"
             onClick={close}
-            className="menu-item text-emerald-300 font-semibold"
+            className="account-menu-item text-emerald-300 font-semibold"
           >
             <FileText className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
             Tutorial en Diapositivas (Paso a Paso)
@@ -318,7 +326,7 @@ export function UserAccountMenu({
                 close();
                 onOpenStatus();
               }}
-              className="menu-item text-sky-300"
+              className="account-menu-item text-sky-300"
             >
               <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
               Estado de Plataforma & Roadmap
@@ -326,7 +334,7 @@ export function UserAccountMenu({
           )}
 
           <div className="border-t border-slate-600 mt-1 pt-1">
-            <button role="menuitem" type="button" onClick={() => { close(); onLogout(); }} className="menu-item text-red-300 hover:bg-red-950/40">
+            <button role="menuitem" type="button" onClick={() => { close(); onLogout(); }} className="account-menu-item text-red-300 hover:bg-red-950/40">
               <LogOut className="w-4 h-4" strokeWidth={1.75} />
               Cerrar sesión
             </button>
@@ -335,15 +343,21 @@ export function UserAccountMenu({
       </OverlayPortal>
 
       <style>{`
-        .menu-item {
+        .account-menu-item {
           width: 100%;
           display: flex;
           align-items: center;
           gap: 0.5rem;
           padding: 0.625rem 0.75rem;
+          min-height: 44px;
           text-align: left;
+          cursor: pointer;
         }
-        .menu-item:hover { background: rgb(51 65 85); }
+        .account-menu-item:hover { background: rgb(51 65 85); }
+        .account-menu-item:focus-visible {
+          outline: 2px solid #67e8f9;
+          outline-offset: -2px;
+        }
       `}</style>
     </div>
   );

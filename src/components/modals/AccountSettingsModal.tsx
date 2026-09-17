@@ -1,4 +1,5 @@
-import { useState, useMemo, type FormEvent } from 'react';
+import { useState, useMemo, useEffect, useRef, type FormEvent } from 'react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { Theme } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
@@ -63,12 +64,15 @@ export function AccountSettingsModal({
   onUpdateStaff,
   onToggleActiveStaff,
   onDeleteStaff,
-  onChangeIdentity,
+  onChangeIdentity: _onChangeIdentity,
   onScheduleSuspension,
   onCancelSuspension,
   systemMessage,
 }: AccountSettingsModalProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('personal');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('perfil');
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, dialogRef, { onEscape: onClose });
 
   const [nombre, setNombre] = useState(profile.nombre);
   const [telefono, setTelefono] = useState(profile.telefono ?? '');
@@ -92,6 +96,18 @@ export function AccountSettingsModal({
   const canManageStaff = canPerform(profile.role, 'manageStaff') || profile.role === 'administradora';
   const canSystem = canPerform(profile.role, 'manageSystemControl');
 
+  useEffect(() => {
+    setNombre(profile.nombre);
+    setTelefono(profile.telefono ?? '');
+    setArea(profile.area ?? '');
+    setCedulaProfesional(profile.cedulaProfesional ?? '');
+    setEspecialidad(profile.especialidad ?? '');
+  }, [profile.nombre, profile.telefono, profile.area, profile.cedulaProfesional, profile.especialidad]);
+
+  useEffect(() => {
+    if (!canManageStaff && activeTab === 'personal') setActiveTab('perfil');
+  }, [canManageStaff, activeTab]);
+
   const filteredStaff = useMemo(() => {
     return staff.filter((member) => {
       if (searchQuery.trim()) {
@@ -107,7 +123,13 @@ export function AccountSettingsModal({
       }
 
       if (filterRole !== 'all') {
-        if (member.rol !== filterRole && member.role !== filterRole) {
+        const aliases: Record<string, string[]> = {
+          recepcion: ['recepcion', 'recepcionista'],
+          coordinacion: ['coordinacion', 'coordinadora_seguros'],
+          direccion: ['direccion', 'director', 'administradora'],
+        };
+        const allowed = aliases[filterRole] ?? [filterRole];
+        if (!allowed.includes(member.rol) && member.role !== filterRole) {
           return false;
         }
       }
@@ -136,6 +158,7 @@ export function AccountSettingsModal({
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
+    setProfileError(null);
     setSavingProfile(true);
     try {
       await onSaveProfile({
@@ -146,6 +169,8 @@ export function AccountSettingsModal({
         especialidad,
       });
       onClose();
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'No se pudo guardar el perfil.');
     } finally {
       setSavingProfile(false);
     }
@@ -224,8 +249,13 @@ export function AccountSettingsModal({
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs"
         role="dialog"
         aria-modal="true"
+        aria-labelledby="account-settings-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
       >
         <div
+          ref={dialogRef}
           className={`w-full max-w-4xl rounded-2xl border shadow-2xl max-h-[92vh] flex flex-col overflow-hidden ${theme.panel}`}
         >
           {/* Header */}
@@ -235,8 +265,8 @@ export function AccountSettingsModal({
                 <Settings className="w-6 h-6" strokeWidth={1.75} />
               </div>
               <div>
-                <h2 className={`text-lg font-bold ${theme.text}`}>
-                  Configuración y Administración de Personal
+                <h2 id="account-settings-title" className={`text-lg font-bold ${theme.text}`}>
+                  Configuración de cuenta
                 </h2>
                 <p className={`text-xs ${theme.muted}`}>
                   Gestione sus credenciales de firma digital, subcuentas clínicas y roles
@@ -246,51 +276,64 @@ export function AccountSettingsModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500"
+              className="p-2 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 min-h-[44px] min-w-[44px] flex items-center justify-center"
+              aria-label="Cerrar configuración de cuenta"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden />
             </button>
           </div>
 
           {/* Tab Navigation */}
-          <div className="flex items-center gap-2 px-6 pt-3 border-b bg-slate-50/50 dark:bg-slate-900/40 shrink-0">
+          <div
+            className="flex items-center gap-2 px-6 pt-3 border-b bg-slate-50/50 dark:bg-slate-900/40 shrink-0 overflow-x-auto"
+            role="tablist"
+            aria-label="Apartados de configuración de cuenta"
+          >
             <button
               type="button"
-              onClick={() => setActiveTab('personal')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all ${
-                activeTab === 'personal'
-                  ? 'border-mdc-blue text-mdc-blue dark:border-sky-400 dark:text-sky-400'
-                  : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-              }`}
-            >
-              <User className="w-4 h-4" />
-              <span>Personal y Subcuentas ({stats.total})</span>
-            </button>
-
-            <button
-              type="button"
+              role="tab"
+              aria-selected={activeTab === 'perfil'}
               onClick={() => setActiveTab('perfil')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all ${
+              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all min-h-[44px] ${
                 activeTab === 'perfil'
                   ? 'border-mdc-blue text-mdc-blue dark:border-sky-400 dark:text-sky-400'
                   : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
-              <Award className="w-4 h-4" />
-              <span>Mi Perfil y Credenciales</span>
+              <Award className="w-4 h-4" aria-hidden />
+              <span>Mi perfil</span>
             </button>
+
+            {canManageStaff && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'personal'}
+                onClick={() => setActiveTab('personal')}
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all min-h-[44px] ${
+                  activeTab === 'personal'
+                    ? 'border-mdc-blue text-mdc-blue dark:border-sky-400 dark:text-sky-400'
+                    : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                }`}
+              >
+                <User className="w-4 h-4" aria-hidden />
+                <span>Personal ({stats.total})</span>
+              </button>
+            )}
 
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'seguridad'}
               onClick={() => setActiveTab('seguridad')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all ${
+              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all min-h-[44px] ${
                 activeTab === 'seguridad'
                   ? 'border-mdc-blue text-mdc-blue dark:border-sky-400 dark:text-sky-400'
                   : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
               }`}
             >
-              <ShieldCheck className="w-4 h-4" />
-              <span>Seguridad y Turnos</span>
+              <ShieldCheck className="w-4 h-4" aria-hidden />
+              <span>Seguridad</span>
             </button>
           </div>
 
@@ -646,6 +689,11 @@ export function AccountSettingsModal({
                   </div>
                 </div>
 
+                {profileError && (
+                  <p className="text-sm text-rose-600 dark:text-rose-400" role="alert">
+                    {profileError}
+                  </p>
+                )}
                 <div className="flex items-center justify-end gap-3 pt-4 border-t">
                   <button
                     type="button"
@@ -680,31 +728,15 @@ export function AccountSettingsModal({
                     </div>
                     <p className={`text-base font-bold ${theme.text}`}>{identity.staffNombre}</p>
                     {identity.area && <p className={`text-xs ${theme.muted}`}>{identity.area}</p>}
-                    <button
-                      type="button"
-                      onClick={onChangeIdentity}
-                      className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-mdc-blue/10 text-mdc-blue hover:bg-mdc-blue/20 text-xs font-bold transition-all"
-                    >
-                      <Zap className="w-3.5 h-3.5" />
-                      <span>Cambiar Empleado/a de Turno</span>
-                    </button>
                   </div>
                 ) : (
                   <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40">
                     <h4 className={`text-xs font-bold uppercase mb-1 ${theme.muted}`}>
-                      Identidad de Turno
+                      Identidad de turno
                     </h4>
-                    <p className={`text-xs ${theme.text} mb-3`}>
-                      No hay una subcuenta operativa asignada a esta estación de trabajo.
+                    <p className={`text-sm ${theme.text}`}>
+                      Esta estación usa su cuenta de usuario ({profile.nombre}). El cambio de empleado en cabecera está desactivado.
                     </p>
-                    <button
-                      type="button"
-                      onClick={onChangeIdentity}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-mdc-blue text-white text-xs font-bold shadow-sm"
-                    >
-                      <User className="w-3.5 h-3.5" />
-                      <span>Seleccionar Identidad de Turno</span>
-                    </button>
                   </div>
                 )}
 

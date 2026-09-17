@@ -51,6 +51,8 @@ interface Props {
   onOpenAccessibility?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
+  onOpenPresentation?: () => void;
+  onOpenStatus?: () => void;
   onOpenUniversalSearch?: () => void;
   showPatientCount?: boolean;
   attentionItems?: AttentionItem[];
@@ -95,6 +97,8 @@ export function Header({
   onOpenAccessibility,
   onOpenGeneralSettings,
   onOpenShortcuts,
+  onOpenPresentation,
+  onOpenStatus,
   onOpenUniversalSearch,
   showPatientCount = true,
   attentionItems = [],
@@ -307,6 +311,8 @@ export function Header({
           onOpenAccessibility={onOpenAccessibility}
           onOpenGeneralSettings={onOpenGeneralSettings}
           onOpenShortcuts={onOpenShortcuts}
+          onOpenPresentation={onOpenPresentation}
+          onOpenStatus={onOpenStatus}
           allowedSections={allowedSections}
           onOpenModule={onSectionChange}
           unreadMessages={unreadMessages}

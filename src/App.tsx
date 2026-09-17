@@ -35,6 +35,8 @@ import { AppMainContent } from './components/layout/AppMainContent';
 import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary';
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
+import { ExecutivePresentationModal } from './components/layout/ExecutivePresentationModal';
+import { PlatformStatusModal } from './components/layout/PlatformStatusModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { LOCKED_IDENTITY_KEY } from './constants/session';
 import { useRoleAttention } from './hooks/useRoleAttention';
@@ -123,6 +125,7 @@ export default function App() {
     pendingCount: pharmacyPending,
     createRequest,
     markAccepted,
+    markRejected,
     markDispatched,
   } = usePharmacyRequests(user, pharmacyHookEnabled);
 
@@ -145,8 +148,21 @@ export default function App() {
     resetToDefaults: resetA11yDefaults,
   } = useUserAccessibility(uiProfile);
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
+  const [isPresentationOpen, setIsPresentationOpen] = useState(false);
+  const [isPlatformStatusOpen, setIsPlatformStatusOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-  const [activeSegurosTab, setActiveSegurosTab] = useState<SegurosSubTab>('cobranza');
+  const [activeSegurosTab, setActiveSegurosTab] = useState<SegurosSubTab>(() => {
+    const saved = localStorage.getItem('mediswift_seguros_tab') as SegurosSubTab | null;
+    if (saved && ['cobranza', 'facturas', 'tabuladores', 'formatos', 'aseguradoras'].includes(saved)) {
+      return saved;
+    }
+    return 'cobranza';
+  });
+
+  const handleSegurosTabChange = useCallback((tab: SegurosSubTab) => {
+    setActiveSegurosTab(tab);
+    localStorage.setItem('mediswift_seguros_tab', tab);
+  }, []);
 
   // Global listener for Ctrl+K / Cmd+K Universal Search
   useEffect(() => {
@@ -205,6 +221,7 @@ export default function App() {
   const {
     handlePharmacyRequest,
     handleAcceptRequest,
+    handleRejectRequest,
     handleDispatchRequest,
     handlePharmacyAction,
   } = usePharmacyWorkflows({
@@ -215,6 +232,7 @@ export default function App() {
     canRequestPharmacy: permissions.canRequestPharmacy,
     createRequest,
     markAccepted,
+    markRejected,
     markDispatched,
     decrementMedStock,
     triggerNotification,
@@ -430,6 +448,8 @@ export default function App() {
           onOpenAccessibility={() => setIsAccessibilityModalOpen(true)}
           onOpenGeneralSettings={() => setActiveSection('configuracion')}
           onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
+          onOpenPresentation={() => setIsPresentationOpen(true)}
+          onOpenStatus={() => setIsPlatformStatusOpen(true)}
           showPatientCount={appConfig.showPatientCounter}
           attentionItems={attention.visible}
           attentionFlash={attention.incomingFlash}
@@ -478,7 +498,7 @@ export default function App() {
             missingHistoriaClinica={Boolean(activePatient && !activePatient.historiaClinicaNom004)}
             tabAlerts={clinicalTabAlerts}
             activeSegurosTab={activeSegurosTab}
-            onSegurosTabChange={setActiveSegurosTab}
+            onSegurosTabChange={handleSegurosTabChange}
           />
           <ClinicalErrorBoundary fallbackTitle="Error en el contenido principal">
           <AppMainContent
@@ -487,7 +507,7 @@ export default function App() {
             theme={theme}
             isDark={isDark}
             activeSegurosTab={activeSegurosTab}
-            onSegurosTabChange={setActiveSegurosTab}
+            onSegurosTabChange={handleSegurosTabChange}
             patients={patients}
             loadingPatients={loadingPatients}
             medStock={medStock}
@@ -517,7 +537,8 @@ export default function App() {
             onSavePatient={handleSavePatient}
             onUpdateMed={updateMed}
             onImportMeds={importMeds}
-            onAcceptPharmacyRequest={(req) => handlePharmacyAction(handleAcceptRequest, req)}
+            onAcceptPharmacyRequest={(req, notes) => handlePharmacyAction(handleAcceptRequest, req, notes)}
+            onRejectPharmacyRequest={(req, notes) => handlePharmacyAction(handleRejectRequest, req, notes)}
             onDispatchPharmacyRequest={(req) => handlePharmacyAction(handleDispatchRequest, req)}
             onPharmacyRequest={permissions.canRequestPharmacy ? handlePharmacyRequest : undefined}
             onSendMessage={sendMessage}
@@ -592,6 +613,17 @@ export default function App() {
           scheduleSuspension={scheduleSuspension}
           cancelSuspension={cancelSuspension}
           triggerNotification={triggerNotification}
+        />
+
+        <ExecutivePresentationModal
+          isOpen={isPresentationOpen}
+          theme={theme}
+          onClose={() => setIsPresentationOpen(false)}
+        />
+        <PlatformStatusModal
+          isOpen={isPlatformStatusOpen}
+          theme={theme}
+          onClose={() => setIsPlatformStatusOpen(false)}
         />
 
         <AccessibilityModal
