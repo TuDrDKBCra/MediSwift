@@ -7,7 +7,7 @@ import {
   soapNarrativeToPlainText,
   plainTextToSoapParagraphs,
 } from '../utils/resumenEngine';
-import { physicianFromProfile, printResumenDerechohabiencia } from '../utils/print';
+import { physicianFromProfile, printResumenDerechohabiencia } from '../utils/clinicalPrint';
 import {
   FileText,
   X,

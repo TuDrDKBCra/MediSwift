@@ -6,7 +6,7 @@ import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasFinanzasData } from '../utils/sectionData';
 import { HisPanel } from './ui/HisPanel';
-import { printAccountStatement, printHospitalReceipt } from '../utils/print';
+import { printAccountStatement, printHospitalReceipt } from '../utils/clinicalPrint';
 import { logoUrl } from '../assets/brand';
 import {
   Printer,

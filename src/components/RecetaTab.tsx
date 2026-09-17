@@ -3,7 +3,7 @@ import type { Patient, Med, Theme, RecetaItem } from '../types';
 import { TextArea } from './forms';
 import { HisPanel } from './ui/HisPanel';
 import { MedPickerSection } from './pharmacy/MedPickerSection';
-import { printRecetaMedica, physicianFromProfile } from '../utils/print';
+import { printRecetaMedica, physicianFromProfile } from '../utils/clinicalPrint';
 import { logoUrl } from '../assets/brand';
 import type { UserProfile } from '../types/auth';
 import type { PharmacyRequestItem } from '../types/pharmacy';

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Patient } from '../../types.ts';
 import type { UserProfile } from '../../types/auth.ts';
-import { ExternalLink, Stethoscope, Sparkles } from '../../constants/icons.tsx';
+import { ExternalLink, Stethoscope } from '../../constants/icons.tsx';
 import { mediSwiftToAcheSwiftFormData } from '../../utils/acheSwiftAdapter.ts';
 import { acheSwiftHisUrl, ACHE_SWIFT_ORIGINAL_BASE } from '../../constants/acheSwiftHis.ts';
 
@@ -149,10 +149,10 @@ export function AcheSwiftLauncher({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold text-slate-950 dark:text-white">
-              Ache-Swift — editor de historia clínica
+              Historia clínica (clon HIS)
             </div>
             <p className="text-[11px] text-slate-700 dark:text-slate-200">
-              Abre el formato de la nota en una ventana dedicada.
+              Misma hoja de Ache-Swift, integrada a MediSwift. El original no se toca.
             </p>
           </div>
         </div>
@@ -179,20 +179,10 @@ export function AcheSwiftLauncher({
             type="button"
             onClick={() => handleLaunch()}
             className="his-btn-primary text-xs font-bold px-4 py-2 shrink-0 flex items-center gap-1.5 min-h-[40px]"
-            title="Abrir nota en el clon HIS de Ache-Swift"
+            title="Abre el clon HIS (el Ache-Swift original no se modifica)"
           >
-            <span>Abrir nota</span>
+            <span>Abrir en HIS</span>
             <ExternalLink className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openAcheSwiftHisWindow(patient, profile, selectedDocTipo)}
-            className="px-3.5 py-2 text-xs font-bold rounded-lg bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-500 hover:to-teal-500 text-white shadow-sm flex items-center gap-1.5 min-h-[40px] transition active:scale-95"
-            title="Clon HIS: misma hoja, integrado a MediSwift. El Ache-Swift original no se modifica."
-          >
-            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-            <span>Clon HIS</span>
           </button>
         </div>
       </div>

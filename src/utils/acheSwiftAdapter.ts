@@ -1,4 +1,5 @@
 import type { Patient, SignosVitales, RecetaItem } from '../types.ts';
+export { patientToExpediente, expedienteToAcheSwiftData, type Expediente } from '../types/expediente.ts';
 import type { NotaMedicaNom004, PediatricoInfo, SomatometriaInfo } from '../types/nom004.ts';
 import { compileNotaMedicaText } from '../types/nom004.ts';
 import { stripUndefined } from './firestore.ts';

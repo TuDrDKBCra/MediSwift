@@ -10,7 +10,7 @@ import {
   printSolicitudLaboratorio,
   printSolicitudImagenologia,
   physicianFromProfile,
-} from '../utils/print';
+} from '../utils/clinicalPrint';
 import { openClinicalPrintWindow } from '../utils/clinicalPrintViewer';
 import type { UserProfile } from '../types/auth';
 import { logoUrl } from '../assets/brand';

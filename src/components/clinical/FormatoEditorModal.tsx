@@ -14,7 +14,7 @@ import {
   Eye,
   Folder,
 } from '../../constants/icons';
-import { printOfficialByTemplateId } from '../../utils/printOfficialClinical';
+import { printOfficialByTemplateId } from '../../utils/clinicalPrint';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
 import { parseNotaFromPatient } from '../../types/nom004';
 import { generateSoapSummary } from '../../utils/generateSoapSummary';

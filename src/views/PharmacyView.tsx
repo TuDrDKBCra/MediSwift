@@ -16,7 +16,7 @@ import {
   HOSPITAL_LEGAL_NOTE,
 } from '../constants/hospitalBranding';
 import { openUrlPreview } from '../utils/filePreview';
-import { escapeHtml, buildPrintToolbar } from '../utils/print';
+import { escapeHtml, buildPrintToolbar } from '../utils/clinicalPrint';
 
 interface Props {
   theme: Theme;
@@ -27,7 +27,8 @@ interface Props {
   readOnly?: boolean;
   pharmacyRequests?: PharmacyRequest[];
   requestsLoading?: boolean;
-  onAcceptRequest?: (request: PharmacyRequest) => Promise<void>;
+  onAcceptRequest?: (request: PharmacyRequest, notes?: string) => Promise<void>;
+  onRejectRequest?: (request: PharmacyRequest, notes?: string) => Promise<void>;
   onDispatchRequest?: (request: PharmacyRequest) => Promise<void>;
   onNotify?: (text: string, type?: 'success' | 'error' | 'warning') => void;
 }
@@ -80,6 +81,7 @@ export function PharmacyView({
   pharmacyRequests = [],
   requestsLoading,
   onAcceptRequest,
+  onRejectRequest,
   onDispatchRequest,
   onNotify,
 }: Props) {
@@ -209,8 +211,9 @@ export function PharmacyView({
         requests={pharmacyRequests}
         loading={requestsLoading}
         medStock={medStock}
-        readOnly={readOnly || (!onAcceptRequest && !onDispatchRequest)}
+        readOnly={readOnly || (!onAcceptRequest && !onDispatchRequest && !onRejectRequest)}
         onAccept={onAcceptRequest ?? (async () => {})}
+        onReject={onRejectRequest}
         onDispatch={onDispatchRequest ?? (async () => {})}
       />
 

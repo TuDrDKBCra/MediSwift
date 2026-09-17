@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-his-v20260917';
+const CACHE = 'ache-swift-his-v20260917-shell';
 const PRECACHE = [
   './',
   './index.html',
@@ -13,6 +13,8 @@ const PRECACHE = [
   './quality-suite.js',
   './boot-idle.js',
   './mobile-portrait.css',
+  './shell.css',
+  './his-bridge.js',
   './manifest.webmanifest',
   './favicon.png',
   './icons/icon.svg',

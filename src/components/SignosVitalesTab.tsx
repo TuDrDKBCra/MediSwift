@@ -7,7 +7,7 @@ import { HisPanel } from './ui/HisPanel';
 import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasSignosData } from '../utils/sectionData';
-import { printTriageSheet, physicianFromProfile } from '../utils/print';
+import { printTriageSheet, physicianFromProfile } from '../utils/clinicalPrint';
 import { logoUrl } from '../assets/brand';
 import { Printer, Activity, Heart, Sparkles } from '../constants/icons';
 import { TelemetryGlanceBar } from './clinical/TelemetryGlanceBar';

@@ -19,8 +19,7 @@ import {
 import { ClipboardList, FileText, Calendar, AlertTriangle, Printer } from '../constants/icons';
 import type { UserProfile } from '../types/auth';
 import { appendAudit, actorFromProfile } from '../utils/auditLog';
-import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
-import { printOfficialByEventType } from '../utils/printOfficialClinical';
+import { openClinicalPrint, printOfficialByEventType } from '../utils/clinicalPrint';
 import { ClinicalDocRow } from './clinical/ClinicalDocRow';
 import { FormatoEditorModal } from './clinical/FormatoEditorModal';
 import { subscribeClinicalNotes, hardDeleteNote, softDeleteNoteInGrace, updateNoteInGrace } from '../services/clinicalNotesService';
@@ -110,7 +109,7 @@ export function PatientVisitHub({
   };
 
   const previewNote = (n: ClinicalNoteRecord) => {
-    openPrintableClinicalPopup(patient, {
+    openClinicalPrint(patient, {
       title: n.title,
       body: n.body || 'Sin contenido.',
       createdAt: n.createdAt,

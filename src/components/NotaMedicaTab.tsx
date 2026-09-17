@@ -34,11 +34,10 @@ import {
   updateNoteInGrace,
   upsertDraftNote,
 } from '../services/clinicalNotesService';
-import { openPrintableClinicalPopup } from '../utils/printDocumentPopup';
 import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
 import { ClinicalDocRow } from './clinical/ClinicalDocRow';
 import { ClinicalPdfEngine } from '../utils/clinicalPdfEngine';
-import { printAcheSwiftHistoriaClinica } from '../utils/printAcheSwiftHc';
+import { openClinicalPrint, printAcheSwiftHistoriaClinica } from '../utils/clinicalPrint';
 import { mediSwiftToAcheSwiftFormData, acheSwiftToMediSwiftPatient } from '../utils/acheSwiftAdapter';
 import { AcheSwiftSyncService, type AcheSwiftSyncMessage } from '../services/acheSwiftSyncService';
 import {
@@ -921,7 +920,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
                       );
                       return;
                     }
-                    openPrintableClinicalPopup(patient, {
+                    openClinicalPrint(patient, {
                       title: n.title,
                       body: n.body,
                       createdAt: n.createdAt,
