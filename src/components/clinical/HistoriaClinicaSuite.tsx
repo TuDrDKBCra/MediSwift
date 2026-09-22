@@ -80,6 +80,11 @@ import {
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import {
+  FORCE_NEW_NOTE_EVENT,
+  peekForceNewNote,
+  clearForceNewNote,
+} from '../../lib/forceNewNote';
 import type { ClinicalNoteRecord } from '../../types/clinicalNote';
 import {
   closeClinicalNote,
@@ -196,18 +201,21 @@ export function HistoriaClinicaSuite(props: Props) {
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const historyRef = useRef<NotaMedicaNom004[]>([]);
   const futureRef = useRef<NotaMedicaNom004[]>([]);
-  const forceNewNoteKey = `mediswift_force_new_note_${patient.id}`;
-  const [confirmNew, setConfirmNew] = useState(() => {
-    try {
-      return sessionStorage.getItem(forceNewNoteKey) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [confirmNew, setConfirmNew] = useState(() => peekForceNewNote(patient.id));
+  const confirmOpenedRef = useRef(false);
   const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
   const confirmDialogRef = useRef<HTMLDivElement>(null);
   const confirmCancelRef = useRef<HTMLButtonElement>(null);
-  const closeConfirmNew = useCallback(() => setConfirmNew(false), []);
+  const closeConfirmNew = useCallback(() => {
+    confirmOpenedRef.current = false;
+    setConfirmNew(false);
+  }, []);
+  const openConfirmNew = useCallback(() => {
+    if (confirmOpenedRef.current) return;
+    confirmOpenedRef.current = true;
+    clearForceNewNote(patient.id);
+    setConfirmNew(true);
+  }, [patient.id]);
   const [toolbarDock, setToolbarDock] = useState<'bottom' | 'top'>(() => {
     try {
       return (localStorage.getItem('mediswift_toolbar_dock') as 'bottom' | 'top') || 'top';
@@ -264,15 +272,26 @@ export function HistoriaClinicaSuite(props: Props) {
 
   useEffect(() => subscribeClinicalNotes(patient.id, setNotes), [patient.id]);
 
-  // Hub «+ NUEVA NOTA» / amber CTA set this flag; this tab mounts the Suite, not NotaMedicaTab.
+  // Hub «+ NUEVA NOTA»: in-memory event + sessionStorage fallback (idempotent).
   useEffect(() => {
-    if (!confirmNew) return;
-    try {
-      sessionStorage.removeItem(forceNewNoteKey);
-    } catch {
-      /* storage unavailable */
+    if (peekForceNewNote(patient.id)) {
+      openConfirmNew();
     }
-  }, [confirmNew, forceNewNoteKey]);
+    const onForce = (e: Event) => {
+      const id = (e as CustomEvent<{ patientId?: string }>).detail?.patientId;
+      if (id && id === patient.id) openConfirmNew();
+    };
+    window.addEventListener(FORCE_NEW_NOTE_EVENT, onForce);
+    return () => window.removeEventListener(FORCE_NEW_NOTE_EVENT, onForce);
+  }, [patient.id, openConfirmNew]);
+
+  useEffect(() => {
+    if (!confirmNew) {
+      confirmOpenedRef.current = false;
+      return;
+    }
+    clearForceNewNote(patient.id);
+  }, [confirmNew, patient.id]);
 
   const noteKind = kindFromDocTipo('hc');
   const draftNote = notes.find((n) => n.status === 'borrador' && n.kind === noteKind);
@@ -865,8 +884,11 @@ export function HistoriaClinicaSuite(props: Props) {
   const onSavePatient = onSave;
 
   const handleConfirmNew = () => {
+    if (readOnly || isManualSaving) {
+      closeConfirmNew();
+      return;
+    }
     closeConfirmNew();
-    if (readOnly || isManualSaving) return;
 
     const actor = actorFromProfile(profile);
     const snapshot = compileNotaMedicaText(nota);
@@ -1370,7 +1392,7 @@ export function HistoriaClinicaSuite(props: Props) {
               type="button"
               onClick={handleAutorellenarNeg}
               disabled={fieldsLocked}
-              className="py-1.5 px-3 rounded-md bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] hover:from-[#1F4E79] hover:to-[#2E75B6] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 min-h-[36px]"
+              className="py-1.5 px-3 rounded-md bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] hover:from-[#1F4E79] hover:to-[#2E75B6] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 min-h-[44px]"
               title="Rellena antecedentes negativos estándar en 1-click"
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -1438,7 +1460,7 @@ export function HistoriaClinicaSuite(props: Props) {
             <button
               type="button"
               onClick={() => ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile)}
-              className="px-2.5 py-1.5 rounded-md text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 min-h-[36px]"
+              className="px-2.5 py-1.5 rounded-md text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 min-h-[44px]"
               title="Generar y previsualizar expediente clínico oficial en PDF"
             >
               <Printer className="w-3.5 h-3.5 text-[#1F4E79] dark:text-blue-400" />
@@ -1506,7 +1528,7 @@ export function HistoriaClinicaSuite(props: Props) {
             <button
               type="button"
               onClick={() => setIsFullScreen((prev) => !prev)}
-              className="p-2 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition border border-slate-300 dark:border-slate-700 min-h-[36px] min-w-[36px] flex items-center justify-center"
+              className="p-2 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition border border-slate-300 dark:border-slate-700 min-h-[44px] min-w-[44px] flex items-center justify-center"
               title={isFullScreen ? 'Salir de pantalla completa' : 'Modo Focus / Pantalla Completa'}
               aria-label={isFullScreen ? 'Salir de pantalla completa' : 'Ampliar historia clínica a pantalla completa'}
               aria-pressed={isFullScreen}
@@ -3159,7 +3181,7 @@ export function HistoriaClinicaSuite(props: Props) {
           <button
             type="button"
             onClick={() => setToastNotification(null)}
-            className="shrink-0 p-2 rounded hover:bg-black/10 transition min-h-[36px] min-w-[36px] flex items-center justify-center"
+            className="shrink-0 p-2 rounded hover:bg-black/10 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
             title="Cerrar notificación"
           >
             <X className="w-4 h-4" />

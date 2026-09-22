@@ -14,6 +14,8 @@ const OVERLAY_LABELS: Record<string, string> = {
   'patient-row-menu': 'Opciones del paciente',
   'nota-mas-menu': 'Más acciones de nota',
   'nueva-nota-confirm': 'Confirmar nueva nota',
+  'accessibility-modal': 'Accesibilidad',
+  'patients-queue': 'Cola de pacientes',
 };
 
 /**

@@ -115,8 +115,23 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
               className="bg-red-950/80 border border-red-500/80 text-red-200 text-xs sm:text-sm p-3.5 rounded-xl flex items-start gap-2.5 shadow-sm animate-in fade-in"
               role="alert"
             >
-              <div className="p-1 rounded-md bg-red-900/50 text-red-300 shrink-0">⚠️</div>
-              <div className="leading-relaxed">{error}</div>
+              <div className="p-1 rounded-md bg-red-900/50 text-red-300 shrink-0" aria-hidden>
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="leading-relaxed">{error}</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!username.trim() || !password.trim() || loading) return;
+                    void onLogin(username.trim(), password);
+                  }}
+                  disabled={loading || !username.trim() || !password.trim()}
+                  className="inline-flex items-center justify-center min-h-[44px] px-3 py-2 rounded-lg bg-red-800/80 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  Reintentar
+                </button>
+              </div>
             </div>
           )}
 

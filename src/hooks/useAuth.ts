@@ -330,9 +330,14 @@ export function useAuth() {
       } else if (code === 'auth/too-many-requests') {
         message = 'Demasiados intentos fallidos. Espere unos minutos e intente de nuevo.';
       } else if (code === 'auth/operation-not-allowed') {
-        message = 'Habilite "Correo/Contraseña" en Firebase Console → Authentication.';
+        message = 'El acceso por usuario/contraseña no está habilitado. Contacte a sistemas.';
+      } else if (code === 'auth/network-request-failed') {
+        message = 'Sin conexión. Verifique su red e intente de nuevo.';
+      } else if (code === 'auth/user-disabled') {
+        message = 'Esta cuenta está deshabilitada. Contacte a administración.';
       } else {
-        message = (err as { message?: string }).message ?? message;
+        // Never surface raw Firebase / SDK strings to clinicians
+        message = 'No se pudo iniciar sesión. Verifique sus datos e intente de nuevo.';
       }
       setError(message);
       throw new Error(message);

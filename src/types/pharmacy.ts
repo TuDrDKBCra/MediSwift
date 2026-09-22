@@ -32,6 +32,9 @@ export interface PharmacyRequest {
   acceptedBy?: string;
   dispatchedAt?: string;
   dispatchedBy?: string;
+  rejectedAt?: string;
+  rejectedBy?: string;
+  rejectNotes?: string;
 }
 
 export function requestAreaForRole(role: UserRole): RequestArea {

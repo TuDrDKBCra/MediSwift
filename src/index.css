@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    --ms-bottom-chrome: calc(3.75rem + env(safe-area-inset-bottom, 0px));
     --mdc-navy: #0B2F64;
     --mdc-teal: #1F4E79;
     --mdc-gold: #d97706;
@@ -583,7 +584,7 @@
   /* Espacio para barra inferior móvil + notch */
   .has-mobile-nav main,
   .has-mobile-nav .flex-1.overflow-y-auto {
-    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(var(--ms-bottom-chrome, 3.75rem) + 0.75rem);
   }
 
   @media (min-width: 768px) {
@@ -1565,4 +1566,14 @@ html.dark .hc-sheet select {
   #contenido-principal {
     min-width: 0;
   }
+}
+
+/* VoBo: high-traffic chrome panels that must follow theme (HC paper stays .hc-sheet light) */
+.ms-chrome-panel {
+  @apply bg-white text-slate-900 border-slate-200;
+}
+.dark .ms-chrome-panel,
+html.dark .ms-chrome-panel,
+[data-theme='dark'] .ms-chrome-panel {
+  @apply bg-slate-900 text-slate-100 border-slate-700;
 }

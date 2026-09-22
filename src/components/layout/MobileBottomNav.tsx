@@ -103,7 +103,7 @@ export function MobileBottomNav({
             ref={morePanelRef}
             tabIndex={-1}
             className="md:hidden fixed inset-x-0 z-[65] bg-[#0B2F64] border-t border-slate-700 rounded-t-3xl p-4 shadow-[0_-12px_32px_rgba(0,0,0,0.4)] animate-in slide-in-from-bottom duration-200 max-h-[min(70vh,calc(100dvh-5rem))] flex flex-col min-h-0"
-            style={{ bottom: 'calc(3.75rem + env(safe-area-inset-bottom, 0px))' }}
+            style={{ bottom: 'var(--ms-bottom-chrome, calc(3.75rem + env(safe-area-inset-bottom, 0px)))' }}
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-more-title"
@@ -230,7 +230,7 @@ export function MobileBottomNav({
       </OverlayPortal>
 
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-[#0B2F64] border-t border-slate-700 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.3)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-[#0B2F64] border-t border-slate-700 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.3)] pb-[env(safe-area-inset-bottom,0px)]"
         aria-label="Navegación principal móvil"
       >
         <div className="flex items-stretch px-1">

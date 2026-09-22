@@ -4,6 +4,9 @@ import { STATUS_CONFIG } from '../../constants/patientStatus';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatReceptionDateTime } from '../../utils/datetime';
 import { ChevronLeft } from '../../constants/icons';
+import { useRef, useCallback, useEffect, useState } from 'react';
+import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
@@ -35,8 +38,23 @@ export function PatientSidebar({
   onSelect,
   onClose,
 }: Props) {
+  const panelRef = useRef<HTMLElement>(null);
+  const close = useCallback(() => onClose?.(), [onClose]);
+  const [isMobileOverlay, setIsMobileOverlay] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileOverlay(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  const trapActive = isOpen && isMobileOverlay;
+  useExclusiveOverlay('patients-queue', trapActive, close);
+  useFocusTrap(trapActive, panelRef, { onEscape: close });
+
   return (
     <aside
+      ref={panelRef}
       className={`transition-all duration-200 border-r flex flex-col shrink-0 his-sidebar z-[45] md:z-auto min-h-0 min-w-0
         fixed md:relative inset-y-0 left-0 top-[var(--app-header-offset,3.5rem)] md:top-auto h-[calc(100dvh-var(--app-header-offset,3.5rem))] md:h-full md:max-h-full shadow-2xl md:shadow-none
         ${isOpen
@@ -53,7 +71,7 @@ export function PatientSidebar({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700/50 transition flex items-center gap-1 text-xs font-semibold"
+            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-300 dark:hover:bg-slate-700/50 transition flex items-center gap-1 text-xs font-semibold min-h-[44px] min-w-[44px]"
             aria-label="Colapsar panel de pacientes"
             title="Colapsar panel de pacientes"
           >
@@ -68,7 +86,7 @@ export function PatientSidebar({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Buscar folio, nombre…"
-          className={`w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-mdc-teal min-h-[40px] ${theme.input}`}
+          className={`w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-mdc-teal min-h-[44px] ${theme.input}`}
           aria-label="Buscar paciente por folio o nombre"
         />
 

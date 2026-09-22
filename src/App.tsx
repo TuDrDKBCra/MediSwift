@@ -147,6 +147,14 @@ export default function App() {
     updateSettings: updateA11ySettings,
     resetToDefaults: resetA11yDefaults,
   } = useUserAccessibility(uiProfile);
+
+  const handleSetThemeMode = useCallback(
+    (next: typeof mode) => {
+      setThemeMode(next);
+      void updateA11ySettings({ themeMode: next });
+    },
+    [setThemeMode, updateA11ySettings],
+  );
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
   const [isPresentationOpen, setIsPresentationOpen] = useState(false);
   const [isPlatformStatusOpen, setIsPlatformStatusOpen] = useState(false);
@@ -435,7 +443,7 @@ export default function App() {
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
           onNewPatient={() => modals.setShowReceptionModal(true)}
           onToggleTheme={toggleTheme}
-          onSetThemeMode={setThemeMode}
+          onSetThemeMode={handleSetThemeMode}
           onLogout={handleLogout}
           onChangePassword={() => modals.setShowPasswordModal(true)}
           onAccountSettings={() => modals.setShowAccountSettings(true)}
@@ -633,7 +641,7 @@ export default function App() {
           isDark={isDark}
           onToggleTheme={toggleTheme}
           themeMode={mode}
-          onSetThemeMode={setThemeMode}
+          onSetThemeMode={handleSetThemeMode}
           settings={a11ySettings}
           onUpdateSettings={updateA11ySettings}
           onResetToDefaults={resetA11yDefaults}

@@ -18,7 +18,7 @@ export const DEFAULT_ACCESSIBILITY_SETTINGS: UserAccessibilitySettings = {
   textWeight: 'standard',
   layoutDensity: 'standard',
   fontFamily: 'plus-jakarta',
-  themeMode: 'light',
+  themeMode: 'system',
 };
 
 export const TEXT_SIZE_OPTIONS: {

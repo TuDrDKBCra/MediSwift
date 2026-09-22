@@ -118,7 +118,7 @@ export function SegurosHub({
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-4">
+    <div className="w-full min-w-0 overflow-x-hidden max-w-7xl mx-auto space-y-4">
       {/* Sub-Pestaña 1: Cobranza y Cuentas de Pacientes con Live HospitalReceiptPanel */}
       {activeSubTab === 'cobranza' && (
         <div className="space-y-4">

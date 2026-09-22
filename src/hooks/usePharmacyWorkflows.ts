@@ -28,6 +28,7 @@ export interface UsePharmacyWorkflowsOptions {
   }) => Promise<string | void>;
 
   markAccepted: (id: string, by: string) => Promise<void>;
+  markRejected: (id: string, by: string, notes?: string) => Promise<void>;
   markDispatched: (id: string, by: string) => Promise<void>;
   decrementMedStock: (
     medId: string,
@@ -50,6 +51,7 @@ export function usePharmacyWorkflows({
   canRequestPharmacy,
   createRequest,
   markAccepted,
+  markRejected,
   markDispatched,
   decrementMedStock,
   triggerNotification,
@@ -81,7 +83,7 @@ export function usePharmacyWorkflows({
   );
 
   const handleAcceptRequest = useCallback(
-    async (request: PharmacyRequest) => {
+    async (request: PharmacyRequest, _notes?: string) => {
       const status = request.status ?? 'pendiente';
       if (status !== 'pendiente') throw new Error('La solicitud ya fue procesada');
       await markAccepted(request.id, senderName);
@@ -90,8 +92,18 @@ export function usePharmacyWorkflows({
     [markAccepted, senderName, triggerNotification],
   );
 
+  const handleRejectRequest = useCallback(
+    async (request: PharmacyRequest, notes?: string) => {
+      const status = request.status ?? 'pendiente';
+      if (status !== 'pendiente') throw new Error('La solicitud ya fue procesada');
+      await markRejected(request.id, senderName, notes);
+      triggerNotification('Solicitud rechazada / cancelada', 'warning');
+    },
+    [markRejected, senderName, triggerNotification],
+  );
+
   const handleDispatchRequest = useCallback(
-    async (request: PharmacyRequest) => {
+    async (request: PharmacyRequest, _notes?: string) => {
       const status = request.status ?? 'pendiente';
       if (status !== 'aceptada') {
         throw new Error('Primero debe aceptar la solicitud antes de despachar');
@@ -113,9 +125,13 @@ export function usePharmacyWorkflows({
   );
 
   const handlePharmacyAction = useCallback(
-    async (action: (request: PharmacyRequest) => Promise<void>, request: PharmacyRequest) => {
+    async (
+      action: (request: PharmacyRequest, notes?: string) => Promise<void>,
+      request: PharmacyRequest,
+      notes?: string,
+    ) => {
       try {
-        await action(request);
+        await action(request, notes);
       } catch (e) {
         console.error(e);
         triggerNotification(e instanceof Error ? e.message : 'Error en farmacia', 'error');
@@ -128,6 +144,7 @@ export function usePharmacyWorkflows({
   return {
     handlePharmacyRequest,
     handleAcceptRequest,
+    handleRejectRequest,
     handleDispatchRequest,
     handlePharmacyAction,
   };

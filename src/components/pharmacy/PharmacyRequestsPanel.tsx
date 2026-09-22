@@ -12,6 +12,7 @@ interface Props {
   medStock: Med[];
   readOnly?: boolean;
   onAccept: (request: PharmacyRequest) => Promise<void>;
+  onReject?: (request: PharmacyRequest, notes?: string) => Promise<void>;
   onDispatch: (request: PharmacyRequest) => Promise<void>;
 }
 
@@ -22,6 +23,7 @@ function RequestCard({
   readOnly,
   busy,
   onAccept,
+  onReject,
   onDispatch,
 }: {
   req: PharmacyRequest;
@@ -30,6 +32,7 @@ function RequestCard({
   readOnly?: boolean;
   busy: boolean;
   onAccept: (r: PharmacyRequest) => Promise<void>;
+  onReject?: (r: PharmacyRequest) => Promise<void>;
   onDispatch: (r: PharmacyRequest) => Promise<void>;
 }) {
   const status = req.status ?? 'pendiente';
@@ -69,15 +72,27 @@ function RequestCard({
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
           {status === 'pendiente' && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onAccept(req)}
-              className="his-btn-secondary text-xs flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <ClipboardCheck className="w-4 h-4" strokeWidth={1.75} />
-              {busy ? 'Procesando…' : 'Aceptar solicitud'}
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onAccept(req)}
+                className="his-btn-secondary text-xs min-h-[44px] flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <ClipboardCheck className="w-4 h-4" strokeWidth={1.75} />
+                {busy ? 'Procesando…' : 'Aceptar solicitud'}
+              </button>
+              {onReject && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onReject(req)}
+                  className="his-btn-ghost text-xs min-h-[44px] flex items-center gap-1.5 text-red-600 disabled:opacity-50"
+                >
+                  {busy ? 'Procesando…' : 'Rechazar'}
+                </button>
+              )}
+            </>
           )}
           {status === 'aceptada' && (
             <button
@@ -106,6 +121,7 @@ export function PharmacyRequestsPanel({
   medStock,
   readOnly,
   onAccept,
+  onReject,
   onDispatch,
 }: Props) {
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -134,6 +150,11 @@ export function PharmacyRequestsPanel({
   const handleDispatch = useCallback(
     (req: PharmacyRequest) => wrapAction(req, onDispatch),
     [wrapAction, onDispatch],
+  );
+
+  const handleReject = useCallback(
+    (req: PharmacyRequest) => (onReject ? wrapAction(req, onReject) : Promise.resolve()),
+    [wrapAction, onReject],
   );
 
   const pending = requests.filter((r) => (r.status ?? 'pendiente') === 'pendiente');
@@ -183,6 +204,7 @@ export function PharmacyRequestsPanel({
                     readOnly={readOnly}
                     busy={processingId === req.id}
                     onAccept={handleAccept}
+                    onReject={onReject ? handleReject : undefined}
                     onDispatch={handleDispatch}
                   />
                 ))}
@@ -204,6 +226,7 @@ export function PharmacyRequestsPanel({
                     readOnly={readOnly}
                     busy={processingId === req.id}
                     onAccept={handleAccept}
+                    onReject={onReject ? handleReject : undefined}
                     onDispatch={handleDispatch}
                   />
                 ))}

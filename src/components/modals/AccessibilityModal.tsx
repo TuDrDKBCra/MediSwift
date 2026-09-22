@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { Theme } from '../../types';
 import {
   X,
@@ -49,6 +51,15 @@ export function AccessibilityModal({
 }: Props) {
   const [localSettings, setLocalSettings] = useState<UserAccessibilitySettings>(settings);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const dialogPanelRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => onClose(), [onClose]);
+  useExclusiveOverlay('accessibility-modal', isOpen, close);
+  useFocusTrap(isOpen, dialogPanelRef, { onEscape: close, initialFocusRef: closeBtnRef });
+
+  useEffect(() => {
+    if (isOpen) setLocalSettings(settings);
+  }, [isOpen, settings]);
 
   if (!isOpen) return null;
 
@@ -66,8 +77,9 @@ export function AccessibilityModal({
       textWeight: 'standard',
       layoutDensity: 'standard',
       fontFamily: 'plus-jakarta',
-      themeMode: themeMode === 'system' ? undefined : (isDark ? 'dark' : 'light'),
+      themeMode: 'system',
     });
+    if (onSetThemeMode) onSetThemeMode('system');
   };
 
   const handleSaveAndClose = async () => {
@@ -85,8 +97,13 @@ export function AccessibilityModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="a11y-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
+        ref={dialogPanelRef}
+        tabIndex={-1}
         className={`w-full max-w-2xl max-h-[92vh] flex flex-col rounded-2xl shadow-2xl border ${theme.panel} overflow-hidden`}
       >
         {/* Encabezado */}
@@ -105,9 +122,10 @@ export function AccessibilityModal({
             </div>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+            className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label="Cerrar ventana de accesibilidad"
           >
             <X className="w-5 h-5" />
@@ -127,7 +145,7 @@ export function AccessibilityModal({
               onChange={(m) => {
                 if (onSetThemeMode) onSetThemeMode(m);
                 else if ((m === 'dark') !== isDark) onToggleTheme();
-                handleChange({ themeMode: m === 'system' ? undefined : m });
+                handleChange({ themeMode: m });
               }}
             />
             <p className="text-[11px] text-slate-500 dark:text-slate-400">

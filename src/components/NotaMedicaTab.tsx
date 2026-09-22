@@ -2,6 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { OverlayPortal } from './ui/OverlayPortal';
 import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import {
+  FORCE_NEW_NOTE_EVENT,
+  peekForceNewNote,
+  clearForceNewNote,
+} from '../lib/forceNewNote';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
 import {
@@ -143,13 +148,19 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
     return () => document.removeEventListener('mousedown', onDoc);
   }, [moreOpen, closeMore]);
   useEffect(() => {
-    try {
-      const key = `mediswift_force_new_note_${patient.id}`;
-      if (sessionStorage.getItem(key) === '1') {
-        sessionStorage.removeItem(key);
+    if (peekForceNewNote(patient.id)) {
+      clearForceNewNote(patient.id);
+      setConfirmNew(true);
+    }
+    const onForce = (e: Event) => {
+      const id = (e as CustomEvent<{ patientId?: string }>).detail?.patientId;
+      if (id && id === patient.id) {
+        clearForceNewNote(patient.id);
         setConfirmNew(true);
       }
-    } catch {}
+    };
+    window.addEventListener(FORCE_NEW_NOTE_EVENT, onForce);
+    return () => window.removeEventListener(FORCE_NEW_NOTE_EVENT, onForce);
   }, [patient.id]);
 
   const [iframeError, setIframeError] = useState(false);

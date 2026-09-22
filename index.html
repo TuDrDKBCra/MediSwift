@@ -18,6 +18,37 @@
     <meta name="theme-color" content="#0f1f33" />
     <meta name="application-name" content="MediSwift" />
     <title>MediSwift HIS</title>
+    <script>
+      /* Early theme boot — avoid FOUC before React hydrates */
+      (function () {
+        try {
+          var KEY = 'mediswift-theme';
+          var LEGACY = 'medicaciudad-theme';
+          var mode = localStorage.getItem(KEY) || localStorage.getItem(LEGACY) || 'system';
+          if (mode !== 'light' && mode !== 'dark' && mode !== 'system') mode = 'system';
+          function resolve() {
+            if (mode === 'system') {
+              return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            return mode;
+          }
+          function apply(resolved) {
+            document.documentElement.setAttribute('data-theme', resolved);
+            document.documentElement.classList.toggle('dark', resolved === 'dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0B132B' : '#0B2F64');
+          }
+          apply(resolve());
+          if (mode === 'system' && window.matchMedia) {
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+              if ((localStorage.getItem(KEY) || localStorage.getItem(LEGACY) || 'system') === 'system') {
+                apply(resolve());
+              }
+            });
+          }
+        } catch (e) { /* ignore */ }
+      })();
+    </script>
   </head>
   <body>
     <div id="boot-splash" role="status" aria-live="polite" aria-label="Iniciando MediSwift">

@@ -82,8 +82,18 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
     });
   }, []);
 
+  const markRejected = useCallback(async (requestId: string, rejectedBy: string, notes?: string) => {
+    await updateDoc(doc(db, 'pharmacy_requests', requestId), {
+      status: 'cancelado',
+      rejectedAt: new Date().toISOString(),
+      rejectedBy,
+      rejectNotes: notes ?? null,
+      updatedAt: serverTimestamp(),
+    });
+  }, []);
+
   const pendingCount = requests.filter((r) => r.status === 'pendiente').length;
   const acceptedCount = requests.filter((r) => r.status === 'aceptada').length;
 
-  return { requests, loading, pendingCount, acceptedCount, createRequest, markAccepted, markDispatched };
+  return { requests, loading, pendingCount, acceptedCount, createRequest, markAccepted, markRejected, markDispatched };
 }

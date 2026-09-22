@@ -162,6 +162,7 @@ export function UrgenciasWorkspace({
         onStatusFilter={setStatusFilter}
         onSelect={(id) => {
           onSelectPatient(id);
+          setIsSidebarOpen(false);
         }}
         onClose={() => setIsSidebarOpen(false)}
       />
@@ -171,7 +172,7 @@ export function UrgenciasWorkspace({
         <button
           type="button"
           onClick={() => setIsSidebarOpen(true)}
-          className="fixed left-0 top-28 z-30 bg-mdc-navy hover:bg-blue-800 text-white py-2 px-2 rounded-r-xl shadow-xl border border-l-0 border-cyan-400/50 flex items-center gap-1 text-xs font-bold transition-all"
+          className="fixed left-0 top-28 z-30 bg-mdc-navy hover:bg-blue-800 text-white py-2 px-2.5 rounded-r-xl shadow-xl border border-l-0 border-cyan-400/50 flex items-center gap-1 text-xs font-bold transition-all min-h-[44px]"
           title="Abrir lista de pacientes"
           aria-label="Abrir lista de pacientes"
         >
@@ -217,9 +218,14 @@ export function UrgenciasWorkspace({
                     onTabChange(tab);
                   }}
                   onSelectClinicalFormat={(formatId) => {
+                    const id = formatId === 'receta' ? 'nota_receta' : formatId === 'urgencias' ? 'nota_ingreso' : formatId;
+                    if (id === 'nota_receta' || formatId === 'receta') {
+                      onTabChange('receta');
+                      return;
+                    }
                     onTabChange('nota');
                     try {
-                      localStorage.setItem(`mediswift_active_format_${activePatient.id}`, formatId);
+                      localStorage.setItem(`mediswift_active_format_${activePatient.id}`, id);
                     } catch {}
                   }}
                   compact={true}
@@ -343,9 +349,14 @@ export function UrgenciasWorkspace({
                 onClosePatient={() => onSelectPatient('')}
                 onOpenHistoriaClinica={() => onTabChange('nota')}
                 onSelectClinicalFormat={(formatId) => {
+                  const id = formatId === 'receta' ? 'nota_receta' : formatId === 'urgencias' ? 'nota_ingreso' : formatId;
+                  if (id === 'nota_receta' || formatId === 'receta') {
+                    onTabChange('receta');
+                    return;
+                  }
                   onTabChange('nota');
                   try {
-                    localStorage.setItem(`mediswift_active_format_${activePatient.id}`, formatId);
+                    localStorage.setItem(`mediswift_active_format_${activePatient.id}`, id);
                   } catch {}
                 }}
               />

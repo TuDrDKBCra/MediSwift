@@ -25,6 +25,7 @@ import { FormatoEditorModal } from './clinical/FormatoEditorModal';
 import { subscribeClinicalNotes, hardDeleteNote, softDeleteNoteInGrace, updateNoteInGrace } from '../services/clinicalNotesService';
 import type { ClinicalNoteRecord } from '../types/clinicalNote';
 import { canHardDeleteDocument } from '../utils/documentLock';
+import { requestForceNewNote } from '../lib/forceNewNote';
 
 interface Props {
   patient: Patient;
@@ -154,7 +155,7 @@ export function PatientVisitHub({
           <button
             type="button"
             onClick={() => {
-              try { sessionStorage.setItem(`mediswift_force_new_note_${patient.id}`, '1'); } catch { /* storage unavailable */ }
+              requestForceNewNote(patient.id);
               onOpenTab('nota');
             }}
             className="his-btn-primary text-xs min-h-[44px] px-3 inline-flex items-center gap-1.5"
@@ -209,7 +210,7 @@ export function PatientVisitHub({
               <button
                 type="button"
                 onClick={() => {
-                  try { sessionStorage.setItem(`mediswift_force_new_note_${patient.id}`, '1'); } catch { /* storage unavailable */ }
+                  requestForceNewNote(patient.id);
                   onOpenTab('nota');
                 }}
                 disabled={readOnly || !canWrite}
