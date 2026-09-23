@@ -14312,7 +14312,7 @@ function iniciarAutoguardado() {
   if (!area) return;
   area.addEventListener('input', programarAutoguardado, true);
   area.addEventListener('change', programarAutoguardado, true);
-  window.addEventListener('beforeunload', () => {
+  window.addEventListener('beforeunload', (ev) => {
     try {
       syncNombreCompleto();
       localStorage.setItem('hc_nom004_ultimo', JSON.stringify(getFormData()));
@@ -14323,6 +14323,11 @@ function iniciarAutoguardado() {
           // no await en unload
           syncPatientToCloud(entry);
         }
+      }
+      // Soft dirty-guard: si hay ediciones recientes pendientes de autosave, avisar
+      if (_autosaveTimer || (Date.now() - _lastLocalEditAt < 2000)) {
+        ev.preventDefault();
+        ev.returnValue = '';
       }
     } catch (e) {}
   });

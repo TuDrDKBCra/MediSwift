@@ -359,62 +359,105 @@ export function HistoriaClinicaSuite(props: Props) {
   const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'draft' | 'saved' | 'error'>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const isFirstRender = useRef(true);
+  const cloudDraftIdRef = useRef<string | undefined>(draftNote?.id);
+  const dirtyRef = useRef(false);
 
-  // Autoguardado de borrador local (no se publica en el expediente hasta dar clic en Guardar)
+  useEffect(() => {
+    cloudDraftIdRef.current = draftNote?.id;
+  }, [draftNote?.id]);
+
+  // Dirty-guard: avisar al cerrar/recargar si hay borrador pendiente
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!dirtyRef.current || readOnly || fieldsLocked) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [readOnly, fieldsLocked]);
+
+  // Autoguardado: local + payload Ache-Swift + borrador en nube (clinicalNotes)
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
-    if (fieldsLocked) return;
+    if (fieldsLocked || readOnly) return;
 
+    dirtyRef.current = true;
     setAutosaveStatus('saving');
     const timer = setTimeout(() => {
-      try {
-        const compiled = compileNotaMedicaText(nota);
-        const payload: NotaMedicaNom004 = {
-          ...nota,
-          tipoModalidad: modalidad,
-        };
-
-        // 1. Guardar copia local del borrador (no publicado en Firestore)
+      void (async () => {
         try {
-          localStorage.setItem(
-            `mediswift_draft_hc_${patient.id}`,
-            JSON.stringify({ nota: payload, updatedAt: Date.now() }),
-          );
-        } catch (e) {}
-
-        // 2. Sincronizar payload compartido para Ache-Swift
-        try {
-          const asPayload = {
-            id: patient.id,
-            folio: patient.id,
-            nombre: patient.nombre,
-            edad: patient.edad,
-            sexo: patient.sexo,
-            aseguradora: patient.aseguradora,
-            diagnostico: payload.diagnostico || patient.diagnostico,
-            signos: patient.signosVitales,
-            nota: compiled,
-            hc: payload,
-            timestamp: Date.now(),
-            _sync_origin: 'mediswift_continuous_canvas',
+          const compiled = compileNotaMedicaText(nota);
+          const payload: NotaMedicaNom004 = {
+            ...nota,
+            tipoModalidad: modalidad,
           };
-          localStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
-          sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
-        } catch (e) {}
 
-        setAutosaveStatus('draft');
-        setLastSavedAt(new Date());
-      } catch (err) {
-        console.error('Error al guardar borrador local:', err);
-        setAutosaveStatus('error');
-      }
+          try {
+            localStorage.setItem(
+              `mediswift_draft_hc_${patient.id}`,
+              JSON.stringify({ nota: payload, updatedAt: Date.now() }),
+            );
+          } catch {
+            /* storage unavailable */
+          }
+
+          try {
+            const asPayload = {
+              id: patient.id,
+              folio: patient.id,
+              nombre: patient.nombre,
+              edad: patient.edad,
+              sexo: patient.sexo,
+              aseguradora: patient.aseguradora,
+              diagnostico: payload.diagnostico || patient.diagnostico,
+              signos: patient.signosVitales,
+              nota: compiled,
+              hc: payload,
+              timestamp: Date.now(),
+              _sync_origin: 'mediswift_continuous_canvas',
+            };
+            localStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
+            sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
+          } catch {
+            /* storage unavailable */
+          }
+
+          // Soft VoBo: subir borrador a clinicalNotes (nube), no cierra la nota
+          if (compiled.trim().length > 0 && profile) {
+            try {
+              const actor = actorFromProfile(profile);
+              const id = await upsertDraftNote({
+                patientId: patient.id,
+                kind: noteKind,
+                title: 'Historia clínica',
+                body: compiled,
+                autorNombre: actor.actorNombre,
+                autorCedula: actor.actorCedula,
+                autorUid: actor.actorUid,
+                existingDraftId: cloudDraftIdRef.current,
+              });
+              cloudDraftIdRef.current = id;
+            } catch (cloudErr) {
+              console.warn('Autosave nube (clinicalNotes) diferido:', cloudErr);
+            }
+          }
+
+          dirtyRef.current = false;
+          setAutosaveStatus('draft');
+          setLastSavedAt(new Date());
+        } catch (err) {
+          console.error('Error al guardar borrador:', err);
+          setAutosaveStatus('error');
+        }
+      })();
     }, 1200);
 
     return () => clearTimeout(timer);
-  }, [nota, modalidad, patient.id, fieldsLocked]);
+  }, [nota, modalidad, patient.id, fieldsLocked, readOnly, profile, noteKind]);
 
   const updateField = (key: keyof NotaMedicaNom004, value: string) => {
     setNota((prev) => {
@@ -1006,6 +1049,7 @@ export function HistoriaClinicaSuite(props: Props) {
         );
       } catch (e) {}
 
+      dirtyRef.current = false;
       setAutosaveStatus('saved');
       setLastSavedAt(new Date());
       lock.lock();
