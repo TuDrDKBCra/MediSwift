@@ -10175,6 +10175,7 @@ function programarAutoguardado() {
   setAutosaveStatus('Sincronizando…', 'saving');
   clearTimeout(_autosaveTimer);
   _autosaveTimer = setTimeout(() => {
+    _autosaveTimer = null; // dirty-guard: only truthy while debounce pending
     try {
       syncNombreCompleto();
       const data = getFormData();
