@@ -456,40 +456,47 @@ export function BrandingUploadsSection({ theme, active }: Props) {
         {busy && <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none text-mdc-blue" aria-hidden />}
       </div>
 
-      {/* aria-live único de esta sección */}
-      <div id={statusId} className="sr-only" aria-live="polite" aria-atomic="true">
-        {localError || branding.statusMessage || ''}
-      </div>
-
-      {(localError || branding.statusMessage) && (
-        <div
-          role="status"
-          className={`flex items-start gap-2 text-xs px-3 py-2.5 rounded-xl border ${
-            localError
-              ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200'
-              : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
-          }`}
-          data-testid="branding-status"
-        >
-          {localError ? (
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-          ) : (
-            <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-          )}
-          <span>{localError || branding.statusMessage}</span>
-          <button
-            type="button"
-            className="ml-auto min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue"
-            aria-label="Cerrar mensaje"
-            onClick={() => {
-              setLocalError(null);
-              branding.clearStatus();
-            }}
+      {(localError || branding.statusMessage) && (() => {
+        const msg = localError || branding.statusMessage || '';
+        const isError = Boolean(localError);
+        const isWarning =
+          !isError &&
+          /CORS|bloqueó|referencia URL|url-ref|como referencia/i.test(msg);
+        const tone = isError
+          ? 'border-red-400 dark:border-red-700 bg-red-50 dark:bg-red-950/50 text-red-900 dark:text-red-100'
+          : isWarning
+            ? 'border-amber-500 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/45 text-amber-950 dark:text-amber-100'
+            : 'border-emerald-400 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100';
+        return (
+          <div
+            id={statusId}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className={`flex items-start gap-2 text-xs px-3 py-2.5 rounded-xl border ${tone}`}
+            data-testid="branding-status"
+            data-tone={isError ? 'error' : isWarning ? 'warning' : 'success'}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+            {isError || isWarning ? (
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+            ) : (
+              <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+            )}
+            <span>{msg}</span>
+            <button
+              type="button"
+              className="ml-auto min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue"
+              aria-label="Cerrar mensaje"
+              onClick={() => {
+                setLocalError(null);
+                branding.clearStatus();
+              }}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Logos por hospital */}
       <div className={`rounded-xl border p-4 space-y-3 ${theme.border} ${theme.panel}`}>
@@ -538,18 +545,27 @@ export function BrandingUploadsSection({ theme, active }: Props) {
                 {entry.hospitalName}{' '}
                 <span className="font-normal normal-case">({entry.hospitalId})</span>
               </p>
-              <label className={`block text-[11px] font-bold uppercase mb-1 ${theme.muted}`}>
-                Alt del logo *
-              </label>
-              <input
-                type="text"
-                value={logoAltDraft[entry.hospitalId] ?? entry.logo?.alt ?? ''}
-                onChange={(e) =>
-                  setLogoAltDraft((p) => ({ ...p, [entry.hospitalId]: e.target.value }))
-                }
-                className={`w-full min-h-[44px] px-3 rounded-lg border text-sm mb-2 ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
-                placeholder={`Logo de ${entry.hospitalName}`}
-              />
+              {!entry.logo && (
+                <>
+                  <label
+                    htmlFor={`logo-alt-${entry.hospitalId}`}
+                    className={`block text-[11px] font-bold uppercase mb-1 ${theme.muted}`}
+                  >
+                    Texto alternativo del logo *
+                  </label>
+                  <input
+                    id={`logo-alt-${entry.hospitalId}`}
+                    type="text"
+                    value={logoAltDraft[entry.hospitalId] ?? ''}
+                    onChange={(e) =>
+                      setLogoAltDraft((p) => ({ ...p, [entry.hospitalId]: e.target.value }))
+                    }
+                    required
+                    className={`w-full min-h-[44px] px-3 rounded-lg border text-sm mb-2 ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
+                    placeholder={`Logo de ${entry.hospitalName}`}
+                  />
+                </>
+              )}
               {entry.logo ? (
                 <AssetCard
                   asset={entry.logo}
@@ -764,7 +780,12 @@ export function BrandingUploadsSection({ theme, active }: Props) {
               Vista previa {webPreview.mode === 'url-ref' ? '(referencia URL)' : '(descargada)'}
             </p>
             {webPreview.message && (
-              <p className="text-xs text-amber-800 dark:text-amber-200">{webPreview.message}</p>
+              <p
+                className="flex items-start gap-2 text-xs px-2.5 py-2 rounded-lg border border-amber-500 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/45 text-amber-950 dark:text-amber-100"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden />
+                <span>{webPreview.message}</span>
+              </p>
             )}
             <img
               src={webPreview.previewUrl}
