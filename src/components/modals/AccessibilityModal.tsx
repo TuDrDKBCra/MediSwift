@@ -23,7 +23,6 @@ import {
   DENSITY_OPTIONS,
   ACCESSIBILITY_FONT_OPTIONS,
 } from '../../types/accessibility';
-import { BrandingUploadsSection } from '../settings/BrandingUploadsSection';
 
 interface Props {
   isOpen: boolean;
@@ -305,12 +304,7 @@ export function AccessibilityModal({
             </div>
           </section>
 
-          {/* 6. Imágenes y marca */}
-          <section className="space-y-2 border-t border-slate-200 dark:border-slate-700 pt-6">
-            <BrandingUploadsSection theme={theme} isDark={isDark} active={isOpen} />
-          </section>
-
-          {/* 7. Caja de Vista Previa en Vivo */}
+          {/* 6. Caja de Vista Previa en Vivo */}
           <div className="p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/80 space-y-2">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
               <span>Vista previa en vivo</span>

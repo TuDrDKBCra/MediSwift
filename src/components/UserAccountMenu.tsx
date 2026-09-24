@@ -17,6 +17,7 @@ import {
   FileText,
   Download,
   SlidersHorizontal,
+  Building2,
 } from '../constants/icons';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { ThemeToggle } from './ThemeToggle';
@@ -40,6 +41,7 @@ interface Props {
   onRolePreview?: () => void;
   onOpenAppearance?: () => void;
   onOpenAccessibility?: () => void;
+  onOpenHospitalBranding?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
   onOpenPresentation?: () => void;
@@ -64,6 +66,7 @@ export function UserAccountMenu({
   onRolePreview,
   onOpenAppearance,
   onOpenAccessibility,
+  onOpenHospitalBranding,
   onOpenGeneralSettings,
   onOpenShortcuts,
   onOpenPresentation,
@@ -171,6 +174,21 @@ export function UserAccountMenu({
             >
               <SlidersHorizontal className="w-4 h-4 text-cyan-400" strokeWidth={2} />
               Accesibilidad
+            </button>
+          )}
+
+          {onOpenHospitalBranding && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                onOpenHospitalBranding();
+              }}
+              className="account-menu-item"
+            >
+              <Building2 className="w-4 h-4 text-teal-300" strokeWidth={2} />
+              Marca del hospital
             </button>
           )}
 

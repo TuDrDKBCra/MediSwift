@@ -49,6 +49,7 @@ interface Props {
   canOpenGeneralSettings?: boolean;
   onOpenAppearance?: () => void;
   onOpenAccessibility?: () => void;
+  onOpenHospitalBranding?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
   onOpenPresentation?: () => void;
@@ -95,6 +96,7 @@ export function Header({
   canOpenGeneralSettings,
   onOpenAppearance,
   onOpenAccessibility,
+  onOpenHospitalBranding,
   onOpenGeneralSettings,
   onOpenShortcuts,
   onOpenPresentation,
@@ -309,6 +311,7 @@ export function Header({
           canOpenGeneralSettings={canOpenGeneralSettings}
           onOpenAppearance={onOpenAppearance}
           onOpenAccessibility={onOpenAccessibility}
+          onOpenHospitalBranding={onOpenHospitalBranding}
           onOpenGeneralSettings={onOpenGeneralSettings}
           onOpenShortcuts={onOpenShortcuts}
           onOpenPresentation={onOpenPresentation}

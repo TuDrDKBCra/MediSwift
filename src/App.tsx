@@ -35,6 +35,7 @@ import { AppMainContent } from './components/layout/AppMainContent';
 import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary';
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
+import { HospitalBrandingModal } from './components/modals/HospitalBrandingModal';
 import { ExecutivePresentationModal } from './components/layout/ExecutivePresentationModal';
 import { PlatformStatusModal } from './components/layout/PlatformStatusModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
@@ -156,6 +157,7 @@ export default function App() {
     [setThemeMode, updateA11ySettings],
   );
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
+  const [isHospitalBrandingOpen, setIsHospitalBrandingOpen] = useState(false);
   const [isPresentationOpen, setIsPresentationOpen] = useState(false);
   const [isPlatformStatusOpen, setIsPlatformStatusOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -454,6 +456,7 @@ export default function App() {
           canOpenGeneralSettings={allowedSections.includes('configuracion')}
           onOpenAppearance={() => setActiveSection('apariencia')}
           onOpenAccessibility={() => setIsAccessibilityModalOpen(true)}
+          onOpenHospitalBranding={() => setIsHospitalBrandingOpen(true)}
           onOpenGeneralSettings={() => setActiveSection('configuracion')}
           onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
           onOpenPresentation={() => setIsPresentationOpen(true)}
@@ -647,6 +650,14 @@ export default function App() {
           onResetToDefaults={resetA11yDefaults}
         />
 
+        <HospitalBrandingModal
+          isOpen={isHospitalBrandingOpen}
+          onClose={() => setIsHospitalBrandingOpen(false)}
+          theme={theme}
+          isDark={isDark}
+          role={effectiveRole ?? profile?.role}
+        />
+
         <CommandPalette
           isOpen={isCommandPaletteOpen}
           onClose={() => setIsCommandPaletteOpen(false)}
@@ -672,6 +683,10 @@ export default function App() {
           onToggleTheme={toggleTheme}
           onOpenAccessibility={() => {
             setIsAccessibilityModalOpen(true);
+            setIsCommandPaletteOpen(false);
+          }}
+          onOpenHospitalBranding={() => {
+            setIsHospitalBrandingOpen(true);
             setIsCommandPaletteOpen(false);
           }}
         />

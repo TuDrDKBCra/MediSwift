@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, runTransaction } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
 import type {
@@ -6,6 +6,7 @@ import type {
   BrandingAssetKind,
   BrandingCatalog,
   HospitalLogoEntry,
+  PendingBrandingItem,
 } from '../types/branding';
 import { EMPTY_BRANDING_CATALOG } from '../types/branding';
 import {
@@ -20,11 +21,52 @@ import {
   isAllowedImageExt,
   faviconCandidateUrls,
 } from '../utils/brandingImageValidation';
+import {
+  listPendingBranding,
+  putPendingBranding,
+  removePendingBranding,
+} from '../utils/brandingPendingQueue';
 
 const FIRESTORE_REF = doc(db, 'settings', 'branding');
-const LOCAL_KEY = 'mediswift_branding_catalog_v1';
 
-export type BrandingSaveStatus = 'cloud' | 'local' | 'error';
+export type BrandingCloudErrorKind = 'permission' | 'unavailable' | 'other';
+
+export type BrandingSaveStatus = 'cloud' | 'pending' | 'error';
+
+export function classifyBrandingError(err: unknown): {
+  kind: BrandingCloudErrorKind;
+  message: string;
+} {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as { code?: string }).code || '')
+      : '';
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  if (
+    code.includes('permission-denied') ||
+    /permission|insufficient|unauthorized|PERMISSION/i.test(raw + code)
+  ) {
+    return {
+      kind: 'permission',
+      message:
+        'Permiso denegado: solo la administradora puede subir o borrar archivos de marca en la nube.',
+    };
+  }
+  if (
+    code.includes('unavailable') ||
+    code.includes('network') ||
+    /offline|network|Failed to fetch|unavailable/i.test(raw + code)
+  ) {
+    return {
+      kind: 'unavailable',
+      message: 'La nube no está disponible. El archivo quedó pendiente de subir en este dispositivo.',
+    };
+  }
+  return {
+    kind: 'other',
+    message: raw || 'Error al sincronizar la marca con la nube.',
+  };
+}
 
 function newId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -36,73 +78,143 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-export function loadLocalBrandingCatalog(): BrandingCatalog {
-  try {
-    const raw = localStorage.getItem(LOCAL_KEY);
-    if (!raw) return { ...EMPTY_BRANDING_CATALOG, hospitalLogos: [] };
-    const parsed = JSON.parse(raw) as BrandingCatalog;
-    return {
-      hospitalLogos: Array.isArray(parsed.hospitalLogos) ? parsed.hospitalLogos : [],
-      icons: Array.isArray(parsed.icons) ? parsed.icons : [],
-      thumbnails: Array.isArray(parsed.thumbnails) ? parsed.thumbnails : [],
-      updatedAt: parsed.updatedAt,
-    };
-  } catch {
-    return { ...EMPTY_BRANDING_CATALOG, hospitalLogos: [] };
-  }
+function isDataUrl(url: string | undefined): boolean {
+  return !!url && url.startsWith('data:');
 }
 
-export function saveLocalBrandingCatalog(catalog: BrandingCatalog): void {
-  try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(catalog));
-  } catch {
-    /* quota */
+/** Strip data URLs and pending flags before writing Firestore (metadata only). */
+export function toCloudSafeCatalog(catalog: BrandingCatalog): BrandingCatalog {
+  const scrub = (a: BrandingAsset | null): BrandingAsset | null => {
+    if (!a) return null;
+    if (a.pendingUpload || isDataUrl(a.url)) return null;
+    if (a.source === 'local') return null;
+    return {
+      ...a,
+      pendingUpload: undefined,
+      url: a.source === 'url-ref' ? a.remoteUrl || a.url : a.url,
+    };
+  };
+  return {
+    hospitalLogos: catalog.hospitalLogos.map((h) => ({
+      hospitalId: h.hospitalId,
+      hospitalName: h.hospitalName,
+      logo: scrub(h.logo),
+    })),
+    icons: catalog.icons.map((a) => scrub(a)).filter(Boolean) as BrandingAsset[],
+    thumbnails: catalog.thumbnails.map((a) => scrub(a)).filter(Boolean) as BrandingAsset[],
+    updatedAt: catalog.updatedAt,
+  };
+}
+
+function pendingToAsset(p: PendingBrandingItem): BrandingAsset {
+  return {
+    id: p.id,
+    kind: p.kind,
+    fileName: p.fileName,
+    contentType: p.contentType,
+    url: p.dataUrl,
+    alt: p.alt,
+    width: p.width,
+    height: p.height,
+    sizeBytes: p.sizeBytes,
+    source: 'local',
+    pendingUpload: true,
+    createdAt: p.createdAt,
+    updatedAt: p.createdAt,
+  };
+}
+
+export function mergeCatalogWithPending(
+  cloud: BrandingCatalog,
+  pending: PendingBrandingItem[],
+): BrandingCatalog {
+  const next: BrandingCatalog = {
+    hospitalLogos: cloud.hospitalLogos.map((h) => ({ ...h, logo: h.logo ? { ...h.logo } : null })),
+    icons: [...cloud.icons],
+    thumbnails: [...cloud.thumbnails],
+    updatedAt: cloud.updatedAt,
+  };
+
+  for (const p of pending) {
+    const asset = pendingToAsset(p);
+    if (p.kind === 'logo') {
+      const hid = p.hospitalId || 'default';
+      const idx = next.hospitalLogos.findIndex((h) => h.hospitalId === hid);
+      const entry: HospitalLogoEntry = {
+        hospitalId: hid,
+        hospitalName: p.hospitalName || hid,
+        logo: asset,
+      };
+      if (idx >= 0) next.hospitalLogos[idx] = entry;
+      else next.hospitalLogos.push(entry);
+    } else if (p.kind === 'icon') {
+      if (!next.icons.some((a) => a.id === p.id)) next.icons.push(asset);
+    } else if (!next.thumbnails.some((a) => a.id === p.id)) {
+      next.thumbnails.push(asset);
+    }
   }
+  return next;
+}
+
+function parseCloudSnap(data: Partial<BrandingCatalog> | undefined): BrandingCatalog {
+  return {
+    hospitalLogos: Array.isArray(data?.hospitalLogos) ? data!.hospitalLogos : [],
+    icons: Array.isArray(data?.icons) ? data!.icons : [],
+    thumbnails: Array.isArray(data?.thumbnails) ? data!.thumbnails : [],
+    updatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : undefined,
+  };
 }
 
 export async function fetchBrandingCatalog(): Promise<{
   catalog: BrandingCatalog;
-  source: 'cloud' | 'local';
+  cloud: BrandingCatalog;
+  pending: PendingBrandingItem[];
+  source: 'cloud' | 'local' | 'merged';
+  cloudError?: BrandingCloudErrorKind;
 }> {
+  const pending = await listPendingBranding();
+  let cloud: BrandingCatalog = { ...EMPTY_BRANDING_CATALOG, hospitalLogos: [] };
+  let cloudError: BrandingCloudErrorKind | undefined;
+  let gotCloud = false;
+
   try {
     const snap = await getDoc(FIRESTORE_REF);
     if (snap.exists()) {
-      const data = snap.data() as Partial<BrandingCatalog>;
-      const catalog: BrandingCatalog = {
-        hospitalLogos: Array.isArray(data.hospitalLogos) ? data.hospitalLogos : [],
-        icons: Array.isArray(data.icons) ? data.icons : [],
-        thumbnails: Array.isArray(data.thumbnails) ? data.thumbnails : [],
-        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
-      };
-      saveLocalBrandingCatalog(catalog);
-      return { catalog, source: 'cloud' };
+      cloud = parseCloudSnap(snap.data() as Partial<BrandingCatalog>);
+      // Never trust data URLs from Firestore if somehow present
+      cloud = toCloudSafeCatalog(cloud);
+      gotCloud = true;
+    } else {
+      gotCloud = true;
     }
-  } catch {
-    /* offline / rules */
+  } catch (e) {
+    cloudError = classifyBrandingError(e).kind;
   }
-  return { catalog: loadLocalBrandingCatalog(), source: 'local' };
+
+  const catalog = mergeCatalogWithPending(cloud, pending);
+  return {
+    catalog,
+    cloud,
+    pending,
+    source: gotCloud ? (pending.length ? 'merged' : 'cloud') : 'local',
+    cloudError,
+  };
 }
 
-export async function persistBrandingCatalog(
-  catalog: BrandingCatalog,
-): Promise<{ status: BrandingSaveStatus; catalog: BrandingCatalog }> {
-  const next: BrandingCatalog = { ...catalog, updatedAt: nowIso() };
-  saveLocalBrandingCatalog(next);
-  try {
-    await setDoc(
-      FIRESTORE_REF,
-      {
-        hospitalLogos: next.hospitalLogos,
-        icons: next.icons,
-        thumbnails: next.thumbnails,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true },
-    );
-    return { status: 'cloud', catalog: next };
-  } catch {
-    return { status: 'local', catalog: next };
-  }
+/** Atomic-ish rewrite of cloud metadata arrays (no data URLs). */
+export async function persistCloudCatalog(catalog: BrandingCatalog): Promise<void> {
+  const safe = toCloudSafeCatalog(catalog);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(FIRESTORE_REF);
+    const payload = {
+      hospitalLogos: safe.hospitalLogos,
+      icons: safe.icons,
+      thumbnails: safe.thumbnails,
+      updatedAt: serverTimestamp(),
+    };
+    if (snap.exists()) tx.update(FIRESTORE_REF, payload);
+    else tx.set(FIRESTORE_REF, payload);
+  });
 }
 
 function storagePathFor(
@@ -124,102 +236,113 @@ async function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-async function uploadAssetFile(
-  file: File,
-  kind: BrandingAssetKind,
-  hospitalKey: string,
-  alt: string,
-): Promise<{ asset: BrandingAsset; persist: BrandingSaveStatus }> {
-  const validation = validateBrandingFile(file);
-  if (validation) throw new Error(validation);
-
-  const { file: prepared, contentType } = await prepareImageFile(file);
-  const id = newId();
-  const path = storagePathFor(hospitalKey || 'default', kind, contentType, id);
-
-  let url: string;
-  let storagePath: string | undefined;
-  let source: BrandingAsset['source'] = 'cloud';
-  let persist: BrandingSaveStatus = 'cloud';
-
-  try {
-    const storageRef = ref(storage, path);
-    await uploadBytes(storageRef, prepared, { contentType });
-    url = await getDownloadURL(storageRef);
-    storagePath = path;
-  } catch {
-    url = await fileToDataUrl(prepared);
-    source = 'local';
-    persist = 'local';
-  }
-
-  let width: number | undefined;
-  let height: number | undefined;
-  try {
-    const dims = await readImageDimensions(url);
-    width = dims.width;
-    height = dims.height;
-  } catch {
-    /* SVG / ICO sin dims */
-  }
-
-  const ts = nowIso();
-  const asset: BrandingAsset = {
-    id,
-    kind,
-    fileName: prepared.name,
-    contentType,
-    url,
-    storagePath,
-    alt: alt.trim(),
-    width,
-    height,
-    sizeBytes: prepared.size,
-    source,
-    createdAt: ts,
-    updatedAt: ts,
-  };
-  return { asset, persist };
+async function dataUrlToFile(dataUrl: string, fileName: string, contentType: string): Promise<File> {
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  return new File([blob], fileName, { type: contentType || blob.type });
 }
 
-export async function uploadBrandingFile(opts: {
-  file: File;
-  kind: BrandingAssetKind;
-  hospitalId?: string;
-  alt: string;
+async function deleteStoragePath(path: string | undefined): Promise<void> {
+  if (!path) return;
+  await deleteObject(ref(storage, path));
+}
+
+async function uploadPreparedFile(
+  prepared: File,
+  contentType: string,
+  kind: BrandingAssetKind,
+  hospitalKey: string,
+  id: string,
+): Promise<{ url: string; storagePath: string }> {
+  const path = storagePathFor(hospitalKey || 'default', kind, contentType, id);
+  const storageRef = ref(storage, path);
+  await uploadBytes(storageRef, prepared, { contentType });
+  const url = await getDownloadURL(storageRef);
+  return { url, storagePath: path };
+}
+
+export async function flushPendingUploads(): Promise<{
+  uploaded: number;
+  failed: number;
+  lastError?: string;
   catalog: BrandingCatalog;
-}): Promise<{
-  catalog: BrandingCatalog;
-  asset: BrandingAsset;
-  persist: BrandingSaveStatus;
 }> {
-  const hospitalKey = opts.hospitalId?.trim() || 'default';
-  if (opts.kind === 'logo' && !opts.alt.trim()) {
-    throw new Error('El texto alternativo (alt) es obligatorio para el logo del hospital.');
+  const pending = await listPendingBranding();
+  let uploaded = 0;
+  let failed = 0;
+  let lastError: string | undefined;
+  const { cloud } = await fetchBrandingCatalog();
+  let working = { ...cloud, hospitalLogos: [...cloud.hospitalLogos], icons: [...cloud.icons], thumbnails: [...cloud.thumbnails] };
+
+  for (const p of pending) {
+    try {
+      const file = await dataUrlToFile(p.dataUrl, p.fileName, p.contentType);
+      const { file: prepared, contentType } = await prepareImageFile(file);
+      const hospitalKey = p.hospitalId || 'default';
+      const { url, storagePath } = await uploadPreparedFile(
+        prepared,
+        contentType,
+        p.kind,
+        hospitalKey,
+        p.id,
+      );
+
+      if (p.replacesStoragePath) {
+        try {
+          await deleteStoragePath(p.replacesStoragePath);
+        } catch (delErr) {
+          // Surface but continue — new file is already up
+          lastError = classifyBrandingError(delErr).message;
+        }
+      }
+
+      const asset: BrandingAsset = {
+        id: p.id,
+        kind: p.kind,
+        fileName: p.fileName,
+        contentType,
+        url,
+        storagePath,
+        alt: p.alt,
+        width: p.width,
+        height: p.height,
+        sizeBytes: p.sizeBytes ?? prepared.size,
+        source: 'cloud',
+        createdAt: p.createdAt,
+        updatedAt: nowIso(),
+      };
+
+      if (p.kind === 'logo') {
+        const hid = hospitalKey;
+        const entry: HospitalLogoEntry = {
+          hospitalId: hid,
+          hospitalName: p.hospitalName || hid,
+          logo: asset,
+        };
+        const idx = working.hospitalLogos.findIndex((h) => h.hospitalId === hid);
+        if (idx >= 0) working.hospitalLogos[idx] = entry;
+        else working.hospitalLogos.push(entry);
+      } else if (p.kind === 'icon') {
+        working.icons = [...working.icons.filter((a) => a.id !== p.id), asset];
+      } else {
+        working.thumbnails = [...working.thumbnails.filter((a) => a.id !== p.id), asset];
+      }
+
+      await persistCloudCatalog(working);
+      await removePendingBranding(p.id);
+      uploaded += 1;
+    } catch (e) {
+      failed += 1;
+      lastError = classifyBrandingError(e).message;
+    }
   }
 
-  const { asset, persist: filePersist } = await uploadAssetFile(
-    opts.file,
-    opts.kind,
-    hospitalKey,
-    opts.alt,
-  );
+  const merged = await fetchBrandingCatalog();
+  return { uploaded, failed, lastError, catalog: merged.catalog };
+}
 
-  if (opts.kind === 'logo') {
-    return { catalog: opts.catalog, asset, persist: filePersist };
-  }
-
-  const next: BrandingCatalog =
-    opts.kind === 'icon'
-      ? { ...opts.catalog, icons: [...opts.catalog.icons, asset] }
-      : { ...opts.catalog, thumbnails: [...opts.catalog.thumbnails, asset] };
-
-  const saved = await persistBrandingCatalog(next);
-  return {
-    catalog: saved.catalog,
-    asset,
-    persist: filePersist === 'local' || saved.status === 'local' ? 'local' : 'cloud',
-  };
+async function enqueuePending(item: PendingBrandingItem): Promise<void> {
+  await putPendingBranding(item);
 }
 
 export async function setHospitalLogo(opts: {
@@ -228,43 +351,223 @@ export async function setHospitalLogo(opts: {
   hospitalName: string;
   file: File;
   alt: string;
-}): Promise<{ catalog: BrandingCatalog; asset: BrandingAsset; persist: BrandingSaveStatus }> {
+}): Promise<{ catalog: BrandingCatalog; asset: BrandingAsset; persist: BrandingSaveStatus; errorMessage?: string }> {
   if (!opts.alt.trim()) {
     throw new Error('El texto alternativo (alt) es obligatorio para el logo del hospital.');
   }
-  const hospitalId = opts.hospitalId.trim() || 'default';
-  const { asset, persist: filePersist } = await uploadAssetFile(
-    opts.file,
-    'logo',
-    hospitalId,
-    opts.alt,
-  );
+  const validation = validateBrandingFile(opts.file);
+  if (validation) throw new Error(validation);
 
+  const hospitalId = opts.hospitalId.trim() || 'default';
+  const { file: prepared, contentType } = await prepareImageFile(opts.file);
+  const id = newId();
   const existing = opts.catalog.hospitalLogos.find((h) => h.hospitalId === hospitalId);
-  if (existing?.logo?.storagePath) {
-    try {
-      await deleteObject(ref(storage, existing.logo.storagePath));
-    } catch {
-      /* ignore */
-    }
+  const replacesStoragePath = existing?.logo?.storagePath;
+
+  let width: number | undefined;
+  let height: number | undefined;
+  const previewUrl = URL.createObjectURL(prepared);
+  try {
+    const dims = await readImageDimensions(previewUrl);
+    width = dims.width;
+    height = dims.height;
+  } catch {
+    /* ignore */
+  } finally {
+    URL.revokeObjectURL(previewUrl);
   }
 
-  const entry: HospitalLogoEntry = {
-    hospitalId,
-    hospitalName: opts.hospitalName.trim() || hospitalId,
-    logo: asset,
-  };
+  try {
+    const { url, storagePath } = await uploadPreparedFile(
+      prepared,
+      contentType,
+      'logo',
+      hospitalId,
+      id,
+    );
+    if (replacesStoragePath) {
+      try {
+        await deleteStoragePath(replacesStoragePath);
+      } catch (delErr) {
+        const classified = classifyBrandingError(delErr);
+        // New logo is up; warn about old object
+        const asset: BrandingAsset = {
+          id,
+          kind: 'logo',
+          fileName: prepared.name,
+          contentType,
+          url,
+          storagePath,
+          alt: opts.alt.trim(),
+          width,
+          height,
+          sizeBytes: prepared.size,
+          source: 'cloud',
+          createdAt: nowIso(),
+          updatedAt: nowIso(),
+        };
+        const entry: HospitalLogoEntry = {
+          hospitalId,
+          hospitalName: opts.hospitalName.trim() || hospitalId,
+          logo: asset,
+        };
+        const hospitalLogos = existing
+          ? opts.catalog.hospitalLogos.map((h) => (h.hospitalId === hospitalId ? entry : h))
+          : [...opts.catalog.hospitalLogos, entry];
+        const next = { ...opts.catalog, hospitalLogos, updatedAt: nowIso() };
+        await persistCloudCatalog(next);
+        const pending = await listPendingBranding();
+        return {
+          catalog: mergeCatalogWithPending(toCloudSafeCatalog(next), pending),
+          asset,
+          persist: 'cloud',
+          errorMessage: `Logo subido, pero no se pudo borrar el anterior: ${classified.message}`,
+        };
+      }
+    }
 
-  const hospitalLogos = existing
-    ? opts.catalog.hospitalLogos.map((h) => (h.hospitalId === hospitalId ? entry : h))
-    : [...opts.catalog.hospitalLogos, entry];
+    const asset: BrandingAsset = {
+      id,
+      kind: 'logo',
+      fileName: prepared.name,
+      contentType,
+      url,
+      storagePath,
+      alt: opts.alt.trim(),
+      width,
+      height,
+      sizeBytes: prepared.size,
+      source: 'cloud',
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+    };
+    const entry: HospitalLogoEntry = {
+      hospitalId,
+      hospitalName: opts.hospitalName.trim() || hospitalId,
+      logo: asset,
+    };
+    const hospitalLogos = existing
+      ? opts.catalog.hospitalLogos.map((h) => (h.hospitalId === hospitalId ? entry : h))
+      : [...opts.catalog.hospitalLogos, entry];
+    const next = { ...opts.catalog, hospitalLogos, updatedAt: nowIso() };
+    await persistCloudCatalog(next);
+    const pending = await listPendingBranding();
+    return {
+      catalog: mergeCatalogWithPending(toCloudSafeCatalog(next), pending),
+      asset,
+      persist: 'cloud',
+    };
+  } catch (e) {
+    const classified = classifyBrandingError(e);
+    const dataUrl = await fileToDataUrl(prepared);
+    const pendingItem: PendingBrandingItem = {
+      id,
+      kind: 'logo',
+      hospitalId,
+      hospitalName: opts.hospitalName.trim() || hospitalId,
+      fileName: prepared.name,
+      contentType,
+      alt: opts.alt.trim(),
+      dataUrl,
+      width,
+      height,
+      sizeBytes: prepared.size,
+      createdAt: nowIso(),
+      replacesStoragePath,
+      replacesAssetId: existing?.logo?.id,
+    };
+    await enqueuePending(pendingItem);
+    const { catalog } = await fetchBrandingCatalog();
+    return {
+      catalog,
+      asset: pendingToAsset(pendingItem),
+      persist: 'pending',
+      errorMessage: classified.message,
+    };
+  }
+}
 
-  const saved = await persistBrandingCatalog({ ...opts.catalog, hospitalLogos });
-  return {
-    catalog: saved.catalog,
-    asset,
-    persist: filePersist === 'local' || saved.status === 'local' ? 'local' : 'cloud',
-  };
+export async function uploadBrandingFile(opts: {
+  file: File;
+  kind: 'icon' | 'thumbnail';
+  alt: string;
+  catalog: BrandingCatalog;
+}): Promise<{ catalog: BrandingCatalog; asset: BrandingAsset; persist: BrandingSaveStatus; errorMessage?: string }> {
+  const validation = validateBrandingFile(opts.file);
+  if (validation) throw new Error(validation);
+  const { file: prepared, contentType } = await prepareImageFile(opts.file);
+  const id = newId();
+  let width: number | undefined;
+  let height: number | undefined;
+  const previewUrl = URL.createObjectURL(prepared);
+  try {
+    const dims = await readImageDimensions(previewUrl);
+    width = dims.width;
+    height = dims.height;
+  } catch {
+    /* ignore */
+  } finally {
+    URL.revokeObjectURL(previewUrl);
+  }
+
+  try {
+    const { url, storagePath } = await uploadPreparedFile(
+      prepared,
+      contentType,
+      opts.kind,
+      'default',
+      id,
+    );
+    const asset: BrandingAsset = {
+      id,
+      kind: opts.kind,
+      fileName: prepared.name,
+      contentType,
+      url,
+      storagePath,
+      alt: opts.alt.trim() || prepared.name.replace(/\.[^.]+$/, ''),
+      width,
+      height,
+      sizeBytes: prepared.size,
+      source: 'cloud',
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+    };
+    const next: BrandingCatalog =
+      opts.kind === 'icon'
+        ? { ...opts.catalog, icons: [...opts.catalog.icons, asset], updatedAt: nowIso() }
+        : { ...opts.catalog, thumbnails: [...opts.catalog.thumbnails, asset], updatedAt: nowIso() };
+    await persistCloudCatalog(next);
+    const pending = await listPendingBranding();
+    return {
+      catalog: mergeCatalogWithPending(toCloudSafeCatalog(next), pending),
+      asset,
+      persist: 'cloud',
+    };
+  } catch (e) {
+    const classified = classifyBrandingError(e);
+    const dataUrl = await fileToDataUrl(prepared);
+    const pendingItem: PendingBrandingItem = {
+      id,
+      kind: opts.kind,
+      fileName: prepared.name,
+      contentType,
+      alt: opts.alt.trim() || prepared.name.replace(/\.[^.]+$/, ''),
+      dataUrl,
+      width,
+      height,
+      sizeBytes: prepared.size,
+      createdAt: nowIso(),
+    };
+    await enqueuePending(pendingItem);
+    const { catalog } = await fetchBrandingCatalog();
+    return {
+      catalog,
+      asset: pendingToAsset(pendingItem),
+      persist: 'pending',
+      errorMessage: classified.message,
+    };
+  }
 }
 
 export async function addHospitalSlot(
@@ -272,18 +575,22 @@ export async function addHospitalSlot(
   hospitalName: string,
   hospitalId: string,
 ): Promise<BrandingCatalog> {
-  if (catalog.hospitalLogos.some((h) => h.hospitalId === hospitalId)) {
-    return catalog;
-  }
+  if (catalog.hospitalLogos.some((h) => h.hospitalId === hospitalId)) return catalog;
   const next: BrandingCatalog = {
     ...catalog,
     hospitalLogos: [
       ...catalog.hospitalLogos,
       { hospitalId, hospitalName: hospitalName.trim() || hospitalId, logo: null },
     ],
+    updatedAt: nowIso(),
   };
-  const saved = await persistBrandingCatalog(next);
-  return saved.catalog;
+  try {
+    await persistCloudCatalog(next);
+  } catch {
+    /* slot can exist only in merged view until cloud works */
+  }
+  const pending = await listPendingBranding();
+  return mergeCatalogWithPending(toCloudSafeCatalog(next), pending);
 }
 
 export async function removeBrandingAsset(opts: {
@@ -291,7 +598,16 @@ export async function removeBrandingAsset(opts: {
   kind: BrandingAssetKind;
   assetId: string;
   hospitalId?: string;
-}): Promise<BrandingCatalog> {
+}): Promise<{ catalog: BrandingCatalog; warning?: string }> {
+  // Pending local?
+  const pending = await listPendingBranding();
+  const pendingHit = pending.find((p) => p.id === opts.assetId);
+  if (pendingHit) {
+    await removePendingBranding(opts.assetId);
+    const refreshed = await fetchBrandingCatalog();
+    return { catalog: refreshed.catalog };
+  }
+
   let storagePath: string | undefined;
   let next: BrandingCatalog = { ...opts.catalog };
 
@@ -303,27 +619,34 @@ export async function removeBrandingAsset(opts: {
       hospitalLogos: next.hospitalLogos.map((h) =>
         h.hospitalId === opts.hospitalId ? { ...h, logo: null } : h,
       ),
+      updatedAt: nowIso(),
     };
   } else if (opts.kind === 'icon') {
     const asset = next.icons.find((a) => a.id === opts.assetId);
     storagePath = asset?.storagePath;
-    next = { ...next, icons: next.icons.filter((a) => a.id !== opts.assetId) };
-  } else if (opts.kind === 'thumbnail') {
+    next = { ...next, icons: next.icons.filter((a) => a.id !== opts.assetId), updatedAt: nowIso() };
+  } else {
     const asset = next.thumbnails.find((a) => a.id === opts.assetId);
     storagePath = asset?.storagePath;
-    next = { ...next, thumbnails: next.thumbnails.filter((a) => a.id !== opts.assetId) };
+    next = {
+      ...next,
+      thumbnails: next.thumbnails.filter((a) => a.id !== opts.assetId),
+      updatedAt: nowIso(),
+    };
   }
 
+  let warning: string | undefined;
   if (storagePath) {
     try {
-      await deleteObject(ref(storage, storagePath));
-    } catch {
-      /* ignore */
+      await deleteStoragePath(storagePath);
+    } catch (e) {
+      warning = `No se pudo borrar el archivo en Storage: ${classifyBrandingError(e).message}`;
     }
   }
 
-  const saved = await persistBrandingCatalog(next);
-  return saved.catalog;
+  await persistCloudCatalog(next);
+  const remaining = await listPendingBranding();
+  return { catalog: mergeCatalogWithPending(toCloudSafeCatalog(next), remaining), warning };
 }
 
 export async function updateAssetAlt(opts: {
@@ -336,6 +659,13 @@ export async function updateAssetAlt(opts: {
   const alt = opts.alt.trim();
   if (opts.kind === 'logo' && !alt) {
     throw new Error('El texto alternativo (alt) es obligatorio para el logo del hospital.');
+  }
+
+  const pending = await listPendingBranding();
+  const pend = pending.find((p) => p.id === opts.assetId);
+  if (pend) {
+    await putPendingBranding({ ...pend, alt });
+    return (await fetchBrandingCatalog()).catalog;
   }
 
   let next: BrandingCatalog;
@@ -363,9 +693,8 @@ export async function updateAssetAlt(opts: {
       ),
     };
   }
-
-  const saved = await persistBrandingCatalog(next);
-  return saved.catalog;
+  await persistCloudCatalog(next);
+  return mergeCatalogWithPending(toCloudSafeCatalog(next), pending);
 }
 
 export async function reorderAssets(opts: {
@@ -382,8 +711,10 @@ export async function reorderAssets(opts: {
     opts.kind === 'icon'
       ? { ...opts.catalog, icons: nextList }
       : { ...opts.catalog, thumbnails: nextList };
-  const saved = await persistBrandingCatalog(next);
-  return saved.catalog;
+  // Only persist cloud-safe order (pending stay merged after)
+  await persistCloudCatalog(next);
+  const pending = await listPendingBranding();
+  return mergeCatalogWithPending(toCloudSafeCatalog(next), pending);
 }
 
 export type WebImportResult =
@@ -409,7 +740,9 @@ export async function importImageFromWeb(rawUrl: string): Promise<WebImportResul
     }
     const contentTypeHeader = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     const blob = await res.blob();
-    const ext = getFileExtension(new URL(url).pathname) || `.${extFromContentType(contentTypeHeader || blob.type)}`;
+    const ext =
+      getFileExtension(new URL(url).pathname) ||
+      `.${extFromContentType(contentTypeHeader || blob.type)}`;
     const mime = normalizeContentType(contentTypeHeader || blob.type, ext);
 
     if (!isAllowedImageMime(mime) && !isAllowedImageExt(ext)) {
@@ -495,8 +828,13 @@ export async function saveUrlReferenceAsset(opts: {
     next = { ...opts.catalog, thumbnails: [...opts.catalog.thumbnails, asset] };
   }
 
-  const saved = await persistBrandingCatalog(next);
-  return { catalog: saved.catalog, asset, persist: saved.status };
+  await persistCloudCatalog(next);
+  const pending = await listPendingBranding();
+  return {
+    catalog: mergeCatalogWithPending(toCloudSafeCatalog(next), pending),
+    asset,
+    persist: 'cloud',
+  };
 }
 
 export async function tryFetchFavicon(domainOrUrl: string): Promise<WebImportResult> {

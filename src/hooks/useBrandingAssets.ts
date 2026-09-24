@@ -4,6 +4,7 @@ import { EMPTY_BRANDING_CATALOG } from '../types/branding';
 import {
   addHospitalSlot,
   fetchBrandingCatalog,
+  flushPendingUploads,
   removeBrandingAsset,
   reorderAssets,
   saveUrlReferenceAsset,
@@ -11,6 +12,7 @@ import {
   updateAssetAlt,
   uploadBrandingFile,
   type BrandingSaveStatus,
+  type BrandingCloudErrorKind,
 } from '../services/brandingStorageService';
 
 export function useBrandingAssets(enabled: boolean) {
@@ -22,28 +24,63 @@ export function useBrandingAssets(enabled: boolean) {
   }, []);
 
   const [loading, setLoading] = useState(() => enabled);
-  const [persistStatus, setPersistStatus] = useState<'cloud' | 'local' | 'unknown'>('unknown');
+  const [persistStatus, setPersistStatus] = useState<'cloud' | 'pending' | 'merged' | 'unknown'>('unknown');
+  const [pendingCount, setPendingCount] = useState(0);
+  const [cloudError, setCloudError] = useState<BrandingCloudErrorKind | undefined>();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusTone, setStatusTone] = useState<'error' | 'warning' | 'success' | 'info'>('info');
+
+  const announce = useCallback((msg: string, tone: 'error' | 'warning' | 'success' | 'info' = 'info') => {
+    setStatusMessage(msg);
+    setStatusTone(tone);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const { catalog: c, pending, source, cloudError: ce } = await fetchBrandingCatalog();
+    setCatalog(c);
+    setPendingCount(pending.length);
+    setCloudError(ce);
+    setPersistStatus(source === 'merged' ? 'merged' : source === 'cloud' ? 'cloud' : 'pending');
+    setLoading(false);
+    return { catalog: c, pending };
+  }, [setCatalog]);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    void fetchBrandingCatalog().then(({ catalog: c, source }) => {
+    void (async () => {
+      await refresh();
       if (cancelled) return;
-      setCatalog(c);
-      setPersistStatus(source);
-      setLoading(false);
-    });
+      // Attempt flush when online / on open
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        const result = await flushPendingUploads();
+        if (cancelled) return;
+        setCatalog(result.catalog);
+        if (result.uploaded > 0 || result.failed > 0) {
+          announce(
+            result.failed
+              ? `Se subieron ${result.uploaded} pendientes; ${result.failed} fallaron.`
+              : `Se subieron ${result.uploaded} pendientes.`,
+            result.failed ? 'warning' : 'success',
+          );
+        }
+        await refresh();
+      }
+    })();
+
+    const onOnline = () => {
+      void flushPendingUploads().then(async (r) => {
+        setCatalog(r.catalog);
+        if (r.uploaded) announce(`Cola sincronizada: ${r.uploaded} archivo(s) subidos.`, 'success');
+        await refresh();
+      });
+    };
+    window.addEventListener('online', onOnline);
     return () => {
       cancelled = true;
+      window.removeEventListener('online', onOnline);
     };
-  }, [enabled, setCatalog]);
-
-  const announce = useCallback((msg: string, status?: BrandingSaveStatus) => {
-    setStatusMessage(msg);
-    if (status === 'cloud') setPersistStatus('cloud');
-    if (status === 'local') setPersistStatus('local');
-  }, []);
+  }, [enabled, refresh, setCatalog, announce]);
 
   const ensureHospital = useCallback(
     async (hospitalId: string, hospitalName: string) => {
@@ -56,7 +93,7 @@ export function useBrandingAssets(enabled: boolean) {
 
   const uploadLogo = useCallback(
     async (hospitalId: string, hospitalName: string, file: File, alt: string) => {
-      const { catalog: next, persist } = await setHospitalLogo({
+      const { catalog: next, persist, errorMessage } = await setHospitalLogo({
         catalog: catalogRef.current,
         hospitalId,
         hospitalName,
@@ -64,12 +101,13 @@ export function useBrandingAssets(enabled: boolean) {
         alt,
       });
       setCatalog(next);
-      announce(
-        persist === 'cloud'
-          ? 'Logo guardado en la nube.'
-          : 'Logo guardado en este dispositivo (modo local; la nube no estuvo disponible).',
-        persist,
-      );
+      if (persist === 'pending') {
+        setPendingCount((n) => n + 1);
+        setPersistStatus('pending');
+        announce(errorMessage || 'Logo pendiente de subir a la nube.', 'warning');
+      } else {
+        announce(errorMessage || 'Logo guardado en la nube.', errorMessage ? 'warning' : 'success');
+      }
     },
     [announce, setCatalog],
   );
@@ -92,38 +130,43 @@ export function useBrandingAssets(enabled: boolean) {
           current = result.catalog;
           lastPersist = result.persist;
           ok += 1;
+          if (result.errorMessage) errors.push(result.errorMessage);
         } catch (e) {
           errors.push(e instanceof Error ? e.message : String(e));
         }
       }
       setCatalog(current);
-      const kindLabel = kind === 'icon' ? 'iconos' : 'miniaturas';
-      if (ok && !errors.length) {
+      const kindLabel = kind === 'icon' ? 'íconos' : 'miniaturas';
+      if (lastPersist === 'pending') {
+        setPersistStatus('pending');
         announce(
-          `${ok} ${kindLabel} cargados${lastPersist === 'local' ? ' (almacenamiento local)' : ''}.`,
-          lastPersist,
+          `${ok} ${kindLabel} en cola (pendiente de subir)${errors[0] ? `: ${errors[0]}` : '.'}`,
+          'warning',
         );
-      } else if (ok && errors.length) {
-        announce(`${ok} cargados; ${errors.length} con error: ${errors[0]}`, lastPersist);
+      } else if (ok && !errors.length) {
+        announce(`${ok} ${kindLabel} cargados.`, 'success');
       } else if (errors.length) {
-        announce(errors[0]);
+        announce(errors[0], 'error');
       }
+      await refresh();
     },
-    [announce, setCatalog],
+    [announce, setCatalog, refresh],
   );
 
   const removeAsset = useCallback(
     async (kind: BrandingAssetKind, assetId: string, hospitalId?: string) => {
-      const next = await removeBrandingAsset({
+      const { catalog: next, warning } = await removeBrandingAsset({
         catalog: catalogRef.current,
         kind,
         assetId,
         hospitalId,
       });
       setCatalog(next);
-      announce('Imagen eliminada.');
+      if (warning) announce(warning, 'warning');
+      else announce('Imagen eliminada.', 'success');
+      await refresh();
     },
-    [announce, setCatalog],
+    [announce, setCatalog, refresh],
   );
 
   const setAlt = useCallback(
@@ -136,7 +179,7 @@ export function useBrandingAssets(enabled: boolean) {
         hospitalId,
       });
       setCatalog(next);
-      announce('Texto alternativo actualizado.');
+      announce('Texto alternativo actualizado.', 'success');
     },
     [announce, setCatalog],
   );
@@ -158,20 +201,31 @@ export function useBrandingAssets(enabled: boolean) {
       hospitalName?: string;
       fileName?: string;
     }) => {
-      const { catalog: next, persist } = await saveUrlReferenceAsset({
-        catalog: catalogRef.current,
-        ...opts,
-      });
-      setCatalog(next);
-      announce(
-        persist === 'cloud'
-          ? 'Referencia URL guardada.'
-          : 'Referencia URL guardada en este dispositivo.',
-        persist,
-      );
+      try {
+        const { catalog: next } = await saveUrlReferenceAsset({ catalog: catalogRef.current, ...opts });
+        setCatalog(next);
+        announce('Referencia URL guardada en metadatos.', 'success');
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        announce(msg, /permission|denegado/i.test(msg) ? 'error' : 'warning');
+      }
     },
     [announce, setCatalog],
   );
+
+  const retryPending = useCallback(async () => {
+    announce('Reintentando subida de pendientes…', 'info');
+    const result = await flushPendingUploads();
+    setCatalog(result.catalog);
+    await refresh();
+    if (result.uploaded && !result.failed) {
+      announce(`Se subieron ${result.uploaded} archivo(s) pendientes.`, 'success');
+    } else if (result.failed) {
+      announce(result.lastError || `Fallaron ${result.failed} pendientes.`, 'error');
+    } else {
+      announce('No hay pendientes por subir.', 'info');
+    }
+  }, [announce, setCatalog, refresh]);
 
   const clearStatus = useCallback(() => setStatusMessage(null), []);
 
@@ -180,7 +234,10 @@ export function useBrandingAssets(enabled: boolean) {
     setCatalog,
     loading,
     persistStatus,
+    pendingCount,
+    cloudError,
     statusMessage,
+    statusTone,
     clearStatus,
     announce,
     ensureHospital,
@@ -190,5 +247,7 @@ export function useBrandingAssets(enabled: boolean) {
     setAlt,
     reorder,
     saveRemoteUrl,
+    retryPending,
+    refresh,
   };
 }

@@ -1,46 +1,59 @@
-/** Assets de marca e imágenes institucionales (Accesibilidad → Imágenes y marca). */
+/** Assets de marca e imágenes institucionales (Marca del hospital). */
 
 export type BrandingAssetKind = 'logo' | 'icon' | 'thumbnail';
 
+/** cloud = Storage+Firestore; url-ref = https reference; local = pending queue (not in Firestore). */
 export type BrandingPersistSource = 'cloud' | 'local' | 'url-ref';
 
 export interface BrandingAsset {
   id: string;
   kind: BrandingAssetKind;
-  /** Nombre de archivo original o derivado. */
   fileName: string;
-  /** MIME validado (p. ej. image/png). */
   contentType: string;
-  /** URL de descarga (Firebase, data URL local, o URL remota). */
+  /** Download URL (https) or data URL only while pending locally. */
   url: string;
-  /** Ruta en Storage si se subió a la nube. */
   storagePath?: string;
-  /** Texto alternativo (obligatorio para logos). */
   alt: string;
   width?: number;
   height?: number;
   sizeBytes?: number;
-  /** Origen de persistencia para mostrar estado al usuario. */
   source: BrandingPersistSource;
-  /** Si es referencia URL (CORS bloqueó la descarga). */
+  /** True while waiting to upload to Storage (never written to Firestore). */
+  pendingUpload?: boolean;
   remoteUrl?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface HospitalLogoEntry {
-  /** Identificador de hospital/tenant (slug o uuid). */
   hospitalId: string;
   hospitalName: string;
   logo: BrandingAsset | null;
 }
 
 export interface BrandingCatalog {
-  /** Logos por hospital (multi-inquilino; no hay hospitalId global en la app). */
   hospitalLogos: HospitalLogoEntry[];
   icons: BrandingAsset[];
   thumbnails: BrandingAsset[];
   updatedAt?: string;
+}
+
+/** Queued local file awaiting Storage upload (IndexedDB / localStorage). */
+export interface PendingBrandingItem {
+  id: string;
+  kind: BrandingAssetKind;
+  hospitalId?: string;
+  hospitalName?: string;
+  fileName: string;
+  contentType: string;
+  alt: string;
+  dataUrl: string;
+  width?: number;
+  height?: number;
+  sizeBytes?: number;
+  createdAt: string;
+  replacesStoragePath?: string;
+  replacesAssetId?: string;
 }
 
 export const EMPTY_BRANDING_CATALOG: BrandingCatalog = {
@@ -76,3 +89,8 @@ export const BRANDING_ACCEPT_EXT = [
 
 export const BRANDING_FILE_ACCEPT =
   'image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/avif,image/x-icon,.png,.jpg,.jpeg,.webp,.svg,.gif,.avif,.ico';
+
+/** Only administradora may write Storage branding path. */
+export function canEditHospitalBranding(role: string | null | undefined): boolean {
+  return role === 'administradora';
+}

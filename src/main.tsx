@@ -6,7 +6,7 @@ import { ThemeProvider } from './contexts/ThemeContext'
 import { registerServiceWorker } from './lib/registerSw.ts'
 
 const params = new URLSearchParams(window.location.search)
-if (params.get('brandingPreview') === '1') {
+if (import.meta.env.DEV && params.get('brandingPreview') === '1') {
   void import('./brandingPreview').then((m) => m.mountBrandingPreview())
 } else {
   registerServiceWorker()

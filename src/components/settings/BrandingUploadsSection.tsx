@@ -7,7 +7,6 @@ import {
   Building2,
   CheckCircle,
   Image as ImageIcon,
-  Info,
   Loader2,
   Trash2,
   Upload,
@@ -18,12 +17,15 @@ import { useBrandingAssets } from '../../hooks/useBrandingAssets';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { importImageFromWeb, tryFetchFavicon } from '../../services/brandingStorageService';
 import { slugifyHospitalId, validateBrandingFile } from '../../utils/brandingImageValidation';
+import { BRANDING_PHASE_LOAD_NOTE } from '../../constants/brandingPhase';
 
 interface Props {
   theme: Theme;
   isDark: boolean;
   /** Si false, no carga ni escribe (modal cerrado). */
   active: boolean;
+  /** Solo administradora puede editar (Storage rules). */
+  canEdit?: boolean;
 }
 
 function formatBytes(n?: number): string {
@@ -43,6 +45,8 @@ function AssetCard({
   onMoveDown,
   canMoveUp,
   canMoveDown,
+  hideActions,
+  altReadOnly,
 }: {
   asset: BrandingAsset;
   theme: Theme;
@@ -53,6 +57,8 @@ function AssetCard({
   onMoveDown?: () => void;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  hideActions?: boolean;
+  altReadOnly?: boolean;
 }) {
   const [alt, setAlt] = useState(asset.alt);
   const altId = useId();
@@ -75,7 +81,16 @@ function AssetCard({
             {asset.fileName}
           </p>
           <p className={`text-[11px] ${theme.muted}`}>
-            {[asset.contentType, formatBytes(asset.sizeBytes), asset.width && asset.height ? `${asset.width}×${asset.height}px` : null, asset.source === 'local' ? 'local' : asset.source === 'url-ref' ? 'URL' : 'nube']
+            {[
+              asset.contentType,
+              formatBytes(asset.sizeBytes),
+              asset.width && asset.height ? `${asset.width}×${asset.height}px` : null,
+              asset.pendingUpload || asset.source === 'local'
+                ? 'pendiente de subir'
+                : asset.source === 'url-ref'
+                  ? 'URL'
+                  : 'nube',
+            ]
               .filter(Boolean)
               .join(' · ')}
           </p>
@@ -92,12 +107,14 @@ function AssetCard({
                 if (alt.trim() !== asset.alt) onAltBlur(alt);
               }}
               required={altRequired}
+              readOnly={altReadOnly}
               className={`w-full min-h-[44px] px-3 rounded-lg border text-sm ${theme.border} ${theme.panel} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900`}
               placeholder={altRequired ? 'Describa el logo (obligatorio)' : 'Descripción breve de la imagen'}
             />
           </div>
         </div>
       </div>
+      {!hideActions && (
       <div className="flex sm:flex-col items-center gap-1 shrink-0">
         {onMoveUp && (
           <button
@@ -124,12 +141,13 @@ function AssetCard({
         <button
           type="button"
           onClick={onRemove}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-red-700 dark:text-red-300 border border-red-400/80 dark:border-red-400/70 bg-red-50/80 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
           aria-label={`Eliminar ${asset.fileName}`}
         >
           <Trash2 className="w-4 h-4" strokeWidth={1.75} />
         </button>
       </div>
+      )}
     </li>
   );
 }
@@ -220,7 +238,7 @@ function DropZone({
   );
 }
 
-export function BrandingUploadsSection({ theme, active }: Props) {
+export function BrandingUploadsSection({ theme, active, canEdit = false }: Props) {
   const { config } = useAppConfig();
   const branding = useBrandingAssets(active);
   const [busy, setBusy] = useState(false);
@@ -253,7 +271,7 @@ export function BrandingUploadsSection({ theme, active }: Props) {
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         setLocalError(msg);
-        branding.announce(msg);
+        branding.announce(msg, 'error');
       } finally {
         setBusy(false);
       }
@@ -262,13 +280,14 @@ export function BrandingUploadsSection({ theme, active }: Props) {
   );
 
   const handleAddHospital = () => {
+    if (!canEdit) return;
     const name = newHospitalName.trim() || config.hospitalDisplayName || 'Hospital';
     const id = slugifyHospitalId(name);
     void run(async () => {
       await branding.ensureHospital(id, name);
       setNewHospitalName('');
       setLogoAltDraft((p) => ({ ...p, [id]: p[id] || `Logo de ${name}` }));
-      branding.announce(`Hospital «${name}» agregado para logo.`);
+      branding.announce(`Hospital «${name}» agregado para logo.`, 'success');
     });
   };
 
@@ -278,19 +297,20 @@ export function BrandingUploadsSection({ theme, active }: Props) {
       : [];
 
   const handleLogoFiles = (entry: HospitalLogoEntry, files: FileList) => {
+    if (!canEdit) return;
     const file = files[0];
     if (!file) return;
     const err = validateBrandingFile(file);
     if (err) {
       setLocalError(err);
-      branding.announce(err);
+      branding.announce(err, 'error');
       return;
     }
     const alt = (logoAltDraft[entry.hospitalId] || entry.logo?.alt || `Logo de ${entry.hospitalName}`).trim();
     if (!alt) {
       const msg = 'Indique el texto alternativo del logo antes de subir.';
       setLocalError(msg);
-      branding.announce(msg);
+      branding.announce(msg, 'error');
       return;
     }
     void run(async () => {
@@ -299,12 +319,13 @@ export function BrandingUploadsSection({ theme, active }: Props) {
   };
 
   const handleMulti = (kind: 'icon' | 'thumbnail', files: FileList) => {
+    if (!canEdit) return;
     // Validar primero para mostrar error claro
     for (const file of Array.from(files)) {
       const err = validateBrandingFile(file);
       if (err) {
         setLocalError(err);
-        branding.announce(err);
+        branding.announce(err, 'error');
         return;
       }
     }
@@ -314,17 +335,18 @@ export function BrandingUploadsSection({ theme, active }: Props) {
   };
 
   const handleWebPreview = () => {
+    if (!canEdit) return;
     void run(async () => {
       setWebPreview(null);
       const result = await importImageFromWeb(webUrl);
       if (!result.ok) {
         setLocalError(result.error);
-        branding.announce(result.error);
+        branding.announce(result.error, 'error');
         return;
       }
       if (result.mode === 'fetched') {
         setWebPreview({ mode: 'fetched', previewUrl: result.previewUrl, file: result.file });
-        branding.announce('Imagen obtenida. Revise la vista previa y guarde.');
+        branding.announce('Imagen obtenida. Revise la vista previa y guarde.', 'success');
       } else {
         setWebPreview({
           mode: 'url-ref',
@@ -332,12 +354,13 @@ export function BrandingUploadsSection({ theme, active }: Props) {
           url: result.url,
           message: result.message,
         });
-        branding.announce(result.message);
+        branding.announce(result.message, 'warning');
       }
     });
   };
 
   const handleWebSave = () => {
+    if (!canEdit) return;
     void run(async () => {
       if (!webPreview) return;
       if (webKind === 'logo' && !webAlt.trim()) {
@@ -373,11 +396,12 @@ export function BrandingUploadsSection({ theme, active }: Props) {
 
 
   const handleFavicon = () => {
+    if (!canEdit) return;
     void run(async () => {
       const result = await tryFetchFavicon(faviconDomain);
       if (!result.ok) {
         setLocalError(result.error);
-        branding.announce(result.error);
+        branding.announce(result.error, 'error');
         return;
       }
       if (result.mode === 'fetched') {
@@ -393,7 +417,7 @@ export function BrandingUploadsSection({ theme, active }: Props) {
           url: result.url,
           message: result.message,
         });
-        branding.announce(result.message);
+        branding.announce(result.message, 'warning');
       }
     });
   };
@@ -408,6 +432,48 @@ export function BrandingUploadsSection({ theme, active }: Props) {
     ids[nextIdx] = tmp;
     void branding.reorder(kind, ids);
   };
+
+  const displayMessage = localError || branding.statusMessage;
+  const displayTone: 'error' | 'warning' | 'success' | 'info' = localError
+    ? 'error'
+    : branding.statusTone;
+
+  const pendingHint =
+    branding.pendingCount > 0
+      ? `${branding.pendingCount} archivo(s) pendiente(s) de subir a la nube.`
+      : branding.persistStatus === 'merged'
+        ? 'Catálogo combinado: nube + pendientes locales.'
+        : null;
+
+  const cloudHint =
+    branding.cloudError === 'permission'
+      ? 'Permiso denegado al leer la marca en la nube. Solo la administradora puede gestionar archivos de Storage.'
+      : branding.cloudError === 'unavailable'
+        ? 'La nube no está disponible. Se muestran los pendientes locales de este dispositivo.'
+        : null;
+
+  const combinedHint =
+    !displayMessage && (cloudHint || pendingHint)
+      ? [cloudHint, pendingHint].filter(Boolean).join(' ')
+      : null;
+
+  const bannerText = displayMessage || combinedHint;
+  const bannerTone: 'error' | 'warning' | 'success' | 'info' = displayMessage
+    ? displayTone
+    : branding.cloudError === 'permission'
+      ? 'error'
+      : cloudHint || pendingHint
+        ? 'warning'
+        : displayTone;
+
+  const toneClass =
+    bannerTone === 'error'
+      ? 'border-red-400 dark:border-red-700 bg-red-50 dark:bg-red-950/50 text-red-900 dark:text-red-100'
+      : bannerTone === 'warning'
+        ? 'border-amber-500 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/45 text-amber-950 dark:text-amber-100'
+        : bannerTone === 'success'
+          ? 'border-emerald-400 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100'
+          : 'border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/60 text-slate-800 dark:text-slate-100';
 
   return (
     <section
@@ -427,65 +493,59 @@ export function BrandingUploadsSection({ theme, active }: Props) {
             Imágenes y marca
           </h3>
           <p className={`text-xs mt-1 ${theme.muted}`}>
-            Logos por hospital, íconos y miniaturas. No modifica los íconos del lanzador de la app.
+            Aplica a todo el hospital. Logos, íconos y miniaturas. No modifica los íconos del lanzador.
           </p>
         </div>
       </div>
 
-      {/* Persistencia */}
-      <div
-        className={`flex flex-wrap items-center gap-2 text-[11px] font-medium px-3 py-2 rounded-lg border ${theme.border} ${theme.panelAlt}`}
+      <p
+        className="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/70 text-slate-800 dark:text-slate-200"
+        data-testid="branding-phase-note"
       >
-        {branding.persistStatus === 'cloud' && (
-          <>
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
-            <span className={theme.text}>Almacenamiento: nube (Firebase)</span>
-          </>
-        )}
-        {branding.persistStatus === 'local' && (
-          <>
-            <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden />
-            <span className={theme.text}>
-              Almacenamiento local (la nube no respondió; los datos quedan en este navegador)
-            </span>
-          </>
-        )}
-        {branding.persistStatus === 'unknown' && (
-          <span className={theme.muted}>{branding.loading ? 'Cargando…' : 'Sin sincronizar'}</span>
-        )}
-        {busy && <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none text-mdc-blue" aria-hidden />}
-      </div>
+        {BRANDING_PHASE_LOAD_NOTE}
+      </p>
 
-      {(localError || branding.statusMessage) && (() => {
-        const msg = localError || branding.statusMessage || '';
-        const isError = Boolean(localError);
-        const isWarning =
-          !isError &&
-          /CORS|bloqueó|referencia URL|url-ref|como referencia/i.test(msg);
-        const tone = isError
-          ? 'border-red-400 dark:border-red-700 bg-red-50 dark:bg-red-950/50 text-red-900 dark:text-red-100'
-          : isWarning
-            ? 'border-amber-500 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/45 text-amber-950 dark:text-amber-100'
-            : 'border-emerald-400 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100';
-        return (
-          <div
-            id={statusId}
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            className={`flex items-start gap-2 text-xs px-3 py-2.5 rounded-xl border ${tone}`}
-            data-testid="branding-status"
-            data-tone={isError ? 'error' : isWarning ? 'warning' : 'success'}
-          >
-            {isError || isWarning ? (
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-            ) : (
+      {!canEdit && (
+        <p
+          className="text-xs px-3 py-2.5 rounded-xl border border-slate-400 dark:border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+          data-testid="branding-readonly-note"
+        >
+          Solo la administradora puede editar la marca del hospital.
+        </p>
+      )}
+
+      {bannerText && (
+        <div
+          id={statusId}
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className={`flex flex-col sm:flex-row sm:items-start gap-2 text-xs px-3 py-2.5 rounded-xl border ${toneClass}`}
+          data-testid="branding-status"
+          data-tone={bannerTone}
+        >
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            {bannerTone === 'success' ? (
               <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+            ) : (
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
             )}
-            <span>{msg}</span>
+            <span className="min-w-0">{bannerText}</span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {canEdit && branding.pendingCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void run(async () => branding.retryPending())}
+                disabled={busy || !canEdit}
+                className="min-h-[44px] px-3 rounded-lg border border-current/40 text-xs font-bold hover:bg-black/5 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue disabled:opacity-50"
+              >
+                Reintentar subida
+              </button>
+            )}
             <button
               type="button"
-              className="ml-auto min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue"
               aria-label="Cerrar mensaje"
               onClick={() => {
                 setLocalError(null);
@@ -495,8 +555,15 @@ export function BrandingUploadsSection({ theme, active }: Props) {
               <X className="w-4 h-4" />
             </button>
           </div>
-        );
-      })()}
+        </div>
+      )}
+
+      {busy && (
+        <p className={`text-[11px] flex items-center gap-1.5 ${theme.muted}`}>
+          <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+          Procesando…
+        </p>
+      )}
 
       {/* Logos por hospital */}
       <div className={`rounded-xl border p-4 space-y-3 ${theme.border} ${theme.panel}`}>
@@ -518,14 +585,15 @@ export function BrandingUploadsSection({ theme, active }: Props) {
             type="text"
             value={newHospitalName}
             onChange={(e) => setNewHospitalName(e.target.value)}
+            disabled={!canEdit}
             placeholder={config.hospitalDisplayName || 'Nombre del hospital'}
             className={`flex-1 min-h-[44px] px-3 rounded-xl border text-sm ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
           />
           <button
             type="button"
             onClick={handleAddHospital}
-            disabled={busy}
-            className="min-h-[44px] px-4 rounded-xl bg-mdc-navy hover:bg-mdc-blue text-white text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue focus-visible:ring-offset-2 disabled:opacity-50"
+            disabled={busy || !canEdit}
+            className="min-h-[44px] px-4 rounded-xl bg-mdc-navy hover:bg-mdc-blue text-white text-sm font-bold border border-slate-700/50 dark:border-white/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue focus-visible:ring-offset-2 disabled:opacity-50"
           >
             Agregar hospital
           </button>
@@ -571,6 +639,8 @@ export function BrandingUploadsSection({ theme, active }: Props) {
                   asset={entry.logo}
                   theme={theme}
                   altRequired
+                  hideActions={!canEdit}
+                  altReadOnly={!canEdit}
                   onRemove={() =>
                     void run(async () => {
                       await branding.removeAsset('logo', entry.logo!.id, entry.hospitalId);
@@ -588,7 +658,7 @@ export function BrandingUploadsSection({ theme, active }: Props) {
                   label="Subir logo del hospital"
                   hint="Arrastre una imagen o pulse para elegir (un archivo)"
                   theme={theme}
-                  disabled={busy}
+                  disabled={busy || !canEdit}
                   onFiles={(files) => handleLogoFiles(entry, files)}
                 />
               )}
@@ -598,7 +668,7 @@ export function BrandingUploadsSection({ theme, active }: Props) {
                   label="Reemplazar logo"
                   hint="Elija otra imagen para sustituir el logo actual"
                   theme={theme}
-                  disabled={busy}
+                  disabled={busy || !canEdit}
                   onFiles={(files) => handleLogoFiles(entry, files)}
                 />
               )}
@@ -619,7 +689,7 @@ export function BrandingUploadsSection({ theme, active }: Props) {
           hint="Selección múltiple y arrastre de varios archivos a la vez"
           multiple
           theme={theme}
-          disabled={busy}
+          disabled={busy || !canEdit}
           onFiles={(files) => handleMulti('icon', files)}
         />
         {branding.catalog.icons.length > 0 && (
@@ -629,6 +699,8 @@ export function BrandingUploadsSection({ theme, active }: Props) {
                 key={asset.id}
                 asset={asset}
                 theme={theme}
+                hideActions={!canEdit}
+                altReadOnly={!canEdit}
                 onRemove={() =>
                   void run(async () => {
                     await branding.removeAsset('icon', asset.id);
@@ -658,7 +730,7 @@ export function BrandingUploadsSection({ theme, active }: Props) {
           hint="Varias imágenes a la vez; útiles para vistas previas clínicas"
           multiple
           theme={theme}
-          disabled={busy}
+          disabled={busy || !canEdit}
           onFiles={(files) => handleMulti('thumbnail', files)}
         />
         {branding.catalog.thumbnails.length > 0 && (
@@ -668,6 +740,8 @@ export function BrandingUploadsSection({ theme, active }: Props) {
                 key={asset.id}
                 asset={asset}
                 theme={theme}
+                hideActions={!canEdit}
+                altReadOnly={!canEdit}
                 onRemove={() =>
                   void run(async () => {
                     await branding.removeAsset('thumbnail', asset.id);
@@ -705,6 +779,7 @@ export function BrandingUploadsSection({ theme, active }: Props) {
             <input
               id={webUrlId}
               type="url"
+              disabled={!canEdit}
               inputMode="url"
               value={webUrl}
               onChange={(e) => setWebUrl(e.target.value)}
@@ -760,7 +835,7 @@ export function BrandingUploadsSection({ theme, active }: Props) {
           <button
             type="button"
             onClick={handleWebPreview}
-            disabled={busy || !webUrl.trim()}
+            disabled={busy || !canEdit || !webUrl.trim()}
             className="min-h-[44px] px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-bold hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue disabled:opacity-50"
           >
             Vista previa
@@ -768,8 +843,8 @@ export function BrandingUploadsSection({ theme, active }: Props) {
           <button
             type="button"
             onClick={handleWebSave}
-            disabled={busy || !webPreview}
-            className="min-h-[44px] px-4 rounded-xl bg-mdc-teal hover:bg-teal-600 text-white text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 disabled:opacity-50"
+            disabled={busy || !canEdit || !webPreview}
+            className="min-h-[44px] px-4 rounded-xl bg-mdc-teal hover:bg-teal-600 text-white text-sm font-bold border border-teal-800/50 dark:border-white/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 disabled:opacity-50"
           >
             Guardar imagen
           </button>
@@ -813,8 +888,9 @@ export function BrandingUploadsSection({ theme, active }: Props) {
             <button
               type="button"
               onClick={handleFavicon}
-              disabled={busy || !faviconDomain.trim()}
-              className="min-h-[44px] px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-bold hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue disabled:opacity-50"
+              disabled={busy || !canEdit || !faviconDomain.trim()}
+              aria-disabled={busy || !canEdit || !faviconDomain.trim()}
+              className="min-h-[44px] px-4 rounded-xl border border-slate-400 dark:border-slate-500 text-sm font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue disabled:opacity-45 disabled:text-slate-500 dark:disabled:text-slate-500"
             >
               Buscar favicon
             </button>

@@ -17,6 +17,7 @@ import {
   Moon,
   Sun,
   Keyboard,
+  Building2,
   LayoutGrid,
   Zap,
 } from '../constants/icons';
@@ -33,6 +34,7 @@ interface Props {
   onNewPatient?: () => void;
   onToggleTheme?: () => void;
   onOpenAccessibility?: () => void;
+  onOpenHospitalBranding?: () => void;
 }
 
 type PaletteItemType = 'patient' | 'module' | 'action';
@@ -63,6 +65,7 @@ export function CommandPalette({
   onNewPatient,
   onToggleTheme,
   onOpenAccessibility,
+  onOpenHospitalBranding,
 }: Props) {
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'patient' | 'module' | 'action'>('all');
@@ -121,6 +124,15 @@ export function CommandPalette({
       icon: Keyboard,
       shortcut: '?',
       actionKey: 'open_a11y',
+    },
+    {
+      id: 'action-hospital-branding',
+      type: 'action',
+      title: 'Marca del hospital',
+      subtitle: 'Logos, íconos y miniaturas institucionales (aplica a todo el hospital)',
+      badge: 'Config',
+      icon: Building2,
+      actionKey: 'open_hospital_branding',
     },
   ], [isDark]);
 
@@ -222,6 +234,8 @@ export function CommandPalette({
         onToggleTheme();
       } else if (item.actionKey === 'open_a11y' && onOpenAccessibility) {
         onOpenAccessibility();
+      } else if (item.actionKey === 'open_hospital_branding' && onOpenHospitalBranding) {
+        onOpenHospitalBranding();
       }
       onClose();
     }
