@@ -3,19 +3,11 @@ import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
-import { AccessibilityModal } from './components/modals/AccessibilityModal';
-import type { UserAccessibilitySettings } from './types/accessibility';
-import { DEFAULT_ACCESSIBILITY_SETTINGS } from './types/accessibility';
-import type { BrandingCatalog } from './types/branding';
-import { saveLocalBrandingCatalog } from './services/brandingStorageService';
+import { HospitalBrandingModal } from './components/modals/HospitalBrandingModal';
+import type { UserRole } from './types/auth';
 
-/**
- * Vista de revisión sin login: ?brandingPreview=1
- * Semilla opcional vía localStorage (el script de Playwright la rellena).
- */
-function PreviewShell() {
-  const { theme, isDark, mode, toggleTheme, setThemeMode } = useTheme();
-  const [settings, setSettings] = useState<UserAccessibilitySettings>(DEFAULT_ACCESSIBILITY_SETTINGS);
+function PreviewShell({ role }: { role: UserRole }) {
+  const { theme, isDark, mode, setThemeMode } = useTheme();
   const [open, setOpen] = useState(true);
 
   useEffect(() => {
@@ -26,22 +18,18 @@ function PreviewShell() {
   useEffect(() => {
     if (params.get('theme') === 'dark') setThemeMode('dark');
     if (params.get('theme') === 'light') setThemeMode('light');
-    if (params.get('error') === '1') {
-      // Semilla vacía + forzar mensaje vía evento custom leído por sección no aplica;
-      // el script de screenshots interactúa con el DOM para el estado de error.
-    }
   }, [params, setThemeMode]);
 
   return (
     <div className={`min-h-screen ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
-      <div className="p-4 flex gap-2">
+      <div className="p-4 flex flex-wrap gap-2">
         <button
           type="button"
-          className="min-h-[44px] px-4 rounded-xl bg-mdc-navy text-white text-sm font-bold"
+          className="min-h-[44px] px-4 rounded-xl bg-mdc-navy text-white text-sm font-bold border border-white/30"
           onClick={() => setOpen(true)}
-          data-testid="open-a11y"
+          data-testid="open-branding"
         >
-          Abrir Accesibilidad
+          Abrir Marca del hospital
         </button>
         <button
           type="button"
@@ -51,22 +39,14 @@ function PreviewShell() {
         >
           Tema: {mode}
         </button>
+        <span className="text-xs self-center opacity-70">Rol preview: {role}</span>
       </div>
-      <AccessibilityModal
+      <HospitalBrandingModal
         isOpen={open}
         onClose={() => setOpen(false)}
         theme={theme}
         isDark={isDark}
-        onToggleTheme={toggleTheme}
-        themeMode={mode}
-        onSetThemeMode={setThemeMode}
-        settings={settings}
-        onUpdateSettings={async (partial) => {
-          setSettings((s) => ({ ...s, ...partial }));
-        }}
-        onResetToDefaults={async () => {
-          setSettings(DEFAULT_ACCESSIBILITY_SETTINGS);
-        }}
+        role={role}
       />
     </div>
   );
@@ -80,21 +60,13 @@ export function mountBrandingPreview() {
     /* ignore */
   }
 
-  // Semilla demo si no hay catálogo
-  try {
-    const existing = localStorage.getItem('mediswift_branding_catalog_v1');
-    if (!existing) {
-      const seed: BrandingCatalog = { hospitalLogos: [], icons: [], thumbnails: [] };
-      saveLocalBrandingCatalog(seed);
-    }
-  } catch {
-    /* ignore */
-  }
+  const params = new URLSearchParams(window.location.search);
+  const role = params.get('role') === 'medico' ? 'medico' : 'administradora';
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ThemeProvider>
-        <PreviewShell />
+        <PreviewShell role={role} />
       </ThemeProvider>
     </StrictMode>,
   );

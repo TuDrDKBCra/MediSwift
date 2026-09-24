@@ -36,12 +36,13 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*|application/pdf');
     }
 
-    // Marca institucional: logos/íconos/miniaturas (solo administradora; máx. 2 MB; solo image/*)
+    // Marca institucional: create/update with size+type; delete separate (admin only).
     match /branding/{hospitalId}/{kind}/{fileName} {
       allow read: if isActiveUser();
-      allow write: if isActiveAdmin()
+      allow create, update: if isActiveAdmin()
         && request.resource.size < 2 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
+      allow delete: if isActiveAdmin();
     }
   }
 }

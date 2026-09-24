@@ -15,6 +15,7 @@ const OVERLAY_LABELS: Record<string, string> = {
   'nota-mas-menu': 'Más acciones de nota',
   'nueva-nota-confirm': 'Confirmar nueva nota',
   'accessibility-modal': 'Accesibilidad',
+  'hospital-branding-modal': 'Marca del hospital',
   'patients-queue': 'Cola de pacientes',
 };
 
