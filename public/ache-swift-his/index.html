@@ -3001,17 +3001,25 @@ function setOverlayOpen(id, open) {
   const el = document.getElementById(id);
   if (!el) return;
   if (open) {
+    try { el._acheOpener = document.activeElement; } catch (e) { el._acheOpener = null; }
     el.classList.add('show');
     el.removeAttribute('hidden');
+    el.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
     const focusable = el.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
     if (focusable) setTimeout(() => focusable.focus(), 30);
   } else {
     el.classList.remove('show');
     el.setAttribute('hidden', '');
-    if (!document.querySelector('.publish-modal-backdrop.show, .cloud-modal-backdrop.show')) {
+    el.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('.publish-modal-backdrop.show, .cloud-modal-backdrop.show, .cmd-palette-backdrop.show, .shortcuts-backdrop.show, .qsuite-backdrop.show')) {
       document.body.classList.remove('modal-open');
     }
+    try {
+      const opener = el._acheOpener;
+      el._acheOpener = null;
+      if (opener && typeof opener.focus === 'function' && document.contains(opener)) opener.focus();
+    } catch (e) {}
   }
 }
 
@@ -10218,14 +10226,13 @@ function programarAutoguardado() {
 }
 
 function flushAutoguardado() {
-  if (_autosavePaused || _applyingRemoteForm) return false;
+  if (_autosavePaused || _applyingRemoteForm) return 'none';
   const pending = !!_autosaveTimer;
   if (_autosaveTimer) {
     clearTimeout(_autosaveTimer);
     _autosaveTimer = null;
   }
-  // Nothing dirty: debounce already ran or no edits queued
-  if (!pending) return false;
+  if (!pending) return 'none';
   try {
     syncNombreCompleto();
     const data = getFormData();
@@ -10234,7 +10241,6 @@ function flushAutoguardado() {
     if (nombre && nombre.length >= 3 && typeof saveToHistorial === 'function') {
       const entry = saveToHistorial();
       if (entry && typeof syncPatientToCloud === 'function') {
-        // best-effort, no await (WebView may die imminently)
         try { syncPatientToCloud(entry); } catch (e) {}
       }
     }
@@ -10243,64 +10249,129 @@ function flushAutoguardado() {
     const mm = String(now.getMinutes()).padStart(2, '0');
     const ss = String(now.getSeconds()).padStart(2, '0');
     setAutosaveStatus('Autoguardado local ' + hh + ':' + mm + ':' + ss, 'saved');
-    return true;
+    return 'saved';
   } catch (e) {
     try { setAutosaveStatus('Error al autoguardar', ''); } catch (e2) {}
-    return false;
+    return 'error';
   }
 }
 
-
-/** Close one open dialog/modal/menu (Back / Escape parity). Returns true if something closed. */
+/** True only when a visible dialog/modal/menu was open and is now closed. */
 function tryCloseOpenUi() {
   const steps = [
     { sel: '#cmd_palette_backdrop.show', fn: 'cerrarCommandPalette' },
     { sel: '#shortcuts_backdrop.show', fn: 'cerrarAsignarComandos' },
     { sel: '#qsuite_backdrop.show', fn: 'cerrarQualitySuite' },
     { sel: '#nuevo_doc_modal.show', fn: 'cerrarNuevoDocumento' },
-    { sel: '#publish_modal.show', fn: null, id: 'publish_modal' },
-    { sel: '#cloud_modal.show', fn: 'cerrarCloudModal', id: 'cloud_modal' },
-    { sel: '#modal_interfaz_paciente.show', fn: null, id: 'modal_interfaz_paciente' },
+    { sel: '#publish_modal.show', id: 'publish_modal' },
+    { sel: '#cloud_modal.show', fn: 'cerrarConfigNube', id: 'cloud_modal' },
+    { sel: '#modal_interfaz_paciente.show', id: 'modal_interfaz_paciente' },
     { sel: '#paciente_expedientes_modal.show', fn: 'cerrarHistorialPacienteModal', id: 'paciente_expedientes_modal' },
-    { sel: '#theme_customizer_modal.show', fn: null, id: 'theme_customizer_modal' },
+    { sel: '#theme_customizer_modal.show', id: 'theme_customizer_modal' },
     { sel: '#gestor_aseguradoras_modal.show', fn: 'cerrarGestorAseguradoras' },
-    { sel: '#informe_preview_modal.show', fn: null, id: 'informe_preview_modal' },
-    { sel: '#privacy_consent_modal.show', fn: null, id: 'privacy_consent_modal' },
-    { sel: '#his_search_backdrop.show', fn: null, id: 'his_search_backdrop' },
-    { sel: '.publish-modal-backdrop.show, .cloud-modal-backdrop.show, [role="dialog"].show', fn: null }
+    { sel: '#informe_preview_modal.show', id: 'informe_preview_modal' },
+    { sel: '#privacy_consent_modal.show', id: 'privacy_consent_modal' },
+    { sel: '#his_search_backdrop.show', id: 'his_search_backdrop' },
+    { sel: '.publish-modal-backdrop.show, .cloud-modal-backdrop.show, [role="dialog"].show' }
   ];
+
+  function isVisibleOverlay(el) {
+    if (!el) return false;
+    if (el.hasAttribute('hidden')) return false;
+    if (el.getAttribute('aria-hidden') === 'true') return false;
+    try {
+      const st = window.getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') return false;
+    } catch (e) {}
+    return el.classList.contains('show');
+  }
+
+  function restoreOpenerFocus(el) {
+    try {
+      const opener = el && el._acheOpener;
+      if (opener && typeof opener.focus === 'function' && document.contains(opener)) {
+        opener.focus();
+        return;
+      }
+    } catch (e) {}
+    try {
+      const fb = document.querySelector('#btn_nuevo_doc_menu, #btn_rail_toggle, .lr-nav-btn, button, [href], input, select, textarea');
+      if (fb && typeof fb.focus === 'function') fb.focus();
+    } catch (e2) {}
+  }
+
+  function forceHide(el) {
+    el.classList.remove('show');
+    el.setAttribute('hidden', '');
+    el.setAttribute('aria-hidden', 'true');
+    restoreOpenerFocus(el);
+  }
+
+  function dispatchEscapeOnce(el) {
+    // Exactly one synthetic Escape on the topmost target (bubbling). No second window dispatch.
+    try {
+      const target = (el && el.isConnected) ? el : (document.activeElement || document.body);
+      target.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
+      }));
+    } catch (eEsc) {}
+  }
+
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     const el = document.querySelector(step.sel);
-    if (!el) continue;
+    if (!el || !isVisibleOverlay(el)) continue;
+
+    let usedFallback = false;
     try {
-      if (step.fn && typeof window[step.fn] === 'function') {
-        window[step.fn]();
-      } else if (step.id && typeof setOverlayOpen === 'function') {
-        setOverlayOpen(step.id, false);
-      } else if (el.id && typeof setOverlayOpen === 'function') {
-        setOverlayOpen(el.id, false);
+      const closeFn = step.fn && typeof window[step.fn] === 'function' ? window[step.fn] : null;
+      if (closeFn) {
+        closeFn();
+      } else if ((step.id || el.id) && typeof setOverlayOpen === 'function') {
+        setOverlayOpen(step.id || el.id, false);
       } else {
-        el.classList.remove('show');
-        el.setAttribute('hidden', '');
+        // No dedicated closer: one Escape, then force-hide if needed
+        dispatchEscapeOnce(el);
+        if (isVisibleOverlay(el)) {
+          usedFallback = true;
+          forceHide(el);
+        }
       }
-    } catch (e) {}
-    // Also fire Escape so any modal-local key handlers / focus traps clean up
-    try {
-      const ke = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true });
-      (el.isConnected ? el : window).dispatchEvent(ke);
-      window.dispatchEvent(ke);
-    } catch (e2) {}
-    return true;
+    } catch (e) {
+      usedFallback = true;
+      try { forceHide(el); } catch (e2) {}
+    }
+
+    // If dedicated closer left it open, try one Escape then force-hide
+    if (isVisibleOverlay(el)) {
+      dispatchEscapeOnce(el);
+      if (isVisibleOverlay(el)) {
+        usedFallback = true;
+        try { forceHide(el); } catch (e3) {}
+      }
+    }
+
+    if (!isVisibleOverlay(el)) {
+      if (usedFallback) restoreOpenerFocus(el);
+      return true;
+    }
   }
+
+  // Stuck body.modal-open with nothing visible → clean class; do not consume Back
   if (document.body.classList.contains('modal-open')) {
-    try {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true }));
-    } catch (e) {}
-    return true;
+    const vis = document.querySelector(
+      '.publish-modal-backdrop.show, .cloud-modal-backdrop.show, .cmd-palette-backdrop.show, .shortcuts-backdrop.show, .qsuite-backdrop.show, .his-search-backdrop.show, [role="dialog"].show'
+    );
+    if (!vis || !isVisibleOverlay(vis)) {
+      document.body.classList.remove('modal-open');
+      return false;
+    }
   }
   return false;
 }
+
+window.flushAutoguardado = flushAutoguardado;
+window.tryCloseOpenUi = tryCloseOpenUi;
 
 function bindMobileFlushHooks() {
   if (bindMobileFlushHooks._bound) return;
@@ -10338,12 +10409,14 @@ function iniciarAutoguardado() {
   bindMobileFlushHooks();
   window.addEventListener('beforeunload', (ev) => {
     try {
-      flushAutoguardado();
-      // Belt-and-suspenders local snapshot even if debounce already completed
-      syncNombreCompleto();
-      localStorage.setItem('hc_nom004_ultimo', JSON.stringify(getFormData()));
-      // Soft dirty-guard: si hay ediciones recientes pendientes de autosave, avisar
-      if (_autosaveTimer || (Date.now() - _lastLocalEditAt < 2000)) {
+      const flushResult = flushAutoguardado();
+      // Belt-and-suspenders local snapshot when flush did not error
+      if (flushResult !== 'error') {
+        syncNombreCompleto();
+        localStorage.setItem('hc_nom004_ultimo', JSON.stringify(getFormData()));
+      }
+      // Warn ONLY when local flush failed
+      if (flushResult === 'error') {
         ev.preventDefault();
         ev.returnValue = '';
       }
@@ -11309,6 +11382,7 @@ async function abrirConfigNube() {
 function cerrarConfigNube() {
   setOverlayOpen('cloud_modal', false);
 }
+window.cerrarConfigNube = cerrarConfigNube;
 
 function borrarConfigNube() {
   if (!requireCloudAdmin()) return;
@@ -14276,6 +14350,7 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 
 window.abrirCommandPalette = abrirCommandPalette;
+window.cerrarNuevoDocumento = cerrarNuevoDocumento;
 window.cerrarCommandPalette = cerrarCommandPalette;
 window.abrirAsignarComandos = abrirAsignarComandos;
 window.cerrarAsignarComandos = cerrarAsignarComandos;
