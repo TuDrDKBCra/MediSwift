@@ -14,26 +14,27 @@ export function MediSwiftLogo({
   variant = 'full',
   height = 24,
 }: MediSwiftLogoProps) {
-  const primaryColor = onDark ? '#FFFFFF' : '#0B2F64';
-  const limeColor = '#7CB342';
+  // Logo oficial MediSwift (A + M). Verde oscuro en fondo claro para >=3:1; verde original en fondo oscuro.
+  const primaryColor = onDark ? '#FFFFFF' : '#122A4C';
+  const limeColor = onDark ? '#8AC30E' : '#6F9E0B';
 
   if (variant === 'icon') {
     return (
       <svg
-        viewBox="100 130 360 300"
+        viewBox="321.959 556.958 238.434 277.039"
         height={height}
         style={{ height, width: 'auto', display: 'inline-block' }}
         className={`shrink-0 ${className}`}
         aria-label="MediSwift"
       >
-        {/* Pieza 1 (Superior / Compás) */}
+        {/* A (azul) */}
         <path
-          d="M130 412 L282 161 L338 258 L308 276 L282 230 L186 390 Z"
+          d="M366.82583,790.01305l43.81738,-100.70011l30.39088,-69.84362l27.53403,61.43559l15.87727,-23.80344l-43.4113,-100.14334l-119.07509,276.00035z"
           fill={primaryColor}
         />
-        {/* Pieza 2 (Inferior / Zigzag S Puntiaguda) */}
+        {/* M (verde) */}
         <path
-          d="M 198 296 L 242 228 L 262 268 L 282 308 L 345 258 L 434 412 L 384 412 L 322 305 L 282 367 L 224 314 Z"
+          d="M484.34651,718.39073l32.646,75.12122l43.40083,40.48518l-71.2954,-166.09406l-48.06385,72.84226l-25.04519,-39.65088l-11.49552,26.75281l36.54071,57.40505z"
           fill={limeColor}
         />
       </svg>
@@ -46,18 +47,18 @@ export function MediSwiftLogo({
       style={{ height }}
     >
       <svg
-        viewBox="100 130 360 300"
+        viewBox="321.959 556.958 238.434 277.039"
         height={height}
         style={{ height: '100%', width: 'auto' }}
         className="shrink-0"
         aria-hidden="true"
       >
         <path
-          d="M130 412 L282 161 L338 258 L308 276 L282 230 L186 390 Z"
+          d="M366.82583,790.01305l43.81738,-100.70011l30.39088,-69.84362l27.53403,61.43559l15.87727,-23.80344l-43.4113,-100.14334l-119.07509,276.00035z"
           fill={primaryColor}
         />
         <path
-          d="M 198 296 L 242 228 L 262 268 L 282 308 L 345 258 L 434 412 L 384 412 L 322 305 L 282 367 L 224 314 Z"
+          d="M484.34651,718.39073l32.646,75.12122l43.40083,40.48518l-71.2954,-166.09406l-48.06385,72.84226l-25.04519,-39.65088l-11.49552,26.75281l36.54071,57.40505z"
           fill={limeColor}
         />
       </svg>
