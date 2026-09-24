@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Theme } from '../../types';
 import type { BrandingAsset, BrandingAssetKind, HospitalLogoEntry } from '../../types/branding';
 import { BRANDING_FILE_ACCEPT, BRANDING_MAX_BYTES } from '../../types/branding';
@@ -62,6 +62,11 @@ function AssetCard({
 }) {
   const [alt, setAlt] = useState(asset.alt);
   const altId = useId();
+
+  // Revoke object URLs created for pending IndexedDB blobs when this card leaves.
+  useEffect(() => {
+    setAlt(asset.alt);
+  }, [asset.alt, asset.id]);
 
   return (
     <li

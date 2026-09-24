@@ -25,6 +25,7 @@ import {
   listPendingBranding,
   putPendingBranding,
   removePendingBranding,
+  previewUrlFromPending,
 } from '../utils/brandingPendingQueue';
 
 const FIRESTORE_REF = doc(db, 'settings', 'branding');
@@ -33,6 +34,13 @@ export type BrandingCloudErrorKind = 'permission' | 'unavailable' | 'other';
 
 export type BrandingSaveStatus = 'cloud' | 'pending' | 'error';
 
+/**
+ * Map Storage/Firestore failures to UI copy.
+ * Note: unauthenticated preview harness gets permission-denied on
+ * settings/branding read (rules require isActiveUser). A signed-in
+ * administradora / active user can read; that case will not surface as
+ * permission here unless rules actually deny them.
+ */
 export function classifyBrandingError(err: unknown): {
   kind: BrandingCloudErrorKind;
   message: string;
@@ -112,7 +120,8 @@ function pendingToAsset(p: PendingBrandingItem): BrandingAsset {
     kind: p.kind,
     fileName: p.fileName,
     contentType: p.contentType,
-    url: p.dataUrl,
+    // Object URL from IndexedDB blob, or data URL from localStorage fallback
+    url: previewUrlFromPending(p),
     alt: p.alt,
     width: p.width,
     height: p.height,
@@ -276,7 +285,13 @@ export async function flushPendingUploads(): Promise<{
 
   for (const p of pending) {
     try {
-      const file = await dataUrlToFile(p.dataUrl, p.fileName, p.contentType);
+      const file = p.blob
+        ? new File([p.blob], p.fileName, { type: p.contentType || p.blob.type })
+        : p.dataUrl
+          ? await dataUrlToFile(p.dataUrl, p.fileName, p.contentType)
+          : (() => {
+              throw new Error('Pendiente sin blob ni dataUrl');
+            })();
       const { file: prepared, contentType } = await prepareImageFile(file);
       const hospitalKey = p.hospitalId || 'default';
       const { url, storagePath } = await uploadPreparedFile(
@@ -468,6 +483,7 @@ export async function setHospitalLogo(opts: {
       fileName: prepared.name,
       contentType,
       alt: opts.alt.trim(),
+      blob: prepared,
       dataUrl,
       width,
       height,
@@ -553,6 +569,7 @@ export async function uploadBrandingFile(opts: {
       fileName: prepared.name,
       contentType,
       alt: opts.alt.trim() || prepared.name.replace(/\.[^.]+$/, ''),
+      blob: prepared,
       dataUrl,
       width,
       height,
