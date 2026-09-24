@@ -47,7 +47,10 @@ export interface PendingBrandingItem {
   fileName: string;
   contentType: string;
   alt: string;
-  dataUrl: string;
+  /** Preferred in IndexedDB — used with URL.createObjectURL for previews. */
+  blob?: Blob;
+  /** localStorage fallback / legacy rows (never written to Firestore). */
+  dataUrl?: string;
   width?: number;
   height?: number;
   sizeBytes?: number;

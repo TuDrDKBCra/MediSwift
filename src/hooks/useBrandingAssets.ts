@@ -18,10 +18,30 @@ import {
 export function useBrandingAssets(enabled: boolean) {
   const [catalog, setCatalogState] = useState<BrandingCatalog>(EMPTY_BRANDING_CATALOG);
   const catalogRef = useRef(catalog);
-  const setCatalog = useCallback((next: BrandingCatalog) => {
-    catalogRef.current = next;
-    setCatalogState(next);
+  const blobUrlsRef = useRef<Set<string>>(new Set());
+
+  const trackBlobUrls = useCallback((next: BrandingCatalog) => {
+    const nextUrls = new Set<string>();
+    const consider = (url: string | undefined) => {
+      if (url && url.startsWith('blob:')) nextUrls.add(url);
+    };
+    for (const h of next.hospitalLogos) consider(h.logo?.url);
+    for (const a of next.icons) consider(a.url);
+    for (const a of next.thumbnails) consider(a.url);
+    for (const u of blobUrlsRef.current) {
+      if (!nextUrls.has(u)) URL.revokeObjectURL(u);
+    }
+    blobUrlsRef.current = nextUrls;
   }, []);
+
+  const setCatalog = useCallback(
+    (next: BrandingCatalog) => {
+      trackBlobUrls(next);
+      catalogRef.current = next;
+      setCatalogState(next);
+    },
+    [trackBlobUrls],
+  );
 
   const [loading, setLoading] = useState(() => enabled);
   const [persistStatus, setPersistStatus] = useState<'cloud' | 'pending' | 'merged' | 'unknown'>('unknown');
@@ -81,6 +101,13 @@ export function useBrandingAssets(enabled: boolean) {
       window.removeEventListener('online', onOnline);
     };
   }, [enabled, refresh, setCatalog, announce]);
+
+  useEffect(() => {
+    return () => {
+      for (const u of blobUrlsRef.current) URL.revokeObjectURL(u);
+      blobUrlsRef.current = new Set();
+    };
+  }, []);
 
   const ensureHospital = useCallback(
     async (hospitalId: string, hospitalName: string) => {
