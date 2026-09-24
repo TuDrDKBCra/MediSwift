@@ -14308,23 +14308,131 @@ function programarAutoguardado() {
   }, 900);
 }
 
+function flushAutoguardado() {
+  if (_autosavePaused || _applyingRemoteForm) return false;
+  const pending = !!_autosaveTimer;
+  if (_autosaveTimer) {
+    clearTimeout(_autosaveTimer);
+    _autosaveTimer = null;
+  }
+  // Nothing dirty: debounce already ran or no edits queued
+  if (!pending) return false;
+  try {
+    syncNombreCompleto();
+    const data = getFormData();
+    localStorage.setItem('hc_nom004_ultimo', JSON.stringify(data));
+    const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ')).trim();
+    if (nombre && nombre.length >= 3 && typeof saveToHistorial === 'function') {
+      const entry = saveToHistorial();
+      if (entry && typeof syncPatientToCloud === 'function') {
+        // best-effort, no await (WebView may die imminently)
+        try { syncPatientToCloud(entry); } catch (e) {}
+      }
+    }
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const ss = String(now.getSeconds()).padStart(2, '0');
+    setAutosaveStatus('Autoguardado local ' + hh + ':' + mm + ':' + ss, 'saved');
+    return true;
+  } catch (e) {
+    try { setAutosaveStatus('Error al autoguardar', ''); } catch (e2) {}
+    return false;
+  }
+}
+
+
+/** Close one open dialog/modal/menu (Back / Escape parity). Returns true if something closed. */
+function tryCloseOpenUi() {
+  const steps = [
+    { sel: '#cmd_palette_backdrop.show', fn: 'cerrarCommandPalette' },
+    { sel: '#shortcuts_backdrop.show', fn: 'cerrarAsignarComandos' },
+    { sel: '#qsuite_backdrop.show', fn: 'cerrarQualitySuite' },
+    { sel: '#nuevo_doc_modal.show', fn: 'cerrarNuevoDocumento' },
+    { sel: '#publish_modal.show', fn: null, id: 'publish_modal' },
+    { sel: '#cloud_modal.show', fn: 'cerrarCloudModal', id: 'cloud_modal' },
+    { sel: '#modal_interfaz_paciente.show', fn: null, id: 'modal_interfaz_paciente' },
+    { sel: '#paciente_expedientes_modal.show', fn: 'cerrarHistorialPacienteModal', id: 'paciente_expedientes_modal' },
+    { sel: '#theme_customizer_modal.show', fn: null, id: 'theme_customizer_modal' },
+    { sel: '#gestor_aseguradoras_modal.show', fn: 'cerrarGestorAseguradoras' },
+    { sel: '#informe_preview_modal.show', fn: null, id: 'informe_preview_modal' },
+    { sel: '#privacy_consent_modal.show', fn: null, id: 'privacy_consent_modal' },
+    { sel: '#his_search_backdrop.show', fn: null, id: 'his_search_backdrop' },
+    { sel: '.publish-modal-backdrop.show, .cloud-modal-backdrop.show, [role="dialog"].show', fn: null }
+  ];
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    const el = document.querySelector(step.sel);
+    if (!el) continue;
+    try {
+      if (step.fn && typeof window[step.fn] === 'function') {
+        window[step.fn]();
+      } else if (step.id && typeof setOverlayOpen === 'function') {
+        setOverlayOpen(step.id, false);
+      } else if (el.id && typeof setOverlayOpen === 'function') {
+        setOverlayOpen(el.id, false);
+      } else {
+        el.classList.remove('show');
+        el.setAttribute('hidden', '');
+      }
+    } catch (e) {}
+    // Also fire Escape so any modal-local key handlers / focus traps clean up
+    try {
+      const ke = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true });
+      (el.isConnected ? el : window).dispatchEvent(ke);
+      window.dispatchEvent(ke);
+    } catch (e2) {}
+    return true;
+  }
+  if (document.body.classList.contains('modal-open')) {
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true }));
+    } catch (e) {}
+    return true;
+  }
+  return false;
+}
+
+function bindMobileFlushHooks() {
+  if (bindMobileFlushHooks._bound) return;
+  bindMobileFlushHooks._bound = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushAutoguardado();
+  });
+  window.addEventListener('pagehide', () => { flushAutoguardado(); });
+  try {
+    if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function'
+        && window.Capacitor.isNativePlatform()
+        && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+      const App = window.Capacitor.Plugins.App;
+      App.addListener('backButton', (info) => {
+        // A11y: Back first dismisses open dialog/modal/menu (same as Escape)
+        if (typeof tryCloseOpenUi === 'function' && tryCloseOpenUi()) return;
+        const canGoBack = info && info.canGoBack;
+        if (canGoBack) {
+          history.back();
+        } else {
+          flushAutoguardado();
+          setTimeout(() => { try { App.exitApp(); } catch (e) {} }, 300);
+        }
+      });
+      App.addListener('pause', () => { flushAutoguardado(); });
+    }
+  } catch (e) {}
+}
+
 function iniciarAutoguardado() {
   const area = document.getElementById('print-area');
   if (!area) return;
   area.addEventListener('input', programarAutoguardado, true);
   area.addEventListener('change', programarAutoguardado, true);
+  bindMobileFlushHooks();
   window.addEventListener('beforeunload', (ev) => {
     try {
+      flushAutoguardado();
+      // Belt-and-suspenders local snapshot even if debounce already completed
       syncNombreCompleto();
       localStorage.setItem('hc_nom004_ultimo', JSON.stringify(getFormData()));
-      // último empujón sync (best-effort)
-      if (typeof saveToHistorial === 'function') {
-        const entry = saveToHistorial();
-        if (entry && typeof syncPatientToCloud === 'function') {
-          // no await en unload
-          syncPatientToCloud(entry);
-        }
-      }
       // Soft dirty-guard: si hay ediciones recientes pendientes de autosave, avisar
       if (_autosaveTimer || (Date.now() - _lastLocalEditAt < 2000)) {
         ev.preventDefault();
