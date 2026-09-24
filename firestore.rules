@@ -136,6 +136,7 @@ service cloud.firestore {
 
     match /settings/{docId} {
       allow read: if isActiveUser();
+      // Incluye settings/branding (metadatos de logos, íconos y miniaturas).
       allow write: if isAdmin();
     }
 
