@@ -172,7 +172,7 @@ function DropZone({
         setDragOver(false);
         handleFiles(e.dataTransfer.files);
       }}
-      className={`rounded-xl border-2 border-dashed p-4 transition ${
+      className={`rounded-xl border-2 border-dashed p-4 transition focus-within:ring-2 focus-within:ring-mdc-blue focus-within:ring-offset-2 dark:focus-within:ring-offset-slate-900 ${
         dragOver
           ? 'border-mdc-teal bg-mdc-teal/10'
           : `${theme.border} ${theme.panelAlt}`
@@ -211,7 +211,7 @@ function DropZone({
           type="button"
           disabled={disabled}
           onClick={() => inputRef.current?.click()}
-          className="min-h-[44px] px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-bold hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 disabled:opacity-50"
+          className="min-h-[44px] px-4 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-bold hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-mdc-blue focus:ring-offset-2 focus-visible:ring-2 focus-visible:ring-mdc-blue focus-visible:ring-offset-2 dark:focus:ring-offset-slate-900 dark:focus-visible:ring-offset-slate-900 disabled:opacity-50"
         >
           Elegir archivo{multiple ? 's' : ''}
         </button>
