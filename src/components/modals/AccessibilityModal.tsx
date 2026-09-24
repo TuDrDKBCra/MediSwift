@@ -94,7 +94,7 @@ export function AccessibilityModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="a11y-title"
@@ -105,10 +105,10 @@ export function AccessibilityModal({
       <div
         ref={dialogPanelRef}
         tabIndex={-1}
-        className={`w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl shadow-2xl border ${theme.panel} overflow-hidden`}
+        className={`w-full max-w-3xl h-[100dvh] max-h-[100dvh] sm:h-auto sm:max-h-[92vh] min-h-0 flex flex-col rounded-none sm:rounded-2xl shadow-2xl border ${theme.panel} overflow-hidden`}
       >
         {/* Encabezado */}
-        <header className="px-5 py-4 border-b border-slate-300 dark:border-slate-700 flex items-center justify-between bg-slate-100 dark:bg-slate-800/90 shrink-0">
+        <header className="px-4 sm:px-5 py-3 sm:py-4 border-b border-slate-300 dark:border-slate-700 flex items-center justify-between bg-slate-100 dark:bg-slate-800/90 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-mdc-blue text-white flex items-center justify-center shadow-sm">
               <SlidersHorizontal className="w-5 h-5" strokeWidth={2} />
@@ -134,7 +134,7 @@ export function AccessibilityModal({
         </header>
 
         {/* Cuerpo del modal con scroll */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-6" data-testid="a11y-modal-body">
           {/* 1. Modo de Color (Claro / Oscuro / Sistema) */}
           <section className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
