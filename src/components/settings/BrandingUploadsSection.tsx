@@ -112,6 +112,7 @@ function AssetCard({
                 if (alt.trim() !== asset.alt) onAltBlur(alt);
               }}
               required={altRequired}
+              aria-required={altRequired ? true : undefined}
               readOnly={altReadOnly}
               className={`w-full min-h-[44px] px-3 rounded-lg border text-sm ${theme.border} ${theme.panel} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900`}
               placeholder={altRequired ? 'Describa el logo (obligatorio)' : 'Descripción breve de la imagen'}
@@ -208,6 +209,7 @@ function DropZone({
         accept={BRANDING_FILE_ACCEPT}
         multiple={multiple}
         className="sr-only"
+        tabIndex={-1}
         disabled={disabled}
         onChange={(e) => handleFiles(e.target.files)}
       />
@@ -266,6 +268,9 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
   const statusId = useId();
   const hospitalNameId = useId();
   const webUrlId = useId();
+  const webKindId = useId();
+  const webAltId = useId();
+  const webHospitalIdField = useId();
 
   const run = useCallback(
     async (fn: () => Promise<void>) => {
@@ -634,6 +639,7 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
                       setLogoAltDraft((p) => ({ ...p, [entry.hospitalId]: e.target.value }))
                     }
                     required
+                    aria-required="true"
                     className={`w-full min-h-[44px] px-3 rounded-lg border text-sm mb-2 ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
                     placeholder={`Logo de ${entry.hospitalName}`}
                   />
@@ -793,10 +799,12 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
             />
           </div>
           <div>
-            <label className={`block text-[11px] font-bold uppercase mb-1 ${theme.muted}`}>Destino</label>
+            <label htmlFor={webKindId} className={`block text-[11px] font-bold uppercase mb-1 ${theme.muted}`}>Destino</label>
             <select
+              id={webKindId}
               value={webKind}
               onChange={(e) => setWebKind(e.target.value as BrandingAssetKind)}
+              disabled={!canEdit}
               className={`w-full min-h-[44px] px-3 rounded-xl border text-sm ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
             >
               <option value="logo">Logo de hospital</option>
@@ -805,25 +813,31 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
             </select>
           </div>
           <div>
-            <label className={`block text-[11px] font-bold uppercase mb-1 ${theme.muted}`}>
+            <label htmlFor={webAltId} className={`block text-[11px] font-bold uppercase mb-1 ${theme.muted}`}>
               Texto alt{webKind === 'logo' ? ' *' : ''}
             </label>
             <input
+              id={webAltId}
               type="text"
               value={webAlt}
               onChange={(e) => setWebAlt(e.target.value)}
+              disabled={!canEdit}
+              required={webKind === 'logo'}
+              aria-required={webKind === 'logo' ? true : undefined}
               className={`w-full min-h-[44px] px-3 rounded-xl border text-sm ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
               placeholder="Descripción"
             />
           </div>
           {webKind === 'logo' && hospitals.length > 0 && (
             <div className="sm:col-span-2">
-              <label className={`block text-[11px] font-bold uppercase mb-1 ${theme.muted}`}>
+              <label htmlFor={webHospitalIdField} className={`block text-[11px] font-bold uppercase mb-1 ${theme.muted}`}>
                 Hospital destino
               </label>
               <select
+                id={webHospitalIdField}
                 value={webHospitalId}
                 onChange={(e) => setWebHospitalId(e.target.value)}
+                disabled={!canEdit}
                 className={`w-full min-h-[44px] px-3 rounded-xl border text-sm ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
               >
                 <option value="">— Seleccione —</option>
@@ -886,6 +900,7 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
               type="text"
               value={faviconDomain}
               onChange={(e) => setFaviconDomain(e.target.value)}
+              disabled={!canEdit}
               placeholder="hospital.ejemplo.com"
               className={`flex-1 min-h-[44px] px-3 rounded-xl border text-sm ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
               aria-label="Dominio para favicon"
