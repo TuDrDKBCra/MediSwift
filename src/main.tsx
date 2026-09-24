@@ -5,12 +5,16 @@ import App from './App.tsx'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { registerServiceWorker } from './lib/registerSw.ts'
 
-registerServiceWorker()
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>
-  </StrictMode>,
-)
+const params = new URLSearchParams(window.location.search)
+if (params.get('brandingPreview') === '1') {
+  void import('./brandingPreview').then((m) => m.mountBrandingPreview())
+} else {
+  registerServiceWorker()
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
+    </StrictMode>,
+  )
+}
