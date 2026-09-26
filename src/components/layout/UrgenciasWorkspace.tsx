@@ -20,11 +20,6 @@ const HistoriaClinicaSuite = lazy(() =>
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 import { ResultadosTab } from '../clinical/ResultadosTab';
 import { Nom004Tab } from '../Nom004Tab';
-=======
-import { ConsentimientoTab } from '../ConsentimientoTab';
-import { FinanzasTab } from '../FinanzasTab';
-import { InformeAseguradoraTab } from '../InformeAseguradoraTab';
->>>>>>> origin/nom-004-freeze-consent-rules
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { ChevronRight } from '../../constants/icons';
 
@@ -169,8 +164,6 @@ export function UrgenciasWorkspace({
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
-
-      {/* Cola overlay en phone/tablet — no participa del flex */}
       {!hcFocus && (
       <PatientSidebar
         theme={theme}
@@ -185,7 +178,6 @@ export function UrgenciasWorkspace({
         onStatusFilter={setStatusFilter}
         onSelect={(id) => {
           onSelectPatient(id);
-          setIsSidebarOpen(false);
         }}
         onClose={() => setIsSidebarOpen(false)}
       />
@@ -195,18 +187,18 @@ export function UrgenciasWorkspace({
         <button
           type="button"
           onClick={() => setIsSidebarOpen(true)}
-          className="fixed left-0 top-28 z-30 bg-mdc-navy hover:bg-blue-800 text-white py-2 px-2.5 rounded-r-xl shadow-xl border border-l-0 border-cyan-400/50 flex items-center gap-1 text-xs font-bold transition-all min-h-[44px]"
+          className="fixed left-0 top-28 z-30 bg-mdc-navy hover:bg-blue-800 text-white py-2 px-2 rounded-r-xl shadow-xl border border-l-0 border-cyan-400/50 flex items-center gap-1 text-xs font-bold transition-all"
           title="Abrir lista de pacientes"
           aria-label="Abrir lista de pacientes"
         >
           <ChevronRight className="w-4 h-4 text-cyan-300" />
-          <span className="hidden sm:inline">Cola</span>
+          <span className="hidden sm:inline">Pacientes</span>
         </button>
       )}
 
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0">
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {activePatient ? (
-          <div className="flex flex-col flex-1 overflow-hidden min-h-0 min-w-0">
+          <div className="flex flex-col flex-1 overflow-hidden min-h-0">
             {(() => {
               const currentIndex = filteredPatients.findIndex((p) => p.id === activePatient.id);
               const hasPrev = currentIndex > 0;
@@ -234,23 +226,6 @@ export function UrgenciasWorkspace({
                   onNextPatient={handleNext}
                   hasPrevPatient={hasPrev}
                   hasNextPatient={hasNext}
-                  onOpenHistoriaClinica={() => {
-                    onTabChange('nota');
-                  }}
-                  onNavigateClinicalTab={(tab) => {
-                    onTabChange(tab);
-                  }}
-                  onSelectClinicalFormat={(formatId) => {
-                    const id = formatId === 'receta' ? 'nota_receta' : formatId === 'urgencias' ? 'nota_ingreso' : formatId;
-                    if (id === 'nota_receta' || formatId === 'receta') {
-                      onTabChange('receta');
-                      return;
-                    }
-                    onTabChange('nota');
-                    try {
-                      localStorage.setItem(`mediswift_active_format_${activePatient.id}`, id);
-                    } catch {}
-                  }}
                   compact={true}
                   onSavePatient={handleSavePatient}
                 />
@@ -326,14 +301,12 @@ export function UrgenciasWorkspace({
                     />
                   )}
                   {activeTab === 'nom004' && (
-                    <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Resumen Clínico">
-                      <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
-                    </ClinicalErrorBoundary>
+                    <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
                   )}
-<<<<<<< HEAD
 {/* Duplicate consentimiento removed */}
                 </main>
               </div>
+              {/* Barra secundaria vertical de herramientas a la derecha */}
               <PatientQuickToolsRail
                 patient={activePatient}
                 isDark={isDark}
@@ -342,19 +315,6 @@ export function UrgenciasWorkspace({
                 canDelete={canDeletePatient}
                 onEditDemographics={onEditDemographics}
                 onDelete={onDeletePatient}
-                onClosePatient={() => onSelectPatient('')}
-                onOpenHistoriaClinica={() => onTabChange('nota')}
-                onSelectClinicalFormat={(formatId) => {
-                  const id = formatId === 'receta' ? 'nota_receta' : formatId === 'urgencias' ? 'nota_ingreso' : formatId;
-                  if (id === 'nota_receta' || formatId === 'receta') {
-                    onTabChange('receta');
-                    return;
-                  }
-                  onTabChange('nota');
-                  try {
-                    localStorage.setItem(`mediswift_active_format_${activePatient.id}`, id);
-                  } catch {}
-                }}
                 showCalculators={activeTab !== 'nota'}
               />
             </div>
@@ -391,7 +351,7 @@ export function UrgenciasWorkspace({
                   )}
                   <button
                     onClick={() => setIsSidebarOpen(true)}
-                    className="his-btn-secondary"
+                    className="his-btn-secondary lg:hidden"
                   >
                     Ver cola
                   </button>
@@ -408,7 +368,6 @@ export function UrgenciasWorkspace({
           </main>
         )}
       </div>
-<<<<<<< HEAD
 
       {showSaveToast && (
         <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300">
@@ -420,12 +379,8 @@ export function UrgenciasWorkspace({
           </div>
         </div>
       )}
-=======
->>>>>>> origin/ux/ui-redesign-responsive
     </div>
   );
 }
-
-
 
 

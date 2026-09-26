@@ -59,6 +59,38 @@ export function usePharmacyWorkflows({
   createRequest,
   markAccepted,
   markRejected,
+  markCancelled,
+  markDispatched,
+  decrementMedStock,
+  triggerNotification,
+}: UsePharmacyWorkflowsOptions) {
+  const handlePharmacyRequest = useCallback(
+    async (patientId: string, patientNombre: string, items: PharmacyRequestItem[]) => {
+      if (!user || !effectiveRole || !canRequestPharmacy || !items.length) return;
+      await createRequest({
+        patientId,
+        patientNombre,
+        area: requestAreaForRole(effectiveRole),
+        items,
+        requestedBy: senderName,
+        requestedByUid: user.uid,
+        requestedStaffId: sessionIdentity?.staffId ?? null,
+        requesterRole: effectiveRole,
+      });
+      triggerNotification('Solicitud enviada a farmacia', 'success');
+    },
+    [
+      user,
+      effectiveRole,
+      canRequestPharmacy,
+      createRequest,
+      senderName,
+      sessionIdentity,
+      triggerNotification,
+    ],
+  );
+
+  const handleAcceptRequest = useCallback(
     async (request: PharmacyRequest, notes?: string) => {
       const status = request.status ?? 'pendiente';
       if (status !== 'pendiente') {
@@ -171,12 +203,8 @@ export function usePharmacyWorkflows({
     handlePharmacyRequest,
     handleAcceptRequest,
     handleRejectRequest,
-<<<<<<< HEAD
-=======
     handleCancelRequest,
->>>>>>> fefd23f (feat: implementar predicciones ML clínicas, dashboard ejecutivo, kiosco y refactor UX/UI)
     handleDispatchRequest,
     handlePharmacyAction,
   };
 }
-

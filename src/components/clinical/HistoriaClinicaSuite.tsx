@@ -354,7 +354,7 @@ export function HistoriaClinicaSuite(props: Props) {
   }, [patient.id, patient.notaCerrada, readOnly]);
   const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'draft' | 'saved' | 'error'>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
-  const isFirstRender = useRef(true);
+  const skipAutosave = useRef(false);
   const cloudDraftIdRef = useRef<string | undefined>(draftNote?.id);
   const dirtyRef = useRef(false);
 

@@ -288,6 +288,213 @@ export function PharmacyRequestsPanel({
   readOnly,
   onAccept,
   onReject,
+  onCancel,
+  onDispatch,
+  userRole,
+}: Props) {
+  const [processingId, setProcessingId] = useState<string | null>(null);
+
+  // Modal para agregar nota al aceptar o dar negativa
+  const [actionModal, setActionModal] = useState<{
+    type: 'accept' | 'reject' | 'cancel';
+    req: PharmacyRequest;
+  } | null>(null);
+  const [actionNotes, setActionNotes] = useState('');
+  const [submittingAction, setSubmittingAction] = useState(false);
+
+  // Pestaña de filtrado guardada en localStorage
+  const [filterTab, setFilterTab] = useState<FilterTab>(() => {
+    const saved = localStorage.getItem('mediswift_pharmacy_filter_tab') as FilterTab | null;
+    if (saved && ['todas', 'pendientes', 'aceptadas', 'rechazadas'].includes(saved)) {
+      return saved;
+    }
+    return 'todas';
+  });
+
+  const handleTabSelect = (tab: FilterTab) => {
+    setFilterTab(tab);
+    localStorage.setItem('mediswift_pharmacy_filter_tab', tab);
+  };
+
+  const handleOpenActionModal = useCallback((req: PharmacyRequest, type: 'accept' | 'reject' | 'cancel') => {
+    setActionModal({ req, type });
+    setActionNotes('');
+  }, []);
+
+  const handleCloseActionModal = useCallback(() => {
+    if (submittingAction) return;
+    setActionModal(null);
+    setActionNotes('');
+  }, [submittingAction]);
+
+  const handleConfirmAction = useCallback(async () => {
+    if (!actionModal) return;
+    setSubmittingAction(true);
+    setProcessingId(actionModal.req.id);
+    const notesTrimmed = actionNotes.trim() || undefined;
+
+    try {
+      if (actionModal.type === 'accept') {
+        await onAccept(actionModal.req, notesTrimmed);
+      } else if (actionModal.type === 'reject') {
+        if (onReject) {
+          await onReject(actionModal.req, notesTrimmed);
+        }
+      } else if (actionModal.type === 'cancel') {
+        // @ts-ignore
+        if (typeof onCancel === 'function') {
+          // @ts-ignore
+          await onCancel(actionModal.req, notesTrimmed);
+        }
+      }
+      setActionModal(null);
+      setActionNotes('');
+    } catch (e) {
+      console.error('Error al procesar solicitud de farmacia:', e);
+    } finally {
+      setSubmittingAction(false);
+      setProcessingId(null);
+    }
+  }, [actionModal, actionNotes, onAccept, onReject, onCancel]);
+
+  const handleDispatch = useCallback(
+    async (req: PharmacyRequest, options?: { adminOverride?: boolean }) => {
+      if (processingId) return;
+      setProcessingId(req.id);
+      try {
+        await onDispatch(req, options);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setProcessingId(null);
+      }
+    },
+    [processingId, onDispatch],
+  );
+
+  const pending = requests.filter((r) => (r.status ?? 'pendiente') === 'pendiente');
+  const accepted = requests.filter((r) => r.status === 'aceptada');
+  const rejected = requests.filter((r) => r.status === 'rechazada');
+
+  const displayedRequests =
+    filterTab === 'pendientes'
+      ? pending
+      : filterTab === 'aceptadas'
+        ? accepted
+        : filterTab === 'rechazadas'
+          ? rejected
+          : requests;
+
+  if (loading) {
+    return <p className={`text-sm ${theme.muted}`}>Cargando solicitudes…</p>;
+  }
+
+  return (
+    <>
+      <div className={`rounded-xl border ${theme.border} overflow-hidden`}>
+        {/* Cabecera del Panel */}
+        <div className={`px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2 ${theme.border} ${theme.panelAlt}`}>
+          <div className="flex items-center gap-2">
+            <Package className="w-5 h-5 text-mdc-teal" strokeWidth={1.75} />
+            <h3 className={`font-bold text-sm ${theme.text}`}>Solicitudes de medicamentos e insumos</h3>
+          </div>
+
+          {/* Badges de conteo rápido */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {pending.length > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500 text-white">
+                {pending.length} por aceptar
+              </span>
+            )}
+            {accepted.length > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-mdc-teal text-white">
+                {accepted.length} por despachar
+              </span>
+            )}
+            {rejected.length > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-500 text-white">
+                {rejected.length} rechazadas
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Pestañas de filtrado */}
+        <div className={`px-4 py-2 border-b flex items-center gap-1.5 overflow-x-auto text-xs ${theme.border} bg-slate-50 dark:bg-slate-900/40`}>
+          <button
+            type="button"
+            onClick={() => handleTabSelect('todas')}
+            className={`px-2.5 py-1 rounded-lg font-bold transition ${
+              filterTab === 'todas'
+                ? 'bg-mdc-blue text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Todas ({requests.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabSelect('pendientes')}
+            className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
+              filterTab === 'pendientes'
+                ? 'bg-amber-500 text-slate-950 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Por aceptar ({pending.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabSelect('aceptadas')}
+            className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
+              filterTab === 'aceptadas'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Por despachar ({accepted.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabSelect('rechazadas')}
+            className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
+              filterTab === 'rechazadas'
+                ? 'bg-red-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Rechazadas ({rejected.length})
+          </button>
+        </div>
+
+        {/* Lista de solicitudes */}
+        {displayedRequests.length === 0 ? (
+          <p className={`p-6 text-sm text-center ${theme.muted}`}>
+            {filterTab === 'todas'
+              ? 'No hay solicitudes de farmacia registradas.'
+              : `No hay solicitudes en la pestaña "${filterTab}".`}
+          </p>
+        ) : (
+          <div className="max-h-[540px] overflow-y-auto">
+            <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+              {displayedRequests.map((req) => (
+                <RequestCard
+                  key={req.id}
+                  req={req}
+                  theme={theme}
+                  medStock={medStock}
+                  readOnly={readOnly}
+                  busy={processingId === req.id}
+                  userRole={userRole}
+                  onOpenActionModal={handleOpenActionModal}
+                  onDispatch={handleDispatch}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
       {/* Modal de Acción (Aceptar con nota / Dar negativa con motivo) */}
       {actionModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">

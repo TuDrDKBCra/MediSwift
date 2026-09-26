@@ -315,6 +315,54 @@ export function AppMainContent({
               onNavigate={onNavigate}
               onSelectPatient={nav.selectPatient}
               onStartTurn={nav.startTurn}
+            />
+          </ClinicalErrorBoundary>
+        </main>
+      )}
+
+      {activeSection === 'farmacia' && (
+        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Farmacia">
+            <SuspenseWithRetry>
+              <PharmacyView
+                  theme={theme}
+                  medStock={medStock}
+                  loading={medStockLoading}
+                  onUpdateMed={onUpdateMed}
+                  onImportMeds={onImportMeds}
+                  readOnly={!canManagePharmacy}
+                  pharmacyRequests={pharmacyRequests}
+                  requestsLoading={false}
+                  onAcceptRequest={onAcceptPharmacyRequest}
+                  onRejectRequest={onRejectPharmacyRequest}
+                  onCancelRequest={onCancelPharmacyRequest}
+                  onDispatchRequest={onDispatchPharmacyRequest}
+                  onNotify={triggerNotification}
+              />
+            </SuspenseWithRetry>
+          </ClinicalErrorBoundary>
+        </main>
+      )}
+
+      {activeSection === 'compras' && (
+        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Compras">
+            <SuspenseWithRetry>
+              <PurchasesView />
+            </SuspenseWithRetry>
+          </ClinicalErrorBoundary>
+        </main>
+      )}
+
+      {(activeSection === 'laboratorio' || activeSection === 'imagenologia') && (
+        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+          <ClinicalErrorBoundary fallbackTitle={`No se pudo abrir ${activeSection}`}>
+            <SuspenseWithRetry>
+              <AuxiliaryView
+                theme={theme}
+                type={activeSection}
+              />
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}
@@ -454,4 +502,3 @@ export function AppMainContent({
     </div>
   );
 }
-

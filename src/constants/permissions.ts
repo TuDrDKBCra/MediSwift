@@ -110,10 +110,6 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
       resultados: 'read',
       nom004: 'read',
       consentimiento: 'write',
-<<<<<<< HEAD
-=======
-      informe: 'read',
->>>>>>> origin/nom-004-freeze-consent-rules
     },
     actions: ['changeStatus', 'saveClinical'],
   },
@@ -272,7 +268,6 @@ export function isReadOnlyRole(_role: UserRole): boolean {
 export function requiresStaffIdentity(_role: UserRole): boolean {
   return false;
 }
-
 
 
 

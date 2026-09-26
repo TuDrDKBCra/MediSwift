@@ -2,6 +2,88 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { stripUndefined } from '../utils/firestore';
+import type {
+  ClinicalAddendum,
+  ClinicalNoteKind,
+  ClinicalNoteRecord,
+  ConsentimientoInformado,
+} from '../types/clinicalNote';
+
+function notesCol(patientId: string) {
+  return collection(db, 'patients', patientId, 'clinicalNotes');
+}
+
+function consentsCol(patientId: string) {
+  return collection(db, 'patients', patientId, 'consentimientos');
+}
+
+export function subscribeClinicalNotes(
+  patientId: string,
+  onData: (notes: ClinicalNoteRecord[]) => void,
+): () => void {
+  return onSnapshot(notesCol(patientId), (snap) => {
+    const notes = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ClinicalNoteRecord));
+    notes.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    onData(notes);
+  });
+}
+
+export function subscribeConsentimientos(
+  patientId: string,
+  onData: (items: ConsentimientoInformado[]) => void,
+): () => void {
+  return onSnapshot(consentsCol(patientId), (snap) => {
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as ConsentimientoInformado));
+    items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    onData(items);
+  });
+}
+
+export async function upsertDraftNote(input: {
+  patientId: string;
+  kind: ClinicalNoteKind;
+  title: string;
+  body: string;
+  autorNombre: string;
+  autorCedula?: string;
+  autorUid?: string;
+  existingDraftId?: string;
+}): Promise<string> {
+  const id = input.existingDraftId || `nt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', id);
+  const payload: Partial<ClinicalNoteRecord> = {
+    id,
+    patientId: input.patientId,
+    kind: input.kind,
+    status: 'borrador',
+    title: input.title,
+    body: input.body,
+    autorNombre: input.autorNombre,
+    autorCedula: input.autorCedula,
+    autorUid: input.autorUid,
+    addenda: [],
+    updatedAt: new Date().toISOString(),
+  };
+  if (!input.existingDraftId) {
+    payload.createdAt = new Date().toISOString();
+  }
+  await setDoc(
+    ref,
+    stripUndefined({
+      ...payload,
+      updatedAtServer: serverTimestamp(),
+      ...(!input.existingDraftId ? { createdAtServer: serverTimestamp() } : {}),
+    }),
+    { merge: true },
+  );
   return id;
 }
 
@@ -57,6 +139,66 @@ export async function createClosedNote(input: {
       autorUid: input.autorUid,
       addenda: [],
       createdAtServer: serverTimestamp(),
+    }),
+  );
+  return id;
+}
+
+export async function updateNoteInGrace(input: {
+  patientId: string;
+  noteId: string;
+  body: string;
+  title?: string;
+  autorNombre: string;
+  autorCedula?: string;
+  autorUid?: string;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  await updateDoc(
+    doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId),
+    stripUndefined({
+      body: input.body,
+      ...(input.title ? { title: input.title } : {}),
+      updatedAt: now,
+      revisions: arrayUnion({
+        at: now,
+        autorNombre: input.autorNombre,
+        autorCedula: input.autorCedula,
+        autorUid: input.autorUid,
+        detalle: 'Edición del documento dentro de los 30 minutos',
+      }),
+    }),
+  );
+}
+
+export async function softDeleteNoteInGrace(input: {
+  patientId: string;
+  noteId: string;
+  autorNombre: string;
+  autorUid?: string;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  await updateDoc(
+    doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId),
+    stripUndefined({
+      deleted: true,
+      deletedAt: now,
+      deletedBy: input.autorNombre,
+      updatedAt: now,
+      revisions: arrayUnion({
+        at: now,
+        autorNombre: input.autorNombre,
+        autorUid: input.autorUid,
+        detalle: 'Eliminación (huella) dentro de los 30 minutos',
+      }),
+    }),
+  );
+}
+
+export async function hardDeleteNote(patientId: string, noteId: string): Promise<void> {
+  await deleteDoc(doc(db, 'patients', patientId, 'clinicalNotes', noteId));
+}
+
 export async function appendNoteAddendum(input: {
   patientId: string;
   noteId: string;
@@ -90,12 +232,8 @@ export async function saveConsentimiento(docu: ConsentimientoInformado): Promise
 export function kindFromDocTipo(docTipo: string): ClinicalNoteKind {
   if (docTipo === 'evol') return 'evolucion';
   if (docTipo === 'interconsulta') return 'interconsulta';
-<<<<<<< HEAD
   if (docTipo === 'urgencias') return 'urgencias';
   if (docTipo === 'ingreso') return 'ingreso';
   if (docTipo === 'egreso') return 'egreso';
-=======
->>>>>>> origin/nom-004-freeze-consent-rules
   return 'historia_clinica';
 }
-

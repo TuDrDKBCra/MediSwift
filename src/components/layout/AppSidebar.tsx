@@ -500,6 +500,45 @@ export function AppSidebar({
           const hasBadge = badgeCount > 0;
           const alertPriority = sectionAlerts[s.id] ?? null;
           const hasSubmenu = Boolean(sectionSubmenus[s.id]);
+
+          return (
+            <div
+              key={s.id}
+              ref={(el) => {
+                itemRefs.current[s.id] = el;
+              }}
+              className="space-y-1"
+              onMouseEnter={() => hasSubmenu && openFlyout(s.id)}
+              onMouseLeave={() => hasSubmenu && scheduleCloseFlyout()}
+              onFocus={() => hasSubmenu && openFlyout(s.id)}
+              onBlur={() => hasSubmenu && scheduleCloseFlyout()}
+            >
+              <button
+                type="button"
+                onClick={() => onSectionChange(s.id)}
+                className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
+                  collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
+                } ${
+                  active
+                    ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
+                    : 'text-slate-200 hover:text-white hover:bg-white/10'
+                }`}
+                title={s.label}
+                aria-current={active ? 'page' : undefined}
+                aria-label={s.label}
+                aria-haspopup={hasSubmenu ? 'menu' : undefined}
+                aria-expanded={hasSubmenu ? activeFlyout === s.id : undefined}
+              >
+                <Icon className="w-4 h-4 shrink-0" strokeWidth={active ? 2.25 : 1.85} aria-hidden />
+
+                {!collapsed && (
+                  <span className="truncate flex-1 text-left">
+                    {s.label}
+                  </span>
+                )}
+
+                {hasSubmenu && !collapsed && (
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden />
                 )}
 
                 {hasBadge && (

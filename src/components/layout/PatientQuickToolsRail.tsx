@@ -57,6 +57,47 @@ export function PatientQuickToolsRail({
   const toolsPanelRef = useRef<HTMLDivElement>(null);
   useExclusiveOverlay('clinical-tools-mobile', mobileOpen, closeMobile);
   useFocusTrap(mobileOpen, toolsPanelRef, { onEscape: closeMobile });
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('mediswift_tools_rail_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const [calculatorsOpen, setCalculatorsOpen] = useState(false);
+  const [showBedModal, setShowBedModal] = useState(false);
+  const { beds, assignPatientToBed, transferPatientBed, unassignPatientFromBed } = useBedContext();
+  const currentBed = beds.find((b) => b.patientId === patient.id || b.id === patient.camaId);
+  const availableBeds = beds.filter((b) => b.status === 'disponible' || b.id === currentBed?.id);
+
+  const handleAssignBed = async (targetBedId: string) => {
+    try {
+      if (currentBed && currentBed.id !== targetBedId) {
+        await transferPatientBed(currentBed.id, targetBedId, patient, profile?.nombre);
+      } else {
+        await assignPatientToBed(targetBedId, patient, profile?.nombre);
+      }
+      setShowBedModal(false);
+    } catch (e) {
+      console.error('Error assigning bed:', e);
+    }
+  };
+
+  const handleUnassignBed = async () => {
+    if (!currentBed) return;
+    try {
+      await unassignPatientFromBed(currentBed.id, 'limpieza');
+      setShowBedModal(false);
+    } catch (e) {
+      console.error('Error unassigning bed:', e);
+    }
+  };
+
+  const railShell = `flex flex-col shrink-0 border-l transition-all duration-200 select-none z-10 min-h-0 ${
         isDark ? 'bg-[#0a1829] border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
       } ${collapsed ? 'w-12' : 'w-44 xl:w-52'}`;
 
