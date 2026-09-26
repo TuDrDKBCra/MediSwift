@@ -28,6 +28,21 @@ service cloud.firestore {
       return isActiveUser() && userData().role == 'administradora';
     }
 
+    function clinicalWriter() {
+      return isActiveUser() && userData().role in [
+        'administradora',
+        'director',
+        'medico',
+        'cirujano',
+        'especialista',
+        'enfermeria',
+        'recepcion'
+      ];
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
       allow update: if isAdmin()
         || (isSignedIn()
           && request.auth.uid == uid
@@ -44,8 +59,7 @@ service cloud.firestore {
 
       match /clinicalNotes/{noteId} {
         allow read: if isActiveUser();
-        allow create: if clinicalWriter()
-          && request.resource.data.status in ['borrador', 'cerrada'];
+        allow create: if clinicalWriter();
         allow update: if clinicalWriter() && (
           (resource.data.status == 'borrador'
             && request.resource.data.status in ['borrador', 'cerrada'])
@@ -54,7 +68,7 @@ service cloud.firestore {
             && request.time < resource.data.createdAtServer + duration.value(30, 'm')
           )
           || isAdmin()
-          || (
+        );
       }
 
       match /consentimientos/{consentId} {
@@ -73,7 +87,7 @@ service cloud.firestore {
 
     match /staff/{id} {
       allow read: if isActiveUser();
-      allow write: if isAdmin() || (isActiveUser() && userData().role in ['administradora', 'director', 'medico']);
+      allow write: if isAdmin();
     }
 
     match /meds/{id} {
@@ -116,8 +130,12 @@ service cloud.firestore {
 
     match /settings/{docId} {
       allow read: if isActiveUser();
-      // Incluye settings/branding (metadatos de logos, íconos y miniaturas).
+      allow write: if isAdmin() || (docId in ['hc_aseguradoras_cat', 'hc_medicos_catalog'] && clinicalWriter());
+    }
+
+    match /plantillas_pdf/{id} {
+      allow read: if isActiveUser();
+      allow write: if clinicalWriter() || isAdmin();
     }
   }
 }
-

@@ -18,7 +18,12 @@ service firebase.storage {
 
     match /aseguradoras/{allPaths=**} {
       allow read: if isActiveUser();
-      allow write: if isActiveAdmin();
+      allow write: if isActiveAdmin() || canWritePatientDocs();
+    }
+
+    match /plantillas_hc/{allPaths=**} {
+      allow read: if isActiveUser();
+      allow write: if canWritePatientDocs();
     }
 
     function canWritePatientDocs() {

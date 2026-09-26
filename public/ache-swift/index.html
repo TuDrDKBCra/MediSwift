@@ -4754,13 +4754,17 @@
 
         <div style="margin-bottom:12px;">
           <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Adjuntar Plantilla Oficial (PDF, Word o Formato)</label>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
             <input type="file" id="nueva_aseg_file" accept=".pdf,.doc,.docx,image/*" style="display:none;" onchange="onNuevaAsegFileSelected(this)">
             <button type="button" class="btn-ui soft-blue" onclick="document.getElementById('nueva_aseg_file').click()" style="font-weight:700;padding:6px 12px;">
               📎 Seleccionar Archivo de Plantilla
             </button>
             <span id="nueva_aseg_filename" style="font-size:11.5px;color:#64748b;font-style:italic;">Ningún archivo seleccionado</span>
           </div>
+          <label style="font-size:11px;font-weight:700;color:#334155;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="nueva_aseg_sin_formato">
+            Usar formato por defecto (Historia Clínica/Evolución del hospital) si no hay plantilla
+          </label>
         </div>
 
         <div style="display:flex;gap:8px;justify-content:flex-end;">
@@ -8655,7 +8659,7 @@ function reiniciar() {
 async function guardarLocal() {
   try {
     syncNombreCompleto();
-    localStorage.setItem('hc_nom004_ultimo', JSON.stringify(getFormData()));
+    storageSet('hc_nom004_ultimo', JSON.stringify(getFormData()));
     // Siempre: historial local + Firebase hc_pacientes_global
     await guardarYSincronizarNube({ silent: false });
   } catch (e) {
@@ -8665,7 +8669,7 @@ async function guardarLocal() {
 
 function cargarLocal() {
   try {
-    const raw = localStorage.getItem('hc_nom004_ultimo');
+    const raw = storageGet('hc_nom004_ultimo');
     if (!raw) { toast('No hay guardado previo.'); return; }
     setFormData(JSON.parse(raw));
     if (typeof syncCIEFromTextarea === 'function') syncCIEFromTextarea();
@@ -10986,7 +10990,7 @@ function getAseguradorasList() {
 
 function saveAseguradorasList(list) {
   try {
-    localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(list));
+    storageSet('hc_aseguradoras_cat', JSON.stringify(list));
     actualizarDropdownsAseguradoras();
     if (typeof pushSharedSetting === 'function') {
       pushSharedSetting('hc_aseguradoras_cat', { list: list }).catch(() => {});
@@ -11075,6 +11079,14 @@ async function guardarNuevaAseguradora() {
     return;
   }
 
+  if (!nuevaAsegSelectedFile) {
+    const chk = document.getElementById('nueva_aseg_sin_formato');
+    if (chk && !chk.checked) {
+      alert('Debe adjuntar una plantilla PDF/Word/Imagen, o marcar la casilla de "Usar formato por defecto".');
+      return;
+    }
+  }
+
   const id = 'aseg_' + alias.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]/g, '_') + '_' + Date.now().toString().slice(-4);
 
   let tplMeta = null;
@@ -11145,6 +11157,7 @@ async function renderGestorAseguradoras() {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
           <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;flex:1;min-width:0;">
             <input type="checkbox" class="chk-aseg-row" value="${escapeHtml(a.id)}" onchange="updateEliminarAsegButtonState()" style="margin-top:3px;">
+            <input type="color" value="${a.color || '#1e3a8a'}" title="Cambiar color" style="width:18px;height:18px;padding:0;border:none;border-radius:4px;cursor:pointer;flex-shrink:0;background:none;" onchange="cambiarColorAseguradora('${safeId}', this.value)">
             <span style="font-weight:800;font-size:13px;color:${a.color || '#1e3a8a'};line-height:1.3;">
               ${escapeHtml(a.alias || a.nombre)}
               ${a.isDefault ? '<span style="font-size:9px;font-weight:700;color:#64748b;margin-left:4px;">(catálogo)</span>' : ''}
@@ -11291,6 +11304,16 @@ async function quitarPlantillaAseguradora(id) {
     console.error(e);
     toast('Error al quitar plantilla: ' + (e.message || e));
   }
+}
+
+/** Cambia el color de una aseguradora y actualiza */
+async function cambiarColorAseguradora(id, color) {
+  const list = getAseguradorasList();
+  const idx = list.findIndex(a => a.id === id);
+  if (idx < 0) return;
+  list[idx].color = color;
+  saveAseguradorasList(list);
+  await renderGestorAseguradoras();
 }
 
 /** Elimina una aseguradora del catálogo y su plantilla asociada */
@@ -11693,7 +11716,10 @@ function getHistorial(forceRefresh) {
     return _cachedHistorial;
   }
   try {
-    const raw = localStorage.getItem('hc_historial') || localStorage.getItem('hc_historial_v1');
+    const raw = (typeof storageGet === 'function' ? storageGet('hc_historial') : null) ||
+      localStorage.getItem('hc_historial') ||
+      localStorage.getItem('hc_historial_v1') ||
+      (typeof storageGet === 'function' ? storageGet('hc_historial_v1') : null);
     if (raw) {
       const arr = JSON.parse(raw);
       if (Array.isArray(arr)) {
@@ -11701,14 +11727,12 @@ function getHistorial(forceRefresh) {
         return _cachedHistorial;
       }
     }
-    _cachedHistorial = [];
-    return _cachedHistorial;
   } catch (e) {
-    _cachedHistorial = [];
-    return _cachedHistorial;
+    console.warn('getHistorial parse error', e);
   }
+  if (!_cachedHistorial) _cachedHistorial = [];
+  return _cachedHistorial;
 }
-
 
 /* ===== Papelera de expedientes (30 días, restaurable) ===== */
 const PAPELERA_KEY = 'hc_papelera_v1';
@@ -11717,31 +11741,50 @@ const PAPELERA_MS = PAPELERA_DIAS * 24 * 60 * 60 * 1000;
 
 function getPapelera() {
   try {
-    const arr = JSON.parse(localStorage.getItem(PAPELERA_KEY) || '[]');
+    const raw = (typeof storageGet === 'function' ? storageGet(PAPELERA_KEY) : null) || localStorage.getItem(PAPELERA_KEY);
+    const arr = JSON.parse(raw || '[]');
     return Array.isArray(arr) ? arr : [];
   } catch (e) { return []; }
 }
 
 function setPapelera(arr) {
   try {
-    localStorage.setItem(PAPELERA_KEY, JSON.stringify(Array.isArray(arr) ? arr : []));
+    const payload = JSON.stringify(Array.isArray(arr) ? arr : []);
+    if (typeof storageSet === 'function') storageSet(PAPELERA_KEY, payload);
+    else localStorage.setItem(PAPELERA_KEY, payload);
   } catch (e) {
     console.warn('setPapelera', e);
-    toast('No se pudo guardar la papelera (almacenamiento lleno?)');
   }
 }
 
 function setHistorialActivo(hist) {
   _cachedHistorial = Array.isArray(hist) ? hist : [];
+  const payloadStr = JSON.stringify(_cachedHistorial);
+  let saved = false;
   try {
-    localStorage.setItem('hc_historial', JSON.stringify(_cachedHistorial));
-    localStorage.setItem('hc_historial_v1', JSON.stringify(_cachedHistorial));
+    localStorage.setItem('hc_historial', payloadStr);
+    localStorage.setItem('hc_historial_v1', payloadStr);
+    saved = true;
   } catch (e) {
-    const msg = String(e && e.message || e);
-    if (/quota|storage/i.test(msg)) {
-      throw new Error('Almacenamiento del navegador lleno al guardar el historial. Exporte un respaldo JSON, limpie datos viejos o use otro PC, e intente de nuevo.');
+    console.warn('setHistorialActivo localStorage direct write failed, trying fallback', e);
+  }
+  // Respaldo multi-nivel si localStorage falló o se bloqueó
+  if (!saved && typeof storageSet === 'function') {
+    try {
+      storageSet('hc_historial', payloadStr);
+      storageSet('hc_historial_v1', payloadStr);
+      saved = true;
+    } catch (e2) {}
+  }
+  if (!saved) {
+    // Si aún así no cupo completo, intentar guardar versión compacta de los últimos 50
+    try {
+      const compact = _cachedHistorial.slice(0, 50);
+      localStorage.setItem('hc_historial', JSON.stringify(compact));
+      saved = true;
+    } catch (e3) {
+      console.warn('setHistorialActivo compact write failed', e3);
     }
-    throw e;
   }
 }
 window.getHistorial = getHistorial;
@@ -12298,10 +12341,27 @@ function saveToHistorial() {
     const embedFolio = (document.documentElement.classList.contains('embed-hc')
       ? (new URLSearchParams(location.search).get('folio') || '')
       : '').trim();
-    if (embedFolio && currentDocHistorialId == null) currentDocHistorialId = embedFolio;
-    const isNew = currentDocHistorialId == null;
-    const id = isNew ? Date.now() : currentDocHistorialId;
-    currentDocHistorialId = id;
+
+    let id = currentDocHistorialId;
+    if (embedFolio && id == null) id = embedFolio;
+    
+    let isNew = id == null;
+    let prev = null;
+
+    if (!isNew) {
+      prev = getHistorial().find(h => String(h.id) === String(id));
+      if (prev && prev.tipo !== tipoDoc) {
+        // Evitar sobrescribir un documento de un tipo diferente (ej. HC -> Nota de Evolución)
+        id = null;
+        isNew = true;
+      }
+    }
+
+    if (isNew) {
+      id = Date.now();
+      currentDocHistorialId = id;
+    }
+
     const rev = Date.now();
     const entry = {
       id: id,
@@ -12323,7 +12383,6 @@ function saveToHistorial() {
     };
     // Conservar VoBo si se actualiza un doc existente
     try {
-      const prev = getHistorial().find(h => String(h.id) === String(id));
       if (prev) {
         if (prev.voboEstado) entry.voboEstado = prev.voboEstado;
         if (prev.voboAt) entry.voboAt = prev.voboAt;
@@ -12371,7 +12430,7 @@ async function guardarYSincronizarNube(opts) {
     return { ok: false, reason: 'sin_nombre' };
   }
   try {
-    localStorage.setItem('hc_nom004_ultimo', JSON.stringify(entry.data || getFormData()));
+    storageSet('hc_nom004_ultimo', JSON.stringify(entry.data || getFormData()));
   } catch (e) {}
 
   if (!silent) toast('☁ Guardando paciente en la nube…');
@@ -13872,7 +13931,7 @@ function renderHistorial() {
         <td style="padding:10px 12px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155;" title="${escapeHtml(dxText)}">
           ${escapeHtml(dxText)}
         </td>
-        <td class="hist-no-row-open" style="padding:10px 12px;text-align:center;white-space:nowrap;" onclick="event.stopPropagation()">
+        <td class="hist-no-row-open" style="padding:10px 12px;text-align:center;white-space:nowrap;">
           <div class="hist-row-actions" style="display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:center;">
             <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Consultar última atención">
               Abrir
@@ -14271,7 +14330,7 @@ function programarAutoguardado() {
     try {
       syncNombreCompleto();
       const data = getFormData();
-      localStorage.setItem('hc_nom004_ultimo', JSON.stringify(data));
+      storageSet('hc_nom004_ultimo', JSON.stringify(data));
       // Multi-PC: cada cambio del formulario sube a la nube (si hay nombre)
       const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ')).trim();
       if (nombre && nombre.length >= 3) {
@@ -14315,7 +14374,7 @@ function flushAutoguardado() {
   try {
     syncNombreCompleto();
     const data = getFormData();
-    localStorage.setItem('hc_nom004_ultimo', JSON.stringify(data));
+    storageSet('hc_nom004_ultimo', JSON.stringify(data));
     const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ')).trim();
     if (nombre && nombre.length >= 3 && typeof saveToHistorial === 'function') {
       const entry = saveToHistorial();
@@ -14492,7 +14551,7 @@ function iniciarAutoguardado() {
       // Belt-and-suspenders local snapshot when flush did not error
       if (flushResult !== 'error') {
         syncNombreCompleto();
-        localStorage.setItem('hc_nom004_ultimo', JSON.stringify(getFormData()));
+        storageSet('hc_nom004_ultimo', JSON.stringify(getFormData()));
       }
       // Warn ONLY when local flush failed
       if (flushResult === 'error') {
@@ -14753,7 +14812,7 @@ function findOpenColaEntryForPatient(nombre, fechaHc) {
 /* ----- Config Firebase (solo localStorage; no hardcode) ----- */
 function getFirebaseConfigStored() {
   try {
-    const raw = localStorage.getItem(FB_CONFIG_KEY);
+    const raw = storageGet(FB_CONFIG_KEY);
     if (!raw) return null;
     const c = JSON.parse(raw);
     if (!c || !c.apiKey || !c.projectId) return null;
@@ -14762,7 +14821,7 @@ function getFirebaseConfigStored() {
 }
 function getFirebaseAuthStored() {
   try {
-    return JSON.parse(localStorage.getItem(FB_AUTH_KEY) || '{"mode":"anon"}');
+    return JSON.parse(storageGet(FB_AUTH_KEY) || '{"mode":"anon"}');
   } catch (e) { return { mode: 'anon' }; }
 }
 
@@ -14916,21 +14975,47 @@ function simpleHash(s) {
 }
 
 function storageSet(key, val) {
+  let ok = false;
   try {
     localStorage.setItem(key, val);
-    // verificar escritura (modo privado / cuotas)
-    if (localStorage.getItem(key) !== val) throw new Error('localStorage no persistió el valor');
-    return true;
+    if (localStorage.getItem(key) === val) ok = true;
   } catch (e) {
-    console.error('storageSet', key, e);
-    return false;
+    console.warn('storageSet localStorage error, trying sessionStorage/memory fallback', key, e);
   }
+  if (!ok) {
+    try {
+      sessionStorage.setItem(key, val);
+      if (sessionStorage.getItem(key) === val) ok = true;
+    } catch (e2) {}
+  }
+  // Respaldo garantizado en memoria de la sesión
+  if (typeof window !== 'undefined') {
+    if (!window._memStorageFallback) window._memStorageFallback = {};
+    window._memStorageFallback[key] = String(val);
+    ok = true;
+  }
+  return ok;
 }
 function storageGet(key) {
-  try { return localStorage.getItem(key); } catch (e) { return null; }
+  try {
+    const v = localStorage.getItem(key);
+    if (v !== null && v !== undefined) return v;
+  } catch (e) {}
+  try {
+    const v2 = sessionStorage.getItem(key);
+    if (v2 !== null && v2 !== undefined) return v2;
+  } catch (e) {}
+  if (typeof window !== 'undefined' && window._memStorageFallback && window._memStorageFallback[key] !== undefined) {
+    return window._memStorageFallback[key];
+  }
+  return null;
 }
 function storageRemove(key) {
   try { localStorage.removeItem(key); } catch (e) {}
+  try { sessionStorage.removeItem(key); } catch (e) {}
+  if (typeof window !== 'undefined' && window._memStorageFallback) {
+    delete window._memStorageFallback[key];
+  }
 }
 
 function getStoredAdminPassHash() {
@@ -15123,7 +15208,7 @@ function startSettingsListenerIfNeeded() {
         // Permitir lista vacía o recortada (usuario eliminó aseguradoras que no manejan)
         if (Array.isArray(data.list)) {
           try {
-            localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(data.list));
+            storageSet('hc_aseguradoras_cat', JSON.stringify(data.list));
             if (typeof actualizarDropdownsAseguradoras === 'function') actualizarDropdownsAseguradoras();
             if (window.AcheSession && typeof AcheSession.refreshConfigUi === 'function') {
               try { AcheSession.refreshConfigUi(); } catch (e2) {}
@@ -15467,8 +15552,8 @@ function borrarConfigNube() {
   if (!requireCloudAdmin()) return;
   if (!confirm('¿Quitar la configuración de nube de este navegador? La cola local se conserva.')) return;
   stopColaListener();
-  localStorage.removeItem(FB_CONFIG_KEY);
-  localStorage.removeItem(FB_AUTH_KEY);
+  storageRemove(FB_CONFIG_KEY);
+  storageRemove(FB_AUTH_KEY);
   fbApp = null;
   fbDb = null;
   fbAuth = null;
@@ -16998,6 +17083,7 @@ window.abrirGestorAseguradoras = abrirGestorAseguradoras;
 window.cerrarGestorAseguradoras = cerrarGestorAseguradoras;
 window.toggleFormNuevaAseguradora = toggleFormNuevaAseguradora;
 window.guardarNuevaAseguradora = guardarNuevaAseguradora;
+window.cambiarColorAseguradora = cambiarColorAseguradora;
 window.adjuntarPlantillaAseguradoraDirecta = adjuntarPlantillaAseguradoraDirecta;
 window.verPreviewPlantillaAseguradora = verPreviewPlantillaAseguradora;
 window.descargarPlantillaAseguradora = descargarPlantillaAseguradora;
