@@ -219,7 +219,7 @@ function RequestCard({
           {status === 'aceptada' && (
             <button
               type="button"
-              disabled={busy || !canDispatchAll}
+              disabled={busy || (!canDispatchAll && !effectiveAdminOverride)}
               onClick={() => onDispatch(effectiveAdminOverride ? ({ ...req, adminOverride: true } as unknown as PharmacyRequest) : req, { adminOverride: effectiveAdminOverride })}
               className={`text-xs flex items-center gap-1.5 disabled:opacity-50 ${
                 effectiveAdminOverride
@@ -231,7 +231,7 @@ function RequestCard({
               <CheckCircle className="w-4 h-4" strokeWidth={1.75} />
               {busy
                 ? 'Procesando…'
-                : adminOverride
+                : (effectiveAdminOverride && !canDispatchAll)
                   ? 'Despachar con Excepción Admin'
                   : !canDispatchAll
                     ? 'Despacho Bloqueado (Lote Vencido)'
