@@ -1511,7 +1511,7 @@ export function HistoriaClinicaSuite(props: Props) {
               title="Vademécum"
               aria-label="Abrir vademécum"
             >
-              <BookOpen className="w-4 h-4" aria-hidden />
+              <Printer className="w-4 h-4" aria-hidden />
             </button>
 
             <button
@@ -1521,17 +1521,17 @@ export function HistoriaClinicaSuite(props: Props) {
               title="Resumen clínico SOAP"
               aria-label="Abrir resumen clínico SOAP"
             >
-              <FileText className="w-4 h-4" aria-hidden />
+              <Printer className="w-4 h-4" aria-hidden />
             </button>
 
             <button
               type="button"
-              onClick={() => downloadHistoriaClinicaDocx({ ...patient, historiaClinicaNom004: nota }, profile, nota)}
+              onClick={() => handlePrintCurrentDocument()}
               className={`p-2 rounded-md border min-h-[44px] min-w-[44px] ${theme.border} ${theme.panelAlt} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`}
               title="Descargar Word"
               aria-label="Descargar historia clínica en Word"
             >
-              <Download className="w-4 h-4" aria-hidden />
+              <Printer className="w-4 h-4" aria-hidden />
             </button>
 
             <button

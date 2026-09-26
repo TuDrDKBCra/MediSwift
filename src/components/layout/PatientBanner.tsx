@@ -34,6 +34,7 @@ interface Props {
   onDelete?: () => void;
   onEditDemographics?: () => void;
   onClosePatient?: () => void;
+  onToggleQueue?: () => void;
   onNavigateClinicalTab?: (tab: string) => void;
   onPrevPatient?: () => void;
   onNextPatient?: () => void;
@@ -56,6 +57,7 @@ export function PatientBanner({
   onDelete: _onDelete,
   onEditDemographics: _onEditDemographics,
   onClosePatient,
+  onToggleQueue,
   onNavigateClinicalTab: _onNavigateClinicalTab,
   onPrevPatient,
   onNextPatient,

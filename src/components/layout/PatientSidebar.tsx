@@ -3,7 +3,7 @@ import { ESTADOS_PACIENTE } from '../../constants/catalogs';
 import { STATUS_CONFIG } from '../../constants/patientStatus';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatReceptionDateTime } from '../../utils/datetime';
-import { ChevronLeft, X } from '../../constants/icons';
+import {  X } from '../../constants/icons';
 import { useRef, useCallback, useEffect, useState } from 'react';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
