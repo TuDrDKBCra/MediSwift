@@ -9,7 +9,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, setPersistence, inMemoryPersistence } from 'firebase/auth';
 import { db, firebaseConfig } from '../lib/firebase';
 import type { UserProfile, UserProfileInput } from '../types/auth';
 import { requiresCedulaProfesional } from '../constants/permissions';
@@ -22,17 +22,18 @@ import { stripUndefined } from '../utils/firestore';
 
 function toFirestoreProfile(data: UserProfileInput) {
   const medical = requiresCedulaProfesional(data.role);
-  const specialist = data.role === 'especialista' || data.role === 'cirujano';
   return stripUndefined({
     username: data.username ? data.username.trim().toLowerCase() : null,
     nombre: data.nombre.trim(),
     role: data.role,
-    especialidad: specialist ? data.especialidad?.trim() || null : null,
+    especialidad: medical ? data.especialidad?.trim() || null : null,
     cedulaProfesional: medical ? data.cedulaProfesional?.trim() || null : null,
     telefono: data.telefono?.trim() || null,
     area: data.area?.trim() || null,
     activo: data.activo,
     canDeleteStaff: !!data.canDeleteStaff,
+    canDeletePatient: !!data.canDeletePatient,
+    canAssignDoctor: !!data.canAssignDoctor,
   });
 }
 
@@ -78,6 +79,7 @@ export function useUsers(enabled: boolean) {
     } & UserProfileInput) => {
       const secondary = initializeApp(firebaseConfig, `Secondary-${Date.now()}`);
       const secondaryAuth = getAuth(secondary);
+      await setPersistence(secondaryAuth, inMemoryPersistence);
 
       const rawIdentifier = data.username || data.email || '';
       const email = assertInstitutionalEmail(usernameToInstitutionalEmail(rawIdentifier));
