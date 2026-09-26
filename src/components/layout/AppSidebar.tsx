@@ -74,15 +74,26 @@ export function AppSidebar({
   activeSegurosTab = 'cobranza',
   onSegurosTabChange,
 }: Props) {
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
+  const [isPinned, setIsPinned] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved !== null) return saved === 'true';
-      return typeof window !== 'undefined' && window.innerWidth < 1200;
+      if (saved !== null) return saved === 'false';
+      return false;
     } catch {
       return false;
     }
   });
+
+  const [isHovered, setIsHovered] = useState(false);
+  const isExpanded = isPinned || isHovered;
+
+  const togglePin = () => {
+    setIsPinned((v) => {
+      const next = !v;
+      localStorage.setItem(STORAGE_KEY, String(!next));
+      return next;
+    });
+  };
 
   const [activeFlyout, setActiveFlyout] = useState<AppSection | null>(null);
   const [flyoutPos, setFlyoutPos] = useState({ top: 0, left: 0 });
@@ -117,9 +128,9 @@ export function AppSidebar({
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, String(collapsed));
+      localStorage.setItem(STORAGE_KEY, String(!isPinned));
     } catch {}
-  }, [collapsed]);
+  }, [isPinned]);
 
   // Definición de submenús modulares para cada sección
   const sectionSubmenus = useMemo<Partial<Record<AppSection, { title: string; items: SubMenuItem[] }>>>(() => {
@@ -463,31 +474,37 @@ export function AppSidebar({
 
   return (
     <aside
-      className={`hidden md:flex flex-col shrink-0 transition-[width] duration-200 select-none border-r z-20 min-h-0 self-stretch ${
-        isDark
-          ? 'bg-[#091728] border-slate-800 text-slate-200'
-          : 'bg-[#0e2138] border-slate-700 text-slate-100 shadow-md'
-      } ${collapsed ? 'w-16' : 'w-52 lg:w-56'}`}
-      aria-label="Navegación principal de módulos"
+      className={`hidden md:block shrink-0 transition-[width] duration-200 relative z-40 min-h-0 self-stretch ${isPinned ? 'w-52 lg:w-56' : 'w-16'}`}
+      aria-label="Contenedor de barra lateral"
     >
+      <div 
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        className={`absolute top-0 left-0 bottom-0 flex flex-col transition-[width] duration-200 select-none border-r z-50 min-h-0 overflow-hidden ${
+          isDark
+            ? 'bg-[#091728] border-slate-800 text-slate-200'
+            : 'bg-[#0e2138] border-slate-700 text-slate-100 shadow-md'
+        } ${isExpanded ? 'w-52 lg:w-56 shadow-2xl' : 'w-16'}`}
+        aria-label="Navegación principal de módulos"
+      >
       {/* Botón toggle de expansión/colapso en la parte superior */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-white/10 min-h-[44px]">
-        {!collapsed && (
+        {isExpanded && (
           <span className="text-[10px] font-black uppercase tracking-widest text-teal-300 truncate">
             Módulos HIS
           </span>
         )}
         <button
           type="button"
-          onClick={() => setCollapsed((v) => !v)}
+          onClick={togglePin}
           className={`p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[44px] min-w-[44px] flex items-center justify-center ${
-            collapsed ? 'mx-auto' : ''
+            !isExpanded ? 'mx-auto' : ''
           }`}
-          title={collapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
-          aria-label={collapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
-          aria-expanded={!collapsed}
+          title={!isExpanded ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
+          aria-label={!isExpanded ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
+          aria-expanded={isExpanded}
         >
-          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          {!isExpanded ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>
       </div>
 
@@ -517,7 +534,7 @@ export function AppSidebar({
                 type="button"
                 onClick={() => onSectionChange(s.id)}
                 className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
-                  collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
+                  !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
                 } ${
                   active
                     ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
@@ -531,20 +548,20 @@ export function AppSidebar({
               >
                 <Icon className="w-4 h-4 shrink-0" strokeWidth={active ? 2.25 : 1.85} aria-hidden />
 
-                {!collapsed && (
+                {isExpanded && (
                   <span className="truncate flex-1 text-left">
                     {s.label}
                   </span>
                 )}
 
-                {hasSubmenu && !collapsed && (
+                {hasSubmenu && isExpanded && (
                   <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden />
                 )}
 
                 {hasBadge && (
                   <span
                     className={`${
-                      collapsed
+                      !isExpanded
                         ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
                         : 'min-w-[18px] h-[18px] text-[10px]'
                     } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
@@ -568,7 +585,7 @@ export function AppSidebar({
         {/* Separador de secciones secundarias si existen */}
         {visibleSecondary.length > 0 && (
           <div className="pt-2 mt-2 border-t border-white/10 space-y-1">
-            {!collapsed && (
+            {isExpanded && (
               <div className="px-3 py-1 text-[9px] font-bold uppercase tracking-wider text-slate-400">
                 Gestión
               </div>
@@ -597,7 +614,7 @@ export function AppSidebar({
                     type="button"
                     onClick={() => onSectionChange(s.id)}
                     className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] ${
-                      collapsed ? 'justify-center px-2 py-2' : 'px-3 py-2'
+                      !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
                     } ${
                       active
                         ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30 border-l-4 border-teal-300'
@@ -611,20 +628,20 @@ export function AppSidebar({
                   >
                     <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} aria-hidden />
 
-                    {!collapsed && (
+                    {isExpanded && (
                       <span className="truncate flex-1 text-left">
                         {s.label}
                       </span>
                     )}
 
-                    {hasSubmenu && !collapsed && (
+                    {hasSubmenu && isExpanded && (
                       <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden />
                     )}
 
                     {hasBadge && (
                       <span
                         className={`${
-                          collapsed
+                          !isExpanded
                             ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
                             : 'min-w-[18px] h-[18px] text-[10px]'
                         } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
@@ -657,12 +674,16 @@ export function AppSidebar({
             className="fixed z-[85] w-56 max-h-[calc(100vh-16px)] overflow-y-auto rounded-2xl border border-white/20 bg-[#0b1c30] shadow-2xl py-2 px-1.5 backdrop-blur-md animate-in fade-in zoom-in-95 duration-150 space-y-0.5 no-scrollbar"
             style={{ top: flyoutPos.top, left: flyoutPos.left }}
             onMouseEnter={() => {
+              setIsHovered(true);
               if (flyoutCloseTimer.current) {
                 clearTimeout(flyoutCloseTimer.current);
                 flyoutCloseTimer.current = null;
               }
             }}
-            onMouseLeave={scheduleCloseFlyout}
+            onMouseLeave={() => {
+              setIsHovered(false);
+              scheduleCloseFlyout();
+            }}
           >
             <div className="px-2.5 py-1 mb-1 border-b border-white/10 flex items-center justify-between">
               <p className="text-[10px] font-black uppercase tracking-wider text-teal-300">
@@ -697,6 +718,7 @@ export function AppSidebar({
           </div>,
           document.body,
         )}
+      </div>
     </aside>
   );
 }
