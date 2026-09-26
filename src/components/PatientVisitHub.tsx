@@ -26,6 +26,8 @@ import { subscribeClinicalNotes, hardDeleteNote, softDeleteNoteInGrace, updateNo
 import type { ClinicalNoteRecord } from '../types/clinicalNote';
 import { canHardDeleteDocument } from '../utils/documentLock';
 import { requestForceNewNote } from '../lib/forceNewNote';
+import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
+import { FlaskConical } from '../constants/icons';
 
 interface Props {
   patient: Patient;
@@ -48,7 +50,7 @@ export function PatientVisitHub({
   actorName,
   profile,
 }: Props) {
-  const [panel, setPanel] = useState<'actual' | 'historial' | 'acciones'>('actual');
+  const [panel, setPanel] = useState<'actual' | 'historial' | 'acciones' | 'resultados'>('actual');
   const [docsExpanded, setDocsExpanded] = useState(false);
   const [altaMotivo, setAltaMotivo] = useState(patient.altaMotivo ?? 'alta_domicilio');
   const [showAltaMotivoSelector, setShowAltaMotivoSelector] = useState(false);
@@ -64,6 +66,9 @@ export function PatientVisitHub({
 
   const missingHc = !hasHistoriaClinicaInicial(patient);
   const needsAlta = requiresAltaNote(patient);
+
+  const { requests: labRequests } = useAuxiliaryRequests(patient.id);
+  const completedLabs = useMemo(() => labRequests.filter(r => r.status === 'completado'), [labRequests]);
   const hasAltaEvent = (patient.eventosClinicos ?? []).some((e) => e.type === 'nota_alta');
 
   const visitEvents = useMemo(() => currentVisitEvents(patient), [patient]);
@@ -179,6 +184,7 @@ export function PatientVisitHub({
           [
             ['actual', 'Atención actual', ClipboardList],
             ['acciones', 'Solicitudes / notas', FileText],
+            ['resultados', 'Laboratorio e Imagen', FlaskConical],
             ['historial', 'Historial digital', Calendar],
           ] as const
         ).map(([id, label, Icon]) => (
@@ -427,6 +433,81 @@ export function PatientVisitHub({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        
+        {panel === 'resultados' && (
+          <div className="space-y-4" role="tabpanel" id="visit-panel-resultados" aria-labelledby="visit-tab-resultados">
+            <div className="flex items-center justify-between mb-4">
+              <p className={`text-sm ${theme.muted}`}>
+                Resultados de estudios de laboratorio e imagenología.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  alert('Para capturar un resultado externo directamente sin solicitud previa, ve al módulo de Laboratorio en el menú lateral principal.');
+                }}
+                className="his-btn-secondary text-xs"
+              >
+                + Subir Externo
+              </button>
+            </div>
+            {completedLabs.length === 0 ? (
+              <p className={`text-sm ${theme.muted}`}>No hay resultados disponibles para este paciente.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {completedLabs.map(req => (
+                  <div key={req.id} className={`p-4 rounded-xl border ${theme.panelAlt} border-mdc-blue/20`}>
+                    <div className="flex justify-between items-start mb-2">
+                      <span className="text-xs font-bold uppercase text-mdc-teal bg-teal-50 dark:bg-teal-900/30 px-2 py-0.5 rounded-full">
+                        {req.type === 'laboratorio' ? 'Laboratorio' : 'Imagen'}
+                      </span>
+                      <span className={`text-[10px] ${theme.muted}`}>
+                        {new Date(req.completedAt || new Date()).toLocaleDateString('es-MX')}
+                      </span>
+                    </div>
+                    <h4 className={`font-bold text-sm mb-1 ${theme.text}`}>{req.studies.join(', ')}</h4>
+                    <p className={`text-xs mb-3 line-clamp-2 ${theme.muted}`}>{req.resultsText}</p>
+                    <div className="flex gap-3 mt-auto flex-wrap">
+                      <button 
+                        type="button"
+                        onClick={() => {
+                          const w = window.open('', '_blank');
+                          w?.document.write(`
+                            <html><head><title>Resultados: ${req.patientNombre}</title><style>body{font-family:sans-serif;padding:2rem;max-width:800px;margin:auto;} pre{white-space:pre-wrap;font-family:inherit;background:#f8f9fa;padding:1rem;border-radius:8px;}</style></head>
+                            <body>
+                              <h2>Reporte de Resultados - ${req.type === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología'}</h2>
+                              <p><strong>Paciente:</strong> ${req.patientNombre}</p>
+                              <p><strong>Estudios:</strong> ${req.studies.join(', ')}</p>
+                              <p><strong>Fecha de reporte:</strong> ${new Date(req.completedAt || new Date()).toLocaleString('es-MX')}</p>
+                              <p><strong>Reportado por:</strong> ${req.completedBy}</p>
+                              <hr/>
+                              <pre>${req.resultsText}</pre>
+                            </body></html>
+                          `);
+                        }}
+                        className="text-xs text-mdc-blue font-bold hover:underline flex items-center gap-1"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        Ver reporte
+                      </button>
+                      {req.resultAttachments?.map((att, i) => (
+                        <a 
+                          key={i} 
+                          href={att.url} 
+                          target="_blank" 
+                          rel="noreferrer"
+                          className="text-xs text-mdc-teal font-bold hover:underline flex items-center gap-1"
+                        >
+                          Adjunto ${i+1}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
