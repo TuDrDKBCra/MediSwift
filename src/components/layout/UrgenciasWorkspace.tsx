@@ -20,6 +20,11 @@ const HistoriaClinicaSuite = lazy(() =>
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 import { ResultadosTab } from '../clinical/ResultadosTab';
 import { Nom004Tab } from '../Nom004Tab';
+=======
+import { ConsentimientoTab } from '../ConsentimientoTab';
+import { FinanzasTab } from '../FinanzasTab';
+import { InformeAseguradoraTab } from '../InformeAseguradoraTab';
+>>>>>>> origin/nom-004-freeze-consent-rules
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { ChevronRight } from '../../constants/icons';
 
@@ -321,6 +326,7 @@ export function UrgenciasWorkspace({
                   {activeTab === 'nom004' && (
                     <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
                   )}
+<<<<<<< HEAD
 {/* Duplicate consentimiento removed */}
                 </main>
               </div>
@@ -413,6 +419,7 @@ export function UrgenciasWorkspace({
     </div>
   );
 }
+
 
 
 

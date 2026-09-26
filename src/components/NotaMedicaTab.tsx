@@ -22,27 +22,6 @@ import {
   Maximize,
   Minimize,
   Plus,
-} from '../constants/icons';
-import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
-import { DgisXmlService } from '../services/dgisXmlService';
-import { ResumenClinicoModal } from './ResumenClinicoModal';
-import { parseNotaFromPatient, compileNotaMedicaText } from '../types/nom004';
-import type { ClinicalNoteRecord } from '../types/clinicalNote';
-import {
-  appendNoteAddendum,
-  closeClinicalNote,
-  createClosedNote,
-  hardDeleteNote,
-  kindFromDocTipo,
-  softDeleteNoteInGrace,
-  subscribeClinicalNotes,
-  updateNoteInGrace,
-  upsertDraftNote,
-} from '../services/clinicalNotesService';
-import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
-import { ClinicalDocRow } from './clinical/ClinicalDocRow';
-import { ClinicalPdfEngine } from '../utils/clinicalPdfEngine';
-import { openClinicalPrint, printAcheSwiftHistoriaClinica } from '../utils/clinicalPrint';
 import { mediSwiftToAcheSwiftFormData, acheSwiftToMediSwiftPatient } from '../utils/acheSwiftAdapter';
 import { AcheSwiftSyncService, type AcheSwiftSyncMessage } from '../services/acheSwiftSyncService';
 import {
@@ -221,6 +200,19 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
 
 
   useEffect(() => {
+    return subscribeClinicalNotes(patient.id, setNotes);
+  }, [patient.id]);
+
+  const kind = kindFromDocTipo(docTipo);
+  const draftNote = notes.find((n) => n.status === 'borrador' && n.kind === kind);
+  const closedNotes = notes.filter((n) => n.status === 'cerrada' && n.kind === kind);
+  const latestClosed = closedNotes[0];
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+
+
+
+  useEffect(() => {
     seedPayload(patient, profile);
   }, [patient.id, profile?.nombre]);
 
@@ -372,50 +364,6 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
       ),
     );
     setSaveState('saving');
-    void (async () => {
-      if (draftNote) {
-        await closeClinicalNote({
-          patientId: patient.id,
-          noteId: draftNote.id,
-          body: snapshot || draftNote.body,
-          autorNombre: actor.actorNombre,
-          autorCedula: actor.actorCedula,
-          autorUid: actor.actorUid,
-        });
-      } else if (snapshot.trim()) {
-        await createClosedNote({
-          patientId: patient.id,
-          kind,
-          title: DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Nota clínica',
-          body: snapshot,
-          autorNombre: actor.actorNombre,
-          autorCedula: actor.actorCedula,
-          autorUid: actor.actorUid,
-        });
-      }
-      await upsertDraftNote({
-        patientId: patient.id,
-        kind,
-        title: DOC_TIPOS.find((t) => t.id === docTipo)?.label || 'Nota clínica',
-        body: '',
-        autorNombre: actor.actorNombre,
-        autorCedula: actor.actorCedula,
-        autorUid: actor.actorUid,
-      });
-      await Promise.resolve(
-        onSave({
-          id: patient.id,
-          notaCerrada: false,
-          bitacora: appendAudit(patient, {
-            ...actor,
-            action: 'nota',
-            detalle: 'Cerró la nota previa e inició una nueva (5.10)',
-          }),
-        }),
-      );
-      postToPaper(iframeRef.current?.contentWindow ?? null, { type: 'ACHE_SWIFT_NEW_DOC' });
-      setSaveState('saved');
-      window.setTimeout(() => setSaveState('idle'), 2500);
     })().catch(() => setSaveState('error'));
   };
 
@@ -457,21 +405,6 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
       };
       const synced = syncPatientFinanzas(withSigned);
 
-      onSave({
-        id: patient.id,
-        notaCerrada: true,
-        notaFirma: {
-          nombre: actor.actorNombre,
-          cedula: actor.actorCedula,
-          at: new Date().toISOString(),
-          uid: actor.actorUid,
-        },
-        historiaClinicaCompleta: true,
-        finanzas: synced.finanzas,
-        bitacora: appendAudit(patient, {
-          ...actor,
-          action: 'nota',
-          detalle: 'Cerró y firmó la nota clínica',
         }),
       });
     })()
@@ -627,81 +560,6 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
       sections,
       addenda: latestClosed?.addenda,
     });
-  };
-
-  const alergias = patient.historiaClinicaNom004?.alergias || patient.acheSwift?.data?.alergias_lista;
-
-  return (
-    <div
-      className={`flex flex-col h-full min-h-0 bg-slate-200/80 dark:bg-slate-900 ${
-        zenMode
-          ? 'fixed inset-0 z-50 bg-slate-900 text-white animate-in fade-in duration-200'
-          : 'relative'
-      }`}
-    >
-      <div
-        className={`flex flex-wrap items-center gap-1.5 px-2 py-1 border-b shrink-0 ${
-          zenMode ? 'bg-slate-950/95 border-slate-800 text-white' : `${theme.panel} ${theme.border}`
-        }`}
-      >
-        <label className="flex items-center gap-2 text-xs font-semibold min-w-0">
-          <span className={theme.muted}>Nota</span>
-          <select
-            value={docTipo}
-            onChange={(e) => handleTipoChange(e.target.value)}
-            disabled={readOnly}
-            className="text-xs rounded-lg border px-2 py-1.5 min-h-[36px] bg-white dark:bg-slate-800"
-            aria-label="Tipo de nota (cambia la vista, no crea un documento)"
-          >
-            {DOC_TIPOS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={() => setConfirmNew(true)}
-          className="his-btn-secondary text-xs min-h-[36px] px-3"
-        >
-          Nueva nota
-        </button>
-
-        {(latestClosed && !draftNote) || patient.notaCerrada ? (
-          <button
-            type="button"
-            disabled={readOnly || noteBusy}
-            onClick={() => handleOpenAddendaModal()}
-            className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1 bg-amber-600 hover:bg-amber-700 text-white font-bold"
-            title="Agregar adenda o nota aclaratoria según NOM-004 (5.11)"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Adenda (5.11)</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={readOnly || noteBusy}
-            onClick={handleCloseAndSign}
-            className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1"
-            title="Cierra y firma la nota vigente. Se registrará de forma inmutable con addenda para correcciones."
-          >
-            <Lock className="w-3.5 h-3.5" />
-            Cerrar y firmar
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={handleOpenInNewWindow}
-          className="his-btn-primary text-xs min-h-[36px] px-3 inline-flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 shadow-xs"
-          title="Abre el formato actual diligenciado en una nueva ventana con membrete, timestamp oficial y firma digital"
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-          <span>Abrir en Nueva Ventana</span>
         </button>
 
         <span className={`inline-flex items-center gap-1.5 text-xs ${theme.muted} min-w-0`} title="Médico firmante de esta nota">
@@ -1289,3 +1147,4 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
     </div>
   );
 };
+

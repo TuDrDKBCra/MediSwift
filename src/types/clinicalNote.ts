@@ -28,24 +28,6 @@ export interface ClinicalNoteRevision {
   detalle: string;
 }
 
-export interface ClinicalNoteRecord {
-  id: string;
-  patientId: string;
-  kind: ClinicalNoteKind;
-  status: ClinicalDocStatus;
-  title: string;
-  body: string;
-  createdAt: string;
-  updatedAt?: string;
-  closedAt?: string;
-  autorNombre: string;
-  autorCedula?: string;
-  autorUid?: string;
-  addenda: ClinicalAddendum[];
-  revisions?: ClinicalNoteRevision[];
-  deleted?: boolean;
-  deletedAt?: string;
-  deletedBy?: string;
 }
 
 export type ConsentFirmanteRol = 'paciente' | 'tutor' | 'representante';
@@ -112,3 +94,4 @@ export function emptyConsentimiento(
     createdAt: now,
   };
 }
+

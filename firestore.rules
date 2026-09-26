@@ -28,16 +28,6 @@ service cloud.firestore {
       return isActiveUser() && userData().role == 'administradora';
     }
 
-    function clinicalWriter() {
-      return isActiveUser() && userData().role in [
-        'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
-        'coordinadora_seguros', 'administradora', 'director', 'farmacia'
-      ];
-    }
-
-    match /users/{uid} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && (request.auth.uid == uid || isAdmin());
       allow update: if isAdmin()
         || (isSignedIn()
           && request.auth.uid == uid
@@ -65,16 +55,6 @@ service cloud.firestore {
           )
           || isAdmin()
           || (
-            resource.data.status == 'cerrada'
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['addenda', 'updatedAt'])
-            && request.resource.data.addenda.size() == resource.data.addenda.size() + 1
-          )
-        );
-        allow delete: if isAdministradora()
-          || (clinicalWriter()
-            && resource.data.createdAtServer is timestamp
-            && request.time < resource.data.createdAtServer + duration.value(30, 'm'));
       }
 
       match /consentimientos/{consentId} {
@@ -137,23 +117,7 @@ service cloud.firestore {
     match /settings/{docId} {
       allow read: if isActiveUser();
       // Incluye settings/branding (metadatos de logos, íconos y miniaturas).
-      allow write: if isAdmin();
-    }
-
-    match /hc_pacientes_global/{id} {
-      allow read: if isActiveUser();
-      allow write: if clinicalWriter();
-    }
-
-    match /cola_recepcion/{id} {
-      allow read: if isActiveUser();
-      allow write: if clinicalWriter();
-    }
-
-    // Una placa por documento. La escribe el puente de la clínica, no el navegador.
-    match /radiografias/{id} {
-      allow read: if isActiveUser();
-      allow write: if false;
     }
   }
 }
+

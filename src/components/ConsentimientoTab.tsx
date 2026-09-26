@@ -99,64 +99,6 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
     });
   };
 
-  const canClose = useMemo(() => {
-    return (
-      form.actoAutorizado.trim().length > 3 &&
-      form.riesgos.trim().length > 3 &&
-      form.beneficios.trim().length > 3 &&
-      form.firmanteNombre.trim().length > 2 &&
-      form.medicoNombre.trim().length > 2 &&
-      form.firmaPaciente &&
-      form.firmaMedico
-    );
-  }, [form]);
-
-  const persist = async (status: ConsentimientoInformado['status']) => {
-    if (readOnly) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const payload: ConsentimientoInformado = {
-        ...form,
-        status,
-        fechaHora: form.fechaHora || new Date().toISOString(),
-        medicoNombre: profile?.nombre || form.medicoNombre,
-        medicoCedula: profile?.cedulaProfesional || form.medicoCedula,
-        medicoUid: profile?.uid || form.medicoUid,
-      };
-      await saveConsentimiento(payload);
-      if (status === 'cerrada') {
-        const ev = makeClinicalEvent({
-          type: 'consentimiento',
-          createdBy: payload.medicoNombre,
-          body: `Consentimiento 10.1 (${activeTemplate.label}): ${payload.actoAutorizado.slice(0, 60)}…`,
-        });
-        const nextEvents = appendClinicalEvent(patient, ev);
-        const withEvents: Patient = {
-          ...patient,
-          eventosClinicos: nextEvents,
-        };
-        const synced = syncPatientFinanzas(withEvents);
-        onSave({
-          id: patient.id,
-          eventosClinicos: nextEvents,
-          finanzas: synced.finanzas,
-        });
-        const fresh = emptyConsentimiento(
-          patient.id,
-          config.hospitalDisplayName || HOSPITAL_NAME,
-          profile?.nombre || '',
-          profile?.cedulaProfesional,
-          profile?.uid,
-        );
-        setForm({
-          ...fresh,
-          actoAutorizado: activeTemplate.actoAutorizado,
-          riesgos: activeTemplate.riesgos,
-          beneficios: activeTemplate.beneficios,
-          alternativas: activeTemplate.alternativas,
-          contingencias: activeTemplate.contingencias,
-        });
       } else {
         setForm(payload);
       }
@@ -514,3 +456,4 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
     </div>
   );
 }
+
