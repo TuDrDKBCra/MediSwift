@@ -23,7 +23,6 @@ interface Props {
    * En escritorio (lg+) UrgenciasWorkspace puede montarlo como panel lateral
    * con `overlay={false}` sin aplastar la altura del canvas.
    */
-  overlay?: boolean;
   onSearchChange: (q: string) => void;
   onStatusFilter: (f: string) => void;
   onSelect: (id: string) => void;
@@ -39,7 +38,6 @@ export function PatientSidebar({
   isOpen,
   loading,
   isDark,
-  overlay = true,
   onSearchChange,
   onStatusFilter,
   onSelect,
