@@ -167,7 +167,7 @@ export function Header({
         </button>
       </div>
 
-      {/* Buscador Global Rápido Central Expandido (única entrada de búsqueda) */}
+      {/* Buscador global central (⌘K / Ctrl+K) — visible y usable en móvil */}
       {onOpenUniversalSearch ? (
         <div className="flex-1 max-w-xl mx-1 sm:mx-2 flex items-center min-w-0">
           <button

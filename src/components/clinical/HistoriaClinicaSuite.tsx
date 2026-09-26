@@ -261,7 +261,7 @@ export function HistoriaClinicaSuite(props: Props) {
     () => hasNotaData(patient.historiaClinicaNom004, legacyNota),
     [patient.historiaClinicaNom004, legacyNota],
   );
-  const lock = useSectionLock(hasData, readOnly, patient.id);
+  const lock = useSectionLock(hasData, readOnly, patient.id, { preferUnlocked: true });
 
   useExclusiveOverlay('nueva-nota-confirm', confirmNew, closeConfirmNew);
   useFocusTrap(confirmNew, confirmDialogRef, { onEscape: closeConfirmNew, initialFocusRef: confirmCancelRef });

@@ -169,6 +169,8 @@ export function UrgenciasWorkspace({
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
+
+      {/* Cola overlay en phone/tablet — no participa del flex */}
       {!hcFocus && (
       <PatientSidebar
         theme={theme}
@@ -198,13 +200,13 @@ export function UrgenciasWorkspace({
           aria-label="Abrir lista de pacientes"
         >
           <ChevronRight className="w-4 h-4 text-cyan-300" />
-          <span className="hidden sm:inline">Pacientes</span>
+          <span className="hidden sm:inline">Cola</span>
         </button>
       )}
 
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0">
         {activePatient ? (
-          <div className="flex flex-col flex-1 overflow-hidden min-h-0">
+          <div className="flex flex-col flex-1 overflow-hidden min-h-0 min-w-0">
             {(() => {
               const currentIndex = filteredPatients.findIndex((p) => p.id === activePatient.id);
               const hasPrev = currentIndex > 0;
@@ -324,13 +326,14 @@ export function UrgenciasWorkspace({
                     />
                   )}
                   {activeTab === 'nom004' && (
-                    <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
+                    <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Resumen Clínico">
+                      <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
+                    </ClinicalErrorBoundary>
                   )}
 <<<<<<< HEAD
 {/* Duplicate consentimiento removed */}
                 </main>
               </div>
-              {/* Barra secundaria vertical de herramientas a la derecha */}
               <PatientQuickToolsRail
                 patient={activePatient}
                 isDark={isDark}
@@ -388,7 +391,7 @@ export function UrgenciasWorkspace({
                   )}
                   <button
                     onClick={() => setIsSidebarOpen(true)}
-                    className="his-btn-secondary lg:hidden"
+                    className="his-btn-secondary"
                   >
                     Ver cola
                   </button>
@@ -405,6 +408,7 @@ export function UrgenciasWorkspace({
           </main>
         )}
       </div>
+<<<<<<< HEAD
 
       {showSaveToast && (
         <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300">
@@ -416,6 +420,8 @@ export function UrgenciasWorkspace({
           </div>
         </div>
       )}
+=======
+>>>>>>> origin/ux/ui-redesign-responsive
     </div>
   );
 }

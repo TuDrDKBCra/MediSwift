@@ -119,7 +119,7 @@ export const FinanzasTab = ({
   );
 
   const hasData = useMemo(() => hasFinanzasData(patient.finanzas), [patient.finanzas]);
-  const lock = useSectionLock(hasData, readOnly, patient.id);
+  const lock = useSectionLock(hasData, readOnly, patient.id, { preferUnlocked: true });
   const fieldsLocked = lock.isLocked;
 
   // Pool de servicios consolidado

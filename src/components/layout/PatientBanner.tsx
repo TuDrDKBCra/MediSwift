@@ -152,7 +152,18 @@ export function PatientBanner({
       {/* Barra superior con paciente, estado y herramientas */}
       <div className="bg-gradient-to-r from-[#071322] via-mdc-navy to-[#0a1f38] text-white px-2.5 sm:px-3 lg:px-4 py-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-700/60 min-w-0">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 flex-wrap">
-          <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black hidden sm:inline px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30">
+          {onToggleQueue && (
+            <button
+              type="button"
+              onClick={onToggleQueue}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-white/10 hover:bg-white/20 border border-white/20 text-white shrink-0 min-h-[36px]"
+              title="Abrir o cerrar cola de pacientes"
+              aria-label="Abrir o cerrar cola de pacientes"
+            >
+              ☰ <span className="hidden xs:inline sm:inline">Cola</span>
+            </button>
+          )}
+          <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black hidden md:inline px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30">
             Paciente Activo
           </span>
           <div className="flex items-center gap-1.5 min-w-0">

@@ -10,6 +10,8 @@ interface Props {
   onSave?: () => void;
   saveLabel?: string;
   extra?: ReactNode;
+  /** Barra compacta sticky (Guardar/Imprimir) sin cubrir el canvas. */
+  sticky?: boolean;
 }
 
 export function SectionLockActions({
@@ -21,12 +23,13 @@ export function SectionLockActions({
   onSave,
   saveLabel = 'Guardar',
   extra,
+  sticky = false,
 }: Props) {
-  return (
+  const inner = (
     <div className="flex flex-wrap items-center gap-2">
       {extra}
       {isLocked && canEdit && (
-        <button type="button" onClick={onEdit} className="his-btn-secondary">
+        <button type="button" onClick={onEdit} className="his-btn-secondary min-h-[40px] touch-manipulation">
           <Pencil className="w-4 h-4" strokeWidth={1.75} />
           Editar
         </button>
@@ -38,16 +41,29 @@ export function SectionLockActions({
         </span>
       )}
       {editing && onCancel && (
-        <button type="button" onClick={onCancel} className="his-btn-secondary">
+        <button type="button" onClick={onCancel} className="his-btn-secondary min-h-[40px] touch-manipulation">
           <X className="w-4 h-4" strokeWidth={1.75} />
           Cancelar
         </button>
       )}
       {editing && onSave && (
-        <button type="button" onClick={onSave} className="his-btn-primary">
+        <button type="button" onClick={onSave} className="his-btn-primary min-h-[40px] touch-manipulation">
           {saveLabel}
         </button>
       )}
+    </div>
+  );
+
+  if (!sticky) return inner;
+
+  return (
+    <div className="sticky bottom-2 z-20 mt-4 -mx-1 px-1">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-lg px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          {editing ? 'Editable · autosave de borrador' : isLocked ? 'Documento bloqueado' : 'Listo'}
+        </span>
+        {inner}
+      </div>
     </div>
   );
 }
