@@ -3,7 +3,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useMedStock } from '../hooks/useMedStock';
 import { useSuppliers } from '../hooks/useSuppliers';
 import { usePurchaseOrders } from '../hooks/usePurchaseOrders';
-import { Truck, ShoppingCart, AlertCircle, Plus, FileText, CheckCircle } from 'lucide-react';
+import { Truck, ShoppingCart, AlertCircle, Plus, FileText, CheckCircle, X } from 'lucide-react';
 
 type SubTab = 'alertas' | 'proveedores' | 'ordenes';
 
@@ -23,8 +23,17 @@ export const PurchasesView: React.FC = () => {
   }, []);
 
   const { medStock, loading: loadingStock } = useMedStock(user);
-  const { suppliers, loading: loadingSuppliers } = useSuppliers();
-  const { orders, loading: loadingOrders } = usePurchaseOrders();
+  const { suppliers, loading: loadingSuppliers, saveSupplier } = useSuppliers();
+  const { orders, loading: loadingOrders, saveOrder } = usePurchaseOrders();
+
+  const [showSupplierModal, setShowSupplierModal] = useState(false);
+  const [, setEditingSupplier] = useState<any>(null);
+  
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [, setEditingOrder] = useState<any>(null);
+
+  const openNewSupplier = () => { setEditingSupplier(null); setShowSupplierModal(true); };
+  const openNewOrder = () => { setEditingOrder(null); setShowOrderModal(true); };
 
   const medsToOrder = medStock.filter(m => m.stock <= (m.stockMinimo || 0));
 
@@ -78,7 +87,7 @@ export const PurchasesView: React.FC = () => {
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Medicamentos por debajo del stock mínimo</h2>
-                <button className="his-btn-primary flex items-center gap-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
+                <button onClick={openNewOrder} className="his-btn-primary flex items-center gap-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
                   <ShoppingCart className="w-4 h-4" />
                   Crear Orden a partir de Alertas
                 </button>
@@ -132,7 +141,7 @@ export const PurchasesView: React.FC = () => {
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Órdenes de Compra</h2>
-                <button className="his-btn-primary flex items-center gap-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
+                <button onClick={openNewOrder} className="his-btn-primary flex items-center gap-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
                   <Plus className="w-4 h-4" />
                   Nueva Orden
                 </button>
@@ -173,7 +182,7 @@ export const PurchasesView: React.FC = () => {
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Directorio de Proveedores</h2>
-                <button className="his-btn-primary flex items-center gap-2 text-sm bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
+                <button onClick={openNewSupplier} className="his-btn-primary flex items-center gap-2 text-sm bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
                   <Plus className="w-4 h-4" />
                   Agregar Proveedor
                 </button>
@@ -204,6 +213,88 @@ export const PurchasesView: React.FC = () => {
           )}
         </div>
       </div>
+      {showSupplierModal && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-bold text-lg dark:text-white">Nuevo Proveedor</h3>
+              <button onClick={() => setShowSupplierModal(false)}><X className="w-5 h-5 dark:text-slate-400" /></button>
+            </div>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              await saveSupplier({
+                nombre: fd.get('nombre') as string,
+                contacto: fd.get('contacto') as string,
+                telefono: fd.get('telefono') as string,
+                email: fd.get('email') as string,
+              });
+              setShowSupplierModal(false);
+            }} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Nombre de la Empresa</label>
+                <input name="nombre" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Contacto</label>
+                <input name="contacto" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Teléfono</label>
+                  <input name="telefono" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Email</label>
+                  <input name="email" type="email" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+                </div>
+              </div>
+              <div className="pt-4 flex justify-end gap-2">
+                <button type="button" onClick={() => setShowSupplierModal(false)} className="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 font-bold">Cancelar</button>
+                <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">Guardar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showOrderModal && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-bold text-lg dark:text-white">Nueva Orden de Compra</h3>
+              <button onClick={() => setShowOrderModal(false)}><X className="w-5 h-5 dark:text-slate-400" /></button>
+            </div>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const supId = fd.get('supplierId') as string;
+              const sup = suppliers.find(s => s.id === supId);
+              await saveOrder({
+                supplierId: supId,
+                supplierNombre: sup ? sup.nombre : 'Desconocido',
+                items: [],
+                status: 'Borrador',
+                requestedBy: user?.displayName || 'Sistema',
+                requestedByUid: user?.uid || '',
+              });
+              setShowOrderModal(false);
+            }} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Seleccionar Proveedor</label>
+                <select name="supplierId" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white">
+                  <option value="">-- Elige un proveedor --</option>
+                  {suppliers.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                </select>
+              </div>
+              <div className="pt-4 flex justify-end gap-2">
+                <button type="button" onClick={() => setShowOrderModal(false)} className="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 font-bold">Cancelar</button>
+                <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">Crear Borrador</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

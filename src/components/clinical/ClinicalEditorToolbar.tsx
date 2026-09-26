@@ -123,7 +123,7 @@ export function ClinicalEditorToolbar({
         role="toolbar"
         aria-label="Barra de herramientas de edición médica (Colapsada)"
         className={`clinical-editor-toolbar ${
-          dockPosition === 'bottom' ? 'sticky bottom-2 z-20 max-w-4xl mx-auto' : 'sticky top-2 z-20 max-w-4xl mx-auto'
+          dockPosition === 'bottom' ? 'sticky bottom-0 z-50 w-full rounded-none border-x-0 border-b-0 border-t' : 'sticky top-0 z-50 w-full rounded-none border-x-0 border-t-0 border-b'
         } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-md rounded-xl px-3 py-1.5 transition-all flex items-center justify-between gap-2 ${
           theme?.border ? theme.border : ''
         } ${className}`}
@@ -173,16 +173,16 @@ export function ClinicalEditorToolbar({
       role="toolbar"
       aria-label="Barra de herramientas de edición médica"
       className={`clinical-editor-toolbar ${
-        dockPosition === 'bottom' ? 'sticky bottom-2 z-20 max-w-4xl mx-auto' : 'sticky top-2 z-20 max-w-4xl mx-auto'
+        dockPosition === 'bottom' ? 'sticky bottom-0 z-50 w-full rounded-none border-x-0 border-b-0 border-t' : 'sticky top-0 z-50 w-full rounded-none border-x-0 border-t-0 border-b'
       } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-md rounded-lg p-1 transition-all ${
         theme?.border ? theme.border : ''
       } ${className}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap hide-scrollbar">
         {/* =====================================================================
             LADO IZQUIERDO: FORMATO + INSERCIONES CLÍNICAS
             ===================================================================== */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           {/* Indicador Contextual de Campo Activo */}
           {activeFieldLabel && (
             <div className="hidden sm:flex items-center gap-1 px-2 py-1 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-[11px] font-bold text-[#1F4E79] dark:text-blue-300 shrink-0">

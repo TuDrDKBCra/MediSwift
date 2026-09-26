@@ -88,7 +88,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
     <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-[#0a1829] via-[#0f2847] to-[#081524] flex flex-col justify-between items-center p-4 sm:p-6 text-slate-100 selection:bg-blue-600 selection:text-white">
       {/* Top Banner / Hospital Header */}
       <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
-        <BrandLogo className="h-20 sm:h-24 mx-auto mb-3 drop-shadow-md" onDark />
+        <BrandLogo className="h-32 sm:h-40 lg:h-48 mx-auto mb-3 drop-shadow-md" onDark />
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-400/20 text-blue-300 text-xs font-bold uppercase tracking-widest mb-1.5 shadow-xs">
           <Stethoscope className="w-3.5 h-3.5" strokeWidth={2} />
           <span>{BRAND_TAGLINE}</span>

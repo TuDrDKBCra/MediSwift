@@ -836,7 +836,7 @@ export default function App() {
         />
 
         {/* Herramienta de Señalador Visual con Cursor y Sugerencias */}
-        <VisualInspectorTool />
+        {isAdminAccount && <VisualInspectorTool />}
         </div>
       </BedProvider>
     </AppSecurityBoundary>
