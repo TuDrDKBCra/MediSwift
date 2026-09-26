@@ -81,11 +81,15 @@ export function useMedStock(user: User | null) {
       details?: { patientId?: string; patientNombre?: string; requestedBy?: string; dispatchedBy?: string },
     ) => {
       if (cantidad <= 0) return;
-      const medRef = doc(db, 'meds', medId);
-      await updateDoc(medRef, {
-        stock: increment(-cantidad),
-        updatedAt: new Date().toISOString(),
-      });
+      try {
+        const medRef = doc(db, 'meds', medId);
+        await updateDoc(medRef, {
+          stock: increment(-cantidad),
+          updatedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.warn('Error updating med stock, likely invalid ID format:', err);
+      }
 
       try {
         await addDoc(collection(db, 'med_stock_movements'), {

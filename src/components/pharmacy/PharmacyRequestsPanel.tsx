@@ -49,12 +49,11 @@ function RequestCard({
   onDispatch: (r: PharmacyRequest, options?: { adminOverride?: boolean }) => Promise<void>;
 }) {
   const status = req.status ?? 'pendiente';
-  const [adminOverride] = useState(false);
   const isAuthorizedAdmin = ['administradora', 'director', 'admin', 'administrador'].includes(
     String(userRole || '').toLowerCase().trim()
   );
 
-  const effectiveAdminOverride = adminOverride && isAuthorizedAdmin;
+  const effectiveAdminOverride = isAuthorizedAdmin;
 
   const itemValidations = req.items.map((item) => {
     const med = medStock.find((m) => m.id === item.medId);

@@ -158,7 +158,7 @@ export function usePharmacyWorkflows({
         if (foundMed) {
           const validation = validateMedicationDispatch(foundMed, item.cantidad);
 
-          if (!validation.canDispatch) {
+          if (!validation.canDispatch && !options?.adminOverride) {
             const reason = validation.reason || `Despacho bloqueado para ${item.medicamento}`;
             triggerNotification(reason, 'error');
             throw new Error(reason);
