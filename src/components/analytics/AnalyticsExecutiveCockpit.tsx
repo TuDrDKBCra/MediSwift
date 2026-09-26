@@ -8,12 +8,13 @@ import {
   ShieldCheck,
   Package,
 } from '../../constants/icons';
+import { ExecutiveAnalyticsDashboard } from './ExecutiveAnalyticsDashboard';
 
 interface Props {
-  patients: Patient[];
-  theme: Theme;
-  medStock: Med[];
-  metrics: {
+  patients?: Patient[] | null;
+  theme?: Theme;
+  medStock?: Med[] | null;
+  metrics?: {
     totalIngresos: number;
     totalEgresos: number;
     balanceNeto: number;
@@ -24,26 +25,59 @@ interface Props {
     nom004ScorePromedio: number;
     pacientesAptosFirma: number;
   };
-  onQuickFilter: (key: string, value: string) => void;
+  onQuickFilter?: (key: string, value: string) => void;
 }
+
+const defaultTheme: Theme = {
+  bg: 'bg-slate-50 dark:bg-slate-900',
+  panel: 'bg-white dark:bg-slate-800',
+  panelAlt: 'bg-slate-50 dark:bg-slate-800/60',
+  input: 'bg-white dark:bg-slate-900',
+  text: 'text-slate-900 dark:text-white',
+  muted: 'text-slate-500 dark:text-slate-400',
+  accent: 'bg-blue-600 text-white',
+  accentGreen: 'bg-emerald-600 text-white',
+  header: 'bg-white dark:bg-slate-900',
+  border: 'border-slate-200 dark:border-slate-700',
+  textAccent: 'text-blue-600 dark:text-blue-400',
+  content: 'text-slate-700 dark:text-slate-300',
+  surface: 'bg-white dark:bg-slate-800',
+};
 
 export function AnalyticsExecutiveCockpit({
   patients,
-  theme,
+  theme = defaultTheme,
   medStock,
   metrics,
   onQuickFilter,
 }: Props) {
   const { censusStats } = useBedContext();
-  const ops = patientOperationalCensus(patients);
-  const triageRed = patients.filter((p) => p.prioridad === 'Rojo').length;
-  const triageYellow = patients.filter((p) => p.prioridad === 'Amarillo').length;
+
+  // Defensively normalize arrays and metrics to prevent crashes
+  const safePatients = Array.isArray(patients) ? patients.filter((p): p is Patient => Boolean(p)) : [];
+  const safeMedStock = Array.isArray(medStock) ? medStock.filter((m): m is Med => Boolean(m)) : [];
+  const safeMetrics = metrics || {
+    totalIngresos: 0,
+    totalEgresos: 0,
+    balanceNeto: 0,
+    margenPorcentaje: '0',
+    totalCargosAseguradora: 0,
+    costoInsumos: 0,
+    costoOperativo: 0,
+    nom004ScorePromedio: 0,
+    pacientesAptosFirma: 0,
+  };
+
+  const ops = patientOperationalCensus(safePatients);
+  const triageRed = safePatients.filter((p) => p.prioridad === 'Rojo').length;
+  const triageYellow = safePatients.filter((p) => p.prioridad === 'Amarillo').length;
+  const triageGreen = safePatients.filter((p) => p.prioridad === 'Verde').length;
 
   const inConsult = ops.inConsult;
   const waiting = ops.waiting;
-  const altas = patients.filter((p) => p.estado === 'Alta').length;
+  const altas = safePatients.filter((p) => p.estado === 'Alta').length;
 
-  const ticketPromedio = Math.round(metrics.totalIngresos / (patients.length || 1));
+  const ticketPromedio = Math.round(safeMetrics.totalIngresos / (safePatients.length || 1));
 
   // Ocupación real del mapa de camas (misma fuente que Inicio / censo)
   const camasOcupadas = censusStats.occupiedBeds;
@@ -51,15 +85,23 @@ export function AnalyticsExecutiveCockpit({
   const tasaOcupacion = censusStats.occupancyRate;
 
   // Stock crítico
-  const itemsCriticos = medStock.filter((m) => m.stock <= (m.stockMinimo || 5)).length;
+  const itemsCriticos = safeMedStock.filter((m) => Number(m.stock || 0) <= Number(m.stockMinimo || 5)).length;
 
   return (
     <div className="space-y-6">
-      {/* 6 KPIs Ejecutivos Principales */}
+      {/* 1. Tablero Ejecutivo Principal de Analítica (Chart.js & Métricas R3) */}
+      <ExecutiveAnalyticsDashboard
+        patients={safePatients}
+        medStock={safeMedStock}
+        theme={theme}
+        onQuickFilter={onQuickFilter}
+      />
+
+      {/* 2. 6 KPIs Financieros y Operativos */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {/* 1. Admisiones Totales */}
         <div
-          onClick={() => onQuickFilter('status', 'all')}
+          onClick={() => onQuickFilter?.('status', 'all')}
           className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} relative overflow-hidden`}
         >
           <div className="flex justify-between items-start">
@@ -71,16 +113,16 @@ export function AnalyticsExecutiveCockpit({
             </div>
           </div>
           <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
-            {patients.length}
+            {safePatients.length}
           </div>
           <div className="flex items-center gap-1.5 mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
-            <span>{altas} altas ({((altas / (patients.length || 1)) * 100).toFixed(0)}%)</span>
+            <span>{altas} altas ({((altas / (safePatients.length || 1)) * 100).toFixed(0)}%)</span>
           </div>
         </div>
 
         {/* 2. Triage Crítico */}
         <div
-          onClick={() => onQuickFilter('triage', 'Rojo')}
+          onClick={() => onQuickFilter?.('triage', 'Rojo')}
           className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} border-l-4 border-l-red-500`}
         >
           <div className="flex justify-between items-start">
@@ -131,7 +173,7 @@ export function AnalyticsExecutiveCockpit({
             </div>
           </div>
           <div className="text-2xl font-black mt-2 text-emerald-600 dark:text-emerald-400">
-            ${(metrics.totalIngresos / 1000).toFixed(1)}k
+            ${(safeMetrics.totalIngresos / 1000).toFixed(1)}k
           </div>
           <div className={`text-[11px] font-semibold ${theme.muted} mt-1`}>
             Ticket: ${ticketPromedio.toLocaleString('es-MX')}
@@ -149,10 +191,10 @@ export function AnalyticsExecutiveCockpit({
             </div>
           </div>
           <div className="text-2xl font-black mt-2 text-blue-600 dark:text-blue-400">
-            {metrics.nom004ScorePromedio}%
+            {safeMetrics.nom004ScorePromedio}%
           </div>
           <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-            {metrics.pacientesAptosFirma} expedientes listos
+            {safeMetrics.pacientesAptosFirma} expedientes listos
           </div>
         </div>
 
@@ -167,7 +209,7 @@ export function AnalyticsExecutiveCockpit({
             </div>
           </div>
           <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
-            {medStock.length}
+            {safeMedStock.length}
           </div>
           <div className={`text-[11px] font-bold ${itemsCriticos > 0 ? 'text-amber-500' : 'text-emerald-500'} mt-1`}>
             {itemsCriticos > 0 ? `⚠️ ${itemsCriticos} con bajo stock` : '✓ Stock óptimo'}
@@ -175,7 +217,7 @@ export function AnalyticsExecutiveCockpit({
         </div>
       </div>
 
-      {/* Panel de Rentabilidad Operativa y Censo en Vivo */}
+      {/* 3. Panel de Rentabilidad Operativa y Censo en Vivo */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Desglose Financiero */}
         <div className={`lg:col-span-2 p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
@@ -189,7 +231,7 @@ export function AnalyticsExecutiveCockpit({
               </p>
             </div>
             <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              Margen: {metrics.margenPorcentaje}%
+              Margen: {safeMetrics.margenPorcentaje}%
             </span>
           </div>
 
@@ -197,19 +239,19 @@ export function AnalyticsExecutiveCockpit({
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">Facturación Bruta</span>
               <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
-                ${metrics.totalIngresos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+                ${safeMetrics.totalIngresos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
               </span>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">Costo Insumos (28%)</span>
               <span className="text-lg font-black text-red-500">
-                ${metrics.costoInsumos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+                ${safeMetrics.costoInsumos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
               </span>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">Margen Neto Hospital</span>
               <span className="text-lg font-black text-mdc-blue">
-                ${metrics.balanceNeto.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+                ${safeMetrics.balanceNeto.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
               </span>
             </div>
           </div>
@@ -223,7 +265,7 @@ export function AnalyticsExecutiveCockpit({
             <div className="w-full h-4 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden flex">
               <div
                 className="h-full bg-emerald-500 transition-all duration-500"
-                style={{ width: `${Math.max(10, parseFloat(metrics.margenPorcentaje) || 58)}%` }}
+                style={{ width: `${Math.max(10, parseFloat(safeMetrics.margenPorcentaje) || 58)}%` }}
                 title="Margen Neto"
               />
               <div
@@ -238,7 +280,7 @@ export function AnalyticsExecutiveCockpit({
               />
             </div>
             <div className="flex justify-between text-[10px] font-bold text-slate-500 pt-1">
-              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Margen Neto ({metrics.margenPorcentaje}%)</span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Margen Neto ({safeMetrics.margenPorcentaje}%)</span>
               <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" /> Insumos (28%)</span>
               <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500" /> Operativo (14%)</span>
             </div>
@@ -252,7 +294,7 @@ export function AnalyticsExecutiveCockpit({
           </h3>
           <div className="space-y-2.5">
             <div
-              onClick={() => onQuickFilter('triage', 'Rojo')}
+              onClick={() => onQuickFilter?.('triage', 'Rojo')}
               className="flex justify-between items-center p-3 rounded-xl bg-red-500/10 border border-red-500/30 cursor-pointer hover:bg-red-500/20 transition"
             >
               <div className="flex items-center gap-2.5">
@@ -263,7 +305,7 @@ export function AnalyticsExecutiveCockpit({
             </div>
 
             <div
-              onClick={() => onQuickFilter('triage', 'Amarillo')}
+              onClick={() => onQuickFilter?.('triage', 'Amarillo')}
               className="flex justify-between items-center p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 cursor-pointer hover:bg-amber-500/20 transition"
             >
               <div className="flex items-center gap-2.5">
@@ -274,14 +316,14 @@ export function AnalyticsExecutiveCockpit({
             </div>
 
             <div
-              onClick={() => onQuickFilter('triage', 'Verde')}
+              onClick={() => onQuickFilter?.('triage', 'Verde')}
               className="flex justify-between items-center p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 cursor-pointer hover:bg-emerald-500/20 transition"
             >
               <div className="flex items-center gap-2.5">
                 <span className="w-3 h-3 rounded-full bg-emerald-500" />
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">Verde · No Urgente</span>
               </div>
-              <span className="font-black text-sm text-emerald-600">{patients.filter((p) => p.prioridad === 'Verde').length} pac.</span>
+              <span className="font-black text-sm text-emerald-600">{triageGreen} pac.</span>
             </div>
           </div>
         </div>

@@ -1139,13 +1139,18 @@
     if (estSel) {
       estSel.onchange = () => {
         const id = global.currentDocHistorialId;
-        if (!id) {
-          toastHis('Guarde el documento primero');
+        const st = estSel.value;
+        if (st === 'firmado' || st === 'publicado' || st === 'impreso') {
+          toastHis('Ese estado lo ponen Firmar o Publicar, no esta lista.');
+          updateEstadoSelect();
           return;
         }
-        const st = estSel.value;
-        if (st === 'firmado') firmarDocumentoActual();
-        else setDocEstado(id, st, { forceAdmin: getRole() === 'admin' });
+        if (!id) {
+          toastHis('Guarde el documento primero');
+          updateEstadoSelect();
+          return;
+        }
+        setDocEstado(id, st, { forceAdmin: getRole() === 'admin' });
       };
     }
     const serv = document.getElementById('his_servicio_select');

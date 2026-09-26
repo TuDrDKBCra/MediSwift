@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import type { Theme } from '../../types';
 import type { StaffMember, StaffRole, StaffTurno } from '../../types/staff';
 import {
@@ -43,6 +43,25 @@ export function StaffEditModal({
   const [activo, setActivo] = useState(initialData?.activo !== false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setNombre(initialData?.nombre ?? '');
+      setRol(initialData?.rol ?? 'medico');
+      setRolLabel(initialData?.rolLabel ?? '');
+      setCedulaProfesional(initialData?.cedulaProfesional ?? '');
+      setEspecialidad(initialData?.especialidad ?? '');
+      setTurno(initialData?.turno ?? 'matutino');
+      setTelefono(initialData?.telefono ?? '');
+      setEmail(initialData?.email ?? '');
+      setAreasAsignadas(
+        initialData?.areasAsignadas ?? (initialData?.area ? [initialData.area] : ['urgencias']),
+      );
+      setIsQuickSwitch(initialData?.isQuickSwitch ?? true);
+      setActivo(initialData?.activo !== false);
+      setError(null);
+    }
+  }, [isOpen, initialData]);
 
   if (!isOpen) return null;
 
@@ -433,3 +452,4 @@ export function StaffDeleteModal({
     </div>
   );
 }
+

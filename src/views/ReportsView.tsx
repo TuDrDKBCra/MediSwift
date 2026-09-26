@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { Patient, Theme, Med } from '../types';
 import type { ServicePrice } from '../types/settings';
 import { PatientHistoryView } from './PatientHistoryView';
@@ -51,6 +51,17 @@ export function ReportsView({
 }: Props) {
   // Navegación interna entre dashboards
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('cockpit');
+
+  useEffect(() => {
+    const handleSetTab = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      if (customEvent.detail) {
+        setActiveTab(customEvent.detail as AnalyticsTab);
+      }
+    };
+    window.addEventListener('mediswift:set-reports-tab', handleSetTab);
+    return () => window.removeEventListener('mediswift:set-reports-tab', handleSetTab);
+  }, []);
 
   // Filtros interactivos cruzados
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('month');

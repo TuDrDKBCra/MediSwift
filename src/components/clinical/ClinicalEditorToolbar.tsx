@@ -2,10 +2,6 @@ import { useState } from 'react';
 import type { Theme } from '../../types';
 import type { MarkdownFormat } from '../../utils/clinicalEditor';
 import {
-  CheckCircle,
-  AlertTriangle,
-  Loader2,
-  Printer,
   Sparkles,
   ChevronDown,
   ChevronUp,
@@ -33,19 +29,8 @@ export interface ClinicalEditorToolbarProps {
   onInsertEfNormal: (variant?: 'adulto' | 'pediatrico' | 'rn') => void;
   onInsertPrescription: () => void;
 
-  /** Acción rápida NEG */
+  /** Acción rápida NEG. No la muestre si la cabecera de la nota ya tiene el mismo botón. */
   onAutorellenarNeg?: () => void;
-
-  /** Estado de autoguardado */
-  autosaveStatus: 'idle' | 'saving' | 'saved' | 'error';
-  lastSavedAt?: Date | null;
-
-  /** Guardado Manual Asíncrono */
-  onManualSave?: () => void | Promise<void>;
-  isManualSaving?: boolean;
-
-  /** Impresión / PDF */
-  onPrint?: () => void;
 
   /** Modalidad activa para EF Normal */
   modalidad?: 'adulto' | 'pediatrico' | 'rn';
@@ -68,8 +53,8 @@ export interface ClinicalEditorToolbarProps {
  *
  * Colapsable y reubicable (arriba / fondo) para no estorbar la visión de formatos.
  * Proporciona controles de formato Markdown sin pérdida de foco (`onMouseDown={e => e.preventDefault()}`),
- * inserciones clínicas de 1-click (Signos vitales, CIE-10, EF normal, Receta), feedback de autoguardado
- * y guardado manual asíncrono con tolerancia a fallos.
+ * inserciones clínicas de 1-click (Signos vitales, CIE-10, EF normal, Receta).
+ * Guardar, imprimir y el estado de guardado viven en la cabecera de la nota, no aquí.
  */
 export function ClinicalEditorToolbar({
   activeFieldKey,
@@ -85,11 +70,6 @@ export function ClinicalEditorToolbar({
   onInsertEfNormal,
   onInsertPrescription,
   onAutorellenarNeg,
-  autosaveStatus,
-  lastSavedAt,
-  onManualSave,
-  isManualSaving = false,
-  onPrint,
   modalidad = 'adulto',
   dockPosition = 'top',
   onToggleDock,
@@ -161,39 +141,6 @@ export function ClinicalEditorToolbar({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="text-[11px] text-slate-500 mr-1 hidden xs:block">
-            {autosaveStatus === 'saving' && <span className="text-amber-500 font-bold">Guardando…</span>}
-            {autosaveStatus === 'saved' && <span className="text-emerald-500 font-bold">✓ Guardado</span>}
-            {autosaveStatus === 'idle' && <span>☁️ Autoguardado</span>}
-          </div>
-
-          {onManualSave && (
-            <button
-              type="button"
-              onMouseDown={preventBlur}
-              onClick={onManualSave}
-              disabled={isManualSaving || readOnly}
-              className="px-2.5 py-1 rounded-md font-black text-xs bg-emerald-700 hover:bg-emerald-800 text-white transition flex items-center gap-1 min-h-[30px] shadow-xs"
-              title="Guardar expediente formalmente"
-            >
-              {isManualSaving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-              <span>Guardar</span>
-            </button>
-          )}
-
-          {onPrint && (
-            <button
-              type="button"
-              onMouseDown={preventBlur}
-              onClick={onPrint}
-              className="px-2 py-1 rounded-md text-xs font-bold border border-slate-400 dark:border-slate-600 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1 min-h-[30px]"
-              title="Previsualizar / Imprimir PDF"
-            >
-              <Printer className="w-3 h-3 text-[#1F4E79] dark:text-blue-400" />
-              <span>PDF</span>
-            </button>
-          )}
-
           {onToggleDock && (
             <button
               type="button"
@@ -454,79 +401,7 @@ export function ClinicalEditorToolbar({
           </div>
         </div>
 
-        {/* =====================================================================
-            LADO DERECHO: AUTOSAVE STATUS + GUARDADO MANUAL ASÍNCRONO + IMPRESIÓN
-            ===================================================================== */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Badge de Estado de Autoguardado */}
-          <div className="text-xs font-medium">
-            {autosaveStatus === 'saving' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 animate-pulse text-[11px]">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Sincronizando...</span>
-              </span>
-            )}
-            {autosaveStatus === 'saved' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px]">
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span>
-                  Guardado {lastSavedAt && `(${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
-                </span>
-              </span>
-            )}
-            {autosaveStatus === 'error' && (
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-[11px]"
-                title="Error al guardar en el servidor"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                <span>Error al guardar</span>
-              </span>
-            )}
-            {autosaveStatus === 'idle' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-slate-500 text-[11px]">
-                ☁️ Autoguardado activo
-              </span>
-            )}
-          </div>
-
-          {/* Botón Manual de Guardado Asíncrono */}
-          {onManualSave && (
-            <button
-              type="button"
-              onClick={onManualSave}
-              disabled={isManualSaving || readOnly}
-              className="px-3.5 py-1.5 rounded-md font-black text-xs bg-emerald-700 hover:bg-emerald-800 text-white shadow-md transition flex items-center gap-1.5 disabled:opacity-50 min-h-[36px] active:scale-95"
-              title="Guardar expediente formalmente en la nube"
-            >
-              {isManualSaving ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Guardando...</span>
-                </>
-              ) : (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Guardar</span>
-                </>
-              )}
-            </button>
-          )}
-
-          {/* Botón Rápido de Impresión / PDF */}
-          {onPrint && (
-            <button
-              type="button"
-              onMouseDown={preventBlur}
-              onClick={onPrint}
-              className="px-2.5 py-1.5 rounded-md text-xs font-black border-2 border-slate-500 dark:border-slate-300 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1.5 min-h-[36px]"
-              title="Generar y previsualizar expediente clínico en PDF"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#1F4E79] dark:text-blue-400" />
-              <span>PDF</span>
-            </button>
-          )}
-
           {/* Botón Mover Barra (Arriba / Al Fondo) */}
           {onToggleDock && (
             <button

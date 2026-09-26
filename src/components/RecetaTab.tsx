@@ -25,11 +25,14 @@ import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasRecetaData } from '../utils/sectionData';
 import { HIGH_FREQUENCY_RX_REGIMENS, type RxTemplate } from '../constants/clinicalMacros';
+import { PharmacyRequestsPanel } from './pharmacy/PharmacyRequestsPanel';
 
 interface Props {
   patient: Patient;
   onSave: (patient: Partial<Patient> & { id: string }) => void | Promise<void>;
   onPharmacyRequest?: (items: PharmacyRequestItem[]) => Promise<void>;
+  onCancelPharmacyRequest?: (req: import('../types/pharmacy').PharmacyRequest) => Promise<void>;
+  pharmacyRequests?: import('../types/pharmacy').PharmacyRequest[];
   theme: Theme;
   medStock?: Med[];
   medStockLoading?: boolean;
@@ -53,6 +56,8 @@ export const RecetaTab = ({
   patient,
   onSave,
   onPharmacyRequest,
+  onCancelPharmacyRequest,
+  pharmacyRequests = [],
   theme,
   medStock = [],
   medStockLoading,
@@ -499,6 +504,22 @@ export const RecetaTab = ({
           </HisPanel>
         </div>
       </div>
+
+      {pharmacyRequests.length > 0 && onCancelPharmacyRequest && (
+        <div className="mt-6">
+          <h3 className={`text-sm font-black uppercase mb-3 ${theme.text}`}>Solicitudes de Farmacia</h3>
+          <PharmacyRequestsPanel
+            theme={theme}
+            requests={pharmacyRequests}
+            medStock={medStock}
+            readOnly={true} // True so the doctor doesn't see 'Accept/Reject' buttons
+            onAccept={async () => {}}
+            onDispatch={async () => {}}
+            onCancel={onCancelPharmacyRequest}
+            userRole={profile?.role}
+          />
+        </div>
+      )}
 
       {showVademecum && (
         <VademecumViewerModal

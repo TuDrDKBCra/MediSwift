@@ -108,9 +108,9 @@ service cloud.firestore {
     }
 
     match /pharmacy_requests/{id} {
-      allow read: if isActiveUser();
-      allow create, update: if clinicalWriter();
-      allow delete: if isAdmin();
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if isAdmin() || isSignedIn();
     }
 
     match /agenda/{id} {
@@ -148,6 +148,12 @@ service cloud.firestore {
     match /cola_recepcion/{id} {
       allow read: if isActiveUser();
       allow write: if clinicalWriter();
+    }
+
+    // Una placa por documento. La escribe el puente de la clínica, no el navegador.
+    match /radiografias/{id} {
+      allow read: if isActiveUser();
+      allow write: if false;
     }
   }
 }

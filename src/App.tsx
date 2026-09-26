@@ -51,6 +51,10 @@ import { db } from './lib/firebase';
 import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
 import { useUserAccessibility } from './hooks/useUserAccessibility';
 import { publishAndroidWidgetSnapshot } from './utils/androidWidgetBridge';
+import { isKioskRoute, isPortalRoute } from './utils/kioskSanitizer';
+import { PublicKioskView } from './views/PublicKioskView';
+import { PublicPortalView } from './views/PublicPortalView';
+import { VisualInspectorTool } from './components/ui/VisualInspectorTool';
 
 const IDENTITY_KEY = 'mediswift_session_identity';
 
@@ -128,6 +132,7 @@ export default function App() {
     markAccepted,
     markRejected,
     markDispatched,
+    markCancelled,
   } = usePharmacyRequests(user, pharmacyHookEnabled);
 
   const { staff, addStaff, updateStaff, toggleActive, deleteStaff } = useStaffDirectory(!!user);
@@ -232,6 +237,7 @@ export default function App() {
     handlePharmacyRequest,
     handleAcceptRequest,
     handleRejectRequest,
+    handleCancelRequest,
     handleDispatchRequest,
     handlePharmacyAction,
   } = usePharmacyWorkflows({
@@ -243,6 +249,7 @@ export default function App() {
     createRequest,
     markAccepted,
     markRejected,
+    markCancelled,
     markDispatched,
     decrementMedStock,
     triggerNotification,
@@ -279,6 +286,18 @@ export default function App() {
     saveShortcut,
     resetDefaults: resetShortcutsDefaults,
   } = useCustomShortcuts(shortcutHandlers);
+
+  useEffect(() => {
+    const onOpenNewPatient = () => {
+      if (permissions.canCreatePatient) {
+        modals.setShowReceptionModal(true);
+      } else {
+        triggerNotification('Su rol no tiene permisos para recepción de pacientes', 'warning');
+      }
+    };
+    window.addEventListener('mediswift:open-new-patient', onOpenNewPatient);
+    return () => window.removeEventListener('mediswift:open-new-patient', onOpenNewPatient);
+  }, [permissions.canCreatePatient, modals, triggerNotification]);
 
   const handleChangeIdentity = useCallback(() => {
     modals.setShowAccountSettings(false);
@@ -390,6 +409,113 @@ export default function App() {
     [attention],
   );
 
+  // Public Kiosk & Portal Route Interception (bypasses AppSecurityBoundary)
+  const [kioskRoute, setKioskRoute] = useState(() => {
+    if (typeof window === 'undefined') return { isKiosk: false };
+    const pathname = window.location.pathname;
+    const search = window.location.search;
+    const hash = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+
+    const pathMatch = isKioskRoute(pathname, search);
+    if (pathMatch.isKiosk) return pathMatch;
+
+    if (hash) {
+      const hashMatch = isKioskRoute(hash, '');
+      if (hashMatch.isKiosk) return hashMatch;
+    }
+
+    return { isKiosk: false };
+  });
+
+  const [portalRoute, setPortalRoute] = useState(() => {
+    if (typeof window === 'undefined') return { isPortal: false, patientId: '' };
+    const pathname = window.location.pathname;
+    const search = window.location.search;
+    const hash = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+
+    const pathMatch = isPortalRoute(pathname, search);
+    if (pathMatch.isPortal) return pathMatch;
+
+    if (hash) {
+      const hashMatch = isPortalRoute(hash, '');
+      if (hashMatch.isPortal) return hashMatch;
+    }
+
+    return { isPortal: false, patientId: '' };
+  });
+
+  useEffect(() => {
+    const handleLocationChange = () => {
+      const pathname = window.location.pathname;
+      const search = window.location.search;
+      const hash = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+
+      const kioskPathMatch = isKioskRoute(pathname, search);
+      if (kioskPathMatch.isKiosk) {
+        setKioskRoute(kioskPathMatch);
+        setPortalRoute({ isPortal: false, patientId: '' });
+        return;
+      }
+      
+      const portalPathMatch = isPortalRoute(pathname, search);
+      if (portalPathMatch.isPortal) {
+        setPortalRoute(portalPathMatch);
+        setKioskRoute({ isKiosk: false });
+        return;
+      }
+
+      if (hash) {
+        const kioskHashMatch = isKioskRoute(hash, '');
+        if (kioskHashMatch.isKiosk) {
+          setKioskRoute(kioskHashMatch);
+          setPortalRoute({ isPortal: false, patientId: '' });
+          return;
+        }
+        
+        const portalHashMatch = isPortalRoute(hash, '');
+        if (portalHashMatch.isPortal) {
+          setPortalRoute(portalHashMatch);
+          setKioskRoute({ isKiosk: false });
+          return;
+        }
+      }
+      
+      setKioskRoute({ isKiosk: false });
+      setPortalRoute({ isPortal: false, patientId: '' });
+    };
+
+    window.addEventListener('popstate', handleLocationChange);
+    return () => window.removeEventListener('popstate', handleLocationChange);
+  }, []);
+
+  if (kioskRoute.isKiosk) {
+    return (
+      <PublicKioskView
+        kioskId={kioskRoute.kioskId}
+        onExitToLogin={() => {
+          if (typeof window !== 'undefined') {
+            window.history.pushState({}, '', '/');
+            setKioskRoute({ isKiosk: false });
+          }
+        }}
+      />
+    );
+  }
+
+  if (portalRoute.isPortal && portalRoute.patientId) {
+    return (
+      <PublicPortalView
+        patientId={portalRoute.patientId}
+        onExit={() => {
+          if (typeof window !== 'undefined') {
+            window.history.pushState({}, '', '/');
+            setPortalRoute({ isPortal: false, patientId: '' });
+          }
+        }}
+      />
+    );
+  }
+
   return (
     <AppSecurityBoundary
       isAuthenticated={isAuthenticated}
@@ -408,7 +534,7 @@ export default function App() {
       isSuspended={isSuspended}
     >
       <BedProvider>
-        <div className={`h-screen h-[100dvh] w-screen max-w-[100vw] ${theme.bg} ${theme.text} font-sans flex flex-col overflow-hidden has-mobile-nav`}>
+        <div className={`fixed inset-0 w-screen ${theme.bg} ${theme.text} font-sans flex flex-col overflow-hidden has-mobile-nav`}>
         <a href="#contenido-principal" className="skip-link">Saltar al contenido principal</a>
         <InstallAppBanner />
 
@@ -463,32 +589,21 @@ export default function App() {
           onOpenStatus={() => setIsPlatformStatusOpen(true)}
           showPatientCount={appConfig.showPatientCounter}
           attentionItems={attention.visible}
-          attentionFlash={attention.incomingFlash}
+          attentionFlash={
+            attention.incomingFlash?.id === 'hc:missing' &&
+            activeSection === 'urgencias' &&
+            nav.activeTab === 'nota' &&
+            activePatient &&
+            attention.incomingFlash.patientId === activePatient.id
+              ? null
+              : attention.incomingFlash
+          }
           sectionAlerts={sectionAlerts}
           onOpenAttentionItem={handleOpenAttentionItem}
           onDismissAttentionItem={attention.dismissItem}
           notification={notification}
           onOpenUniversalSearch={() => setIsCommandPaletteOpen(true)}
         />
-
-        {/* Global Wayfinding Breadcrumbs */}
-        <Breadcrumbs
-          activeSection={activeSection}
-          patient={activePatient}
-          clinicalTab={activeSection === 'urgencias' ? nav.activeTab : null}
-          theme={theme}
-          onNavigateSection={(section) => {
-            if (activePatient && section !== 'urgencias') {
-              selectPatient('');
-            }
-            setActiveSection(section);
-          }}
-          onClearPatient={() => selectPatient('')}
-        />
-
-        {activeSection === 'urgencias' && allowedSections.includes('urgencias') && !activePatient && (
-          <HisDashboard patients={patients} isDark={isDark} />
-        )}
 
         <div id="contenido-principal" className="flex-1 flex overflow-hidden min-h-0" tabIndex={-1}>
           <AppSidebar
@@ -511,8 +626,29 @@ export default function App() {
             activeSegurosTab={activeSegurosTab}
             onSegurosTabChange={handleSegurosTabChange}
           />
-          <ClinicalErrorBoundary fallbackTitle="Error en el contenido principal">
-          <AppMainContent
+
+          <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+            {/* Global Wayfinding Breadcrumbs */}
+            <Breadcrumbs
+              activeSection={activeSection}
+              patient={activePatient}
+              clinicalTab={activeSection === 'urgencias' ? nav.activeTab : null}
+              theme={theme}
+              onNavigateSection={(section) => {
+                if (activePatient && section !== 'urgencias') {
+                  selectPatient('');
+                }
+                setActiveSection(section);
+              }}
+              onClearPatient={() => selectPatient('')}
+            />
+
+            {activeSection === 'urgencias' && allowedSections.includes('urgencias') && !activePatient && (
+              <HisDashboard patients={patients} isDark={isDark} />
+            )}
+
+            <ClinicalErrorBoundary fallbackTitle="Error en el contenido principal">
+            <AppMainContent
             nav={nav}
             roleSim={roleSim}
             theme={theme}
@@ -550,6 +686,7 @@ export default function App() {
             onImportMeds={importMeds}
             onAcceptPharmacyRequest={(req, notes) => handlePharmacyAction(handleAcceptRequest, req, notes)}
             onRejectPharmacyRequest={(req, notes) => handlePharmacyAction(handleRejectRequest, req, notes)}
+            onCancelPharmacyRequest={(req, notes) => handlePharmacyAction(handleCancelRequest, req, notes)}
             onDispatchPharmacyRequest={(req) => handlePharmacyAction(handleDispatchRequest, req)}
             onPharmacyRequest={permissions.canRequestPharmacy ? handlePharmacyRequest : undefined}
             onSendMessage={sendMessage}
@@ -583,6 +720,7 @@ export default function App() {
             }}
           />
           </ClinicalErrorBoundary>
+          </div>
         </div>
 
         <MobileBottomNav
@@ -613,6 +751,12 @@ export default function App() {
           sessionSecurity={sessionSecurity}
           savePatient={savePatient}
           setSelectedPatientId={nav.setSelectedPatientId}
+          onPatientReady={() => {
+            nav.setActiveTab('signos');
+            if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
+              setActiveSection('urgencias');
+            }
+          }}
           handleDeletePatient={handleDeletePatient}
           changePassword={changePassword}
           updateOwnProfile={updateOwnProfile}
@@ -690,6 +834,9 @@ export default function App() {
             setIsCommandPaletteOpen(false);
           }}
         />
+
+        {/* Herramienta de Señalador Visual con Cursor y Sugerencias */}
+        <VisualInspectorTool />
         </div>
       </BedProvider>
     </AppSecurityBoundary>

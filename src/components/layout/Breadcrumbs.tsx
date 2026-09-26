@@ -36,7 +36,7 @@ export function Breadcrumbs({
   return (
     <nav
       aria-label="Ruta de navegación (Breadcrumbs)"
-      className={`hidden md:flex px-3 py-1.5 text-xs items-center gap-1.5 overflow-x-auto whitespace-nowrap border-b border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-[#131D33]/80 text-slate-600 dark:text-slate-300 select-none ${theme?.border || ''}`}
+      className={`hidden md:flex px-3 py-1.5 text-xs items-center gap-1.5 overflow-x-auto whitespace-nowrap shrink-0 h-9 min-h-[36px] max-h-[36px] no-scrollbar border-b border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-[#131D33]/80 text-slate-600 dark:text-slate-300 select-none ${theme?.border || ''}`}
     >
       {/* 1. Inicio */}
       <button

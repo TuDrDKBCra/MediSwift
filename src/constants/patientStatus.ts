@@ -242,9 +242,15 @@ export function getWorkflowTransitions(patient: Patient): {
         },
       };
 
-    default:
+    default: {
+      const next = STATUS_CONFIG[current]?.nextDefault;
       return {
-        primaryNext: null,
+        primaryNext: next
+          ? {
+              status: next,
+              label: STATUS_CONFIG[current]?.nextActionLabel || next,
+            }
+          : null,
         waitingRoomOption:
           current !== 'Alta'
             ? {
@@ -253,5 +259,24 @@ export function getWorkflowTransitions(patient: Patient): {
               }
             : undefined,
       };
+    }
   }
+}
+
+/** Estados que el selector y los botones de avance pueden ofrecer a la vez. */
+export function statusChoicesFor(patient: Patient): string[] {
+  const transitions = getWorkflowTransitions(patient);
+  const ordered: string[] = [];
+  const push = (status?: string | null) => {
+    if (!status || ordered.includes(status)) return;
+    ordered.push(status);
+  };
+  push(patient.estado);
+  push(transitions.primaryNext?.status);
+  push(transitions.authRequiredOption?.status);
+  push(transitions.waitingRoomOption?.status);
+  push(STATUS_CONFIG[patient.estado]?.nextDefault);
+  push('Hospitalizado');
+  push('Ambulatorio');
+  return ordered;
 }

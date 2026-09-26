@@ -95,7 +95,7 @@ export function MobileBottomNav({
       <OverlayPortal open={moreOpen && hasMore}>
           <button
             type="button"
-            className="md:hidden fixed inset-0 z-[55] bg-black/60 backdrop-blur-xs transition-opacity"
+            className="md:hidden fixed inset-0 z-[41] bg-black/60 backdrop-blur-xs transition-opacity"
             aria-label="Cerrar menú de módulos"
             onClick={closeMore}
           />
@@ -296,3 +296,5 @@ export function MobileBottomNav({
     </>
   );
 }
+
+

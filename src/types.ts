@@ -56,6 +56,9 @@ export interface Patient {
   prioridad: 'Rojo' | 'Amarillo' | 'Verde';
   estado: PatientEstado;
   aseguradora: string;
+  // Configuración del Portal de Pacientes (Autoservicio)
+  portalAccessEnabled?: boolean;
+  portalPin?: string;
   edad: number;
   fechaNacimiento?: string;
   sexo?: 'M' | 'F' | '';
@@ -253,4 +256,5 @@ export interface Solicitudes {
   especialidad?: string;
   labNotas?: string;
   imagingNotas?: string;
+  motivoInterconsulta?: string;
 }

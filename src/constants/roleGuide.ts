@@ -24,6 +24,8 @@ export const ROLE_CONFIG_SUMMARY: Record<UserRole, string> = {
   cirujano: 'Nota y solicitudes; lectura de signos y expediente.',
   especialista: 'Nota y solicitudes de su área; lectura de signos y expediente.',
   farmacia: 'Inventario, solicitudes de medicamentos y consulta de recetas.',
+  laboratorio: 'Acceso a solicitudes de laboratorio para capturar resultados y anexos.',
+  imagenologia: 'Acceso a solicitudes de imagenología para capturar resultados y anexos.',
   coordinadora_seguros:
     'Cobranza (finanzas), informe de aseguradora (PDF siniestro) y seguimiento de autorizaciones. La HC clínica la captura el médico.',
   administradora: 'Acceso total: usuarios, apariencia, configuración, clínica, cobranza e informes.',

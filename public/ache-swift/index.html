@@ -5325,8 +5325,7 @@ service cloud.firestore {
     </div>
     <span class="dcb-state" id="dcb_doc_state">—</span>
     <span class="dcb-alergias" id="dcb_alergias" hidden></span>
-    <button type="button" class="btn-ui soft-blue" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="verHistorialPacienteActivo()" title="Ver atenciones previas">Previa</button>
-    <button type="button" class="btn-ui primary" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="(function(){var k=typeof selectedPatientKey!=='undefined'?selectedPatientKey:''; if(k&&typeof nuevaAtencionMismoPaciente==='function')nuevaAtencionMismoPaciente(k,'hc');else toast('Seleccione o cargue un paciente');})()" title="Nueva HC del mismo paciente">＋ HC</button>
+    <button type="button" class="btn-ui soft-blue" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="verHistorialPacienteActivo()" title="Ver atenciones previas de este paciente">Previa</button>
   </div>
 </div>
 
@@ -6190,8 +6189,6 @@ service cloud.firestore {
       </div>
       <div id="paciente_activo_meta" class="notes-empty" style="margin-top:4px;cursor:pointer;" onclick="verHistorialPacienteActivo()" title="Documentos del paciente">Sin paciente</div>
       <div class="sb-actions-grid" style="margin-top:4px;">
-        <button type="button" class="btn-ui primary sb-ico-btn" onclick="(function(){var k=typeof selectedPatientKey!=='undefined'?selectedPatientKey:''; if(k&&typeof nuevaAtencionMismoPaciente==='function') nuevaAtencionMismoPaciente(k,'hc'); else toast('Seleccione o cargue un paciente');})()" title="Nueva HC mismo paciente"><i data-lucide="file-plus-2" class="ico"></i>Nueva HC</button>
-        <button type="button" class="btn-ui soft-blue sb-ico-btn" onclick="verHistorialPacienteActivo()" title="Atenciones previas"><i data-lucide="history" class="ico"></i>Previa</button>
         <button type="button" class="btn-ui muted sb-ico-btn" onclick="mejorarRedaccionDiscreta&&mejorarRedaccionDiscreta()" title="Ctrl+Shift+L"><i data-lucide="sparkles" class="ico"></i>Redacción</button>
       </div>
     </div>
@@ -6213,25 +6210,23 @@ service cloud.firestore {
       <div class="sb-actions-grid">
         <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_informe_aseg" onclick="accionInformeAsegDesdeToolbar()" title="Informe aseguradora"><i data-lucide="file-text" class="ico"></i>Informe</button>
         <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_publicar_rec" onclick="accionPublicarDesdeToolbar()" title="Cola recepción"><i data-lucide="send" class="ico"></i>Publicar</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="vistaPreviaHC()"><i data-lucide="eye" class="ico"></i>Vista</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="generarPDF()"><i data-lucide="file-down" class="ico"></i>PDF</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="window.print()"><i data-lucide="printer" class="ico"></i>Imprimir</button>
-        <button type="button" class="btn-ui soft-teal sb-ico-btn" onclick="abrirEditorResumen('auto')"><i data-lucide="notebook-pen" class="ico"></i>Resumen</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="vistaPreviaHC()" title="Abre la hoja limpia para imprimir. No imprime los paneles del programa."><i data-lucide="printer" class="ico"></i>Imprimir</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="generarPDF()" title="Descarga el PDF de esta hoja. Es un archivo, no la ventana de impresión."><i data-lucide="file-down" class="ico"></i>PDF hoja</button>
+        <button type="button" class="btn-ui soft-teal sb-ico-btn" onclick="abrirEditorResumen('auto')" title="Abre el editor del resumen. No crea otra historia clínica."><i data-lucide="notebook-pen" class="ico"></i>Resumen</button>
       </div>
     </div>
 
     <div class="sb-block" style="margin-bottom:0;padding-bottom:0;border:none;">
-      <h3 class="sb-section-title">Tipo de nota</h3>
+      <h3 class="sb-section-title">Nueva nota de este paciente</h3>
       <div style="display:flex;gap:4px;align-items:center;margin-bottom:4px;">
-        <select id="sel_tipo_nota" aria-label="Tipo de nota" style="flex:1;margin:0;padding:5px;font-size:11px;">
+        <select id="sel_tipo_nota" aria-label="Tipo de la nota nueva" style="flex:1;margin:0;padding:5px;font-size:11px;">
           <option value="hc">Historia clínica</option>
           <option value="hc_ped">HC pediátrica</option>
           <option value="hc_rn">HC recién nacido</option>
           <option value="evol">Evolución</option>
           <option value="interconsulta">Interconsulta</option>
-          <option value="resumen">Resumen</option>
         </select>
-        <button type="button" class="btn-ui primary" style="min-height:30px;padding:4px 8px;font-size:11px;" onclick="crearNotaDesdePanel()" title="Elaborar">OK</button>
+        <button type="button" class="btn-ui primary" style="min-height:30px;padding:4px 8px;font-size:11px;" onclick="crearNotaDesdePanel()" title="Crea otra nota de este paciente. No cambia la hoja abierta: eso lo hace el selector del panel izquierdo.">Nueva</button>
       </div>
     </div>
   </div>
@@ -6251,10 +6246,10 @@ service cloud.firestore {
           <label class="sb-lbl" for="his_estado_select">Estado</label>
           <select id="his_estado_select" aria-label="Estado del documento">
             <option value="borrador">Borrador</option>
-            <option value="revision">En revision</option>
-            <option value="firmado">Firmado</option>
-            <option value="publicado">Publicado</option>
-            <option value="impreso">Impreso</option>
+            <option value="revision">En revisión</option>
+            <option value="firmado" disabled>Firmado (use Firmar)</option>
+            <option value="publicado" disabled>Publicado (use Publicar)</option>
+            <option value="impreso" disabled>Impreso</option>
           </select>
           <label class="sb-lbl" for="his_servicio_select">Servicio</label>
           <select id="his_servicio_select" aria-label="Servicio clinico">
@@ -6337,8 +6332,8 @@ service cloud.firestore {
     <div id="rm_editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto del resumen médico" data-placeholder="Escriba o genere el resumen médico… se guarda solo."></div>
     <div id="rm_ai_status" role="status"></div>
     <div class="rdp-foot">
-      <button type="button" class="btn-ui soft-green" onclick="vistaPreviaResumenDesdeEditor()">Vista previa / imprimir</button>
-      <button type="button" class="btn-ui primary" onclick="descargarPdfResumenDesdeEditor()">Descargar PDF</button>
+      <button type="button" class="btn-ui soft-green" onclick="vistaPreviaResumenDesdeEditor()" title="Imprime el resumen, no la historia clínica">Imprimir resumen</button>
+      <button type="button" class="btn-ui primary" onclick="descargarPdfResumenDesdeEditor()" title="PDF del resumen, no el PDF de la hoja clínica">PDF del resumen</button>
     </div>
   </div>
 </aside>
@@ -8125,13 +8120,6 @@ function onLeftRailTipoDocChange(val) {
     try {
       if (typeof precargarDatosNota === 'function') precargarDatosNota(mode, { forceTime: true, forceMed: true });
     } catch (e) {}
-  }
-  const selNota = document.getElementById('sel_tipo_nota');
-  if (selNota) {
-    if (mode === 'hc_ped' || mode === 'hc_rn') selNota.value = mode;
-    else if (mode === 'evol') selNota.value = 'evol';
-    else if (mode === 'interconsulta') selNota.value = 'interconsulta';
-    else selNota.value = 'hc';
   }
 }
 window.onLeftRailTipoDocChange = onLeftRailTipoDocChange;

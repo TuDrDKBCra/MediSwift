@@ -2,15 +2,12 @@ import { useMemo, useRef, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
 import { HisPanel } from './ui/HisPanel';
-import { PdfExportService } from '../services/PdfExportService';
-import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
 import { NOM004_SECTIONS, parseNotaFromPatient } from '../types/nom004';
 import { formatBirthDate } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { PatientScanLinks } from './PatientScanLinks';
 import { ResumenClinicoModal } from './ResumenClinicoModal';
-import { Nom024PrintModal } from './clinical/Nom024PrintModal';
-import { FileText, Download, Printer, ExternalLink, Sparkles } from '../constants/icons';
+import { ExternalLink } from '../constants/icons';
 import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
 
 interface Props {
@@ -44,7 +41,7 @@ const DataPoint: React.FC<{ label: string; value?: string | number | null; theme
 export function Nom004Tab({ patient, theme, profile }: Props) {
   const printRef = useRef<HTMLDivElement>(null);
   const [showResumenModal, setShowResumenModal] = useState(false);
-  const [showNom024Modal, setShowNom024Modal] = useState(false);
+
 
   const nota = useMemo(() => {
     return parseNotaFromPatient(
@@ -65,10 +62,6 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
     solicitudes,
     receta,
   } = patient;
-
-  const handlePrintHospital = () => {
-    PdfExportService.generateAndOpenPdf(patient, 'hospital', profile);
-  };
 
   const handleOpenInNewWindow = () => {
     const sections: ClinicalPrintSection[] = [
@@ -147,15 +140,7 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
         subtitle="Documentos clínicos del hospital (no es informe de aseguradora ni cobranza)"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowNom024Modal(true)}
-              className="his-btn-primary min-h-[44px] flex items-center gap-1.5 bg-gradient-to-r from-[#0B2F64] via-[#1F4E79] to-[#2563eb] hover:from-[#1F4E79] hover:to-[#1e40af] text-white shadow-xs font-bold"
-              title="Abrir catálogo oficial de formatos clínicos (Indicaciones, Evolución, Interconsulta, etc.)"
-            >
-              <Sparkles className="w-4 h-4 text-blue-200" />
-              <span>Formatos Clínicos Oficiales (8 Docs)</span>
-            </button>
+
             <button
               type="button"
               onClick={handleOpenInNewWindow}
@@ -165,33 +150,7 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
               <ExternalLink className="w-4 h-4" />
               <span>Abrir en Nueva Ventana</span>
             </button>
-            <button
-              type="button"
-              onClick={() => downloadHistoriaClinicaDocx(patient, profile, nota)}
-              className="his-btn-secondary min-h-[44px] flex items-center gap-1.5"
-              title="Historia clínica hospitalaria en Word con los datos capturados"
-            >
-              <Download className="w-4 h-4" strokeWidth={1.75} />
-              <span>Historia clínica (Word)</span>
-            </button>
-            <button
-              type="button"
-              onClick={handlePrintHospital}
-              className="his-btn-print min-h-[44px] flex items-center gap-1.5"
-              title="PDF genérico hospital (no es informe de aseguradora)"
-            >
-              <Printer className="w-4 h-4" strokeWidth={1.75} />
-              <span>Formato hospital PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowResumenModal(true)}
-              className="his-btn-print min-h-[44px] flex items-center gap-1.5"
-              title="Abre el editor y visor del resumen médico de atención (SOAP)"
-            >
-              <FileText className="w-4 h-4" strokeWidth={1.75} />
-              <span>Resumen médico de atención</span>
-            </button>
+
           </div>
         }
       >
@@ -306,15 +265,8 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
         profile={profile}
       />
 
-      {/* Modal de impresión de documentos clínicos oficiales */}
-      <Nom024PrintModal
-        isOpen={showNom024Modal}
-        onClose={() => setShowNom024Modal(false)}
-        patient={patient}
-        theme={theme}
-        profile={profile}
-        nota={nota}
-      />
+
     </div>
   );
 };
+

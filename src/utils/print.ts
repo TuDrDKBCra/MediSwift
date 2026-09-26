@@ -14,6 +14,7 @@ import {
   generateSoapSummary,
   soapSummaryToHtml,
 } from './generateSoapSummary.ts';
+import { openHtmlInPrintWindow } from './printWindowHelper';
 
 export interface PrintPhysician {
   nombre: string;
@@ -1599,9 +1600,7 @@ function nom024Footer(): string {
 
 /** Genera una ventana de visualización estándar para documentos NOM-024 */
 function openNom024Win(title: string, bodyHtml: string): void {
-  const win = window.open('', '_blank', 'width=860,height=1100');
-  if (!win) { alert('Permite ventanas emergentes para visualizar el documento.'); return; }
-  win.document.write(`<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
@@ -1612,8 +1611,8 @@ function openNom024Win(title: string, bodyHtml: string): void {
   ${buildPrintToolbar(title)}
   ${bodyHtml}
 </body>
-</html>`);
-  win.document.close();
+</html>`;
+  openHtmlInPrintWindow(html, { title, width: 860, height: 1100 });
 }
 
 // ─── T1.1 HOJA DE INDICACIONES MÉDICAS ────────────────────────────────────────
@@ -2346,12 +2345,6 @@ function printMediaCartaHorizontalDocument(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const win = window.open('', '_blank', 'width=1000,height=650');
-  if (!win) {
-    alert('Permite ventanas emergentes para visualizar e imprimir el documento.');
-    return;
-  }
-
   const logoSrc = logoUrl || HOSPITAL_LOGO_BASE64;
   const fecha = new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
   const edad = patient.edad ? `${patient.edad} años` : '—';
@@ -2367,7 +2360,7 @@ function printMediaCartaHorizontalDocument(
     ? `Cédula: ${escapeHtml(physician.cedulaProfesional)}${physician.especialidad ? ' · ' + escapeHtml(physician.especialidad) : ''}`
     : (physician?.especialidad ? escapeHtml(physician.especialidad) : 'Hospital Médica de la Ciudad');
 
-  win.document.write(`<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -2634,8 +2627,8 @@ function printMediaCartaHorizontalDocument(
     </div>
   </div>
 </body>
-</html>`);
-  win.document.close();
+</html>`;
+  openHtmlInPrintWindow(html, { title, width: 1000, height: 650 });
 }
 
 // ─── SOLICITUD DE LABORATORIO CLÍNICO (MEDIA CARTA HORIZONTAL) ────────────────

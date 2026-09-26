@@ -151,19 +151,26 @@ export function FormatoEditorModal({
         loadedData.nota_triage?.motivoConsultaTriage,
       ),
     };
-    loadedData.sol_interconsulta = {
-      ...loadedData.sol_interconsulta,
-      resumenClinico: pick(asStr('ic_resumen_clinico'), loadedData.sol_interconsulta?.resumenClinico),
-      servicioConsultado: pick(
-        asStr('ic_servicio_interconsultado'),
-        loadedData.sol_interconsulta?.servicioConsultado,
-      ),
-      diagnosticoPresuntivo: pick(asStr('ic_diagnostico'), hc.diagnostico, loadedData.sol_interconsulta?.diagnosticoPresuntivo),
-      prioridadConsulta: pick(asStr('ic_prioridad'), loadedData.sol_interconsulta?.prioridadConsulta) || 'URGENTE',
-    };
     loadedData.nota_receta = {
       ...loadedData.nota_receta,
       prescripcion: pick(recetaTxt, loadedData.nota_receta?.prescripcion),
+    };
+    loadedData.sol_lab = {
+      ...loadedData.sol_lab,
+      estudios: pick(patient.solicitudes?.lab, loadedData.sol_lab?.estudios),
+      diagnostico: pick(hc.diagnostico, loadedData.sol_lab?.diagnostico),
+    };
+    loadedData.sol_imagen = {
+      ...loadedData.sol_imagen,
+      estudios: pick(patient.solicitudes?.imaging, loadedData.sol_imagen?.estudios),
+      diagnostico: pick(hc.diagnostico, loadedData.sol_imagen?.diagnostico),
+    };
+    loadedData.sol_interconsulta = {
+      ...loadedData.sol_interconsulta,
+      servicioConsultado: pick(patient.solicitudes?.especialidad, asStr('ic_servicio_interconsultado'), loadedData.sol_interconsulta?.servicioConsultado),
+      resumenClinico: pick(patient.solicitudes?.motivoInterconsulta, asStr('ic_resumen_clinico'), loadedData.sol_interconsulta?.resumenClinico),
+      diagnosticoPresuntivo: pick(asStr('ic_diagnostico'), hc.diagnostico, loadedData.sol_interconsulta?.diagnosticoPresuntivo),
+      prioridadConsulta: pick(patient.prioridad, asStr('ic_prioridad'), loadedData.sol_interconsulta?.prioridadConsulta) || 'URGENTE',
     };
     const resumenParas = generateSoapSummary(patient);
     loadedData.nota_resumen = {

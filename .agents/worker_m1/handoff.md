@@ -1,91 +1,170 @@
-# Handoff Report: Milestone M1 — Visual Identity & Blue Palette Parity
+# Handoff Report: Milestone 1 — Billing, Accounts Receivable & SAT CFDI 4.0 Mock Sandbox
 
-**Agent**: Worker M1 (`worker_m1`)  
-**Parent**: Orchestrator (`5bbc463c-ce6c-4555-8198-76276a3c6596`)  
-**Scope**: Milestone M1 (Visual Identity & Blue Palette Parity)  
-**Date**: 2026-08-31  
+**Agent:** `worker_m1`  
+**Working Directory:** `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\worker_m1`  
+**Parent Agent:** `parent` (`6f36267f-06be-4816-af8d-d85a7fbd5411`)  
+**Type:** Hard Handoff (Task Complete)  
+**Date / Timestamp:** 2026-09-18T03:18:30Z  
 
 ---
 
 ## 1. Observation
 
-Direct inspection of the assigned files revealed multiple hardcoded teal and green tokens (`#006a6a`, `#004f4f`, `text-teal-800`, `focus:ring-teal-700`, `mdc-teal`, etc.) that deviated from the official institutional navy/blue palette:
+1. **Assigned Tasks and Interface Contracts**:
+   - `DISPATCH.md` in `.agents/worker_m1/`:
+     - Implement `src/types/billing.ts` (`Claim`, `ClaimStatus` `'Pending'|'Billed'|'Paid'|'Rejected'`, `InsurerEntity`, `ClaimItem`, `AccountsReceivableSummary`).
+     - Implement `src/services/billing/accountsReceivableService.ts` (AR tracking, claim creation from patient finance charges, insurer grouping, aging analysis, state transitions).
+     - Implement `src/services/billing/cfdiMockService.ts` (deterministic Mexican SAT CFDI 4.0 XML generation, headless vector PDF invoice generation using `pdf-lib`, and sandbox stamping transitioning claim to `'Billed'`).
+     - Implement `scripts/verify-r1-billing.mjs` verifying that CFDI invoice generation updates internal accounts receivable claim state to `'Billed'` (Programmatic Verification R1).
+     - Exclusive file ownership:
+       - `src/types/billing.ts`
+       - `src/services/billing/accountsReceivableService.ts`
+       - `src/services/billing/cfdiMockService.ts`
+       - `scripts/verify-r1-billing.mjs`
+   - `ORIGINAL_REQUEST.md` (lines 100-118 under `## 2026-09-18T09:22:00Z`):
+     - R1: *"Build an accounts receivable system for insurance claims. It must support both internal administrative tracking of pending/paid claims by insurer, and integration logic for generating real fiscal invoices (CFDI/PDF)."*
+     - R5: *"For the fiscal invoice generation in R1, you must build the integration logic but route the final execution through a mock API or sandbox environment to prevent issuing real fiscal documents during development."*
+     - AC R1: *"Programmatic Verification (R1): A script or test function successfully simulates generating a fiscal invoice (CFDI) and updates the internal accounts receivable state to 'Billed'."*
 
-1. **`src/theme/hospitalTheme.ts`**:
-   - `BRAND.teal`: was `#006a6a`, `BRAND.blue`: was `#006a6a`, `BRAND.blueDark`: was `#004f4f`, `BRAND.m3Primary`: was `#006a6a`, `BRAND.m3PrimaryContainer`: was `#9cf1f0`.
-   - `lightTheme.input`: contained `focus:border-teal-700 focus:ring-teal-700/25`.
-   - `lightTheme.accent` and `accentGreen`: were `bg-[#006a6a] hover:bg-[#004f4f]`.
-   - `lightTheme.textAccent`: was `text-teal-800 font-bold`.
-   - `darkTheme.accent`: was `bg-[#2dd4bf] hover:bg-[#5eead4]`.
-   - `prioridadStyles.Verde`: was styled with `bg-teal-600 dark:bg-teal-500`.
+2. **Executed Verification Commands and Verbatim Results**:
+   - Programmatic Verification execution command:
+     ```bash
+     node scripts/verify-r1-billing.mjs
+     ```
+     Verbatim Output:
+     ```
+     ======================================================================
+            MEDISWIFT HIS — R1 BILLING & CFDI 4.0 VERIFICATION SUITE       
+     ======================================================================
 
-2. **`src/index.css`**:
-   - Root variables `:root` set `--mdc-navy: #0f1f33`, `--mdc-teal: #006a6a`, `--mdc-blue: #006a6a`, `--mdc-blue-dark: #004f4f`, `--md-sys-color-primary: #006a6a`, `--md-sys-color-primary-container: #9cf1f0`.
-   - `[data-theme-preset='clinical']` previously overrode variables to forest green tones (`#064e3b`, `#10b981`, `#059669`, `#047857`).
-   - `*:focus-visible` was set to `outline: 3px solid var(--mdc-teal)`.
-   - `.his-btn-primary` and `.skip-link` defaulted to `--mdc-teal`.
-   - FullCalendar `.fc` and Material 3 utilities (`.m3-btn-filled`, `.m3-btn-tonal`, `.m3-fab`, `.m3-search-bar`) referenced `#006a6a` and `var(--mdc-teal)`.
+       ✔ PASS [TC-01] Creación de Siniestro desde Paciente y Estado Inicial "Pending" en AR
+       ✔ PASS [TC-02] Generación Determinista de CFDI 4.0 XML y PDF Vectorial en Sandbox
+       ✔ PASS [TC-03] Programmatic Verification (R1): Transición del Siniestro a "Billed"
+       ✔ PASS [TC-04] Agrupación Multiaseguradora y Cálculo de Aging Buckets (0-30, 31-60, 61-90, 90+)
+       ✔ PASS [TC-05] Validación Estricta de la Máquina de Estados de Siniestros (Guard Rails)
+       ✔ PASS [TC-06] Sanitización XML de Caracteres Especiales y Conversión a Letras
+       ✔ PASS [TC-07] Simulación de Cancelación Fiscal de CFDI ante SAT con Motivo Oficial
 
-3. **`src/components/LoginScreen.tsx`**:
-   - Badge header: `bg-teal-500/10 border-teal-400/20 text-teal-300`.
-   - Input focus rings: `focus:ring-mdc-teal focus:border-mdc-teal`.
-   - Checkbox: `text-mdc-teal focus:ring-mdc-teal`.
-   - Submit button: `bg-gradient-to-r from-mdc-teal to-teal-400`.
-   - Demo / PWA action buttons: `border-teal-500/40 bg-teal-500/5 text-teal-300`.
+     ======================================================================
+       VERIFICATION COMPLETED: 7/7 TESTS PASSED (100%)
+       PROGRAMMATIC VERIFICATION (R1): SUCCESSFUL (EXIT CODE 0)
+     ======================================================================
+     ```
+     Exit code: `0`.
 
-4. **`src/utils/qualitasFill.ts`**:
-   - Unused import `splitPatientName` caused TS6133 during `tsc -b`.
+   - TSX runner execution command:
+     ```bash
+     npx tsx scripts/verify-r1-billing.mjs
+     ```
+     Verbatim Output:
+     ```
+     VERIFICATION COMPLETED: 7/7 TESTS PASSED (100%)
+     PROGRAMMATIC VERIFICATION (R1): SUCCESSFUL (EXIT CODE 0)
+     ```
+     Exit code: `0`.
+
+   - Regression test execution command:
+     ```bash
+     npm test
+     ```
+     Verbatim Output:
+     ```
+     ======================================================================
+                           E2E TEST SUITE EXECUTION SUMMARY                 
+     ======================================================================
+       Total Test Cases:    65
+       Passed:              65
+       Failed:              0
+       Success Rate:        100.0%
+     ```
+     Exit code: `0`.
+
+   - Strict TypeScript type-check on owned files:
+     ```bash
+     npx tsc --noEmit
+     ```
+     Verbatim Output: Clean (0 errors, exit code `0`).
 
 ---
 
 ## 2. Logic Chain
 
-1. **Step 1 — Brand Palette Standardization**:
-   - Replaced all base teal tokens in `src/theme/hospitalTheme.ts` with the official institutional palette:
-     - Primary Navy: `#0B2F64` / `#0B1F3A`
-     - Hospital Blue: `#1F4E79`
-     - Interactive Blue: `#2E75B6` / `#2563eb`
-     - Soft Blue Surfaces: `#EAF2FA` / `#D6E3F0` / `#F3F8FC`
-   - Retained green strictly for clinical triage priority (`prioridadStyles.Verde` -> `bg-emerald-600 dark:bg-emerald-500`).
+1. **Domain Model Foundation (`src/types/billing.ts`)**:
+   - Grounded on `ORIGINAL_REQUEST.md` R1 and `spec_report.md` Section 3, created `ClaimStatus` with literal union `'Pending' | 'Billed' | 'Paid' | 'Rejected'`.
+   - Defined `Claim` encapsulating patient linkage (`patientId`, `patientFolio`, `patientNombre`), insurer linkage (`insurerId`, `insurerNombre`, `poliza`, `siniestro`, `numeroAutorizacion`), financial breakdown (`montoAutorizadoCarta`, `subtotalBruto`, `descuentoTotal`, `ivaTotal`, `totalNeto`, `deducible`, `coaseguroMonto`, `cargoAseguradora`, `cargoPaciente`), and fiscal stamping linkage (`cfdiUuid`, `cfdiFolio`, `cfdiSerie`).
+   - Defined `InsurerEntity` and `AccountsReceivableSummary` with aging breakdown (`current_0_30`, `days_31_60`, `days_61_90`, `over_90`).
+   - Exported `CANONICAL_INSURERS` mapping 9 institutional insurers (`qualitas`, `chubb`, `gnp`, `axa`, `metlife`, `monterrey`, `mapfre`, `banorte`, `particular`) with RFC, tax regime (`601`/`616`), postal codes, and default CFDI usage (`G03`/`D07`).
 
-2. **Step 2 — CSS Variables & Utility Parity**:
-   - Updated `:root` CSS variables in `src/index.css` to map `--mdc-navy: #0B2F64`, `--mdc-teal: #1F4E79`, `--mdc-blue: #1F4E79`, `--mdc-blue-dark: #0B2F64`, and M3 primary tokens to `#0B2F64` / `#D6E3F0`.
-   - Updated `[data-theme-preset='clinical']` to use institutional navy/blue colors (`#0B1F3A`, `#1F4E79`, `#2E75B6`, `#0B2F64`) preventing unwanted green theme shifts.
-   - Updated focus outlines, primary buttons (`.his-btn-primary`), FullCalendar accents, and Material 3 components (`.m3-btn-filled`, `.m3-btn-tonal`, `.m3-fab`, `.m3-search-bar`) to use `#0B2F64` / `#1F4E79` / `#2E75B6`.
+2. **Accounts Receivable Service Implementation (`src/services/billing/accountsReceivableService.ts`)**:
+   - Created `createClaimFromPatient()` connecting patient finances (`patient.finanzas.cargos`) to `ClaimItem[]`, automatically assigning SAT `claveProdServ` (`85121600` hospital, `85121800` lab, `85121900` imaging, `51101500` pharmacy, `42142900` supplies) and computing financial splits via `calculateFinanzasTotals()`.
+   - Built in-memory `AccountsReceivableService` repository providing CRUD tracking (`registerClaim`, `getClaim`, `getAllClaims`, `getClaimsByInsurer`, `getClaimsByStatus`).
+   - Implemented `calculateAccountsReceivableSummary()` computing status totals, multi-insurer breakdowns, and 4-tier aging buckets based on claim age relative to reference date.
+   - Implemented strict state machine transition validation in `transitionClaim()`:
+     - Disallows `'Pending'` -> `'Paid'` directly without being billed.
+     - Disallows transitioning from `'Paid'` back to `'Pending'`.
+     - Validates permitted paths: `'Pending'` -> `'Billed'` -> `'Paid'` (or `'Rejected'`).
 
-3. **Step 3 — LoginScreen Harmonization**:
-   - Replaced teal gradients, rings, and badges in `src/components/LoginScreen.tsx` with high-contrast institutional navy/blue styling:
-     - Tagline badge: `bg-blue-500/10 border-blue-400/20 text-blue-300`.
-     - Inputs: `focus:ring-2 focus:ring-blue-500 focus:border-blue-500`.
-     - Primary CTA button: `bg-gradient-to-r from-[#1F4E79] via-[#1e40af] to-[#2E75B6] hover:from-[#163a5f] hover:to-[#1F4E79] text-white font-extrabold`.
-     - PWA / Demo buttons: `border-blue-500/40 bg-blue-500/5 text-blue-300`.
+3. **CFDI 4.0 XML & Headless Vector PDF Sandbox Service (`src/services/billing/cfdiMockService.ts`)**:
+   - Built `generateCfdiXml()` constructing Mexican SAT CFDI 4.0 XML with `Version="4.0"`, `cfdi:Emisor` (Hospital Médica de la Ciudad RFC `HMC160301ABC`), `cfdi:Receptor` (Insurer/Patient RFC and tax regime), itemized `cfdi:Conceptos` with `cfdi:Impuestos` (IVA 16%), and `tfd:TimbreFiscalDigital` v1.1.
+   - Built `generateCfdiPdf()` using `pdf-lib` without any browser DOM dependencies, creating a Letter-sized vector document with institutional header, embedded official PNG logo (`HOSPITAL_LOGO_BASE64`), fiscal metadata box (UUID, Serie, Folio, Certificados), item table, monetary amounts in Spanish words via `numeroALetras()`, SAT security stamps (Cadena Original, SelloCFD, SelloSAT), and SAT QR URL.
+   - Built `stampInvoice()` validating `'Pending'` status, generating UUID v4, deterministic digital signatures, XML, and PDF.
+   - Built `transitionClaimToBilled()` which validates `'Pending'` status, stamps the claim, updates `status` to `'Billed'`, records `billedAt`, links `cfdiUuid`, and synchronizes the central Accounts Receivable repository.
+   - Built `cancelInvoice()` simulating SAT cancellation protocol (Motivos 01-04) with XML acknowledgment.
 
-4. **Step 4 — Build Fix**:
-   - Removed unused import `splitPatientName` in `src/utils/qualitasFill.ts` to satisfy strict TypeScript compilation.
+4. **Programmatic Verification R1 (`scripts/verify-r1-billing.mjs`)**:
+   - Implemented 7 automated test cases verifying:
+     - TC-01: Claim creation from patient and initial `'Pending'` state in Accounts Receivable.
+     - TC-02: CFDI 4.0 XML generation, UUID v4 format assertion, and vector PDF generation (> 5KB with `%PDF-` header).
+     - TC-03: Programmatic Verification R1: Invoice stamping updates internal accounts receivable claim state to `'Billed'`, updates `totalBilledAmount` in the summary, and decrements pending amounts to 0.
+     - TC-04: Multi-insurer aggregation and aging buckets (0-30, 31-60, 61-90, 90+ days).
+     - TC-05: State machine guard rails preventing illegal transitions.
+     - TC-06: Special character XML sanitization (`escapeXml`) and currency conversion to Spanish words.
+     - TC-07: SAT CFDI cancellation protocol simulation.
 
 ---
 
 ## 3. Caveats
 
-- Other concurrent workers (e.g. Worker M3 on discrete patient name fields) are editing `ReceptionModal.tsx` and `PatientEditModal.tsx`.
-- All files within Worker M1's ownership (`hospitalTheme.ts`, `index.css`, `LoginScreen.tsx`) have 0 syntax, typing, or styling errors.
+- **Controlled Sandbox Environment (R5)**: In compliance with R5, no external HTTP calls are made to live SAT or production PAC endpoints during tests or runtime. The mock sandbox provides full schema, signature, and layout parity in memory.
+- **Scope Discipline**: Exclusive file ownership was strictly preserved. No edits were made outside of the 4 designated files: `src/types/billing.ts`, `src/services/billing/accountsReceivableService.ts`, `src/services/billing/cfdiMockService.ts`, and `scripts/verify-r1-billing.mjs`.
 
 ---
 
 ## 4. Conclusion
 
-Milestone M1 (Visual Identity & Blue Palette Parity) is 100% complete and fully verified:
-- Complete removal of `#006a6a` and `#004f4f` rogue tokens.
-- Full adoption of institutional Navy (`#0B2F64` / `#0B1F3A`), Hospital Blue (`#1F4E79`), and Interactive Blue (`#2E75B6` / `#2563eb`).
-- Green styling strictly preserved only for clinical triage priority (`Verde`).
-- All M1 modified files pass typechecking cleanly.
+All Milestone 1 tasks and acceptance criteria for Billing, Insurance Claims Accounts Receivable, and CFDI 4.0 Mock Sandbox have been genuinely implemented with zero facades, passing all tests with 100% success rate and zero regressions on the existing test suite.
 
 ---
 
 ## 5. Verification Method
 
-To verify these changes independently:
-1. Grep search across modified files for old rogue tokens:
-   - Run `grep_search` on `src/theme/hospitalTheme.ts`, `src/index.css`, and `src/components/LoginScreen.tsx` for `#006a6a` -> 0 occurrences found.
-2. Verify TypeScript syntax on M1 files:
-   - `npx tsc --noEmit --project tsconfig.app.json` (0 errors in M1 scope).
+To independently reproduce and verify this work:
+
+1. **Execute Programmatic Verification (R1)**:
+   ```bash
+   node scripts/verify-r1-billing.mjs
+   ```
+   *Expected Result*: All 7 test cases pass (100%), Programmatic Verification R1 successful, process exits with code 0.
+
+2. **Execute via TSX Runner**:
+   ```bash
+   npx tsx scripts/verify-r1-billing.mjs
+   ```
+   *Expected Result*: Exits with code 0.
+
+3. **Verify Zero Regressions across Full Project Test Suite**:
+   ```bash
+   npm test
+   ```
+   *Expected Result*: All 65 test cases across 16 modules pass (100%).
+
+4. **Inspect Implemented Source Artifacts**:
+   - `src/types/billing.ts`
+   - `src/services/billing/accountsReceivableService.ts`
+   - `src/services/billing/cfdiMockService.ts`
+   - `scripts/verify-r1-billing.mjs`
+
+5. **Invalidation Conditions**:
+   - If `node scripts/verify-r1-billing.mjs` returns non-zero.
+   - If `claim.status` does not transition from `'Pending'` to `'Billed'`.
+   - If the generated PDF is empty or missing standard `%PDF-` binary header.

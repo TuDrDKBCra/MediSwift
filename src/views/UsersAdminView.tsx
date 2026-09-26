@@ -28,6 +28,7 @@ const EMPTY_FORM = {
   area: '',
   canDeleteStaff: false,
   canDeletePatient: false,
+  canAssignDoctor: false,
 };
 
 export function UsersAdminView({
@@ -72,6 +73,7 @@ export function UsersAdminView({
         activo: true,
         canDeleteStaff: form.role === 'administradora' ? true : form.canDeleteStaff,
         canDeletePatient: form.role === 'administradora' ? true : form.canDeletePatient,
+        canAssignDoctor: form.role === 'administradora' ? true : form.canAssignDoctor,
       });
       onNotify(`Usuario creado con éxito: ${form.username}`);
       setForm(EMPTY_FORM);
@@ -200,12 +202,12 @@ export function UsersAdminView({
                 setForm((f) => ({
                   ...f,
                   role,
-                  especialidad: role === 'especialista' || role === 'cirujano' ? f.especialidad : '',
-                  cedulaProfesional: requiresCedulaProfesional(role) ? f.cedulaProfesional : '',
                   canDeleteStaff: role === 'administradora' ? true : f.canDeleteStaff,
+                  canDeletePatient: role === 'administradora' ? true : f.canDeletePatient,
+                  canAssignDoctor: role === 'administradora' ? true : f.canAssignDoctor,
                 }));
               }}
-              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] font-bold ${theme.input}`}
             >
               {ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -217,11 +219,39 @@ export function UsersAdminView({
 
           <div>
             <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
-              Teléfono o extensión
+              Especialidad (Opcional)
+            </label>
+            <input
+              placeholder="ej. Pediatría, Medicina Interna..."
+              value={form.especialidad}
+              onChange={(e) => setForm((f) => ({ ...f, especialidad: e.target.value }))}
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
+            />
+          </div>
+
+          <div>
+            <div className="flex justify-between items-end mb-1">
+              <label className={`block text-xs font-bold uppercase tracking-wider ${theme.text}`}>
+                Cédula Profesional
+              </label>
+              {needsCedula && <span className="text-[10px] text-red-500 font-bold">* Obligatoria</span>}
+            </div>
+            <input
+              required={needsCedula}
+              placeholder="Ej. 12851652"
+              value={form.cedulaProfesional}
+              onChange={(e) => setForm((f) => ({ ...f, cedulaProfesional: e.target.value }))}
+              className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
+            />
+          </div>
+
+          <div>
+            <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
+              Teléfono de contacto (Opcional)
             </label>
             <input
               type="tel"
-              placeholder="Extensión o teléfono de contacto"
+              placeholder="Ej. 5512345678"
               value={form.telefono}
               onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
@@ -230,68 +260,39 @@ export function UsersAdminView({
 
           <div className="sm:col-span-2">
             <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
-              Área o departamento asignado
+              Área asignada (Opcional)
             </label>
             <input
-              placeholder="ej. Urgencias, Triage, Hospitalización, Consulta Externa"
+              placeholder="ej. Urgencias, Consultorio 3"
               value={form.area}
               onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
             />
           </div>
 
-          {needsCedula && (
-            <div className="sm:col-span-1">
-              <label className={`block text-xs font-bold uppercase tracking-wider mb-1 text-amber-600 dark:text-amber-400`}>
-                Cédula profesional (Obligatoria)
-              </label>
-              <input
-                required
-                placeholder="Número de cédula profesional"
-                value={form.cedulaProfesional}
-                onChange={(e) => setForm((f) => ({ ...f, cedulaProfesional: e.target.value }))}
-                className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] font-mono ${theme.input}`}
-              />
-            </div>
-          )}
-
-          {(form.role === 'especialista' || form.role === 'cirujano') && (
-            <div className="sm:col-span-1">
-              <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${theme.text}`}>
-                Especialidad médica
-              </label>
-              <input
-                placeholder="ej. Traumatología y Ortopedia, Pediatría"
-                value={form.especialidad}
-                onChange={(e) => setForm((f) => ({ ...f, especialidad: e.target.value }))}
-                className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
-              />
-            </div>
-          )}
-
-          {isSuperAdmin && form.role !== 'administradora' && (
-            <>
-              <div className="sm:col-span-2">
-                <label className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 font-semibold cursor-pointer">
+          {form.role !== 'administradora' && (
+            <div className="sm:col-span-2 space-y-3 mt-2 border-t border-slate-200 dark:border-slate-700/60 pt-4">
+              <h4 className={`text-xs font-bold uppercase tracking-wider ${theme.text}`}>
+                Permisos Avanzados Especiales
+              </h4>
+              <div className="grid gap-3">
+                <label className="flex items-start gap-2 p-3 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60 text-xs text-purple-900 dark:text-purple-200 font-semibold cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.canDeleteStaff}
                     onChange={(e) => setForm((f) => ({ ...f, canDeleteStaff: e.target.checked }))}
-                    className="rounded text-amber-600 focus:ring-amber-500 mt-0.5"
+                    className="rounded text-purple-600 focus:ring-purple-500 mt-0.5"
                   />
                   <div>
-                    <span className="flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
+                    <span className="flex items-center gap-1 font-bold text-purple-800 dark:text-purple-300">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       Delegar permiso de eliminación de personal
                     </span>
                     <span className="font-normal text-[11px] opacity-90 block mt-0.5">
-                      Permite a este empleado eliminar usuarios en el catálogo de personal (privilegio administrativo delegado).
+                      Permite a este empleado eliminar o dar de baja a otros usuarios de la plataforma hospitalaria.
                     </span>
                   </div>
                 </label>
-              </div>
-
-              <div className="sm:col-span-2">
                 <label className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 text-xs text-red-900 dark:text-red-200 font-semibold cursor-pointer">
                   <input
                     type="checkbox"
@@ -309,36 +310,70 @@ export function UsersAdminView({
                     </span>
                   </div>
                 </label>
+                <label className="flex items-start gap-2 p-3 rounded-xl bg-blue-50 dark:bg-sky-950/30 border border-blue-200 dark:border-sky-800/60 text-xs text-blue-900 dark:text-sky-200 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.canAssignDoctor}
+                    onChange={(e) => setForm((f) => ({ ...f, canAssignDoctor: e.target.checked }))}
+                    className="rounded text-blue-600 focus:ring-blue-500 mt-0.5"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1 font-bold text-blue-800 dark:text-sky-300">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Capacidad de asignar o reasignar médico tratante
+                    </span>
+                    <span className="font-normal text-[11px] opacity-90 block mt-0.5">
+                      Permite a este empleado cambiar el médico asignado a cualquier paciente en el panel.
+                    </span>
+                  </div>
+                </label>
               </div>
-            </>
+            </div>
           )}
 
-          <div className="sm:col-span-2 flex gap-3 pt-2">
-            <button type="submit" disabled={saving} className="his-btn-primary">
-              {saving ? 'Creando cuenta…' : 'Crear usuario'}
-            </button>
-            <button type="button" onClick={() => setShowForm(false)} className="his-btn-secondary">
+          <div className="sm:col-span-2 flex justify-end gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => {
+                setShowForm(false);
+                setForm(EMPTY_FORM);
+              }}
+              className="his-btn-secondary text-sm px-6"
+            >
               Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="his-btn-primary text-sm px-8"
+            >
+              {saving ? 'Guardando...' : 'Crear Cuenta Institucional'}
             </button>
           </div>
         </form>
       )}
 
       {loading ? (
-        <p className={theme.muted}>Cargando catálogo de usuarios…</p>
+        <div className="p-8 text-center text-sm font-bold text-slate-400 animate-pulse">
+          Cargando listado de usuarios...
+        </div>
+      ) : users.length === 0 ? (
+        <div className="p-8 text-center text-sm font-bold text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700">
+          No hay usuarios registrados en el sistema
+        </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm his-data-table">
+          <table className="w-full text-left text-sm whitespace-nowrap">
             <thead>
-              <tr className={`text-left text-xs uppercase tracking-wide ${theme.muted} border-b`}>
-                <th className="py-2.5 pr-4">Usuario (Login)</th>
-                <th className="py-2.5 pr-4">Nombre de personal</th>
-                <th className="py-2.5 pr-4">Rol en hospital</th>
-                <th className="py-2.5 pr-4 hidden md:table-cell">Área</th>
-                <th className="py-2.5 pr-4 hidden md:table-cell">Teléfono</th>
-                <th className="py-2.5 pr-4 hidden lg:table-cell">Cédula</th>
-                <th className="py-2.5 pr-4">Estado</th>
-                <th className="py-2.5 text-right">Acciones</th>
+              <tr className="border-b-2 border-slate-200 dark:border-slate-700">
+                <th className={`pb-3 pr-4 font-bold ${theme.text}`}>Usuario</th>
+                <th className={`pb-3 pr-4 font-bold ${theme.text}`}>Nombre / Especialidad</th>
+                <th className={`pb-3 pr-4 font-bold ${theme.text}`}>Rol en Sistema</th>
+                <th className={`pb-3 pr-4 hidden md:table-cell font-bold ${theme.text}`}>Área</th>
+                <th className={`pb-3 pr-4 hidden md:table-cell font-bold ${theme.text}`}>Teléfono</th>
+                <th className={`pb-3 pr-4 hidden lg:table-cell font-bold ${theme.text}`}>Cédula</th>
+                <th className={`pb-3 pr-4 font-bold ${theme.text}`}>Estado</th>
+                <th className={`pb-3 font-bold text-right ${theme.text}`}>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -377,7 +412,7 @@ export function UsersAdminView({
                     </td>
                     <td className="py-3 pr-4">
                       <span className="inline-block px-2.5 py-0.5 rounded-full bg-mdc-blue/10 text-mdc-blue dark:bg-teal-950/40 dark:text-teal-300 text-xs font-bold border border-mdc-blue/20 dark:border-teal-700/40">
-                        {ROLE_LABELS[u.role]}
+                        {((u.role === 'medico' || u.role === 'cirujano' || u.role === 'especialista') && u.especialidad) ? (u.especialidad.toLowerCase().includes('medico') || u.especialidad.toLowerCase().includes('médico') ? u.especialidad : `Médico ${u.especialidad}`) : ROLE_LABELS[u.role]}
                       </span>
                     </td>
                     <td className={`py-3 pr-4 hidden md:table-cell ${theme.muted}`}>{u.area || '—'}</td>
@@ -497,8 +532,7 @@ export function UsersAdminView({
                 onClick={handleConfirmDelete}
                 className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs shadow transition flex items-center gap-1.5"
               >
-                <Trash2 className="w-4 h-4" />
-                <span>{isDeleting ? 'Eliminando…' : 'Sí, eliminar usuario'}</span>
+                {isDeleting ? 'Eliminando...' : 'Sí, eliminar cuenta'}
               </button>
             </div>
           </div>

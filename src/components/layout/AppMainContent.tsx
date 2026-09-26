@@ -19,7 +19,10 @@ import { UrgenciasWorkspace } from './UrgenciasWorkspace';
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 
 const PharmacyView = React.lazy(() => import('../../views/PharmacyView').then(m => ({ default: m.PharmacyView })));
+const PurchasesView = React.lazy(() => import('../../views/PurchasesView').then(m => ({ default: m.PurchasesView })));
 const PatientsView = React.lazy(() => import('../../views/PatientsView').then(m => ({ default: m.PatientsView })));
+const AuxiliaryView = React.lazy(() => import('../../views/AuxiliaryView').then(m => ({ default: m.AuxiliaryView })));
+const AgendaCalendar = React.lazy(() => import('../agenda/AgendaCalendar').then(m => ({ default: m.AgendaCalendar })));
 
 // Lazy-loaded secondary modules (Pacientes/Farmacia estáticos: descartar Suspense colgado)
 const ReportsView = React.lazy(() =>
@@ -125,6 +128,7 @@ export interface AppMainContentProps {
   onImportMeds: (meds: any[]) => Promise<void>;
   onAcceptPharmacyRequest: (req: PharmacyRequest, notes?: string) => Promise<void>;
   onRejectPharmacyRequest?: (req: PharmacyRequest, notes?: string) => Promise<void>;
+  onCancelPharmacyRequest?: (req: PharmacyRequest, notes?: string) => Promise<void>;
   onDispatchPharmacyRequest: (req: PharmacyRequest) => Promise<void>;
   onPharmacyRequest?: (patientId: string, patientNombre: string, items: PharmacyRequestItem[]) => Promise<void>;
   onSendMessage: (toUid: string, toName: string, text: string, replyToId?: string) => Promise<void>;
@@ -170,6 +174,7 @@ export function AppMainContent({
   onImportMeds,
   onAcceptPharmacyRequest,
   onRejectPharmacyRequest,
+  onCancelPharmacyRequest,
   onDispatchPharmacyRequest,
   onPharmacyRequest,
   onSendMessage,
@@ -183,6 +188,8 @@ export function AppMainContent({
   activeSegurosTab,
   onSegurosTabChange,
 }: AppMainContentProps) {
+  const [agendaDate, setAgendaDate] = React.useState<string>(() => new Date().toISOString().split('T')[0]);
+
   const {
     activeSection,
     activePatient,
@@ -226,6 +233,27 @@ export function AppMainContent({
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden min-h-0 min-w-0">
+      {activeSection === 'agenda' && allowedSections.includes('agenda') && (
+        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Agenda">
+            <SuspenseWithRetry>
+              <div className="min-h-[52rem] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
+                <AgendaCalendar 
+                  theme={theme} 
+                  isDark={isDark} 
+                  patients={patients} 
+                  actorName={senderName} 
+                  onOpenPatient={nav.selectPatient} 
+                  selectedDate={agendaDate} 
+                  onSelectDate={setAgendaDate} 
+                  fill 
+                />
+              </div>
+            </SuspenseWithRetry>
+          </ClinicalErrorBoundary>
+        </main>
+      )}
+
       {activeSection === 'urgencias' && allowedSections.includes('urgencias') && (
         <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Admisión / Urgencias">
           <UrgenciasWorkspace
@@ -262,6 +290,8 @@ export function AppMainContent({
             onDeletePatient={onDeletePatient}
             onSavePatient={onSavePatient}
             onPharmacyRequest={onPharmacyRequest}
+            onCancelPharmacyRequest={onCancelPharmacyRequest}
+            pharmacyRequests={pharmacyRequests}
             onNewPatient={onNewPatient}
             onViewClinicalTab={onViewClinicalTab}
           />
@@ -305,8 +335,32 @@ export function AppMainContent({
                   requestsLoading={false}
                   onAcceptRequest={onAcceptPharmacyRequest}
                   onRejectRequest={onRejectPharmacyRequest}
+                  onCancelRequest={onCancelPharmacyRequest}
                   onDispatchRequest={onDispatchPharmacyRequest}
                   onNotify={triggerNotification}
+              />
+            </SuspenseWithRetry>
+          </ClinicalErrorBoundary>
+        </main>
+      )}
+
+      {activeSection === 'compras' && (
+        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Compras">
+            <SuspenseWithRetry>
+              <PurchasesView />
+            </SuspenseWithRetry>
+          </ClinicalErrorBoundary>
+        </main>
+      )}
+
+      {(activeSection === 'laboratorio' || activeSection === 'imagenologia') && (
+        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+          <ClinicalErrorBoundary fallbackTitle={`No se pudo abrir ${activeSection}`}>
+            <SuspenseWithRetry>
+              <AuxiliaryView
+                theme={theme}
+                type={activeSection}
               />
             </SuspenseWithRetry>
           </ClinicalErrorBoundary>

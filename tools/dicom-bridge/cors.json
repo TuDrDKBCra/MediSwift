@@ -1,0 +1,15 @@
+[
+  {
+    "origin": [
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "https://mediswift-hospital.web.app",
+      "https://mediswift-hospital.firebaseapp.com",
+      "https://ache-swift.web.app",
+      "https://ache-swift.firebaseapp.com"
+    ],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Content-Length", "Accept-Ranges", "Content-Range"],
+    "maxAgeSeconds": 3600
+  }
+]

@@ -9,6 +9,7 @@ import {
 import { displayFolio } from './patientFolio';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
+import { openHtmlInPrintWindow } from './printWindowHelper';
 
 function escapeHtml(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
@@ -932,27 +933,12 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
 </body>
 </html>`;
 
-  const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const win = window.open(
-    url,
-    '_blank',
-    'noopener,noreferrer,width=980,height=1100,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes'
-  );
-
-  if (!win) {
-    URL.revokeObjectURL(url);
-    alert('El navegador bloqueó la ventana emergente. Por favor, permita pop-ups para visualizar el formato en nueva pestaña.');
-    return null;
-  }
-
-  window.setTimeout(() => {
-    try {
-      URL.revokeObjectURL(url);
-    } catch {}
-  }, 120_000);
-
-  return win;
+  return openHtmlInPrintWindow(fullHtml, {
+    title: documentTitle || 'Formato Clínico',
+    width: 980,
+    height: 1100,
+    autoPrint: false,
+  });
 }
 
 function localDateISO(): string {

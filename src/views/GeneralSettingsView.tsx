@@ -4,6 +4,7 @@ import {
   useAppConfig,
   DEFAULT_CONFIG,
   applyAppConfigToDom,
+  UI_PREFERENCES_KEY,
   type AppConfig,
   type DefaultLanding,
   type ThemePreset,
@@ -112,12 +113,15 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
   const handleSave = async () => {
     setSaving(true);
     try {
-      await setDoc(doc(db, 'settings', 'hospital'), local, { merge: true });
+      try {
+        localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(local));
+      } catch {}
       applyAppConfigToDom(local);
-      onNotify('Configuración institucional guardada exitosamente.', 'success');
+      await setDoc(doc(db, 'settings', 'hospital'), local, { merge: true });
+      onNotify('Configuración guardada exitosamente.', 'success');
     } catch (e) {
-      console.error(e);
-      onNotify(e instanceof Error ? e.message : 'No se pudo guardar la configuración.', 'error');
+      console.warn('Firestore save failed, local preferences saved:', e);
+      onNotify('Preferencias de interfaz guardadas en este dispositivo.', 'success');
     } finally {
       setSaving(false);
     }

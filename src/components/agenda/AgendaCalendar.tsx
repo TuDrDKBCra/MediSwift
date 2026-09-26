@@ -62,6 +62,23 @@ export function AgendaCalendar({
     const saved = localStorage.getItem('mediswift_agenda_kind');
     return (saved as AgendaKind | 'todas') || 'todas';
   });
+
+  useEffect(() => {
+    const onSetAgendaFilter = (e: Event) => {
+      const custom = e as CustomEvent<string>;
+      const raw = (custom.detail || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const matched = KINDS.find((k) => k === raw);
+      if (matched) {
+        setKindFilter(matched);
+        try {
+          localStorage.setItem('mediswift_agenda_kind', matched);
+        } catch {}
+      }
+    };
+    window.addEventListener('mediswift:set-agenda-filter', onSetAgendaFilter);
+    return () => window.removeEventListener('mediswift:set-agenda-filter', onSetAgendaFilter);
+  }, []);
+
   const [savedView] = useState<string>(() => {
     return localStorage.getItem('mediswift_agenda_view') || 'dayGridMonth';
   });

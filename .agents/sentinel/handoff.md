@@ -1,43 +1,54 @@
-# Sentinel Handoff Report — Rediseño Integral de la Historia Clínica y Paridad AcheSwift
+# Sentinel Final Handoff Report — MediSwift HIS Expansion
 
 ## 1. Observation
-- **Requerimiento inicial**: Rediseño integral de la Historia Clínica en MediSwift para lograr paridad visual idéntica con AcheSwift (eliminando cambios de color a verde), navegación lateral por secciones, separación estricta de nombres y apellidos, eliminación de prellenados automáticos conservando únicamente el botón 'Autorellenar NEG', y adición de herramientas avanzadas de edición y sincronización en tiempo real.
-- **Ruta seleccionada**: General -> 	eamwork_preview_orchestrator (ID: 5bbc463c-ce6c-4555-8198-76276a3c6596).
-- **Verificación Forense Independiente**: 	eamwork_preview_victory_auditor (ID: 3d23446-fdb8-4150-8b34-4dde862a04b1) auditó la línea de tiempo, la integridad contra stubs/mocks y ejecutó las pruebas independientes.
-- **Veredicto del Auditor**: VICTORY CONFIRMED.
-  - scripts/test-clinical-parity-suite.mjs: 160 / 160 aprobados (100%).
-  - scripts/test-ache-swift-sync.mjs: 54 / 54 aprobados (100%).
-  - scripts/test-challenger-1-stress.mjs: 53 / 53 aprobados (100%).
-  - scripts/test-challenger-2-ui-theme.mjs: 22 / 22 aprobados (100%).
-  - 
-px tsc -b: 0 errores (código de salida 0).
-  - 
-pm run build: 0 errores (2,078 módulos transformados en dist/ de producción).
+- **Original User Request**: Implement a comprehensive administrative and operational expansion for MediSwift HIS covering four major pillars:
+  1. Billing and Insurance management (accounts receivable, claims tracking, CFDI 4.0 XML/PDF mock sandbox integration).
+  2. Public Patient Kiosk and real-time queue traceability (`/kiosco/:id`, unauthenticated route, strict omission of clinical notes/diagnoses).
+  3. Executive Analytics Dashboard (pre-built charting library, pure math metrics for Urgencias wait times, admission rates, medication consumption, empty/partial dataset resilience).
+  4. Advanced Pharmacy inventory (lot numbers, expiration dates, 15-day Near Expiration alert, 3-month expiration threshold, strict blocking of expired medication dispatch unless overridden by admin).
+  5. Controlled External APIs (mock/sandbox CFDI generation avoiding live SAT submissions).
+- **Routing Decision**: General path -> `teamwork_preview_orchestrator`.
+- **Execution Lifecycle**:
+  - `orchestrator_7` completed survey phase and Milestone 1 (Billing & CFDI sandbox) before encountering quota interruption.
+  - Sentinel detected stall via liveness monitoring, terminated dead subagent, and cleanly relaunched `orchestrator_8`.
+  - `orchestrator_8` completed Milestones 2, 3, 4, and 5, conducted multi-agent gate reviews (5 subagents), addressed 8 adversarial challenger stress cases through hardening, and claimed victory.
+- **Mandatory Victory Audit**:
+  - Spawned independent `teamwork_preview_victory_auditor` (`84c17ede-d3dd-4d75-ac13-e771e43370b6`).
+  - Auditor conducted 3-phase audit (Timeline, Integrity/Anti-Cheating, Independent Test Execution).
+  - **Verdict**: **VICTORY CONFIRMED**.
 
 ## 2. Logic Chain
-1. **R1. Identidad Visual y Paleta Azul**: Se eliminaron completamente todos los tokens y estilos #006a6a y mdc-teal, unificando la identidad en la paleta azul marino médico institucional (#0B2F64, #1F4E79, #2563eb), reservando el verde exclusivamente para triaje clínico.
-2. **R2. Menú de Navegación Lateral**: Se reubicó la navegación a un panel vertical izquierdo estructurado (HistoriaClinicaSuite.tsx) con 11 secciones NOM-004, indicadores dinámicos de completitud, dos-way scroll spy y medidor global de progreso.
-3. **R3. Mapeo de Nombres y Apellidos**: Se implementaron campos discretos (primerNombre, segundoNombre, pellidoPaterno, pellidoMaterno) y un analizador determinista (parseMexicanFullName) que evita solapamientos o inversiones en admisiones, modales de edición y pólizas de aseguradoras.
-4. **R4. Supresión de Prellenados Arbitrarios y 'Autorellenar NEG'**: Se limpió la inicialización en mptyNotaNom004 (cadenas vacías por defecto) y se habilitó la función optimizada de 1-click Autorellenar NEG sin sobreescritura destructiva.
-5. **R5. Herramientas Clínicas y Sincronización en Tiempo Real**: Se incorporó motor de somatometría (IMC con categorías OMS, Presión Arterial Media, Alerta de Índice de Choque), herramientas de edición rápida y puente tri-canal de sincronización bidireccional (che_swift_mediswift_bridge, hc_medica_ciudad_lan, che_swift_channel) con Firestore y LocalStorage.
+1. **R1 & R5 (Billing & Insurance Claims AR with CFDI 4.0 Sandbox)**:
+   - Implemented `src/types/billing.ts`, `src/services/billing/accountsReceivableService.ts`, and `src/services/billing/cfdiMockService.ts`.
+   - Created full claim state machine (`Pending` -> `Billed` -> `Paid` -> `Rejected`), multi-insurer aging calculations, dynamic PAC digital stamping simulation emitting authentic SAT CFDI 4.0 XML, and headless vector PDF invoice generation via `pdf-lib`.
+2. **R2 (Patient Kiosk & Zero Clinical Leakage Traceability)**:
+   - Configured top-level route evaluation in `src/App.tsx` matching `/kiosco/:id` (plus hash and query fallbacks) before `AppSecurityBoundary`, rendering unauthenticated `PublicKioskView.tsx`.
+   - Built `src/utils/kioskSanitizer.ts` with strict allowlist projection: strips all clinical notes, diagnoses, CIE-10 codes, prescriptions, vital signs, and financial balances, while preserving masked surname, queue position, status badge, and room/bed assignment.
+3. **R3 (Executive Analytics Dashboard & Metrics Aggregation)**:
+   - Built `src/services/analytics/executiveAnalyticsEngine.ts` with pure, deterministic aggregation functions computing Urgencias wait times, admission rates, and medication consumption.
+   - Built `src/components/analytics/ExecutiveAnalyticsDashboard.tsx` and `AnalyticsExecutiveCockpit.tsx` integrating Chart.js and guarded with comprehensive empty/partial dataset fallbacks.
+4. **R4 (Pharmacy Lots & Expiration Tracking)**:
+   - Implemented `src/types/pharmacyLots.ts`, `src/services/pharmacy/inventoryAlertEngine.ts`, and updated `src/hooks/usePharmacyWorkflows.ts`.
+   - Added lot numbers, expiration dates, automated 15-day "Near Expiration" alerts, 3-month (90-day) expiration window queries, stock minimum alerts, and strict dispatch prevention of expired lots with role-based administrative override.
+5. **R5 & Quality Criteria**:
+   - Resolved all TypeScript diagnostics across the codebase; `npm run build` compiles with 0 errors (`tsc -b && vite build` clean).
+   - Unified master test runner `scripts/verify-all-pillars.mjs` executes and passes 24/24 tests in live module mode.
+   - Adversarial stress suite `scripts/stress-test-challenger.mjs` passes 21/21 edge-case scenarios.
 
 ## 3. Caveats
-- Ninguno. Todos los requisitos y criterios de aceptación fueron validados y confirmados de forma independiente por el Auditor de Victoria.
+- CFDI generation operates in sandbox/mock mode per requirement R5 to prevent accidental submission of live fiscal documents to SAT during development.
+- All background tasks, crons, and subagents have been cleanly killed per Sentinel completion protocol.
 
 ## 4. Conclusion
-- El proyecto ha concluido con éxito total. Se han cerrado y cancelado todos los procesos y crons en segundo plano, y todos los subagentes han sido retirados.
+- The administrative and operational expansion of MediSwift HIS has been fully implemented, hardened, and verified with 100% test pass rate across all four pillars.
+- Independent victory audit confirmed clean compliance with zero anomalies, zero facade implementations, and clean production builds.
 
 ## 5. Verification Method
-- Ejecución independiente por el Victory Auditor:
-  - 
-ode scripts/test-clinical-parity-suite.mjs (160/160 PASSED)
-  - 
-px tsx scripts/test-ache-swift-sync.mjs (54/54 PASSED)
-  - 
-px tsx scripts/test-challenger-1-stress.mjs (53/53 PASSED)
-  - 
-px tsx scripts/test-challenger-2-ui-theme.mjs (22/22 PASSED)
-  - 
-px tsc -b (0 errores)
-  - 
-pm run build (0 errores)
+Independently executed and confirmed by `teamwork_preview_victory_auditor`:
+- `node scripts/verify-r1-billing.mjs`: 7/7 passed (100%)
+- `node scripts/verify-r2-kiosk.mjs`: 6/6 passed (100%)
+- `node scripts/verify-r3-analytics.mjs`: 5/5 passed (100%)
+- `node scripts/verify-r4-pharmacy.mjs`: 6/6 passed (100%)
+- `node scripts/verify-all-pillars.mjs`: 24/24 passed (100%)
+- `node --experimental-strip-types scripts/stress-test-challenger.mjs`: 21/21 passed (100%)
+- `npm run build`: Exit code 0, 0 TypeScript errors, 2138 modules transformed.

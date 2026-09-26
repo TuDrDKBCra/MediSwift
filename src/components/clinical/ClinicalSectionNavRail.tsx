@@ -142,7 +142,7 @@ export function ClinicalSectionNavRail({
 
       {/* Contenedor Responsivo: Mobile = flex-row horizontal scroll, Desktop = flex-col vertical */}
       <div className="flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible gap-1 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
-        {visibleSections.map((sec) => {
+        {visibleSections.map((sec, index) => {
           const isActive = activeSectionId === sec.id;
           return (
             <button
@@ -165,7 +165,7 @@ export function ClinicalSectionNavRail({
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  {sec.num}
+                  {index + 1}
                 </span>
                 <span className="truncate text-[11.5px]">{sec.shortLabel}</span>
               </div>

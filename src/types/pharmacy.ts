@@ -26,7 +26,7 @@ export interface PharmacyRequest {
   requestedByUid: string;
   requestedStaffId?: string | null;
   requesterRole: UserRole;
-  status: 'pendiente' | 'aceptada' | 'despachado' | 'cancelado';
+  status: 'pendiente' | 'aceptada' | 'despachado' | 'cancelado' | 'rechazada';
   createdAt: string;
   acceptedAt?: string;
   acceptedBy?: string;
@@ -35,6 +35,7 @@ export interface PharmacyRequest {
   rejectedAt?: string;
   rejectedBy?: string;
   rejectNotes?: string;
+  notes?: string;
 }
 
 export function requestAreaForRole(role: UserRole): RequestArea {

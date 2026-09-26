@@ -131,7 +131,7 @@ export function PatientSidebar({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-24 md:pb-4">
         {loading && <p className={`text-xs text-center py-6 ${theme.muted}`}>Cargando…</p>}
         {!loading && patients.length === 0 && (
           <p className={`text-xs text-center py-6 ${theme.muted}`}>Sin pacientes</p>

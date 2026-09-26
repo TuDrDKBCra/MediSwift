@@ -114,28 +114,72 @@
   }
 
   function resolveGroup(patientKey) {
+    if (!patientKey) return null;
     const want = normKey(patientKey);
     let group = null;
+
+    // 1. Buscar en getPacientesAgrupados()
     try {
       const groups = typeof global.getPacientesAgrupados === 'function' ? global.getPacientesAgrupados() : [];
       const g = groups.find(function (x) {
-        return x.key === patientKey || normKey(x.key) === want || normKey(x.nombre) === want;
+        return x.key === patientKey ||
+          normKey(x.key) === want ||
+          normKey(x.nombre) === want ||
+          (x.docs && x.docs.some(function (d) { return String(d.id) === String(patientKey); }));
       });
       if (g) group = { key: g.key, nombre: g.nombre, items: (g.docs || g.items || []).slice() };
     } catch (e) {}
-    if (!group || !group.items.length) {
+
+    // 2. Buscar en getPacientesAgrupadosFiltrados()
+    if (!group || !group.items || !group.items.length) {
+      try {
+        const fgroups = typeof global.getPacientesAgrupadosFiltrados === 'function' ? global.getPacientesAgrupadosFiltrados() : [];
+        const fg = fgroups.find(function (x) {
+          return x.key === patientKey ||
+            normKey(x.key) === want ||
+            normKey(x.nombre) === want ||
+            (x.items && x.items.some(function (d) { return String(d.id) === String(patientKey); }));
+        });
+        if (fg) group = { key: fg.key, nombre: fg.nombre, items: (fg.items || []).slice() };
+      } catch (eFiltrados) {}
+    }
+
+    // 3. Buscar en getHistorial()
+    if (!group || !group.items || !group.items.length) {
       try {
         const hist = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
+        // Primero si patientKey es un id numérico de documento
+        const byDocId = hist.find(function (h) { return String(h.id) === String(patientKey); });
+        const targetNom = byDocId ? normKey(byDocId.nombre) : want;
+
         const items = hist.filter(function (h) {
           const k = h.patientKey || (typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(h.nombre) : '');
-          return normKey(k) === want || normKey(h.nombre) === want;
+          return normKey(k) === targetNom ||
+            normKey(h.nombre) === targetNom ||
+            (byDocId && normKey(h.nombre) === normKey(byDocId.nombre));
         });
         items.sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); });
         if (items.length) {
-          group = { key: patientKey, nombre: items[0].nombre, items: items };
+          group = { key: items[0].patientKey || patientKey, nombre: items[0].nombre, items: items };
         }
       } catch (e2) {}
     }
+
+    // 4. Búsqueda por subcadena / coincidencia flexible si aún no hay grupo
+    if (!group || !group.items || !group.items.length) {
+      try {
+        const hist = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
+        const items = hist.filter(function (h) {
+          const nom = normKey(h.nombre);
+          return want && (nom.includes(want) || want.includes(nom));
+        });
+        if (items.length) {
+          items.sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); });
+          group = { key: items[0].patientKey || patientKey, nombre: items[0].nombre, items: items };
+        }
+      } catch (e3) {}
+    }
+
     if (group && group.items) {
       group.items.sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); });
     }
@@ -310,12 +354,12 @@
 
     bindHubEvents(modal, group);
 
-    if (typeof global.setOverlayOpen === 'function') global.setOverlayOpen('paciente_expedientes_modal', true);
-    else {
-      modal.classList.add('show');
-      modal.removeAttribute('hidden');
-      modal.style.display = 'flex';
-      document.body.classList.add('modal-open');
+    modal.style.display = 'flex';
+    modal.removeAttribute('hidden');
+    modal.classList.add('show');
+    document.body.classList.add('modal-open');
+    if (typeof global.setOverlayOpen === 'function') {
+      try { global.setOverlayOpen('paciente_expedientes_modal', true); } catch (e) {}
     }
   }
 

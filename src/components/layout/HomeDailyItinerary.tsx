@@ -54,12 +54,12 @@ const KIND_TINT: Record<DayVisitKind, string> = {
 type DatePreset = 'hoy' | 'ayer' | 'semana' | 'mes' | 'todos' | 'personalizado';
 
 const DATE_PRESETS: { id: DatePreset; label: string }[] = [
-  { id: 'hoy', label: 'Hoy' },
+  { id: 'hoy', label: 'Pacientes de Hoy' },
   { id: 'ayer', label: 'Ayer' },
-  { id: 'semana', label: '7 días' },
+  { id: 'semana', label: 'Últimos 7 días' },
   { id: 'mes', label: 'Este mes' },
-  { id: 'todos', label: 'Todos' },
-  { id: 'personalizado', label: 'Personalizado' },
+  { id: 'todos', label: 'Histórico' },
+  { id: 'personalizado', label: 'Rango...' },
 ];
 
 function KindIcon({ kind }: { kind: DayVisitKind }) {
@@ -362,7 +362,7 @@ export function HomeDailyItinerary({ theme, patients, onSelectPatient, selectedD
               }}
               className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition ml-auto"
             >
-              Restablecer a Hoy
+              Volver a Pacientes de Hoy
             </button>
           </div>
         )}

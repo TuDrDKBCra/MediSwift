@@ -183,3 +183,43 @@ Garantizar la máxima robustez en la sección de HC:
 - [ ] `npm run build` compila con 0 errores de TypeScript y empaqueta exitosamente con Vite.
 - [ ] Las notas de Historia Clínica se crean, editan, guardan y recargan desde la base de datos sin pérdida de información ni advertencias en consola.
 </USER_REQUEST>
+
+## 2026-09-18T09:22:00Z
+
+# Teamwork Project Prompt — Final
+
+Implement a comprehensive administrative and operational expansion for the MediSwift HIS. This involves four major pillars: 1) Billing and Insurance management, 2) A real-time public Patient Kiosk/Queue system, 3) An executive Analytics Dashboard, and 4) Advanced Pharmacy inventory with lot and expiration date tracking.
+
+Working directory: C:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Integrity mode: benchmark
+
+## Requirements
+
+### R1. Billing & Insurance Management
+Build an accounts receivable system for insurance claims. It must support both internal administrative tracking of pending/paid claims by insurer, and integration logic for generating real fiscal invoices (CFDI/PDF). 
+
+### R2. Patient Kiosk & Real-time Traceability
+Create a public, unauthenticated route (e.g., `/kiosco/:id`) designed for waiting room displays or mobile phones. It should allow a patient to see their current status in the queue or their room assignment without requiring a login, while ensuring no sensitive clinical data is leaked.
+
+### R3. Executive Analytics Dashboard
+Develop an administrative dashboard using a pre-built charting library (e.g., Recharts or Chart.js). It should aggregate and visualize key hospital metrics such as average wait times in Urgencias, admission rates, and medication consumption.
+
+### R4. Pharmacy Lots & Expiration Tracking
+Upgrade the pharmacy and inventory module to track specific lot numbers and expiration dates for medications. It must include an automated alert mechanism that flags items when stock drops below a minimum threshold or when a batch is within 3 months of expiration.
+
+### R5. Controlled External APIs
+For the fiscal invoice generation in R1, you must build the integration logic but route the final execution through a mock API or sandbox environment to prevent issuing real fiscal documents during development.
+
+## Acceptance Criteria
+
+### Verification & Testing
+- [ ] Programmatic Verification (R1): A script or test function successfully simulates generating a fiscal invoice (CFDI) and updates the internal accounts receivable state to "Billed".
+- [ ] Programmatic Verification (R2): The public kiosk route loads successfully in a test environment without triggering the global authentication redirect.
+- [ ] Programmatic Verification (R3): Data aggregation functions successfully compute metrics from a seeded set of mock Firestore patients.
+- [ ] Programmatic Verification (R4): A script creates a medication lot expiring in 15 days and verifies that the system's alert query correctly flags it as "Near Expiration".
+
+### Quality & Constraints
+- [ ] The Kiosk route must only expose public tracing data (status, queue number, room) and explicitly strip/omit all clinical notes or diagnoses.
+- [ ] The Analytics Dashboard must render without crashing when provided with empty or partial datasets.
+- [ ] The Pharmacy module must prevent dispatching medications from lots that are already strictly expired, unless overridden by an admin.
+

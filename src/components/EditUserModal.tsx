@@ -20,6 +20,7 @@ interface Props {
     activo: boolean;
     canDeleteStaff?: boolean;
     canDeletePatient?: boolean;
+    canAssignDoctor?: boolean;
   }) => Promise<void>;
 }
 
@@ -46,6 +47,7 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
     activo: user.activo,
     canDeleteStaff: user.role === 'administradora' ? true : !!user.canDeleteStaff,
     canDeletePatient: user.role === 'administradora' ? true : !!user.canDeletePatient,
+    canAssignDoctor: user.role === 'administradora' ? true : !!user.canAssignDoctor,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -197,6 +199,24 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
                     </span>
                     <span className="font-normal text-[11px] opacity-90 block mt-0.5">
                       Permite a este usuario eliminar expedientes e historias clínicas del censo hospitalario.
+                    </span>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-2 p-2.5 rounded-xl bg-blue-50 dark:bg-sky-950/30 border border-blue-200 dark:border-sky-800/60 text-xs text-blue-900 dark:text-sky-200 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.canAssignDoctor}
+                    onChange={(e) => setForm((f) => ({ ...f, canAssignDoctor: e.target.checked }))}
+                    className="rounded text-blue-600 focus:ring-blue-500 mt-0.5"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1 font-bold text-blue-800 dark:text-sky-300">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Capacidad de asignar o reasignar médico tratante
+                    </span>
+                    <span className="font-normal text-[11px] opacity-90 block mt-0.5">
+                      Permite a este empleado cambiar el médico asignado a cualquier paciente en el panel.
                     </span>
                   </div>
                 </label>

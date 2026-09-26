@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Users,
   Package,
+  ShoppingCart,
   BarChart3,
   Shield,
   Stethoscope,
@@ -117,9 +118,13 @@ export const MODULE_ICONS: Record<string, LucideIcon> = {
 
 export const NAV_ICONS: Record<string, LucideIcon> = {
   inicio: LayoutGrid,
+  agenda: Calendar,
   urgencias: Stethoscope,
   pacientes: Users,
   farmacia: Package,
+  compras: ShoppingCart,
+  laboratorio: FlaskConical,
+  imagenologia: Activity,
   reportes: BarChart3,
   aseguradoras: Shield,
   usuarios: UserCog,

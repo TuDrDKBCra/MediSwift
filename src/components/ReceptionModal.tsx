@@ -17,7 +17,7 @@ import {
   type DuplicateCandidate,
 } from '../utils/patientDuplicateMatch';
 import { parseMexicanFullName, formatPatientFullName } from '../utils/pdfFormHelpers';
-import { Search } from '../constants/icons';
+import { Search, X } from '../constants/icons';
 import { FolioSerialFields } from './patients/FolioSerialFields';
 import { FolioConflictDialog } from './patients/FolioConflictDialog';
 import {
@@ -403,10 +403,20 @@ export const ReceptionModal: FC<Props> = ({
       aria-labelledby="reception-title"
     >
       <div
-        className={`p-6 lg:p-8 rounded-2xl border max-w-xl w-full max-h-[90vh] overflow-y-auto ${theme.panel}`}
+        className={`relative p-6 lg:p-8 rounded-2xl border max-w-xl w-full max-h-[90vh] overflow-y-auto ${theme.panel}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-4 mb-6">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition"
+          aria-label="Cerrar modal"
+          title="Cerrar"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center gap-4 mb-6 pr-8">
           <BrandLogo className="h-12" alt="" />
           <div>
             <h2 id="reception-title" className={`text-xl font-black ${theme.text}`}>Recepción — Nuevo Ingreso</h2>
@@ -859,14 +869,6 @@ export const ReceptionModal: FC<Props> = ({
           )}
 
           <div className={`flex justify-end gap-3 pt-4 border-t ${theme.border}`}>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="px-5 py-2.5 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 min-h-[44px] disabled:opacity-50"
-            >
-              Cancelar
-            </button>
             <button
               type="submit"
               disabled={!nombre.trim() || submitting || needsMatchReview}

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState, useEffect } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { Patient, Theme, Med } from '../../types';
 import type { PharmacyRequest } from '../../types/pharmacy';
@@ -8,8 +8,7 @@ import { ROLE_LABELS } from '../../constants/permissions';
 import { patientOperationalCensus, CENSUS_LABELS, nextWaitingPatient } from '../../utils/operationalCensus';
 import { useBedContext } from '../../contexts/BedContext';
 import type { UserRole } from '../../types/auth';
-import { AlertTriangle, Users, ArrowRight, Calendar, ClipboardList, Columns, Clock, Heart } from '../../constants/icons';
-import { displayFolio } from '../../utils/patientFolio';
+import { Users, ArrowRight, Calendar, ClipboardList, Columns, Clock, Heart } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeWorklist } from './HomeWorklist';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
@@ -82,14 +81,35 @@ export function HomeDashboard({
     [patients, pharmacyRequests, medStock],
   );
 
-  const [activeTab, setActiveTab] = useState<'itinerario' | 'split' | 'agenda'>(() =>
-    OPERATIONAL_HOME_ROLES.has(role) ? 'itinerario' : 'split',
-  );
+  const [activeTab, setActiveTabState] = useState<'split' | 'itinerario' | 'agenda'>(() => {
+    return (localStorage.getItem('mediswift_home_tab') as any) || (OPERATIONAL_HOME_ROLES.has(role) ? 'itinerario' : 'split');
+  });
+
+  const setActiveTab = (tab: 'split' | 'itinerario' | 'agenda') => {
+    setActiveTabState(tab);
+    localStorage.setItem('mediswift_home_tab', tab);
+  };
+
+  useState(() => {
+    // Si hay un tab guardado, asegurar sincronización
+  });
+
+  // Escuchar cambio de pestaña desde el submenú de la barra lateral
+  useEffect(() => {
+    const handleSetHomeTab = (e: Event) => {
+      const custom = e as CustomEvent<'split' | 'itinerario' | 'agenda'>;
+      if (custom.detail) {
+        setActiveTab(custom.detail);
+      }
+    };
+    window.addEventListener('mediswift:set-home-tab', handleSetHomeTab);
+    return () => window.removeEventListener('mediswift:set-home-tab', handleSetHomeTab);
+  }, []);
+
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateISO());
 
-
   // Pacientes favoritos persistentes
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+  const [favoriteIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('mediswift_favorite_patients');
       return raw ? (JSON.parse(raw) as string[]) : [];
@@ -105,16 +125,6 @@ export function HomeDashboard({
       .slice(0, 5);
   }, [favoriteIds, patients]);
 
-  const toggleFavorite = useCallback((id: string) => {
-    setFavoriteIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev].slice(0, 8);
-      try {
-        localStorage.setItem('mediswift_favorite_patients', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  }, []);
-
   // Pacientes recientes desde localStorage
   const recentPatients = useMemo(() => {
     try {
@@ -129,17 +139,6 @@ export function HomeDashboard({
     } catch {}
     return live.slice(0, 4);
   }, [patients, live]);
-
-  // Módulos frecuentes permitidos
-  const frequentSections = useMemo(() => {
-    const list: { id: AppSection; label: string }[] = [
-      { id: 'urgencias', label: 'Admisión' },
-      { id: 'pacientes', label: 'Pacientes' },
-      { id: 'farmacia', label: 'Farmacia' },
-      { id: 'aseguradoras', label: 'Seguros' },
-    ];
-    return list.filter((s) => allowedSections.includes(s.id));
-  }, [allowedSections]);
 
   return (
     <div className="h-full min-h-0 max-w-[96rem] mx-auto w-full px-3 sm:px-4 lg:px-6 py-3 flex flex-col gap-3 overflow-y-auto">
@@ -159,7 +158,7 @@ export function HomeDashboard({
             onClick={() => setActiveTab('split')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               activeTab === 'split'
-                ? 'bg-blue-600 text-white shadow-sm'
+                ? 'bg-mdc-teal text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
             title="Vista dividida con el itinerario y la agenda calendario en la misma pantalla"
@@ -172,7 +171,7 @@ export function HomeDashboard({
             onClick={() => setActiveTab('itinerario')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               activeTab === 'itinerario'
-                ? 'bg-blue-600 text-white shadow-sm'
+                ? 'bg-mdc-teal text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -184,7 +183,7 @@ export function HomeDashboard({
             onClick={() => setActiveTab('agenda')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               activeTab === 'agenda'
-                ? 'bg-blue-600 text-white shadow-sm'
+                ? 'bg-mdc-teal text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -194,182 +193,126 @@ export function HomeDashboard({
         </div>
       </header>
 
-      {primaryUrgent && (
-        <div className="shrink-0 w-full flex flex-col sm:flex-row gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (nextPatient && onStartTurn) onStartTurn(nextPatient.id);
-            else onNavigate('urgencias');
-          }}
-          className="flex-1 rounded-xl border-2 border-red-600 bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 text-left shadow-md transition group min-h-[44px]"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-bold">
-              {nextPatient
-                ? `Siguiente: ${nextPatient.nombre}`
-                : `Cola de urgencias: ${waitingTriage} en espera`}
-              {urgentRed > 0 ? ` · ${urgentRed} en rojo` : ''}
-            </p>
-            <ArrowRight className="w-5 h-5 shrink-0 group-hover:translate-x-1 transition" strokeWidth={2} />
-          </div>
-          {nextPatient && (
-            <p className="text-[11px] mt-0.5 text-red-100">Abre Admisión → Signos. Luego Historia y Receta.</p>
-          )}
-        </button>
-        </div>
-      )}
-
-      {/* Barra de Pacientes Recientes / Favoritos y Accesos Frecuentes */}
-      <section className={`shrink-0 rounded-2xl border p-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 ${theme.panel} ${theme.border}`}>
-        <div className="flex flex-col gap-1.5 min-w-0 flex-1">
-          <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0 pr-1">
-              <Clock className="w-3.5 h-3.5 text-blue-500" />
-              <span>Recientes:</span>
-            </div>
-            {recentPatients.length === 0 ? (
-              <span className="text-xs text-slate-400 italic ms-empty !p-2 !border-0 !bg-transparent">Sin pacientes recientes</span>
-            ) : (
-              recentPatients.map((p) => {
-                const isFav = favoriteIds.includes(p.id);
-                return (
-                  <div key={p.id} className="inline-flex items-center gap-0.5 shrink-0 max-w-[220px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={() => onSelectPatient?.(p.id)}
-                      className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs font-semibold hover:text-blue-600 dark:hover:text-cyan-300 transition min-w-0"
-                      title={`Abrir expediente de ${p.nombre} (${displayFolio(p)})`}
-                    >
-                      <span className="font-mono text-[10px] text-blue-600 dark:text-cyan-400 font-bold">{displayFolio(p)}</span>
-                      <span className="truncate">{p.nombre.split(' ')[0]}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleFavorite(p.id)}
-                      className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                      title={isFav ? 'Quitar de favoritos' : 'Marcar favorito'}
-                      aria-label={isFav ? 'Quitar de favoritos' : 'Marcar favorito'}
-                    >
-                      <Heart className={`w-3.5 h-3.5 ${isFav ? 'text-rose-500 fill-rose-500' : 'text-slate-400'}`} strokeWidth={2} />
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-          <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0 pr-1">
-              <Heart className="w-3.5 h-3.5 text-rose-500" />
-              <span>Favoritos:</span>
-            </div>
-            {favoritePatients.length === 0 ? (
-              <span className="text-xs text-slate-400 italic">Marca un paciente reciente con ♥</span>
-            ) : (
-              favoritePatients.map((p) => (
-                <button
-                  key={`fav-${p.id}`}
-                  type="button"
-                  onClick={() => onSelectPatient?.(p.id)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 hover:border-rose-400 text-slate-800 dark:text-slate-100 transition shadow-2xs shrink-0 max-w-[200px]"
-                  title={`Favorito: ${p.nombre}`}
-                >
-                  <Heart className="w-3 h-3 text-rose-500 fill-rose-500 shrink-0" />
-                  <span className="font-mono text-[10px] text-rose-600 dark:text-rose-300 font-bold">{displayFolio(p)}</span>
-                  <span className="truncate">{p.nombre.split(' ')[0]}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-
-        {frequentSections.length > 0 && (
-          <div className="flex items-center gap-1.5 shrink-0 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-700 pt-2 md:pt-0 md:pl-2.5">
-            <span className="text-[11px] font-bold text-slate-400 hidden lg:inline">Frecuentes:</span>
-            {frequentSections.map((sec) => (
+      {activeTab === 'split' ? (
+        <div className="flex-1 min-h-[52rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          {/* LADO IZQUIERDO: EL RESTO */}
+          <div className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col gap-3 h-full">
+            {primaryUrgent && (
               <button
-                key={sec.id}
                 type="button"
-                onClick={() => onNavigate(sec.id)}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition shadow-2xs"
+                onClick={() => {
+                  if (nextPatient && onStartTurn) onStartTurn(nextPatient.id);
+                  else onNavigate('urgencias');
+                }}
+                className="w-full rounded-xl border-2 border-red-600 bg-red-600 hover:bg-red-700 text-white px-3 py-2 text-left shadow-md transition group shrink-0"
               >
-                {sec.label}
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-bold truncate">
+                    {nextPatient ? `Siguiente: ${nextPatient.nombre}` : `Urgencias: ${waitingTriage} en espera`}
+                  </p>
+                  <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition" />
+                </div>
               </button>
-            ))}
-          </div>
-        )}
-      </section>
+            )}
 
-      {allowedSections.includes('urgencias') && (
-        <section className="shrink-0 space-y-1.5" aria-label="Conteo operativo">
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-            <StatCard theme={theme} label={CENSUS_LABELS.waitingShort} value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
-            <StatCard theme={theme} label={CENSUS_LABELS.inConsult} value={inConsult} accent="text-mdc-teal" icon={Users} />
-            <StatCard theme={theme} label={CENSUS_LABELS.active} value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
-            <StatCard theme={theme} label={CENSUS_LABELS.urgentRed} value={urgentRed} accent={urgentRed > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'} icon={AlertTriangle} />
-            <StatCard theme={theme} label={CENSUS_LABELS.bedsOccupied} value={censusStats.occupiedBeds} accent={censusStats.occupancyRate > 80 ? 'text-amber-600 dark:text-amber-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
-            <StatCard theme={theme} label={CENSUS_LABELS.bedsAvailable} value={censusStats.availableBeds} accent="text-emerald-600 dark:text-emerald-400" icon={Users} />
-          </div>
-          <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showConsult={false} />
-        </section>
-      )}
+            <section className={`shrink-0 rounded-xl border p-2 flex flex-col gap-2 ${theme.panel} ${theme.border}`}>
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  <Clock className="w-3 h-3 text-blue-500" /> Recientes
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {recentPatients.slice(0, 4).map((p) => (
+                    <button key={p.id} onClick={() => onSelectPatient?.(p.id)} className="px-2 py-1 text-xs font-semibold bg-white dark:bg-slate-800 border rounded-lg hover:border-blue-500 transition shadow-2xs truncate max-w-[140px]">
+                      {p.nombre.split(' ')[0]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  <Heart className="w-3 h-3 text-rose-500" /> Favoritos
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {favoritePatients.map((p) => (
+                    <button key={`fav-${p.id}`} onClick={() => onSelectPatient?.(p.id)} className="px-2 py-1 text-xs font-semibold bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 rounded-lg hover:border-rose-400 transition shadow-2xs truncate max-w-[140px] text-slate-800 dark:text-slate-200">
+                      {p.nombre.split(' ')[0]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
 
-      <div className="flex-1 min-h-[52rem]">
-        {activeTab === 'split' ? (
-          <div className="min-h-[52rem] grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-            <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-[52rem] flex flex-col">
+            {allowedSections.includes('urgencias') && (
+              <section className={`shrink-0 space-y-1.5 p-2 rounded-xl border ${theme.panel} ${theme.border}`}>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <StatCard theme={theme} label={CENSUS_LABELS.waitingShort} value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
+                  <StatCard theme={theme} label={CENSUS_LABELS.inConsult} value={inConsult} accent="text-mdc-teal" icon={Users} />
+                  <StatCard theme={theme} label={CENSUS_LABELS.active} value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
+                  <StatCard theme={theme} label={CENSUS_LABELS.bedsOccupied} value={censusStats.occupiedBeds} accent={censusStats.occupancyRate > 80 ? 'text-amber-600 dark:text-amber-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
+                </div>
+                <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showConsult={false} />
+              </section>
+            )}
+
+            <div className="flex-1 min-h-[20rem] flex flex-col min-w-0">
               <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
             </div>
-            <div className="lg:col-span-6 xl:col-span-6 min-w-0 min-h-[52rem] flex flex-col">
-              <Suspense fallback={<div className={`min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
-                <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
-              </Suspense>
-            </div>
           </div>
-        ) : activeTab === 'itinerario' ? (
-          <div className="min-h-[40rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-8 min-w-0 min-h-[40rem] flex flex-col">
-              <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
-            </div>
-            <div className="lg:col-span-4 min-w-0 space-y-3 pr-1">
-              <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
-              <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showBeds={false} showConsult />
-            </div>
-          </div>
-        ) : (
-          <div className="min-h-[52rem]">
+
+          {/* LADO DERECHO: CALENDARIO */}
+          <div className="lg:col-span-7 xl:col-span-8 min-w-0 min-h-[52rem] flex flex-col">
             <Suspense fallback={<div className={`min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
               <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
             </Suspense>
           </div>
-        )}
-      </div>
+        </div>
+      ) : activeTab === 'itinerario' ? (
+        <div className="flex-1 flex flex-col gap-3 min-h-[40rem]">
+           {primaryUrgent && (
+             <div className="shrink-0 w-full flex flex-col sm:flex-row gap-2">
+               <button type="button" onClick={() => onNavigate('urgencias')} className="flex-1 rounded-xl border-2 border-red-600 bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 text-left shadow-md transition group min-h-[44px]">
+                 <div className="flex items-center justify-between gap-3">
+                   <p className="text-sm font-bold">Urgencias: {waitingTriage} en espera</p>
+                   <ArrowRight className="w-5 h-5 shrink-0 group-hover:translate-x-1 transition" strokeWidth={2} />
+                 </div>
+               </button>
+             </div>
+           )}
+           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start flex-1 min-h-0">
+            <div className="lg:col-span-8 min-w-0 h-full flex flex-col">
+              <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
+            </div>
+            <div className="lg:col-span-4 min-w-0 space-y-3 pr-1">
+              {allowedSections.includes('urgencias') && (
+                <div className="grid grid-cols-2 gap-1.5 mb-2">
+                  <StatCard theme={theme} label={CENSUS_LABELS.waitingShort} value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
+                  <StatCard theme={theme} label={CENSUS_LABELS.active} value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
+                </div>
+              )}
+              <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
+              <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showBeds={false} showConsult />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 min-h-[52rem] flex flex-col">
+          <Suspense fallback={<div className={`min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
+            <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 }
 
-function StatCard({
-  theme,
-  label,
-  value,
-  accent,
-  icon: Icon,
-}: {
-  theme: Theme;
-  label: string;
-  value: number;
-  accent: string;
-  icon: LucideIcon;
-}) {
+function StatCard({ theme, label, value, accent, icon: Icon }: { theme: Theme; label: string; value: number; accent: string; icon: LucideIcon; }) {
   return (
-    <div
-      className={`rounded-lg border px-2 py-1 min-h-0 flex items-center gap-1.5 min-w-0 ${theme.panel}`}
-      role="group"
-      aria-label={`${label}: ${value}`}
-    >
-      <Icon className={`w-3 h-3 shrink-0 ${accent}`} strokeWidth={1.75} aria-hidden />
-      <span className={`text-[10px] uppercase font-bold truncate ${theme.muted}`}>{label}</span>
-      <span className={`text-sm font-black tabular-nums ml-auto leading-none ${accent}`}>{value}</span>
+    <div className={`rounded-md border px-2 py-1 flex items-center justify-between gap-1.5 ${theme.panel}`} role="group" aria-label={`${label}: ${value}`}>
+      <div className="flex items-center gap-1 min-w-0">
+        <Icon className={`w-3 h-3 shrink-0 ${accent}`} strokeWidth={2} aria-hidden />
+        <span className={`text-[9px] uppercase font-bold truncate ${theme.muted}`}>{label}</span>
+      </div>
+      <span className={`text-xs font-black tabular-nums leading-none ${accent}`}>{value}</span>
     </div>
   );
 }

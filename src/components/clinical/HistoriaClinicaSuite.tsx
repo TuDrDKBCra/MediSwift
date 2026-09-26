@@ -10,19 +10,17 @@ import {
   type NotaMedicaNom004,
   type PediatricoInfo,
 } from '../../types/nom004';
+import { useClinicalPredictions } from '../../hooks/useClinicalPredictions';
 import { useSectionLock } from '../../hooks/useSectionLock';
 import { hasNotaData } from '../../utils/sectionData';
 import { SectionLockActions } from '../SectionLockActions';
 import { Cie10Search } from '../Cie10Search';
 import { ResumenClinicoModal } from '../ResumenClinicoModal';
-import { Nom024PrintModal } from './Nom024PrintModal';
-import { downloadHistoriaClinicaDocx } from '../../utils/historiaClinicaDocx';
 import { ClinicalEngine } from '../../services/clinicalEngine';
 import { SomatometryEngine } from '../../services/clinicalEngine/somatometry';
 import { ageLabel } from '../../utils/patientAge';
+import { displayFolio } from '../../utils/patientFolio';
 import {
-  FileText,
-  Download,
   Printer,
   AlertTriangle,
   User,
@@ -35,15 +33,11 @@ import {
   Minimize,
   Sparkles,
   Info,
-  Zap,
-  BookOpen,
   Check,
   X,
-  Columns,
 } from '../../constants/icons';
 import { logoMedicaCiudadUrl } from '../../assets/brand';
 import { HOSPITAL_NAME, HOSPITAL_TAGLINE } from '../../constants/hospitalBranding';
-import { ClinicalActionDropdown } from './ClinicalActionDropdown';
 import { FormatoEditorModal } from './FormatoEditorModal';
 import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
 import { acheSwiftToNom004 } from '../../utils/acheSwiftAdapter';
@@ -108,12 +102,14 @@ interface Props {
 
 export function HistoriaClinicaSuite(props: Props) {
   const { patient, onSave, theme, readOnly, profile } = props;
+  const { motivos } = useClinicalPredictions(profile?.uid);
   const [nota, setNota] = useState<NotaMedicaNom004>(() =>
     parseNotaFromPatient(
       patient.historiaClinicaNom004,
       typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
     ),
   );
+  const [showMoreFormats, setShowMoreFormats] = useState(false);
   const [activeDocumentId, setActiveDocumentId] = useState<'hc' | string>(() => {
     try {
       const stored = localStorage.getItem(`mediswift_active_format_${patient.id}`);
@@ -179,15 +175,15 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   const [showResumenModal, setShowResumenModal] = useState(false);
-  const [showNom024Modal, setShowNom024Modal] = useState(false);
   const [showFormatEditorModal, setShowFormatEditorModal] = useState(false);
-  const [formatEditorId, setFormatEditorId] = useState<string>('sol_lab');
+  const [formatEditorId] = useState<string>('sol_lab');
   const [showCalculatorsModal, setShowCalculatorsModal] = useState(false);
+  const [consultMenuOpen, setConsultMenuOpen] = useState(false);
   const [showVademecumModal, setShowVademecumModal] = useState(false);
   const [showCie10ContextModal, setShowCie10ContextModal] = useState(false);
   const [showFirmaAvanzada, setShowFirmaAvanzada] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const [showAuditDetails, setShowAuditDetails] = useState(false);
+  const showAuditDetails = false;
   const [showNegFeedback, setShowNegFeedback] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string>('sec-identificacion');
   const [lastFocusedField, setLastFocusedField] = useState<keyof NotaMedicaNom004>('motivoConsulta');
@@ -379,8 +375,13 @@ export function HistoriaClinicaSuite(props: Props) {
 
   // Autoguardado: local + payload Ache-Swift + borrador en nube (clinicalNotes)
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
+    skipAutosave.current = true;
+    setAutosaveStatus('idle');
+  }, [patient.id]);
+
+  useEffect(() => {
+    if (skipAutosave.current) {
+      skipAutosave.current = false;
       return;
     }
     if (fieldsLocked || readOnly) return;
@@ -585,10 +586,6 @@ export function HistoriaClinicaSuite(props: Props) {
     setNota((prev) => autorellenarNegados(prev));
     setShowNegFeedback(true);
     setTimeout(() => setShowNegFeedback(false), 2500);
-  };
-
-  const keepToolbarFocus = (e: { preventDefault: () => void }) => {
-    e.preventDefault();
   };
 
   const handleApplyFormatting = (type: MarkdownFormat | 'upper' | 'h2' | 'h3') => {
@@ -1021,6 +1018,7 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   const handleSave = async () => {
+    if (faltaNotaClinica()) return;
     setIsManualSaving(true);
     setAutosaveStatus('saving');
     try {
@@ -1077,7 +1075,20 @@ export function HistoriaClinicaSuite(props: Props) {
     lock.cancelEdit();
   };
 
+  const faltaNotaClinica = () => {
+    if (activeDocumentId && activeDocumentId !== 'hc') return false;
+    const lista = Boolean(nota.motivoConsulta?.trim()) && Boolean(nota.exploracionFisica?.trim());
+    if (lista) return false;
+    triggerNotification({
+      type: 'warning',
+      title: 'La hoja está vacía',
+      message: 'Escriba el motivo de consulta y la exploración física antes de guardar o imprimir.',
+    });
+    return true;
+  };
+
   const handlePrintCurrentDocument = () => {
+    if (faltaNotaClinica()) return;
     if (activeDocumentId && activeDocumentId !== 'hc') {
       const currentVals = customFormatValues[activeDocumentId] || {};
       const success = printOfficialByTemplateId(patient, activeDocumentId, currentVals, {
@@ -1121,11 +1132,6 @@ export function HistoriaClinicaSuite(props: Props) {
         title: 'Formato Guardado en Expediente',
         message: `«${activeTemplateDef.title}» guardado y asentado con éxito.`,
       });
-
-      // Abrir automáticamente la vista previa oficial en popup lista para Ctrl+P
-      setTimeout(() => {
-        handlePrintCurrentDocument();
-      }, 300);
     } catch (e) {
       console.error('Error al guardar formato en lienzo:', e);
       triggerNotification({
@@ -1134,6 +1140,14 @@ export function HistoriaClinicaSuite(props: Props) {
         message: 'No se pudo guardar el formato en el expediente.',
       });
     }
+  };
+
+  const handlePrimarySave = () => {
+    if (activeTemplateDef) {
+      handleSaveActiveFormat();
+      return;
+    }
+    void handleSave();
   };
 
   const isFemenino = patient.sexo === 'F';
@@ -1443,33 +1457,52 @@ export function HistoriaClinicaSuite(props: Props) {
               <span>NEG</span>
             </button>
 
-            {/* Menú Desplegable de Formatos y Solicitudes */}
-            <ClinicalActionDropdown
-              patient={patient}
-              profile={profile}
-              nota={nota}
-              theme={theme}
-              buttonLabel="Formatos"
-              onOpenFormatEditor={(id) => {
-                if (id) {
-                  setFormatEditorId(id);
-                  handleSelectFormatInCanvas(id);
-                } else {
-                  setShowFormatEditorModal(true);
-                }
-              }}
-            />
 
-            {/* Herramientas Clínicas Rápidas */}
-            <button
-              type="button"
-              onClick={() => setShowCalculatorsModal(true)}
-              className={`p-2 rounded-md border min-h-[44px] min-w-[44px] ${theme.border} ${theme.panelAlt} text-amber-700 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-800`}
-              title="Calculadoras clínicas"
-              aria-label="Abrir calculadoras clínicas"
-            >
-              <Zap className="w-4 h-4" aria-hidden />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setConsultMenuOpen((open) => !open)}
+                className={`px-2.5 py-1.5 rounded-md text-xs font-bold border min-h-[36px] ${theme.border} ${theme.panelAlt} ${theme.text}`}
+                aria-expanded={consultMenuOpen}
+                aria-haspopup="menu"
+              >
+                Consultar
+              </button>
+              {consultMenuOpen && (
+                <div className={`absolute left-0 top-full mt-1 z-50 min-w-[12rem] rounded-lg border shadow-lg p-1 ${theme.border} bg-white dark:bg-slate-900`} role="menu">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConsultMenuOpen(false);
+                      setShowCalculatorsModal(true);
+                    }}
+                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Calculadoras
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConsultMenuOpen(false);
+                      setShowVademecumModal(true);
+                    }}
+                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Vademécum
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConsultMenuOpen(false);
+                      setShowResumenModal(true);
+                    }}
+                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Resumen SOAP
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -1508,8 +1541,18 @@ export function HistoriaClinicaSuite(props: Props) {
               title="Generar y previsualizar expediente clínico oficial en PDF"
             >
               <Printer className="w-3.5 h-3.5 text-[#1F4E79] dark:text-blue-400" />
-              <span>PDF Oficial</span>
+              <span>Imprimir</span>
             </button>
+            {!activeTemplateDef && (
+              <button
+                type="button"
+                onClick={() => void ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile)}
+                className="px-2.5 py-1.5 rounded-md text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 min-h-[36px]"
+                title="PDF del expediente NOM-004. Es distinto de imprimir la hoja en pantalla."
+              >
+                PDF expediente
+              </button>
+            )}
           </div>
 
           {/* Bloque Derecho: Estado de Guardado + Bloqueo/Edición + Fullscreen */}
@@ -1564,8 +1607,14 @@ export function HistoriaClinicaSuite(props: Props) {
               editing={lock.editing}
               onEdit={lock.startEdit}
               onCancel={handleCancel}
-              onSave={handleSave}
-              saveLabel={isManualSaving ? 'Guardando…' : 'Guardar'}
+              onSave={handlePrimarySave}
+              saveLabel={
+                isManualSaving
+                  ? 'Guardando…'
+                  : activeTemplateDef
+                    ? 'Guardar formato'
+                    : 'Guardar'
+              }
             />
 
             {/* Botón de Pantalla Completa Focus */}
@@ -1581,97 +1630,6 @@ export function HistoriaClinicaSuite(props: Props) {
             </button>
           </div>
         </div>
-
-        {/* La barra de formato vive en ClinicalEditorToolbar sobre el papel; no duplicar aquí. */}
-        {false && !fieldsLocked && (
-          <div
-            className="hc-toolbar flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-xs"
-            role="toolbar"
-            aria-label="Herramientas de redacción clínica"
-          >
-            <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap">
-              <span className="text-[10px] text-slate-400 font-bold px-1 uppercase tracking-wider">Formato:</span>
-              {[
-                { type: 'bold' as const, label: 'B', title: 'Negrita' },
-                { type: 'italic' as const, label: 'I', title: 'Cursiva' },
-                { type: 'bullet' as const, label: '•', title: 'Viñetas' },
-                { type: 'number' as const, label: '1.', title: 'Lista numerada' },
-                { type: 'heading' as const, label: 'H', title: 'Título de sección' },
-              ].map((btn) => (
-                <button
-                  key={btn.type}
-                  type="button"
-                  onMouseDown={keepToolbarFocus}
-                  onClick={() => handleApplyFormatting(btn.type)}
-                  className="px-2 py-1 min-h-[28px] rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-black text-xs border border-slate-200 dark:border-slate-700"
-                  title={btn.title}
-                >
-                  {btn.label}
-                </button>
-              ))}
-
-              <span className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-1" />
-
-              <button
-                type="button"
-                onMouseDown={keepToolbarFocus}
-                onClick={handleInsertVitals}
-                className="px-2 py-1 min-h-[28px] rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[11px] border border-slate-200 dark:border-slate-700"
-                title="Insertar signos vitales"
-              >
-                SV
-              </button>
-              <button
-                type="button"
-                onMouseDown={keepToolbarFocus}
-                onClick={() => handleInsertExamTemplate()}
-                className="px-2 py-1 min-h-[28px] rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[11px] border border-slate-200 dark:border-slate-700"
-                title="Plantilla de exploración física normal"
-              >
-                EF
-              </button>
-              <button
-                type="button"
-                onMouseDown={keepToolbarFocus}
-                onClick={handleInsertPrescriptionTable}
-                className="px-2 py-1 min-h-[28px] rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[11px] border border-slate-200 dark:border-slate-700"
-                title="Insertar tabla de receta"
-              >
-                Rx
-              </button>
-
-              <span className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-1" />
-
-              <button
-                type="button"
-                onMouseDown={keepToolbarFocus}
-                onClick={handleUndo}
-                className="px-2 py-1 min-h-[28px] rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[11px] border border-slate-200 dark:border-slate-700"
-                title="Deshacer"
-              >
-                ↺
-              </button>
-              <button
-                type="button"
-                onMouseDown={keepToolbarFocus}
-                onClick={handleRedo}
-                className="px-2 py-1 min-h-[28px] rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[11px] border border-slate-200 dark:border-slate-700"
-                title="Rehacer"
-              >
-                ↻
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowAuditDetails((p) => !p)}
-              className="text-[11px] font-bold text-[#0B2F64] dark:text-blue-400 hover:underline flex items-center gap-1"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Auditoría: {audit.score}%</span>
-            </button>
-          </div>
-        )}
 
         {/* Auditoría desplegable */}
         {showAuditDetails && (
@@ -1709,7 +1667,7 @@ export function HistoriaClinicaSuite(props: Props) {
           ESCRITORIO CLÍNICO Y LIENZO CONTINUO DE EXPEDIENTE (Ache-Swift White Paper)
           Escritorio: #f1f5f9 con layout dual (Rail vertical izquierdo + Hoja blanca continua)
           ========================================================================= */}
-      <main ref={mainScrollRef} className="flex-1 min-h-0 overflow-y-auto w-full p-1 sm:p-2 md:p-3 hc-desk bg-slate-100 dark:bg-slate-950">
+      <main ref={mainScrollRef} className="flex-1 min-h-0 overflow-y-auto w-full p-1 sm:p-2 md:p-3 pb-24 md:pb-6 hc-desk bg-slate-100 dark:bg-slate-950">
         <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1680px]' : 'max-w-[1360px]'} mx-auto min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start`}>
 
           {/* COLUMNA IZQUIERDA: PANEL LATERAL DE NAVEGACIÓN (ClinicalSectionNavRail) */}
@@ -1738,37 +1696,32 @@ export function HistoriaClinicaSuite(props: Props) {
                       className="w-full text-xs font-bold py-1.5 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#1F4E79]"
                       title="Cambiar formato activo en el lienzo de papel blanco"
                     >
-                      <option value="hc">📄 1. Historia Clínica</option>
-                      <optgroup label="Solicitudes Médicas">
-                        {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'solicitudes').map((t) => (
-                          <option key={t.id} value={t.id}>
-                            🔬 {t.title}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Notas Clínicas">
-                        {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas').map((t) => (
-                          <option key={t.id} value={t.id}>
-                            📝 {t.title}
-                          </option>
-                        ))}
-                      </optgroup>
+                      <option value="hc">Historia clínica</option>
+                      <option value="nota_evolucion">Nota de evolución</option>
+                      <option value="nota_egreso">Nota de egreso / alta</option>
+                      {showMoreFormats && (
+                        <optgroup label="Solicitudes">
+                          {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'solicitudes').map((t) => (
+                            <option key={t.id} value={t.id}>{t.title}</option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {showMoreFormats && (
+                        <optgroup label="Otras notas">
+                          {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas' && t.id !== 'nota_evolucion' && t.id !== 'nota_egreso').map((t) => (
+                            <option key={t.id} value={t.id}>{t.title}</option>
+                          ))}
+                        </optgroup>
+                      )}
                     </select>
+                    <button
+                      type="button"
+                      onClick={() => setShowMoreFormats((open) => !open)}
+                      className="text-[11px] font-bold text-[#1F4E79] dark:text-blue-300"
+                    >
+                      {showMoreFormats ? 'Menos documentos' : 'Más documentos'}
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsSplitInsuranceOpen((prev) => !prev)}
-                    className={`w-full py-1.5 px-2 rounded-md text-xs font-bold flex items-center justify-center gap-1.5 border transition ${
-                      isSplitInsuranceOpen
-                        ? 'bg-[#1F4E79] text-white border-[#1F4E79]'
-                        : 'bg-white dark:bg-slate-800 text-[#1F4E79] dark:text-blue-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                    }`}
-                    title="Abre el informe oficial de aseguradora en tiempo real al 50%"
-                  >
-                    <Columns className="w-3.5 h-3.5" />
-                    <span>{isSplitInsuranceOpen ? 'Cerrar Split' : 'Split Aseguradora'}</span>
-                  </button>
                 </div>
               }
             />
@@ -1789,7 +1742,7 @@ export function HistoriaClinicaSuite(props: Props) {
               <span className="text-[9px] font-black uppercase text-teal-600 dark:text-teal-400 pl-1.5 shrink-0">
                 Secciones:
               </span>
-              {activeNavItems.map((sec) => {
+              {activeNavItems.map((sec, index) => {
                 const isActive = activeSectionId === sec.id;
                 return (
                   <button
@@ -1802,7 +1755,7 @@ export function HistoriaClinicaSuite(props: Props) {
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                   >
-                    <span>{sec.num}.</span>
+                    <span>{index + 1}.</span>
                     <span className="truncate max-w-[100px]">{sec.shortLabel}</span>
                     {sec.isComplete && <span className="text-emerald-400 text-[10px]">✓</span>}
                   </button>
@@ -1828,12 +1781,6 @@ export function HistoriaClinicaSuite(props: Props) {
                 onOpenCie10={() => setShowCie10ContextModal(true)}
                 onInsertEfNormal={handleInsertExamTemplate}
                 onInsertPrescription={handleInsertPrescriptionTable}
-                onAutorellenarNeg={handleAutorellenarNeg}
-                autosaveStatus={autosaveStatus === 'draft' ? 'idle' : autosaveStatus}
-                lastSavedAt={lastSavedAt}
-                onManualSave={activeTemplateDef ? handleSaveActiveFormat : handleSave}
-                isManualSaving={isManualSaving}
-                onPrint={handlePrintCurrentDocument}
                 modalidad={modalidad}
                 dockPosition={toolbarDock}
                 onToggleDock={handleToggleToolbarDock}
@@ -1886,10 +1833,10 @@ export function HistoriaClinicaSuite(props: Props) {
                     <span className="w-5 h-5 rounded bg-white/20 text-white flex items-center justify-center text-[11px] font-black">1</span>
                     <span>1. FICHA DE IDENTIFICACIÓN</span>
                   </div>
-                  <span className="text-[11px] font-mono text-white/80">Folio: {patient.id}</span>
+                  <span className="text-[11px] font-mono text-white/80">Folio: {displayFolio(patient)}</span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col border-r border-b border-[#bcd] dark:border-slate-700 min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Nombre Completo</label>
                     <div className="px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">{patient.nombre || '—'}</div>
@@ -1918,7 +1865,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       onChange={(e) => updateSiniestroField('nSiniestro', e.target.value)}
                       readOnly={fieldsLocked}
                       placeholder="Ej. SIN-2026-001"
-                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                     />
                   </div>
                   <div className="flex flex-col border-r border-b border-[#bcd] dark:border-slate-700 min-h-0">
@@ -1929,7 +1876,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       onChange={(e) => updateSiniestroField('nReporte', e.target.value)}
                       readOnly={fieldsLocked}
                       placeholder="Ej. REP-8942"
-                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                     />
                   </div>
                   <div className="flex flex-col border-r border-b border-[#bcd] dark:border-slate-700 min-h-0">
@@ -1940,7 +1887,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       onChange={(e) => updateSiniestroField('fechaOcurrido', e.target.value)}
                       readOnly={fieldsLocked}
                       placeholder="DD/MM/AAAA"
-                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                     />
                   </div>
                   <div className="flex flex-col border-b border-[#bcd] dark:border-slate-700 min-h-0">
@@ -1951,7 +1898,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       onChange={(e) => updateSiniestroField('cinematica', e.target.value)}
                       readOnly={fieldsLocked}
                       placeholder="Ej. Colisión por alcance"
-                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                     />
                   </div>
 
@@ -1964,7 +1911,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       onChange={(e) => updateDemograficosField('tel', e.target.value)}
                       readOnly={fieldsLocked}
                       placeholder="Ej. 686-123-4567"
-                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                     />
                   </div>
                   <div className="flex flex-col border-r border-b sm:border-b-0 border-[#bcd] dark:border-slate-700 min-h-0">
@@ -1975,7 +1922,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       onChange={(e) => updateDemograficosField('ocupacion', e.target.value)}
                       readOnly={fieldsLocked}
                       placeholder="Ej. Empleado / Conductor"
-                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                     />
                   </div>
                   <div className="flex flex-col border-r border-b sm:border-b-0 border-[#bcd] dark:border-slate-700 min-h-0">
@@ -1986,7 +1933,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       onChange={(e) => updateDemograficosField('ecivil', e.target.value)}
                       readOnly={fieldsLocked}
                       placeholder="Soltero(a) / Casado(a)"
-                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                     />
                   </div>
                   <div className="flex flex-col min-h-0">
@@ -1997,7 +1944,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       onChange={(e) => updateDemograficosField('hemotipo', e.target.value)}
                       readOnly={fieldsLocked}
                       placeholder="Ej. O+, A+, B+"
-                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                      className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                     />
                   </div>
                 </div>
@@ -2017,7 +1964,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 {!fieldsLocked && (
                   <div className="bg-[#2E75B6] text-white text-xs px-2.5 py-1 flex flex-wrap items-center gap-1.5">
                     <span className="text-[10px] font-bold uppercase text-white/90">Sugerencias:</span>
-                    {['Dolor precordial', 'Cervicalgia post-colisión', 'Dolor abdominal agudo', 'Traumatismo / Caída', 'Fiebre / Disnea'].map((sug) => (
+                    {motivos.map((sug) => (
                       <button
                         key={sug}
                         type="button"
@@ -2030,7 +1977,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Motivo de Consulta / Ingreso</label>
                     <textarea
@@ -2041,7 +1988,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       readOnly={fieldsLocked}
                       rows={2}
                       className="w-full px-3 py-2 border-0 bg-transparent text-sm focus:bg-blue-50/40 dark:focus:bg-slate-800/40 outline-none resize-none transition"
-                      placeholder="Ej. Dolor torácico opresivo de 2 horas de evolución"
+                      placeholder="Motivo referido por el paciente"
                     />
                   </div>
                 </div>
@@ -2060,7 +2007,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   Semiología, cronología, intensidad del dolor y síntomas acompañantes
                 </div>
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Descripción Detallada del Padecimiento Actual</label>
                     <textarea
@@ -2107,7 +2054,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Diabetes, HTA, Cardiopatías, Cáncer, Nefropatías en línea directa</label>
                     <textarea
@@ -2151,7 +2098,7 @@ export function HistoriaClinicaSuite(props: Props) {
                           onChange={(e) => updateAhfStructured(item.key, e.target.value)}
                           readOnly={fieldsLocked}
                           placeholder="Negado / Familiar"
-                          className="px-1.5 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                          className="px-1.5 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                         />
                       </div>
                     ))}
@@ -2189,7 +2136,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Vivienda, higiene, dieta, tabaquismo, alcoholismo, toxicomanías</label>
                     <textarea
@@ -2235,7 +2182,7 @@ export function HistoriaClinicaSuite(props: Props) {
                           onChange={(e) => updateApnpStructured(item.key, e.target.value)}
                           readOnly={fieldsLocked}
                           placeholder="Adecuado / Negado"
-                          className="px-1.5 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                          className="px-1.5 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                         />
                       </div>
                     ))}
@@ -2276,7 +2223,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col border-b md:border-b-0 md:border-r border-[#bcd] dark:border-slate-700 min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Enfermedades Crónicas, Quirúrgicos, Traumatismos</label>
                     <textarea
@@ -2350,7 +2297,7 @@ export function HistoriaClinicaSuite(props: Props) {
                         onChange={(e) => updateAppStructured(item.key, e.target.value)}
                         readOnly={fieldsLocked}
                         placeholder="Negado / Detalle"
-                        className="px-1.5 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                        className="px-1.5 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                       />
                     </div>
                   ))}
@@ -2383,7 +2330,7 @@ export function HistoriaClinicaSuite(props: Props) {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                  <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                     <div className="flex flex-col min-h-0">
                       <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Fórmula Obstétrica & Antecedentes Ginecológicos</label>
                       <textarea
@@ -2434,7 +2381,7 @@ export function HistoriaClinicaSuite(props: Props) {
                             onChange={(e) => updateAgoStructured(item.key, e.target.value)}
                             readOnly={fieldsLocked}
                             placeholder="—"
-                            className="px-1 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                            className="px-1 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                           />
                         </div>
                       ))}
@@ -2463,7 +2410,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   </div>
 
                   {modalidad === 'pediatrico' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                       <div className="flex flex-col border-r border-b border-[#bcd] dark:border-slate-700 min-h-0">
                         <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Tutor Legal / Responsable</label>
                         <input
@@ -2560,7 +2507,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   )}
 
                   {modalidad === 'rn' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                       <div className="flex flex-col border-r border-b border-[#bcd] dark:border-slate-700 min-h-0">
                         <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Datos Maternos & Rh</label>
                         <input
@@ -2670,7 +2617,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   Cardiovascular, respiratorio, digestivo, neurológico, genitourinario, músculo-esquelético
                 </div>
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Aparatos y Sistemas Interrogados</label>
                     <textarea
@@ -2713,7 +2660,7 @@ export function HistoriaClinicaSuite(props: Props) {
                           onChange={(e) => updateIpasStructured(item.key, e.target.value)}
                           readOnly={fieldsLocked}
                           placeholder="Interrogado y sin alteraciones"
-                          className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                          className="px-2 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                         />
                       </div>
                     ))}
@@ -2735,7 +2682,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 </div>
 
                 {/* Grilla de Somatometría en Vivo */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col border-r border-b border-[#bcd] dark:border-slate-700 min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Peso (kg)</label>
                     <input
@@ -2792,7 +2739,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Exploración Física Segmentaria y General</label>
                     <textarea
@@ -2836,7 +2783,7 @@ export function HistoriaClinicaSuite(props: Props) {
                           onChange={(e) => updateEfStructured(item.key, e.target.value)}
                           readOnly={fieldsLocked}
                           placeholder="Sin alteraciones"
-                          className="px-1.5 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50"
+                          className="px-1.5 py-1 text-xs bg-transparent border-0 outline-none focus:bg-blue-50/50 dark:focus:bg-slate-800/40"
                         />
                       </div>
                     ))}
@@ -2858,7 +2805,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   Resultados de estudios auxiliares diagnósticos (Laboratorio, Rayos X, TAC, USG, ECG)
                 </div>
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Resultados de Estudios Auxiliares</label>
                     <textarea
@@ -2888,7 +2835,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   Diagnóstico principal, problemas clínicos y codificación internacional CIE-10
                 </div>
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col border-b border-[#bcd] dark:border-slate-700 min-h-0">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Diagnóstico(s) o Problema(s) Clínico(s)</label>
                     <textarea
@@ -2937,7 +2884,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   Pronóstico médico y plan de manejo farmacológico y no farmacológico
                 </div>
 
-                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white">
+                <div className="grid grid-cols-1 gap-0 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900">
                   <div className="flex flex-col border-b border-[#bcd] dark:border-slate-700 p-2.5">
                     <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5 mb-1.5">Pronóstico Médico (Para la vida y para la función)</label>
                     {!fieldsLocked && (
@@ -2994,7 +2941,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   <span>14. CIERRE Y FIRMA MÉDICA</span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 border border-[#1F4E79] border-t-0 bg-white p-4 items-center justify-between text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 border border-[#1F4E79] border-t-0 bg-white dark:bg-slate-900 p-4 items-center justify-between text-xs">
                   <div>
                     <span className="font-black text-slate-900 dark:text-white uppercase block">
                       {profile?.nombre || 'Médico Tratante'}
@@ -3056,12 +3003,6 @@ export function HistoriaClinicaSuite(props: Props) {
                 onOpenCie10={() => setShowCie10ContextModal(true)}
                 onInsertEfNormal={handleInsertExamTemplate}
                 onInsertPrescription={handleInsertPrescriptionTable}
-                onAutorellenarNeg={handleAutorellenarNeg}
-                autosaveStatus={autosaveStatus === 'draft' ? 'idle' : autosaveStatus}
-                lastSavedAt={lastSavedAt}
-                onManualSave={activeTemplateDef ? handleSaveActiveFormat : handleSave}
-                isManualSaving={isManualSaving}
-                onPrint={handlePrintCurrentDocument}
                 modalidad={modalidad}
                 dockPosition={toolbarDock}
                 onToggleDock={handleToggleToolbarDock}
@@ -3080,15 +3021,6 @@ export function HistoriaClinicaSuite(props: Props) {
         nota={nota}
         theme={theme}
         profile={profile}
-      />
-
-      <Nom024PrintModal
-        isOpen={showNom024Modal}
-        onClose={() => setShowNom024Modal(false)}
-        patient={patient}
-        theme={theme}
-        profile={profile}
-        nota={nota}
       />
 
       <FormatoEditorModal
@@ -3235,3 +3167,6 @@ export function HistoriaClinicaSuite(props: Props) {
     </div>
   );
 }
+
+
+

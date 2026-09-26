@@ -219,8 +219,28 @@ export function applyAppConfigToDom(config: AppConfig): void {
   applyFontStylesheet(config.fontFamily);
 }
 
+export const UI_PREFERENCES_KEY = 'mediswift_user_ui_preferences';
+
+export function loadCachedConfig(): AppConfig {
+  if (typeof window === 'undefined') return DEFAULT_CONFIG;
+  try {
+    const cached = localStorage.getItem(UI_PREFERENCES_KEY);
+    if (cached) {
+      return normalizeAppConfig(JSON.parse(cached));
+    }
+  } catch {}
+  return DEFAULT_CONFIG;
+}
+
+if (typeof window !== 'undefined') {
+  try {
+    const initialConfig = loadCachedConfig();
+    applyAppConfigToDom(initialConfig);
+  } catch {}
+}
+
 export function useAppConfig() {
-  const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<AppConfig>(loadCachedConfig);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -230,15 +250,29 @@ export function useAppConfig() {
       docRef,
       (snap) => {
         if (snap.exists()) {
-          setConfig(normalizeAppConfig(snap.data() as Partial<AppConfig>));
+          const remote = normalizeAppConfig(snap.data() as Partial<AppConfig>);
+          try {
+            const cachedRaw = localStorage.getItem(UI_PREFERENCES_KEY);
+            if (cachedRaw) {
+              const localOverrides = JSON.parse(cachedRaw);
+              const merged = normalizeAppConfig({ ...remote, ...localOverrides });
+              setConfig(merged);
+              applyAppConfigToDom(merged);
+              setLoading(false);
+              return;
+            }
+          } catch {}
+          setConfig(remote);
+          applyAppConfigToDom(remote);
         } else {
-          setConfig(DEFAULT_CONFIG);
+          const cached = loadCachedConfig();
+          setConfig(cached);
         }
         setError(null);
         setLoading(false);
       },
       (err) => {
-        console.error('Error fetching global config:', err);
+        console.warn('Error fetching global config, using local preferences:', err);
         setError(err.message);
         setLoading(false);
       },
@@ -248,6 +282,9 @@ export function useAppConfig() {
 
   useEffect(() => {
     applyAppConfigToDom(config);
+    try {
+      localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(config));
+    } catch {}
   }, [config]);
 
   return { config, loading, error };

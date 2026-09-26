@@ -1,0 +1,7 @@
+{
+  "orthancUrl": "http://127.0.0.1:8042",
+  "orthancUser": "mediswift",
+  "orthancPassword": "",
+  "storageBucket": "mediswift-hospital.firebasestorage.app",
+  "serviceAccount": ""
+}

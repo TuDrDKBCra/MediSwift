@@ -8,6 +8,7 @@ import {
 } from '../constants/hospitalBranding.ts';
 import { displayFolio } from './patientFolio';
 import type { Patient } from '../types';
+import { openHtmlInPrintWindow } from './printWindowHelper';
 
 function escapeHtml(s: string): string {
   return s
@@ -166,19 +167,10 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
 </body>
 </html>`;
 
-  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-  const win = window.open(url, '_blank', 'noopener,noreferrer,width=920,height=1100');
-  if (!win) {
-    URL.revokeObjectURL(url);
-    alert('El navegador bloqueó la ventana de impresión. Permita ventanas emergentes para ver el documento.');
-    return null;
-  }
-  window.setTimeout(() => {
-    try {
-      URL.revokeObjectURL(url);
-    } catch {
-      /* */
-    }
-  }, 120_000);
-  return win;
+  return openHtmlInPrintWindow(html, {
+    title: doc.title || 'Documento Clínico',
+    width: 920,
+    height: 1100,
+    autoPrint: false,
+  });
 }

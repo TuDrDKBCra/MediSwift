@@ -6,6 +6,7 @@ import type { AppModalsState } from '../../hooks/useAppModals';
 import type { RoleSimulationState } from '../../hooks/useRoleSimulation';
 import { uploadPatientDocument } from '../../utils/patientDocuments';
 import { withSyncedAge } from '../../utils/patientAge';
+import { displayFolio } from '../../utils/patientFolio';
 import { ReceptionModal } from '../ReceptionModal';
 import { PatientEditModal } from '../PatientEditModal';
 import { ChangePasswordModal } from '../ChangePasswordModal';
@@ -43,6 +44,7 @@ export interface AppModalsContainerProps {
     audit?: { profile: UserProfile; identity: SessionIdentity | null },
   ) => Promise<void>;
   setSelectedPatientId: (id: string | null) => void;
+  onPatientReady?: (patientId: string) => void;
   handleDeletePatient: (patientId: string) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
   updateOwnProfile: (updates: Partial<UserProfile>) => Promise<void>;
@@ -75,6 +77,7 @@ export function AppModalsContainer({
   sessionSecurity,
   savePatient,
   setSelectedPatientId,
+  onPatientReady,
   handleDeletePatient,
   changePassword,
   updateOwnProfile,
@@ -126,8 +129,9 @@ export function AppModalsContainer({
           patients={patients}
           onOpenExisting={(patient) => {
             setSelectedPatientId(patient.id);
+            onPatientReady?.(patient.id);
             setShowReceptionModal(false);
-            triggerNotification(`Expediente existente: ${patient.nombre} · ${patient.folioPrefijo && patient.folioNumero ? `${patient.folioPrefijo}${patient.folioNumero}` : patient.id}`);
+            triggerNotification(`Expediente existente: ${patient.nombre} · ${displayFolio(patient)}`);
           }}
           onAddPatient={async ({ patient, identificacionFile, paseMedicoFile }) => {
             if (!profile) throw new Error('Sin sesión activa');
@@ -149,10 +153,11 @@ export function AppModalsContainer({
             }
             await savePatient(record, { profile, identity: sessionIdentity });
             setSelectedPatientId(patient.id);
+            onPatientReady?.(patient.id);
             triggerNotification(
               reingreso
-                ? `Reingreso con folio ${patient.id}: ${patient.nombre}`
-                : `Registrado: ${patient.nombre} · ${patient.id}`,
+                ? `Reingreso: ${patient.nombre} · ${displayFolio(patient)}`
+                : `Registrado: ${patient.nombre} · ${displayFolio(patient)}`,
             );
           }}
           theme={theme}

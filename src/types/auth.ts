@@ -3,6 +3,8 @@ export type UserRole =
   | 'coordinadora_seguros'
   | 'medico'
   | 'farmacia'
+  | 'laboratorio'
+  | 'imagenologia'
   | 'enfermeria'
   | 'director'
   | 'administradora'
@@ -12,12 +14,15 @@ export type UserRole =
 /** Pestañas del expediente del paciente en Urgencias. */
 export type ClinicalTabId =
   | 'hub'
-    | 'signos'
+  | 'signos'
   | 'nota'
-  | 'solicitudes'
+  | 'laboratorio'
+  | 'imagenologia'
+  | 'interconsultas'
+  | 'consentimiento'
+  | 'resultados'
   | 'receta'
   | 'nom004'
-  | 'consentimiento'
   | 'finanzas'
   | 'informe';
 
@@ -50,6 +55,7 @@ export interface UserProfile {
   activo: boolean;
   canDeleteStaff?: boolean;
   canDeletePatient?: boolean;
+  canAssignDoctor?: boolean;
   isDemoAccount?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -66,4 +72,6 @@ export interface UserProfileInput {
   activo: boolean;
   canDeleteStaff?: boolean;
   canDeletePatient?: boolean;
+  canAssignDoctor?: boolean;
 }
+

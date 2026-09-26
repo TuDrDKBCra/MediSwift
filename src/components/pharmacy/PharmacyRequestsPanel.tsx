@@ -3,7 +3,16 @@ import type { Med, Theme } from '../../types';
 import type { PharmacyRequest } from '../../types/pharmacy';
 import { REQUEST_AREA_LABELS } from '../../types/pharmacy';
 import { ROLE_LABELS } from '../../constants/permissions';
-import { Package, CheckCircle, ClipboardCheck } from '../../constants/icons';
+import { evaluateLotStatus, validateMedicationDispatch } from '../../services/pharmacy/inventoryAlertEngine.ts';
+import {
+  Package,
+  CheckCircle,
+  ClipboardCheck,
+  XCircle,
+  AlertTriangle,
+  X,
+  MessageCircle,
+} from '../../constants/icons';
 
 interface Props {
   theme: Theme;
@@ -11,10 +20,14 @@ interface Props {
   loading?: boolean;
   medStock: Med[];
   readOnly?: boolean;
-  onAccept: (request: PharmacyRequest) => Promise<void>;
+  onAccept: (request: PharmacyRequest, notes?: string) => Promise<void>;
   onReject?: (request: PharmacyRequest, notes?: string) => Promise<void>;
-  onDispatch: (request: PharmacyRequest) => Promise<void>;
+  onCancel?: (request: PharmacyRequest, notes?: string) => Promise<void>;
+  onDispatch: (request: PharmacyRequest, options?: { adminOverride?: boolean }) => Promise<void>;
+  userRole?: string;
 }
+
+type FilterTab = 'todas' | 'pendientes' | 'aceptadas' | 'rechazadas';
 
 function RequestCard({
   req,
@@ -22,8 +35,8 @@ function RequestCard({
   medStock,
   readOnly,
   busy,
-  onAccept,
-  onReject,
+  userRole,
+  onOpenActionModal,
   onDispatch,
 }: {
   req: PharmacyRequest;
@@ -31,35 +44,103 @@ function RequestCard({
   medStock: Med[];
   readOnly?: boolean;
   busy: boolean;
-  onAccept: (r: PharmacyRequest) => Promise<void>;
-  onReject?: (r: PharmacyRequest) => Promise<void>;
-  onDispatch: (r: PharmacyRequest) => Promise<void>;
+  userRole?: string;
+  onOpenActionModal: (req: PharmacyRequest, type: 'accept' | 'reject' | 'cancel') => void;
+  onDispatch: (r: PharmacyRequest, options?: { adminOverride?: boolean }) => Promise<void>;
 }) {
   const status = req.status ?? 'pendiente';
+  const [adminOverride] = useState(false);
+  const isAuthorizedAdmin = ['administradora', 'director', 'admin', 'administrador'].includes(
+    String(userRole || '').toLowerCase().trim()
+  );
+
+  const effectiveAdminOverride = adminOverride && isAuthorizedAdmin;
+
+  const itemValidations = req.items.map((item) => {
+    const med = medStock.find((m) => m.id === item.medId);
+    const lotStatus = med ? evaluateLotStatus(med.fechaCaducidad) : null;
+    const validation = validateMedicationDispatch(med, item.cantidad);
+    return { item, med, lotStatus, validation };
+  });
+
+  const hasExpiredLot = itemValidations.some((v) => v.lotStatus?.isExpired);
+  const blockedValidation = itemValidations.find((v) => !v.validation.canDispatch);
+  const canDispatchAll = itemValidations.every((v) => v.validation.canDispatch);
 
   return (
-    <li className="p-4">
+    <li className={`p-4 transition ${status === 'rechazada' ? 'bg-red-500/5' : ''}`}>
       <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
         <div>
           <p className={`font-bold text-sm ${theme.text}`}>{req.patientNombre}</p>
           <p className={`text-xs ${theme.muted}`}>Folio {req.patientId}</p>
         </div>
-        <span className="text-[10px] font-bold uppercase px-2 py-1 rounded bg-mdc-blue/15 text-mdc-blue dark:bg-mdc-teal/20 dark:text-mdc-teal">
-          {REQUEST_AREA_LABELS[req.area]}
-        </span>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-mdc-blue/15 text-mdc-blue dark:bg-mdc-teal/20 dark:text-mdc-teal">
+            {REQUEST_AREA_LABELS[req.area]}
+          </span>
+          {status === 'pendiente' && (
+            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400">
+              Pendiente
+            </span>
+          )}
+          {status === 'aceptada' && (
+            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+              Aceptada
+            </span>
+          )}
+          {status === 'rechazada' && (
+            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-red-600/20 text-red-600 dark:text-red-400">
+              Rechazada
+            </span>
+          )}
+          {status === 'despachado' && (
+            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-blue-500/20 text-blue-600 dark:text-blue-400">
+              Despachada
+            </span>
+          )}
+        </div>
       </div>
+
       <p className={`text-xs mb-2 ${theme.muted}`}>
         Solicitó: <strong className={theme.text}>{req.requestedBy}</strong> · {ROLE_LABELS[req.requesterRole]}
+        {req.createdAt && (
+          <span className="opacity-75">
+            {' '}· {new Date(req.createdAt).toLocaleString('es-MX', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}
+          </span>
+        )}
       </p>
-      <ul className={`text-sm space-y-1 mb-3 ${theme.text}`}>
-        {req.items.map((item, i) => {
-          const stock = medStock.find((m) => m.id === item.medId)?.stock;
+
+      <ul className={`text-sm space-y-1.5 mb-3 ${theme.text}`}>
+        {itemValidations.map(({ item, med, lotStatus }, i) => {
+          const stock = med?.stock;
           return (
-            <li key={i} className="flex justify-between gap-2">
-              <span>
-                {item.medicamento} — {item.indicacion}
+            <li key={i} className="flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/40">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-medium">
+                  {item.medicamento} — {item.indicacion}
+                </span>
                 <span className={`text-xs ${theme.muted}`}> (×{item.cantidad})</span>
-              </span>
+                {med?.lote && (
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                    Lote: {med.lote}
+                  </span>
+                )}
+                {lotStatus?.isExpired && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white animate-pulse">
+                    LOTE VENCIDO ({Math.abs(lotStatus.daysRemaining)}d)
+                  </span>
+                )}
+                {lotStatus?.isNearExpiration && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950">
+                    Near Expiration ({lotStatus.daysRemaining}d)
+                  </span>
+                )}
+                {lotStatus?.isExpiringSoon && !lotStatus?.isNearExpiration && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                    Expiring Soon ({lotStatus.daysRemaining}d)
+                  </span>
+                )}
+              </div>
               {stock !== undefined && (
                 <span className={`text-xs shrink-0 ${stock < item.cantidad ? 'text-red-500 font-bold' : theme.muted}`}>
                   Stock: {stock}
@@ -69,46 +150,131 @@ function RequestCard({
           );
         })}
       </ul>
+
+      {/* Nota u observación registrada */}
+      {req.notes && (
+        <div
+          className={`text-xs p-2.5 rounded-lg mb-3 flex items-start gap-2 border ${
+            status === 'rechazada'
+              ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300'
+              : 'bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900/60 text-teal-800 dark:text-teal-300'
+          }`}
+        >
+          {status === 'rechazada' ? (
+            <AlertTriangle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+          ) : (
+            <MessageCircle className="w-4 h-4 shrink-0 text-teal-500 mt-0.5" />
+          )}
+          <div>
+            <span className="font-bold">
+              {status === 'rechazada' ? 'Motivo de rechazo / negativa:' : 'Nota de farmacia:'}
+            </span>{' '}
+            <span>{req.notes}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Alerta de Lote Vencido (Advertencia) */}
+      {status === 'aceptada' && hasExpiredLot && (
+        <div className="text-xs p-3 rounded-lg mb-3 border bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <p className="font-bold text-amber-700 dark:text-amber-400">
+                Advertencia: Lote Caducado Detectado
+              </p>
+              <p className="mt-0.5">
+                Esta solicitud contiene medicamentos con lote caducado. Se recomienda revisar antes de despachar.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {!readOnly && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {status === 'pendiente' && (
             <>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => onAccept(req)}
-                className="his-btn-secondary text-xs min-h-[44px] flex items-center gap-1.5 disabled:opacity-50"
+                onClick={() => onOpenActionModal(req, 'accept')}
+                className="his-btn-secondary text-xs flex items-center gap-1.5 disabled:opacity-50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
               >
-                <ClipboardCheck className="w-4 h-4" strokeWidth={1.75} />
+                <ClipboardCheck className="w-4 h-4 text-emerald-600" strokeWidth={2} />
                 {busy ? 'Procesando…' : 'Aceptar solicitud'}
               </button>
-              {onReject && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onReject(req)}
-                  className="his-btn-ghost text-xs min-h-[44px] flex items-center gap-1.5 text-red-600 disabled:opacity-50"
-                >
-                  {busy ? 'Procesando…' : 'Rechazar'}
-                </button>
-              )}
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onOpenActionModal(req, 'reject')}
+                className="his-btn-secondary text-xs flex items-center gap-1.5 disabled:opacity-50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 border-red-200 dark:border-red-900/40"
+              >
+                <XCircle className="w-4 h-4 text-red-500" strokeWidth={2} />
+                {busy ? 'Procesando…' : 'Dar negativa / Rechazar'}
+              </button>
             </>
           )}
+
           {status === 'aceptada' && (
             <button
               type="button"
-              disabled={busy}
-              onClick={() => onDispatch(req)}
-              className="his-btn-primary text-xs flex items-center gap-1.5 disabled:opacity-50"
+              disabled={busy || !canDispatchAll}
+              onClick={() => onDispatch(effectiveAdminOverride ? ({ ...req, adminOverride: true } as unknown as PharmacyRequest) : req, { adminOverride: effectiveAdminOverride })}
+              className={`text-xs flex items-center gap-1.5 disabled:opacity-50 ${
+                effectiveAdminOverride
+                  ? 'his-btn-secondary border-amber-500 text-amber-700 dark:text-amber-400 font-bold'
+                  : 'his-btn-primary'
+              }`}
+              title={blockedValidation?.validation.reason}
             >
               <CheckCircle className="w-4 h-4" strokeWidth={1.75} />
-              {busy ? 'Procesando…' : 'Despachar y actualizar inventario'}
+              {busy
+                ? 'Procesando…'
+                : adminOverride
+                  ? 'Despachar con Excepción Admin'
+                  : !canDispatchAll
+                    ? 'Despacho Bloqueado (Lote Vencido)'
+                    : 'Despachar y actualizar inventario'}
             </button>
           )}
         </div>
       )}
+
       {status === 'aceptada' && req.acceptedBy && (
-        <p className={`text-[10px] mt-2 ${theme.muted}`}>Aceptada por {req.acceptedBy}</p>
+        <p className={`text-[10px] mt-2 ${theme.muted}`}>
+          Aceptada por <span className="font-semibold">{req.acceptedBy}</span>
+          {req.acceptedAt && ` · ${new Date(req.acceptedAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`}
+        </p>
+      )}
+
+      {status === 'rechazada' && req.rejectedBy && (
+        <p className={`text-[10px] mt-2 text-red-600 dark:text-red-400`}>
+          Rechazada por <span className="font-semibold">{req.rejectedBy}</span>
+          {req.rejectedAt && ` · ${new Date(req.rejectedAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`}
+        </p>
+      )}
+
+      {status === 'despachado' && req.dispatchedBy && (
+        <p className={`text-[10px] mt-2 text-blue-600 dark:text-blue-400`}>
+          Despachada por <span className="font-semibold">{req.dispatchedBy}</span>
+          {req.dispatchedAt && ` · ${new Date(req.dispatchedAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`}
+        </p>
+      )}
+
+      {readOnly && status === 'pendiente' && onOpenActionModal && (
+        <div className="flex flex-wrap items-center gap-2 mt-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onOpenActionModal(req, 'cancel')}
+            className="his-btn-secondary text-xs flex items-center gap-1.5 disabled:opacity-50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 border-red-200 dark:border-red-900/40"
+          >
+            <XCircle className="w-4 h-4 text-red-500" strokeWidth={2} />
+            {busy ? 'Procesando…' : 'Cancelar solicitud (Médico)'}
+          </button>
+        </div>
       )}
     </li>
   );
@@ -122,119 +288,122 @@ export function PharmacyRequestsPanel({
   readOnly,
   onAccept,
   onReject,
-  onDispatch,
-}: Props) {
-  const [processingId, setProcessingId] = useState<string | null>(null);
+      {/* Modal de Acción (Aceptar con nota / Dar negativa con motivo) */}
+      {actionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            className={`w-full max-w-lg rounded-2xl border shadow-2xl p-5 ${theme.panel} ${theme.border} space-y-4`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pharmacy-modal-title"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {actionModal.type === 'accept' ? (
+                  <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    <ClipboardCheck className="w-5 h-5" />
+                  </div>
+                ) : (
+                  <div className="p-2 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
+                    <XCircle className="w-5 h-5" />
+                  </div>
+                )}
+                <div>
+                  <h4 id="pharmacy-modal-title" className={`font-black text-base ${theme.text}`}>
+                    {actionModal.type === 'accept'
+                      ? 'Aceptar solicitud de medicamentos'
+                      : 'Dar negativa a solicitud médica'}
+                  </h4>
+                  <p className={`text-xs ${theme.muted}`}>
+                    Paciente: <strong className={theme.text}>{actionModal.req.patientNombre}</strong> (Folio {actionModal.req.patientId})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseActionModal}
+                disabled={submittingAction}
+                className={`p-1 rounded-lg ${theme.muted} hover:${theme.text}`}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-  const wrapAction = useCallback(
-    async (req: PharmacyRequest, action: (r: PharmacyRequest) => Promise<void>) => {
-      if (processingId) return;
-      setProcessingId(req.id);
-      try {
-        await action(req);
-      } catch (e) {
-        console.error(e);
-        throw e;
-      } finally {
-        setProcessingId(null);
-      }
-    },
-    [processingId],
-  );
-
-  const handleAccept = useCallback(
-    (req: PharmacyRequest) => wrapAction(req, onAccept),
-    [wrapAction, onAccept],
-  );
-
-  const handleDispatch = useCallback(
-    (req: PharmacyRequest) => wrapAction(req, onDispatch),
-    [wrapAction, onDispatch],
-  );
-
-  const handleReject = useCallback(
-    (req: PharmacyRequest) => (onReject ? wrapAction(req, onReject) : Promise.resolve()),
-    [wrapAction, onReject],
-  );
-
-  const pending = requests.filter((r) => (r.status ?? 'pendiente') === 'pendiente');
-  const accepted = requests.filter((r) => r.status === 'aceptada');
-
-  if (loading) {
-    return <p className={`text-sm ${theme.muted}`}>Cargando solicitudes…</p>;
-  }
-
-  return (
-    <div className={`rounded-xl border ${theme.border} overflow-hidden`}>
-      <div className={`px-4 py-3 border-b flex items-center justify-between ${theme.border} ${theme.panelAlt}`}>
-        <div className="flex items-center gap-2">
-          <Package className="w-5 h-5 text-mdc-teal" strokeWidth={1.75} />
-          <h3 className={`font-bold text-sm ${theme.text}`}>Solicitudes de medicamentos e insumos</h3>
-        </div>
-        <div className="flex gap-2">
-          {pending.length > 0 && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500 text-white">
-              {pending.length} nuevas
-            </span>
-          )}
-          {accepted.length > 0 && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-mdc-teal text-white">
-              {accepted.length} por despachar
-            </span>
-          )}
-        </div>
-      </div>
-
-      {pending.length === 0 && accepted.length === 0 ? (
-        <p className={`p-6 text-sm text-center ${theme.muted}`}>No hay solicitudes pendientes.</p>
-      ) : (
-        <div className="max-h-[520px] overflow-y-auto">
-          {pending.length > 0 && (
-            <>
-              <p className={`px-4 py-2 text-xs font-bold uppercase ${theme.muted} bg-slate-50 dark:bg-slate-900/50`}>
-                Por aceptar
-              </p>
-              <ul className="divide-y divide-slate-200 dark:divide-slate-700">
-                {pending.map((req) => (
-                  <RequestCard
-                    key={req.id}
-                    req={req}
-                    theme={theme}
-                    medStock={medStock}
-                    readOnly={readOnly}
-                    busy={processingId === req.id}
-                    onAccept={handleAccept}
-                    onReject={onReject ? handleReject : undefined}
-                    onDispatch={handleDispatch}
-                  />
+            {/* Resumen de insumos requeridos */}
+            <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${theme.border} bg-slate-50 dark:bg-slate-900/50`}>
+              <p className={`font-bold uppercase text-[10px] ${theme.muted}`}>Medicamentos solicitados:</p>
+              <ul className="space-y-1">
+                {actionModal.req.items.map((it, idx) => (
+                  <li key={idx} className="flex justify-between">
+                    <span className={theme.text}>
+                      • {it.medicamento} — {it.indicacion}
+                    </span>
+                    <span className="font-bold text-slate-500 dark:text-slate-400">×{it.cantidad}</span>
+                  </li>
                 ))}
               </ul>
-            </>
-          )}
-          {accepted.length > 0 && (
-            <>
-              <p className={`px-4 py-2 text-xs font-bold uppercase ${theme.muted} bg-emerald-50 dark:bg-emerald-950/30`}>
-                Aceptadas — listas para despacho
-              </p>
-              <ul className="divide-y divide-slate-200 dark:divide-slate-700">
-                {accepted.map((req) => (
-                  <RequestCard
-                    key={req.id}
-                    req={req}
-                    theme={theme}
-                    medStock={medStock}
-                    readOnly={readOnly}
-                    busy={processingId === req.id}
-                    onAccept={handleAccept}
-                    onReject={onReject ? handleReject : undefined}
-                    onDispatch={handleDispatch}
-                  />
-                ))}
-              </ul>
-            </>
-          )}
+            </div>
+
+            {/* Input de nota u observación */}
+            <div>
+              <label className={`block text-xs font-bold mb-1.5 ${theme.text}`}>
+                {actionModal.type === 'accept'
+                  ? 'Nota u observación de farmacia (opcional):'
+                  : 'Motivo de la negativa / rechazo (observación para el médico):'}
+              </label>
+              <textarea
+                value={actionNotes}
+                onChange={(e) => setActionNotes(e.target.value)}
+                rows={3}
+                placeholder={
+                  actionModal.type === 'accept'
+                    ? 'Ej. Se autoriza entrega de genérico intercambiable; disponible en bodega...'
+                    : 'Ej. Medicamento agotado temporalmente en almacén; requiere cambio de principio activo...'
+                }
+                className={`w-full p-2.5 text-xs rounded-xl border ${theme.input} focus:outline-none focus:ring-2 focus:ring-mdc-teal`}
+                autoFocus
+              />
+            </div>
+
+            {/* Acciones del Modal */}
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={submittingAction}
+                onClick={handleCloseActionModal}
+                className="his-btn-secondary text-xs px-4 py-2"
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="button"
+                disabled={submittingAction}
+                onClick={handleConfirmAction}
+                className={`text-xs px-4 py-2 font-bold rounded-xl text-white transition disabled:opacity-50 flex items-center gap-1.5 shadow-sm ${
+                  actionModal.type === 'accept'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-red-600 hover:bg-red-700'
+                }`}
+              >
+                {submittingAction ? (
+                  'Guardando…'
+                ) : actionModal.type === 'accept' ? (
+                  <>
+                    <ClipboardCheck className="w-4 h-4" />
+                    Confirmar y Aceptar
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-4 h-4" />
+                    Confirmar Negativa
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

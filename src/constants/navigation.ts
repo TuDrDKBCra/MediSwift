@@ -6,6 +6,10 @@ export type AppSection =
   | 'urgencias'
   | 'pacientes'
   | 'farmacia'
+  | 'compras'
+  | 'laboratorio'
+  | 'imagenologia'
+  | 'agenda'
   | 'reportes'
   | 'aseguradoras'
   | 'comunicacion'
@@ -16,9 +20,13 @@ export type AppSection =
 /** Módulos del HIS (Apariencia y Configuración se abren desde el menú de usuario). */
 export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; shortLabel?: string }[] = [
   { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', icon: NAV_ICONS.inicio },
+  { id: 'agenda', label: 'Agenda Quirúrgica', shortLabel: 'Agenda', icon: NAV_ICONS.agenda },
   { id: 'urgencias', label: 'Admisión / Triage', shortLabel: 'Admisión', icon: NAV_ICONS.urgencias },
   { id: 'pacientes', label: 'Pacientes', shortLabel: 'Pacientes', icon: NAV_ICONS.pacientes },
   { id: 'farmacia', label: 'Farmacia', shortLabel: 'Farmacia', icon: NAV_ICONS.farmacia },
+  { id: 'compras', label: 'Compras y Proveedores', shortLabel: 'Compras', icon: NAV_ICONS.compras },
+  { id: 'laboratorio', label: 'Laboratorio', shortLabel: 'Laboratorio', icon: NAV_ICONS.laboratorio },
+  { id: 'imagenologia', label: 'Imagenología', shortLabel: 'Imagenología', icon: NAV_ICONS.imagenologia },
   { id: 'aseguradoras', label: 'Seguros', shortLabel: 'Seguros', icon: NAV_ICONS.aseguradoras },
   { id: 'reportes', label: 'Reportes', shortLabel: 'Reportes', icon: NAV_ICONS.reportes },
   { id: 'comunicacion', label: 'Comunicación', shortLabel: 'Chat', icon: NAV_ICONS.comunicacion },
@@ -28,9 +36,13 @@ export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; sh
 /** Barra principal: un solo menú, sin duplicar Chat / Reportes / Usuarios. */
 export const PRIMARY_NAV: AppSection[] = [
   'inicio',
+  'agenda',
   'urgencias',
   'pacientes',
   'farmacia',
+  'compras',
+  'laboratorio',
+  'imagenologia',
   'aseguradoras',
 ];
 

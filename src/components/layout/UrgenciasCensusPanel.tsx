@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Patient, Theme } from '../../types';
 import type { HospitalBed } from '../../types/beds';
 import { useBedContext } from '../../contexts/BedContext';
@@ -119,15 +119,19 @@ export function UrgenciasCensusPanel({
   showConsult = true,
 }: Props) {
   const { beds } = useBedContext();
+  const [bedFilter, setBedFilter] = useState<'all' | 'disponible' | 'ocupada'>('all');
 
-  const urgBeds = useMemo(
-    () => beds.filter((b) => URGENCIAS_AREAS.has(b.areaId)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.code.localeCompare(b.code)),
-    [beds],
-  );
-  const hospBeds = useMemo(
-    () => beds.filter((b) => HOSP_AREAS.has(b.areaId)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.code.localeCompare(b.code)),
-    [beds],
-  );
+  const urgBeds = useMemo(() => {
+    let list = beds.filter((b) => URGENCIAS_AREAS.has(b.areaId));
+    if (bedFilter !== 'all') list = list.filter((b) => b.status === bedFilter);
+    return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.code.localeCompare(b.code));
+  }, [beds, bedFilter]);
+  
+  const hospBeds = useMemo(() => {
+    let list = beds.filter((b) => HOSP_AREAS.has(b.areaId));
+    if (bedFilter !== 'all') list = list.filter((b) => b.status === bedFilter);
+    return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.code.localeCompare(b.code));
+  }, [beds, bedFilter]);
 
   const inConsult = useMemo(
     () =>
@@ -144,7 +148,34 @@ export function UrgenciasCensusPanel({
       {showBeds && (
         <>
           <div>
-            <h2 className={`text-sm font-black ${theme.text}`}>Camas · disponibilidad</h2>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h2 className={`text-sm font-black ${theme.text}`}>Camas · disponibilidad</h2>
+              {!compact && (
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => setBedFilter('all')}
+                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition ${bedFilter === 'all' ? 'bg-mdc-blue text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                  >
+                    Todas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBedFilter('disponible')}
+                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition ${bedFilter === 'disponible' ? 'bg-emerald-500 text-white shadow-sm' : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'}`}
+                  >
+                    Libres
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBedFilter('ocupada')}
+                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition ${bedFilter === 'ocupada' ? 'bg-red-500 text-white shadow-sm' : 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30'}`}
+                  >
+                    Ocupadas
+                  </button>
+                </div>
+              )}
+            </div>
             {!compact && (
               <p className={`text-[11px] ${theme.muted}`}>
                 Verde libre · rojo ocupada · ámbar limpieza · violeta reservada · gris mantenimiento

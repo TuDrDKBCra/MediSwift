@@ -7,6 +7,7 @@ import type { UserProfile } from '../../types/auth';
 import {
   Calculator,
   Bed,
+  Menu,
   Printer,
   ChevronRight,
   ChevronLeft,
@@ -15,9 +16,6 @@ import {
   X,
 } from '../../constants/icons';
 import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
-import { FormatoEditorModal } from '../clinical/FormatoEditorModal';
-import { Nom024PrintModal } from '../clinical/Nom024PrintModal';
-import { ClinicalActionDropdown } from '../clinical/ClinicalActionDropdown';
 import { openPatientWristbandPrint } from '../../utils/wristbandPrint';
 import { useBedContext } from '../../contexts/BedContext';
 import { HOSPITAL_CLINICAL_AREAS } from '../../types/beds';
@@ -31,9 +29,8 @@ interface Props {
   canDelete?: boolean;
   onEditDemographics?: () => void;
   onDelete?: () => void;
-  onClosePatient?: () => void;
-  onOpenHistoriaClinica?: (tipo?: string) => void;
-  onSelectClinicalFormat?: (formatId: string) => void;
+  /** En la nota clínica las calculadoras viven en la cabecera de la hoja, para no duplicarlas. */
+  showCalculators?: boolean;
 }
 
 export function PatientQuickToolsRail({
@@ -44,9 +41,7 @@ export function PatientQuickToolsRail({
   canDelete,
   onEditDemographics,
   onDelete,
-  onClosePatient,
-  onOpenHistoriaClinica,
-  onSelectClinicalFormat,
+  showCalculators = true,
 }: Props) {
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -73,28 +68,11 @@ export function PatientQuickToolsRail({
     });
   };
 
-  const [showCalculators, setShowCalculators] = useState(false);
+  const [calculatorsOpen, setCalculatorsOpen] = useState(false);
   const [showBedModal, setShowBedModal] = useState(false);
-  const [showFormatEditor, setShowFormatEditor] = useState(false);
-  const [formatEditorId, setFormatEditorId] = useState<string>('sol_lab');
-  const [showFormatCatalog, setShowFormatCatalog] = useState(false);
-
   const { beds, assignPatientToBed, transferPatientBed, unassignPatientFromBed } = useBedContext();
   const currentBed = beds.find((b) => b.patientId === patient.id || b.id === patient.camaId);
   const availableBeds = beds.filter((b) => b.status === 'disponible' || b.id === currentBed?.id);
-
-  const openFormatEditor = (id?: string) => {
-    if (onSelectClinicalFormat && id) {
-      onSelectClinicalFormat(id);
-      return;
-    }
-    if (id && id.startsWith('hc') && onOpenHistoriaClinica) {
-      onOpenHistoriaClinica(id);
-      return;
-    }
-    if (id) setFormatEditorId(id);
-    setShowFormatEditor(true);
-  };
 
   const handleAssignBed = async (targetBedId: string) => {
     try {
@@ -134,7 +112,7 @@ export function PatientQuickToolsRail({
         aria-label="Abrir herramientas del paciente"
         title="Herramientas clínicas"
       >
-        <Calculator className="w-5 h-5" aria-hidden />
+        <Menu className="w-5 h-5" aria-hidden />
       </button>
 
       <OverlayPortal open={mobileOpen}>
@@ -164,20 +142,6 @@ export function PatientQuickToolsRail({
               </button>
             </div>
             <div className="space-y-1.5">
-              <ClinicalActionDropdown
-                patient={patient}
-                profile={profile}
-                buttonLabel="Formatos / Imprimir"
-                onOpenFormatEditor={(id) => {
-                  closeMobile();
-                  openFormatEditor(id);
-                }}
-                onOpenNom024Modal={() => {
-                  closeMobile();
-                  setShowFormatCatalog(true);
-                }}
-                className="w-full"
-              />
               <button
                 type="button"
                 onClick={() => {
@@ -198,16 +162,18 @@ export function PatientQuickToolsRail({
               >
                 <Printer className="w-4 h-4" /> Brazalete
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  closeMobile();
-                  setShowCalculators(true);
-                }}
-                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation"
-              >
-                <Calculator className="w-4 h-4" /> Calculadoras
-              </button>
+              {showCalculators && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobile();
+                    setCalculatorsOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation"
+                >
+                  <Calculator className="w-4 h-4" /> Calculadoras
+                </button>
+              )}
               {canEditDemographics && onEditDemographics && (
                 <button
                   type="button"
@@ -220,16 +186,16 @@ export function PatientQuickToolsRail({
                   <Pencil className="w-4 h-4" /> Editar datos
                 </button>
               )}
-              {onClosePatient && (
+              {canDelete && onDelete && (
                 <button
                   type="button"
                   onClick={() => {
                     closeMobile();
-                    onClosePatient();
+                    onDelete();
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-bold border border-red-500/60 bg-red-950/60 text-white min-h-[48px]"
+                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border border-rose-900/50 text-rose-200 bg-rose-950/40 min-h-[48px]"
                 >
-                  <X className="w-4 h-4" /> Cerrar paciente
+                  <Trash2 className="w-4 h-4" /> Eliminar
                 </button>
               )}
             </div>
@@ -264,15 +230,6 @@ export function PatientQuickToolsRail({
             Turno
           </div>
         )}
-
-        <ClinicalActionDropdown
-          patient={patient}
-          profile={profile}
-          buttonLabel={collapsed ? '' : 'Formatos / Imprimir'}
-          onOpenFormatEditor={openFormatEditor}
-          onOpenNom024Modal={() => setShowFormatCatalog(true)}
-          className="w-full"
-        />
 
         <button
           type="button"
@@ -310,19 +267,21 @@ export function PatientQuickToolsRail({
           {!collapsed && <span className="truncate">Brazalete</span>}
         </button>
 
-        <button
-          type="button"
-          onClick={() => setShowCalculators(true)}
-          className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border ${
-            isDark
-              ? 'bg-slate-900/60 hover:bg-slate-800 text-teal-300 border-teal-500/30'
-              : 'bg-white hover:bg-slate-100 text-teal-700 border-teal-200 shadow-2xs'
-          } ${collapsed ? 'justify-center' : ''}`}
-          title="Calculadoras clínicas (TFG, Déficit de agua, Alvarado, CURB-65)"
-        >
-          <Calculator className="w-4 h-4 shrink-0 text-teal-400" />
-          {!collapsed && <span className="truncate">Calculadoras</span>}
-        </button>
+        {showCalculators && (
+          <button
+            type="button"
+            onClick={() => setCalculatorsOpen(true)}
+            className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border ${
+              isDark
+                ? 'bg-slate-900/60 hover:bg-slate-800 text-teal-300 border-teal-500/30'
+                : 'bg-white hover:bg-slate-100 text-teal-700 border-teal-200 shadow-2xs'
+            } ${collapsed ? 'justify-center' : ''}`}
+            title="Calculadoras clínicas (TFG, Déficit de agua, Alvarado, CURB-65)"
+          >
+            <Calculator className="w-4 h-4 shrink-0 text-teal-400" />
+            {!collapsed && <span className="truncate">Calculadoras</span>}
+          </button>
+        )}
 
         <div className="pt-2 border-t border-slate-700/50 space-y-1.5">
           {!collapsed && (
@@ -342,19 +301,13 @@ export function PatientQuickToolsRail({
               {!collapsed && <span className="truncate">Eliminar</span>}
             </button>
           )}
-          {onClosePatient && (
-            <button type="button" onClick={onClosePatient} className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-bold transition border border-red-500/60 bg-red-950/60 hover:bg-red-900 text-white ${collapsed ? 'justify-center' : ''}`} title="Cerrar expediente del paciente">
-              <X className="w-4 h-4 shrink-0 text-red-300" />
-              {!collapsed && <span className="truncate">Cerrar Paciente</span>}
-            </button>
-          )}
         </div>
       </div>
 
     </aside>
 
-      {showCalculators && (
-        <ClinicalCalculatorsModal onClose={() => setShowCalculators(false)} patient={patient} theme={isDark ? darkTheme : lightTheme} />
+      {calculatorsOpen && (
+        <ClinicalCalculatorsModal onClose={() => setCalculatorsOpen(false)} patient={patient} theme={isDark ? darkTheme : lightTheme} />
       )}
 
       {showBedModal && (
@@ -408,8 +361,6 @@ export function PatientQuickToolsRail({
         </div>
       )}
 
-      <FormatoEditorModal isOpen={showFormatEditor} onClose={() => setShowFormatEditor(false)} patient={patient} profile={profile} initialFormatId={formatEditorId} />
-      <Nom024PrintModal isOpen={showFormatCatalog} onClose={() => setShowFormatCatalog(false)} patient={patient} theme={isDark ? darkTheme : lightTheme} profile={profile} />
     </>
   );
 }

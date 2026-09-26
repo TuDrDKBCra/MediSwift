@@ -20,6 +20,32 @@ import {
   EMPTY_PATIENT_FILTERS,
   type PatientFilterState,
 } from '../utils/patientSearch';
+import { displayFolio } from '../utils/patientFolio';
+
+const EN_CURSO = new Set([
+  'Registrado',
+  'Pendiente de autorización',
+  'En toma de signos vitales',
+  'En consulta',
+  'En espera de medicamentos',
+  'En sala de espera',
+  'Hospitalizado',
+  'Ambulatorio',
+]);
+
+function esDeHoy(patient: Patient): boolean {
+  const raw = patient.fechaIngreso || '';
+  const parsed = new Date(raw);
+  const hoy = new Date();
+  if (!Number.isNaN(parsed.getTime()) && raw.length > 8) {
+    return parsed.getFullYear() === hoy.getFullYear()
+      && parsed.getMonth() === hoy.getMonth()
+      && parsed.getDate() === hoy.getDate();
+  }
+  const dia = String(hoy.getDate()).padStart(2, '0');
+  const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+  return raw.includes(`${dia}/${mes}/${hoy.getFullYear()}`) || raw.includes(`${hoy.getFullYear()}-${mes}-${dia}`);
+}
 
 interface Props {
   patients: Patient[];
@@ -48,6 +74,7 @@ export function PatientsView({
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewMode, setViewMode] = useState<'camas' | 'directorio' | 'papelera'>('directorio');
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
+  const [soloHoy, setSoloHoy] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeMenuPatientId, setActiveMenuPatientId] = useState<string | null>(null);
   const [menuCoords, setMenuCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -94,8 +121,10 @@ export function PatientsView({
         { includeAnulados: true },
       );
     }
-    return applyPatientFilters(patients, filters);
-  }, [patients, filters, viewMode]);
+    const list = applyPatientFilters(patients, filters);
+    if (!soloHoy) return list;
+    return list.filter((p) => EN_CURSO.has(p.estado) && esDeHoy(p));
+  }, [patients, filters, viewMode, soloHoy]);
 
   // Manejo de multiselección
   const allFilteredSelected =
@@ -180,7 +209,9 @@ export function PatientsView({
             Pacientes
           </h1>
           <p className={`text-xs ${theme.muted}`}>
-            {patients.filter((p) => !p.anulado).length} expedientes activos
+            {viewMode === 'directorio' && soloHoy
+              ? `${filteredPatients.length} en curso hoy`
+              : `${patients.filter((p) => !p.anulado).length} expedientes`}
           </p>
         </div>
 
@@ -250,7 +281,12 @@ export function PatientsView({
       ) : (
         <HisPanel
           title="Directorio e Historial de Pacientes"
-          subtitle={`${filteredPatients.length} de ${patients.length} registros mostrados`}
+          subtitle={soloHoy ? `${filteredPatients.length} pacientes de hoy, todavía en atención` : `${filteredPatients.length} registros`}
+          actions={viewMode === 'directorio' ? (
+            <button type="button" className="text-xs font-bold text-mdc-teal" onClick={() => setSoloHoy((v) => !v)}>
+              {soloHoy ? 'Ver historial completo' : 'Solo los de hoy'}
+            </button>
+          ) : undefined}
         >
           <div className="mb-4 space-y-3">
             <PatientSearchFilters theme={theme} filters={filters} insurers={insurers} onChange={setFilters} />
@@ -506,7 +542,7 @@ export function PatientsView({
                         onClick={() => openFromList(p.id)}
                         className="py-2.5 pr-3 font-mono text-mdc-blue dark:text-teal-400 font-bold text-xs cursor-pointer"
                       >
-                        {p.id}
+                        {displayFolio(p)}
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}

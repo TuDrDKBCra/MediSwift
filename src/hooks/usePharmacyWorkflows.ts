@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import type { User } from 'firebase/auth';
-import type { Notification } from '../types';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import type { Med, Notification } from '../types';
 import type { UserRole } from '../types/auth';
 import type { SessionIdentity } from '../types/comms';
 import { requestAreaForRole } from '../types/pharmacy';
@@ -9,6 +11,8 @@ import type {
   PharmacyRequestItem,
   RequestArea,
 } from '../types/pharmacy';
+import { validateMedicationDispatch } from '../services/pharmacy/inventoryAlertEngine.ts';
+import type { MedicationDispatchOptions } from '../types/pharmacyLots.ts';
 
 export interface UsePharmacyWorkflowsOptions {
   user: User | null;
@@ -16,6 +20,7 @@ export interface UsePharmacyWorkflowsOptions {
   senderName: string;
   sessionIdentity?: SessionIdentity | null;
   canRequestPharmacy: boolean;
+  medStock?: Med[];
   createRequest: (data: {
     patientId: string;
     patientNombre: string;
@@ -27,8 +32,9 @@ export interface UsePharmacyWorkflowsOptions {
     requesterRole: UserRole;
   }) => Promise<string | void>;
 
-  markAccepted: (id: string, by: string) => Promise<void>;
-  markRejected: (id: string, by: string, notes?: string) => Promise<void>;
+  markAccepted: (id: string, by: string, notes?: string) => Promise<void>;
+  markRejected?: (id: string, by: string, notes?: string) => Promise<void>;
+  markCancelled?: (id: string, by: string, notes?: string) => Promise<void>;
   markDispatched: (id: string, by: string) => Promise<void>;
   decrementMedStock: (
     medId: string,
@@ -49,65 +55,85 @@ export function usePharmacyWorkflows({
   senderName,
   sessionIdentity = null,
   canRequestPharmacy,
+  medStock,
   createRequest,
   markAccepted,
   markRejected,
-  markDispatched,
-  decrementMedStock,
-  triggerNotification,
-}: UsePharmacyWorkflowsOptions) {
-  const handlePharmacyRequest = useCallback(
-    async (patientId: string, patientNombre: string, items: PharmacyRequestItem[]) => {
-      if (!user || !effectiveRole || !canRequestPharmacy || !items.length) return;
-      await createRequest({
-        patientId,
-        patientNombre,
-        area: requestAreaForRole(effectiveRole),
-        items,
-        requestedBy: senderName,
-        requestedByUid: user.uid,
-        requestedStaffId: sessionIdentity?.staffId ?? null,
-        requesterRole: effectiveRole,
-      });
-      triggerNotification('Solicitud enviada a farmacia', 'success');
-    },
-    [
-      user,
-      effectiveRole,
-      canRequestPharmacy,
-      createRequest,
-      senderName,
-      sessionIdentity,
-      triggerNotification,
-    ],
-  );
-
-  const handleAcceptRequest = useCallback(
-    async (request: PharmacyRequest, _notes?: string) => {
+    async (request: PharmacyRequest, notes?: string) => {
       const status = request.status ?? 'pendiente';
-      if (status !== 'pendiente') throw new Error('La solicitud ya fue procesada');
-      await markAccepted(request.id, senderName);
-      triggerNotification('Solicitud aceptada — lista para despacho');
+      if (status !== 'pendiente') {
+        triggerNotification('La solicitud ya se encuentra procesada', 'warning');
+        return;
+      }
+      await markAccepted(request.id, senderName, notes);
+      triggerNotification('Solicitud aceptada — lista para despacho', 'success');
     },
     [markAccepted, senderName, triggerNotification],
   );
 
   const handleRejectRequest = useCallback(
     async (request: PharmacyRequest, notes?: string) => {
-      const status = request.status ?? 'pendiente';
-      if (status !== 'pendiente') throw new Error('La solicitud ya fue procesada');
-      await markRejected(request.id, senderName, notes);
-      triggerNotification('Solicitud rechazada / cancelada', 'warning');
+      if (markRejected) {
+        await markRejected(request.id, senderName, notes);
+      }
+      triggerNotification('Solicitud rechazada/denegada por farmacia', 'warning');
     },
     [markRejected, senderName, triggerNotification],
   );
 
+  const handleCancelRequest = useCallback(
+    async (request: PharmacyRequest, notes?: string) => {
+      const status = request.status ?? 'pendiente';
+      if (status !== 'pendiente') {
+        triggerNotification('Solo se pueden cancelar solicitudes pendientes', 'warning');
+        return;
+      }
+      if (markCancelled) {
+        await markCancelled(request.id, senderName, notes);
+      }
+      triggerNotification('Solicitud cancelada exitosamente', 'success');
+    },
+    [markCancelled, senderName, triggerNotification],
+  );
+
   const handleDispatchRequest = useCallback(
-    async (request: PharmacyRequest, _notes?: string) => {
+    async (
+      request: PharmacyRequest,
+      options?: MedicationDispatchOptions & { medStock?: Med[] },
+    ) => {
       const status = request.status ?? 'pendiente';
       if (status !== 'aceptada') {
         throw new Error('Primero debe aceptar la solicitud antes de despachar');
       }
+
+      const availableMeds = options?.medStock ?? medStock ?? [];
+
+      // Strict validation before executing decrementMedStock
+      for (const item of request.items) {
+        let foundMed = availableMeds.find((m) => m.id === item.medId);
+
+        if (!foundMed) {
+          try {
+            const snap = await getDoc(doc(db, 'meds', item.medId));
+            if (snap.exists()) {
+              foundMed = { id: snap.id, ...(snap.data() as any) } as Med;
+            }
+          } catch (e) {
+            console.warn(`[PharmacyWorkflows] Could not fetch med doc ${item.medId}:`, e);
+          }
+        }
+
+        if (foundMed) {
+          const validation = validateMedicationDispatch(foundMed, item.cantidad);
+
+          if (!validation.canDispatch) {
+            const reason = validation.reason || `Despacho bloqueado para ${item.medicamento}`;
+            triggerNotification(reason, 'error');
+            throw new Error(reason);
+          }
+        }
+      }
+
       for (const item of request.items) {
         await decrementMedStock(item.medId, item.cantidad, {
           patientId: request.patientId,
@@ -119,23 +145,23 @@ export function usePharmacyWorkflows({
       await markDispatched(request.id, senderName);
       triggerNotification(
         'Medicamentos despachados e inventario actualizado con registro de trazabilidad',
+        'success',
       );
     },
-    [decrementMedStock, markDispatched, senderName, triggerNotification],
+    [decrementMedStock, effectiveRole, markDispatched, medStock, senderName, triggerNotification],
   );
 
   const handlePharmacyAction = useCallback(
     async (
-      action: (request: PharmacyRequest, notes?: string) => Promise<void>,
+      action: (request: PharmacyRequest, ...args: any[]) => Promise<void>,
       request: PharmacyRequest,
-      notes?: string,
+      ...args: any[]
     ) => {
       try {
-        await action(request, notes);
+        await action(request, ...args);
       } catch (e) {
-        console.error(e);
+        console.error('Error en acción de farmacia:', e);
         triggerNotification(e instanceof Error ? e.message : 'Error en farmacia', 'error');
-        throw e;
       }
     },
     [triggerNotification],
@@ -145,7 +171,12 @@ export function usePharmacyWorkflows({
     handlePharmacyRequest,
     handleAcceptRequest,
     handleRejectRequest,
+<<<<<<< HEAD
+=======
+    handleCancelRequest,
+>>>>>>> fefd23f (feat: implementar predicciones ML clínicas, dashboard ejecutivo, kiosco y refactor UX/UI)
     handleDispatchRequest,
     handlePharmacyAction,
   };
 }
+

@@ -189,9 +189,18 @@ export function generateAutoCharges(
     });
   }
 
-  // D. Consulta de Urgencias / Valoración Médica Inicial
+  // D. Consulta de urgencias. Solo si hubo atención real.
+  // Un alta o un registro vacío no inventa el cargo de $850.
+  const estadosConConsulta = new Set([
+    'En consulta',
+    'En toma de signos vitales',
+    'En espera de medicamentos',
+    'En sala de espera',
+    'Hospitalizado',
+    'Ambulatorio',
+  ]);
   const isEnAtencion =
-    patient.estado !== 'Registrado' ||
+    estadosConConsulta.has(patient.estado || '') ||
     Boolean(patient.signosVitales?.ta) ||
     Boolean(patient.historiaClinicaCompleta);
 

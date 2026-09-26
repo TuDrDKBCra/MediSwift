@@ -6,14 +6,20 @@ import { CLINICAL_EVENT_LABELS } from '../constants/clinicalWorkflow';
 import { parseNotaFromPatient } from '../types/nom004';
 import { openPrintableClinicalPopup } from './printDocumentPopup';
 import { printAcheSwiftHistoriaClinica } from './printAcheSwiftHc';
+import { printAcheSwiftNotaEvolucion } from './printAcheSwiftEvol';
+import { printAcheSwiftNotaInterconsulta } from './printAcheSwiftInterconsulta';
+import { printAcheSwiftHcPed } from './printAcheSwiftHcPed';
+import { printAcheSwiftHcRn } from './printAcheSwiftHcRn';
+import { openHtmlInPrintWindow } from './printWindowHelper';
+
+
 import {
   escapeHtml,
   physicianFromProfile,
-  printConsentimientoInformado,
   printHojaEnfermeria,
   printHojaIndicaciones,
   printNotaEgreso,
-  printNotaEvolucion,
+  printConsentimientoInformado,
   printNotaIngresoHospitalizacion,
   printNotaIngresoUrgencias,
   printNotaQuirurgica,
@@ -105,19 +111,7 @@ export function printOfficialByEventType(
       );
       return;
     case 'nota_evolucion':
-      printNotaEvolucion(
-        patient,
-        {
-          subjetivo: body || nota.padecimientoActual,
-          objetivo: nota.exploracionFisica,
-          analisis: nota.diagnostico,
-          codigoCie10: nota.codigoCie10,
-          plan: nota.tratamientoPlan,
-          pronostico: nota.pronostico,
-        },
-        undefined,
-        physician,
-      );
+      printAcheSwiftNotaEvolucion(patient, nota, opts?.profile, body);
       return;
     case 'nota_ingreso_urgencias':
       printNotaIngresoUrgencias(patient, nota, undefined, physician);
@@ -221,12 +215,7 @@ function asVitals(patient: Patient): string {
   </div>`;
 }
 function openAsDocWin(title: string, body: string): void {
-  const win = window.open('', '_blank', 'width=880,height=1100,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');
-  if (!win) {
-    alert('Permite ventanas emergentes para visualizar el documento.');
-    return;
-  }
-  win.document.write(`<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -251,8 +240,8 @@ function openAsDocWin(title: string, body: string): void {
   </div>
   ${body}
 </body>
-</html>`);
-  win.document.close();
+</html>`;
+  openHtmlInPrintWindow(html, { title, width: 880, height: 1100 });
 }
 
 function printAcheMirror(
@@ -403,7 +392,8 @@ export function printOfficialByTemplateId(
       );
       return true;
     case 'sol_interconsulta':
-      return printAcheMirror(patient, templateId, vals, opts?.profile);
+      printAcheSwiftNotaInterconsulta(patient, vals, opts?.profile);
+      return true;
     case 'sol_consentimiento':
       printConsentimientoInformado(
         patient,
@@ -436,7 +426,15 @@ export function printOfficialByTemplateId(
     case 'nota_hc':
       printAcheSwiftHistoriaClinica(patient, nota, opts?.profile);
       return true;
+    case 'nota_hc_ped':
+      printAcheSwiftHcPed(patient, nota, opts?.profile);
+      return true;
+    case 'nota_hc_rn':
+      printAcheSwiftHcRn(patient, nota, opts?.profile);
+      return true;
     case 'nota_evolucion':
+      printAcheSwiftNotaEvolucion(patient, nota, opts?.profile, vals.subjetivo);
+      return true;
     case 'nota_ingreso':
     case 'nota_egreso':
     case 'nota_triage':

@@ -11,7 +11,7 @@ import {
 } from '../constants/clinicalWorkflow';
 import {
   currentVisitEvents,
-  groupEventsByDay,
+  groupEventsByEpisode,
   hasHistoriaClinicaInicial,
   makeClinicalEvent,
   appendClinicalEvent,
@@ -67,9 +67,9 @@ export function PatientVisitHub({
   const hasAltaEvent = (patient.eventosClinicos ?? []).some((e) => e.type === 'nota_alta');
 
   const visitEvents = useMemo(() => currentVisitEvents(patient), [patient]);
-  const byDay = useMemo(
-    () => groupEventsByDay(patient.eventosClinicos ?? []),
-    [patient.eventosClinicos],
+  const byEpisode = useMemo(
+    () => groupEventsByEpisode(patient),
+    [patient],
   );
 
   const registerAction = (type: ClinicalEventType, extra?: { body?: string; altaMotivo?: string }) => {
@@ -346,7 +346,7 @@ export function PatientVisitHub({
                 Más formatos
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="flex flex-col gap-1.5">
               {FOLLOW_UP_ACTIONS.map((a) => {
                 const isNotaAlta = a.id === 'nota_alta';
                 return (
@@ -361,21 +361,21 @@ export function PatientVisitHub({
                         }
                         registerAction(a.id);
                       }}
-                      className={`text-left p-3 rounded-xl border transition min-h-[72px] ${theme.border} ${theme.panelAlt} hover:border-mdc-teal disabled:opacity-50 ${
+                      className={`text-left px-3 py-2 rounded-lg border transition min-h-[44px] flex items-center justify-between ${theme.border} ${theme.panelAlt} hover:border-mdc-teal disabled:opacity-50 ${
                         isNotaAlta && showAltaMotivoSelector
-                          ? 'border-mdc-teal ring-2 ring-mdc-teal/30 bg-teal-50/10'
+                          ? 'border-mdc-teal ring-1 ring-mdc-teal/30 bg-teal-50/10'
                           : ''
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className={`block text-sm font-bold ${theme.text}`}>{a.label}</span>
-                        {isNotaAlta && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400">
-                            {showAltaMotivoSelector ? '▲ Ocultar motivos' : '▼ Seleccionar motivo'}
-                          </span>
-                        )}
+                      <div className="flex items-baseline gap-2 overflow-hidden flex-1 mr-2">
+                        <span className={`block text-sm font-bold truncate ${theme.text}`}>{a.label}</span>
+                        <span className={`block text-[11px] truncate ${theme.muted}`}>{a.description}</span>
                       </div>
-                      <span className={`block text-[11px] mt-0.5 ${theme.muted}`}>{a.description}</span>
+                      {isNotaAlta && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400 shrink-0">
+                          {showAltaMotivoSelector ? '▲ Ocultar' : '▼ Motivo'}
+                        </span>
+                      )}
                     </button>
 
                     {/* Selector desplegable de Motivo de Alta: Solo aparece al hacer click en Nota de alta */}
@@ -433,59 +433,55 @@ export function PatientVisitHub({
         {panel === 'historial' && (
           <div className="space-y-4" role="tabpanel" id="visit-panel-historial" aria-labelledby="visit-tab-historial">
             <p className={`text-sm ${theme.muted}`}>
-              Historial digital agrupado por día. Incluye hospitalizaciones y notas previas.
+              Historial digital estructurado por episodios de atención (Hospitalizaciones y Notas de Consulta).
             </p>
-            {(patient.hospitalizaciones ?? []).length > 0 && (
-              <div>
-                <h4 className={`text-xs font-bold uppercase mb-2 ${theme.muted}`}>Hospitalizaciones</h4>
-                <ul className="space-y-2 mb-4">
-                  {(patient.hospitalizaciones ?? []).map((h) => (
-                    <li key={h.id} className={`p-3 rounded-lg border text-sm ${theme.border}`}>
-                      <span className="font-semibold">
-                        {new Date(h.fechaIngreso).toLocaleDateString('es-MX')}
-                        {h.fechaEgreso
-                          ? ` → ${new Date(h.fechaEgreso).toLocaleDateString('es-MX')}`
-                          : ' (activa)'}
-                      </span>
-                      {h.altaMotivo && (
-                        <span className={`block text-xs ${theme.muted}`}>
-                          {altaMotivoLabel(h.altaMotivo)}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {byDay.length === 0 ? (
-              <p className={`text-sm ${theme.muted}`}>Sin eventos clínicos registrados aún.</p>
+            {byEpisode.length === 0 ? (
+              <p className={`text-sm ${theme.muted}`}>Sin historial clínico registrado aún.</p>
             ) : (
-              byDay.map(({ day, items }) => (
-                <div key={day}>
-                  <h4 className={`text-xs font-bold uppercase mb-2 text-mdc-blue`}>
-                    {new Date(`${day}T12:00:00`).toLocaleDateString('es-MX', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric',
-                    })}
-                  </h4>
-                  <ul className="space-y-2 border-l-2 border-mdc-teal/40 pl-3">
-                    {visibleEvents(items).map((e) => (
-                      <ClinicalDocRow
-                        key={e.id}
-                        theme={theme}
-                        title={e.title}
-                        subtitle={`${new Date(e.createdAt).toLocaleTimeString('es-MX', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}${e.createdBy ? ` · ${e.createdBy}` : ''}${e.altaMotivo ? ` · ${altaMotivoLabel(e.altaMotivo)}` : ''}`}
-                        createdAt={e.createdAt}
-                        isAdmin={isAdmin}
-                        canWrite={canWrite && !readOnly}
-                        deleted={e.deleted}
-                        onView={() => previewEvent(e)}
-                        onEdit={() => setEditing({ kind: 'event', id: e.id, title: e.title, body: e.body || '' })}
+              byEpisode.map((ep) => (
+                <div key={ep.id} className={`p-4 rounded-xl border ${ep.type === 'ingreso' ? 'bg-blue-50/30 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800' : `${theme.border} ${theme.panelAlt}`}`}>
+                  <div className="mb-4">
+                    <h4 className={`text-sm font-bold uppercase flex items-center gap-2 ${ep.type === 'ingreso' ? 'text-mdc-blue dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                      {ep.type === 'ingreso' ? <ClipboardList className="w-4 h-4" /> : <Calendar className="w-4 h-4" />}
+                      {ep.title}
+                    </h4>
+                    <p className={`text-xs mt-1 font-semibold ${theme.muted}`}>
+                      {ep.type === 'ingreso' ? (
+                        <>
+                          {new Date(ep.startDate).toLocaleDateString('es-MX')}
+                          {ep.endDate ? ` → ${new Date(ep.endDate).toLocaleDateString('es-MX')}` : ' (Actual)'}
+                          {ep.altaMotivo && ` · ${altaMotivoLabel(ep.altaMotivo as any)}`}
+                        </>
+                      ) : (
+                        new Date(`${ep.startDate}T12:00:00`).toLocaleDateString('es-MX', {
+                          weekday: 'long',
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                        })
+                      )}
+                    </p>
+                  </div>
+                  
+                  {ep.items.length === 0 ? (
+                    <p className={`text-xs italic ${theme.muted}`}>Sin documentos en este episodio.</p>
+                  ) : (
+                    <ul className="space-y-2 border-l-2 border-mdc-teal/40 pl-3">
+                      {visibleEvents(ep.items).map((e) => (
+                        <ClinicalDocRow
+                          key={e.id}
+                          theme={theme}
+                          title={e.title}
+                          subtitle={`${new Date(e.createdAt).toLocaleTimeString('es-MX', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}${e.createdBy ? ` · ${e.createdBy}` : ''}${e.altaMotivo ? ` · ${altaMotivoLabel(e.altaMotivo)}` : ''}`}
+                          createdAt={e.createdAt}
+                          isAdmin={isAdmin}
+                          canWrite={canWrite && !readOnly}
+                          deleted={e.deleted}
+                          onView={() => previewEvent(e)}
+                          onEdit={() => setEditing({ kind: 'event', id: e.id, title: e.title, body: e.body || '' })}
                         onDelete={() => {
                           if (!confirm('¿Eliminar este documento? Quedará huella (30 min).')) return;
                           saveEventPatch(
@@ -516,6 +512,7 @@ export function PatientVisitHub({
                       />
                     ))}
                   </ul>
+                  )}
                 </div>
               ))
             )}

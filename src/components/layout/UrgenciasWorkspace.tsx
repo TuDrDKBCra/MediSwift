@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { Theme, Patient, Med } from '../../types';
 import type { ServicePrice } from '../../types/settings';
 import type { UserProfile, ClinicalTabId } from '../../types/auth';
@@ -18,8 +18,7 @@ const HistoriaClinicaSuite = lazy(() =>
   import('../clinical/HistoriaClinicaSuite').then((m) => ({ default: m.HistoriaClinicaSuite })),
 );
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
-import { SolicitudesTab } from '../SolicitudesTab';
-import { RecetaTab } from '../RecetaTab';
+import { ResultadosTab } from '../clinical/ResultadosTab';
 import { Nom004Tab } from '../Nom004Tab';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { ChevronRight } from '../../constants/icons';
@@ -59,6 +58,8 @@ export interface UrgenciasWorkspaceProps {
   onDeletePatient: () => void;
   onSavePatient: (updatedPatient: Partial<Patient> & { id: string }) => Promise<void>;
   onPharmacyRequest?: (patientId: string, patientNombre: string, items: PharmacyRequestItem[]) => Promise<void>;
+  onCancelPharmacyRequest?: (req: import('../../types/pharmacy').PharmacyRequest) => Promise<void>;
+  pharmacyRequests?: import('../../types/pharmacy').PharmacyRequest[];
   onNewPatient: () => void;
   onViewClinicalTab?: (tab: ClinicalTabId) => void;
 }
@@ -81,11 +82,11 @@ export function UrgenciasWorkspace({
   canChangeStatus,
   canDeletePatient,
   canEditPatientDemographics,
-  canRequestPharmacy,
+  canRequestPharmacy: _canRequestPharmacy,
   uiProfile,
   senderName: _senderName,
-  medStock,
-  medStockLoading,
+  medStock: _medStock,
+  medStockLoading: _medStockLoading,
   servicePrices: _servicePrices,
   setIsSidebarOpen,
   setSearchQuery,
@@ -96,11 +97,26 @@ export function UrgenciasWorkspace({
   onStatusChange,
   onDeletePatient,
   onSavePatient,
-  onPharmacyRequest,
+  onPharmacyRequest: _onPharmacyRequest,
+  onCancelPharmacyRequest: _onCancelPharmacyRequest,
+  pharmacyRequests: _pharmacyRequests = [],
   onNewPatient,
   onViewClinicalTab,
 }: UrgenciasWorkspaceProps) {
   const hcFocus = activeTab === 'nota';
+
+  const [showSaveToast, setShowSaveToast] = useState(false);
+
+  const handleSavePatient = async (updatedPatient: Partial<Patient> & { id: string }) => {
+    try {
+      await onSavePatient(updatedPatient);
+      setShowSaveToast(true);
+      setTimeout(() => setShowSaveToast(false), 3000);
+    } catch (err) {
+      console.error(err);
+      throw err;
+    }
+  };
 
   // Atajos 1–5 del expediente clínico (MODULOS_HIS), respetando allowedTabs
   useEffect(() => {
@@ -229,7 +245,7 @@ export function UrgenciasWorkspace({
                     } catch {}
                   }}
                   compact={true}
-                  onSavePatient={onSavePatient}
+                  onSavePatient={handleSavePatient}
                 />
               );
             })()}
@@ -268,14 +284,14 @@ export function UrgenciasWorkspace({
                       <PatientVisitHub patient={activePatient} theme={theme} readOnly={tabReadOnly} canWrite={!tabReadOnly} onOpenTab={(tab) => {
                         onViewClinicalTab?.(tab as ClinicalTabId);
                         onTabChange(tab);
-                      }} onSave={onSavePatient} actorName={uiProfile?.nombre} profile={uiProfile} />
+                      }} onSave={handleSavePatient} actorName={uiProfile?.nombre} profile={uiProfile} />
                     </div>
                   )}
 
                   {activeTab === 'signos' && (
                     <SignosVitalesTab
                       patient={activePatient}
-                      onSave={onSavePatient}
+                      onSave={handleSavePatient}
                       theme={theme}
                       readOnly={tabReadOnly}
                       profile={uiProfile}
@@ -287,7 +303,7 @@ export function UrgenciasWorkspace({
                         <Suspense fallback={<div className="p-6 text-sm opacity-70">Cargando historia clínica…</div>}>
                         <HistoriaClinicaSuite
                           patient={activePatient}
-                          onSave={onSavePatient}
+                          onSave={handleSavePatient}
                           theme={theme}
                           readOnly={tabReadOnly}
                           profile={uiProfile}
@@ -296,45 +312,16 @@ export function UrgenciasWorkspace({
                       </ClinicalErrorBoundary>
                     </div>
                   )}
-                  {activeTab === 'solicitudes' && (
-                    <SolicitudesTab
+                  {activeTab === 'resultados' && (
+                    <ResultadosTab
                       patient={activePatient}
-                      onSave={onSavePatient}
                       theme={theme}
-                      readOnly={tabReadOnly}
-                      profile={uiProfile}
-                    />
-                  )}
-                  {activeTab === 'receta' && (
-                    <RecetaTab
-                      patient={activePatient}
-                      onSave={onSavePatient}
-                      onPharmacyRequest={
-                        canRequestPharmacy && onPharmacyRequest
-                          ? (items) =>
-                              onPharmacyRequest(activePatient.id, activePatient.nombre, items)
-                          : undefined
-                      }
-                      medStock={medStock}
-                      medStockLoading={medStockLoading}
-                      theme={theme}
-                      readOnly={tabReadOnly}
-                      profile={uiProfile}
                     />
                   )}
                   {activeTab === 'nom004' && (
                     <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
                   )}
-                  {activeTab === 'consentimiento' && (
-                    <SolicitudesTab
-                      patient={activePatient}
-                      onSave={onSavePatient}
-                      theme={theme}
-                      readOnly={tabReadOnly}
-                      profile={uiProfile}
-                      initialSubTab="consentimiento"
-                    />
-                  )}
+{/* Duplicate consentimiento removed */}
                 </main>
               </div>
               {/* Barra secundaria vertical de herramientas a la derecha */}
@@ -359,6 +346,7 @@ export function UrgenciasWorkspace({
                     localStorage.setItem(`mediswift_active_format_${activePatient.id}`, id);
                   } catch {}
                 }}
+                showCalculators={activeTab !== 'nota'}
               />
             </div>
             ) : (
@@ -411,8 +399,20 @@ export function UrgenciasWorkspace({
           </main>
         )}
       </div>
+
+      {showSaveToast && (
+        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 font-bold">
+            <svg className="w-5 h-5 text-emerald-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+            Guardado clínicamente confirmado
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
 
 

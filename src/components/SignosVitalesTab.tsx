@@ -191,7 +191,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
         }
       >
         {/* Captura de signos vitales numéricos */}
-        <div className={`grid grid-cols-2 lg:grid-cols-3 gap-4 ${fieldsLocked ? 'opacity-95' : ''}`}>
+        <div className={`signos-form grid grid-cols-2 lg:grid-cols-3 gap-4 ${fieldsLocked ? 'opacity-95' : ''}`}>
           <div>
             <Input
               label="T/A (mmHg)"
@@ -199,7 +199,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               value={signos.ta || ''}
               onChange={handleChange}
               theme={theme}
-              placeholder="120/80"
+              placeholder=""
               readOnly={fieldsLocked}
             />
             {clinicalCalculations.pam && (
@@ -216,7 +216,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               value={signos.fc || ''}
               onChange={handleChange}
               theme={theme}
-              placeholder="75"
+              placeholder=""
               readOnly={fieldsLocked}
             />
             {clinicalCalculations.shockIndex && (
@@ -237,7 +237,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             value={signos.fr || ''}
             onChange={handleChange}
             theme={theme}
-            placeholder="16"
+            placeholder=""
             readOnly={fieldsLocked}
           />
 
@@ -248,7 +248,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               value={signos.temp || ''}
               onChange={handleChange}
               theme={theme}
-              placeholder="36.5"
+              placeholder=""
               readOnly={fieldsLocked}
             />
             {clinicalCalculations.tempStatus && (
@@ -265,7 +265,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               value={signos.satO2 || ''}
               onChange={handleChange}
               theme={theme}
-              placeholder="98"
+              placeholder=""
               readOnly={fieldsLocked}
             />
             {clinicalCalculations.satStatus && (
@@ -282,7 +282,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               value={signos.glucosa || ''}
               onChange={handleChange}
               theme={theme}
-              placeholder="100"
+              placeholder=""
               readOnly={fieldsLocked}
             />
             {clinicalCalculations.glucStatus && (
@@ -299,7 +299,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               value={signos.peso || ''}
               onChange={handleChange}
               theme={theme}
-              placeholder="70"
+              placeholder=""
               readOnly={fieldsLocked}
             />
           </div>
@@ -311,7 +311,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               value={signos.talla || ''}
               onChange={handleChange}
               theme={theme}
-              placeholder="170"
+              placeholder=""
               readOnly={fieldsLocked}
             />
             {clinicalCalculations.imcStatus && (

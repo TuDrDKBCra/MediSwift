@@ -1,0 +1,23 @@
+{
+  "Name": "MediSwift",
+  "DicomAet": "MEDISWIFT",
+  "DicomPort": 4242,
+  "DicomServerEnabled": true,
+  "DicomAlwaysAllowEcho": true,
+  "DicomAlwaysAllowStore": true,
+  "DicomAlwaysAllowFind": false,
+  "DicomAlwaysAllowGet": false,
+  "DicomAlwaysAllowMove": false,
+  "DicomCheckCalledAet": false,
+  "DicomCheckModalityHost": false,
+  "DicomModalities": {
+    "FUJI": ["FCRXL2", "192.168.1.50", 104]
+  },
+  "StableAge": 5,
+  "RemoteAccessAllowed": false,
+  "HttpPort": 8042,
+  "AuthenticationEnabled": true,
+  "Plugins": ["C:/Program Files/Orthanc Server/Plugins"],
+  "PythonScript": "C:/Users/Jose/Desktop/Proyectos/MedicaCiudad/tools/dicom-bridge/orthanc_callback.py",
+  "PythonVerbose": true
+}

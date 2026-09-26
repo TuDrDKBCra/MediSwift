@@ -1,0 +1,307 @@
+import type { Patient } from '../types';
+import type { UserProfile } from '../types/auth';
+import type { NotaMedicaNom004 } from '../types/nom004';
+import { parseNotaFromPatient } from '../types/nom004';
+import {
+  HOSPITAL_NAME,
+  HOSPITAL_ADDRESS,
+  HOSPITAL_PHONE,
+  HOSPITAL_LOGO_BASE64,
+} from '../constants/hospitalBranding';
+import { escapeHtml } from './print';
+import { displayFolio } from './patientFolio';
+import { ageLabel } from './patientAge';
+
+/** Estilos CSS clonados fielmente de Ache-Swift (doc_evol) */
+const ACHE_SWIFT_EVOL_CSS = `
+  @page {
+    size: letter portrait;
+    margin: 10mm 12mm 12mm 12mm;
+  }
+  :root {
+    --blue: #1F4E79;
+    --blue2: #2E75B6;
+    --light: #D6E3F0;
+    --yellow: #FFF2CC;
+    --border: #bcd;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    color: #111;
+    margin: 0;
+    padding: 16px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    background: #f1f5f9;
+  }
+  .doc-container {
+    max-width: 860px;
+    margin: 0 auto;
+    background: #ffffff;
+    padding: 18px 24px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    border-radius: 4px;
+  }
+  @media print {
+    body {
+      background: #fff;
+      padding: 0;
+    }
+    .doc-container {
+      max-width: 100%;
+      box-shadow: none;
+      padding: 0;
+      margin: 0;
+    }
+    .no-print {
+      display: none !important;
+    }
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid var(--blue);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .header .logo-box img {
+    height: 75px;
+    width: auto;
+    display: inline-block;
+  }
+  .header h2 {
+    color: var(--blue);
+    font-size: 18px;
+    letter-spacing: 2px;
+    margin: 0;
+    font-weight: 800;
+    text-transform: uppercase;
+    text-align: right;
+  }
+
+  .sec {
+    background: var(--blue);
+    color: white;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 3.5px 8px;
+    margin: 8px 0 0;
+    border-radius: 2px 2px 0 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .grid {
+    display: grid;
+    gap: 0;
+    border: 1px solid var(--blue);
+    border-top: none;
+  }
+  .g3 { grid-template-columns: 1fr 1fr 1fr; }
+  .g6 { grid-template-columns: repeat(6, 1fr); }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    min-height: 0;
+  }
+  .field:last-child {
+    border-right: none;
+  }
+  .field.full {
+    grid-column: 1 / -1;
+    border-right: none;
+  }
+  .field label {
+    background: var(--light);
+    font-weight: 700;
+    font-size: 8.5px;
+    padding: 2px 5px;
+    color: #1a3a5c;
+    text-transform: uppercase;
+    border-bottom: 1px solid #d0deee;
+  }
+  .field .val {
+    padding: 4px 6px;
+    font-size: 11.5px;
+    min-height: 22px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #0f172a;
+  }
+
+  .ne-sv-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--blue);
+    border-top: none;
+    border-bottom: none;
+  }
+  .ne-sv-grid .field {
+    border-bottom: 1px solid var(--border);
+  }
+  .ne-sv-grid .field:nth-child(4n) {
+    border-right: none;
+  }
+
+  .ne-block-label {
+    background: var(--blue2);
+    color: white;
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    margin-top: 8px;
+    border-radius: 2px 2px 0 0;
+  }
+  .ne-block-body {
+    border: 1px solid var(--blue);
+    border-top: none;
+    padding: 6px 8px;
+    min-height: 40px;
+    font-size: 11.5px;
+    white-space: pre-wrap;
+    color: #0f172a;
+  }
+
+  .doc-footer-static {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1.5px solid var(--blue);
+    text-align: center;
+    font-size: 10px;
+    color: #555;
+    line-height: 1.35;
+  }
+`;
+
+function renderField(label: string, value?: unknown, full = false): string {
+  const v = value != null && String(value).trim() ? String(value) : '—';
+  return `<div class="field ${full ? 'full' : ''}"><label>${escapeHtml(label)}</label><div class="val">${escapeHtml(v)}</div></div>`;
+}
+function renderBlock(label: string, value?: unknown): string {
+  const v = value != null && String(value).trim() ? String(value) : '—';
+  return `<div class="ne-block-label">${escapeHtml(label)}</div><div class="ne-block-body">${escapeHtml(v)}</div>`;
+}
+
+export function printAcheSwiftNotaEvolucion(
+  patient: Patient,
+  notaIn?: NotaMedicaNom004,
+  profile?: UserProfile | null,
+  body?: string
+): void {
+  const nota = notaIn || parseNotaFromPatient(patient.historiaClinicaNom004, typeof patient.notaMedica === 'string' ? patient.notaMedica : '');
+  const acheData: Record<string, unknown> = (patient.acheSwift?.data as Record<string, unknown>) || {};
+  const sv = patient.signosVitales || {};
+  const soma = nota.somatometria || {};
+
+  const apellidoPaterno = patient.apellidoPaterno || (acheData.apellido_paterno as string) || '';
+  const apellidoMaterno = patient.apellidoMaterno || (acheData.apellido_materno as string) || '';
+  const nombres = patient.primerNombre || patient.nombre || (acheData.nombres as string) || '';
+  const edad = ageLabel(patient) || (acheData.edad as string) || (patient.edad ? `${patient.edad} años` : '—');
+  const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || (acheData.genero as string) || '—';
+  
+  const peso = soma.peso || (acheData.peso as string) || (sv as { peso?: string }).peso || '—';
+  const talla = soma.talla || (acheData.talla as string) || (sv as { talla?: string }).talla || '—';
+  const imc = soma.imc || (acheData.imc as string) || (sv as { imc?: string }).imc || '—';
+  const pa = sv.ta || (acheData.pa as string) || '—';
+  const fc = sv.fc || (acheData.fc as string) || '—';
+  const fr = sv.fr || (acheData.fr as string) || '—';
+  const temp = sv.temp || (acheData.temp as string) || '—';
+  const sato2 = sv.satO2 || (acheData.sato2 as string) || '—';
+
+  const medNombre = profile?.nombre || patient.notaFirma?.nombre || (acheData.med_nombre as string) || 'Médico de guardia';
+  const medCedula = profile?.cedulaProfesional || patient.notaFirma?.cedula || (acheData.med_cedula as string) || '—';
+  const medEspecialidad = profile?.especialidad || (acheData.med_universidad as string) || 'Medicina General';
+  
+  const win = window.open('', '_blank', 'width=940,height=1100,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');
+  if (!win) {
+    alert('Permita ventanas emergentes para visualizar la Nota.');
+    return;
+  }
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Nota de Evolución — ${escapeHtml(patient.nombre || 'Paciente')}</title>
+  <style>${ACHE_SWIFT_EVOL_CSS}</style>
+</head>
+<body>
+  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.3);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Formato Ache-Swift Oficial</span>
+      <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">NOTA DE EVOLUCIÓN · ${escapeHtml(patient.nombre || 'PACIENTE')}</strong>
+      <span style="font-size:11px;color:#94a3b8;margin-left:6px;">Folio: ${escapeHtml(displayFolio(patient))}</span>
+    </div>
+    <div style="display:flex;gap:8px;shrink-0;">
+      <button type="button" onclick="window.print()" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">🖨️ Imprimir / PDF</button>
+      <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">✕ Cerrar</button>
+    </div>
+  </div>
+
+  <div class="doc-container">
+    <div class="header">
+      <div class="logo-box">
+        <img src="${HOSPITAL_LOGO_BASE64}" alt="${escapeHtml(HOSPITAL_NAME)}">
+      </div>
+      <h2 class="ne-title" style="color:var(--blue);font-size:18px;letter-spacing:2px;margin:0;font-weight:800;text-transform:uppercase;text-align:right;">NOTA DE EVOLUCIÓN</h2>
+    </div>
+
+    <div class="sec">IDENTIFICACIÓN DEL PACIENTE</div>
+    <div class="grid g3">
+      ${renderField('Apellido paterno', apellidoPaterno)}
+      ${renderField('Apellido materno', apellidoMaterno)}
+      ${renderField('Nombre(s)', nombres)}
+    </div>
+    <div class="grid g6">
+      ${renderField('Fecha', new Date().toISOString().split('T')[0])}
+      ${renderField('Hora', new Date().toTimeString().substring(0,5))}
+      ${renderField('F. nacimiento', patient.fechaNacimiento || (acheData.fnac as string))}
+      ${renderField('Edad', edad)}
+      ${renderField('Sexo', genero)}
+      ${renderField('Cuarto', patient.camaLabel || patient.habitacion || (acheData.servicio as string))}
+    </div>
+
+    <div class="sec">SIGNOS VITALES</div>
+    <div class="ne-sv-grid">
+      ${renderField('Peso', peso ? `${peso} kg` : '—')}
+      ${renderField('Talla', talla ? `${talla} cm` : '—')}
+      ${renderField('IMC', imc ? `${imc} kg/m²` : '—')}
+      ${renderField('TA', pa ? `${pa} mmHg` : '—')}
+      ${renderField('FC', fc ? `${fc} lpm` : '—')}
+      ${renderField('FR', fr ? `${fr} rpm` : '—')}
+      ${renderField('Temp', temp ? `${temp} °C` : '—')}
+      ${renderField('SPO2', sato2 ? `${sato2} %` : '—')}
+    </div>
+
+    ${renderBlock('Evolución y actualización del cuadro clínico', body || nota.padecimientoActual || (acheData.ne_evolucion as string))}
+    ${renderBlock('Resultados de estudios de laboratorio y gabinete', nota.estudiosAuxiliares || (acheData.ne_labs as string))}
+    ${renderBlock('Diagnóstico', nota.diagnostico || (acheData.ne_dx as string))}
+    ${renderBlock('Tratamiento e indicaciones médicas', nota.tratamientoPlan || (acheData.ne_tratamiento as string))}
+    ${renderBlock('Pronóstico', nota.pronostico || (acheData.ne_pronostico as string))}
+
+    <div class="sec">MÉDICO TRATANTE</div>
+    <div class="grid g3">
+      ${renderField('Nombre', medNombre)}
+      ${renderField('Cédula', medCedula)}
+      ${renderField('Universidad / Especialidad', medEspecialidad)}
+    </div>
+
+    <div class="doc-footer-static">
+      <div style="font-weight:700;margin-bottom:2px;">${escapeHtml(HOSPITAL_NAME)}</div>
+      <div>Dirección: ${escapeHtml(HOSPITAL_ADDRESS)} · Teléfono: ${escapeHtml(HOSPITAL_PHONE)}</div>
+      <div style="margin-top:4px;font-size:9px;color:#64748b;">Confidencialidad amparada bajo la NOM-004-SSA3-2012 del Expediente Clínico</div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}

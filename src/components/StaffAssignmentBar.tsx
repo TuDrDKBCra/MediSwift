@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Patient } from '../types';
 import { useStaffDirectory } from '../hooks/useStaffDirectory';
+import { useUsers } from '../hooks/useUsers';
 
 interface Props {
   patient: Patient;
@@ -18,21 +19,21 @@ const MEDICO_ROLES = new Set([
 ]);
 const ENFERMERIA_ROLES = new Set(['enfermeria', 'paramedico']);
 
-/**
- * Asignación explícita de médico / enfermería en Admisión·consulta.
- * Evita el falso «Sin profesionista» por lastModifiedBy genérico.
- */
 export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign }: Props) {
   const { staff } = useStaffDirectory(true);
+  const { users } = useUsers(true);
 
-  const medicos = useMemo(
-    () => staff.filter((s) => s.activo && MEDICO_ROLES.has(s.rol)),
-    [staff],
-  );
-  const enfermeras = useMemo(
-    () => staff.filter((s) => s.activo && ENFERMERIA_ROLES.has(s.rol)),
-    [staff],
-  );
+  const medicos = useMemo(() => {
+    const staffMedicos = staff.filter((s) => s.activo && MEDICO_ROLES.has(s.rol)).map(s => s.nombre);
+    const userMedicos = users.filter(u => u.activo !== false && MEDICO_ROLES.has(u.role)).map(u => u.nombre);
+    return Array.from(new Set([...staffMedicos, ...userMedicos])).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [staff, users]);
+
+  const enfermeras = useMemo(() => {
+    const staffEnfs = staff.filter((s) => s.activo && ENFERMERIA_ROLES.has(s.rol)).map(s => s.nombre);
+    const userEnfs = users.filter(u => u.activo !== false && ENFERMERIA_ROLES.has(u.role)).map(u => u.nombre);
+    return Array.from(new Set([...staffEnfs, ...userEnfs])).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [staff, users]);
 
   const medico = (patient.medicoAtencion || '').trim();
   const enfermera = (patient.enfermeraAtencion || '').trim();
@@ -66,12 +67,12 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
           }}
         >
           <option value="">Sin médico asignado</option>
-          {medico && !medicos.some((m) => m.nombre === medico) && (
+          {medico && !medicos.includes(medico) && (
             <option value={medico}>{medico}</option>
           )}
           {medicos.map((m) => (
-            <option key={m.id} value={m.nombre}>
-              {m.nombre}
+            <option key={m} value={m}>
+              {m}
             </option>
           ))}
         </select>
@@ -89,12 +90,12 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
           }}
         >
           <option value="">Sin enfermería asignada</option>
-          {enfermera && !enfermeras.some((m) => m.nombre === enfermera) && (
+          {enfermera && !enfermeras.includes(enfermera) && (
             <option value={enfermera}>{enfermera}</option>
           )}
           {enfermeras.map((m) => (
-            <option key={m.id} value={m.nombre}>
-              {m.nombre}
+            <option key={m} value={m}>
+              {m}
             </option>
           ))}
         </select>

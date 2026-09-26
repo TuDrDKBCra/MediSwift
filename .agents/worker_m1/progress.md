@@ -1,12 +1,16 @@
-# Progress - Milestone 1: Global Elimination of User-Facing NOM 004/024 Mentions
+# Progress - Milestone 1: Billing, Accounts Receivable & CFDI 4.0 Sandbox
 
-Last visited: 2026-09-04T19:44:00Z
-Status: In Progress
+Last visited: 2026-09-18T03:18:20Z
+Status: Completed
 
 ## Steps
-- [x] Initial setup: DISPATCH.md and BRIEFING.md created
-- [ ] Review ORIGINAL_REQUEST.md and audit findings from explorer_survey5_3
-- [ ] Systematic code inspection and replacement across target files
-- [ ] Verification with grep for user-visible strings
-- [ ] Build verification (`npm run build`)
-- [ ] Handoff documentation
+- [x] Initial setup: DISPATCH.md and BRIEFING.md updated
+- [x] Review ORIGINAL_REQUEST.md and spec_report.md
+- [x] Implement `src/types/billing.ts`
+- [x] Implement `src/services/billing/accountsReceivableService.ts`
+- [x] Implement `src/services/billing/cfdiMockService.ts`
+- [x] Implement `scripts/verify-r1-billing.mjs`
+- [x] Run `node scripts/verify-r1-billing.mjs` (7/7 tests passed, exit code 0)
+- [x] Run `npm test` to verify zero regressions (65/65 passed, exit code 0)
+- [x] Verify type safety and zero errors in billing files
+- [x] Write `handoff.md` and report completion

@@ -1,4 +1,4 @@
-import { useRef, useState, useMemo, useCallback } from 'react';
+import { useRef, useState, useMemo, useCallback, useEffect } from 'react';
 import type { Med, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
 import { getStockLevel } from '../utils/stockLevel';
@@ -6,6 +6,7 @@ import { parsePharmacyExcel } from '../utils/pharmacyImport';
 import { Upload, Search, AlertTriangle, Package, Printer } from '../constants/icons';
 import { PharmacyRequestsPanel } from '../components/pharmacy/PharmacyRequestsPanel';
 import type { PharmacyRequest } from '../types/pharmacy';
+import { evaluateLotStatus, getExpiringLotsAlert } from '../services/pharmacy/inventoryAlertEngine.ts';
 import { INVENTORY_DOC_ID } from '../constants/brandMeta';
 import {
   HOSPITAL_NAME,
@@ -29,8 +30,10 @@ interface Props {
   requestsLoading?: boolean;
   onAcceptRequest?: (request: PharmacyRequest, notes?: string) => Promise<void>;
   onRejectRequest?: (request: PharmacyRequest, notes?: string) => Promise<void>;
-  onDispatchRequest?: (request: PharmacyRequest) => Promise<void>;
+  onCancelRequest?: (request: PharmacyRequest, notes?: string) => Promise<void>;
+  onDispatchRequest?: (request: PharmacyRequest, options?: { adminOverride?: boolean }) => Promise<void>;
   onNotify?: (text: string, type?: 'success' | 'error' | 'warning') => void;
+  userRole?: string;
 }
 
 /** Código internacional / ATC (usa codigo del inventario). */
@@ -41,34 +44,43 @@ function medInternationalCode(med: Med): string {
 
 function parseExpirationDays(fecha?: string): number | null {
   if (!fecha) return null;
-  const clean = fecha.trim();
-  const parts = clean.includes('/') ? clean.split('/') : clean.split('-');
-  if (parts.length !== 3) return null;
-  let targetDate: Date;
-  if (clean.includes('/')) {
-    targetDate = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
-  } else {
-    targetDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  }
-  if (isNaN(targetDate.getTime())) return null;
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const diffTime = targetDate.getTime() - now.getTime();
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  const status = evaluateLotStatus(fecha);
+  return status.daysRemaining;
 }
 
-function getExpirationBadge(days: number | null, threshold: number) {
-  if (days === null) return null;
-  if (days <= 0) {
-    return { label: `Vencido (${Math.abs(days)}d)`, badge: 'bg-red-700 text-white font-bold animate-pulse', level: 'vencido' };
+function getExpirationBadge(fecha?: string) {
+  if (!fecha) return null;
+  const status = evaluateLotStatus(fecha);
+  if (status.isExpired) {
+    return {
+      label: `Vencido (${Math.abs(status.daysRemaining)}d)`,
+      badge: 'bg-red-700 text-white font-bold animate-pulse',
+      level: 'vencido',
+      status,
+    };
   }
-  if (days <= 7) {
-    return { label: `Vence en ${days}d (Urgente)`, badge: 'bg-red-600 text-white font-bold', level: 'critico' };
+  if (status.isNearExpiration) {
+    return {
+      label: `Near Expiration (${status.daysRemaining}d)`,
+      badge: 'bg-red-600 text-white font-bold',
+      level: 'critico',
+      status,
+    };
   }
-  if (days <= threshold) {
-    return { label: `Vence en ${days}d`, badge: 'bg-amber-500 text-slate-950 font-bold', level: 'proximo' };
+  if (status.isExpiringSoon) {
+    return {
+      label: `Expiring Soon (${status.daysRemaining}d)`,
+      badge: 'bg-amber-500 text-slate-950 font-bold',
+      level: 'proximo',
+      status,
+    };
   }
-  return { label: `Vigente (${days}d)`, badge: 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30', level: 'vigente' };
+  return {
+    label: `Vigente (${status.daysRemaining}d)`,
+    badge: 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30',
+    level: 'vigente',
+    status,
+  };
 }
 
 export function PharmacyView({
@@ -82,8 +94,10 @@ export function PharmacyView({
   requestsLoading,
   onAcceptRequest,
   onRejectRequest,
+  onCancelRequest,
   onDispatchRequest,
   onNotify,
+  userRole,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
@@ -104,52 +118,56 @@ export function PharmacyView({
     onNotify?.(`Umbral de alerta de caducidad configurado a ${days} días`, 'success');
   };
 
-  const [activeFilter, setActiveFilter] = useState<'all' | 'expired' | 'soon' | 'low' | 'controlled'>('all');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'expired' | 'near' | 'soon' | 'low' | 'controlled'>('all');
+
+  useEffect(() => {
+    const handleSetFilter = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      if (customEvent.detail) {
+        setActiveFilter(customEvent.detail as typeof activeFilter);
+      }
+    };
+    window.addEventListener('mediswift:set-pharmacy-filter', handleSetFilter);
+    return () => window.removeEventListener('mediswift:set-pharmacy-filter', handleSetFilter);
+  }, []);
+
+  const alerts = useMemo(() => getExpiringLotsAlert(medStock), [medStock]);
 
   const stats = useMemo(() => {
-    let expiredCount = 0;
-    let soonCount = 0;
-    let lowCount = 0;
     let outCount = 0;
     let controlledCount = 0;
 
     for (const m of medStock) {
-      const expDays = parseExpirationDays(m.fechaCaducidad);
-      if (expDays !== null) {
-        if (expDays <= 7) expiredCount++;
-        else if (expDays <= alertDaysThreshold) soonCount++;
-      }
-      const st = getStockLevel(m.stock).level;
-      if (st === 'bajo' || st === 'critico') lowCount++;
       if (m.stock <= 0) outCount++;
       if (m.esControlado) controlledCount++;
     }
 
     return {
       total: medStock.length,
-      expired: expiredCount,
-      soon: soonCount,
-      bajo: lowCount,
+      expired: alerts.expired.length,
+      nearExpiration: alerts.nearExpiration.length,
+      expiringSoon: alerts.expiringSoon.length,
+      bajo: alerts.lowStock.length,
       agotado: outCount,
       controlados: controlledCount,
     };
-  }, [medStock, alertDaysThreshold]);
+  }, [medStock, alerts]);
 
   const filtered = useMemo(() => {
     let list = medStock;
 
     if (activeFilter === 'expired') {
-      list = list.filter((m) => {
-        const d = parseExpirationDays(m.fechaCaducidad);
-        return d !== null && d <= 7;
-      });
+      const ids = new Set(alerts.expired.map((m) => m.id));
+      list = list.filter((m) => ids.has(m.id));
+    } else if (activeFilter === 'near') {
+      const ids = new Set(alerts.nearExpiration.map((m) => m.id));
+      list = list.filter((m) => ids.has(m.id));
     } else if (activeFilter === 'soon') {
-      list = list.filter((m) => {
-        const d = parseExpirationDays(m.fechaCaducidad);
-        return d !== null && d > 7 && d <= alertDaysThreshold;
-      });
+      const ids = new Set(alerts.expiringSoon.map((m) => m.id));
+      list = list.filter((m) => ids.has(m.id));
     } else if (activeFilter === 'low') {
-      list = list.filter((m) => getStockLevel(m.stock).level === 'bajo' || getStockLevel(m.stock).level === 'critico' || m.stock <= 0);
+      const ids = new Set(alerts.lowStock.map((m) => m.id));
+      list = list.filter((m) => ids.has(m.id) || m.stock <= 0);
     } else if (activeFilter === 'controlled') {
       list = list.filter((m) => m.esControlado);
     }
@@ -166,7 +184,7 @@ export function PharmacyView({
         (m.presentacion ?? '').toLowerCase().includes(q)
       );
     });
-  }, [medStock, search, activeFilter, alertDaysThreshold]);
+  }, [medStock, search, activeFilter, alerts]);
 
   const handleImport = async (file: File) => {
     setImporting(true);
@@ -211,14 +229,16 @@ export function PharmacyView({
         requests={pharmacyRequests}
         loading={requestsLoading}
         medStock={medStock}
-        readOnly={readOnly || (!onAcceptRequest && !onDispatchRequest && !onRejectRequest)}
+        readOnly={readOnly || (!onAcceptRequest && !onDispatchRequest && !onRejectRequest && !onCancelRequest)}
         onAccept={onAcceptRequest ?? (async () => {})}
         onReject={onRejectRequest}
+        onCancel={onCancelRequest}
         onDispatch={onDispatchRequest ?? (async () => {})}
+        userRole={userRole}
       />
 
       {/* Stat cards con alertas de caducidad y stock */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="his-panel p-4 flex items-center gap-3">
           <Package className="w-8 h-8 text-mdc-blue" strokeWidth={1.5} />
           <div>
@@ -231,23 +251,31 @@ export function PharmacyView({
           <AlertTriangle className={`w-8 h-8 ${stats.expired > 0 ? 'text-red-600 animate-bounce' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
             <div className={`text-2xl font-black ${stats.expired > 0 ? 'text-red-600' : 'text-slate-400'}`}>{stats.expired}</div>
-            <div className={`text-xs uppercase font-bold ${stats.expired > 0 ? 'text-red-600' : theme.muted}`}>Vencidos</div>
+            <div className={`text-xs uppercase font-bold ${stats.expired > 0 ? 'text-red-600' : theme.muted}`}>Lotes Vencidos</div>
           </div>
         </div>
 
-        <div className={`his-panel p-4 flex items-center gap-3 ${stats.soon > 0 ? 'ring-1 ring-amber-500 bg-amber-500/5' : ''}`}>
-          <AlertTriangle className={`w-8 h-8 ${stats.soon > 0 ? 'text-amber-500' : 'text-slate-400'}`} strokeWidth={1.5} />
+        <div className={`his-panel p-4 flex items-center gap-3 ${stats.nearExpiration > 0 ? 'ring-2 ring-red-400 bg-red-400/5' : ''}`}>
+          <AlertTriangle className={`w-8 h-8 ${stats.nearExpiration > 0 ? 'text-red-500 animate-pulse' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-black ${stats.soon > 0 ? 'text-amber-500' : 'text-slate-400'}`}>{stats.soon}</div>
-            <div className={`text-xs uppercase font-bold ${stats.soon > 0 ? 'text-amber-500' : theme.muted}`}>Caducan en {alertDaysThreshold} días</div>
+            <div className={`text-2xl font-black ${stats.nearExpiration > 0 ? 'text-red-500' : 'text-slate-400'}`}>{stats.nearExpiration}</div>
+            <div className={`text-xs uppercase font-bold ${stats.nearExpiration > 0 ? 'text-red-500' : theme.muted}`}>Near Expiration (≤15d)</div>
           </div>
         </div>
 
-        <div className="his-panel p-4 flex items-center gap-3">
-          <Package className="w-8 h-8 text-purple-600" strokeWidth={1.5} />
+        <div className={`his-panel p-4 flex items-center gap-3 ${stats.expiringSoon > 0 ? 'ring-1 ring-amber-500 bg-amber-500/5' : ''}`}>
+          <AlertTriangle className={`w-8 h-8 ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
-            <div className="text-2xl font-black text-purple-600">{stats.controlados}</div>
-            <div className={`text-xs uppercase font-bold ${theme.muted}`}>Controlados</div>
+            <div className={`text-2xl font-black ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`}>{stats.expiringSoon}</div>
+            <div className={`text-xs uppercase font-bold ${stats.expiringSoon > 0 ? 'text-amber-500' : theme.muted}`}>Expiring Soon (≤90d)</div>
+          </div>
+        </div>
+
+        <div className={`his-panel p-4 flex items-center gap-3 ${stats.bajo > 0 ? 'ring-1 ring-orange-400 bg-orange-400/5' : ''}`}>
+          <Package className={`w-8 h-8 ${stats.bajo > 0 ? 'text-orange-500' : 'text-purple-600'}`} strokeWidth={1.5} />
+          <div>
+            <div className={`text-2xl font-black ${stats.bajo > 0 ? 'text-orange-500' : 'text-purple-600'}`}>{stats.bajo > 0 ? stats.bajo : stats.controlados}</div>
+            <div className={`text-xs uppercase font-bold ${theme.muted}`}>{stats.bajo > 0 ? 'Stock Bajo' : 'Controlados'}</div>
           </div>
         </div>
       </div>
@@ -491,6 +519,17 @@ export function PharmacyView({
               </button>
               <button
                 type="button"
+                onClick={() => setActiveFilter('near')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1 ${
+                  activeFilter === 'near'
+                    ? 'bg-red-500 text-white shadow-sm'
+                    : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
+                }`}
+              >
+                🟠 Near Expiration ({stats.nearExpiration})
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveFilter('soon')}
                 className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1 ${
                   activeFilter === 'soon'
@@ -498,7 +537,7 @@ export function PharmacyView({
                     : 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
                 }`}
               >
-                🟡 Próximos ({stats.soon})
+                🟡 Expiring Soon ({stats.expiringSoon})
               </button>
               <button
                 type="button"
@@ -562,8 +601,7 @@ export function PharmacyView({
                 {filtered.map((med) => {
                   const stock = getStockLevel(med.stock);
                   const code = medInternationalCode(med);
-                  const expDays = parseExpirationDays(med.fechaCaducidad);
-                  const expBadge = getExpirationBadge(expDays, alertDaysThreshold);
+                  const expBadge = getExpirationBadge(med.fechaCaducidad);
 
                   return (
                     <tr key={med.id} className={`border-b ${theme.border} hover:bg-slate-50/80 dark:hover:bg-slate-800/40`}>

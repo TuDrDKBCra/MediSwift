@@ -18,6 +18,13 @@ desktop.ini
 serviceAccountKey.json
 .env
 .firebase/
+tools/dicom-bridge/.venv/
+tools/dicom-bridge/service-account.json
+tools/dicom-bridge/config.local.json
+tools/dicom-bridge/orthanc.local.json
+tools/dicom-bridge/uploaded.json
+tools/dicom-bridge/since.txt
+tools/dicom-bridge/tmp/
 
 # Artefactos temporales de desarrollo
 tmp_*
