@@ -6,7 +6,8 @@ import { APP_SECTIONS, PRIMARY_NAV, SECONDARY_NAV } from '../../constants/naviga
 import { MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
 import { MODULE_ICONS } from '../../constants/icons';
 import { 
-  ChevronLeft, 
+  ChevronLeft,
+  Menu, 
   ChevronRight,
   Home,
   Calendar,
@@ -209,7 +210,10 @@ export function AppSidebar({
             id: 'censo-camas',
             label: 'Censo Activo de Camas',
             icon: Building2,
-            action: () => onSectionChange('urgencias'),
+            action: () => {
+              onSectionChange('pacientes');
+              setTimeout(() => window.dispatchEvent(new CustomEvent('mediswift:open-bed-census')), 50);
+            },
           },
           {
             id: 'nueva-admision',
@@ -504,7 +508,7 @@ export function AppSidebar({
           aria-label={!isExpanded ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
           aria-expanded={isExpanded}
         >
-          {!isExpanded ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          <Menu className="w-4 h-4" />
         </button>
       </div>
 

@@ -53,7 +53,7 @@ export type StaffMemberInput = Omit<StaffMember, 'id' | 'createdAt' | 'updatedAt
 };
 
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
-  medico: 'Médico General',
+  medico: 'Médico Urgenciólogo / General',
   enfermeria: 'Enfermería Clínica / Triage',
   recepcion: 'Recepción y Admisión',
   coordinacion: 'Coordinación de Seguros',
@@ -315,9 +315,6 @@ export function normalizeStaffMember(item: any): StaffMember {
   const rol: StaffRole = item.rol || item.role || 'medico';
   const role: UserRole = item.role || mapStaffRoleToUserRole(rol);
   let rolLabel = item.rolLabel || STAFF_ROLE_LABELS[rol] || STAFF_ROLE_LABELS[role as StaffRole] || 'Personal Clínico';
-  if ((rol === 'medico' || rol === 'cirujano' || rol === 'especialista') && item.especialidad) {
-    rolLabel = item.especialidad.toLowerCase().includes('médico') || item.especialidad.toLowerCase().includes('medico') ? item.especialidad : `Médico `;
-  }
   const now = new Date().toISOString();
 
   return {

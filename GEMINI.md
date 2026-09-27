@@ -1,0 +1,20 @@
+# Mandamientos de MediSwift (Médica de la Ciudad)
+
+Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwift. Al trabajar en este repositorio, DEBES seguir estas reglas rigurosamente.
+
+## 1. Diseño de Interfaz (UI) y AcheSwift
+- **Documentos Médicos**: Todo componente que represente un documento oficial (Nota de evolución, Historia Clínica, Recetas) DEBE renderizarse simulando una hoja blanca de impresión. Usa SIEMPRE el contenedor LetterSheetCanvas y aplica fielmente las clases CSS nativas de AcheSwift: .as-doc, .as-header, .as-sec, .as-grid, .as-field, .as-val.
+- **Interfaz General**: Para menús, barras laterales, paneles administrativos y modales, utiliza Tailwind CSS apoyándote estrictamente en las variables del tema de la aplicación (ej. 	heme.panel, 	heme.text, 	heme.muted, 	heme.border). No uses las clases de AcheSwift fuera del área del expediente.
+
+## 2. Flujo de Admisión y Hospitalización
+- Por defecto, todos los pacientes y expedientes heredados son de tipo **Ambulatorio** (sAmbulatorio: true, stado: 'Ambulatorio').
+- La interfaz NUNCA debe preguntar si es ambulatorio, sino usar la opción inversa: **"Se quedará hospitalizado"**.
+
+## 3. Normativa Legal (NOM-004 y NOM-024)
+- **Rastreo y Huellas (Audit Trail)**: Todo cambio, edición o borrado de un documento clínico DEBE quedar registrado en la bitácora del paciente con el nombre del usuario y la fecha. 
+- **Inmutabilidad Relativa**: Un documento clínico solo puede ser modificado (editado) en una ventana de gracia temporal (ej. 30 minutos). Fuera de ese tiempo, no se puede alterar su contenido para cumplir con las Normas Oficiales Mexicanas.
+- **Borrado Lógico (Soft Delete)**: Los documentos médicos nunca se borran por completo de la base de datos (hard delete), sino que se marcan como inactivos, conservando quién y cuándo los eliminó.
+
+## 4. Despliegues y Control de Versiones
+- Nunca despliegues cambios directamente sin verificar primero TypeScript (	sc -b), errores de linter y guardar en Git.
+- Para realizar despliegues, usa la habilidad deploy-seguro.

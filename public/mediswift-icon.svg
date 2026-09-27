@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#FFFFFF"/><g transform="translate(-331.05 -669.43) scale(1.33064)"><path d="M484.34651,718.39073l32.646,75.12122l43.40083,40.48518l-71.2954,-166.09406l-48.06385,72.84226l-25.04519,-39.65088l-11.49552,26.75281l36.54071,57.40505z" fill="#6f9e0b"/><path d="M366.82583,790.01305l43.81738,-100.70011l30.39088,-69.84362l27.53403,61.43559l15.87727,-23.80344l-43.4113,-100.14334l-119.07509,276.00035z" fill="#122a4c"/></g></svg>
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <g transform="translate(64, 48) scale(1.3)">
+    <!-- Pieza 1 (Pico / Compás Navy) -->
+    <path d="M130 412 L282 161 L338 258 L308 276 L282 230 L186 390 Z" fill="#0B2F64" transform="translate(-80, -140)"/>
+    <!-- Pieza 2 (S Puntiaguda Verde Lima) -->
+    <path d="M 198 296 L 242 228 L 262 268 L 282 308 L 345 258 L 434 412 L 384 412 L 322 305 L 282 367 L 224 314 Z" fill="#7CB342" transform="translate(-80, -140)"/>
+  </g>
+</svg>

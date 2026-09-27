@@ -19,11 +19,11 @@ export type ClinicalTabId =
   | 'laboratorio'
   | 'imagenologia'
   | 'interconsultas'
+  | 'solicitudes'
   | 'consentimiento'
   | 'resultados'
   | 'receta'
   | 'nom004'
-  | 'consentimiento'
   | 'finanzas'
   | 'informe';
 

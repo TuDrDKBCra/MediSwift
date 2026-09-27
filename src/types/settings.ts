@@ -29,6 +29,9 @@ export interface FormatTemplate {
   docxUrl?: string;
   docxFileName?: string;
   docxStoragePath?: string;
+  hcUrl?: string;
+  hcFileName?: string;
+  hcStoragePath?: string;
   /** Asignación campo PDF → dato de HC / ficha (solo admin). */
   fieldMap?: Array<{ pdfField: string; hcKey: string; fontSize?: number }>;
 }

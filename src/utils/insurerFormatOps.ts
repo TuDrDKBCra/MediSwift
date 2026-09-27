@@ -1,6 +1,6 @@
 import type { FormatTemplate, InsurerConfig } from '../types/settings';
 
-export type InsurerFormatAssetKind = 'pdf' | 'docx';
+export type InsurerFormatAssetKind = 'pdf' | 'docx' | 'hc';
 
 export function createNamedFormat(nombre: string, idFactory: () => string = () => crypto.randomUUID()): FormatTemplate {
   const name = nombre.trim();
@@ -29,10 +29,14 @@ export function stripFormatAsset(format: FormatTemplate, kind: InsurerFormatAsse
     delete next.pdfFileName;
     delete next.pdfStoragePath;
     delete next.fieldMap;
-  } else {
+  } else if (kind === 'docx') {
     delete next.docxUrl;
     delete next.docxFileName;
     delete next.docxStoragePath;
+  } else if (kind === 'hc') {
+    delete next.hcUrl;
+    delete next.hcFileName;
+    delete next.hcStoragePath;
   }
   return next;
 }
@@ -64,5 +68,8 @@ export function removeFormatFromInsurer(
 }
 
 export function formatAssetStoragePath(format: FormatTemplate, kind: InsurerFormatAssetKind): string | undefined {
-  return kind === 'pdf' ? format.pdfStoragePath : format.docxStoragePath;
+  if (kind === 'pdf') return format.pdfStoragePath;
+  if (kind === 'docx') return format.docxStoragePath;
+  if (kind === 'hc') return format.hcStoragePath;
+  return undefined;
 }

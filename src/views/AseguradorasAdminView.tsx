@@ -32,7 +32,8 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
   const [uploading, setUploading] = useState<string | null>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
   const docxRef = useRef<HTMLInputElement>(null);
-  const [uploadTarget, setUploadTarget] = useState<{ insurerId: string; formatId: string; kind: 'pdf' | 'docx' } | null>(null);
+  const hcRef = useRef<HTMLInputElement>(null);
+  const [uploadTarget, setUploadTarget] = useState<{ insurerId: string; formatId: string; kind: 'pdf' | 'docx' | 'hc' } | null>(null);
   const [editor, setEditor] = useState<{
     format: FormatTemplate;
     bytes: Uint8Array;
@@ -72,14 +73,16 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
       setUploadTarget(null);
       if (pdfRef.current) pdfRef.current.value = '';
       if (docxRef.current) docxRef.current.value = '';
+      if (hcRef.current) hcRef.current.value = '';
     }
   };
 
-  const triggerUpload = (formatId: string, kind: 'pdf' | 'docx') => {
+  const triggerUpload = (formatId: string, kind: 'pdf' | 'docx' | 'hc') => {
     if (!selected) return;
     setUploadTarget({ insurerId: selected.id, formatId, kind });
     if (kind === 'pdf') pdfRef.current?.click();
-    else docxRef.current?.click();
+    else if (kind === 'docx') docxRef.current?.click();
+    else hcRef.current?.click();
   };
 
   return (
@@ -93,6 +96,13 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
       />
       <input
         ref={docxRef}
+        type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        className="hidden"
+        onChange={(e) => handleUpload(e.target.files?.[0])}
+      />
+      <input
+        ref={hcRef}
         type="file"
         accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         className="hidden"
@@ -217,7 +227,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                         )}
                       </div>
 
-                      <div className="grid sm:grid-cols-2 gap-3">
+                      <div className="grid sm:grid-cols-3 gap-3">
                         <div className={`p-3 rounded border ${theme.panelAlt}`}>
                           <p className="text-xs font-bold uppercase tracking-wide mb-2">Formato PDF</p>
                           {f.pdfUrl ? (
@@ -274,9 +284,9 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                           {f.pdfUrl && (
                             <button
                               type="button"
-                              className="text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1.5 rounded min-h-[36px]"
+                              className="text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1.5 rounded min-h-[36px] flex items-center gap-1"
                               onClick={async () => {
-                                if (!confirm(`¿Quitar el PDF de "${f.nombre}"? El Word no se toca.`)) return;
+                                if (!confirm(`¿Quitar el PDF de "${f.nombre}"?`)) return;
                                 try {
                                   await removeFormatFile(selected.id, f.id, 'pdf');
                                   onNotify('PDF eliminado');
@@ -285,6 +295,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                                 }
                               }}
                             >
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                               Quitar PDF
                             </button>
                           )}
@@ -292,7 +303,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                         </div>
 
                         <div className={`p-3 rounded border ${theme.panelAlt}`}>
-                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Formato Word / Historia clínica (.docx)</p>
+                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Formato Word (.docx)</p>
                           {f.docxUrl ? (
                             <a
                               href={f.docxUrl}
@@ -319,9 +330,9 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                           {f.docxUrl && (
                             <button
                               type="button"
-                              className="text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1.5 rounded min-h-[36px]"
+                              className="text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1.5 rounded min-h-[36px] flex items-center gap-1"
                               onClick={async () => {
-                                if (!confirm(`¿Quitar el Word de "${f.nombre}"? El PDF no se toca.`)) return;
+                                if (!confirm(`¿Quitar el Word de "${f.nombre}"?`)) return;
                                 try {
                                   await removeFormatFile(selected.id, f.id, 'docx');
                                   onNotify('Word eliminado');
@@ -330,7 +341,54 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                                 }
                               }}
                             >
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                               Quitar Word
+                            </button>
+                          )}
+                          </div>
+                        </div>
+
+                        <div className={`p-3 rounded border ${theme.panelAlt}`}>
+                          <p className="text-xs font-bold uppercase tracking-wide mb-2">Historia Clínica (.docx)</p>
+                          {f.hcUrl ? (
+                            <a
+                              href={f.hcUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-mdc-blue flex items-center gap-1 mb-2"
+                            >
+                              <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              {f.hcFileName ?? 'historia.docx'}
+                            </a>
+                          ) : (
+                            <p className={`text-xs mb-2 ${theme.muted}`}>Sin archivo HC</p>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={uploading === `${f.id}-hc`}
+                            onClick={() => triggerUpload(f.id, 'hc')}
+                            className="his-btn-secondary text-xs"
+                          >
+                            <Upload className="w-3.5 h-3.5" strokeWidth={1.75} />
+                            {uploading === `${f.id}-hc` ? 'Subiendo…' : f.hcUrl ? 'Reemplazar HC' : 'Adjuntar HC'}
+                          </button>
+                          {f.hcUrl && (
+                            <button
+                              type="button"
+                              className="text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1.5 rounded min-h-[36px] flex items-center gap-1"
+                              onClick={async () => {
+                                if (!confirm(`¿Quitar la Historia Clínica de "${f.nombre}"?`)) return;
+                                try {
+                                  await removeFormatFile(selected.id, f.id, 'hc');
+                                  onNotify('HC eliminada');
+                                } catch {
+                                  onNotify('No se pudo quitar la HC', 'error');
+                                }
+                              }}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              Quitar HC
                             </button>
                           )}
                           </div>

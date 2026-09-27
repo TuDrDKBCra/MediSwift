@@ -74,12 +74,12 @@ const DIRECTOR_ACTIONS: AppAction[] = [
 const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   recepcionista: {
     sections: ['inicio', 'agenda', 'urgencias', 'pacientes', 'comunicacion'],
-    tabs: { hub: 'read' },
+    tabs: {},
     actions: ['createPatient', 'changeStatus'],
   },
   enfermeria: {
     sections: ['urgencias', 'pacientes', 'comunicacion'],
-    tabs: { hub: 'write', signos: 'write', laboratorio: 'write', imagenologia: 'write', interconsultas: 'write', resultados: 'read', receta: 'write', consentimiento: 'read' },
+    tabs: { hub: 'write', signos: 'write', solicitudes: 'write', laboratorio: 'write', imagenologia: 'write', interconsultas: 'write', resultados: 'read', receta: 'write', consentimiento: 'read' },
     actions: ['changeStatus', 'saveClinical'],
   },
   medico: {
@@ -88,6 +88,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
       hub: 'write',
       signos: 'write',
       nota: 'write',
+      solicitudes: 'write',
       laboratorio: 'write',
       imagenologia: 'write',
       interconsultas: 'write',
@@ -209,11 +210,11 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
 export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTabId | null {
   if (!tab) return null;
   if (tab === 'aseguradoras') return 'informe';
-  if (tab === 'solicitudes') return 'laboratorio';
   const known: ClinicalTabId[] = [
     'hub',
     'signos',
     'nota',
+    'solicitudes',
     'laboratorio',
     'imagenologia',
     'interconsultas',

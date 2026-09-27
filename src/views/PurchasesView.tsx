@@ -22,18 +22,31 @@ export const PurchasesView: React.FC = () => {
     return () => window.removeEventListener('mediswift:set-purchases-tab', handleSetTab);
   }, []);
 
-  const { medStock, loading: loadingStock } = useMedStock(user);
-  const { suppliers, loading: loadingSuppliers, saveSupplier } = useSuppliers();
-  const { orders, loading: loadingOrders, saveOrder } = usePurchaseOrders();
+  const { medStock, loading: loadingStock, updateMed } = useMedStock(user);
+  const { suppliers, loading: loadingSuppliers, saveSupplier, deleteSupplier } = useSuppliers();
+  const { orders, loading: loadingOrders, saveOrder, updateOrderStatus } = usePurchaseOrders();
 
   const [showSupplierModal, setShowSupplierModal] = useState(false);
   const [, setEditingSupplier] = useState<any>(null);
   
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [, setEditingOrder] = useState<any>(null);
+  const [orderItems, setOrderItems] = useState<{medId: string; cantidad: number}[]>([]);
 
   const openNewSupplier = () => { setEditingSupplier(null); setShowSupplierModal(true); };
-  const openNewOrder = () => { setEditingOrder(null); setShowOrderModal(true); };
+  const openNewOrder = (fromAlerts = false) => { 
+    setEditingOrder(null); 
+    if (fromAlerts) {
+      const items = medStock.filter(m => m.stock <= (m.stockMinimo || 0)).map(m => ({
+        medId: m.id,
+        cantidad: Math.max((m.stockMinimo || 0) - m.stock, 10)
+      }));
+      setOrderItems(items);
+    } else {
+      setOrderItems([]);
+    }
+    setShowOrderModal(true); 
+  };
 
   const medsToOrder = medStock.filter(m => m.stock <= (m.stockMinimo || 0));
 
@@ -87,7 +100,7 @@ export const PurchasesView: React.FC = () => {
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Medicamentos por debajo del stock mínimo</h2>
-                <button onClick={openNewOrder} className="his-btn-primary flex items-center gap-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
+                <button onClick={() => openNewOrder(true)} className="his-btn-primary flex items-center gap-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
                   <ShoppingCart className="w-4 h-4" />
                   Crear Orden a partir de Alertas
                 </button>
@@ -141,7 +154,7 @@ export const PurchasesView: React.FC = () => {
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Órdenes de Compra</h2>
-                <button onClick={openNewOrder} className="his-btn-primary flex items-center gap-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
+                <button onClick={() => openNewOrder()} className="his-btn-primary flex items-center gap-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold">
                   <Plus className="w-4 h-4" />
                   Nueva Orden
                 </button>
@@ -169,6 +182,22 @@ export const PurchasesView: React.FC = () => {
                         <div className="text-right">
                           <p className="text-xs text-slate-500">Creada por {order.requestedBy}</p>
                           <p className="text-xs text-slate-400">{new Date(order.createdAt).toLocaleDateString()}</p>
+                          
+                          {order.status !== 'Completada' && (
+                            <button onClick={async () => {
+                              if(confirm('¿Marcar como completada y sumar al inventario?')) {
+                                for(const item of order.items) {
+                                  const med = medStock.find(m => m.id === item.medId);
+                                  if (med) {
+                                    await updateMed({ ...med, stock: med.stock + item.cantidad });
+                                  }
+                                }
+                                await updateOrderStatus(order.id, 'Completada');
+                              }
+                            }} className="mt-2 text-xs bg-emerald-100 text-emerald-700 hover:bg-emerald-200 px-3 py-1.5 rounded-lg font-bold transition">
+                              Recibir Mercancía
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -200,10 +229,18 @@ export const PurchasesView: React.FC = () => {
                   {suppliers.map(sup => (
                     <div key={sup.id} className="p-4 border border-slate-200 dark:border-slate-700 rounded-xl hover:border-emerald-300 transition bg-white dark:bg-slate-800">
                       <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base">{sup.nombre}</h3>
-                      <div className="mt-2 text-sm text-slate-600 dark:text-slate-400 space-y-1">
+                      <div className="mt-2 text-sm text-slate-600 dark:text-slate-400 space-y-1 flex-1">
                         <p><span className="font-semibold">Contacto:</span> {sup.contacto}</p>
                         <p><span className="font-semibold">Tel:</span> {sup.telefono}</p>
                         <p><span className="font-semibold">Email:</span> {sup.email}</p>
+                      </div>
+                      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-2">
+                        <button onClick={() => { setEditingSupplier(sup); setShowSupplierModal(true); }} className="p-1.5 text-mdc-blue hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg">
+                          Editar
+                        </button>
+                        <button onClick={() => { if(confirm('¿Eliminar proveedor?')) deleteSupplier?.(sup.id); }} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg">
+                          Eliminar
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -270,10 +307,21 @@ export const PurchasesView: React.FC = () => {
               const fd = new FormData(e.currentTarget);
               const supId = fd.get('supplierId') as string;
               const sup = suppliers.find(s => s.id === supId);
+              
+              const items = orderItems.map(it => {
+                 const med = medStock.find(m => m.id === it.medId);
+                 return {
+                   medId: it.medId,
+                   medicamento: med?.nombre || 'Desconocido',
+                   cantidad: it.cantidad,
+                   precioUnitarioEstimado: (med as any)?.costo ? Number((med as any).costo) : 0
+                 };
+              });
+
               await saveOrder({
                 supplierId: supId,
                 supplierNombre: sup ? sup.nombre : 'Desconocido',
-                items: [],
+                items,
                 status: 'Borrador',
                 requestedBy: user?.displayName || 'Sistema',
                 requestedByUid: user?.uid || '',
@@ -287,9 +335,38 @@ export const PurchasesView: React.FC = () => {
                   {suppliers.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
                 </select>
               </div>
+              
+              <div>
+                <div className="flex justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-500">Medicamentos a pedir</label>
+                  <button type="button" onClick={() => setOrderItems([...orderItems, {medId:'', cantidad:1}])} className="text-xs text-mdc-blue font-bold">+ Agregar Inserto</button>
+                </div>
+                <div className="space-y-2 max-h-48 overflow-y-auto p-1">
+                  {orderItems.map((item, idx) => (
+                    <div key={idx} className="flex gap-2 items-center">
+                      <select required value={item.medId} onChange={e => {
+                        const n = [...orderItems]; n[idx].medId = e.target.value; setOrderItems(n);
+                      }} className="flex-1 border rounded-lg p-1.5 text-sm dark:bg-slate-900 dark:border-slate-700 dark:text-white">
+                        <option value="">-- Seleccionar --</option>
+                        {medStock.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}
+                      </select>
+                      <input type="number" min="1" required value={item.cantidad} onChange={e => {
+                         const n = [...orderItems]; n[idx].cantidad = parseInt(e.target.value)||1; setOrderItems(n);
+                      }} className="w-20 border rounded-lg p-1.5 text-sm dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+                      <button type="button" onClick={() => {
+                        setOrderItems(orderItems.filter((_, i) => i !== idx));
+                      }} className="text-red-500">
+                         <X className="w-4 h-4"/>
+                      </button>
+                    </div>
+                  ))}
+                  {orderItems.length === 0 && <p className="text-xs text-slate-400">Sin items. Agrega uno.</p>}
+                </div>
+              </div>
+
               <div className="pt-4 flex justify-end gap-2">
                 <button type="button" onClick={() => setShowOrderModal(false)} className="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 font-bold">Cancelar</button>
-                <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">Crear Borrador</button>
+                <button type="submit" disabled={orderItems.length===0} className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 disabled:opacity-50">Crear Borrador</button>
               </div>
             </form>
           </div>

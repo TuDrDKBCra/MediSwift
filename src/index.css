@@ -1594,3 +1594,10 @@ html.dark .ms-chrome-panel,
 [data-theme='dark'] .ms-chrome-panel {
   @apply bg-slate-900 text-slate-100 border-slate-700;
 }
+
+
+@layer base {
+  button, a, input, select, textarea, [role="button"] {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mdc-teal focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900;
+  }
+}

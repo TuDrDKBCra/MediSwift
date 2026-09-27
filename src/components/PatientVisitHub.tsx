@@ -1,3 +1,5 @@
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { useEffect, useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import type { ClinicalEvent } from '../types/clinical';
@@ -27,6 +29,7 @@ import type { ClinicalNoteRecord } from '../types/clinicalNote';
 import { canHardDeleteDocument } from '../utils/documentLock';
 import { requestForceNewNote } from '../lib/forceNewNote';
 import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
+import { ExternalResultModal } from './clinical/ExternalResultModal';
 import { FlaskConical } from '../constants/icons';
 
 interface Props {
@@ -68,6 +71,7 @@ export function PatientVisitHub({
   const needsAlta = requiresAltaNote(patient);
 
   const { requests: labRequests } = useAuxiliaryRequests(patient.id);
+  const [showExternalResultModal, setShowExternalResultModal] = useState(false);
   const completedLabs = useMemo(() => labRequests.filter(r => r.status === 'completado'), [labRequests]);
   const hasAltaEvent = (patient.eventosClinicos ?? []).some((e) => e.type === 'nota_alta');
 
@@ -85,6 +89,24 @@ export function PatientVisitHub({
       body: extra?.body,
       altaMotivo: extra?.altaMotivo as never,
     });
+    
+    // === MediSwift Digital Orders Integration ===
+    if (type === 'solicitud_laboratorio' || type === 'solicitud_radiologia') {
+      const reqId = crypto.randomUUID();
+      setDoc(doc(db, 'auxiliary_requests', reqId), {
+        patientId: patient.id,
+        patientNombre: patient.nombreCompleto || patient.nombre,
+        type: type === 'solicitud_laboratorio' ? 'laboratorio' : 'imagenologia',
+        studies: [extra?.body || 'Estudios generales'],
+        priority: 'rutina',
+        status: 'pendiente',
+        requestedBy: actorName,
+        requestedAt: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+        notes: extra?.body || '',
+      }).catch(e => console.error('Error creating digital order:', e));
+    }
+
     const eventos = appendClinicalEvent(patient, event);
     const patch: Partial<Patient> & { id: string } = {
       id: patient.id,
@@ -446,7 +468,7 @@ export function PatientVisitHub({
               <button
                 type="button"
                 onClick={() => {
-                  alert('Para capturar un resultado externo directamente sin solicitud previa, ve al módulo de Laboratorio en el menú lateral principal.');
+                  setShowExternalResultModal(true);
                 }}
                 className="his-btn-secondary text-xs"
               >

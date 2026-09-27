@@ -1,3 +1,5 @@
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { Patient, Theme, RecetaItem } from '../../types';
 import type { UserProfile } from '../../types/auth';
@@ -1114,6 +1116,24 @@ export function HistoriaClinicaSuite(props: Props) {
         body: JSON.stringify(currentVals),
         createdBy: actor.actorNombre,
       });
+      
+      // === MediSwift Digital Orders Integration ===
+      if (activeDocumentId === 'sol_lab' || activeDocumentId === 'sol_img') {
+        const reqId = crypto.randomUUID();
+        setDoc(doc(db, 'auxiliary_requests', reqId), {
+          patientId: patient.id,
+          patientNombre: patient.nombreCompleto || patient.nombre,
+          type: activeDocumentId === 'sol_lab' ? 'laboratorio' : 'imagenologia',
+          studies: [currentVals.estudios || 'Estudios según solicitud'],
+          priority: currentVals.prioridad?.toLowerCase().includes('urgent') ? 'urgente' : 'rutina',
+          status: 'pendiente',
+          requestedBy: actor.actorNombre,
+          requestedAt: new Date().toISOString(),
+          updatedAt: serverTimestamp(),
+          notes: currentVals.diagnostico || currentVals.indicacionesMuestra || '',
+        }).catch(e => console.error('Error creating digital order:', e));
+      }
+
       const updatedEvents = appendClinicalEvent(patient, event);
       const updatedBitacora = appendAudit(patient, {
         ...actor,

@@ -97,6 +97,13 @@ export function useInsurerFormats(enabled: boolean) {
           /* archivo ya eliminado */
         }
       }
+      if (format?.hcStoragePath) {
+        try {
+          await deleteObject(ref(storage, format.hcStoragePath));
+        } catch {
+          /* archivo ya eliminado */
+        }
+      }
       const next = removeFormatFromInsurer(insurers, insurerId, formatId);
       await saveInsurers(next);
     },
@@ -122,9 +129,9 @@ export function useInsurerFormats(enabled: boolean) {
   );
 
   const uploadTemplate = useCallback(
-    async (insurerId: string, formatId: string, file: File, kind: 'pdf' | 'docx') => {
+    async (insurerId: string, formatId: string, file: File, kind: 'pdf' | 'docx' | 'hc') => {
       const ext = kind === 'pdf' ? 'pdf' : 'docx';
-      const storagePath = `aseguradoras/${insurerId}/${formatId}/plantilla.${ext}`;
+      const storagePath = `aseguradoras/${insurerId}/${formatId}/${kind === 'hc' ? 'historia' : 'plantilla'}.${ext}`;
       const storageRef = ref(storage, storagePath);
       await uploadBytes(storageRef, file, { contentType: file.type });
       const url = await getDownloadURL(storageRef);
@@ -144,11 +151,19 @@ export function useInsurerFormats(enabled: boolean) {
                     pdfStoragePath: storagePath,
                   };
                 }
+                if (kind === 'docx') {
+                  return {
+                    ...f,
+                    docxUrl: url,
+                    docxFileName: file.name,
+                    docxStoragePath: storagePath,
+                  };
+                }
                 return {
                   ...f,
-                  docxUrl: url,
-                  docxFileName: file.name,
-                  docxStoragePath: storagePath,
+                  hcUrl: url,
+                  hcFileName: file.name,
+                  hcStoragePath: storagePath,
                 };
               }),
             },

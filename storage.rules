@@ -48,6 +48,7 @@ service firebase.storage {
         && request.resource.size < 2 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
       allow delete: if isActiveAdmin();
+    }
     // Placas subidas por el puente de Orthanc (cuenta de servicio).
     // El navegador solo lee. La escritura desde la web queda cerrada.
     match /dicom/{allPaths=**} {
