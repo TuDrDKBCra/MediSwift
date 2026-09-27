@@ -175,6 +175,7 @@ export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): 
     compactHeader: raw?.compactHeader === true,
     soundNotifications: raw?.soundNotifications === true,
     autoLockReminders: raw?.autoLockReminders !== false,
+    enableVisualInspector: raw?.enableVisualInspector === true,
   };
 }
 
