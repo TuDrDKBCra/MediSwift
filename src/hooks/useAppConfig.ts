@@ -56,6 +56,7 @@ export interface AppConfig {
   compactHeader: boolean;
   soundNotifications: boolean;
   autoLockReminders: boolean;
+  enableVisualInspector: boolean;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -78,6 +79,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   compactHeader: false,
   soundNotifications: false,
   autoLockReminders: true,
+  enableVisualInspector: false,
 };
 
 const PRESETS: ThemePreset[] = [

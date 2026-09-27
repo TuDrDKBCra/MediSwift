@@ -719,6 +719,21 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
                 </span>
               </label>
 
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-1 accent-[var(--mdc-teal)]"
+                  checked={local.enableVisualInspector}
+                  onChange={(e) => patch({ enableVisualInspector: e.target.checked })}
+                />
+                <span>
+                  <span className={`block font-semibold text-sm ${theme.text}`}>Herramientas de Asistente AI</span>
+                  <span className={`block text-xs ${theme.muted}`}>
+                    Habilita las sugerencias en vivo y el señalador de cursor para administradores.
+                  </span>
+                </span>
+              </label>
+
               <div className={`flex items-start gap-2 p-3 rounded-lg border text-xs ${theme.border} ${theme.muted}`}>
                 <Shield className="w-4 h-4 shrink-0 text-mdc-teal" strokeWidth={1.75} />
                 El bloqueo por PIN y el cierre de sesión por inactividad siguen activos según la política del hospital.
@@ -745,6 +760,7 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
               compactHeader: DEFAULT_CONFIG.compactHeader,
               soundNotifications: DEFAULT_CONFIG.soundNotifications,
               autoLockReminders: DEFAULT_CONFIG.autoLockReminders,
+              enableVisualInspector: DEFAULT_CONFIG.enableVisualInspector,
             })
           }
         >
