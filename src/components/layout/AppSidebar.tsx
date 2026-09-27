@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+
 import type { LucideIcon } from 'lucide-react';
 import type { AppSection } from '../../constants/navigation';
 import { APP_SECTIONS, PRIMARY_NAV, SECONDARY_NAV } from '../../constants/navigation';
@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   Menu, 
   ChevronRight,
+  ChevronDown,
   Home,
   Calendar,
   ClipboardList,
@@ -96,36 +97,12 @@ export function AppSidebar({
     });
   };
 
-  const [activeFlyout, setActiveFlyout] = useState<AppSection | null>(null);
-  const [flyoutPos, setFlyoutPos] = useState({ top: 0, left: 0 });
-  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const flyoutCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>({});
 
-  const openFlyout = (section: AppSection) => {
-    if (flyoutCloseTimer.current) {
-      clearTimeout(flyoutCloseTimer.current);
-      flyoutCloseTimer.current = null;
-    }
-    const el = itemRefs.current[section];
-    if (el) {
-      const r = el.getBoundingClientRect();
-      const menuH = 320;
-      const top = Math.max(8, Math.min(r.top, window.innerHeight - menuH - 8));
-      setFlyoutPos({ top, left: r.right + 6 });
-    }
-    setActiveFlyout(section);
+  const toggleAccordion = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setOpenAccordions(prev => ({ ...prev, [id]: !prev[id] }));
   };
-
-  const scheduleCloseFlyout = () => {
-    if (flyoutCloseTimer.current) clearTimeout(flyoutCloseTimer.current);
-    flyoutCloseTimer.current = setTimeout(() => setActiveFlyout(null), 160);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (flyoutCloseTimer.current) clearTimeout(flyoutCloseTimer.current);
-    };
-  }, []);
 
   useEffect(() => {
     try {
@@ -474,8 +451,6 @@ export function AppSidebar({
     (s) => SECONDARY_NAV.includes(s.id) && allowedSections.includes(s.id),
   );
 
-  const activeSubmenuConfig = activeFlyout ? sectionSubmenus[activeFlyout] : null;
-
   return (
     <aside
       className={`hidden md:block shrink-0 transition-[width] duration-200 relative z-40 min-h-0 self-stretch ${isPinned ? 'w-52 lg:w-56' : 'w-16'}`}
@@ -525,63 +500,89 @@ export function AppSidebar({
           return (
             <div
               key={s.id}
-              ref={(el) => {
-                itemRefs.current[s.id] = el;
-              }}
               className="space-y-1"
-              onMouseEnter={() => hasSubmenu && openFlyout(s.id)}
-              onMouseLeave={() => hasSubmenu && scheduleCloseFlyout()}
-              onFocus={() => hasSubmenu && openFlyout(s.id)}
-              onBlur={() => hasSubmenu && scheduleCloseFlyout()}
             >
-              <button
-                type="button"
-                onClick={() => onSectionChange(s.id)}
-                className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
-                  !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
-                } ${
-                  active
-                    ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
-                    : 'text-slate-200 hover:text-white hover:bg-white/10'
-                }`}
-                title={s.label}
-                aria-current={active ? 'page' : undefined}
-                aria-label={s.label}
-                aria-haspopup={hasSubmenu ? 'menu' : undefined}
-                aria-expanded={hasSubmenu ? activeFlyout === s.id : undefined}
-              >
-                <Icon className="w-4 h-4 shrink-0" strokeWidth={active ? 2.25 : 1.85} aria-hidden />
+              <div className="flex items-center w-full gap-1">
+                <button
+                  type="button"
+                  onClick={() => onSectionChange(s.id)}
+                  className={`relative flex-1 flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 focus-visible:-outline-offset-1 ${
+                    !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
+                  } ${
+                    active
+                      ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
+                      : 'text-slate-200 hover:text-white hover:bg-white/10'
+                  }`}
+                  title={s.label}
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={s.label}
+                >
+                  <Icon className="w-4 h-4 shrink-0" strokeWidth={active ? 2.25 : 1.85} aria-hidden />
 
-                {isExpanded && (
-                  <span className="truncate flex-1 text-left">
-                    {s.label}
-                  </span>
-                )}
+                  {isExpanded && (
+                    <span className="truncate flex-1 text-left">
+                      {s.label}
+                    </span>
+                  )}
+
+                  {hasBadge && (
+                    <span
+                      className={`${
+                        !isExpanded
+                          ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
+                          : 'min-w-[18px] h-[18px] text-[10px]'
+                      } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
+                      aria-label={`${badgeCount} pendientes`}
+                    >
+                      {badgeCount > 9 ? '9+' : badgeCount}
+                    </span>
+                  )}
+
+                  {alertPriority && (
+                    <span
+                      className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                      aria-hidden
+                    />
+                  )}
+                </button>
 
                 {hasSubmenu && isExpanded && (
-                  <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden />
-                )}
-
-                {hasBadge && (
-                  <span
-                    className={`${
-                      !isExpanded
-                        ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
-                        : 'min-w-[18px] h-[18px] text-[10px]'
-                    } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
-                    aria-label={`${badgeCount} pendientes`}
+                  <button
+                    type="button"
+                    onClick={(e) => toggleAccordion(s.id, e)}
+                    className="p-2 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+                    aria-label={openAccordions[s.id] ? `Ocultar submenú de ${s.label}` : `Mostrar submenú de ${s.label}`}
+                    aria-expanded={openAccordions[s.id]}
                   >
-                    {badgeCount > 9 ? '9+' : badgeCount}
-                  </span>
+                    {openAccordions[s.id] ? (
+                      <ChevronDown className="w-4 h-4 shrink-0" aria-hidden />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 shrink-0 opacity-70" aria-hidden />
+                    )}
+                  </button>
                 )}
+              </div>
 
-                {alertPriority && (
-                  <span
-                    className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                    aria-hidden
-                  />
-                )}
-              </button>
+              {hasSubmenu && isExpanded && openAccordions[s.id] && (
+                <div className="pl-9 pr-1 py-1 space-y-1">
+                  {sectionSubmenus[s.id]?.items.map((it) => {
+                    const SubIcon = it.icon;
+                    return (
+                      <button
+                        key={it.id}
+                        type="button"
+                        onClick={() => {
+                          it.action();
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[11px] font-semibold transition-colors text-slate-300 hover:bg-white/10 hover:text-white"
+                      >
+                        <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={2} aria-hidden />
+                        <span className="truncate text-left flex-1">{it.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
@@ -605,63 +606,89 @@ export function AppSidebar({
               return (
                 <div
                   key={s.id}
-                  ref={(el) => {
-                    itemRefs.current[s.id] = el;
-                  }}
                   className="space-y-1"
-                  onMouseEnter={() => hasSubmenu && openFlyout(s.id)}
-                  onMouseLeave={() => hasSubmenu && scheduleCloseFlyout()}
-                  onFocus={() => hasSubmenu && openFlyout(s.id)}
-                  onBlur={() => hasSubmenu && scheduleCloseFlyout()}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onSectionChange(s.id)}
-                    className={`relative w-full flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] ${
-                      !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
-                    } ${
-                      active
-                        ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30 border-l-4 border-teal-300'
-                        : 'text-slate-300 hover:text-white hover:bg-white/10'
-                    }`}
-                    title={s.label}
-                    aria-current={active ? 'page' : undefined}
-                    aria-label={s.label}
-                    aria-haspopup={hasSubmenu ? 'menu' : undefined}
-                    aria-expanded={hasSubmenu ? activeFlyout === s.id : undefined}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} aria-hidden />
+                  <div className="flex items-center w-full gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onSectionChange(s.id)}
+                      className={`relative flex-1 flex items-center gap-3 rounded-xl transition font-semibold text-xs min-h-[44px] ${
+                        !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
+                      } ${
+                        active
+                          ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30 border-l-4 border-teal-300'
+                          : 'text-slate-300 hover:text-white hover:bg-white/10'
+                      }`}
+                      title={s.label}
+                      aria-current={active ? 'page' : undefined}
+                      aria-label={s.label}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} aria-hidden />
 
-                    {isExpanded && (
-                      <span className="truncate flex-1 text-left">
-                        {s.label}
-                      </span>
-                    )}
+                      {isExpanded && (
+                        <span className="truncate flex-1 text-left">
+                          {s.label}
+                        </span>
+                      )}
+
+                      {hasBadge && (
+                        <span
+                          className={`${
+                            !isExpanded
+                              ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
+                              : 'min-w-[18px] h-[18px] text-[10px]'
+                          } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
+                          aria-label={`${badgeCount} pendientes`}
+                        >
+                          {badgeCount > 9 ? '9+' : badgeCount}
+                        </span>
+                      )}
+
+                      {alertPriority && (
+                        <span
+                          className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                          aria-hidden
+                        />
+                      )}
+                    </button>
 
                     {hasSubmenu && isExpanded && (
-                      <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden />
-                    )}
-
-                    {hasBadge && (
-                      <span
-                        className={`${
-                          !isExpanded
-                            ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
-                            : 'min-w-[18px] h-[18px] text-[10px]'
-                        } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
-                        aria-label={`${badgeCount} pendientes`}
+                      <button
+                        type="button"
+                        onClick={(e) => toggleAccordion(s.id, e)}
+                        className="p-2 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+                        aria-label={openAccordions[s.id] ? `Ocultar submenú de ${s.label}` : `Mostrar submenú de ${s.label}`}
+                        aria-expanded={openAccordions[s.id]}
                       >
-                        {badgeCount > 9 ? '9+' : badgeCount}
-                      </span>
+                        {openAccordions[s.id] ? (
+                          <ChevronDown className="w-4 h-4 shrink-0" aria-hidden />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 shrink-0 opacity-70" aria-hidden />
+                        )}
+                      </button>
                     )}
+                  </div>
 
-                    {alertPriority && (
-                      <span
-                        className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                        aria-hidden
-                      />
-                    )}
-                  </button>
+                  {hasSubmenu && isExpanded && openAccordions[s.id] && (
+                    <div className="pl-9 pr-1 py-1 space-y-1">
+                      {sectionSubmenus[s.id]?.items.map((it) => {
+                        const SubIcon = it.icon;
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => {
+                              it.action();
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[11px] font-semibold transition-colors text-slate-300 hover:bg-white/10 hover:text-white"
+                          >
+                            <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={2} aria-hidden />
+                            <span className="truncate text-left flex-1">{it.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -669,59 +696,6 @@ export function AppSidebar({
         )}
       </nav>
 
-      {/* Flyout Submenú Portal Unificado para todas las secciones */}
-      {activeFlyout && activeSubmenuConfig &&
-        createPortal(
-          <div
-            role="menu"
-            aria-label={`Submenú de ${activeSubmenuConfig.title}`}
-            className="fixed z-[85] w-56 max-h-[calc(100vh-16px)] overflow-y-auto rounded-2xl border border-white/20 bg-[#0b1c30] shadow-2xl py-2 px-1.5 backdrop-blur-md animate-in fade-in zoom-in-95 duration-150 space-y-0.5 no-scrollbar"
-            style={{ top: flyoutPos.top, left: flyoutPos.left }}
-            onMouseEnter={() => {
-              setIsHovered(true);
-              if (flyoutCloseTimer.current) {
-                clearTimeout(flyoutCloseTimer.current);
-                flyoutCloseTimer.current = null;
-              }
-            }}
-            onMouseLeave={() => {
-              setIsHovered(false);
-              scheduleCloseFlyout();
-            }}
-          >
-            <div className="px-2.5 py-1 mb-1 border-b border-white/10 flex items-center justify-between">
-              <p className="text-[10px] font-black uppercase tracking-wider text-teal-300">
-                {activeSubmenuConfig.title}
-              </p>
-              <span className="text-[9px] text-slate-400 font-bold">
-                {activeSubmenuConfig.items.length} vistas
-              </span>
-            </div>
-            {activeSubmenuConfig.items.map((it) => {
-              const SubIcon = it.icon;
-              return (
-                <button
-                  key={it.id}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    it.action();
-                    setActiveFlyout(null);
-                  }}
-                  className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs min-h-[40px] transition text-left cursor-pointer ${
-                    it.isActive
-                      ? 'bg-blue-600/35 text-cyan-200 font-bold border border-cyan-400/40 shadow-xs'
-                      : 'text-slate-200 hover:text-white hover:bg-white/10 font-medium'
-                  }`}
-                >
-                  {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-80" strokeWidth={1.8} />}
-                  <span className="truncate flex-1">{it.label}</span>
-                </button>
-              );
-            })}
-          </div>,
-          document.body,
-        )}
       </div>
     </aside>
   );
