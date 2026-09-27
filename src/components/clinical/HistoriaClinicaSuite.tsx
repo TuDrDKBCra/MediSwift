@@ -55,7 +55,7 @@ import { LetterSheetCanvas } from './LetterSheetCanvas';
 import { ClinicalErrorBoundary } from '../layout/ClinicalErrorBoundary';
 import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
-import { AcheSwiftHistoriaClinicaSheet } from './AcheSwiftHistoriaClinicaSheet';
+import { AcheSwiftIframe } from './AcheSwiftIframe';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica } from '../../utils/clinicalPrint';
@@ -1810,8 +1810,8 @@ export function HistoriaClinicaSuite(props: Props) {
 
             <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'xl:grid-cols-2 gap-4' : 'gap-3'} items-start`}>
               <div className="min-w-0 w-full space-y-3">
-                <LetterSheetCanvas id="print-area">
-                  {activeTemplateDef ? (
+                {activeTemplateDef ? (
+                  <LetterSheetCanvas id="print-area">
                     <div className="space-y-3">
                       {/* Hoja nativa del formato oficial seleccionado */}
                       <AcheSwiftDocumentSheet
@@ -1823,20 +1823,13 @@ export function HistoriaClinicaSuite(props: Props) {
                         readOnly={fieldsLocked}
                       />
                     </div>
-                  ) : (
-                    <div className="w-full space-y-4">
-                        <AcheSwiftHistoriaClinicaSheet
-                          patient={patient}
-                          nota={nota}
-                          profile={profile}
-                          onChange={updateField}
-                          onSiniestroChange={updateSiniestroField}
-                          readOnly={fieldsLocked}
-                        />
-                      </div>
-                    )}
                   </LetterSheetCanvas>
-                </div>
+                ) : (
+                  <div className="w-full h-[1200px] shadow-sm rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden relative">
+                    <AcheSwiftIframe patient={patient} />
+                  </div>
+                )}
+              </div>
 
                 {/* COLUMNA DERECHA SPLIT SCREEN (50% en pantallas grandes): Visor oficial de aseguradora en tiempo real */}
               {isSplitInsuranceOpen && (

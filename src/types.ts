@@ -1,6 +1,7 @@
 import type { NotaMedicaNom004 } from './types/nom004';
 import type { ClinicalEvent, Hospitalizacion } from './types/clinical';
 import type { AltaMotivo } from './constants/clinicalWorkflow';
+import type { MedicationLot } from './types/pharmacyLots';
 
 export type { NotaMedicaNom004 };
 export type { ClinicalEvent, Hospitalizacion };
@@ -161,6 +162,7 @@ export interface Med {
   unidad: string;
   categoria: string;
   lote?: string;
+  lotes?: MedicationLot[];
   fechaCaducidad?: string;
   diasRestantes?: number;
   estadoSemaforo?: string;
