@@ -576,7 +576,7 @@ export function AppSidebar({
                         }}
                         className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[11px] font-semibold transition-colors text-slate-300 hover:bg-white/10 hover:text-white"
                       >
-                        <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={2} aria-hidden />
+                        {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={2} aria-hidden />}
                         <span className="truncate text-left flex-1">{it.label}</span>
                       </button>
                     );
@@ -682,7 +682,7 @@ export function AppSidebar({
                             }}
                             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[11px] font-semibold transition-colors text-slate-300 hover:bg-white/10 hover:text-white"
                           >
-                            <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={2} aria-hidden />
+                            {SubIcon && <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={2} aria-hidden />}
                             <span className="truncate text-left flex-1">{it.label}</span>
                           </button>
                         );
