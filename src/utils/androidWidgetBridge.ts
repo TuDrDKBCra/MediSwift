@@ -44,7 +44,7 @@ export function publishAndroidWidgetSnapshot(input: {
 
   const queueItems = [...waiting, ...consulta]
     .sort((a, b) => {
-      const order = { Rojo: 0, Amarillo: 1, Verde: 2 } as const;
+      const order = { Rojo: 0, Naranja: 1, Amarillo: 2, Verde: 3, Azul: 4 } as const;
       return (order[a.prioridad] ?? 3) - (order[b.prioridad] ?? 3);
     })
     .slice(0, 6)

@@ -104,3 +104,11 @@ export function findFolioConflict(
   }
   return null;
 }
+
+export const generatePatientId = () => {
+  const now = new Date();
+  const date = now.toISOString().slice(0, 10).replace(/-/g, '');
+  const time = now.toTimeString().slice(0, 5).replace(':', '');
+  const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+  return `PAC-${date}-${time}-${random}`;
+};

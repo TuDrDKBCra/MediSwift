@@ -53,7 +53,7 @@ export interface Patient {
   nombre: string;
   fechaIngreso: string;
   horaRecepcion?: string;
-  prioridad: 'Rojo' | 'Amarillo' | 'Verde';
+  prioridad: 'Rojo' | 'Naranja' | 'Amarillo' | 'Verde' | 'Azul';
   estado: PatientEstado;
   aseguradora: string;
   // Configuración del Portal de Pacientes (Autoservicio)

@@ -1,0 +1,167 @@
+import React, { useMemo } from 'react';
+import type { Patient, Theme } from '../../types';
+import { 
+  AlertTriangle, 
+  Clock, 
+  Stethoscope, 
+  Plus, 
+  Activity, 
+  Search,
+  User
+} from 'lucide-react';
+import { formatReceptionDateTime } from '../../utils/datetime';
+
+interface Props {
+  theme: Theme;
+  patients: Patient[];
+  onSelectPatient: (id: string) => void;
+  onCodeRed: () => void;
+}
+
+const TRIAGE_LEVELS = {
+  Rojo: { color: 'bg-red-600', text: 'text-red-700', bg: 'bg-red-50', label: 'Resucitación', time: 0 },
+  Naranja: { color: 'bg-orange-500', text: 'text-orange-700', bg: 'bg-orange-50', label: 'Emergencia', time: 10 },
+  Amarillo: { color: 'bg-yellow-400', text: 'text-yellow-700', bg: 'bg-yellow-50', label: 'Urgencia', time: 30 },
+  Verde: { color: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50', label: 'Urgencia Menor', time: 120 },
+  Azul: { color: 'bg-blue-500', text: 'text-blue-700', bg: 'bg-blue-50', label: 'No Urgencia', time: 240 },
+};
+
+function getWaitTimeMinutes(ingreso: string, hora?: string): number {
+  if (!ingreso) return 0;
+  try {
+    const fullDate = hora ? `${ingreso}T${hora}` : `${ingreso}T00:00:00`;
+    const start = new Date(fullDate).getTime();
+    const now = Date.now();
+    return Math.floor((now - start) / 60000);
+  } catch {
+    return 0;
+  }
+}
+
+export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }: Props) {
+  // Only show active patients in ER waiting for triage or attention
+  const activePatients = useMemo(() => {
+    return patients.filter(p => !p.anulado && p.estado !== 'Alta' && (p.prioridad || p.estado === 'En sala de espera' || p.estado === 'Espera Triage'));
+  }, [patients]);
+
+  const sortedPatients = useMemo(() => {
+    return [...activePatients].sort((a, b) => {
+      const order = { Rojo: 1, Naranja: 2, Amarillo: 3, Verde: 4, Azul: 5 };
+      const rankA = order[a.prioridad as keyof typeof order] || 99;
+      const rankB = order[b.prioridad as keyof typeof order] || 99;
+      if (rankA !== rankB) return rankA - rankB;
+      
+      const waitA = getWaitTimeMinutes(a.fechaIngreso, a.horaRecepcion);
+      const waitB = getWaitTimeMinutes(b.fechaIngreso, b.horaRecepcion);
+      return waitB - waitA; // Longest wait first
+    });
+  }, [activePatients]);
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0 bg-slate-100 dark:bg-slate-900 p-4 lg:p-6 overflow-y-auto">
+      <div className="max-w-7xl mx-auto w-full space-y-6">
+        
+        {/* Header Actions */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
+              <Activity className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
+              Sala de Espera y Triage
+            </h1>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Clasificación NOM-027 y asignación a cubículos</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onCodeRed}
+              className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-red-600/20 flex items-center gap-2 transition-all transform hover:scale-105"
+            >
+              <AlertTriangle className="w-5 h-5 animate-pulse" />
+              CÓDIGO ROJO (Pánico)
+            </button>
+          </div>
+        </div>
+
+        {/* Dashboard Cards */}
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+          {Object.entries(TRIAGE_LEVELS).map(([level, config]) => {
+            const count = activePatients.filter(p => p.prioridad === level).length;
+            return (
+              <div key={level} className={`rounded-2xl p-4 border shadow-sm flex flex-col items-center text-center ${config.bg} border-${config.color.split('-')[1]}-200`}>
+                <div className={`w-12 h-12 rounded-full ${config.color} text-white flex items-center justify-center mb-3 shadow-inner`}>
+                  <span className="font-black text-xl">{count}</span>
+                </div>
+                <h3 className={`font-black text-sm uppercase tracking-wider ${config.text}`}>{level}</h3>
+                <span className={`text-xs font-semibold opacity-75 mt-1 ${config.text}`}>{config.label}</span>
+                <span className={`text-[10px] font-mono mt-2 bg-white/50 px-2 py-1 rounded-full ${config.text}`}>Max: {config.time} min</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Patient List */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+            <h2 className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
+              <User className="w-5 h-5 text-slate-400" />
+              Pacientes en Espera ({sortedPatients.length})
+            </h2>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input type="text" placeholder="Buscar paciente..." className="pl-9 pr-4 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+          </div>
+          
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
+            {sortedPatients.length === 0 ? (
+              <div className="p-8 text-center text-slate-500">No hay pacientes en sala de espera.</div>
+            ) : (
+              sortedPatients.map(patient => {
+                const triage = TRIAGE_LEVELS[patient.prioridad as keyof typeof TRIAGE_LEVELS] || { color: 'bg-slate-300', text: 'text-slate-600', bg: 'bg-slate-50', time: 0 };
+                const waitMins = getWaitTimeMinutes(patient.fechaIngreso, patient.horaRecepcion);
+                const isOverdue = triage.time > 0 && waitMins > triage.time;
+                
+                return (
+                  <div key={patient.id} 
+                    onClick={() => onSelectPatient(patient.id)}
+                    className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/50 transition cursor-pointer group"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className={`w-3 h-12 rounded-full ${triage.color}`} />
+                      <div>
+                        <h3 className="font-bold text-slate-800 dark:text-white text-lg group-hover:text-indigo-600 transition">{patient.nombre}</h3>
+                        <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
+                          <span className={`font-bold ${triage.text}`}>{patient.prioridad || 'Sin Triage'}</span>
+                          <span>•</span>
+                          <span>Folio: {patient.id.slice(-6).toUpperCase()}</span>
+                          {patient.medicoAtencion && (
+                            <>
+                              <span>•</span>
+                              <span className="flex items-center gap-1"><Stethoscope className="w-3 h-3"/> {patient.medicoAtencion}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-6">
+                      <div className="text-right">
+                        <div className={`flex items-center gap-1.5 font-mono text-sm ${isOverdue ? 'text-red-600 font-bold animate-pulse' : 'text-slate-600 dark:text-slate-300'}`}>
+                          <Clock className="w-4 h-4" />
+                          {waitMins} min
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">Esperando desde {formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion).full}</div>
+                      </div>
+                      <button className="px-4 py-2 rounded-lg font-bold text-sm bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition opacity-0 group-hover:opacity-100">
+                        Atender
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

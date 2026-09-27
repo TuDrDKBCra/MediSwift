@@ -1,3 +1,4 @@
+import { generatePatientId } from '../../utils/patientFolio';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { Theme, Patient, Med } from '../../types';
 import type { ServicePrice } from '../../types/settings';
@@ -21,6 +22,8 @@ import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 import { ResultadosTab } from '../clinical/ResultadosTab';
 import { Nom004Tab } from '../Nom004Tab';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
+import { TriageDashboard } from './TriageDashboard';
+
 import { ChevronRight } from '../../constants/icons';
 
 export interface UrgenciasWorkspaceProps {
@@ -357,12 +360,24 @@ export function UrgenciasWorkspace({
                   </button>
                 </div>
               </div>
-              <UrgenciasCensusPanel
+                            <TriageDashboard
                 theme={theme}
                 patients={patients}
                 onSelectPatient={onSelectPatient}
-                showBeds={false}
-                showConsult
+                onCodeRed={async () => {
+    try {
+      const newId = generatePatientId();
+      const p = { id: newId,
+        nombre: "Paciente Desconocido (Código Rojo)",
+        estado: "Espera Triage" as const,
+        prioridad: "Rojo" as const
+      };
+      const res = await onSavePatient(p);
+      if (typeof res === 'string') onSelectPatient(res);
+    } catch (e) {
+      console.error('Error Code Red', e);
+    }
+  }}
               />
             </div>
           </main>

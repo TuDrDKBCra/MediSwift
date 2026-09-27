@@ -11,7 +11,7 @@ import { acheSwiftToMediSwiftPatient, mediSwiftToAcheSwiftFormData, type AcheSwi
 import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import type { AuditAction } from '../types';
 
-const PRIORITY_ORDER = { Rojo: 1, Amarillo: 2, Verde: 3 } as const;
+const PRIORITY_ORDER = { Rojo: 1, Naranja: 2, Amarillo: 3, Verde: 4, Azul: 5 } as const;
 
 function sortPatients(list: Patient[]): Patient[] {
   const map = new Map<string, Patient>();
