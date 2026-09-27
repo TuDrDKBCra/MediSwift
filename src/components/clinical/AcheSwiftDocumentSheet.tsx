@@ -1,3 +1,4 @@
+import { SmartTextarea } from './SmartTextarea';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { ClinicalTemplateDef } from '../../constants/clinicalTemplates';
@@ -68,7 +69,7 @@ function Field({
     <div className={`as-field ${full ? 'as-full' : ''}`}>
       <label>{label}</label>
       {rows && rows > 1 ? (
-        <textarea
+        <SmartTextarea
           value={value}
           rows={rows}
           readOnly={readOnly || !onChange}
@@ -166,7 +167,7 @@ function Block({
     <>
       <div className="as-block-label">{label}</div>
       <div className="as-block-body">
-        <textarea
+        <SmartTextarea
           value={values[field] || ''}
           rows={rows}
           readOnly={readOnly}
@@ -308,7 +309,7 @@ function NomFilled({
   return (
     <div className="mb-2">
       {label ? <div className="nom-field-label">{label}</div> : null}
-      <textarea
+      <SmartTextarea
         className="nom-filled"
         value={values[field] || ''}
         rows={rows}
@@ -597,7 +598,7 @@ function ResumenSheet({
           <strong>{fecha}</strong>
         </div>
       </div>
-      <textarea
+      <SmartTextarea
         className="rm-prose"
         value={values.cuerpoResumen || ''}
         readOnly={readOnly}
@@ -689,7 +690,7 @@ function InterconsultaSheet({
       </div>
       <div className="as-sec">2. Motivo por el que el paciente requiere la interconsulta</div>
       <div className="as-block-body">
-        <textarea
+        <SmartTextarea
           value={values.resumenClinico || ''}
           rows={6}
           readOnly={readOnly}

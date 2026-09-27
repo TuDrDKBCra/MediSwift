@@ -1,3 +1,4 @@
+import { SmartTextarea } from './SmartTextarea';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { NotaMedicaNom004 } from '../../types/nom004';
@@ -45,7 +46,7 @@ function Field({
     <div className={`as-field ${full ? 'as-full' : ''}`}>
       <label>{label}</label>
       {rows && rows > 1 ? (
-        <textarea
+        <SmartTextarea
           value={value}
           rows={rows}
           readOnly={readOnly || !onChange}
@@ -80,7 +81,7 @@ function Block({
     <>
       <div className="as-block-label">{label}</div>
       <div className="as-block-body">
-        <textarea
+        <SmartTextarea
           value={value || ''}
           rows={rows}
           readOnly={readOnly}
