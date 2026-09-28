@@ -9,7 +9,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
   printPreviewMode,
 }) => {
   return (
-    <div className="as-section-group" id="sec-9">
+    <div className="as-section-group" id="sec-exploracion">
       <div className="as-sec">9. EXPLORACIÓN FÍSICA</div>
       <div className="as-sub">SIGNOS VITALES Y SOMATOMETRÍA</div>
 

@@ -13,7 +13,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
   printPreviewMode,
 }) => {
   return (
-    <div className="as-section-group" id="sec-14">
+    <div className="as-section-group" id="sec-firma">
       <div className="as-sec">14. MÉDICO TRATANTE</div>
 
       {!printPreviewMode && (

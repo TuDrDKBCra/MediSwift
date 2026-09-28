@@ -42,7 +42,6 @@ import { logoMedicaCiudadUrl } from '../../assets/brand';
 import { HOSPITAL_NAME, HOSPITAL_TAGLINE } from '../../constants/hospitalBranding';
 import { FormatoEditorModal } from './FormatoEditorModal';
 import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
-import { acheSwiftToNom004 } from '../../utils/acheSwiftAdapter';
 import { ClinicalCommandCenter } from './ClinicalCommandCenter';
 import { TelemetryGlanceBar } from './TelemetryGlanceBar';
 import { ClinicalCalculatorsModal } from './ClinicalCalculatorsModal';
@@ -50,12 +49,13 @@ import { VademecumViewerModal } from '../pharmacy/VademecumViewerModal';
 import { ClinicalSectionNavRail, type SectionNavItem } from './ClinicalSectionNavRail';
 import { ClinicalEditorToolbar } from './ClinicalEditorToolbar';
 import { Cie10ContextModal } from './Cie10ContextModal';
-import { firestoreErrorMessage } from '../../utils/firestore';
+import { firestoreErrorMessage, stripUndefined } from '../../utils/firestore';
 import { LetterSheetCanvas } from './LetterSheetCanvas';
 import { ClinicalErrorBoundary } from '../layout/ClinicalErrorBoundary';
 import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
-import { AcheSwiftIframe, type AcheSwiftIframeHandle } from './AcheSwiftIframe';
+import { AcheSwiftHistoriaClinicaSheet } from './AcheSwiftHistoriaClinicaSheet';
+import { autorellenarNegadosAcheSwift } from './historia-clinica/useHistoriaClinicaState';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica } from '../../utils/clinicalPrint';
@@ -90,6 +90,26 @@ import {
   subscribeClinicalNotes,
   upsertDraftNote,
 } from '../../services/clinicalNotesService';
+
+function highlightNativeSection(el: HTMLElement) {
+  const prevTransition = el.style.transition;
+  const prevBg = el.style.backgroundColor;
+  const prevBoxShadow = el.style.boxShadow;
+  el.style.transition = 'background-color 0.3s ease, box-shadow 0.3s ease';
+  el.style.backgroundColor = 'rgba(254, 240, 138, 0.45)';
+  el.style.boxShadow = '0 0 0 3px rgba(250, 204, 21, 0.5)';
+  window.setTimeout(() => {
+    el.style.backgroundColor = prevBg;
+    el.style.boxShadow = prevBoxShadow;
+    window.setTimeout(() => {
+      el.style.transition = prevTransition;
+    }, 300);
+  }, 1200);
+}
+
+function notasIguales(a: NotaMedicaNom004, b: NotaMedicaNom004): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 
 interface Props {
   patient: Patient;
@@ -144,8 +164,6 @@ export function HistoriaClinicaSuite(props: Props) {
     if (activeDocumentId === 'hc') return null;
     return ALL_CLINICAL_TEMPLATES.find((t) => t.id === activeDocumentId) || null;
   }, [activeDocumentId]);
-
-  const acheSwiftIframeRef = useRef<AcheSwiftIframeHandle>(null);
 
   const handleFormatValueChange = (fieldId: string, val: string) => {
     if (activeDocumentId === 'hc') return;
@@ -315,38 +333,6 @@ export function HistoriaClinicaSuite(props: Props) {
     [patient, nota, modalidad, profile],
   );
 
-  useEffect(() => {
-    const parsed = parseNotaFromPatient(patient.historiaClinicaNom004, legacyNota);
-    setNota(parsed);
-    if (parsed.tipoModalidad) {
-      setModalidad(parsed.tipoModalidad);
-    }
-  }, [patient.id, patient.historiaClinicaNom004, legacyNota]);
-
-  // Escuchar eventos en vivo emitidos desde Ache-Swift
-  useEffect(() => {
-    const unsub = AcheSwiftSyncService.subscribe((msg) => {
-      if (msg.type === 'ACHE_SWIFT_DATA_SAVED' && msg.payload) {
-        const raw = msg.payload as Record<string, unknown>;
-        const targetId = msg.patientId || raw.folio || raw.id;
-        if (!targetId || targetId === patient.id) {
-          const isEvolution = raw._doc_tipo === 'nota_evolucion' || raw.tipo_documento === 'nota_evolucion';
-          if (!isEvolution) {
-            const converted = acheSwiftToNom004(msg.payload as any);
-            setNota((prev) => ({
-              ...prev,
-              ...converted,
-            }));
-            if (converted.tipoModalidad) {
-              setModalidad(converted.tipoModalidad);
-            }
-          }
-        }
-      }
-    });
-    return unsub;
-  }, [patient.id]);
-
   const fieldsLocked = lock.isLocked;
 
   // Documento nuevo / nota reabierta: no arrancar en edición bloqueada
@@ -359,8 +345,88 @@ export function HistoriaClinicaSuite(props: Props) {
   const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'draft' | 'saved' | 'error'>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const skipAutosave = useRef(false);
+  const suppressAutosaveOnce = useRef(false);
   const cloudDraftIdRef = useRef<string | undefined>(draftNote?.id);
   const dirtyRef = useRef(false);
+  const hydratedPatientRef = useRef<string | null>(null);
+  const autosaveGen = useRef(0);
+  const pendingPatientSave = useRef<{ id: string; patch: Partial<Patient> } | null>(null);
+  const patientSaveTimer = useRef<number | null>(null);
+
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
+  const queuePatientSave = useCallback((partial: Partial<Patient>) => {
+    const id = patient.id;
+    const prev = pendingPatientSave.current;
+    pendingPatientSave.current = {
+      id,
+      patch: prev && prev.id === id ? { ...prev.patch, ...partial } : { ...partial },
+    };
+    if (patientSaveTimer.current != null) window.clearTimeout(patientSaveTimer.current);
+    patientSaveTimer.current = window.setTimeout(() => {
+      const queued = pendingPatientSave.current;
+      pendingPatientSave.current = null;
+      patientSaveTimer.current = null;
+      if (!queued) return;
+      void onSaveRef.current({ id: queued.id, ...queued.patch });
+    }, 800);
+  }, [patient.id]);
+
+  useEffect(() => {
+    return () => {
+      if (patientSaveTimer.current != null) window.clearTimeout(patientSaveTimer.current);
+      const queued = pendingPatientSave.current;
+      pendingPatientSave.current = null;
+      if (queued) void onSaveRef.current({ id: queued.id, ...queued.patch });
+    };
+  }, []);
+
+  // La hoja nativa es la editora de este folio: evita que un postMessage legado
+  // vuelva a persistir un payload AcheSwift encima del expediente abierto.
+  useEffect(() => {
+    AcheSwiftSyncService.setEmbedPatientId(patient.id);
+    return () => {
+      if (AcheSwiftSyncService.isEmbedPatient(patient.id)) {
+        AcheSwiftSyncService.setEmbedPatientId(null);
+      }
+    };
+  }, [patient.id]);
+
+  useEffect(() => {
+    const switchingPatient = hydratedPatientRef.current !== patient.id;
+    if (switchingPatient) {
+      hydratedPatientRef.current = patient.id;
+      dirtyRef.current = false;
+    } else if (dirtyRef.current) {
+      return;
+    }
+
+    let next = parseNotaFromPatient(patient.historiaClinicaNom004, legacyNota);
+    if (switchingPatient) {
+      try {
+        const raw = localStorage.getItem(`mediswift_draft_hc_${patient.id}`);
+        if (raw) {
+          const draft = JSON.parse(raw) as { nota?: NotaMedicaNom004; updatedAt?: number };
+          const serverAt = typeof patient.hcAutosavedAt === 'number' ? patient.hcAutosavedAt : 0;
+          if (draft.nota && typeof draft.updatedAt === 'number' && draft.updatedAt > serverAt) {
+            next = parseNotaFromPatient(draft.nota, legacyNota);
+          }
+        }
+      } catch {
+        /* borrador local ilegible */
+      }
+    }
+
+    setNota((prev) => {
+      if (notasIguales(prev, next)) return prev;
+      suppressAutosaveOnce.current = true;
+      return next;
+    });
+    if (next.tipoModalidad) {
+      setModalidad(next.tipoModalidad);
+    }
+  }, [patient.id, patient.historiaClinicaNom004, patient.hcAutosavedAt, legacyNota]);
 
   useEffect(() => {
     cloudDraftIdRef.current = draftNote?.id;
@@ -377,15 +443,20 @@ export function HistoriaClinicaSuite(props: Props) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [readOnly, fieldsLocked]);
 
-  // Autoguardado: local + payload Ache-Swift + borrador en nube (clinicalNotes)
+  // Autoguardado: borrador local, expediente (historiaClinicaNom004) y clinicalNotes
   useEffect(() => {
     skipAutosave.current = true;
     setAutosaveStatus('idle');
   }, [patient.id]);
 
   useEffect(() => {
+    const gen = ++autosaveGen.current;
     if (skipAutosave.current) {
       skipAutosave.current = false;
+      return;
+    }
+    if (suppressAutosaveOnce.current) {
+      suppressAutosaveOnce.current = false;
       return;
     }
     if (fieldsLocked || readOnly) return;
@@ -394,6 +465,7 @@ export function HistoriaClinicaSuite(props: Props) {
     setAutosaveStatus('saving');
     const timer = setTimeout(() => {
       void (async () => {
+        if (autosaveGen.current !== gen) return;
         try {
           const compiled = compileNotaMedicaText(nota);
           const payload: NotaMedicaNom004 = {
@@ -401,34 +473,29 @@ export function HistoriaClinicaSuite(props: Props) {
             tipoModalidad: modalidad,
           };
 
+          const savedAt = Date.now();
           try {
             localStorage.setItem(
               `mediswift_draft_hc_${patient.id}`,
-              JSON.stringify({ nota: payload, updatedAt: Date.now() }),
+              JSON.stringify({ nota: payload, updatedAt: savedAt }),
             );
           } catch {
             /* storage unavailable */
           }
 
           try {
-            const asPayload = {
-              id: patient.id,
-              folio: patient.id,
-              nombre: patient.nombre,
-              edad: patient.edad,
-              sexo: patient.sexo,
-              aseguradora: patient.aseguradora,
-              diagnostico: payload.diagnostico || patient.diagnostico,
-              signos: patient.signosVitales,
-              nota: compiled,
-              hc: payload,
-              timestamp: Date.now(),
-              _sync_origin: 'mediswift_continuous_canvas',
-            };
-            localStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
-            sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify(asPayload));
-          } catch {
-            /* storage unavailable */
+            await setDoc(
+              doc(db, 'patients', patient.id),
+              stripUndefined({
+                historiaClinicaNom004: payload,
+                notaMedica: compiled,
+                historiaClinicaCompleta: compiled.trim().length > 0,
+                hcAutosavedAt: savedAt,
+              }),
+              { merge: true },
+            );
+          } catch (cloudPatientErr) {
+            console.warn('Autoguardado del expediente diferido:', cloudPatientErr);
           }
 
           // Soft VoBo: subir borrador a clinicalNotes (nube), no cierra la nota
@@ -451,10 +518,12 @@ export function HistoriaClinicaSuite(props: Props) {
             }
           }
 
+          if (autosaveGen.current !== gen) return;
           dirtyRef.current = false;
           setAutosaveStatus('draft');
           setLastSavedAt(new Date());
         } catch (err) {
+          if (autosaveGen.current !== gen) return;
           console.error('Error al guardar borrador:', err);
           setAutosaveStatus('error');
         }
@@ -584,10 +653,10 @@ export function HistoriaClinicaSuite(props: Props) {
   };
   void clearSection;
 
-  // 1-Click Maestro «Autorellenar NEG»
+  // 1-Click Maestro «Autorellenar NEG» (estructurado AcheSwift + narrativas NOM-004)
   const handleAutorellenarNeg = () => {
     if (fieldsLocked) return;
-    setNota((prev) => autorellenarNegados(prev));
+    setNota((prev) => autorellenarNegados(autorellenarNegadosAcheSwift(prev, patient)));
     setShowNegFeedback(true);
     setTimeout(() => setShowNegFeedback(false), 2500);
   };
@@ -823,43 +892,22 @@ export function HistoriaClinicaSuite(props: Props) {
     const container = mainScrollRef.current;
     if (!container) return;
 
-    // 1. AcheSwift Iframe Navigation Bridge (when activeDocumentId === 'hc')
-    if (activeDocumentId === 'hc' && acheSwiftIframeRef.current) {
-      const el = acheSwiftIframeRef.current.getSectionElement(id);
-      const iframeEl = acheSwiftIframeRef.current.getIframeElement();
-      if (el && iframeEl) {
-        const containerRect = container.getBoundingClientRect();
-        const iframeRect = iframeEl.getBoundingClientRect();
-        const elRect = el.getBoundingClientRect();
-        const targetScrollTop =
-          container.scrollTop + (iframeRect.top + elRect.top - containerRect.top) - 16;
-        container.scrollTo({
-          top: Math.max(0, targetScrollTop),
-          behavior: 'smooth',
-        });
-        acheSwiftIframeRef.current.highlightSection(el);
-        if (typeof window !== 'undefined' && window.scrollY !== 0) {
-          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-        }
-        return;
-      }
-    }
+    const el =
+      document.getElementById(id) ||
+      (id === 'sec-pediatria' ? document.getElementById('sec-identificacion') : null);
+    if (!el) return;
 
-    // 2. Native Sheet Navigation (when activeDocumentId !== 'hc')
-    const el = document.getElementById(id);
-    if (el) {
-      const containerRect = container.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      const targetScrollTop = container.scrollTop + (elRect.top - containerRect.top) - 16;
-      container.scrollTo({
-        top: Math.max(0, targetScrollTop),
-        behavior: 'smooth',
-      });
+    const containerRect = container.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const targetScrollTop = container.scrollTop + (elRect.top - containerRect.top) - 16;
+    container.scrollTo({
+      top: Math.max(0, targetScrollTop),
+      behavior: 'smooth',
+    });
+    highlightNativeSection(el);
 
-      // Crucial: prevent window from scrolling up or displacing the global header/banner
-      if (typeof window !== 'undefined' && window.scrollY !== 0) {
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-      }
+    if (typeof window !== 'undefined' && window.scrollY !== 0) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
   };
 
@@ -896,22 +944,9 @@ export function HistoriaClinicaSuite(props: Props) {
 
       for (let i = sectionIds.length - 1; i >= 0; i--) {
         const secId = sectionIds[i];
-        let elTop: number | null = null;
-
-        if (activeDocumentId === 'hc' && acheSwiftIframeRef.current) {
-          const el = acheSwiftIframeRef.current.getSectionElement(secId);
-          const iframeEl = acheSwiftIframeRef.current.getIframeElement();
-          if (el && iframeEl) {
-            elTop = iframeEl.getBoundingClientRect().top + el.getBoundingClientRect().top;
-          }
-        } else {
-          const el = document.getElementById(secId);
-          if (el) {
-            elTop = el.getBoundingClientRect().top;
-          }
-        }
-
-        if (elTop !== null && elTop <= threshold) {
+        const el = document.getElementById(secId);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= threshold) {
           setActiveSectionId(secId);
           break;
         }
@@ -1864,14 +1899,19 @@ export function HistoriaClinicaSuite(props: Props) {
                     </div>
                   </LetterSheetCanvas>
                 ) : (
-                  <div className="w-full min-w-0 shadow-sm rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden relative bg-white dark:bg-slate-900 transition-all duration-150">
-                    <AcheSwiftIframe
-                      ref={acheSwiftIframeRef}
-                      patient={patient}
-                      theme={theme}
-                      readOnly={fieldsLocked}
-                    />
-                  </div>
+                  <AcheSwiftHistoriaClinicaSheet
+                    key={patient.id}
+                    patient={patient}
+                    nota={nota}
+                    onChangeNota={(updater) => setNota(updater)}
+                    onChange={updateField}
+                    onSiniestroChange={updateSiniestroField}
+                    onSavePatient={queuePatientSave}
+                    profile={profile}
+                    readOnly={fieldsLocked}
+                    onAutorellenarNeg={handleAutorellenarNeg}
+                    printPreviewMode={false}
+                  />
                 )}
               </div>
 

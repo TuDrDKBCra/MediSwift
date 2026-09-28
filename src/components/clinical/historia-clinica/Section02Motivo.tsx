@@ -9,7 +9,7 @@ export const Section02Motivo: React.FC<BaseSectionProps> = ({
   printPreviewMode,
 }) => {
   return (
-    <div className="as-section-group" id="sec-2">
+    <div className="as-section-group" id="sec-motivo">
       <div className="as-sec">2. MOTIVO DE CONSULTA</div>
       <div className="as-grid border-t-0">
         <AcheField

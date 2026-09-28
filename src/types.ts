@@ -76,6 +76,8 @@ export interface Patient {
   solicitudes?: Solicitudes;
   notaMedica?: string;
   historiaClinicaNom004?: NotaMedicaNom004;
+  /** Marca del último autoguardado de la hoja nativa. El borrador local más nuevo gana. */
+  hcAutosavedAt?: number;
   /** true cuando se capturó nota médica inicial / HC NOM-004. */
   historiaClinicaCompleta?: boolean;
   /** Atención ambulatoria: no exige nota de alta al egresar. */

@@ -34,7 +34,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
   };
 
   return (
-    <div className="as-section-group" id="sec-11">
+    <div className="as-section-group" id="sec-cie10">
       <div className="as-sec">11. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
 
       <div className="as-grid border-t-0">

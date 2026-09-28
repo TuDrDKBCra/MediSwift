@@ -475,14 +475,19 @@ export function useHistoriaClinicaState(
   }, [patient, nota, profile]);
 
   const [data, setData] = useState<AcheSwiftHistoriaClinicaData>(initialData);
+  /** Nota que este hook acaba de emitir. Si `nota` es ese mismo objeto, el cambio es local y no se rehidrata. */
+  const appliedNotaRef = useRef<NotaMedicaNom004 | null>(null);
+  const boundPatientIdRef = useRef(patient.id);
 
-  // Sincronizar datos si cambia el paciente o la nota externa
+  // Hidrata desde la nota externa (otro paciente, borrador, autollenado del padre).
+  // Las ediciones locales ya escribieron `data` y devolverían el mismo objeto de nota.
   useEffect(() => {
-    setData((prev) => ({
-      ...initialData,
-      ...prev, // Mantener cambios locales no confirmados
-    }));
-  }, [initialData]);
+    if (appliedNotaRef.current === nota && boundPatientIdRef.current === patient.id) {
+      return;
+    }
+    boundPatientIdRef.current = patient.id;
+    setData(initialData);
+  }, [initialData, nota, patient.id]);
 
   // Regla de Género Masculino reactiva
   const isMale = useMemo(() => {
@@ -814,6 +819,7 @@ export function useHistoriaClinicaState(
               break;
           }
 
+          appliedNotaRef.current = nextNota;
           return nextNota;
         });
       } else {
@@ -852,6 +858,7 @@ export function useHistoriaClinicaState(
     if (onChangeNota) {
       onChangeNota((prevNota) => {
         const updatedNota = autorellenarNegadosAcheSwift(prevNota, patient);
+        appliedNotaRef.current = updatedNota;
 
         // Actualizar estado local reflejando los campos rellenados
         setData((prev) => {

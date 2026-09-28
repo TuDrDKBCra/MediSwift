@@ -12,7 +12,7 @@ export const Section12Pronostico: React.FC<BaseSectionProps> = ({
   const selectedPronostico = data.pronostico || 'Bueno';
 
   return (
-    <div className="as-section-group" id="sec-12">
+    <div className="as-section-group" id="sec-plan">
       <div className="as-sec">12. PRONÓSTICO</div>
 
       <div className="as-prognostico-box">

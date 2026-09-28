@@ -16,7 +16,7 @@ export const Section07GinecoObstetricos: React.FC<Section07Props> = ({
   const effectiveReadOnly = readOnly || isMale;
 
   return (
-    <div className="as-section-group" id="sec-7">
+    <div className="as-section-group" id="sec-ago">
       <div className="as-sec flex items-center justify-between">
         <span>7. ANTECEDENTES GINECO-OBSTÉTRICOS</span>
         {isMale && (

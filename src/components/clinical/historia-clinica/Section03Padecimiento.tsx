@@ -9,7 +9,7 @@ export const Section03Padecimiento: React.FC<BaseSectionProps> = ({
   printPreviewMode,
 }) => {
   return (
-    <div className="as-section-group" id="sec-3">
+    <div className="as-section-group" id="sec-padecimiento">
       <div className="as-sec">3. PADECIMIENTO ACTUAL (Principio y Evolución)</div>
       <div className="as-sub">
         Incluir: inicio, evolución cronológica, características, tratamientos previos

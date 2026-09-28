@@ -18,7 +18,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
   const isChubb = data.expediente === 'chubb';
 
   return (
-    <div className="as-section-group" id="sec-1">
+    <div className="as-section-group" id="sec-identificacion">
       <div className="as-sec">1. FICHA DE IDENTIFICACIÓN</div>
 
       <div className="as-grid as-g3">

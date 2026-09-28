@@ -9,7 +9,7 @@ export const Section04Heredofamiliares: React.FC<BaseSectionProps> = ({
   printPreviewMode,
 }) => {
   return (
-    <div className="as-section-group" id="sec-4">
+    <div className="as-section-group" id="sec-ahf">
       <div className="as-sec">4. ANTECEDENTES HEREDOFAMILIARES</div>
       <div className="as-grid as-g3 border-t-0">
         <AcheField

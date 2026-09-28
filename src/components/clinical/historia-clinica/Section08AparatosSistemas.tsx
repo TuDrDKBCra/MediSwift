@@ -137,7 +137,7 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
   printPreviewMode,
 }) => {
   return (
-    <div className="as-section-group" id="sec-8">
+    <div className="as-section-group" id="sec-ipas">
       <div className="as-sec">8. INTERROGATORIO POR APARATOS Y SISTEMAS</div>
       <div className="as-sub">
         Marque lo positivo. Si todo negativo escriba NEGADO y detalle lo positivo.

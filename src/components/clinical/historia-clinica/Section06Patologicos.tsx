@@ -9,7 +9,7 @@ export const Section06Patologicos: React.FC<BaseSectionProps> = ({
   printPreviewMode,
 }) => {
   return (
-    <div className="as-section-group" id="sec-6">
+    <div className="as-section-group" id="sec-app">
       <div className="as-sec">6. ANTECEDENTES PERSONALES PATOLÓGICOS</div>
       <div className="as-grid as-g2 border-t-0">
         <AcheField
