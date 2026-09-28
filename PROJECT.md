@@ -1,59 +1,93 @@
-# Project: MediSwift Continuous Medical Document (Ache-Swift Parity) & Global NOM Removal
+# Project: Reconstrucción Nativa de Historia Clínica y Motor de Mapeo de Aseguradoras
 
 ## Architecture
-- **MediSwift Core**: React 19 + TypeScript + Vite + Tailwind CSS + Lucide Icons + Firebase Firestore.
-- **Continuous Medical Document Canvas**: `src/components/clinical/HistoriaClinicaSuite.tsx` featuring a single continuous white paper sheet (`max-w-[1020px] bg-white shadow-md mx-auto p-6 md:p-8 rounded-lg`) over a calm slate desk backdrop (`bg-[#f1f5f9]`), with Ache-Swift institutional navy banners (`#1F4E79`), secondary blue sub-headers (`#2E75B6`), light label strips (`#D6E3F0`), and zero-gap clinical form grids.
-- **Left Vertical Navigation Rail**: Compact, structured left sidebar indexing all 14 clinical sections with completion indicators, progress percentage (`0-100%`), and smooth scroll spy with `scroll-margin-top: 56px` to completely eliminate jarring scroll jumps.
-- **Contextual Medical Editor Toolbar**: `src/components/clinical/ClinicalEditorToolbar.tsx` mounted sticky at `top-0 z-30` above the continuous canvas. Features Markdown formatting (Bold, Italic, Bullets, Numbered lists, Headers H2/H3, Document Undo/Redo) with `onMouseDown={e => e.preventDefault()}` cursor retention, plus 4 clinical quick-insertion tools (Vital Signs shortcut, CIE-10 selector modal, Normal Physical Exam template, and Prescription Medication table).
-- **Clean Normative Terminology**: Complete elimination of all user-visible strings containing "NOM 004", "NOM 024", "NOM-004", "NOM-024", "apego a la NOM" across `src/`, while strictly preserving the internal Firestore key `historiaClinicaNom004` and `NotaMedicaNom004` TypeScript interface to prevent data loss or schema breaking.
-- **Persistence & Synchronization Pipeline**: Multi-tier save (1500 ms debounced autosave with visual status + async manual save with loading state and notification toast), strict Firestore persistence via `usePatients.savePatient`, `stripUndefined` protection, patient `eventosClinicos` integration, and AcheSwift live bridge (`BroadcastChannel` / `localStorage`).
-
----
+- **Environment**: React 18 + TypeScript + Vite + Tailwind CSS + Firebase (Firestore/Storage).
+- **Clinical Document Rendering**: Native React component rendered inside `LetterSheetCanvas` simulating a letter-size physical page (816px × 1056px @ 96 DPI) using canonical AcheSwift CSS classes (`.as-doc`, `.as-header`, `.as-sec`, `.as-sub`, `.as-grid`, `.as-field`, `.as-val`, `.as-block-label`, `.as-block-body`, `.as-sv`) and `@media print` rules.
+- **Form State & Clinical Logic**: Direct React two-way state binding to `nota` (`NotaMedicaNom004`) and `patient` (`Patient`), auto-calculating BMI/BP, auto-filling negative defaults, and synchronizing with Firestore through `usePatients` / `onSavePatient`.
+- **UX & Paper Simulation**: Auto-expanding textareas that grow dynamically with content (`scrollHeight`), avoiding internal scrollbars; discrete "Autollenado Negativo" button that only fills empty fields with standardized clinical negative values without overwriting existing data.
+- **Dynamic Insurance Mapping Engine**: Extensible administrative UI and service layer (`useInsurerFormats`, `informeHcMap`, Firestore collection `settings/aseguradoras` or `insurance_formats`) to configure insurance medical report formats, map destination AcroForm fields to clinical source keys, and provide smart mapping suggestions.
 
 ## Feature Inventory
-| # | Feature | Description | Milestone | Source | Status |
-|---|---------|-------------|-----------|--------|--------|
-| 1 | Global UI Elimination of "NOM 004/024" | Replace all user-facing NOM labels in `LoginScreen.tsx`, `brandMeta.ts`, `hospitalBranding.ts`, modals, tabs, and views with clean clinical terms. | M1 | ORIGINAL_REQUEST §R3 | PLANNED |
-| 2 | Print & PDF Header/Footer Cleaning | Remove NOM citations from `clinicalPdfEngine.ts`, `clinicalPrintViewer.ts`, `Nom024PrintModal.tsx`, replacing with "Expediente Clínico Oficial". | M1 | ORIGINAL_REQUEST §R3 | PLANNED |
-| 3 | Internal Schema Key Preservation | Maintain `historiaClinicaNom004` in `Patient` and `NotaMedicaNom004` type in `types.ts` to prevent breaking existing Firestore documents. | M1 | ORIGINAL_REQUEST §R3, §R4 | PLANNED |
-| 4 | Ache-Swift Continuous White Sheet Canvas | Centered `.hc-sheet` (`max-w-[1020px]`, `#ffffff`, subtle shadow, comfortable margins) on `#f1f5f9` desk backdrop, replacing 11 isolated cards. | M2 | ORIGINAL_REQUEST §R1 | PLANNED |
-| 5 | Ache-Swift Navy/Blue Section Banners | Official navy `#1F4E79` section banners, `#2E75B6` sub-banners, `#D6E3F0` labels, and zero-gap clinical grids. | M2 | ORIGINAL_REQUEST §R1 | PLANNED |
-| 6 | 14 Continuous Section Flow | Natural sequence: Identificación, Motivo, Padecimiento, AHF, APNP, APP, AGO, Pediátrico/RN, IPAS, Exploración/Vitales, Gabinete, CIE-10, Plan, Firma. | M2 | ORIGINAL_REQUEST §R1 | PLANNED |
-| 7 | Left Vertical Navigation Rail | Responsive left sidebar with completion checkmarks, progress gauge (`0-100%`), and smooth scroll spy with `scroll-margin-top: 56px`. | M2 | ORIGINAL_REQUEST §R1 | PLANNED |
-| 8 | Sticky Contextual Medical Toolbar | Clean, agile toolbar fixed at `sticky top-0 z-30` above the continuous canvas, responsive on mobile and desktop. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
-| 9 | Text Formatting & Cursor Retention | Bold, Italic, Bullets, Numbered lists, Headings, Undo/Redo with `onMouseDown` selection preservation and zero scroll jump. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
-| 10 | Vital Signs Quick Insertion Shortcut | One-click button to insert formatted vital signs block from patient telemetry or blank clinical template. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
-| 11 | Contextual CIE-10 Selector & Fast Chips | Quick-search popover over 11,000 CIE-10 items with top 12 emergency fast chips and keyboard navigation. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
-| 12 | Normal Physical Exam Templates | 1-click insertion of comprehensive normal physical examination findings (adult, pediatric, neonatal). | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
-| 13 | Prescription Table Insertion | Quick insertion of structured prescription medication table into the treatment plan. | M3 | ORIGINAL_REQUEST §R2 | PLANNED |
-| 14 | Robust Autosave & Manual Save Feedback | Debounced autosave with idle/saving/saved/error visual badge, plus async manual save button with loading spinner and toast. | M4 | ORIGINAL_REQUEST §R4 | PLANNED |
-| 15 | Firestore Compatibility & StripUndefined | Guaranteed persistence in Firestore `patients/{id}` with `stripUndefined` and zero data corruption. | M4 | ORIGINAL_REQUEST §R4 | PLANNED |
-| 16 | History & AcheSwift Live Synchronization | Automatic logging to `eventosClinicos` and bidirectional synchronization with AcheSwift windows via `BroadcastChannel`. | M4 | ORIGINAL_REQUEST §R4 | PLANNED |
-| 17 | Clean Print & PDF Generation | High-fidelity medical document print and PDF export with institutional letterhead and zero NOM mentions. | M4 | ORIGINAL_REQUEST §R4 | PLANNED |
-| 18 | Automated E2E Test Suite (Tiers 1-5) | 100% test coverage across all features, boundaries, combinations, real-world workloads, and adversarial cases. | M5 | ORIGINAL_REQUEST §Acceptance | PLANNED |
-| 19 | Zero Build & TypeScript Errors | `npm run build` (`tsc -b && vite build`) executes cleanly with exit code 0. | M5 | ORIGINAL_REQUEST §Acceptance | PLANNED |
-
----
+| # | Feature | Description | Milestone | Source |
+|---|---------|-------------|-----------|--------|
+| 1 | Native Paper Canvas Rendering | Render clinical history inside `LetterSheetCanvas` using `.as-*` classes | M1 | ORIGINAL_REQUEST R1 |
+| 2 | 14 Clinical Sections & 184 Fields | Faithful layout of all 14 clinical sections and fields from original AcheSwift | M1 | ORIGINAL_REQUEST R1, AcheSwift Spec |
+| 3 | AcheSwift Design System & Typography | Standard fonts, blue palette headers, compact grids (.as-g2, .as-g3, .as-g4) | M1 | GEMINI.md, AcheSwift Spec |
+| 4 | State & Persistence Binding | Two-way binding with `nota` and `patient` state, persisting directly to Firestore | M1 | React Explorer |
+| 5 | Auto-Expanding Textareas | Textareas expand dynamically with text height (`scrollHeight`), zero inner scrollbars | M1 | ORIGINAL_REQUEST R2 |
+| 6 | Non-Destructive Negative Autofill | Button to fill only empty fields with standard negative phrases ("NEG", "Niega", etc.) | M1 | ORIGINAL_REQUEST R2, AcheSwift Spec |
+| 7 | Dynamic Gender Rules | Lock Gynecological fields with "No aplica" if patient is male | M1 | AcheSwift Spec |
+| 8 | Somatometry & Vital Signs Calculations | Real-time BMI calculation and blood pressure formatting | M1 | AcheSwift Spec |
+| 9 | Print Preview & Print Support | Pre-print modal/view and clean print stylesheet output | M1 | ORIGINAL_REQUEST R2, GEMINI.md |
+| 10 | Dynamic Insurance Format Editor UI | Admin interface to create and edit insurer medical report templates | M2 | ORIGINAL_REQUEST R3 |
+| 11 | Source-to-Destination Field Mapping | Map insurer fields to Historia Clínica source keys (`HcSourceKey`) | M2 | ORIGINAL_REQUEST R3, Insurance Explorer |
+| 12 | Smart Suggestion Heuristic Engine | Heuristic engine that suggests mappings based on field name similarity | M2 | ORIGINAL_REQUEST R3, Insurance Explorer |
+| 13 | Firestore Format Persistence | Save and retrieve insurer format configurations and mappings in Firebase | M2 | ORIGINAL_REQUEST R3, GEMINI.md |
+| 14 | Elimination of Iframe from Suite | Remove `<AcheSwiftIframe>` from `HistoriaClinicaSuite.tsx` for `doc === 'hc'` | M3 | ORIGINAL_REQUEST R1 & Acceptance |
+| 15 | Native Section Navigation & ScrollSpy | Native DOM querySelector navigation and scrollspy on `#sec-*` elements | M3 | React Explorer |
+| 16 | Final E2E Verification & Build Integrity | 100% pass on acceptance criteria and clean `npm run build` / `tsc -b` | M3 | ORIGINAL_REQUEST Acceptance |
 
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | Global Elimination of "NOM 004, 024" Mentions | Clean all 126 user-visible strings, headers, badges, tooltips, footers, login screen, brand metadata, modals, tabs, and print engines. Preserve internal schema. | none | PLANNED |
-| M2 | Continuous Document Canvas (Ache-Swift White Paper HC UI) | Replace 11 fragmented cards with a single continuous white paper sheet (`max-w-[1020px]`) on `#f1f5f9`, navy headers, zero-gap grids, and left vertical nav rail. | M1 | PLANNED |
-| M3 | Contextual Medical Formatting & Quick Insertion Toolbar | Implement `ClinicalEditorToolbar.tsx` with Markdown formatting (bold, italic, lists, headers, undo/redo) and 4 quick clinical inserts (vital signs, CIE-10, normal EF, Rx table). | M2 | PLANNED |
-| M4 | Data Persistence, Autosave Feedback & Print/Sync Integration | Async manual save with spinner and toast, autosave error state, Firestore persistence, `eventosClinicos` sync, AcheSwift bridge, clean PDF export. | M2, M3 | PLANNED |
-| M5 | E2E Verification, Adversarial Hardening & Final Victory Audit | Execute full E2E test suite (Tiers 1-4 + Tier 5 adversarial tests), verify 0 TS errors with `npm run build`, forensic integrity audit. | M1, M2, M3, M4 | PLANNED |
+| M1 | Reconstrucción Nativa de Historia Clínica y UX | Construir componente nativo `AcheSwiftHistoriaClinicaSheet.tsx` con 14 secciones, 184 campos, `.as-*` CSS, `AutoExpandTextarea`, Autollenado Negativo no-destructivo, reglas de género, somatometría y vista previa de impresión | none | IN_PROGRESS |
+| M2 | Motor Dinámico de Mapeo para Aseguradoras | Implementar/mejorar UI de administración en Firebase, mapeo de campos origen-destino, motor de sugerencias inteligentes con heurística y persistencia en Firestore | none | PLANNED |
+| M3 | Integración General, Eliminación de Iframe y Verificación E2E | Conectar el nuevo componente nativo a `HistoriaClinicaSuite.tsx`, retirar `<AcheSwiftIframe>`, actualizar scrollspy/nav y verificar compilación `tsc -b` y `npm run build` | M1, M2 | PLANNED |
 
----
+## Interface Contracts
+
+### M1: `AcheSwiftHistoriaClinicaSheet` Component
+```typescript
+export interface AcheSwiftHistoriaClinicaSheetProps {
+  patient: Patient;
+  nota: NotaMedicaNom004;
+  onChangeNota: (updater: (prev: NotaMedicaNom004) => NotaMedicaNom004) => void;
+  readOnly?: boolean;
+  onAutorellenarNeg?: () => void;
+  printPreviewMode?: boolean;
+}
+```
+
+### M1: `AutoExpandTextarea` Component
+```typescript
+export interface AutoExpandTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  minRows?: number;
+  maxRows?: number;
+}
+```
+
+### M2: Insurance Mapping Data Model
+```typescript
+export interface InsuranceFieldMapping {
+  pdfField: string;
+  hcKey: HcSourceKey | string;
+  confidence?: number;
+  transform?: 'uppercase' | 'date_iso' | 'split_first_name' | 'split_paternal' | 'split_maternal';
+  defaultValue?: string;
+}
+
+export interface InsuranceFormatDocument {
+  id: string;
+  aseguradoraId: string;
+  nombre: string;
+  tipo: 'gmm' | 'autos' | 'general';
+  version: number;
+  storagePdfPath?: string;
+  fieldMap: InsuranceFieldMapping[];
+  activo: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+```
 
 ## Code Layout
-- `src/components/LoginScreen.tsx` — Login screen UI (remove NOM badge).
-- `src/constants/brandMeta.ts` — Global brand metadata & footer (clean NOM mention).
-- `src/constants/hospitalBranding.ts` — Hospital legal notice for prints (clean NOM citations).
-- `src/components/clinical/HistoriaClinicaSuite.tsx` — Continuous medical sheet, left navigation rail, autosave, and persistence.
-- `src/components/clinical/ClinicalEditorToolbar.tsx` — Contextual medical rich formatting and quick insertion toolbar.
-- `src/components/clinical/Cie10ContextModal.tsx` — Fast contextual CIE-10 search and insertion popover.
-- `src/components/clinical/Nom024PrintModal.tsx` — Rename user-visible titles to "Formatos Clínicos Oficiales".
-- `src/components/Nom004Tab.tsx` / `src/components/NotaMedicaTab.tsx` — Clean tab labels and headers to "Expediente Clínico Oficial".
-- `src/utils/clinicalPdfEngine.ts` / `src/utils/clinicalPrintViewer.ts` — Medical document printing without NOM badges.
-- `scripts/test-e2e-hc-ache-suite.mjs` — Comprehensive automated test suite validating all R1-R4 requirements.
+- `src/components/clinical/AcheSwiftHistoriaClinicaSheet.tsx`: The 100% native Historia Clínica document sheet with all 14 sections and `.as-*` styling.
+- `src/components/common/AutoExpandTextarea.tsx`: Dynamic auto-growing textarea component.
+- `src/components/clinical/LetterSheetCanvas.tsx`: Virtual Letter paper container.
+- `src/components/clinical/HistoriaClinicaSuite.tsx`: Main clinical suite integrating the native sheet, toolbar, autollenado button, and navigation.
+- `src/utils/informeHcMap.ts`: Source key definitions, resolution logic, and smart suggestion heuristic engine.
+- `src/hooks/useInsurerFormats.ts`: Firestore persistence hook for insurer formats.
+- `src/components/insurance/PdfFormFieldEditor.tsx`: Administrative builder for insurer format mappings.
+- `src/views/AseguradorasAdminView.tsx`: Insurer formats administration view.
