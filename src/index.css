@@ -1177,6 +1177,209 @@ html.dark .hc-sheet select {
   background: #1F4E79;
   color: #fff;
 }
+
+/* Valor / Input uniforme de campo AcheSwift */
+.as-doc .as-field .as-val {
+  border: none;
+  background: #ffffff;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  font-family: inherit;
+  width: 100%;
+  outline: none;
+  resize: none;
+  color: #0f172a;
+  line-height: 1.35;
+  box-sizing: border-box;
+}
+
+.as-doc .as-field .as-val:focus {
+  background: #e8f1fa;
+}
+
+.as-doc .as-val-multiline {
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 22px;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #0f172a;
+}
+
+/* Envoltorio de Signos Vitales y Somatometría con sufijo */
+.as-doc .as-sv-wrap {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
+}
+
+.as-doc .as-sv-wrap .as-val {
+  padding-right: 36px;
+}
+
+.as-doc .as-sv-suffix {
+  position: absolute;
+  right: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  pointer-events: none;
+  text-transform: none;
+}
+
+/* Insignia de paciente masculino en Gineco-Obstetricia */
+.as-doc .as-go-na-badge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 8px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+/* Fila de Aparatos y Sistemas (.as-row-sys) */
+.as-doc .as-row-sys {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  border: 1px solid #1F4E79;
+  border-top: none;
+}
+
+.as-doc .as-sys-lab {
+  background: #D6E3F0;
+  font-weight: 700;
+  font-size: 10px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid #bcd;
+  color: #1a3a5c;
+  text-transform: uppercase;
+}
+
+.as-doc .as-sys-cont {
+  background: #F3F8FC;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.as-doc .as-sys-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+  color: #334155;
+  padding-bottom: 2px;
+  border-bottom: 1px dashed #cbd5e1;
+}
+
+.as-doc .as-sys-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.as-doc .as-sys-textarea {
+  background: transparent !important;
+  font-size: 12px;
+  min-height: 22px;
+  padding: 2px 0;
+}
+
+/* Cuadro de Pronóstico (.as-prognostico-box) */
+.as-doc .as-prognostico-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid #1F4E79;
+  border-top: none;
+  padding: 8px 12px;
+  background: #ffffff;
+}
+
+.as-doc .as-prognostico-title {
+  font-weight: 700;
+  color: #1a3a5c;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.as-doc .as-prognostico-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.as-doc .as-prognostico-opts label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.as-doc .as-prognostico-fund {
+  background: #fff;
+  border: 1px solid #bcd;
+  padding: 4px 8px;
+  width: 100%;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* Cuadro de Firma y Establecimiento (.as-firma-box) */
+.as-doc .as-firma-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  border: 1px solid #1F4E79;
+  border-top: none;
+  padding: 12px;
+  background: #EDF3F9;
+}
+
+.as-doc .as-firma-col h4 {
+  color: #1F4E79;
+  font-size: 11px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  border-bottom: 1.5px solid #cbd5e1;
+  padding-bottom: 3px;
+  text-transform: uppercase;
+}
+
+.as-doc .as-firma-col label {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 4px;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+}
+
+.as-doc .as-firma-col input,
+.as-doc .as-firma-col select {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  padding: 4px 6px;
+  font-size: 12px;
+  border-radius: 4px;
+  background: #ffffff;
+  outline: none;
+}
 @media (max-width: 900px) {
   .as-doc .as-g4,
   .as-doc .as-g6 {
@@ -1475,13 +1678,20 @@ html.dark .hc-sheet select {
     margin: 1.1cm;
     size: letter;
   }
-  body, html {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body, #root, #root > div, main, .hc-desk, .hc-sheet {
     background: #ffffff !important;
     color: #0f172a !important;
     padding: 0 !important;
     margin: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
-  header, nav, aside, .print\:hidden, .no-print {
+  header, nav, aside, .print\:hidden, .no-print, .no-print-dx, .toolbar, button:not(.keep-print) {
     display: none !important;
   }
   .hc-desk {
@@ -1499,7 +1709,8 @@ html.dark .hc-sheet select {
   .hc-sheet input,
   .hc-sheet textarea,
   .hc-sheet select {
-    border-color: #cbd5e1 !important;
+    border: none !important;
+    box-shadow: none !important;
     background: transparent !important;
     color: #0f172a !important;
     resize: none !important;
@@ -1509,6 +1720,29 @@ html.dark .hc-sheet select {
   .rx-edit-sheet {
     background: #ffffff !important;
     color: #0f172a !important;
+  }
+  .as-sec,
+  .as-sub {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  .as-row-sys,
+  .as-field,
+  .as-grid,
+  .as-sv,
+  .as-firma-box,
+  .as-prognostico-box,
+  .as-footer {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .as-doc textarea,
+  #print-area textarea {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    white-space: pre-wrap !important;
+    resize: none !important;
   }
 }
 

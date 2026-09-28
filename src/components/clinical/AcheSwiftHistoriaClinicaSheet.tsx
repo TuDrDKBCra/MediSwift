@@ -1,198 +1,212 @@
-import { SmartTextarea } from './SmartTextarea';
+import React from 'react';
 import type { Patient } from '../../types';
-import type { UserProfile } from '../../types/auth';
 import type { NotaMedicaNom004 } from '../../types/nom004';
+import type { UserProfile } from '../../types/auth';
 import { logoMedicaCiudadUrl } from '../../assets/brand';
 import {
   HOSPITAL_NAME,
   HOSPITAL_TAGLINE,
 } from '../../constants/hospitalBranding';
-import { ageLabel } from '../../utils/patientAge';
-import { displayFolio } from '../../utils/patientFolio';
-import { formatReceptionDateTime } from '../../utils/datetime';
+import { LetterSheetCanvas } from './LetterSheetCanvas';
+import {
+  useHistoriaClinicaState,
+  Section01Identificacion,
+  Section02Motivo,
+  Section03Padecimiento,
+  Section04Heredofamiliares,
+  Section05NoPatologicos,
+  Section06Patologicos,
+  Section07GinecoObstetricos,
+  Section08AparatosSistemas,
+  Section09ExploracionFisica,
+  Section10Estudios,
+  Section11Diagnosticos,
+  Section12Pronostico,
+  Section13Plan,
+  Section14Firma,
+} from './historia-clinica';
 
-interface Props {
+export interface AcheSwiftHistoriaClinicaSheetProps {
   patient: Patient;
   nota: NotaMedicaNom004;
+  onChangeNota?: (updater: (prev: NotaMedicaNom004) => NotaMedicaNom004) => void;
+  onChange?: (key: keyof NotaMedicaNom004, value: string) => void;
+  onSiniestroChange?: (field: string, value: string) => void;
+  onSavePatient?: (partial: Partial<Patient>) => void;
   profile?: UserProfile | null;
-  onChange: (key: keyof NotaMedicaNom004, value: string) => void;
-  onSiniestroChange: (field: string, value: string) => void;
   readOnly?: boolean;
-}
-
-function txt(v: unknown): string {
-  if (v == null) return '';
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  return '';
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  rows,
-  readOnly,
-  full,
-}: {
-  label: string;
-  value: string;
-  onChange?: (v: string) => void;
-  rows?: number;
-  readOnly?: boolean;
-  full?: boolean;
-}) {
-  return (
-    <div className={`as-field ${full ? 'as-full' : ''}`}>
-      <label>{label}</label>
-      {rows && rows > 1 ? (
-        <SmartTextarea
-          value={value}
-          rows={rows}
-          readOnly={readOnly || !onChange}
-          onChange={(e) => onChange?.(e.target.value)}
-        />
-      ) : (
-        <input
-          type="text"
-          value={value}
-          readOnly={readOnly || !onChange}
-          onChange={(e) => onChange?.(e.target.value)}
-        />
-      )}
-    </div>
-  );
-}
-
-function Block({
-  label,
-  value,
-  onChange,
-  readOnly,
-  rows = 3,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  readOnly?: boolean;
-  rows?: number;
-}) {
-  return (
-    <>
-      <div className="as-block-label">{label}</div>
-      <div className="as-block-body">
-        <SmartTextarea
-          value={value || ''}
-          rows={rows}
-          readOnly={readOnly}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </div>
-    </>
-  );
+  onAutorellenarNeg?: () => void;
+  printPreviewMode?: boolean;
+  wrapWithCanvas?: boolean;
 }
 
 export function AcheSwiftHistoriaClinicaSheet({
   patient,
   nota,
-  profile,
+  onChangeNota,
   onChange,
   onSiniestroChange,
-  readOnly,
-}: Props) {
-  const { fecha, hora } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
-  const sexo =
-    patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—';
-  
-  const sv = patient.signosVitales || {};
-  const soma = nota.somatometria || {};
+  onSavePatient,
+  profile,
+  readOnly = false,
+  onAutorellenarNeg,
+  printPreviewMode = false,
+  wrapWithCanvas = true,
+}: AcheSwiftHistoriaClinicaSheetProps) {
+  const {
+    data,
+    isMale,
+    handleChangeField,
+    handleAutorellenarNegativo,
+  } = useHistoriaClinicaState(
+    patient,
+    nota,
+    onChangeNota,
+    onChange,
+    onSiniestroChange,
+    onSavePatient,
+    profile,
+  );
 
-  return (
-    <div className="as-doc hc-sheet w-full max-w-[1020px] mx-auto p-4 sm:p-6">
+  const handleFillNegatives = () => {
+    handleAutorellenarNegativo();
+    if (onAutorellenarNeg) {
+      onAutorellenarNeg();
+    }
+  };
+
+  const documentContent = (
+    <div
+      className={`as-doc hc-sheet w-full ${
+        printPreviewMode ? 'as-print-preview' : ''
+      }`}
+    >
+      {/* Botón discreto de Autollenado Negativo en modo edición */}
+      {!printPreviewMode && !readOnly && (
+        <div className="flex justify-end mb-2 print:hidden no-print">
+          <button
+            type="button"
+            onClick={handleFillNegatives}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-blue-50 text-[#1F4E79] hover:bg-blue-100 border border-blue-200 text-xs font-semibold shadow-sm transition"
+            title="Rellena campos vacíos con valores negativos estándar sin sobrescribir los existentes"
+          >
+            <span>🪄</span>
+            <span>Autollenado Negativo (No destructivo)</span>
+          </button>
+        </div>
+      )}
+
+      {/* Cabecera membretada oficial */}
       <div className="as-header">
-        <img src={logoMedicaCiudadUrl} alt={HOSPITAL_NAME} />
+        <div className="flex justify-center mb-1">
+          <img
+            src={logoMedicaCiudadUrl}
+            alt={HOSPITAL_NAME}
+            style={{ maxHeight: '72px', width: 'auto' }}
+          />
+        </div>
         <h2>HISTORIA CLÍNICA</h2>
         <p>
           {HOSPITAL_NAME} — {HOSPITAL_TAGLINE.split('—')[0].trim()}
         </p>
       </div>
 
-      <div className="as-sec">1. Ficha de identificación</div>
-      <div className="as-grid as-g3">
-        <Field label="Nombre completo" value={patient.nombre || '—'} readOnly />
-        <Field label="Edad y sexo" value={`${ageLabel(patient)} · ${sexo}`} readOnly />
-        <Field label="Aseguradora" value={patient.aseguradora || 'Particular'} readOnly />
-      </div>
-      <div className="as-grid as-g4">
-        <Field label="Folio" value={displayFolio(patient)} readOnly />
-        <Field label="Fecha" value={fecha} readOnly />
-        <Field label="Hora" value={hora} readOnly />
-        <Field label="Póliza / Siniestro" value={patient.poliza || patient.siniestro ? `${patient.poliza || '—'} / ${patient.siniestro || '—'}` : 'N/A'} readOnly />
-      </div>
-      <div className="as-grid as-g2">
-        <Field label="No. Siniestro" value={nota.siniestro?.nSiniestro || ''} onChange={(v) => onSiniestroChange('nSiniestro', v)} readOnly={readOnly} />
-        <Field label="No. Reporte" value={nota.siniestro?.nReporte || ''} onChange={(v) => onSiniestroChange('nReporte', v)} readOnly={readOnly} />
-      </div>
-
-      <div className="as-sec">2. Motivo de consulta</div>
-      <Block label="Sintomatología inicial" value={nota.motivoConsulta} onChange={(v) => onChange('motivoConsulta', v)} readOnly={readOnly} />
-
-      <div className="as-sec">3. Padecimiento actual</div>
-      <Block label="Evolución y estado actual" value={nota.padecimientoActual} onChange={(v) => onChange('padecimientoActual', v)} readOnly={readOnly} rows={5} />
-
-      <div className="as-sec">4. Antecedentes heredo-familiares</div>
-      <Block label="Enfermedades crónicas, cáncer, genéticas" value={nota.antecedentesHeredofamiliares} onChange={(v) => onChange('antecedentesHeredofamiliares', v)} readOnly={readOnly} />
-
-      <div className="as-sec">5. Antecedentes personales patológicos</div>
-      <Block label="Enfermedades, cirugías, traumatismos, transfusiones" value={nota.antecedentesPersonalesPatologicos} onChange={(v) => onChange('antecedentesPersonalesPatologicos', v)} readOnly={readOnly} />
-
-      <div className="as-sec">6. Antecedentes no patológicos</div>
-      <Block label="Alergias, tabaquismo, alcoholismo, toxicomanías" value={nota.antecedentesPersonalesNoPatologicos} onChange={(v) => onChange('antecedentesPersonalesNoPatologicos', v)} readOnly={readOnly} />
-
-      <div className="as-sec">7. Signos vitales y somatometría</div>
-      <div className="as-sv">
-        <Field label="Peso (kg)" value={txt(soma.peso || (sv as any).peso)} onChange={(v) => onChange('somatometria', { ...soma, peso: v } as any)} readOnly={readOnly} />
-        <Field label="Talla (m)" value={txt(soma.talla)} onChange={(v) => onChange('somatometria', { ...soma, talla: v } as any)} readOnly={readOnly} />
-        <Field label="IMC" value={txt(soma.imc)} onChange={(v) => onChange('somatometria', { ...soma, imc: v } as any)} readOnly={readOnly} />
-        <Field label="TA (mmHg)" value={txt(sv.ta)} readOnly />
-        <Field label="FC (lpm)" value={txt(sv.fc)} readOnly />
-        <Field label="FR (rpm)" value={txt(sv.fr)} readOnly />
-        <Field label="Temp (°C)" value={txt(sv.temp)} readOnly />
-        <Field label="SpO2 (%)" value={txt(sv.satO2)} readOnly />
-      </div>
-
-      <div className="as-sec">8. Exploración física</div>
-      <Block label="Inspección, palpación, percusión, auscultación" value={nota.exploracionFisica} onChange={(v) => onChange('exploracionFisica', v)} readOnly={readOnly} rows={5} />
-
-      <div className="as-sec">9. Interrogatorio por aparatos y sistemas</div>
-      <Block label="Revisión generalizada" value={nota.interrogatorioAparatosSistemas} onChange={(v) => onChange('interrogatorioAparatosSistemas', v)} readOnly={readOnly} />
-
-      <div className="as-sec">10. Estudios auxiliares y de gabinete</div>
-      <Block label="Resultados previos y solicitados" value={nota.estudiosAuxiliares} onChange={(v) => onChange('estudiosAuxiliares', v)} readOnly={readOnly} />
-
-      <div className="as-sec">11. Diagnóstico(s)</div>
-      <Block label="Diagnósticos clínicos y presuntivos" value={nota.diagnostico} onChange={(v) => onChange('diagnostico', v)} readOnly={readOnly} />
-
-      <div className="as-sec">12. Plan de tratamiento y manejo</div>
-      <Block label="Prescripciones, indicaciones y cuidados" value={nota.tratamientoPlan} onChange={(v) => onChange('tratamientoPlan', v)} readOnly={readOnly} rows={5} />
-
-      <div className="as-sec">13. Pronóstico</div>
-      <Block label="Reservado, bueno para la vida/función, etc." value={nota.pronostico} onChange={(v) => onChange('pronostico', v)} readOnly={readOnly} rows={2} />
-
-      <div className="as-grid as-g2" style={{ border: 'none', marginTop: 22 }}>
-        <div className="text-center pt-6">
-          <div className="border-t border-slate-800 w-[80%] mx-auto" />
-          {profile?.nombre ? <div className="mt-1 font-bold text-[12px]">{profile.nombre}</div> : null}
-          {profile?.cedulaProfesional ? (
-            <div className="text-[10px] text-slate-600">Cédula: {profile.cedulaProfesional}</div>
-          ) : null}
-          <div className="text-[11px] text-slate-600 mt-0.5">Médico tratante</div>
-        </div>
-        <div className="text-center pt-6">
-          <div className="border-t border-slate-800 w-[80%] mx-auto" />
-          <div className="text-[11px] text-slate-600 mt-1.5">Sello de la institución</div>
-        </div>
-      </div>
+      {/* Secciones 1 a 14 */}
+      <Section01Identificacion
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section02Motivo
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section03Padecimiento
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section04Heredofamiliares
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section05NoPatologicos
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section06Patologicos
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section07GinecoObstetricos
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+        isMale={isMale}
+      />
+      <Section08AparatosSistemas
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section09ExploracionFisica
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section10Estudios
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section11Diagnosticos
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section12Pronostico
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section13Plan
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
+      <Section14Firma
+        data={data}
+        onChangeField={handleChangeField}
+        readOnly={readOnly}
+        printPreviewMode={printPreviewMode}
+      />
     </div>
   );
+
+  if (wrapWithCanvas) {
+    return (
+      <LetterSheetCanvas id="print-area">
+        {documentContent}
+      </LetterSheetCanvas>
+    );
+  }
+
+  return documentContent;
 }

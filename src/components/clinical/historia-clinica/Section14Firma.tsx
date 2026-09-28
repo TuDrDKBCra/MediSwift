@@ -1,0 +1,157 @@
+import React from 'react';
+import type { BaseSectionProps } from './types';
+import {
+  HOSPITAL_NAME,
+  HOSPITAL_ADDRESS,
+  HOSPITAL_PHONE,
+} from '../../../constants/hospitalBranding';
+
+export const Section14Firma: React.FC<BaseSectionProps> = ({
+  data,
+  onChangeField,
+  readOnly,
+  printPreviewMode,
+}) => {
+  return (
+    <div className="as-section-group" id="sec-14">
+      <div className="as-sec">14. MÉDICO TRATANTE</div>
+
+      {!printPreviewMode && (
+        <div className="text-[10px] text-slate-500 py-1 px-2 italic print:hidden">
+          Información del médico tratante y datos institucionales conforme a NOM-004-SSA3-2012
+        </div>
+      )}
+
+      <div className="as-firma-box">
+        {/* Columna 1: DATOS DEL MÉDICO */}
+        <div className="as-firma-col">
+          <h4>DATOS DEL MÉDICO</h4>
+
+          <label>Médico(a) que firma</label>
+          {printPreviewMode ? (
+            <div className="as-val font-semibold text-slate-900">{data.med_nombre || '—'}</div>
+          ) : (
+            <input
+              type="text"
+              name="med_nombre"
+              placeholder="Dr. / Dra. (médico en sesión)"
+              value={data.med_nombre || ''}
+              disabled={readOnly}
+              onChange={(e) => onChangeField('med_nombre', e.target.value)}
+            />
+          )}
+
+          <label>Cédula profesional</label>
+          {printPreviewMode ? (
+            <div className="as-val">{data.med_cedula || '—'}</div>
+          ) : (
+            <input
+              type="text"
+              name="med_cedula"
+              placeholder="Cédula del firmante"
+              value={data.med_cedula || ''}
+              disabled={readOnly}
+              onChange={(e) => onChangeField('med_cedula', e.target.value)}
+            />
+          )}
+
+          <label>Universidad de egreso (opcional)</label>
+          {printPreviewMode ? (
+            <div className="as-val">{data.med_universidad || '—'}</div>
+          ) : (
+            <input
+              type="text"
+              name="med_universidad"
+              placeholder="Ej. UABC, UNAM…"
+              value={data.med_universidad || ''}
+              disabled={readOnly}
+              onChange={(e) => onChangeField('med_universidad', e.target.value)}
+            />
+          )}
+
+          <label>Carácter / Especialidad</label>
+          {printPreviewMode ? (
+            <div className="as-val">{data.med_caracter || '—'}</div>
+          ) : (
+            <input
+              type="text"
+              name="med_caracter"
+              placeholder="Médico General"
+              value={data.med_caracter || ''}
+              disabled={readOnly}
+              onChange={(e) => onChangeField('med_caracter', e.target.value)}
+            />
+          )}
+
+          <label>Firma</label>
+          <div className="mt-6 text-center">
+            <div className="border-b border-slate-700 w-48 mx-auto" />
+            <div className="text-[10px] text-slate-600 mt-1 font-mono">
+              {data.med_firma || 'Firma del Médico'}
+            </div>
+          </div>
+        </div>
+
+        {/* Columna 2: DATOS DEL ESTABLECIMIENTO */}
+        <div className="as-firma-col">
+          <h4>DATOS DEL ESTABLECIMIENTO</h4>
+
+          <label>Fecha y hora de elaboración</label>
+          {printPreviewMode ? (
+            <div className="as-val">{data.med_fecha || '—'}</div>
+          ) : (
+            <input
+              type="datetime-local"
+              name="med_fecha"
+              value={data.med_fecha || ''}
+              disabled={readOnly}
+              onChange={(e) => onChangeField('med_fecha', e.target.value)}
+            />
+          )}
+
+          <label>Establecimiento / Consultorio</label>
+          {printPreviewMode ? (
+            <div className="as-val">{data.med_estab || HOSPITAL_NAME}</div>
+          ) : (
+            <input
+              type="text"
+              name="med_estab"
+              value={data.med_estab || HOSPITAL_NAME}
+              disabled={readOnly}
+              onChange={(e) => onChangeField('med_estab', e.target.value)}
+            />
+          )}
+
+          <label>Domicilio del establecimiento</label>
+          {printPreviewMode ? (
+            <div className="as-val text-[11px]">{data.med_dom || HOSPITAL_ADDRESS}</div>
+          ) : (
+            <input
+              type="text"
+              name="med_dom"
+              value={data.med_dom || HOSPITAL_ADDRESS}
+              disabled={readOnly}
+              onChange={(e) => onChangeField('med_dom', e.target.value)}
+            />
+          )}
+
+          <label>Sello (si aplica)</label>
+          <div className="h-16 border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400 bg-white">
+            {data.med_sello || '(espacio para sello)'}
+          </div>
+        </div>
+      </div>
+
+      {/* Pie de página institucional */}
+      <div className="as-footer">
+        <div className="font-bold">{HOSPITAL_NAME}</div>
+        <div>
+          Dirección: {HOSPITAL_ADDRESS} · {HOSPITAL_PHONE}
+        </div>
+        <div className="text-[9px] text-slate-500 mt-1">
+          Documento Médico Confidencial sujeto a NOM-004-SSA3-2012 y NOM-024-SSA3-2012
+        </div>
+      </div>
+    </div>
+  );
+};

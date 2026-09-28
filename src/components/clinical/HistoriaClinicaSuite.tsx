@@ -55,7 +55,7 @@ import { LetterSheetCanvas } from './LetterSheetCanvas';
 import { ClinicalErrorBoundary } from '../layout/ClinicalErrorBoundary';
 import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
-import { AcheSwiftIframe } from './AcheSwiftIframe';
+import { AcheSwiftIframe, type AcheSwiftIframeHandle } from './AcheSwiftIframe';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica } from '../../utils/clinicalPrint';
@@ -144,6 +144,8 @@ export function HistoriaClinicaSuite(props: Props) {
     if (activeDocumentId === 'hc') return null;
     return ALL_CLINICAL_TEMPLATES.find((t) => t.id === activeDocumentId) || null;
   }, [activeDocumentId]);
+
+  const acheSwiftIframeRef = useRef<AcheSwiftIframeHandle>(null);
 
   const handleFormatValueChange = (fieldId: string, val: string) => {
     if (activeDocumentId === 'hc') return;
@@ -817,9 +819,35 @@ export function HistoriaClinicaSuite(props: Props) {
 
   // Smooth scroll to section inside the workspace container without shifting the outer app
   const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
+    setActiveSectionId(id);
     const container = mainScrollRef.current;
-    if (el && container) {
+    if (!container) return;
+
+    // 1. AcheSwift Iframe Navigation Bridge (when activeDocumentId === 'hc')
+    if (activeDocumentId === 'hc' && acheSwiftIframeRef.current) {
+      const el = acheSwiftIframeRef.current.getSectionElement(id);
+      const iframeEl = acheSwiftIframeRef.current.getIframeElement();
+      if (el && iframeEl) {
+        const containerRect = container.getBoundingClientRect();
+        const iframeRect = iframeEl.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const targetScrollTop =
+          container.scrollTop + (iframeRect.top + elRect.top - containerRect.top) - 16;
+        container.scrollTo({
+          top: Math.max(0, targetScrollTop),
+          behavior: 'smooth',
+        });
+        acheSwiftIframeRef.current.highlightSection(el);
+        if (typeof window !== 'undefined' && window.scrollY !== 0) {
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        }
+        return;
+      }
+    }
+
+    // 2. Native Sheet Navigation (when activeDocumentId !== 'hc')
+    const el = document.getElementById(id);
+    if (el) {
       const containerRect = container.getBoundingClientRect();
       const elRect = el.getBoundingClientRect();
       const targetScrollTop = container.scrollTop + (elRect.top - containerRect.top) - 16;
@@ -827,7 +855,6 @@ export function HistoriaClinicaSuite(props: Props) {
         top: Math.max(0, targetScrollTop),
         behavior: 'smooth',
       });
-      setActiveSectionId(id);
 
       // Crucial: prevent window from scrolling up or displacing the global header/banner
       if (typeof window !== 'undefined' && window.scrollY !== 0) {
@@ -868,20 +895,32 @@ export function HistoriaClinicaSuite(props: Props) {
       const threshold = containerRect.top + 140;
 
       for (let i = sectionIds.length - 1; i >= 0; i--) {
-        const el = document.getElementById(sectionIds[i]);
-        if (el) {
-          const elRect = el.getBoundingClientRect();
-          if (elRect.top <= threshold) {
-            setActiveSectionId(sectionIds[i]);
-            break;
+        const secId = sectionIds[i];
+        let elTop: number | null = null;
+
+        if (activeDocumentId === 'hc' && acheSwiftIframeRef.current) {
+          const el = acheSwiftIframeRef.current.getSectionElement(secId);
+          const iframeEl = acheSwiftIframeRef.current.getIframeElement();
+          if (el && iframeEl) {
+            elTop = iframeEl.getBoundingClientRect().top + el.getBoundingClientRect().top;
           }
+        } else {
+          const el = document.getElementById(secId);
+          if (el) {
+            elTop = el.getBoundingClientRect().top;
+          }
+        }
+
+        if (elTop !== null && elTop <= threshold) {
+          setActiveSectionId(secId);
+          break;
         }
       }
     };
 
     container.addEventListener('scroll', handleScroll, { passive: true });
     return () => container.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [activeDocumentId]);
 
   // Cálculo en vivo de Somatometría, IMC y Presión Arterial Media (PAM)
   const pesoNum = parseFloat(nota.somatometria?.peso || '');
@@ -1787,7 +1826,7 @@ export function HistoriaClinicaSuite(props: Props) {
           {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
           <div className="lg:col-span-8 xl:col-span-9 min-w-0 w-full space-y-3">
             {/* Barra de Herramientas de Edición Médica Contextual Sticky (R2) */}
-            {toolbarDock === 'top' && (
+            {toolbarDock === 'top' && Boolean(activeTemplateDef) && (
               <ClinicalEditorToolbar
                 activeFieldKey={lastFocusedField}
                 activeFieldLabel={activeSectionLabel}
@@ -1825,8 +1864,13 @@ export function HistoriaClinicaSuite(props: Props) {
                     </div>
                   </LetterSheetCanvas>
                 ) : (
-                  <div className="w-full h-[1200px] shadow-sm rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden relative">
-                    <AcheSwiftIframe patient={patient} />
+                  <div className="w-full min-w-0 shadow-sm rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden relative bg-white dark:bg-slate-900 transition-all duration-150">
+                    <AcheSwiftIframe
+                      ref={acheSwiftIframeRef}
+                      patient={patient}
+                      theme={theme}
+                      readOnly={fieldsLocked}
+                    />
                   </div>
                 )}
               </div>

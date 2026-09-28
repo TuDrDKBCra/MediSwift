@@ -32,66 +32,185 @@
     pointer-events: none !important;
   }
 
-  /* Editor embebido en MediSwift: solo la hoja clínica */
-  html.embed-hc, html.embed-hc body {
-    background: #d5dee8 !important;
-    overflow: auto !important;
+  /* Editor embebido en MediSwift: solo la hoja clínica LetterSheetCanvas */
+  html.embed-hc,
+  html.embed-hc body,
+  body.embed-hc,
+  html.embed-hc body.app-view-documento,
+  body.embed-hc.app-view-documento {
+    background: transparent !important;
+    overflow: hidden !important;
+    overflow-x: hidden !important;
+    overflow-y: hidden !important;
     height: auto !important;
-    min-height: 100%;
+    max-height: none !important;
+    min-height: 100% !important;
   }
-  html.embed-hc .app-left-rail,
+
+  /* Supresión estricta de elementos redundantes legacy */
+  html.embed-hc .his-patient-bar,
   html.embed-hc #his_patient_bar,
+  html.embed-hc .app-left-rail,
   html.embed-hc .top-nav-return-bar,
   html.embed-hc .rail-reopen-fab,
   html.embed-hc #btn_rail_reopen,
+  html.embed-hc .toolbar,
+  html.embed-hc header,
+  html.embed-hc header.toolbar,
+  html.embed-hc .doc-context-bar,
+  html.embed-hc #doc_context_bar,
+  html.embed-hc .as-clinical-quick-nav,
+  html.embed-hc #as_clinical_quick_nav,
+  html.embed-hc .doc-sidebar,
+  html.embed-hc #doc_sidebar,
+  html.embed-hc .tools-rail-open,
+  html.embed-hc #tools_rail_open,
+  html.embed-hc .prefill-banner,
+  html.embed-hc #prefill_banner,
+  html.embed-hc .readonly-banner,
+  html.embed-hc #readonly_banner,
+  html.embed-hc .toast,
+  html.embed-hc #toast,
   html.embed-hc #historial_panel,
   html.embed-hc #recepcion_panel,
   html.embed-hc #config_panel,
   html.embed-hc #fab_quick,
   html.embed-hc .fab-quick,
-  html.embed-hc header.toolbar,
   html.embed-hc .skip-link,
   html.embed-hc #cmd_palette,
   html.embed-hc #papelera_panel,
   html.embed-hc #hospital_security_gate_modal,
-  html.embed-hc .doc-context-bar,
-  html.embed-hc .doc-sidebar,
-  html.embed-hc #doc_sidebar,
   html.embed-hc #his_work_panel,
   html.embed-hc .his-work-panel,
   html.embed-hc [data-menu-section="pendientes"],
-  html.embed-hc #toast,
-  html.embed-hc .toast {
+  html.embed-hc .resumen-dual-panel,
+  html.embed-hc #resumen_dual_panel {
     display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
-  html.embed-hc .wrap,
+
+  /* Reset completo del shell: remueve margen 220px y columna 288px */
+  html.embed-hc .app-shell,
   html.embed-hc #app_shell,
-  html.embed-hc body.app-view-menu .wrap,
-  html.embed-hc body.app-view-menu #app_shell {
+  html.embed-hc body.app-view-documento .app-shell,
+  html.embed-hc body.app-view-menu .app-shell,
+  body.embed-hc .app-shell,
+  body.embed-hc #app_shell,
+  body.embed-hc.app-view-documento .app-shell {
     display: block !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 100% !important;
+    box-sizing: border-box !important;
+    transition: none !important;
   }
+
+  /* Reset completo de .app-main: sin scroll interno, flujo natural */
+  html.embed-hc .app-main,
+  html.embed-hc body.app-view-documento .app-main,
+  body.embed-hc .app-main,
+  body.embed-hc.app-view-documento .app-main {
+    display: block !important;
+    position: static !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+    background: transparent !important;
+    overscroll-behavior: auto !important;
+  }
+
+  /* Reset de .wrap: contenedor transparente y neutro */
+  html.embed-hc .wrap,
+  html.embed-hc body.app-view-documento .app-main .wrap,
+  body.embed-hc .wrap,
+  body.embed-hc.app-view-documento .app-main .wrap {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Lienzo LetterSheetCanvas: proporción tamaño carta estándar (GEMINI.md) */
   html.embed-hc #print-area {
     display: block !important;
-    max-width: 210mm;
-    margin: 20px auto 40px;
-    background: #fff;
-    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.12);
-    padding: 16mm 14mm 20mm;
-    min-height: 297mm;
-    border-radius: 2px;
+    width: 100% !important;
+    max-width: 816px !important;
+    min-height: 1056px !important;
+    margin: 16px auto 32px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: 0 4px 24px -2px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.08) !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    padding: 24px 32px 36px !important;
+    box-sizing: border-box !important;
   }
-  @media (max-width: 800px) {
+
+  @media (max-width: 860px) {
     html.embed-hc #print-area {
-      max-width: none;
-      margin: 10px;
-      padding: 14px 12px 24px;
-      min-height: auto;
+      max-width: 100% !important;
+      margin: 8px auto 16px !important;
+      padding: 16px 12px 24px !important;
+      border-radius: 4px !important;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08) !important;
+    }
+  }
+
+  @media print {
+    html.embed-hc, html.embed-hc body, body.embed-hc {
+      background: #ffffff !important;
+      overflow: visible !important;
+      height: auto !important;
+    }
+    html.embed-hc .app-shell,
+    html.embed-hc .app-main,
+    html.embed-hc .wrap {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      overflow: visible !important;
+    }
+    html.embed-hc #print-area {
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+      border: none !important;
+      min-height: auto !important;
+    }
+    html.embed-hc .print-running-header,
+    html.embed-hc .print-running-footer {
+      display: block !important;
     }
   }
 </style>
 <script>
   try {
-    if (new URLSearchParams(location.search).get('embed') === '1') {
+    const searchParams = new URLSearchParams(location.search);
+    if (searchParams.get('embed') === '1' || searchParams.get('embedded') === '1') {
       document.documentElement.classList.add('embed-hc');
       document.addEventListener('DOMContentLoaded', function () {
         document.body.classList.add('embed-hc');
@@ -2352,6 +2471,7 @@ const TOOLS_PANEL_KEY = 'hc_tools_panel_collapsed_v1';
 /** Altura real del área visible (evita que el rail se salga por taskbar / UI del SO) */
 function updateAppViewportHeight() {
   try {
+    if (typeof isEmbedHc === 'function' && isEmbedHc()) return;
     let h = window.innerHeight || document.documentElement.clientHeight || 800;
     if (window.visualViewport && window.visualViewport.height) {
       h = Math.round(window.visualViewport.height);
@@ -2470,8 +2590,11 @@ function restoreToolsPanelState() {
 
 function isEmbedHc() {
   try {
+    const sp = new URLSearchParams(location.search);
     return document.documentElement.classList.contains('embed-hc') ||
-      new URLSearchParams(location.search).get('embed') === '1';
+      document.body.classList.contains('embed-hc') ||
+      sp.get('embed') === '1' ||
+      sp.get('embedded') === '1';
   } catch (e) {
     return false;
   }
