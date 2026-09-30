@@ -3,10 +3,8 @@ import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
 import {
-  buildResumenMedico,
   finalizeForm,
   formatPatientFullName,
-  formatSignosVitales,
   ingresoDateParts,
   patientSexo,
   physicianFields,
@@ -14,6 +12,7 @@ import {
   todayDateParts,
 } from './pdfFormHelpers.ts';
 import { calendarDateParts } from './datetime.ts';
+import { buildInformeExportFromHc, generateSoapSummaryFromHc } from './informeAcheSwiftParity';
 
 /**
  * Plantilla oficial: public/pdfs/qualitas_informe.pdf
@@ -113,37 +112,13 @@ export async function fillQualitasPdf(
   // Text132–137: marcas de tipo (urgencias = primera casilla si aplica)
   setField(form, 'Text132', 'X', true);
 
-  // Antecedentes (línea corta)
-  const ant = [
-    hc?.antecedentesPersonalesPatologicos,
-    hc?.antecedentesPersonalesNoPatologicos,
-    hc?.antecedentesHeredofamiliares,
-  ]
-    .map((s) => (typeof s === 'string' ? s.trim() : (s ? String(s).trim() : '')))
-    .filter(Boolean)
-    .join(' | ');
-  setField(form, 'Text138', ant.slice(0, 200));
+  const informe = buildInformeExportFromHc(patient, profile, hc);
+  const soap = generateSoapSummaryFromHc(patient, hc);
+  setField(form, 'Text138', informe.clinica.app.slice(0, 200));
+  setField(form, 'Text139', soap.join('\n\n'));
 
-  // Resumen médico (área principal)
-  const signos = formatSignosVitales(patient);
-  const motivoStr = typeof hc?.motivoConsulta === 'string' ? hc.motivoConsulta.trim() : (hc?.motivoConsulta ? String(hc.motivoConsulta).trim() : '');
-  const padStr = typeof hc?.padecimientoActual === 'string' ? hc.padecimientoActual.trim() : (hc?.padecimientoActual ? String(hc.padecimientoActual).trim() : '');
-  const efStr = typeof hc?.exploracionFisica === 'string' ? hc.exploracionFisica.trim() : (hc?.exploracionFisica ? String(hc.exploracionFisica).trim() : '');
-  const auxStr = typeof hc?.estudiosAuxiliares === 'string' ? hc.estudiosAuxiliares.trim() : (hc?.estudiosAuxiliares ? String(hc.estudiosAuxiliares).trim() : '');
-
-  const resumenParts = [
-    signos ? `Signos vitales: ${signos}` : '',
-    motivoStr ? `Motivo: ${motivoStr}` : '',
-    padStr ? `Padecimiento: ${padStr}` : '',
-    efStr ? `Exploración: ${efStr}` : '',
-    auxStr ? `Estudios: ${auxStr}` : '',
-    buildResumenMedico(patient, hc),
-  ].filter(Boolean);
-  setField(form, 'Text139', resumenParts.join('\n\n'));
-
-  // Diagnóstico + CIE-10
-  let diag = typeof hc?.diagnostico === 'string' ? hc.diagnostico.trim() : (hc?.diagnostico ? String(hc.diagnostico).trim() : '');
-  const cie10 = typeof hc?.codigoCie10 === 'string' ? hc.codigoCie10.trim() : (hc?.codigoCie10 ? String(hc.codigoCie10).trim() : '');
+  let diag = informe.clinica.diagnosticos;
+  const cie10 = informe.aseguradora.cie10;
   if (cie10) {
     diag = diag
       ? `${diag}\nCIE-10: ${cie10}`
@@ -152,8 +127,8 @@ export async function fillQualitasPdf(
   setField(form, 'Text140', diag);
 
   // Plan de manejo: marcar "Médico" si hay tratamiento
-  const planTx = typeof hc?.tratamientoPlan === 'string' ? hc.tratamientoPlan.trim() : (hc?.tratamientoPlan ? String(hc.tratamientoPlan).trim() : '');
-  const pronosTx = typeof hc?.pronostico === 'string' ? hc.pronostico.trim() : (hc?.pronostico ? String(hc.pronostico).trim() : '');
+  const planTx = informe.clinica.plan;
+  const pronosTx = informe.clinica.pronostico;
   if (planTx) {
     setField(form, 'Text141', 'X', true);
     setField(form, 'Text145', planTx);

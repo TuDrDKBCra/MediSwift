@@ -30,9 +30,9 @@
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | Reconstrucción Nativa de Historia Clínica y UX | Construir componente nativo `AcheSwiftHistoriaClinicaSheet.tsx` con 14 secciones, 184 campos, `.as-*` CSS, `AutoExpandTextarea`, Autollenado Negativo no-destructivo, reglas de género, somatometría y vista previa de impresión | none | IN_PROGRESS |
-| M2 | Motor Dinámico de Mapeo para Aseguradoras | Implementar/mejorar UI de administración en Firebase, mapeo de campos origen-destino, motor de sugerencias inteligentes con heurística y persistencia en Firestore | none | PLANNED |
-| M3 | Integración General, Eliminación de Iframe y Verificación E2E | Conectar el nuevo componente nativo a `HistoriaClinicaSuite.tsx`, retirar `<AcheSwiftIframe>`, actualizar scrollspy/nav y verificar compilación `tsc -b` y `npm run build` | M1, M2 | PLANNED |
+| M1 | Reconstrucción Nativa de Historia Clínica y UX | Construir componente nativo `AcheSwiftHistoriaClinicaSheet.tsx` con 14 secciones, 184 campos, `.as-*` CSS, `AutoExpandTextarea`, Autollenado Negativo no-destructivo, reglas de género, somatometría y vista previa de impresión | none | DONE |
+| M2 | Motor Dinámico de Mapeo para Aseguradoras | UI de administración, mapeo de campos origen-destino, sugerencias y persistencia en `insurance_templates` | none | DONE |
+| M3 | Integración General, Eliminación de Iframe y Verificación E2E | Historia nativa en `HistoriaClinicaSuite.tsx`, sin iframe, `tsc -b` y `npm run build` | M1, M2 | DONE |
 
 ## Interface Contracts
 

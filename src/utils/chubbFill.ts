@@ -2,8 +2,6 @@ import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
 import {
-  buildPadecimientoText,
-  buildTratamientoCompleto,
   finalizeForm,
   ingresoDateParts,
   patientSexo,
@@ -11,6 +9,7 @@ import {
   setPdfTextField,
   splitPatientName,
 } from './pdfFormHelpers.ts';
+import { buildInformeExportFromHc } from './informeAcheSwiftParity';
 
 export async function fillChubbPdf(
   pdfBytes: ArrayBuffer,
@@ -38,34 +37,29 @@ export async function fillChubbPdf(
   const ingreso = ingresoDateParts(patient);
   const medico = physicianFields(profile);
 
-  const antGineco = [hc?.antecedentesHeredofamiliares, hc?.interrogatorioAparatosSistemas]
-    .map((v) => (typeof v === 'string' ? v.trim() : (v ? String(v).trim() : '')))
-    .filter(Boolean)
-    .join('\n');
-
-  const estAux = typeof hc?.estudiosAuxiliares === 'string' ? hc.estudiosAuxiliares.trim() : (hc?.estudiosAuxiliares ? String(hc.estudiosAuxiliares).trim() : '');
-  const estudiosLine = estAux
-    ? `Estudios auxiliares:\n${estAux}`
+  const informe = buildInformeExportFromHc(patient, profile, hc);
+  const estudiosLine = informe.clinica.estudios
+    ? `Estudios auxiliares:\n${informe.clinica.estudios}`
     : '';
-  const padecimiento = [buildPadecimientoText(patient, hc), estudiosLine].filter(Boolean).join('\n\n');
+  const padecimiento = [informe.clinica.padecimiento, estudiosLine].filter(Boolean).join('\n\n');
 
   setPdfTextField(form, 'Apellidos del Paciente', apellidos);
   setPdfTextField(form, 'Nombre del Paciente', nombres);
   setPdfTextField(form, 'Edad', patient.edad?.toString() ?? '');
   setPdfTextField(form, 'Sexo', patientSexo(patient));
-  setPdfTextField(form, 'Causas de Atención', hc?.motivoConsulta ?? patient.mecanismo ?? '');
-  setPdfTextField(form, 'Antecedentes Personales Patológicos', hc?.antecedentesPersonalesPatologicos);
-  setPdfTextField(form, 'Antecedentes Personales no Patológicos', hc?.antecedentesPersonalesNoPatologicos);
-  setPdfTextField(form, 'Antecedentes Gineco-Obstétricos', antGineco);
+  setPdfTextField(form, 'Causas de Atención', informe.clinica.motivo || patient.mecanismo || '');
+  setPdfTextField(form, 'Antecedentes Personales Patológicos', informe.clinica.app);
+  setPdfTextField(form, 'Antecedentes Personales no Patológicos', informe.clinica.apnp);
+  setPdfTextField(form, 'Antecedentes Gineco-Obstétricos', informe.clinica.go);
   setPdfTextField(form, 'Antecedentes Perinatales', hc?.antecedentesHeredofamiliares);
   setPdfTextField(form, 'Signos y Síntomas', padecimiento);
   setPdfTextField(form, 'Día', ingreso.dd);
   setPdfTextField(form, 'Mes', ingreso.mm);
   setPdfTextField(form, 'Año', ingreso.yy);
-  setPdfTextField(form, 'Código CIE 10', hc?.codigoCie10);
-  setPdfTextField(form, 'Diagnóstico', hc?.diagnostico);
-  setPdfTextField(form, 'Tratamiento', buildTratamientoCompleto(patient, hc));
-  setPdfTextField(form, 'Complicaciones', hc?.pronostico);
+  setPdfTextField(form, 'Código CIE 10', informe.aseguradora.cie10);
+  setPdfTextField(form, 'Diagnóstico', informe.clinica.diagnosticos);
+  setPdfTextField(form, 'Tratamiento', informe.clinica.plan);
+  setPdfTextField(form, 'Complicaciones', informe.clinica.pronostico);
   setPdfTextField(form, 'Text1', estudiosLine);
 
   setPdfTextField(form, 'Apellido Paterno, Materno y Nombre', medico.nombre);

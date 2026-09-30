@@ -607,8 +607,8 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
                 <div>
                   <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Plantillas de aseguradoras</h3>
                   <p className={`text-xs ${theme.muted}`}>
-                    Nombre libre por formato. Puede quitar el PDF o el Word (HC) de cada uno, o eliminar el formato
-                    completo. Los informes se generan en Seguros con el paciente seleccionado.
+                    Arriba: motor de mapeo a la historia clínica (hoja hospitalaria o PDF). Abajo: archivos PDF/Word
+                    oficiales. Los informes se ven con el paciente abierto, al lado de la HC.
                   </p>
                 </div>
               </header>

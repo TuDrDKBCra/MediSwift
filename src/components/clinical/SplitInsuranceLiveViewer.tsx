@@ -22,6 +22,9 @@ import {
 } from '../../utils/pdfFormHelpers';
 import { BRAND_NAME, BRAND_LOCATION } from '../../constants/brandMeta';
 import { openFilePreview } from '../../utils/filePreview';
+import { useInsuranceTemplates } from '../../hooks/useInsuranceTemplates';
+import { InsuranceSheetDocument } from '../insurance/InsuranceSheetDocument';
+import { printMappedInsuranceSheet } from '../../utils/printInsuranceSheet';
 
 interface Props {
   patient: Patient;
@@ -69,6 +72,8 @@ export function SplitInsuranceLiveViewer({
   onSelectAseguradora,
 }: Props) {
   const [activeAseg, setActiveAseg] = useState<string>(selectedAseguradora || 'qualitas');
+  const { templates } = useInsuranceTemplates(true);
+  const [templateId, setTemplateId] = useState<string>('');
   const [viewMode, setViewMode] = useState<'form' | 'pdf'>('form');
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
@@ -86,6 +91,29 @@ export function SplitInsuranceLiveViewer({
   const handleAsegChange = (aseg: string) => {
     setActiveAseg(aseg);
     onSelectAseguradora?.(aseg);
+  };
+
+  useEffect(() => {
+    if (!templates.length) return;
+    if (templateId && templates.some((t) => t.id === templateId)) return;
+    const n = (selectedAseguradora || activeAseg || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const match =
+      templates.find((t) => n.includes(t.insurerKey.replace(/-/g, ' ')) || n.includes(t.insurerKey)) ||
+      templates.find((t) => n.includes(t.name.toLowerCase())) ||
+      templates[0];
+    if (match) setTemplateId(match.id);
+  }, [templates, selectedAseguradora, activeAseg, templateId]);
+
+  const activeTemplate = templates.find((t) => t.id === templateId) ?? null;
+  const useDynamicSheet = activeTemplate?.kind === 'sheet';
+
+  const handleTemplateChange = (id: string) => {
+    setTemplateId(id);
+    const tpl = templates.find((t) => t.id === id);
+    if (tpl) handleAsegChange(tpl.insurerKey);
   };
 
   const isQualitas =
@@ -220,15 +248,22 @@ export function SplitInsuranceLiveViewer({
   useEffect(() => () => revokePdfUrl(), []);
 
   const handleExportPdf = async () => {
-    const pWithHc: Patient = {
-      ...patient,
-      historiaClinicaNom004: nota,
-    };
-    if (isChubb) {
-      await PdfExportService.generateAndOpenPdf(pWithHc, 'chubb', profile);
-    } else {
-      await PdfExportService.generateAndOpenPdf(pWithHc, 'qualitas', profile);
+    if (activeTemplate?.kind === 'sheet') {
+      printMappedInsuranceSheet(activeTemplate, patient, profile, nota);
+      return;
     }
+    const key = `${activeTemplate?.insurerKey || ''} ${activeTemplate?.pdfUrl || ''} ${activeAseg}`.toLowerCase();
+    const pWithHc: Patient = { ...patient, historiaClinicaNom004: nota };
+    if (key.includes('chubb')) {
+      await PdfExportService.generateAndOpenPdf(pWithHc, 'chubb', profile);
+      return;
+    }
+    if (key.includes('qualitas') || key.includes('quálitas')) {
+      await PdfExportService.generateAndOpenPdf(pWithHc, 'qualitas', profile);
+      return;
+    }
+    const { previewOrDownloadInformeAseguradora } = await import('../../utils/informeAcheSwiftParity');
+    await previewOrDownloadInformeAseguradora(patient, nota, profile);
   };
 
   return (
@@ -248,22 +283,28 @@ export function SplitInsuranceLiveViewer({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Selector de aseguradora */}
           <select
-            value={activeAseg}
-            onChange={(e) => handleAsegChange(e.target.value)}
-            className="bg-blue-950/90 text-cyan-200 border border-cyan-700/60 rounded px-2 py-1 text-xs font-bold focus:outline-none cursor-pointer"
-            aria-label="Seleccionar Aseguradora"
+            value={templateId || activeAseg}
+            onChange={(e) => handleTemplateChange(e.target.value)}
+            className="bg-blue-950/90 text-cyan-200 border border-cyan-700/60 rounded px-2 py-1 text-xs font-bold focus:outline-none cursor-pointer max-w-[14rem]"
+            aria-label="Seleccionar formato de aseguradora"
           >
-            <option value="qualitas">Quálitas Compañía de Seguros</option>
-            <option value="chubb">CHUBB Seguros México</option>
-            <option value="inbursa">Seguros Inbursa</option>
-            <option value="gnp">GNP Seguros</option>
-            <option value="mapfre">MAPFRE México</option>
-            <option value="axa">AXA Seguros</option>
+            {templates.length > 0
+              ? templates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name}
+                  </option>
+                ))
+              : (
+                <>
+                  <option value="qualitas">Quálitas Compañía de Seguros</option>
+                  <option value="chubb">CHUBB Seguros México</option>
+                  <option value="gnp">GNP Seguros</option>
+                </>
+              )}
           </select>
 
-          {/* Toggle entre Formato Idéntico Interactivo y Visor PDF Renderizado */}
+          {!useDynamicSheet && (
           <div className="inline-flex rounded-md shadow-xs bg-blue-950/80 p-0.5 border border-cyan-700/50">
             <button
               type="button"
@@ -292,16 +333,17 @@ export function SplitInsuranceLiveViewer({
               <span>PDF Live</span>
             </button>
           </div>
+          )}
 
           {/* Botón de exportación o descarga oficial */}
           <button
             type="button"
             onClick={handleExportPdf}
             className="px-2.5 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-1 transition shadow-xs"
-            title="Generar y descargar el PDF Oficial"
+            title={useDynamicSheet ? 'Imprimir hoja hospitalaria' : 'Generar y descargar el PDF oficial'}
           >
             <Printer className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Exportar PDF</span>
+            <span className="hidden sm:inline">{useDynamicSheet ? 'Imprimir' : 'Exportar PDF'}</span>
           </button>
 
           {onClose && (
@@ -326,13 +368,21 @@ export function SplitInsuranceLiveViewer({
           </span>
         </div>
         <span className="text-[10px] text-slate-400 shrink-0 font-mono">
-          {isQualitas ? 'Plantilla: Quálitas 42 campos' : isChubb ? 'Plantilla: CHUBB 2 páginas' : 'Plantilla genérica'}
+          {activeTemplate
+            ? `${activeTemplate.kind === 'sheet' ? 'Hoja' : 'PDF'}: ${activeTemplate.name}`
+            : isQualitas
+              ? 'Plantilla: Quálitas 42 campos'
+              : isChubb
+                ? 'Plantilla: CHUBB 2 páginas'
+                : 'Plantilla genérica'}
         </span>
       </div>
 
       {/* CUERPO PRINCIPAL DEL SPLIT VIEW */}
       <div className="flex-1 overflow-y-auto p-2 sm:p-4 bg-slate-200/90 dark:bg-slate-950/80">
-        {viewMode === 'pdf' ? (
+        {useDynamicSheet && activeTemplate ? (
+          <InsuranceSheetDocument template={activeTemplate} patient={patient} profile={profile} nota={nota} />
+        ) : viewMode === 'pdf' ? (
           /* MODO VISOR PDF GENERADO EN TIEMPO REAL */
           <div className="h-full flex flex-col items-center justify-center min-h-[500px] bg-slate-900/95 rounded-lg border border-slate-700 p-2 shadow-inner">
             {isPdfGenerating && !pdfBlobUrl ? (

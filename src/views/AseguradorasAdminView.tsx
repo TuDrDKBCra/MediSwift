@@ -5,6 +5,7 @@ import type { PdfFieldBinding } from '../utils/informeHcMap';
 import { HisPanel } from '../components/ui/HisPanel';
 import { useInsurerFormats } from '../hooks/useInsurerFormats';
 import { PdfFormFieldEditor } from '../components/insurance/PdfFormFieldEditor';
+import { InsuranceTemplateAdminView } from '../components/insurance/InsuranceTemplateAdminView';
 import { Shield, Plus, Upload, Download, Trash2, Pencil, FileText, Settings2 } from '../constants/icons';
 import { getBlob, ref as storageRef } from 'firebase/storage';
 import { storage } from '../lib/firebase';
@@ -86,7 +87,8 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
   };
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="max-w-5xl space-y-8">
+      <InsuranceTemplateAdminView theme={theme} onNotify={onNotify} />
       <input
         ref={pdfRef}
         type="file"

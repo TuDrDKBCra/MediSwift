@@ -1551,6 +1551,16 @@ export function HistoriaClinicaSuite(props: Props) {
               <span>NEG</span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => setIsSplitInsuranceOpen(true)}
+              className="py-1.5 px-3 rounded-md border border-[#1F4E79]/40 text-[#1F4E79] dark:text-blue-300 font-bold text-xs flex items-center gap-1.5 min-h-[44px] hover:bg-blue-50 dark:hover:bg-slate-800"
+              title="Ver el informe de aseguradora al lado de la historia clínica. Desde ahí se imprime."
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Informe</span>
+            </button>
+
 
             <div className="relative">
               <button
