@@ -12,6 +12,9 @@ import {
   type IconWeight,
   type IconStyle,
 } from '../hooks/useAppConfig';
+import { APP_SECTIONS, type AppSection } from '../constants/navigation';
+import { CONFIGURABLE_SECTIONS, ROLE_LABELS, defaultConfigurableSections } from '../constants/permissions';
+import type { UserRole } from '../types/auth';
 import { db } from '../lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import {
@@ -86,9 +89,10 @@ interface Props {
   onNotify: (msg: string, type: 'success' | 'error' | 'warning') => void;
   isAdmin?: boolean;
   initialTab?: 'identidad' | 'apariencia' | 'catalogos' | 'avisos';
+  onOpenUsers?: () => void;
 }
 
-export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'identidad' }: Props) {
+export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'identidad', onOpenUsers }: Props) {
   const { config: globalConfig, loading, error } = useAppConfig();
   const [local, setLocal] = useState<AppConfig>(globalConfig);
   const [saving, setSaving] = useState(false);
@@ -109,6 +113,17 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
   }, [local, globalConfig, currentTab]);
 
   const patch = (partial: Partial<AppConfig>) => setLocal((p) => ({ ...p, ...partial }));
+
+  const sectionsForRole = (role: UserRole): AppSection[] =>
+    local.roleModules[role] ?? defaultConfigurableSections(role);
+
+  const toggleRoleModule = (role: UserRole, section: AppSection) => {
+    const current = sectionsForRole(role);
+    const next = current.includes(section)
+      ? current.filter((item) => item !== section)
+      : [...current, section];
+    patch({ roleModules: { ...local.roleModules, [role]: next } });
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -466,6 +481,65 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
             </section>
           </div>
 
+          {isAdmin && (
+            <section className={`rounded-xl border p-5 space-y-4 ${theme.panel} ${theme.border}`}>
+              <div>
+                <h3 className={`font-bold ${theme.text}`}>Colores y contraste del hospital</h3>
+                <p className={`text-xs mt-1 ${theme.muted}`}>
+                  Los elige el administrador y se ven en toda la aplicación. La hoja de la historia clínica sigue en blanco.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {([
+                  ['shellPrimary', 'Primario', '#1F4E79'],
+                  ['shellNavy', 'Barra', '#0e2138'],
+                  ['shellAccent', 'Acento', '#0f766e'],
+                ] as const).map(([key, label, fallback]) => (
+                  <label key={key} className={`text-xs font-bold ${theme.text}`}>
+                    {label}
+                    <input
+                      type="color"
+                      aria-label={label}
+                      className="mt-1 block h-11 w-full cursor-pointer rounded-lg border bg-white"
+                      value={local[key] || fallback}
+                      onChange={(event) => patch({ [key]: event.target.value })}
+                    />
+                  </label>
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={local.hospitalContrast === 'high'}
+                  onChange={(event) => patch({ hospitalContrast: event.target.checked ? 'high' : 'standard' })}
+                />
+                Contraste alto en el marco
+              </label>
+              <button
+                type="button"
+                className="text-xs font-bold underline"
+                onClick={() => patch({ shellPrimary: '', shellNavy: '', shellAccent: '', hospitalContrast: 'standard' })}
+              >
+                Volver a los colores del preset
+              </button>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="rounded-xl p-3 text-white" style={{ background: 'var(--mdc-navy, #0e2138)' }}>
+                  <p className="text-[10px] uppercase tracking-wider opacity-80">Cola</p>
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-white/10 px-2 py-2 text-sm">
+                    <span className="truncate">Ficticio Prueba · MDCXLA0002</span>
+                    <span className="font-mono text-xs">12 min</span>
+                    <span className="shrink-0 rounded-lg px-3 py-2 text-xs font-bold" style={{ background: 'var(--mdc-teal, #0f766e)' }}>Atender</span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm">
+                  <p className="text-[10px] uppercase tracking-wider text-slate-500">Historia clínica</p>
+                  <p className="mt-2 text-sm">Hoja tamaño carta. Este papel permanece blanco.</p>
+                </div>
+              </div>
+            </section>
+          )}
+
           <section className={`rounded-xl border border-dashed border-mdc-blue p-5 ${theme.panelAlt}`}>
             <h3 className="text-xs font-bold uppercase tracking-wide text-mdc-blue mb-3">Vista previa en vivo</h3>
             <div className="flex flex-wrap gap-3 items-center">
@@ -487,6 +561,47 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
       {/* Pestaña 3: Módulos y Catálogos */}
       {currentTab === 'catalogos' && (
         <div className="space-y-6">
+          {isAdmin && (
+            <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border}`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className={`font-bold text-base ${theme.text}`}>Vistas por rol</h3>
+                  <p className={`text-xs mt-1 ${theme.muted}`}>
+                    Apague el módulo que no quiera mostrar. Inicio se conserva si el rol atiende pacientes. Reportes no aparecen al médico hasta que usted los active.
+                  </p>
+                </div>
+                {onOpenUsers && (
+                  <button type="button" onClick={onOpenUsers} className="his-btn-secondary min-h-11 px-4">
+                    Usuarios del hospital
+                  </button>
+                )}
+              </div>
+              <div className="space-y-4">
+                {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
+                  <fieldset key={role} className="border border-slate-200 dark:border-slate-700 rounded-xl p-3">
+                    <legend className={`px-1 text-xs font-black uppercase ${theme.text}`}>{ROLE_LABELS[role]}</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {CONFIGURABLE_SECTIONS.map((section) => {
+                        const label = APP_SECTIONS.find((item) => item.id === section)?.shortLabel || section;
+                        const checked = sectionsForRole(role).includes(section);
+                        return (
+                          <label key={section} className={`inline-flex items-center gap-2 rounded-lg border px-2 py-2 text-xs font-semibold min-h-11 ${theme.border}`}>
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4"
+                              checked={checked}
+                              onChange={() => toggleRoleModule(role, section)}
+                            />
+                            {label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+            </section>
+          )}
           {/* Sincronización Ache-Swift */}
           <section className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-sm`}>
             <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">

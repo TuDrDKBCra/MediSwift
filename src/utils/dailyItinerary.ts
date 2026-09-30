@@ -143,6 +143,8 @@ function classifyWalkIn(p: Patient): DayVisitKind {
 }
 
 function isPatientInDateFilter(p: Patient, filterOpts: DateFilterOptions): boolean {
+  // «Hoy» es el censo vivo: quien sigue en casa entra aunque haya ingresado otro día.
+  if (filterOpts.mode === 'hoy' && p.estado !== 'Alta') return true;
   const createdAtStr = typeof p.createdAt === 'string' ? p.createdAt : undefined;
   const d = parseFlexibleDate(p.fechaIngreso) || parseFlexibleDate(createdAtStr);
   return !!d && isDateInFilter(d, filterOpts);

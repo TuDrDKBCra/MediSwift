@@ -12,6 +12,7 @@ import {
   todayDateParts,
 } from './pdfFormHelpers.ts';
 import { calendarDateParts } from './datetime.ts';
+import { displayFolio } from './patientFolio.ts';
 import { buildInformeExportFromHc, generateSoapSummaryFromHc } from './informeAcheSwiftParity';
 
 /**
@@ -78,7 +79,7 @@ export async function fillQualitasPdf(
   setField(form, 'Text113', patient.siniestro ?? '');
   setField(form, 'Text114', patient.poliza ?? '');
   // Text115–116: dejamos libres (folio interno / ref. si se agregan después)
-  if (patient.id) setField(form, 'Text116', patient.id.slice(-10));
+  setField(form, 'Text116', displayFolio(patient));
 
   // Paciente
   setField(form, 'Text117', fullName);

@@ -47,7 +47,7 @@ export const PRIMARY_NAV: AppSection[] = [
 ];
 
 /** Módulos secundarios: menú de cuenta. */
-export const SECONDARY_NAV: AppSection[] = ['comunicacion', 'reportes', 'usuarios'];
+export const SECONDARY_NAV: AppSection[] = ['comunicacion', 'reportes'];
 
 export const ACCOUNT_SECTIONS: { id: AppSection; label: string; icon: LucideIcon }[] = [
   { id: 'apariencia', label: 'Apariencia', icon: NAV_ICONS.apariencia },

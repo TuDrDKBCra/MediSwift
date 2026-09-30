@@ -59,6 +59,60 @@ function withHome(sections: AppSection[]): AppSection[] {
   return sections.includes('inicio') ? sections : (['inicio', ...sections] as AppSection[]);
 }
 
+/** Vistas que el administrador puede mostrar u ocultar por rol. */
+export const CONFIGURABLE_SECTIONS: AppSection[] = [
+  'inicio',
+  'agenda',
+  'urgencias',
+  'pacientes',
+  'farmacia',
+  'compras',
+  'laboratorio',
+  'imagenologia',
+  'aseguradoras',
+  'comunicacion',
+  'reportes',
+];
+
+const LOCKED_SECTIONS: AppSection[] = ['apariencia', 'configuracion', 'usuarios'];
+const CLINICAL_FOR_HOME: AppSection[] = [
+  'agenda',
+  'urgencias',
+  'pacientes',
+  'laboratorio',
+  'imagenologia',
+  'aseguradoras',
+  'farmacia',
+  'compras',
+];
+
+export type RoleModuleMap = Partial<Record<UserRole, AppSection[]>>;
+
+let roleModuleOverlay: RoleModuleMap | null = null;
+
+export function setRoleModuleOverlay(map: RoleModuleMap | null | undefined) {
+  roleModuleOverlay = map && Object.keys(map).length > 0 ? map : null;
+}
+
+export function defaultConfigurableSections(role: UserRole): AppSection[] {
+  return ROLE_CONFIG[role].sections.filter((section) => CONFIGURABLE_SECTIONS.includes(section));
+}
+
+function resolveSections(role: UserRole): AppSection[] {
+  const fallback = ROLE_CONFIG[role]?.sections ?? ['inicio'];
+  const custom = roleModuleOverlay?.[role];
+  if (!custom) return withHome(fallback);
+  const picked = custom.filter((section) => CONFIGURABLE_SECTIONS.includes(section));
+  const sections = [...picked];
+  for (const section of fallback) {
+    if (LOCKED_SECTIONS.includes(section) && !sections.includes(section)) sections.push(section);
+  }
+  if (sections.some((section) => CLINICAL_FOR_HOME.includes(section)) && !sections.includes('inicio')) {
+    sections.unshift('inicio');
+  }
+  return sections;
+}
+
 const DIRECTOR_ACTIONS: AppAction[] = [
   'createPatient',
   'deletePatient',
@@ -83,7 +137,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
     actions: ['changeStatus', 'saveClinical'],
   },
   medico: {
-    sections: ['agenda', 'urgencias', 'pacientes', 'reportes', 'comunicacion'],
+    sections: ['agenda', 'urgencias', 'pacientes', 'comunicacion'],
     tabs: {
       hub: 'write',
       signos: 'write',
@@ -229,7 +283,7 @@ export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTa
 }
 
 export function getAllowedSections(role: UserRole): AppSection[] {
-  return withHome(ROLE_CONFIG[role].sections);
+  return resolveSections(role);
 }
 
 export function getAllowedTabs(role: UserRole): ClinicalTabId[] {
@@ -237,7 +291,7 @@ export function getAllowedTabs(role: UserRole): ClinicalTabId[] {
 }
 
 export function canAccessSection(role: UserRole, section: AppSection): boolean {
-  return ROLE_CONFIG[role].sections.includes(section);
+  return resolveSections(role).includes(section);
 }
 
 export function canAccessTab(role: UserRole, tab: ClinicalTabId): boolean {

@@ -12,7 +12,7 @@ import {
 } from '../../constants/icons';
 import { PdfExportService } from '../../services/PdfExportService';
 import {
-  splitPatientName,
+  clinicalNameParts,
   patientSexo,
   physicianFields,
   formatSignosVitales,
@@ -123,22 +123,19 @@ export function SplitInsuranceLiveViewer({
   const isChubb = activeAseg.toLowerCase().includes('chubb') || activeAseg === 'chubb';
 
   // Sincronización precisa de datos de identidad y siniestro
-  const primerNombre = safeString(patient?.primerNombre);
-  const segundoNombre = safeString(patient?.segundoNombre);
-  const apellidoPaterno = safeString(patient?.apellidoPaterno);
-  const apellidoMaterno = safeString(patient?.apellidoMaterno);
-
-  const parsedName = (primerNombre || apellidoPaterno)
-    ? {
-        nombres: [primerNombre, segundoNombre].filter(Boolean).join(' '),
-        apellidoPaterno,
-        apellidoMaterno,
-      }
-    : splitPatientName(
-        safeString(patient?.nombre) ||
-        [safeString(nota?.demograficos?.nombres), safeString(nota?.demograficos?.apellidoPaterno), safeString(nota?.demograficos?.apellidoMaterno)].filter(Boolean).join(' ') ||
-        'PACIENTE NO REGISTRADO'
-      );
+  const fromPatient = clinicalNameParts(patient);
+  const parsedName = (fromPatient.nombres || fromPatient.apellidoPaterno)
+    ? fromPatient
+    : clinicalNameParts({
+        nombres: safeString(nota?.demograficos?.nombres),
+        apellidoPaterno: safeString(nota?.demograficos?.apellidoPaterno),
+        apellidoMaterno: safeString(nota?.demograficos?.apellidoMaterno),
+        nombre: [
+          safeString(nota?.demograficos?.nombres),
+          safeString(nota?.demograficos?.apellidoPaterno),
+          safeString(nota?.demograficos?.apellidoMaterno),
+        ].filter(Boolean).join(' ') || 'PACIENTE NO REGISTRADO',
+      });
 
   const nReporte = safeString(nota?.siniestro?.nReporte || patient?.aseguradoraReporte || patient?.reporte);
   const nSiniestro = safeString(nota?.siniestro?.nSiniestro || patient?.aseguradoraSiniestro || patient?.siniestro);

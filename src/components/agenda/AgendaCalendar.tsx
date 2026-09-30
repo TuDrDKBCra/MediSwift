@@ -26,6 +26,8 @@ interface Props {
   compact?: boolean;
   /** Ocupa el alto del contenedor (pantalla de Inicio sin scroll). */
   fill?: boolean;
+  /** En Inicio estrecho abre el día, no el mes, y no pisa la vista guardada de Agenda. */
+  focusDay?: boolean;
   /** Fecha seleccionada/activa en formato YYYY-MM-DD */
   selectedDate?: string;
   /** Callback al hacer click en una casilla de fecha */
@@ -54,6 +56,7 @@ export function AgendaCalendar({
   onOpenPatient,
   compact,
   fill,
+  focusDay,
   selectedDate,
   onSelectDate,
 }: Props) {
@@ -318,7 +321,7 @@ export function AgendaCalendar({
           isFullscreen
             ? 'flex-1 min-h-0'
             : fill
-              ? 'min-h-[52rem]'
+              ? focusDay ? 'min-h-[28rem]' : 'min-h-[52rem]'
               : compact
                 ? 'min-h-[40rem]'
                 : 'min-h-[52rem]'
@@ -328,8 +331,9 @@ export function AgendaCalendar({
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
           locale={esLocale}
-          initialView={savedView}
+          initialView={focusDay ? 'timeGridDay' : savedView}
           datesSet={(arg) => {
+            if (focusDay) return;
             localStorage.setItem('mediswift_agenda_view', arg.view.type);
           }}
           dayMaxEvents={6}

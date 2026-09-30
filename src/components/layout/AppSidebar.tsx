@@ -10,7 +10,6 @@ import {
   Menu, 
   ChevronRight,
   ChevronDown,
-  Home,
   Calendar,
   ClipboardList,
   Users,
@@ -20,7 +19,6 @@ import {
   Image,
   Wallet,
   BarChart3,
-  UserCog,
   FileText,
   Activity,
   CheckCircle,
@@ -113,41 +111,6 @@ export function AppSidebar({
   // Definición de submenús modulares para cada sección
   const sectionSubmenus = useMemo<Partial<Record<AppSection, { title: string; items: SubMenuItem[] }>>>(() => {
     return {
-      inicio: {
-        title: 'Inicio y Urgencias',
-        items: [
-          {
-            id: 'split',
-            label: 'Censo y Pacientes de Hoy',
-            icon: Home,
-            action: () => {
-              onSectionChange('inicio');
-              window.dispatchEvent(new CustomEvent('mediswift:set-home-tab', { detail: 'split' }));
-              localStorage.setItem('mediswift_home_tab', 'split');
-            },
-          },
-          {
-            id: 'itinerario',
-            label: 'Itinerario de Consultas',
-            icon: Clock,
-            action: () => {
-              onSectionChange('inicio');
-              window.dispatchEvent(new CustomEvent('mediswift:set-home-tab', { detail: 'itinerario' }));
-              localStorage.setItem('mediswift_home_tab', 'itinerario');
-            },
-          },
-          {
-            id: 'agenda-home',
-            label: 'Agenda Completa',
-            icon: Calendar,
-            action: () => {
-              onSectionChange('inicio');
-              window.dispatchEvent(new CustomEvent('mediswift:set-home-tab', { detail: 'agenda' }));
-              localStorage.setItem('mediswift_home_tab', 'agenda');
-            },
-          },
-        ],
-      },
       agenda: {
         title: 'Agenda Quirúrgica',
         items: [
@@ -418,23 +381,6 @@ export function AppSidebar({
               onSectionChange('reportes');
               window.dispatchEvent(new CustomEvent('mediswift:set-reports-tab', { detail: 'cockpit' }));
             },
-          },
-        ],
-      },
-      usuarios: {
-        title: 'Personal y Usuarios',
-        items: [
-          {
-            id: 'usr-dir',
-            label: 'Directorio de Personal Médico',
-            icon: Users,
-            action: () => onSectionChange('usuarios'),
-          },
-          {
-            id: 'usr-cuentas',
-            label: 'Cuentas de Acceso y Roles',
-            icon: UserCog,
-            action: () => onSectionChange('usuarios'),
           },
         ],
       },

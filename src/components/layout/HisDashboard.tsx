@@ -1,5 +1,21 @@
 import type { Patient } from '../../types';
 import { isInConsultStatus, isWaitingStatus } from '../../constants/patientStatus';
+import { isSameLocalDay, parseFlexibleDate } from '../../utils/datetime';
+
+function dischargeInstant(patient: Patient): Date | null {
+  const times: number[] = [];
+  for (const event of patient.eventosClinicos ?? []) {
+    if (event.deleted || event.type !== 'nota_alta' || !event.createdAt) continue;
+    const at = new Date(event.createdAt);
+    if (!Number.isNaN(at.getTime())) times.push(at.getTime());
+  }
+  for (const stay of patient.hospitalizaciones ?? []) {
+    if (!stay.fechaEgreso) continue;
+    const at = parseFlexibleDate(stay.fechaEgreso) ?? new Date(stay.fechaEgreso);
+    if (!Number.isNaN(at.getTime())) times.push(at.getTime());
+  }
+  return times.length ? new Date(Math.max(...times)) : null;
+}
 
 interface Props {
   patients: Patient[];
@@ -13,7 +29,15 @@ export function HisDashboard({ patients, isDark }: Props) {
     { label: 'Consulta', value: live.filter((p) => isInConsultStatus(p.estado)).length, accent: 'text-mdc-blue' },
     { label: 'Autorización', value: live.filter((p) => p.estado === 'Pendiente de autorización' || p.estado === 'Espera Aseguradora').length, accent: 'text-purple-600' },
     { label: 'Urgentes', value: live.filter((p) => p.prioridad === 'Rojo' && p.estado !== 'Alta').length, accent: 'text-red-600' },
-    { label: 'Altas', value: patients.filter((p) => p.estado === 'Alta' && !p.anulado).length, accent: 'text-mdc-teal' },
+    {
+      label: 'Altas hoy',
+      value: live.filter((p) => {
+        if (p.estado !== 'Alta') return false;
+        const at = dischargeInstant(p);
+        return at != null && isSameLocalDay(at);
+      }).length,
+      accent: 'text-mdc-teal',
+    },
   ];
 
   return (

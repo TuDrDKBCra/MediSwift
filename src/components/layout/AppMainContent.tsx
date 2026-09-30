@@ -421,7 +421,12 @@ export function AppMainContent({
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Apariencia">
             <SuspenseWithRetry>
-              <AppCustomizerView theme={theme} onNotify={triggerNotification} />
+              <AppCustomizerView
+                theme={theme}
+                onNotify={triggerNotification}
+                isAdmin={isAdminAccount}
+                onOpenUsers={() => onNavigate('usuarios')}
+              />
             </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
@@ -435,6 +440,7 @@ export function AppMainContent({
                 theme={theme}
                 onNotify={triggerNotification}
                 isAdmin={isAdminAccount}
+                onOpenUsers={() => onNavigate('usuarios')}
               />
             </SuspenseWithRetry>
           </ClinicalErrorBoundary>

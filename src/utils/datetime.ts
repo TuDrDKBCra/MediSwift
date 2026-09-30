@@ -63,6 +63,48 @@ export function isSameLocalDay(a: Date, b = new Date()): boolean {
   );
 }
 
+/** Fecha de ingreso (ISO o d/m/a) más hora de recepción, incluida «06:15 p.m.». */
+export function parseReceptionInstant(fechaIngreso?: string, horaRecepcion?: string): Date | null {
+  const rawDay = String(fechaIngreso || '').trim();
+  if (!rawDay) return null;
+  const dayToken = rawDay.match(/^(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{2,4})/);
+  const day = parseFlexibleDate(dayToken?.[1] || rawDay);
+  if (!day) return null;
+
+  const hora = String(horaRecepcion || '').trim();
+  if (!hora) {
+    if (/T\d{2}:\d{2}/.test(rawDay)) {
+      const stamped = new Date(rawDay);
+      if (!Number.isNaN(stamped.getTime())) return stamped;
+    }
+    return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0, 0);
+  }
+
+  const clock = hora.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])\.?\s*m\.?$/i)
+    || hora.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!clock) return null;
+  let hours = Number(clock[1]);
+  const minutes = Number(clock[2]);
+  const seconds = Number(clock[3] || 0);
+  if (hours > 23 || minutes > 59 || seconds > 59) return null;
+  const meridiem = (clock[4] || '').toLowerCase();
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return null;
+    if (meridiem === 'p' && hours < 12) hours += 12;
+    if (meridiem === 'a' && hours === 12) hours = 0;
+  }
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes, seconds, 0);
+}
+
+/** Minutos de espera. null si la hora no se puede leer (no devolver NaN). */
+export function waitMinutesSince(fechaIngreso?: string, horaRecepcion?: string, now = Date.now()): number | null {
+  const start = parseReceptionInstant(fechaIngreso, horaRecepcion);
+  if (!start) return null;
+  const mins = Math.floor((now - start.getTime()) / 60000);
+  if (!Number.isFinite(mins)) return null;
+  return Math.max(0, mins);
+}
+
 export function formatReceptionDateTime(fechaIngreso: string, horaRecepcion?: string) {
   try {
     const d = new Date(fechaIngreso);

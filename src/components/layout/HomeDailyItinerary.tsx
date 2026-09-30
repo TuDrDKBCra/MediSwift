@@ -248,7 +248,7 @@ export function HomeDailyItinerary({ theme, patients, onSelectPatient, selectedD
   const dateSubtitle = useMemo(() => {
     if (loading) return 'Cargando…';
     const countLabel = `${searchedVisits.length} paciente(s)`;
-    if (datePreset === 'hoy') return `${countLabel} registrados hoy`;
+    if (datePreset === 'hoy') return `${countLabel} en el censo`;
     if (datePreset === 'ayer') return `${countLabel} registrados ayer`;
     if (datePreset === 'semana') return `${countLabel} últimos 7 días`;
     if (datePreset === 'mes') return `${countLabel} este mes`;

@@ -192,28 +192,89 @@ export function splitPatientName(fullName: unknown): {
   };
 }
 
+function foldNameToken(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function nameTokens(value: string): string[] {
+  return value.split(/\s+/).map((part) => part.trim()).filter(Boolean);
+}
+
+/** Quita un apellido que repite el nombre (p. ej. «Ficticio Prueba Ficticio»). */
+function dropRepeatedSurname(parts: { nombres: string; apellidoPaterno: string; apellidoMaterno: string }) {
+  const given = new Set(nameTokens(parts.nombres).map(foldNameToken));
+  let apellidoPaterno = parts.apellidoPaterno.trim();
+  let apellidoMaterno = parts.apellidoMaterno.trim();
+  if (apellidoMaterno && (given.has(foldNameToken(apellidoMaterno)) || foldNameToken(apellidoMaterno) === foldNameToken(apellidoPaterno))) {
+    apellidoMaterno = '';
+  }
+  if (apellidoPaterno && given.has(foldNameToken(apellidoPaterno))) {
+    const kept = nameTokens(parts.nombres).filter((token) => foldNameToken(token) !== foldNameToken(apellidoPaterno));
+    return {
+      nombres: (kept.join(' ') || nameTokens(parts.nombres)[0] || '').trim(),
+      apellidoPaterno: '',
+      apellidoMaterno,
+    };
+  }
+  return { nombres: parts.nombres.trim(), apellidoPaterno, apellidoMaterno };
+}
+
+type NameSource = {
+  primerNombre?: string;
+  segundoNombre?: string;
+  apellidoPaterno?: string;
+  apellidoMaterno?: string;
+  nombres?: string;
+  nombre?: string;
+  nombreCompleto?: string;
+};
+
+/**
+ * Nombre clínico único para la nota, la réplica y el PDF.
+ * Si el apellido repite el nombre, o falta y `nombre` trae las dos partes, parte `nombre`.
+ */
+export function clinicalNameParts(source?: NameSource | null): {
+  nombres: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+  nombreCompleto: string;
+} {
+  const empty = { nombres: '', apellidoPaterno: '', apellidoMaterno: '', nombreCompleto: '' };
+  if (!source) return empty;
+  const primer = String(source.primerNombre || '').trim();
+  const segundo = String(source.segundoNombre || '').trim();
+  const structuredNombres = [primer, segundo].filter(Boolean).join(' ') || String(source.nombres || '').trim();
+  const apellidoPaterno = String(source.apellidoPaterno || '').trim();
+  const apellidoMaterno = String(source.apellidoMaterno || '').trim();
+  const nombre = String(source.nombre || source.nombreCompleto || '').trim();
+  const given = new Set(nameTokens(structuredNombres).map(foldNameToken));
+  const surnameRepeatsGiven = [apellidoPaterno, apellidoMaterno].some((part) =>
+    nameTokens(part).some((token) => given.has(foldNameToken(token))),
+  );
+  const surnameMissing = !apellidoPaterno && nameTokens(nombre).length >= 2;
+
+  let parts = { nombres: structuredNombres, apellidoPaterno, apellidoMaterno };
+  if ((surnameRepeatsGiven || surnameMissing || !structuredNombres) && nombre) {
+    parts = dropRepeatedSurname(splitPatientName(nombre));
+  } else {
+    parts = dropRepeatedSurname(parts);
+  }
+  if (!parts.nombres && !parts.apellidoPaterno && nombre) {
+    parts = dropRepeatedSurname(splitPatientName(nombre));
+  }
+  const nombreCompleto = [parts.nombres, parts.apellidoPaterno, parts.apellidoMaterno].filter(Boolean).join(' ');
+  return { ...parts, nombreCompleto };
+}
+
 export function formatPatientFullName(
   patient?:
     | Partial<Patient>
     | StructuredName
-    | { primerNombre?: string; segundoNombre?: string; apellidoPaterno?: string; apellidoMaterno?: string; nombre?: string; nombreCompleto?: string }
+    | NameSource
     | null,
 ): string {
   if (!patient) return '';
-  const structured = [
-    patient.primerNombre,
-    patient.segundoNombre,
-    patient.apellidoPaterno,
-    patient.apellidoMaterno,
-  ]
-    .filter(Boolean)
-    .map((s) => String(s).trim())
-    .filter(Boolean)
-    .join(' ');
-  if (structured) return structured;
-  if ('nombre' in patient && typeof patient.nombre === 'string') return patient.nombre.trim();
-  if ('nombreCompleto' in patient && typeof patient.nombreCompleto === 'string') return patient.nombreCompleto.trim();
-  return '';
+  return clinicalNameParts(patient).nombreCompleto;
 }
 
 export function patientSexo(patient: Patient): string {

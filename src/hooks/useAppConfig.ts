@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { setRoleModuleOverlay, type RoleModuleMap } from '../constants/permissions';
+import type { AppSection } from '../constants/navigation';
+import type { UserRole } from '../types/auth';
 
 export type ThemePreset =
   | 'classic'
@@ -57,6 +60,13 @@ export interface AppConfig {
   soundNotifications: boolean;
   autoLockReminders: boolean;
   enableVisualInspector: boolean;
+  /** Hex del chrome. Vacío = el preset manda. La hoja clínica no usa estos colores. */
+  shellPrimary: string;
+  shellNavy: string;
+  shellAccent: string;
+  hospitalContrast: 'standard' | 'high';
+  /** Si viene vacío, cada rol usa el menú de fábrica. */
+  roleModules: RoleModuleMap;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -80,6 +90,11 @@ export const DEFAULT_CONFIG: AppConfig = {
   soundNotifications: false,
   autoLockReminders: true,
   enableVisualInspector: false,
+  shellPrimary: '',
+  shellNavy: '',
+  shellAccent: '',
+  hospitalContrast: 'standard',
+  roleModules: {},
 };
 
 const PRESETS: ThemePreset[] = [
@@ -113,6 +128,50 @@ const FONTS: FontFamily[] = [
 const WEIGHTS: IconWeight[] = ['light', 'regular', 'bold', 'heavy'];
 const STYLES: IconStyle[] = ['outline', 'soft', 'solid', 'minimal'];
 const LANDINGS: DefaultLanding[] = ['inicio', 'urgencias'];
+const ROLES: UserRole[] = [
+  'recepcionista',
+  'coordinadora_seguros',
+  'medico',
+  'farmacia',
+  'laboratorio',
+  'imagenologia',
+  'enfermeria',
+  'director',
+  'administradora',
+  'cirujano',
+  'especialista',
+];
+const MODULE_IDS: AppSection[] = [
+  'inicio',
+  'agenda',
+  'urgencias',
+  'pacientes',
+  'farmacia',
+  'compras',
+  'laboratorio',
+  'imagenologia',
+  'aseguradoras',
+  'comunicacion',
+  'reportes',
+];
+
+function normalizeHex(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const hex = value.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '';
+}
+
+function normalizeRoleModules(raw: unknown): RoleModuleMap {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: RoleModuleMap = {};
+  for (const role of ROLES) {
+    const list = (raw as Record<string, unknown>)[role];
+    if (!Array.isArray(list)) continue;
+    const sections = list.filter((item): item is AppSection => MODULE_IDS.includes(item as AppSection));
+    out[role] = sections;
+  }
+  return out;
+}
 
 export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): AppConfig {
   const themePreset = PRESETS.includes(raw?.themePreset as ThemePreset)
@@ -176,6 +235,11 @@ export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): 
     soundNotifications: raw?.soundNotifications === true,
     autoLockReminders: raw?.autoLockReminders !== false,
     enableVisualInspector: raw?.enableVisualInspector === true,
+    shellPrimary: normalizeHex(raw?.shellPrimary),
+    shellNavy: normalizeHex(raw?.shellNavy),
+    shellAccent: normalizeHex(raw?.shellAccent),
+    hospitalContrast: raw?.hospitalContrast === 'high' ? 'high' : 'standard',
+    roleModules: normalizeRoleModules(raw?.roleModules),
   };
 }
 
@@ -220,6 +284,19 @@ export function applyAppConfigToDom(config: AppConfig): void {
   if (config.compactHeader) root.classList.add('compact-header');
   else root.classList.remove('compact-header');
   applyFontStylesheet(config.fontFamily);
+  const paint = (name: string, value: string) => {
+    if (value) root.style.setProperty(name, value);
+    else root.style.removeProperty(name);
+  };
+  paint('--mdc-blue', config.shellPrimary);
+  paint('--md-sys-color-primary', config.shellPrimary);
+  paint('--mdc-navy', config.shellNavy);
+  paint('--mdc-teal', config.shellAccent);
+  if (config.hospitalContrast === 'high' && !config.shellPrimary) {
+    root.style.setProperty('--mdc-blue', '#0B2F64');
+    root.style.setProperty('--md-sys-color-primary', '#0B2F64');
+  }
+  root.setAttribute('data-hospital-contrast', config.hospitalContrast);
 }
 
 export const UI_PREFERENCES_KEY = 'mediswift_user_ui_preferences';
@@ -244,6 +321,7 @@ if (typeof window !== 'undefined') {
 
 export function useAppConfig() {
   const [config, setConfig] = useState<AppConfig>(loadCachedConfig);
+  setRoleModuleOverlay(config.roleModules);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -254,17 +332,6 @@ export function useAppConfig() {
       (snap) => {
         if (snap.exists()) {
           const remote = normalizeAppConfig(snap.data() as Partial<AppConfig>);
-          try {
-            const cachedRaw = localStorage.getItem(UI_PREFERENCES_KEY);
-            if (cachedRaw) {
-              const localOverrides = JSON.parse(cachedRaw);
-              const merged = normalizeAppConfig({ ...remote, ...localOverrides });
-              setConfig(merged);
-              applyAppConfigToDom(merged);
-              setLoading(false);
-              return;
-            }
-          } catch {}
           setConfig(remote);
           applyAppConfigToDom(remote);
         } else {

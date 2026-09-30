@@ -8,26 +8,15 @@ import { ROLE_LABELS } from '../../constants/permissions';
 import { patientOperationalCensus, CENSUS_LABELS, nextWaitingPatient } from '../../utils/operationalCensus';
 import { useBedContext } from '../../contexts/BedContext';
 import type { UserRole } from '../../types/auth';
-import { Users, ArrowRight, Calendar, ClipboardList, Columns, Clock, Heart } from '../../constants/icons';
+import { Users, ArrowRight, Clock, Heart } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
-import { HomeWorklist } from './HomeWorklist';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
-import { buildDashboardWorklist } from '../../utils/dashboardWorklist';
 import { localDateISO } from '../../utils/datetime';
 import { useAppConfig } from '../../hooks/useAppConfig';
 
 const AgendaCalendar = lazy(() =>
   import('../agenda/AgendaCalendar').then((m) => ({ default: m.AgendaCalendar })),
 );
-
-/** Roles operativos: Inicio por defecto en itinerario / cola de trabajo. */
-const OPERATIONAL_HOME_ROLES: ReadonlySet<UserRole> = new Set([
-  'medico',
-  'enfermeria',
-  'recepcionista',
-  'cirujano',
-  'especialista',
-]);
 
 interface Props {
   theme: Theme;
@@ -76,34 +65,16 @@ export function HomeDashboard({
     allowedSections.includes('urgencias') && (waitingTriage > 0 || urgentRed > 0);
   const nextPatient = useMemo(() => nextWaitingPatient(patients), [patients]);
 
-  const workItems = useMemo(
-    () => buildDashboardWorklist({ patients, pharmacyRequests, medStock }),
-    [patients, pharmacyRequests, medStock],
+  const [focusDay, setFocusDay] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches,
   );
 
-  const [activeTab, setActiveTabState] = useState<'split' | 'itinerario' | 'agenda'>(() => {
-    return (localStorage.getItem('mediswift_home_tab') as any) || (OPERATIONAL_HOME_ROLES.has(role) ? 'itinerario' : 'split');
-  });
-
-  const setActiveTab = (tab: 'split' | 'itinerario' | 'agenda') => {
-    setActiveTabState(tab);
-    localStorage.setItem('mediswift_home_tab', tab);
-  };
-
-  useState(() => {
-    // Si hay un tab guardado, asegurar sincronización
-  });
-
-  // Escuchar cambio de pestaña desde el submenú de la barra lateral
   useEffect(() => {
-    const handleSetHomeTab = (e: Event) => {
-      const custom = e as CustomEvent<'split' | 'itinerario' | 'agenda'>;
-      if (custom.detail) {
-        setActiveTab(custom.detail);
-      }
-    };
-    window.addEventListener('mediswift:set-home-tab', handleSetHomeTab);
-    return () => window.removeEventListener('mediswift:set-home-tab', handleSetHomeTab);
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = () => setFocusDay(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateISO());
@@ -152,49 +123,9 @@ export function HomeDashboard({
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-1 border border-slate-300 dark:border-slate-700 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('split')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              activeTab === 'split'
-                ? 'bg-mdc-teal text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-            title="Vista dividida con el itinerario y la agenda calendario en la misma pantalla"
-          >
-            <Columns className="w-3.5 h-3.5" />
-            <span>Itinerario + Agenda</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('itinerario')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              activeTab === 'itinerario'
-                ? 'bg-mdc-teal text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <ClipboardList className="w-3.5 h-3.5" />
-            <span>Itinerario Solo</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('agenda')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              activeTab === 'agenda'
-                ? 'bg-mdc-teal text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Agenda Completa</span>
-          </button>
-        </div>
       </header>
 
-      {activeTab === 'split' ? (
-        <div className="flex-1 min-h-[52rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="flex-1 min-h-0 lg:min-h-[52rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* LADO IZQUIERDO: EL RESTO */}
           <div className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col gap-3 h-full">
             {primaryUrgent && (
@@ -260,47 +191,12 @@ export function HomeDashboard({
           </div>
 
           {/* LADO DERECHO: CALENDARIO */}
-          <div className="lg:col-span-7 xl:col-span-8 min-w-0 min-h-[52rem] flex flex-col">
-            <Suspense fallback={<div className={`min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
-              <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
+          <div className="lg:col-span-7 xl:col-span-8 min-w-0 min-h-[28rem] lg:min-h-[52rem] flex flex-col">
+            <Suspense fallback={<div className={`min-h-[28rem] lg:min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
+              <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill focusDay={focusDay} />
             </Suspense>
           </div>
         </div>
-      ) : activeTab === 'itinerario' ? (
-        <div className="flex-1 flex flex-col gap-3 min-h-[40rem]">
-           {primaryUrgent && (
-             <div className="shrink-0 w-full flex flex-col sm:flex-row gap-2">
-               <button type="button" onClick={() => onNavigate('urgencias')} className="flex-1 rounded-xl border-2 border-red-600 bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 text-left shadow-md transition group min-h-[44px]">
-                 <div className="flex items-center justify-between gap-3">
-                   <p className="text-sm font-bold">Urgencias: {waitingTriage} en espera</p>
-                   <ArrowRight className="w-5 h-5 shrink-0 group-hover:translate-x-1 transition" strokeWidth={2} />
-                 </div>
-               </button>
-             </div>
-           )}
-           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start flex-1 min-h-0">
-            <div className="lg:col-span-8 min-w-0 h-full flex flex-col">
-              <HomeDailyItinerary theme={theme} patients={patients} onSelectPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
-            </div>
-            <div className="lg:col-span-4 min-w-0 space-y-3 pr-1">
-              {allowedSections.includes('urgencias') && (
-                <div className="grid grid-cols-2 gap-1.5 mb-2">
-                  <StatCard theme={theme} label={CENSUS_LABELS.waitingShort} value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
-                  <StatCard theme={theme} label={CENSUS_LABELS.active} value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
-                </div>
-              )}
-              <HomeWorklist theme={theme} items={workItems} onNavigate={onNavigate} />
-              <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showBeds={false} showConsult />
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 min-h-[52rem] flex flex-col">
-          <Suspense fallback={<div className={`min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
-            <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill />
-          </Suspense>
-        </div>
-      )}
     </div>
   );
 }
