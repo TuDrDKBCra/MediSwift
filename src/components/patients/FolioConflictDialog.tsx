@@ -4,12 +4,13 @@ import { displayFolio } from '../../utils/patientFolio';
 interface Props {
   theme: Theme;
   folio: string;
-  other: Patient;
+  other?: Patient | null;
+  message?: string;
   onClose: () => void;
   onOpenOther?: (patient: Patient) => void;
 }
 
-export function FolioConflictDialog({ theme, folio, other, onClose, onOpenOther }: Props) {
+export function FolioConflictDialog({ theme, folio, other, message, onClose, onOpenOther }: Props) {
   return (
     <div
       className="fixed inset-0 bg-mdc-navy/50 flex items-center justify-center z-[60] p-4"
@@ -19,18 +20,28 @@ export function FolioConflictDialog({ theme, folio, other, onClose, onOpenOther 
     >
       <div className={`p-6 rounded-2xl border max-w-md w-full ${theme.panel}`}>
         <h2 id="folio-conflict-title" className={`text-lg font-black mb-2 ${theme.text}`}>
-          Folio repetido
+          {other ? 'Folio repetido' : 'Folio fuera de serie'}
         </h2>
         <p className={`text-sm leading-relaxed ${theme.muted}`}>
-          El folio <span className="font-mono font-bold text-red-600">{folio}</span> ya está asignado a{' '}
-          <span className={`font-bold ${theme.text}`}>{other.nombre}</span>
-          {' · '}
-          <span className="font-mono">{displayFolio(other)}</span>
-          {displayFolio(other) !== other.id ? ` (expediente ${other.id})` : ''}.
-          No se puede usar el mismo folio en pacientes distintos.
+          {message || (
+            <>
+              El folio <span className="font-mono font-bold text-red-600">{folio}</span>
+              {other ? (
+                <>
+                  {' '}ya está asignado a <span className={`font-bold ${theme.text}`}>{other.nombre}</span>
+                  {' · '}
+                  <span className="font-mono">{displayFolio(other)}</span>
+                  {displayFolio(other) !== other.id ? ` (expediente ${other.id})` : ''}.
+                  {' '}No se puede usar el mismo folio en pacientes distintos.
+                </>
+              ) : (
+                ' no se puede asignar.'
+              )}
+            </>
+          )}
         </p>
         <div className="flex justify-end gap-2 mt-5">
-          {onOpenOther && (
+          {other && onOpenOther && (
             <button
               type="button"
               onClick={() => onOpenOther(other)}

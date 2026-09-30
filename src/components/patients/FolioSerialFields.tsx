@@ -18,6 +18,7 @@ interface Props {
   onSave: () => void;
   onCancel: () => void;
   disabled?: boolean;
+  hint?: string;
 }
 
 export function FolioSerialFields({
@@ -31,6 +32,7 @@ export function FolioSerialFields({
   onSave,
   onCancel,
   disabled,
+  hint,
 }: Props) {
   const composed = composeFolio(prefix, serial) || '—';
   const kind = prefixLabel(prefix);
@@ -113,7 +115,7 @@ export function FolioSerialFields({
         </div>
       </div>
       <p className={`mt-1.5 text-[11px] ${theme.muted}`}>
-        MDCXLS = enviados por aseguradora · MDCXLA = consulta privada. El siguiente número se asigna solo.
+        {hint || 'MDCXLS = enviados por aseguradora · MDCXLA = consulta privada. Puede escribir el número a mano.'}
       </p>
     </div>
   );

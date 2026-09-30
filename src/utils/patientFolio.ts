@@ -66,25 +66,104 @@ export function folioCompareKey(value?: string): string {
   return `${match[1]}${String(parseInt(match[2], 10))}`;
 }
 
-export function nextFolioSerial(patients: Patient[], prefix: string): string {
+function numericSerial(serial?: string): number | null {
+  const raw = String(serial || '').trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function usedNumericSerials(patients: Patient[], prefix: string, excludeId?: string): number[] {
   const want = normalizeFolioPart(prefix);
-  let max = 0;
-  for (const p of patients) {
-    if (isAnulado(p)) continue;
-    const pref = normalizeFolioPart(p.folioPrefijo);
-    if (pref && pref === want) {
-      const n = parseInt(String(p.folioNumero || '').replace(/\D/g, ''), 10);
-      if (Number.isFinite(n) && n > max) max = n;
-      continue;
-    }
-    const shown = displayFolio(p);
-    const match = normalizeFolioPart(shown).match(new RegExp(`^${want}(\\d+)$`));
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (Number.isFinite(n) && n > max) max = n;
-    }
+  const used: number[] = [];
+  for (const patient of patients) {
+    if (isAnulado(patient) || (excludeId && patient.id === excludeId)) continue;
+    if (normalizeFolioPart(patient.folioPrefijo) !== want) continue;
+    const n = numericSerial(String(patient.folioNumero || '').trim());
+    if (n) used.push(n);
   }
-  return String(max + 1).padStart(4, '0');
+  return used;
+}
+
+export interface FolioAdvice {
+  nextSerial: string;
+  nextFolio: string;
+  omittedSerials: string[];
+  omittedFolios: string[];
+}
+
+/** El siguiente es el hueco más bajo. Si no hay huecos, el consecutivo al mayor. */
+export function folioAdvice(patients: Patient[], prefix: string, excludeId?: string): FolioAdvice {
+  const used = usedNumericSerials(patients, prefix, excludeId);
+  const max = used.reduce((highest, n) => Math.max(highest, n), 0);
+  const taken = new Set(used);
+  const omittedSerials: string[] = [];
+  for (let n = 1; n <= max; n += 1) {
+    if (!taken.has(n)) omittedSerials.push(String(n).padStart(4, '0'));
+  }
+  const nextSerial = omittedSerials[0] || String(max + 1).padStart(4, '0');
+  return {
+    nextSerial,
+    nextFolio: composeFolio(prefix, nextSerial),
+    omittedSerials,
+    omittedFolios: omittedSerials.map((serial) => composeFolio(prefix, serial)),
+  };
+}
+
+export function describeFolioAdvice(advice: FolioAdvice): string {
+  if (advice.omittedFolios.length > 0) {
+    return `Hay folios omitidos y hay que usarlos para no dejarlos vacíos: ${advice.omittedFolios.join(', ')}. El que sigue es ${advice.nextFolio}.`;
+  }
+  return `El folio que sigue al anterior es ${advice.nextFolio}.`;
+}
+
+export function nextFolioSerial(patients: Patient[], prefix: string, excludeId?: string): string {
+  return folioAdvice(patients, prefix, excludeId).nextSerial;
+}
+
+/** null si el folio manual es válido. Si no, el texto que hay que mostrar. */
+export function folioAssignmentMessage(
+  patients: Patient[],
+  opts: { prefix: string; serial: string; excludeId?: string },
+): { message: string; conflict: Patient | null } | null {
+  const serialReady = padFolioSerial(opts.serial);
+  const advice = folioAdvice(patients, opts.prefix, opts.excludeId);
+  const conflict = findFolioConflict(patients, { ...opts, serial: serialReady });
+  const attempted = composeFolio(opts.prefix, serialReady);
+  if (conflict) {
+    return {
+      conflict,
+      message: `El folio ${attempted} ya está asignado a ${conflict.nombre}. ${describeFolioAdvice(advice)}`,
+    };
+  }
+  const chosen = numericSerial(serialReady);
+  const self = opts.excludeId ? patients.find((patient) => patient.id === opts.excludeId) : undefined;
+  if (
+    self &&
+    chosen != null &&
+    normalizeFolioPart(self.folioPrefijo) === normalizeFolioPart(opts.prefix) &&
+    numericSerial(String(self.folioNumero || '').trim()) === chosen
+  ) {
+    return null;
+  }
+  if (chosen == null) return null;
+  const allowed = new Set(advice.omittedSerials.map((serial) => Number(serial)));
+  if (advice.omittedSerials.length === 0) {
+    if (chosen !== Number(advice.nextSerial)) {
+      return {
+        conflict: null,
+        message: `El folio que sigue al anterior es ${advice.nextFolio}. No deje números vacíos.`,
+      };
+    }
+    return null;
+  }
+  if (!allowed.has(chosen)) {
+    return {
+      conflict: null,
+      message: `${describeFolioAdvice(advice)} ${attempted} dejaría un hueco.`,
+    };
+  }
+  return null;
 }
 
 export function findFolioConflict(

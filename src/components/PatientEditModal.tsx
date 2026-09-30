@@ -14,7 +14,9 @@ import { FolioConflictDialog } from './patients/FolioConflictDialog';
 import {
   composeFolio,
   displayFolio,
-  findFolioConflict,
+  describeFolioAdvice,
+  folioAdvice,
+  folioAssignmentMessage,
   nextFolioSerial,
   padFolioSerial,
   prefixForInsurer,
@@ -105,7 +107,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   );
   const [folioLocked, setFolioLocked] = useState(true);
   const [folioDraft, setFolioDraft] = useState({ prefix: '', serial: '' });
-  const [folioConflict, setFolioConflict] = useState<Patient | null>(null);
+  const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
 
   const edadCalculada = useMemo(() => {
     if (!fechaNacimiento) return patient.edad;
@@ -154,13 +156,13 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
     setError(null);
 
     const serialReady = padFolioSerial(folioSerial);
-    const conflict = findFolioConflict(patients, {
+    const folioBlock = folioAssignmentMessage(patients, {
       prefix: folioPrefix,
       serial: serialReady,
       excludeId: patient.id,
     });
-    if (conflict) {
-      setFolioConflict(conflict);
+    if (folioBlock) {
+      setFolioNotice(folioBlock);
       setSubmitting(false);
       return;
     }
@@ -433,15 +435,16 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
               setFolioDraft({ prefix: folioPrefix, serial: folioSerial });
               setFolioLocked(false);
             }}
+            hint={describeFolioAdvice(folioAdvice(patients, folioPrefix, patient.id))}
             onSave={() => {
               const serialReady = padFolioSerial(folioSerial);
-              const conflict = findFolioConflict(patients, {
+              const folioBlock = folioAssignmentMessage(patients, {
                 prefix: folioPrefix,
                 serial: serialReady,
                 excludeId: patient.id,
               });
-              if (conflict) {
-                setFolioConflict(conflict);
+              if (folioBlock) {
+                setFolioNotice(folioBlock);
                 return;
               }
               setFolioSerial(serialReady);
@@ -483,12 +486,13 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
             </button>
           </div>
         </form>
-        {folioConflict && (
+        {folioNotice && (
           <FolioConflictDialog
             theme={theme}
             folio={composeFolio(folioPrefix, folioSerial)}
-            other={folioConflict}
-            onClose={() => setFolioConflict(null)}
+            other={folioNotice.conflict}
+            message={folioNotice.message}
+            onClose={() => setFolioNotice(null)}
           />
         )}
       </div>

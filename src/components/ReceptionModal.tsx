@@ -22,7 +22,9 @@ import { FolioSerialFields } from './patients/FolioSerialFields';
 import { FolioConflictDialog } from './patients/FolioConflictDialog';
 import {
   composeFolio,
-  findFolioConflict,
+  describeFolioAdvice,
+  folioAdvice,
+  folioAssignmentMessage,
   nextFolioSerial,
   padFolioSerial,
   prefixForInsurer,
@@ -118,7 +120,7 @@ export const ReceptionModal: FC<Props> = ({
     prefix: initialPrefix,
     serial: '',
   });
-  const [folioConflict, setFolioConflict] = useState<Patient | null>(null);
+  const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
 
   const availableBeds = beds.filter((b) => b.status === 'disponible');
 
@@ -309,13 +311,13 @@ export const ReceptionModal: FC<Props> = ({
     }
 
     const serialReady = padFolioSerial(folioSerial);
-    const conflict = findFolioConflict(patients, {
+    const folioBlock = folioAssignmentMessage(patients, {
       prefix: folioPrefix,
       serial: serialReady,
       excludeId: linkedPatient?.id,
     });
-    if (conflict) {
-      setFolioConflict(conflict);
+    if (folioBlock) {
+      setFolioNotice(folioBlock);
       return;
     }
 
@@ -780,15 +782,16 @@ export const ReceptionModal: FC<Props> = ({
               setFolioDraft({ prefix: folioPrefix, serial: folioSerial });
               setFolioLocked(false);
             }}
+            hint={describeFolioAdvice(folioAdvice(patients, folioPrefix, linkedPatient?.id))}
             onSave={() => {
               const serialReady = padFolioSerial(folioSerial);
-              const conflict = findFolioConflict(patients, {
+              const folioBlock = folioAssignmentMessage(patients, {
                 prefix: folioPrefix,
                 serial: serialReady,
                 excludeId: linkedPatient?.id,
               });
-              if (conflict) {
-                setFolioConflict(conflict);
+              if (folioBlock) {
+                setFolioNotice(folioBlock);
                 return;
               }
               setFolioSerial(serialReady);
@@ -885,14 +888,15 @@ export const ReceptionModal: FC<Props> = ({
             </button>
           </div>
         </form>
-        {folioConflict && (
+        {folioNotice && (
           <FolioConflictDialog
             theme={theme}
             folio={composeFolio(folioPrefix, folioSerial)}
-            other={folioConflict}
-            onClose={() => setFolioConflict(null)}
+            other={folioNotice.conflict}
+            message={folioNotice.message}
+            onClose={() => setFolioNotice(null)}
             onOpenOther={(p) => {
-              setFolioConflict(null);
+              setFolioNotice(null);
               onOpenExisting(p);
             }}
           />

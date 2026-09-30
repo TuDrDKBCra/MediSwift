@@ -74,12 +74,26 @@ function patientTime(p: Patient): Date {
   return base;
 }
 
+/** Una línea para la tarjeta de Inicio. El expediente guarda el texto completo. */
+export function shortAttentionLine(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  let text = String(raw).replace(/\r/g, '\n');
+  const cut = text.search(/receta m[eé]dica|\| medicamento \||_{4,}/i);
+  if (cut > 0) text = text.slice(0, cut);
+  text = text.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!text) return undefined;
+  const sentence = text.split(/(?<=[.!?])\s+/)[0] || text;
+  const line = sentence.trim();
+  if (line.length <= 88) return line;
+  return `${line.slice(0, 87).trimEnd()}…`;
+}
+
 function patientMotivo(p: Patient): string | undefined {
-  const fromHc = p.historiaClinicaNom004?.motivoConsulta?.trim();
-  if (fromHc) return fromHc;
-  const triage = p.signosVitales?.notasTriage?.trim();
-  if (triage) return triage;
-  return p.mecanismo?.trim() || undefined;
+  const mecanismo = shortAttentionLine(p.mecanismo);
+  const fromHc = shortAttentionLine(p.historiaClinicaNom004?.motivoConsulta);
+  const triage = shortAttentionLine(p.signosVitales?.notasTriage);
+  if (mecanismo && (!fromHc || fromHc.length > 60)) return mecanismo;
+  return fromHc || triage || mecanismo;
 }
 
 export function isDateInFilter(date: Date, options: DateFilterOptions = { mode: 'hoy' }): boolean {
@@ -193,7 +207,7 @@ export function buildDailyItinerary(
               : ev.status === 'pospuesta'
                 ? 'Pospuesta'
                 : undefined,
-        motivo: ev.notes?.trim() || undefined,
+        motivo: shortAttentionLine(ev.notes),
         source: 'agenda',
       });
       if (ev.patientId) linked.add(ev.patientId);
@@ -217,7 +231,7 @@ export function buildDailyItinerary(
         patientId: ev.patientId,
         patientName: ev.patientNombre || linkedPatient?.nombre || 'Paciente por confirmar',
         summary: ev.title || DAY_VISIT_LABEL[kind],
-        motivo: ev.notes || (linkedPatient ? patientMotivo(linkedPatient) : undefined),
+        motivo: shortAttentionLine(ev.notes) || (linkedPatient ? patientMotivo(linkedPatient) : undefined),
         clinician: clinicianRaw ? formatClinicianName(clinicianRaw) : general ? undefined : 'Sin médico asignado',
         specialty: specialty || (general ? 'Medicina general' : undefined),
         location: ev.location,
