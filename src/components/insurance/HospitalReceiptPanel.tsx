@@ -11,6 +11,7 @@ import {
 import { printHospitalReceipt } from '../../utils/print';
 import { Printer, RefreshCw, CheckCircle2, AlertTriangle } from '../../constants/icons';
 import { calculateFinanzasTotals } from '../../services/billingEngine';
+import { useAppConfig } from '../../hooks/useAppConfig';
 
 export interface HospitalReceiptPanelProps {
   patient: Patient;
@@ -40,6 +41,11 @@ export function HospitalReceiptPanel({
   onSyncCharges,
   readOnly,
 }: HospitalReceiptPanelProps) {
+  const { config } = useAppConfig();
+  const hospitalName = config.hospitalDisplayName || HOSPITAL_NAME;
+  const hospitalTagline = config.hospitalTagline || HOSPITAL_TAGLINE;
+  const hospitalAddress = config.hospitalAddress || HOSPITAL_ADDRESS;
+  const hospitalPhone = config.hospitalPhone || HOSPITAL_PHONE;
   const finanzas = finanzasProp || patient.finanzas || {
     montoInicial: 0,
     numeroAutorizacion: '',
@@ -102,15 +108,15 @@ export function HospitalReceiptPanel({
           <div className="flex items-center gap-3">
             <img
               src={HOSPITAL_LOGO_BASE64}
-              alt={HOSPITAL_NAME}
+              alt={hospitalName}
               className="h-10 w-auto object-contain shrink-0"
             />
             <div>
               <h3 className="text-xs font-black uppercase text-mdc-blue dark:text-blue-400 leading-tight">
-                {HOSPITAL_NAME}
+                {hospitalName}
               </h3>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                {HOSPITAL_TAGLINE} · {HOSPITAL_ADDRESS} · Tel. {HOSPITAL_PHONE}
+                {hospitalTagline} · {hospitalAddress} · {hospitalPhone}
               </p>
             </div>
           </div>

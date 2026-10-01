@@ -200,13 +200,13 @@ export function validateMedicationDispatch<
   cantidad: number,
 ): MedicationDispatchResult {
   if (!med) {
-    return { canDispatch: false, reason: 'Medication not found' };
+    return { canDispatch: false, reason: 'Ese medicamento no está en el inventario' };
   }
 
   if (typeof cantidad !== 'number' || !Number.isFinite(cantidad) || cantidad <= 0) {
     return {
       canDispatch: false,
-      reason: 'Dispatch quantity must be greater than zero',
+      reason: 'La cantidad a despachar debe ser mayor a cero',
     };
   }
 
@@ -214,7 +214,7 @@ export function validateMedicationDispatch<
   if (currentStock < cantidad) {
     return {
       canDispatch: false,
-      reason: `Insufficient stock: available ${currentStock}, requested ${cantidad}`,
+      reason: `Stock insuficiente: hay ${currentStock} y se piden ${cantidad}`,
     };
   }
 

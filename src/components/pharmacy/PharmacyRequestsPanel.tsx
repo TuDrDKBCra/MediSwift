@@ -4,6 +4,7 @@ import type { PharmacyRequest } from '../../types/pharmacy';
 import { REQUEST_AREA_LABELS } from '../../types/pharmacy';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { evaluateLotStatus, validateMedicationDispatch } from '../../services/pharmacy/inventoryAlertEngine.ts';
+import { slugify } from '../../utils/pharmacyId';
 import {
   Package,
   CheckCircle,
@@ -56,7 +57,11 @@ function RequestCard({
   const effectiveAdminOverride = isAuthorizedAdmin;
 
   const itemValidations = req.items.map((item) => {
-    const med = medStock.find((m) => m.id === item.medId);
+    const wanted = slugify(item.medId || item.medicamento);
+    const med =
+      medStock.find((m) => m.id === item.medId) ||
+      medStock.find((m) => m.id === wanted) ||
+      medStock.find((m) => slugify(m.nombre) === slugify(item.medicamento));
     const lotStatus = med ? evaluateLotStatus(med.fechaCaducidad) : null;
     const validation = validateMedicationDispatch(med, item.cantidad);
     return { item, med, lotStatus, validation };
@@ -131,12 +136,12 @@ function RequestCard({
                 )}
                 {lotStatus?.isNearExpiration && (
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950">
-                    Near Expiration ({lotStatus.daysRemaining}d)
+                    Por caducar ({lotStatus.daysRemaining} d)
                   </span>
                 )}
                 {lotStatus?.isExpiringSoon && !lotStatus?.isNearExpiration && (
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                    Expiring Soon ({lotStatus.daysRemaining}d)
+                    Caduca pronto ({lotStatus.daysRemaining} d)
                   </span>
                 )}
               </div>
@@ -232,9 +237,9 @@ function RequestCard({
               {busy
                 ? 'Procesando…'
                 : (effectiveAdminOverride && !canDispatchAll)
-                  ? 'Despachar con Excepción Admin'
+                  ? 'Despachar con excepción'
                   : !canDispatchAll
-                    ? 'Despacho Bloqueado (Lote Vencido)'
+                    ? 'Despacho bloqueado'
                     : 'Despachar y actualizar inventario'}
             </button>
           )}

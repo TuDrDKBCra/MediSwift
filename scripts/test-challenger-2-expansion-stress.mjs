@@ -552,7 +552,7 @@ runSyncCheck('Stock Quantity Boundaries: Zero quantity, negative quantity, stock
   // Quantity > stock -> Blocked
   const resExcess = validateMedicationDispatch(validMed, 15);
   assert.strictEqual(resExcess.canDispatch, false);
-  assert.ok(resExcess.reason?.includes('Insufficient stock'));
+  assert.ok(resExcess.reason?.includes('Stock insuficiente'));
 
   // Quantity === stock -> Allowed
   const resExact = validateMedicationDispatch(validMed, 10);
@@ -565,7 +565,7 @@ runSyncCheck('Stock Quantity Boundaries: Zero quantity, negative quantity, stock
   // Null med -> Handled gracefully
   const resNull = validateMedicationDispatch(null, 1);
   assert.strictEqual(resNull.canDispatch, false);
-  assert.strictEqual(resNull.reason, 'Medication not found');
+  assert.strictEqual(resNull.reason, 'Ese medicamento no está en el inventario');
 });
 
 // ============================================================================
