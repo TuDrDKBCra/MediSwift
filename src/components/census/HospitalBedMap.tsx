@@ -45,20 +45,29 @@ function computeHoursOfStay(assignedAt?: string | null, fechaIngreso?: string, h
 
   // Fallback to patient admission timestamp
   if (!fechaIngreso) return 0;
-  let entryDate = new Date();
-  const parts = fechaIngreso.includes('/') ? fechaIngreso.split('/') : fechaIngreso.split('-');
-  if (parts.length === 3) {
-    if (fechaIngreso.includes('/')) {
-      entryDate = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
-    } else {
-      entryDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  let entryDate: Date | null = null;
+  const directDate = new Date(fechaIngreso);
+  if (!isNaN(directDate.getTime())) {
+    entryDate = directDate;
+  } else {
+    const parts = fechaIngreso.includes('/') ? fechaIngreso.split('/') : fechaIngreso.split('-');
+    if (parts.length === 3) {
+      if (fechaIngreso.includes('/')) {
+        entryDate = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+      } else {
+        entryDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      }
     }
   }
-  if (horaRecepcion) {
+  if (!entryDate || isNaN(entryDate.getTime())) {
+    entryDate = new Date();
+  }
+  if (horaRecepcion && !fechaIngreso.includes('T')) {
     const [hh, mm] = horaRecepcion.split(':').map(Number);
     if (!isNaN(hh)) entryDate.setHours(hh, mm || 0, 0, 0);
   }
   const diffMs = now.getTime() - entryDate.getTime();
+  if (isNaN(diffMs)) return 0;
   return Math.max(0, Math.round(diffMs / (1000 * 60 * 60)));
 }
 

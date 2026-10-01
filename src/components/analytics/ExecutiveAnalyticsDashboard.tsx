@@ -345,7 +345,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
+          <div className={`text-2xl font-black mt-2 ${theme.text}`}>
             {summary.averageWaitTimeMinutes.toFixed(1)} <span className="text-xs font-semibold text-slate-500">min</span>
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
@@ -387,7 +387,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
               <Pill className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
+          <div className={`text-2xl font-black mt-2 ${theme.text}`}>
             {summary.totalMedicationsConsumed} <span className="text-xs font-semibold text-slate-500">uds</span>
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
@@ -408,7 +408,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
+          <div className={`text-2xl font-black mt-2 ${theme.text}`}>
             {summary.totalPatients}
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -452,7 +452,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
+          <div className={`text-2xl font-black mt-2 ${theme.text}`}>
             {summary.criticalStockCount}
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">

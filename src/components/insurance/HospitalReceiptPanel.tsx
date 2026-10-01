@@ -107,7 +107,7 @@ export function HospitalReceiptPanel({
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-mdc-blue">
           <div className="flex items-center gap-3">
             <img
-              src={HOSPITAL_LOGO_BASE64}
+              src={(config as any)?.logoBase64 || config?.hospitalLogoUrl || HOSPITAL_LOGO_BASE64}
               alt={hospitalName}
               className="h-10 w-auto object-contain shrink-0"
             />

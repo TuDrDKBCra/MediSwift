@@ -90,6 +90,26 @@ export function AgendaCalendar({
   const [quick, setQuick] = useState<AgendaEvent | null>(null);
   const [now, setNow] = useState(Date.now());
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 640);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (isFullscreen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isFullscreen]);
 
   const activeDate = selectedDate || internalSelectedDate;
 
@@ -328,6 +348,22 @@ export function AgendaCalendar({
         } ${isDark ? 'agenda-calendar-dark' : ''}`}
       >
         {loading && <p className={`text-center text-xs py-6 ${theme.muted}`}>Cargando agenda…</p>}
+        <style>{`
+          @media (max-width: 640px) {
+            .agenda-calendar .fc .fc-toolbar {
+              flex-wrap: wrap;
+              gap: 0.35rem;
+              justify-content: space-between;
+            }
+            .agenda-calendar .fc .fc-toolbar-title {
+              font-size: 0.95rem !important;
+            }
+            .agenda-calendar .fc .fc-button {
+              padding: 0.2rem 0.45rem !important;
+              font-size: 0.72rem !important;
+            }
+          }
+        `}</style>
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, listPlugin]}
           locale={esLocale}
@@ -339,11 +375,19 @@ export function AgendaCalendar({
           dayMaxEvents={6}
           dayMaxEventRows={true}
           moreLinkText={(num) => `+${num} más`}
-          headerToolbar={{
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
-          }}
+          headerToolbar={
+            isMobile
+              ? {
+                  left: 'prev,next',
+                  center: 'title',
+                  right: 'today,dayGridMonth,timeGridDay',
+                }
+              : {
+                  left: 'prev,next today',
+                  center: 'title',
+                  right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+                }
+          }
           buttonIcons={false}
           buttonText={{
             today: 'Hoy',

@@ -65,3 +65,31 @@ Desarrollar un pequeño editor o interfaz administrativa donde el usuario pueda 
 ### Estabilidad
 - [ ] El código debe compilar correctamente usando `npm run build` sin emitir errores de TypeScript (`tsc -b`).
 
+## 2026-10-01T22:53:15Z
+
+<USER_REQUEST>
+Realizar una auditoría completa (QA visual y funcional) de todos los módulos de la aplicación médica Médica Ciudad (Farmacia, Hospitalización, Agenda, Reportes, etc.) usando agentes de navegación web, identificar errores de UI/UX, repararlos en el código fuente y hacer el despliegue a producción. Utilizar un equipo muy grande de agentes para dividir el trabajo por módulos.
+
+Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Integrity mode: development
+
+## Requirements
+
+### R1. Auditoría Visual y Funcional Exhaustiva
+El equipo debe usar el subagente `browser` para navegar por la versión en vivo (`https://mediswift-hospital.web.app`) como si fuera personal médico en un turno normal. Dividir la exploración por módulos (Urgencias, Farmacia, Hospitalización, Configuraciones, etc.). Identificar problemas de contraste, iconos mal colocados, superposiciones de UI, botones muertos y fallas de UX.
+
+### R2. Reparación de Código (Bug fixing) en Local
+Una vez consolidados los hallazgos, el equipo debe editar el código fuente local (React/Tailwind) para solucionar los errores visuales y lógicos encontrados. Se debe mantener el diseño minimalista, ordenado e intuitivo propio de AcheSwift.
+
+### R3. Validación y Despliegue Seguro
+Tras reparar el código, el equipo debe verificar la compilación estricta usando `npx tsc -b`. Si todo es correcto, crear los commits correspondientes y ejecutar el comando final de despliegue a Firebase Hosting (`npm run build && firebase deploy --only hosting`).
+
+## Acceptance Criteria
+
+### Verificación de Auditoría
+- [ ] Se genera un reporte centralizado enumerando cada módulo visitado, las observaciones precisas encontradas y enlaces a capturas de pantalla si es posible.
+
+### Verificación de Reparación
+- [ ] El código TypeScript compila 100% sin errores ni advertencias de tipado después de aplicar las correcciones.
+- [ ] Ningún cambio de diseño rompe el "Modo Enfoque Clínico" implementado recientemente en el expediente.
+</USER_REQUEST>

@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useLayoutEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useLayoutEffect, useRef } from 'react';
 import { OverlayPortal } from '../components/ui/OverlayPortal';
 import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -73,6 +73,16 @@ export function PatientsView({
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewMode, setViewMode] = useState<'camas' | 'directorio' | 'papelera'>('directorio');
+
+  useEffect(() => {
+    const handleOpenBedCensus = () => {
+      setViewMode('camas');
+    };
+    window.addEventListener('mediswift:open-bed-census', handleOpenBedCensus);
+    return () => {
+      window.removeEventListener('mediswift:open-bed-census', handleOpenBedCensus);
+    };
+  }, []);
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
   const [soloHoy, setSoloHoy] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());

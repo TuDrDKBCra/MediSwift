@@ -22,7 +22,9 @@ import {
   Search,
   RotateCcw,
   ClipboardList,
+  Printer,
 } from '../constants/icons';
+import { useAppConfig } from '../hooks/useAppConfig';
 
 interface Props {
   patients: Patient[];
@@ -49,6 +51,7 @@ export function ReportsView({
   medStock = [],
   onSelectPatient,
 }: Props) {
+  const { config } = useAppConfig();
   // Navegación interna entre dashboards
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('cockpit');
 
@@ -137,8 +140,23 @@ export function ReportsView({
       }
 
       // 4. Filtro de Estado
-      if (statusFilter !== 'all' && p.estado !== statusFilter) {
-        return false;
+      if (statusFilter !== 'all') {
+        if (statusFilter === 'urgencias') {
+          const area = String(p.areaId || '').toLowerCase();
+          const folio = String(p.folioPrefijo || '').toUpperCase();
+          const isUrg = area.includes('urg') || folio.includes('URG') || p.esUrgencia === true || Boolean(p.horaRecepcion);
+          const isActiveUrgent =
+            isUrg ||
+            (p.estado !== 'Alta' &&
+              p.estado !== 'Hospitalizado' &&
+              (Boolean(p.prioridad) ||
+                p.estado === 'En consulta' ||
+                p.estado === 'En sala de espera' ||
+                p.estado === 'Registrado'));
+          if (!isActiveUrgent) return false;
+        } else if (p.estado !== statusFilter) {
+          return false;
+        }
       }
 
       if (!matchesPatientQuery(p, searchQuery)) return false;
@@ -216,6 +234,16 @@ export function ReportsView({
     if (key === 'triage') setTriageFilter(value);
     if (key === 'status') setStatusFilter(value);
     if (key === 'insurer') setInsurerFilter(value);
+    if (key === 'service') {
+      if (value === 'farmacia') {
+        setActiveTab('pharmacy');
+      } else if (value === 'urgencias') {
+        setStatusFilter('urgencias');
+      }
+    }
+    if (key === 'stock') {
+      setActiveTab('pharmacy');
+    }
   };
 
   const handleResetFilters = () => {
@@ -278,6 +306,28 @@ export function ReportsView({
             >
               <Download className="w-4 h-4" />
               <span>Exportar Excel (.xlsx)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                AnalyticsExportTools.exportReportPdf(
+                  filteredPatients,
+                  financialMetrics,
+                  `${periodLabel} - ${filteredPatients.length} pacientes`,
+                  {
+                    name: config?.hospitalDisplayName,
+                    tagline: config?.hospitalTagline,
+                    address: config?.hospitalAddress,
+                    phone: config?.hospitalPhone,
+                    logoBase64: (config as any)?.logoBase64 || config?.hospitalLogoUrl,
+                  },
+                )
+              }
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md transition transform active:scale-95"
+              title="Generar e imprimir informe ejecutivo hospitalario en formato PDF"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Exportar PDF</span>
             </button>
             <button
               type="button"
@@ -371,6 +421,7 @@ export function ReportsView({
               className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
             >
               <option value="all">Todos los estados</option>
+              <option value="urgencias">Urgencias (Atención activa)</option>
               <option value="Registrado">Registrado</option>
               <option value="Pendiente de autorización">Pendiente de autorización</option>
               <option value="En toma de signos vitales">En toma de signos vitales</option>

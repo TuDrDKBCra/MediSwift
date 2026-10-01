@@ -66,6 +66,10 @@ export function AgendaEventModal({
       setError('Indique fecha y hora de inicio.');
       return;
     }
+    if (draft.end && new Date(draft.end).getTime() <= new Date(draft.start).getTime()) {
+      setError('La fecha y hora de fin debe ser posterior a la de inicio.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {

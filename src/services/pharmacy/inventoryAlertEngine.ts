@@ -4,20 +4,37 @@
  */
 
 import type {
+  LotStatusLabel,
   LotStatusResult,
   ExpiringLotsAlertResult,
   MedicationDispatchResult,
 } from '../../types/pharmacyLots.ts';
 
 /**
+ * Spanish translation mapping for lot status labels.
+ * - 'Near Expiration' -> 'Próximo a caducar'
+ * - 'Expiring Soon' -> 'Por caducar'
+ */
+export const LOT_STATUS_ES: Record<LotStatusLabel, string> = {
+  Expired: 'Vencido',
+  'Near Expiration': 'Próximo a caducar',
+  'Expiring Soon': 'Por caducar',
+  Valid: 'Vigente',
+};
+
+export function getLotStatusLabelEs(statusLabel: LotStatusLabel | string): string {
+  return (LOT_STATUS_ES as Record<string, string>)[statusLabel] || statusLabel;
+}
+
+/**
  * Evaluates expiration status of a medication lot given an expiration date string (YYYY-MM-DD or DD/MM/YYYY).
  * Uses UTC midnight for deterministic day difference calculations.
  *
  * Status thresholds:
- * - daysRemaining <= 0: 'Expired'
- * - daysRemaining <= 15: 'Near Expiration'
- * - daysRemaining <= 90: 'Expiring Soon'
- * - daysRemaining > 90: 'Valid'
+ * - daysRemaining <= 0: 'Expired' (Vencido)
+ * - daysRemaining <= 15: 'Near Expiration' (Próximo a caducar)
+ * - daysRemaining <= 90: 'Expiring Soon' (Por caducar)
+ * - daysRemaining > 90: 'Valid' (Vigente)
  */
 export function evaluateLotStatus(
   expirationDate?: string | null,

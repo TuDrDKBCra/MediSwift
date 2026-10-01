@@ -8,6 +8,8 @@ import { hasFinanzasData } from '../utils/sectionData';
 import { HisPanel } from './ui/HisPanel';
 import { printAccountStatement, printHospitalReceipt } from '../utils/clinicalPrint';
 import { logoUrl } from '../assets/brand';
+import { useAppConfig } from '../hooks/useAppConfig';
+import { useAuth } from '../hooks/useAuth';
 import {
   Printer,
   Trash2,
@@ -110,8 +112,29 @@ export const FinanzasTab = ({
     basePrice: number;
   } | null>(null);
 
-  // Abonos
-  const [newPayment, setNewPayment] = useState({ monto: '', concepto: '' });
+  const { config } = useAppConfig();
+  const { profile } = useAuth();
+  const currentCashier = profile?.nombre || profile?.email || 'Cajero en Turno';
+
+  // Modal de Corte de Caja (arqueo y balance de turno)
+  const [showCorteModal, setShowCorteModal] = useState(false);
+  const [corteTurno, setCorteTurno] = useState<'Matutino' | 'Vespertino' | 'Nocturno' | 'Acumulado'>('Matutino');
+  const [fondoFijo, setFondoFijo] = useState('1000');
+  const [efectivoContado, setEfectivoContado] = useState('');
+
+  // Abonos estructurados
+  type PaymentMethod = 'efectivo' | 'tarjeta' | 'transferencia' | 'aseguradora';
+  const [newPayment, setNewPayment] = useState<{
+    monto: string;
+    concepto: string;
+    metodo: PaymentMethod;
+    cajero: string;
+  }>({
+    monto: '',
+    concepto: '',
+    metodo: 'efectivo',
+    cajero: '',
+  });
 
   // Controles de personalización financiera
   const [showDiscountControls, setShowDiscountControls] = useState(
@@ -329,25 +352,172 @@ export const FinanzasTab = ({
     setEditChargeForm(null);
   };
 
-  // Agregar abono (persistencia inmediata)
+  // Desglose de cobros por método de pago para arqueo y corte de caja
+  const paymentsByMethod = useMemo(() => {
+    let efectivo = 0;
+    let tarjeta = 0;
+    let transferencia = 0;
+    let aseguradora = 0;
+
+    (finanzas.abonos || []).forEach((a) => {
+      const monto = Number(a.monto) || 0;
+      const anyAbono = a as { monto: number; fecha?: string; concepto?: string; metodo?: string; cajero?: string };
+      const rawText = `${anyAbono.metodo || ''} ${anyAbono.concepto || ''} ${anyAbono.fecha || ''}`.toLowerCase();
+
+      if (
+        anyAbono.metodo === 'tarjeta' ||
+        rawText.includes('tarjeta') ||
+        rawText.includes('terminal') ||
+        rawText.includes('voucher') ||
+        rawText.includes('debito') ||
+        rawText.includes('débito') ||
+        rawText.includes('credito') ||
+        rawText.includes('crédito')
+      ) {
+        tarjeta += monto;
+      } else if (
+        anyAbono.metodo === 'transferencia' ||
+        rawText.includes('transferencia') ||
+        rawText.includes('spei') ||
+        rawText.includes('banco') ||
+        rawText.includes('deposito')
+      ) {
+        transferencia += monto;
+      } else if (
+        anyAbono.metodo === 'aseguradora' ||
+        rawText.includes('aseguradora') ||
+        rawText.includes('convenio') ||
+        rawText.includes('siniestro') ||
+        rawText.includes('poliza')
+      ) {
+        aseguradora += monto;
+      } else {
+        efectivo += monto;
+      }
+    });
+
+    const totalAbonado = efectivo + tarjeta + transferencia + aseguradora;
+    return {
+      efectivo,
+      tarjeta,
+      transferencia,
+      aseguradora,
+      totalAbonado,
+    };
+  }, [finanzas.abonos]);
+
+  // Agregar abono estructurado (persistencia inmediata)
   const addPayment = () => {
     if (fieldsLocked || !newPayment.monto) return;
     const cleanStr = String(newPayment.monto).replace(/,/g, '').trim();
     const val = parseFloat(cleanStr);
     if (isNaN(val) || val <= 0) return;
-    const ref = newPayment.concepto.trim() ? `${newPayment.concepto.trim()} · ` : '';
+
+    const cashier = (newPayment.cajero || currentCashier).trim();
+    const methodLabels: Record<PaymentMethod, string> = {
+      efectivo: 'Efectivo',
+      tarjeta: 'Tarjeta Déb/Créd',
+      transferencia: 'Transferencia SPEI',
+      aseguradora: 'Aseguradora/Convenio',
+    };
+    const methodLabel = methodLabels[newPayment.metodo] || 'Efectivo';
+    const ref = newPayment.concepto.trim();
+    const now = new Date();
+    const dateFormatted = `${now.toLocaleDateString('es-MX')} ${now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
+
+    const newAbonoItem = {
+      monto: val,
+      fecha: dateFormatted,
+      concepto: `[${methodLabel}] ${ref ? ref + ' · ' : ''}Cajero: ${cashier}`,
+      metodo: newPayment.metodo,
+      cajero: cashier,
+    };
+
     const updatedFinanzas: Finanzas = {
       ...finanzas,
       abonos: [
         ...(finanzas.abonos || []),
-        {
-          monto: val,
-          fecha: `${ref}${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`,
-        },
+        newAbonoItem as unknown as { monto: number; fecha: string; concepto?: string },
       ],
     };
     persistFinanzas(updatedFinanzas);
-    setNewPayment({ monto: '', concepto: '' });
+    setNewPayment({ monto: '', concepto: '', metodo: 'efectivo', cajero: '' });
+  };
+
+  // Impresión del Ticket Oficial de Corte de Caja / Arqueo de Turno
+  const handlePrintCorte = () => {
+    const printWindow = window.open('', '_blank', 'width=420,height=700');
+    if (!printWindow) {
+      alert('Por favor permita ventanas emergentes para imprimir el ticket de corte.');
+      return;
+    }
+
+    const fechaCorte = new Date().toLocaleDateString('es-MX', { dateStyle: 'long' });
+    const horaCorte = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    const fondo = Number(fondoFijo) || 0;
+    const efectivoEsperado = fondo + paymentsByMethod.efectivo;
+    const contado = efectivoContado ? Number(efectivoContado) : null;
+    const diferencia = contado !== null ? contado - efectivoEsperado : null;
+
+    const ticketHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Corte de Caja - ${patient.id}</title>
+  <style>
+    @page { size: 80mm 200mm; margin: 4mm; }
+    body { font-family: monospace, sans-serif; font-size: 11px; margin: 0; padding: 10px; color: #000; }
+    .center { text-align: center; }
+    .bold { font-weight: bold; }
+    .line { border-bottom: 1px dashed #000; margin: 6px 0; }
+    .row { display: flex; justify-content: space-between; margin: 2px 0; }
+  </style>
+</head>
+<body>
+  <div class="center bold" style="font-size: 13px;">HOSPITAL MÉDICA DE LA CIUDAD</div>
+  <div class="center" style="font-size: 10px;">CORTE DE CAJA Y ARQUEO DE TURNO</div>
+  <div class="line"></div>
+  <div class="row"><span>Fecha:</span><span>\${fechaCorte}</span></div>
+  <div class="row"><span>Hora:</span><span>\${horaCorte}</span></div>
+  <div class="row"><span>Turno:</span><span>\${corteTurno}</span></div>
+  <div class="row"><span>Cajero(a):</span><span>\${currentCashier}</span></div>
+  <div class="row"><span>Paciente:</span><span>\${patient.nombre}</span></div>
+  <div class="row"><span>Folio:</span><span>\${patient.id}</span></div>
+  <div class="line"></div>
+  <div class="bold center">DESGLOSE POR FORMA DE PAGO</div>
+  <div class="row"><span>(+) Efectivo en Caja:</span><span>$\${paymentsByMethod.efectivo.toFixed(2)}</span></div>
+  <div class="row"><span>(+) Tarjetas Déb/Créd:</span><span>$\${paymentsByMethod.tarjeta.toFixed(2)}</span></div>
+  <div class="row"><span>(+) Transferencias:</span><span>$\${paymentsByMethod.transferencia.toFixed(2)}</span></div>
+  <div class="row"><span>(+) Aseguradora:</span><span>$\${paymentsByMethod.aseguradora.toFixed(2)}</span></div>
+  <div class="line"></div>
+  <div class="row bold" style="font-size: 12px;"><span>TOTAL COBRADO:</span><span>$\${paymentsByMethod.totalAbonado.toFixed(2)}</span></div>
+  <div class="line"></div>
+  <div class="bold center">BALANCE Y ARQUEO DE CAJÓN</div>
+  <div class="row"><span>Fondo Fijo Inicial:</span><span>$\${fondo.toFixed(2)}</span></div>
+  <div class="row"><span>Cobros Efectivo:</span><span>$\${paymentsByMethod.efectivo.toFixed(2)}</span></div>
+  <div class="row bold"><span>Efectivo Esperado:</span><span>$\${efectivoEsperado.toFixed(2)}</span></div>
+  \${contado !== null ? \`
+  <div class="row"><span>Efectivo Contado:</span><span>$\${contado.toFixed(2)}</span></div>
+  <div class="row bold"><span>Diferencia:</span><span>\${diferencia === 0 ? '$0.00 (CUADRADA)' : (diferencia! > 0 ? '+$' + diferencia!.toFixed(2) + ' (SOBRANTE)' : '-$' + Math.abs(diferencia!).toFixed(2) + ' (FALTANTE)')}</span></div>
+  \` : ''}
+  <div class="line"></div>
+  <div style="margin-top: 30px;" class="center">
+    ________________________________<br>
+    Firma Cajero(a): \${currentCashier}
+  </div>
+  <div style="margin-top: 25px;" class="center">
+    ________________________________<br>
+    Firma Supervisor / Entrega de Turno
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>
+    `;
+
+    printWindow.document.open();
+    printWindow.document.write(ticketHtml);
+    printWindow.document.close();
   };
 
   // Eliminar abono
@@ -470,6 +640,16 @@ export const FinanzasTab = ({
         >
           <Receipt className="w-4 h-4 text-emerald-400" />
           <span>Vista Recibo Hospitalario</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowCorteModal(true)}
+          className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition ml-auto shadow-xs"
+          title="Abrir arqueo de caja y balance de turno por método de pago"
+        >
+          <Calculator className="w-4 h-4" />
+          <span>Corte de Caja / Turno</span>
         </button>
       </div>
 
@@ -1038,14 +1218,54 @@ export const FinanzasTab = ({
                 </h4>
 
                 {!fieldsLocked && (
-                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <input
-                      type="text"
-                      placeholder="Referencia o Forma de Pago (Ej. Tarjeta Terminal 1, Efectivo)..."
-                      value={newPayment.concepto}
-                      onChange={(e) => setNewPayment({ ...newPayment, concepto: e.target.value })}
-                      className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
-                    />
+                  <div className="space-y-2.5 p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                    <div>
+                      <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 block mb-1">
+                        Forma de Pago
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {(
+                          [
+                            { id: 'efectivo', label: '💵 Efectivo' },
+                            { id: 'tarjeta', label: '💳 Tarjeta' },
+                            { id: 'transferencia', label: '🏦 Transferencia' },
+                            { id: 'aseguradora', label: '🛡️ Aseguradora' },
+                          ] as const
+                        ).map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setNewPayment({ ...newPayment, metodo: m.id })}
+                            className={`py-1.5 px-2 rounded-lg text-xs font-bold border transition ${
+                              newPayment.metodo === m.id
+                                ? 'bg-mdc-blue text-white border-transparent shadow-xs'
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Referencia (Ej. Terminal 1, Aut. 3921, SPEI)..."
+                        value={newPayment.concepto}
+                        onChange={(e) => setNewPayment({ ...newPayment, concepto: e.target.value })}
+                        className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Nombre de Cajero / Usuario"
+                        value={newPayment.cajero || currentCashier}
+                        onChange={(e) => setNewPayment({ ...newPayment, cajero: e.target.value })}
+                        className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
+                        title="Nombre del cajero responsable de recibir el pago"
+                      />
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                       <div className="sm:col-span-7 min-w-0">
                         <input
@@ -1054,7 +1274,7 @@ export const FinanzasTab = ({
                           placeholder="Monto a abonar $"
                           value={newPayment.monto}
                           onChange={(e) => setNewPayment({ ...newPayment, monto: e.target.value })}
-                          className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
+                          className={`w-full p-2 rounded-lg border text-xs font-bold ${theme.input}`}
                         />
                       </div>
                       <div className="sm:col-span-5 min-w-0">
@@ -1062,43 +1282,66 @@ export const FinanzasTab = ({
                           type="button"
                           onClick={addPayment}
                           disabled={!newPayment.monto}
-                          className="w-full py-2 px-2.5 text-xs font-bold flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow-xs disabled:opacity-50"
+                          className="w-full py-2 px-2.5 text-xs font-bold flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow-xs disabled:opacity-50 transition"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>Registrar Pago</span>
+                          <span>Registrar Abono</span>
                         </button>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <div className="space-y-1.5 text-xs max-h-44 overflow-y-auto pr-1">
+                <div className="space-y-1.5 text-xs max-h-48 overflow-y-auto pr-1">
                   {(finanzas.abonos || []).length === 0 ? (
                     <p className={`p-3 text-center ${theme.muted}`}>Sin abonos registrados</p>
                   ) : (
-                    (finanzas.abonos || []).map((abono, i) => (
-                      <div
-                        key={i}
-                        className={`flex items-center justify-between p-2 rounded-lg border ${theme.surface} ${theme.border}`}
-                      >
-                        <div className="min-w-0 pr-2">
-                          <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                            -${abono.monto.toFixed(2)}
+                    (finanzas.abonos || []).map((abono, i) => {
+                      const anyAbono = abono as { monto: number; fecha: string; concepto?: string; metodo?: string; cajero?: string };
+                      const raw = `${anyAbono.metodo || ''} ${anyAbono.concepto || ''} ${anyAbono.fecha || ''}`.toLowerCase();
+                      const isTarjeta = anyAbono.metodo === 'tarjeta' || raw.includes('tarjeta') || raw.includes('terminal');
+                      const isTransf = anyAbono.metodo === 'transferencia' || raw.includes('transferencia') || raw.includes('spei');
+                      const isAseg = anyAbono.metodo === 'aseguradora' || raw.includes('aseguradora') || raw.includes('convenio');
+
+                      const methodBadge = isTarjeta
+                        ? { label: 'Tarjeta', bg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20' }
+                        : isTransf
+                        ? { label: 'Transferencia', bg: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20' }
+                        : isAseg
+                        ? { label: 'Aseguradora', bg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' }
+                        : { label: 'Efectivo', bg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' };
+
+                      return (
+                        <div
+                          key={i}
+                          className={`flex items-center justify-between p-2 rounded-lg border ${theme.surface} ${theme.border}`}
+                        >
+                          <div className="min-w-0 pr-2 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono text-xs">
+                                -${abono.monto.toFixed(2)}
+                              </span>
+                              <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border ${methodBadge.bg}`}>
+                                {methodBadge.label}
+                              </span>
+                            </div>
+                            <div className={`text-[10px] truncate ${theme.muted} mt-0.5`}>
+                              {anyAbono.concepto || abono.fecha}
+                            </div>
                           </div>
-                          <div className={`text-[10px] truncate ${theme.muted}`}>{abono.fecha}</div>
+                          {!fieldsLocked && (
+                            <button
+                              type="button"
+                              onClick={() => removePayment(i)}
+                              className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-500/10 transition shrink-0"
+                              title="Eliminar abono"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
-                        {!fieldsLocked && (
-                          <button
-                            type="button"
-                            onClick={() => removePayment(i)}
-                            className="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-500/10 transition"
-                            title="Eliminar abono"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -1201,7 +1444,7 @@ export const FinanzasTab = ({
           {/* Header del Recibo Membretado */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b-2 border-mdc-navy">
             <div className="flex items-center gap-3">
-              <img src={logoUrl} alt="Médica de la Ciudad" className="h-12 w-auto object-contain" />
+              <img src={(config as any)?.logoBase64 || config?.hospitalLogoUrl || logoUrl} alt="Médica de la Ciudad" className="h-12 w-auto object-contain" />
               <div>
                 <h3 className="text-base font-black uppercase text-mdc-navy dark:text-sky-300 leading-tight">
                   Hospital Médica de la Ciudad
@@ -1429,6 +1672,243 @@ export const FinanzasTab = ({
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Guardar Cambios</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: CORTE DE CAJA Y ARQUEO DE TURNO */}
+      {showCorteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in">
+          <div className={`w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh] ${theme.panel} ${theme.border}`}>
+            {/* Header Modal */}
+            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  <Calculator className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black tracking-tight">Corte de Caja & Arqueo de Turno</h3>
+                  <p className="text-xs text-slate-300">
+                    Conciliación de cobros, arqueo de cajón y balance por método de pago
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCorteModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 overflow-y-auto space-y-5 text-xs">
+              {/* Metadatos del Turno y Cajero */}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Cajero(a) Activo</span>
+                  <span className="font-extrabold text-slate-900 dark:text-white text-xs truncate block">
+                    {currentCashier}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Fecha y Hora</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    {new Date().toLocaleDateString('es-MX')} {new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Turno Operativo</span>
+                  <select
+                    value={corteTurno}
+                    onChange={(e) => setCorteTurno(e.target.value as any)}
+                    className={`mt-0.5 p-1 rounded border text-xs font-bold ${theme.input}`}
+                  >
+                    <option value="Matutino">Matutino (07:00 - 15:00)</option>
+                    <option value="Vespertino">Vespertino (15:00 - 23:00)</option>
+                    <option value="Nocturno">Nocturno (23:00 - 07:00)</option>
+                    <option value="Acumulado">Jornada Acumulada</option>
+                  </select>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Paciente / Folio</span>
+                  <span className="font-bold text-slate-900 dark:text-white truncate block">
+                    {patient.nombre} (#{patient.id})
+                  </span>
+                </div>
+              </div>
+
+              {/* Tarjetas de Desglose por Método de Pago */}
+              <div>
+                <h4 className={`text-xs font-black uppercase tracking-wider mb-2.5 ${theme.text}`}>
+                  Desglose de Cobranza por Método de Pago
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
+                    <span className="text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-400 block">
+                      💵 Efectivo en Caja
+                    </span>
+                    <span className="text-lg font-mono font-black text-emerald-700 dark:text-emerald-300">
+                      ${paymentsByMethod.efectivo.toFixed(2)}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">En cajón físico</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl border border-blue-500/30 bg-blue-500/5">
+                    <span className="text-[10px] font-extrabold uppercase text-blue-600 dark:text-blue-400 block">
+                      💳 Tarjetas Déb/Créd
+                    </span>
+                    <span className="text-lg font-mono font-black text-blue-700 dark:text-blue-300">
+                      ${paymentsByMethod.tarjeta.toFixed(2)}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Vouchers terminal</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl border border-purple-500/30 bg-purple-500/5">
+                    <span className="text-[10px] font-extrabold uppercase text-purple-600 dark:text-purple-400 block">
+                      🏦 Transferencias SPEI
+                    </span>
+                    <span className="text-lg font-mono font-black text-purple-700 dark:text-purple-300">
+                      ${paymentsByMethod.transferencia.toFixed(2)}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Bancos confirmados</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5">
+                    <span className="text-[10px] font-extrabold uppercase text-amber-600 dark:text-amber-400 block">
+                      🛡️ Aseguradora
+                    </span>
+                    <span className="text-lg font-mono font-black text-amber-700 dark:text-amber-300">
+                      ${paymentsByMethod.aseguradora.toFixed(2)}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Crédito/Convenio</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Total Cobrado Banner */}
+              <div className="p-3.5 rounded-xl bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block font-bold">
+                    Total Recaudado en el Turno
+                  </span>
+                  <span className="text-xl font-mono font-black text-emerald-400">
+                    ${paymentsByMethod.totalAbonado.toFixed(2)}
+                  </span>
+                </div>
+                <div className="text-right text-xs text-slate-300">
+                  <span>Cargos totales: <strong>${totals.totalNeto.toFixed(2)}</strong></span>
+                  <span className="mx-2">·</span>
+                  <span>Saldo pendiente: <strong className="text-amber-400">${totals.saldoRestante.toFixed(2)}</strong></span>
+                </div>
+              </div>
+
+              {/* Sección de Arqueo Físico de Efectivo */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-emerald-500" />
+                  <h4 className={`text-xs font-black uppercase tracking-wider ${theme.text}`}>
+                    Arqueo de Cajón Físico (Efectivo)
+                  </h4>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                      Fondo Fijo Inicial en Caja ($)
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={fondoFijo}
+                      onChange={(e) => setFondoFijo(e.target.value)}
+                      className={`w-full p-2 rounded-lg border text-xs font-mono font-bold ${theme.input}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                      Efectivo Teórico Esperado ($)
+                    </label>
+                    <div className={`p-2 rounded-lg border text-xs font-mono font-black ${theme.panelAlt} text-slate-900 dark:text-white`}>
+                      ${(Number(fondoFijo || 0) + paymentsByMethod.efectivo).toFixed(2)}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                      Efectivo Físico Contado ($)
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="Ingrese lo contado..."
+                      value={efectivoContado}
+                      onChange={(e) => setEfectivoContado(e.target.value)}
+                      className={`w-full p-2 rounded-lg border text-xs font-mono font-black ${theme.input} focus:ring-2 focus:ring-emerald-500`}
+                    />
+                  </div>
+                </div>
+
+                {/* Resultado de la Conciliación */}
+                {efectivoContado !== '' && (
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                      Balance de Arqueo:
+                    </span>
+                    {(() => {
+                      const esperado = Number(fondoFijo || 0) + paymentsByMethod.efectivo;
+                      const contado = Number(efectivoContado) || 0;
+                      const diff = contado - esperado;
+                      if (Math.abs(diff) < 0.01) {
+                        return (
+                          <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                            ✅ CAJA CUADRADA ($0.00)
+                          </span>
+                        );
+                      }
+                      if (diff > 0) {
+                        return (
+                          <span className="px-3 py-1 rounded-full text-xs font-black bg-blue-500/15 text-blue-600 border border-blue-500/30">
+                            🔵 SOBRANTE: +${diff.toFixed(2)}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="px-3 py-1 rounded-full text-xs font-black bg-rose-500/15 text-rose-600 border border-rose-500/30">
+                          🔴 FALTANTE: -${Math.abs(diff).toFixed(2)}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Modal */}
+            <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-500">
+                Auditoría en tiempo real vinculada a la sesión institucional.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCorteModal(false)}
+                  className="px-3 py-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintCorte}
+                  className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center gap-1.5 transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Imprimir Ticket de Corte</span>
                 </button>
               </div>
             </div>

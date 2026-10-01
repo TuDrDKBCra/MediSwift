@@ -1,4 +1,5 @@
 import type { Patient } from '../types';
+import { insurerDisplayName } from './insurerDisplay';
 
 export type CobroFilter =
   | 'all'
@@ -56,11 +57,16 @@ export function financeSnapshot(p: Patient): FinanceSnapshot {
 }
 
 export function uniqueInsurers(patients: Patient[]): string[] {
-  const set = new Set<string>();
+  const canonicalMap = new Map<string, string>();
   for (const p of patients) {
-    set.add((p.aseguradora || 'Particular').trim() || 'Particular');
+    const raw = (p.aseguradora || 'Particular').trim() || 'Particular';
+    const canonical = insurerDisplayName(raw);
+    const key = canonical.trim().toLowerCase();
+    if (!canonicalMap.has(key)) {
+      canonicalMap.set(key, canonical);
+    }
   }
-  return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+  return Array.from(canonicalMap.values()).sort((a, b) => a.localeCompare(b, 'es'));
 }
 
 function haystack(p: Patient): string {
@@ -115,7 +121,12 @@ export function applyPatientFilters(
     if (filters.estado !== 'all' && p.estado !== filters.estado) return false;
     if (filters.aseguradora !== 'all') {
       const a = (p.aseguradora || 'Particular').trim() || 'Particular';
-      if (a !== filters.aseguradora) return false;
+      if (
+        a !== filters.aseguradora &&
+        insurerDisplayName(a).toLowerCase() !== insurerDisplayName(filters.aseguradora).toLowerCase()
+      ) {
+        return false;
+      }
     }
     if (filters.prioridad !== 'all' && p.prioridad !== filters.prioridad) return false;
     if (!matchesCobro(p, filters.cobro)) return false;

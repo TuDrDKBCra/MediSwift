@@ -294,7 +294,6 @@ export const RecetaTab = ({
             subtitle={`Expediente: ${patient.id} · Paciente: ${patient.nombre}`}
             actions={
               <SectionLockActions
-                sticky
                 isLocked={lock.isLocked}
                 canEdit={lock.canEdit}
                 editing={lock.editing}

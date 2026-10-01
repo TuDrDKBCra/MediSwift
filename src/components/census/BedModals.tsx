@@ -119,6 +119,7 @@ export function BedFormModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar"
             className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg transition"
           >
             <X className="w-5 h-5" />
@@ -378,6 +379,7 @@ export function DeleteBedModal({ bed, theme, onConfirm, onClose }: DeleteBedModa
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar"
             className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -514,6 +516,7 @@ export function AssignPatientModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar"
             className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg transition"
           >
             <X className="w-5 h-5" />
@@ -685,6 +688,7 @@ export function TransferBedModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar"
             className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg transition"
           >
             <X className="w-5 h-5" />
@@ -840,6 +844,7 @@ export function BedStatusModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar"
             className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg transition"
           >
             <X className="w-5 h-5" />

@@ -61,7 +61,7 @@ function getExpirationBadge(fecha?: string) {
   }
   if (status.isNearExpiration) {
     return {
-      label: `Near Expiration (${status.daysRemaining}d)`,
+      label: `Próximo a caducar (${status.daysRemaining}d)`,
       badge: 'bg-red-600 text-white font-bold',
       level: 'critico',
       status,
@@ -69,7 +69,7 @@ function getExpirationBadge(fecha?: string) {
   }
   if (status.isExpiringSoon) {
     return {
-      label: `Expiring Soon (${status.daysRemaining}d)`,
+      label: `Por caducar (${status.daysRemaining}d)`,
       badge: 'bg-amber-500 text-slate-950 font-bold',
       level: 'proximo',
       status,
@@ -259,7 +259,7 @@ export function PharmacyView({
           <AlertTriangle className={`w-8 h-8 ${stats.nearExpiration > 0 ? 'text-red-500 animate-pulse' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
             <div className={`text-2xl font-black ${stats.nearExpiration > 0 ? 'text-red-500' : 'text-slate-400'}`}>{stats.nearExpiration}</div>
-            <div className={`text-xs uppercase font-bold ${stats.nearExpiration > 0 ? 'text-red-500' : theme.muted}`}>Near Expiration (≤15d)</div>
+            <div className={`text-xs uppercase font-bold ${stats.nearExpiration > 0 ? 'text-red-500' : theme.muted}`}>Próximo a caducar (≤15d)</div>
           </div>
         </div>
 
@@ -267,7 +267,7 @@ export function PharmacyView({
           <AlertTriangle className={`w-8 h-8 ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
             <div className={`text-2xl font-black ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`}>{stats.expiringSoon}</div>
-            <div className={`text-xs uppercase font-bold ${stats.expiringSoon > 0 ? 'text-amber-500' : theme.muted}`}>Expiring Soon (≤90d)</div>
+            <div className={`text-xs uppercase font-bold ${stats.expiringSoon > 0 ? 'text-amber-500' : theme.muted}`}>Por caducar (≤90d)</div>
           </div>
         </div>
 
@@ -526,7 +526,7 @@ export function PharmacyView({
                     : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
                 }`}
               >
-                🟠 Near Expiration ({stats.nearExpiration})
+                🟠 Próximo a caducar ({stats.nearExpiration})
               </button>
               <button
                 type="button"
@@ -537,7 +537,7 @@ export function PharmacyView({
                     : 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
                 }`}
               >
-                🟡 Expiring Soon ({stats.expiringSoon})
+                🟡 Por caducar ({stats.expiringSoon})
               </button>
               <button
                 type="button"

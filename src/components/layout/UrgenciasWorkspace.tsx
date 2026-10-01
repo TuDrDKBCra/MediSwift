@@ -339,6 +339,8 @@ export function UrgenciasWorkspace({
               {/* Barra secundaria vertical de herramientas a la derecha */}
               <PatientQuickToolsRail
                 patient={activePatient}
+                collapsed={isRailCollapsed}
+                onToggleCollapsed={handleToggleRail}
                 isDark={isDark}
                 profile={uiProfile}
                 canEditDemographics={canEditPatientDemographics}
@@ -399,8 +401,8 @@ export function UrgenciasWorkspace({
         estado: "Espera Triage" as const,
         prioridad: "Rojo" as const
       };
-      const res = await onSavePatient(p);
-      if (typeof res === 'string') onSelectPatient(res);
+      await onSavePatient(p);
+      onSelectPatient(newId);
     } catch (e) {
       console.error('Error Code Red', e);
     }

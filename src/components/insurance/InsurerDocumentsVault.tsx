@@ -1,33 +1,115 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import type { Patient, Theme } from '../../types';
-import { Folder, Upload, FileText } from '../../constants/icons';
+import { Folder, Upload, FileText, Trash2, Download, Plus, X, CheckCircle2 } from '../../constants/icons';
 
 interface Props {
   patient: Patient;
   theme: Theme;
 }
 
-interface VaultDoc {
+export interface VaultDoc {
   id: string;
   name: string;
   category: 'carta_garantia' | 'ampliacion' | 'aviso_accidente' | 'credencial_poliza';
   date: string;
+  size?: string;
   url: string;
 }
 
+const CATEGORY_META: Record<
+  VaultDoc['category'],
+  { label: string; badgeBg: string; badgeText: string; border: string }
+> = {
+  carta_garantia: {
+    label: 'Carta de Garantía',
+    badgeBg: 'bg-emerald-500/10 dark:bg-emerald-950/40',
+    badgeText: 'text-emerald-700 dark:text-emerald-300',
+    border: 'border-emerald-500/30',
+  },
+  ampliacion: {
+    label: 'Ampliación de Cobertura',
+    badgeBg: 'bg-blue-500/10 dark:bg-blue-950/40',
+    badgeText: 'text-blue-700 dark:text-blue-300',
+    border: 'border-blue-500/30',
+  },
+  aviso_accidente: {
+    label: 'Aviso de Accidente/Siniestro',
+    badgeBg: 'bg-amber-500/10 dark:bg-amber-950/40',
+    badgeText: 'text-amber-700 dark:text-amber-300',
+    border: 'border-amber-500/30',
+  },
+  credencial_poliza: {
+    label: 'Credencial / Póliza',
+    badgeBg: 'bg-purple-500/10 dark:bg-purple-950/40',
+    badgeText: 'text-purple-700 dark:text-purple-300',
+    border: 'border-purple-500/30',
+  },
+};
+
 export function InsurerDocumentsVault({ patient, theme }: Props) {
-  const [docs] = useState<VaultDoc[]>([
+  const [docs, setDocs] = useState<VaultDoc[]>([
     {
       id: 'doc-1',
-      name: 'Carta_Garantia_Inicial_Qualitas.pdf',
+      name: `Carta_Garantia_${patient.aseguradora || 'Aseguradora'}.pdf`,
       category: 'carta_garantia',
       date: new Date().toLocaleDateString('es-MX'),
+      size: '245 KB',
       url: '#',
     },
   ]);
 
+  const [showAttachModal, setShowAttachModal] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<VaultDoc['category']>('carta_garantia');
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const formattedSize =
+      file.size > 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+
+    const blobUrl = URL.createObjectURL(file);
+    const newDoc: VaultDoc = {
+      id: `doc-${Date.now()}`,
+      name: file.name,
+      category: selectedCategory,
+      date: `${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`,
+      size: formattedSize,
+      url: blobUrl,
+    };
+
+    setDocs((prev) => [newDoc, ...prev]);
+    setShowAttachModal(false);
+    setFeedback(`Documento "${file.name}" adjuntado exitosamente a la póliza.`);
+    setTimeout(() => setFeedback(null), 4000);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDeleteDoc = (id: string, name: string) => {
+    if (confirm(`¿Desea eliminar el documento adjunto "${name}"?`)) {
+      setDocs((prev) => prev.filter((d) => d.id !== id));
+      setFeedback(`Documento eliminado.`);
+      setTimeout(() => setFeedback(null), 3000);
+    }
+  };
+
   return (
     <div className={`p-4 sm:p-5 rounded-2xl border ${theme.panel} ${theme.border} space-y-4`}>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-2">
           <div className="p-2 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
@@ -37,39 +119,148 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
               Bandeja Digital de Cartas Garantía y Pólizas
             </h3>
-            <p className={`text-xs ${theme.muted}`}>Repositorio documental adjunto al folio {patient.id}</p>
+            <p className={`text-xs ${theme.muted}`}>
+              Repositorio documental adjunto al folio {patient.id} ({patient.aseguradora || 'Particular'})
+            </p>
           </div>
         </div>
 
         <button
           type="button"
-          onClick={() => alert('Función para adjuntar carta de garantía o aviso de siniestro activada.')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-mdc-blue hover:bg-mdc-blue-dark text-white font-bold text-xs shadow-xs transition"
+          onClick={() => setShowAttachModal(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-mdc-blue hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition"
+          title="Adjuntar nuevo archivo a la póliza"
         >
           <Upload className="w-3.5 h-3.5" />
           <span>Adjuntar Carta / Póliza</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {docs.map((doc) => (
-          <div
-            key={doc.id}
-            className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <FileText className="w-5 h-5 text-mdc-blue shrink-0" />
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{doc.name}</p>
-                <p className="text-[10px] text-slate-500">{doc.date} · Carta de Garantía</p>
-              </div>
-            </div>
-            <span className="text-[10px] font-bold text-emerald-600 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">
-              Vigente
-            </span>
+      {feedback && (
+        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{feedback}</span>
+        </div>
+      )}
+
+      {/* Modal / Diálogo para Seleccionar Categoría y Archivo */}
+      {showAttachModal && (
+        <div className="p-4 rounded-xl border border-mdc-blue/30 bg-blue-50/50 dark:bg-slate-800/80 space-y-3 animate-in fade-in">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-black uppercase tracking-wider text-mdc-blue dark:text-sky-300 flex items-center gap-1.5">
+              <Plus className="w-4 h-4" />
+              <span>Adjuntar Nuevo Documento Oficial</span>
+            </h4>
+            <button
+              type="button"
+              onClick={() => setShowAttachModal(false)}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-        ))}
-      </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+            <div>
+              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                Tipo o Categoría del Documento
+              </label>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value as VaultDoc['category'])}
+                className={`w-full p-2 rounded-lg border text-xs font-semibold ${theme.input}`}
+              >
+                <option value="carta_garantia">Carta de Garantía Inicial</option>
+                <option value="ampliacion">Ampliación de Cobertura / Días</option>
+                <option value="aviso_accidente">Aviso de Accidente / Declaración</option>
+                <option value="credencial_poliza">Credencial / Carátula de Póliza</option>
+              </select>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full py-2 px-3 text-xs font-bold flex items-center justify-center gap-2 bg-mdc-blue hover:bg-blue-700 text-white rounded-lg shadow-xs transition"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Seleccionar Archivo (PDF, Imagen, DOCX)</span>
+              </button>
+            </div>
+          </div>
+          <p className="text-[10px] text-slate-500">
+            Formatos admitidos: PDF, JPG, PNG, DOCX hasta 25MB. El archivo se vinculará a la aseguradora {patient.aseguradora || 'convenio'}.
+          </p>
+        </div>
+      )}
+
+      {docs.length === 0 ? (
+        <div className={`p-6 text-center rounded-xl border border-dashed ${theme.border}`}>
+          <Folder className="w-8 h-8 mx-auto text-slate-400 mb-2 opacity-50" />
+          <p className={`text-xs font-bold ${theme.muted}`}>No hay documentos adjuntos en esta póliza</p>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            Presione "Adjuntar Carta / Póliza" para registrar cartas de garantía o formatos autorizados.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {docs.map((doc) => {
+            const meta = CATEGORY_META[doc.category] || CATEGORY_META.carta_garantia;
+            return (
+              <div
+                key={doc.id}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between gap-3 shadow-xs hover:border-slate-300 transition"
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="p-2 rounded-lg bg-blue-500/10 text-mdc-blue shrink-0">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate" title={doc.name}>
+                      {doc.name}
+                    </p>
+                    <p className="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+                      <span>{doc.date}</span>
+                      {doc.size && <span>· {doc.size}</span>}
+                    </p>
+                    <div className="mt-1">
+                      <span
+                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${meta.badgeBg} ${meta.badgeText} ${meta.border}`}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  {doc.url !== '#' && (
+                    <a
+                      href={doc.url}
+                      download={doc.name}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="p-1.5 text-slate-500 hover:text-mdc-blue hover:bg-blue-500/10 rounded-lg transition"
+                      title="Descargar o ver archivo"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteDoc(doc.id, doc.name)}
+                    className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-500/10 rounded-lg transition"
+                    title="Eliminar documento adjunto"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
+

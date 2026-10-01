@@ -1594,68 +1594,71 @@ export function HistoriaClinicaSuite(props: Props) {
                 <span>Herramientas</span>
               </button>
               {consultMenuOpen && (
-                <div className={`absolute left-0 top-full mt-1 z-50 min-w-[14rem] rounded-lg border shadow-lg p-1 ${theme.border} bg-white dark:bg-slate-900`} role="menu">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConsultMenuOpen(false);
-                      setShowCalculatorsModal(true);
-                    }}
-                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Calculadoras
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConsultMenuOpen(false);
-                      setShowVademecumModal(true);
-                    }}
-                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Vademécum
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConsultMenuOpen(false);
-                      setShowCie10ContextModal(true);
-                    }}
-                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Buscador CIE-10
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConsultMenuOpen(false);
-                      setIsSplitInsuranceOpen(true);
-                    }}
-                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Informe Aseguradora
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConsultMenuOpen(false);
-                      setShowResumenModal(true);
-                    }}
-                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Resumen SOAP
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConsultMenuOpen(false);
-                      handlePrintCurrentDocument();
-                    }}
-                    className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    Descargar Word
-                  </button>
-                </div>
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setConsultMenuOpen(false)} />
+                  <div className={`absolute left-0 top-full mt-1 z-50 min-w-[14rem] rounded-lg border shadow-lg p-1 ${theme.border} bg-white dark:bg-slate-900`} role="menu">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        setShowCalculatorsModal(true);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Calculadoras
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        setShowVademecumModal(true);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Vademécum
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        setShowCie10ContextModal(true);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Buscador CIE-10
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        setIsSplitInsuranceOpen(true);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Informe Aseguradora
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        setShowResumenModal(true);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Resumen SOAP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        handlePrintCurrentDocument();
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Imprimir Documento
+                    </button>
+                  </div>
+                </>
               )}
             </div>
             

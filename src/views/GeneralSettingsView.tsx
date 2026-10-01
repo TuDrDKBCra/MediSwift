@@ -602,6 +602,17 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
               </div>
             </section>
           )}
+
+          {/* Matriz de Roles y Accesos (RBAC) */}
+          <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border} shadow-xs`}>
+            <div className="border-b pb-3 border-slate-200 dark:border-slate-800">
+              <h3 className={`font-bold text-base ${theme.text}`}>Matriz de Permisos y Control de Acceso (RBAC)</h3>
+              <p className={`text-xs mt-1 ${theme.muted}`}>
+                Auditoría y consulta detallada de capacidades operativas y permisos específicos por rol institucional (médicos, enfermería, recepción, farmacia y administración).
+              </p>
+            </div>
+            <RoleAccessMatrix theme={theme} />
+          </section>
           {/* Sincronización Ache-Swift */}
           <section className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-sm`}>
             <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
@@ -855,9 +866,6 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
               </div>
             </div>
           </section>
-
-          {/* Matriz de Roles y Accesos (RBAC) */}
-          <RoleAccessMatrix theme={theme} />
         </div>
       )}
 

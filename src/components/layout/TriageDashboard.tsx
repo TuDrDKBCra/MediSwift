@@ -19,11 +19,11 @@ interface Props {
 }
 
 const TRIAGE_LEVELS = {
-  Rojo: { color: 'bg-red-600', text: 'text-red-700', bg: 'bg-red-50', label: 'Resucitación', time: 0 },
-  Naranja: { color: 'bg-orange-500', text: 'text-orange-700', bg: 'bg-orange-50', label: 'Emergencia', time: 10 },
-  Amarillo: { color: 'bg-yellow-400', text: 'text-yellow-700', bg: 'bg-yellow-50', label: 'Urgencia', time: 30 },
-  Verde: { color: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50', label: 'Urgencia Menor', time: 120 },
-  Azul: { color: 'bg-blue-500', text: 'text-blue-700', bg: 'bg-blue-50', label: 'No Urgencia', time: 240 },
+  Rojo: { color: 'bg-red-600', text: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200 dark:border-red-800', label: 'Resucitación', time: 0 },
+  Naranja: { color: 'bg-orange-500', text: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200 dark:border-orange-800', label: 'Emergencia', time: 10 },
+  Amarillo: { color: 'bg-yellow-400', text: 'text-yellow-700', bg: 'bg-yellow-50', border: 'border-yellow-200 dark:border-yellow-800', label: 'Urgencia', time: 30 },
+  Verde: { color: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200 dark:border-emerald-800', label: 'Urgencia Menor', time: 120 },
+  Azul: { color: 'bg-blue-500', text: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200 dark:border-blue-800', label: 'No Urgencia', time: 240 },
 };
 
 export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }: Props) {
@@ -55,7 +55,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
   }, [activePatients, query]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-slate-100 dark:bg-slate-900 p-4 lg:p-6 overflow-y-auto">
+    <div className="flex-1 flex flex-col min-h-0 bg-slate-100 dark:bg-slate-900 p-4 lg:p-6">
       <div className="max-w-7xl mx-auto w-full space-y-6">
         
         {/* Header Actions */}
@@ -83,7 +83,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
           {Object.entries(TRIAGE_LEVELS).map(([level, config]) => {
             const count = activePatients.filter(p => p.prioridad === level).length;
             return (
-              <div key={level} className={`rounded-2xl p-4 border shadow-sm flex flex-col items-center text-center ${config.bg} border-${config.color.split('-')[1]}-200`}>
+              <div key={level} className={`rounded-2xl p-4 border shadow-sm flex flex-col items-center text-center ${config.bg} ${config.border}`}>
                 <div className={`w-12 h-12 rounded-full ${config.color} text-white flex items-center justify-center mb-3 shadow-inner`}>
                   <span className="font-black text-xl">{count}</span>
                 </div>
