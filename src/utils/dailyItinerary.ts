@@ -92,8 +92,8 @@ function patientMotivo(p: Patient): string | undefined {
   const mecanismo = shortAttentionLine(p.mecanismo);
   const fromHc = shortAttentionLine(p.historiaClinicaNom004?.motivoConsulta);
   const triage = shortAttentionLine(p.signosVitales?.notasTriage);
-  if (mecanismo && (!fromHc || fromHc.length > 60)) return mecanismo;
-  return fromHc || triage || mecanismo;
+  if (mecanismo) return mecanismo;
+  return fromHc || triage;
 }
 
 export function isDateInFilter(date: Date, options: DateFilterOptions = { mode: 'hoy' }): boolean {
