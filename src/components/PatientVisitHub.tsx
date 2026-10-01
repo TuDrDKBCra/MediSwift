@@ -35,7 +35,7 @@ export function PatientVisitHub({
     !alergiasTexto.toLowerCase().includes('sin alergias');
 
   const { requests: labRequests } = useAuxiliaryRequests(patient.id);
-  const pendingRequests = labRequests.filter(r => r.status === 'pendiente' || r.status === 'en_proceso');
+  const pendingRequests = labRequests.filter(r => r.status === 'pendiente');
 
   return (
     <div className={`p-6 md:p-8 rounded-2xl border mb-6 flex flex-col gap-6 ${theme.panel}`}>

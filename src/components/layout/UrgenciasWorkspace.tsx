@@ -1,5 +1,5 @@
 import { generatePatientId } from '../../utils/patientFolio';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, useCallback } from 'react';
 import type { Theme, Patient, Med } from '../../types';
 import type { ServicePrice } from '../../types/settings';
 import type { UserProfile, ClinicalTabId } from '../../types/auth';
@@ -107,6 +107,33 @@ export function UrgenciasWorkspace({
   onViewClinicalTab,
 }: UrgenciasWorkspaceProps) {
   const hcFocus = activeTab === 'nota';
+
+  const [isRailCollapsed, setIsRailCollapsed] = useState(() => {
+    try {
+      const saved = localStorage.getItem('mediswift_tools_rail_collapsed');
+      if (saved !== null) return saved === 'true';
+      return true;
+    } catch {
+      return true;
+    }
+  });
+
+  const handleToggleRail = useCallback(() => {
+    setIsRailCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('mediswift_tools_rail_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'nota') {
+      setIsSidebarOpen(false);
+      setIsRailCollapsed(true);
+    }
+  }, [activeTab, setIsSidebarOpen]);
 
   const [showSaveToast, setShowSaveToast] = useState(false);
 

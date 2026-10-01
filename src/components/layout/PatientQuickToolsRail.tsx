@@ -42,16 +42,9 @@ export function PatientQuickToolsRail({
   onEditDemographics,
   onDelete,
   showCalculators = true,
-}: Props) {
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('mediswift_tools_rail_collapsed');
-      if (saved !== null) return saved === 'true';
-      return true; // rail estrecho por defecto en desktop
-    } catch {
-      return true;
-    }
-  });
+  collapsed = true,
+  onToggleCollapsed,
+}: Props & { collapsed?: boolean; onToggleCollapsed?: () => void }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
   const toolsPanelRef = useRef<HTMLDivElement>(null);
@@ -59,13 +52,9 @@ export function PatientQuickToolsRail({
   useFocusTrap(mobileOpen, toolsPanelRef, { onEscape: closeMobile });
 
   const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('mediswift_tools_rail_collapsed', String(next));
-      } catch {}
-      return next;
-    });
+    if (onToggleCollapsed) {
+      onToggleCollapsed();
+    }
   };
 
   const [calculatorsOpen, setCalculatorsOpen] = useState(false);
