@@ -1,5 +1,5 @@
 import { hasHistoriaClinicaInicial } from '../utils/clinicalEvents';
-import { ClipboardList, FileText, AlertTriangle, Activity, Pill, Clock } from '../constants/icons';
+import { ClipboardList, FileText, AlertTriangle, Activity, Clock } from '../constants/icons';
 import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
@@ -82,12 +82,17 @@ export function PatientVisitHub({
           <div className={`text-sm font-semibold ${theme.muted}`}>
             {patient.camaLabel || patient.areaId ? `Ubicación: ${patient.camaLabel || patient.areaId}` : 'Sin cama asignada'}
           </div>
+          {patient.id && (
+            <div className={`text-xs font-mono mt-1 ${theme.muted} opacity-70`}>
+              Folio: {patient.id.slice(0, 8).toUpperCase()}
+            </div>
+          )}
         </div>
 
         {/* Allergies */}
         <div className={`p-5 rounded-2xl border ${tieneAlergias ? 'bg-red-50/80 border-red-200 dark:bg-red-900/20 dark:border-red-800/50' : theme.panelAlt} flex flex-col gap-3 shadow-sm transition-colors`}>
           <div className={`flex items-center gap-2 font-black uppercase text-xs tracking-wider ${tieneAlergias ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
-            <Pill className="w-4 h-4" />
+            <AlertTriangle className="w-4 h-4" />
             Alergias
           </div>
           <div className={`text-xl font-black ${tieneAlergias ? 'text-red-800 dark:text-red-300' : theme.text} break-words`}>

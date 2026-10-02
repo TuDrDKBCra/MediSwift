@@ -35,17 +35,17 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
 
   const handleGenerate = async () => {
     if (!template) {
-      alert('No hay plantilla de autollenado para esta aseguradora. Disponible: CHUBB y Quálitas.');
+      console.warn('No hay plantilla de autollenado para esta aseguradora. Disponible: CHUBB y Quálitas.');
       return;
     }
     if (!hasData) {
-      alert('Complete la nota médica (Historia clínica) antes de generar el informe.');
+      console.warn('Complete la nota médica antes de generar el informe.');
       return;
     }
     setLoading(true);
     try {
       const ok = await PdfExportService.generateInsurerPdf(patient, profile);
-      if (!ok) alert('No se pudo generar el informe para esta aseguradora.');
+      if (!ok) console.error('No se pudo generar el informe para esta aseguradora.');
     } finally {
       setLoading(false);
     }
@@ -74,7 +74,7 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
                   await downloadHistoriaClinicaDocx(patient, profile);
                 } catch (e) {
                   console.error(e);
-                  alert('No se pudo generar el Word de historia clínica hospitalaria.');
+                  console.error('No se pudo generar el Word de historia clínica hospitalaria.');
                 } finally {
                   setLoading(false);
                 }

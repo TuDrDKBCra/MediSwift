@@ -135,7 +135,7 @@ export function ResumenClinicoModal({
       printResumenDerechohabiencia(patient, undefined, physicianFromProfile(profile), html);
     } catch (e) {
       console.error(e);
-      alert('Error al generar el PDF del resumen médico.');
+      console.error('Error al generar el PDF del resumen médico.');
     } finally {
       setDownloading(false);
     }

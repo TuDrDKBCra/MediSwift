@@ -6,6 +6,7 @@ import { useInsurerFormats } from '../hooks/useInsurerFormats';
 import { PdfViewer } from './PdfViewer';
 import { findInsurerForPatient, formatsWithPdf } from '../utils/insurerMatch';
 import { Shield, FileText, Download, AlertTriangle, CheckCircle2, XCircle, Zap } from '../constants/icons';
+import { useToast, ToastContainer } from './ui/Toast';
 import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
 import { fillChubbPdf } from '../utils/chubbFill';
 import { fillMappedPdf } from '../utils/fillMappedPdf';
@@ -48,6 +49,7 @@ export function InformeAseguradoraTab({
   onSavePatient,
 }: Props) {
   const { insurers, loading } = useInsurerFormats(true);
+  const { toasts, toast, dismiss } = useToast();
   const patientInsurer = useMemo(
     () => findInsurerForPatient(patient.aseguradora, insurers),
     [patient.aseguradora, insurers],
@@ -105,7 +107,7 @@ export function InformeAseguradoraTab({
       } else if (isChubb) {
         filledPdfBytes = await fillChubbPdf(arrayBuffer, patient, profile);
       } else {
-        alert('El autollenado aún no está soportado para esta aseguradora.');
+        toast('El autollenado aún no está soportado para esta aseguradora.', 'warning');
         return;
       }
 
@@ -169,7 +171,7 @@ export function InformeAseguradoraTab({
       setTimeout(() => setSyncSuccess(null), 4000);
     } catch (e) {
       console.error('Error al sincronizar datos clínicos:', e);
-      alert('Hubo un error al sincronizar con la Historia Clínica.');
+      toast('Hubo un error al sincronizar con la Historia Clínica.', 'error');
     }
   };
 
@@ -395,7 +397,7 @@ export function InformeAseguradoraTab({
                             title: `${f.nombre} — ${patient.nombre}`,
                           });
                         } catch (e) {
-                          alert(e instanceof Error ? e.message : 'No se pudo rellenar la plantilla.');
+                          toast(e instanceof Error ? e.message : 'No se pudo rellenar la plantilla.', 'error');
                         } finally {
                           setGenerating(false);
                         }
@@ -440,7 +442,7 @@ export function InformeAseguradoraTab({
                           f.pdfUrl!.split('/').pop()?.split('?')[0] || `${f.nombre}.pdf`;
                         openUrlPreview(f.pdfUrl!, name, f.nombre).catch((e) => {
                           console.error(e);
-                          alert('No se pudo abrir la vista previa de la plantilla.');
+                          toast('No se pudo abrir la vista previa de la plantilla.', 'error');
                         });
                       }}
                       className={`flex items-center gap-1 text-xs px-2 py-1 rounded border ${theme.border}`}

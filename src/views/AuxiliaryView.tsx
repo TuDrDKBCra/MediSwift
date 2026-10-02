@@ -37,7 +37,7 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type }) => {
       setFileUrl('');
     } catch (err) {
       console.error(err);
-      alert('Error al completar la solicitud');
+      console.error('Error al completar la solicitud');
     }
   };
 
@@ -53,7 +53,7 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type }) => {
       setFileUrl(url);
     } catch (err) {
       console.error(err);
-      alert('Error al subir el archivo');
+      console.error('Error al subir el archivo');
     } finally {
       setUploading(false);
     }

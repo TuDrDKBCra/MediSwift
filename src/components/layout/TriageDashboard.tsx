@@ -62,7 +62,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
-              <Activity className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
+              <Stethoscope className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
               Sala de Espera y Triage
             </h1>
             <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Clasificación NOM-027 y asignación a cubículos</p>
@@ -117,7 +117,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
           
           <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
             {sortedPatients.length === 0 ? (
-              <div className="p-8 text-center text-slate-500">No hay pacientes en sala de espera.</div>
+              <div className="p-8 text-center text-slate-500 dark:text-slate-400">No hay pacientes en sala de espera.</div>
             ) : (
               sortedPatients.map(patient => {
                 const triage = TRIAGE_LEVELS[patient.prioridad as keyof typeof TRIAGE_LEVELS] || { color: 'bg-slate-300', text: 'text-slate-600', bg: 'bg-slate-50', time: 0 };
@@ -130,7 +130,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
                     className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700/50 transition cursor-pointer group"
                   >
                     <div className="flex items-center gap-4">
-                      <div className={`w-3 h-12 rounded-full ${triage.color}`} />
+                      <div className={`w-4 h-14 rounded-full ${triage.color} shadow-sm`} />
                       <div>
                         <h3 className="font-bold text-slate-800 dark:text-white text-lg group-hover:text-indigo-600 transition">{patient.nombre}</h3>
                         <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">

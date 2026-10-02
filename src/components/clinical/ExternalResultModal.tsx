@@ -68,7 +68,7 @@ export function ExternalResultModal({ patientId, patientName, actorName, theme, 
       onSuccess();
     } catch (err) {
       console.error(err);
-      alert('Error al guardar el resultado.');
+      console.error('Error al guardar el resultado.');
     } finally {
       setLoading(false);
     }

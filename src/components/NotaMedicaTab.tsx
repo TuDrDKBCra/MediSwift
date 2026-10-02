@@ -528,7 +528,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
       setTargetClosedNoteId(null);
     } catch (e) {
       console.error('Error al anexar adenda:', e);
-      alert('Error al registrar la adenda clínica.');
+      console.error('Error al registrar la adenda clínica.');
     } finally {
       setNoteBusy(false);
     }

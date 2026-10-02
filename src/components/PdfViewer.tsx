@@ -42,7 +42,7 @@ export function PdfViewer({ url, fileName, theme, title, minHeight = 480 }: Prop
               const name = fileName || url.split('/').pop()?.split('?')[0] || 'documento.pdf';
               openUrlPreview(url, name, title || name).catch((e) => {
                 console.error(e);
-                alert('No se pudo abrir la vista previa del PDF.');
+                console.error('No se pudo abrir la vista previa del PDF.');
               });
             }}
           >

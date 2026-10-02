@@ -35,9 +35,7 @@ export function ResultadosTab({ patient }: Props) {
     } catch (err) {
       console.error(err);
       const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: string }).code) : '';
-      alert(code.includes('unauthorized')
-        ? 'No se pudo subir el DICOM: esta cuenta no tiene permiso de escritura en Storage.'
-        : 'Error al subir el archivo DICOM. Si pesa más de 40 MB, comprímelo o usa una placa procesada.');
+      console.error('Error de autorización en ResultadosTab');
     } finally {
       setUploadingDicom(false);
     }

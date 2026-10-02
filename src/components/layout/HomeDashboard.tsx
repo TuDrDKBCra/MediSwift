@@ -8,7 +8,7 @@ import { ROLE_LABELS } from '../../constants/permissions';
 import { patientOperationalCensus, CENSUS_LABELS, nextWaitingPatient } from '../../utils/operationalCensus';
 import { useBedContext } from '../../contexts/BedContext';
 import type { UserRole } from '../../types/auth';
-import { Users, ArrowRight, Clock, Heart } from '../../constants/icons';
+import { Users, ArrowRight, Clock, Heart, Stethoscope, Bed, Activity } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
 import { localDateISO } from '../../utils/datetime';
@@ -177,8 +177,8 @@ export function HomeDashboard({
               <section className={`shrink-0 space-y-1.5 p-2 rounded-xl border ${theme.panel} ${theme.border}`}>
                 <div className="grid grid-cols-2 gap-1.5">
                   <StatCard theme={theme} label={CENSUS_LABELS.waitingShort} value={waitingTriage} accent={waitingTriage > 0 ? 'text-red-600 dark:text-red-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
-                  <StatCard theme={theme} label={CENSUS_LABELS.inConsult} value={inConsult} accent="text-mdc-teal" icon={Users} />
-                  <StatCard theme={theme} label={CENSUS_LABELS.active} value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Users} />
+                  <StatCard theme={theme} label={CENSUS_LABELS.inConsult} value={inConsult} accent="text-mdc-teal" icon={Stethoscope} />
+                  <StatCard theme={theme} label={CENSUS_LABELS.active} value={totalActive} accent="text-blue-600 dark:text-sky-400" icon={Activity} />
                   <StatCard theme={theme} label={CENSUS_LABELS.bedsOccupied} value={censusStats.occupiedBeds} accent={censusStats.occupancyRate > 80 ? 'text-amber-600 dark:text-amber-400' : 'text-teal-600 dark:text-teal-400'} icon={Users} />
                 </div>
                 <UrgenciasCensusPanel theme={theme} patients={patients} onSelectPatient={onSelectPatient || (() => undefined)} compact showConsult={false} />

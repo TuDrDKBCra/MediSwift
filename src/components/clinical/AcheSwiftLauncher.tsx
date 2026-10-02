@@ -97,7 +97,7 @@ export function openAcheSwiftHisWindow(patient: Patient, profile?: UserProfile |
     'width=1280,height=940,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes',
   );
   if (!w) {
-    alert('Permita las ventanas emergentes para abrir el clon HIS de Ache-Swift.');
+    console.warn('Permita las ventanas emergentes para abrir el clon HIS de Ache-Swift.');
   } else {
     w.focus();
   }
@@ -116,7 +116,7 @@ export function openAcheSwiftWindow(patient: Patient, profile?: UserProfile | nu
   );
 
   if (!w) {
-    alert('Permita las ventanas emergentes en su navegador para abrir la web app de Ache-Swift.');
+    console.warn('Permita las ventanas emergentes en su navegador para abrir la web app de Ache-Swift.');
   } else {
     w.focus();
   }

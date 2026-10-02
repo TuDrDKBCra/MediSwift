@@ -448,7 +448,7 @@ export const FinanzasTab = ({
   const handlePrintCorte = () => {
     const printWindow = window.open('', '_blank', 'width=420,height=700');
     if (!printWindow) {
-      alert('Por favor permita ventanas emergentes para imprimir el ticket de corte.');
+      // Toast-replaced: te.');
       return;
     }
 

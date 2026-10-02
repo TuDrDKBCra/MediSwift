@@ -279,7 +279,7 @@ export function FormatoEditorModal({
       }, 300);
     } catch (e) {
       console.error('Error al guardar documento en el expediente:', e);
-      alert('Ocurrió un problema al guardar en el expediente.');
+      console.error('Ocurrió un problema al guardar en el expediente.');
     }
   };
 
