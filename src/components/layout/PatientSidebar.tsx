@@ -171,9 +171,9 @@ export function PatientSidebar({
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <span className="text-[10px] font-bold text-mdc-gold">{hora}</span>
                     <span
-                      className={`inline-block px-1.5 py-0.5 text-[10px] rounded-full font-bold ${prioridadStyles[pat.prioridad]}`}
+                      className={`inline-block px-1.5 py-0.5 text-[10px] rounded-full font-bold ${pat.prioridad ? prioridadStyles[pat.prioridad] : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}
                     >
-                      {pat.prioridad[0]}
+                      {pat.prioridad ? pat.prioridad[0] : '?'}
                     </span>
                   </div>
                 </div>
