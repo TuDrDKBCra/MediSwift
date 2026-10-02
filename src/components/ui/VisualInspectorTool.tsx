@@ -377,7 +377,8 @@ export function VisualInspectorTool() {
         </div>
       )}
 
-      {/* 4. Barra flotante del Asistente y Señalador en esquina inferior */}
+      {/* 4. Barra flotante: solo con Alt+S. No se queda encima del expediente. */}
+      {(isActive || activeTab === 'sugerencias' || pins.length > 0) && (
       <div
         data-inspector-ui="true"
         className="fixed bottom-4 right-4 z-[99990] flex flex-col items-end gap-2 pointer-events-auto"
@@ -451,7 +452,7 @@ export function VisualInspectorTool() {
           </div>
         )}
 
-        {/* Botón principal flotante */}
+        {isActive && (
         <div className="flex items-center gap-2">
           {pins.length > 0 && (
             <button
@@ -476,19 +477,17 @@ export function VisualInspectorTool() {
 
           <button
             type="button"
-            onClick={() => setIsActive((prev) => !prev)}
-            className={`px-4 py-2.5 rounded-full text-xs font-black shadow-2xl flex items-center gap-2 transition cursor-pointer border ${
-              isActive
-                ? 'bg-teal-400 text-slate-950 border-teal-300 ring-4 ring-teal-400/30'
-                : 'bg-slate-900 hover:bg-slate-800 text-teal-300 border-teal-500/40 hover:border-teal-400'
-            }`}
-            title="Activar / Desactivar Señalador Visual con Cursor (Alt + S)"
+            onClick={() => setIsActive(false)}
+            className="px-4 py-2.5 rounded-full text-xs font-black shadow-2xl flex items-center gap-2 transition cursor-pointer border bg-teal-400 text-slate-950 border-teal-300 ring-4 ring-teal-400/30"
+            title="Desactivar señalador (Alt + S)"
           >
-            <Crosshair className={`w-4 h-4 ${isActive ? 'animate-spin' : ''}`} />
-            <span>{isActive ? 'Señalando con Cursor...' : '🎯 Señalar con Cursor'}</span>
+            <Crosshair className="w-4 h-4 animate-spin" />
+            <span>Señalando…</span>
           </button>
         </div>
+        )}
       </div>
+      )}
     </>
   );
 }

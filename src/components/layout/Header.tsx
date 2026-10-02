@@ -181,7 +181,7 @@ export function Header({
               <Search className="w-4 h-4 text-cyan-300 shrink-0" />
               <span className="truncate text-slate-200 font-medium">
                 <span className="sm:hidden">Buscar…</span>
-                <span className="hidden sm:inline">Buscar pacientes, módulos o acciones…</span>
+                <span className="hidden sm:inline">Buscar nombre o folio…</span>
               </span>
             </div>
             <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/40 border border-white/20 px-2 py-0.5 rounded text-cyan-200 font-bold shrink-0">

@@ -81,7 +81,7 @@ export function UrgenciasWorkspace({
   activeTab,
   allowedTabs,
   tabReadOnly,
-  canCreatePatient,
+  canCreatePatient: _canCreatePatient,
   canChangeStatus,
   canDeletePatient,
   canEditPatientDemographics,
@@ -103,7 +103,7 @@ export function UrgenciasWorkspace({
   onPharmacyRequest: _onPharmacyRequest,
   onCancelPharmacyRequest: _onCancelPharmacyRequest,
   pharmacyRequests: _pharmacyRequests = [],
-  onNewPatient,
+  onNewPatient: _onNewPatient,
   onViewClinicalTab,
 }: UrgenciasWorkspaceProps) {
   const hcFocus = activeTab === 'nota';
@@ -376,11 +376,6 @@ export function UrgenciasWorkspace({
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {canCreatePatient && (
-                    <button onClick={onNewPatient} className="his-btn-primary">
-                      + Nuevo ingreso
-                    </button>
-                  )}
                   <button
                     onClick={() => setIsSidebarOpen(true)}
                     className="his-btn-secondary lg:hidden"

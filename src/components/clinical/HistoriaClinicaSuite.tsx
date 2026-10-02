@@ -22,6 +22,7 @@ import { ClinicalEngine } from '../../services/clinicalEngine';
 import { SomatometryEngine } from '../../services/clinicalEngine/somatometry';
 import { ageLabel } from '../../utils/patientAge';
 import { displayFolio } from '../../utils/patientFolio';
+import { allergyAlertText } from '../../utils/patientAllergies';
 import {
   Printer,
   AlertTriangle,
@@ -1409,12 +1410,11 @@ export function HistoriaClinicaSuite(props: Props) {
     (completedCount / Math.max(1, activeNavItems.length)) * 100,
   );
 
-  const alergiasTexto =
-    typeof patient.alergias === 'string'
-      ? patient.alergias
-      : typeof nota.alergias === 'string'
-        ? nota.alergias
-        : '';
+  const { text: alergiasTexto, isAlert: tieneAlergias } = allergyAlertText({
+    alergias: patient.alergias,
+    historiaClinicaNom004: { alergias: nota.alergias },
+    acheSwift: patient.acheSwift,
+  });
 
   const fieldLabels: Record<string, string> = {
     motivoConsulta: 'Motivo de Consulta',
@@ -1662,7 +1662,7 @@ export function HistoriaClinicaSuite(props: Props) {
               )}
             </div>
             
-            {alergiasTexto.trim().length > 0 && (
+            {tieneAlergias && (
               <span
                 className="text-[11px] font-bold text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-950/60 border border-red-300 dark:border-red-800 px-2 py-1 rounded-md truncate max-w-[220px]"
                 role="status"

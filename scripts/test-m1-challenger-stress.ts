@@ -227,7 +227,7 @@ assert(sheetMarkupDefault.includes('as-doc'), 'Contains root .as-doc container')
 assert(sheetMarkupDefault.includes('as-header'), 'Contains .as-header with official hospital header');
 assert(sheetMarkupDefault.includes('HISTORIA CLÍNICA'), 'Contains official title "HISTORIA CLÍNICA"');
 assert(sheetMarkupDefault.toUpperCase().includes('MÉDICA DE LA CIUDAD'), 'Contains official branding "MÉDICA DE LA CIUDAD"');
-assert(sheetMarkupDefault.includes('Autollenado Negativo'), 'Includes "Autollenado Negativo" button in edit mode');
+assert(!sheetMarkupDefault.includes('Autollenado Negativo'), 'White clinical sheet has no Autollenado button; NEG lives in the chrome toolbar');
 
 // 2.2 Mount with wrapWithCanvas=false
 const sheetMarkupNoCanvas = renderToStaticMarkup(

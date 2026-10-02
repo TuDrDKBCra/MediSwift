@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Theme, Patient } from '../../types';
 import { CheckCircle, ShieldCheck, Check } from '../../constants/icons';
+import { allergyAlertText } from '../../utils/patientAllergies';
 
 export interface SectionNavItem {
   id: string;
@@ -49,7 +50,7 @@ export function ClinicalSectionNavRail({
   const total = totalCount || visibleSections.length || 1;
   const is100Percent = completionPercentage === 100;
 
-  const alergiasText = typeof patient?.alergias === 'string' ? patient.alergias : '';
+  const { text: alergiasText, isAlert: tieneAlergias } = allergyAlertText(patient);
   const camaText = typeof patient?.cama === 'string' || typeof patient?.cama === 'number' ? String(patient.cama) : (patient?.camaLabel || '');
 
   return (
@@ -77,10 +78,9 @@ export function ClinicalSectionNavRail({
             </span>
           </div>
 
-          {/* Alergias destacadas si existen */}
-          {alergiasText.trim().length > 0 && (
+          {tieneAlergias && (
             <div className="p-1 rounded bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[10px] font-bold truncate">
-              ⚠️ Alergia: {alergiasText}
+              Alergia: {alergiasText}
             </div>
           )}
 

@@ -49,7 +49,7 @@ export function AcheSwiftHistoriaClinicaSheet({
   onSavePatient,
   profile,
   readOnly = false,
-  onAutorellenarNeg,
+  onAutorellenarNeg: _onAutorellenarNeg,
   printPreviewMode = false,
   wrapWithCanvas = true,
 }: AcheSwiftHistoriaClinicaSheetProps) {
@@ -57,7 +57,6 @@ export function AcheSwiftHistoriaClinicaSheet({
     data,
     isMale,
     handleChangeField,
-    handleAutorellenarNegativo,
   } = useHistoriaClinicaState(
     patient,
     nota,
@@ -68,34 +67,12 @@ export function AcheSwiftHistoriaClinicaSheet({
     profile,
   );
 
-  const handleFillNegatives = () => {
-    handleAutorellenarNegativo();
-    if (onAutorellenarNeg) {
-      onAutorellenarNeg();
-    }
-  };
-
   const documentContent = (
     <div
       className={`as-doc hc-sheet w-full ${
         printPreviewMode ? 'as-print-preview' : ''
       }`}
     >
-      {/* Botón discreto de Autollenado Negativo en modo edición */}
-      {!printPreviewMode && !readOnly && (
-        <div className="flex justify-end mb-2 print:hidden no-print">
-          <button
-            type="button"
-            onClick={handleFillNegatives}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-blue-50 text-[#1F4E79] hover:bg-blue-100 border border-blue-200 text-xs font-semibold shadow-sm transition"
-            title="Rellena campos vacíos con valores negativos estándar sin sobrescribir los existentes"
-          >
-            <span>🪄</span>
-            <span>Autollenado Negativo (No destructivo)</span>
-          </button>
-        </div>
-      )}
-
       {/* Cabecera membretada oficial */}
       <div className="as-header">
         <div className="flex justify-center mb-1">

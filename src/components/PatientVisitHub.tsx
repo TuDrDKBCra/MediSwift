@@ -1,4 +1,5 @@
 import { hasHistoriaClinicaInicial } from '../utils/clinicalEvents';
+import { allergyAlertText } from '../utils/patientAllergies';
 import { ClipboardList, FileText, AlertTriangle, Activity, Clock } from '../constants/icons';
 import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
 import type { Patient, Theme } from '../types';
@@ -22,17 +23,7 @@ export function PatientVisitHub({
 }: Props) {
   const missingHc = !hasHistoriaClinicaInicial(patient);
 
-  const alergiasTexto =
-    (typeof patient.historiaClinicaNom004?.alergias === 'string' && patient.historiaClinicaNom004.alergias.trim()) ||
-    (typeof patient.alergias === 'string' && patient.alergias.trim()) ||
-    (typeof patient.acheSwift?.data?.alergias_lista === 'string' && (patient.acheSwift.data.alergias_lista as string).trim()) ||
-    '';
-  
-  const tieneAlergias =
-    Boolean(alergiasTexto) &&
-    !alergiasTexto.toLowerCase().includes('negad') &&
-    !alergiasTexto.toLowerCase().includes('ningun') &&
-    !alergiasTexto.toLowerCase().includes('sin alergias');
+  const { text: alergiasTexto, isAlert: tieneAlergias } = allergyAlertText(patient);
 
   const { requests: labRequests } = useAuxiliaryRequests(patient.id);
   const pendingRequests = labRequests.filter(r => r.status === 'pendiente');

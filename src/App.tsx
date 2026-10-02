@@ -381,9 +381,10 @@ export default function App() {
   const handleSectionChange = useCallback(
     (section: AppSection) => {
       attention.dismissSection(section);
+      selectPatient('');
       setActiveSection(section);
     },
-    [attention, setActiveSection],
+    [attention, setActiveSection, selectPatient],
   );
 
   const handleOpenAttentionItem = useCallback(

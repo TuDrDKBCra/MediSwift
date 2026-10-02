@@ -8,7 +8,7 @@ import {
   Search,
   User
 } from 'lucide-react';
-import { formatReceptionDateTime, waitMinutesSince } from '../../utils/datetime';
+import { formatReceptionDateTime, formatWaitDuration, waitMinutesSince } from '../../utils/datetime';
 import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
@@ -69,11 +69,13 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
           </div>
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={onCodeRed}
-              className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-red-600/20 flex items-center gap-2 transition-all transform hover:scale-105"
+              className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-lg border border-red-700/70 bg-red-950/40 text-red-100 hover:bg-red-900/60 font-bold text-sm transition"
+              title="Activar código rojo"
             >
-              <AlertTriangle className="w-5 h-5 animate-pulse" />
-              CÓDIGO ROJO (Pánico)
+              <AlertTriangle className="w-4 h-4" />
+              Código rojo
             </button>
           </div>
         </div>
@@ -108,9 +110,9 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Buscar paciente o folio..."
-                aria-label="Buscar paciente o folio"
-                className="pl-9 pr-4 py-2 min-h-11 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                placeholder="Nombre o folio"
+                aria-label="Buscar paciente por nombre o folio"
+                className="w-56 sm:w-72 pl-9 pr-4 py-2 min-h-11 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
               />
             </div>
           </div>
@@ -151,7 +153,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
                       <div className="text-right">
                         <div className={`flex items-center gap-1.5 font-mono text-sm ${isOverdue ? 'text-red-600 font-bold animate-pulse' : 'text-slate-600 dark:text-slate-300'}`}>
                           <Clock className="w-4 h-4" />
-                          {waitMins == null ? '—' : `${waitMins} min`}
+                          {formatWaitDuration(waitMins)}
                         </div>
                         <div className="text-[10px] text-slate-400 mt-0.5">Esperando desde {formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion).full}</div>
                       </div>

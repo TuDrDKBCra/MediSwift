@@ -105,6 +105,19 @@ export function waitMinutesSince(fechaIngreso?: string, horaRecepcion?: string, 
   return Math.max(0, mins);
 }
 
+/** Espera compacta para lista de triage (PHEDS: tiempos legibles, no 15911 min). */
+export function formatWaitDuration(minutes: number | null | undefined): string {
+  if (minutes == null || !Number.isFinite(minutes)) return '—';
+  const mins = Math.max(0, Math.floor(minutes));
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  const remMin = mins % 60;
+  if (hours < 24) return remMin ? `${hours} h ${remMin} min` : `${hours} h`;
+  const days = Math.floor(hours / 24);
+  const remH = hours % 24;
+  return remH ? `${days} d ${remH} h` : `${days} d`;
+}
+
 export function formatReceptionDateTime(fechaIngreso: string, horaRecepcion?: string) {
   try {
     const d = new Date(fechaIngreso);

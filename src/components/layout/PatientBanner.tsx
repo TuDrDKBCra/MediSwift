@@ -16,11 +16,11 @@ import {
   ChevronUp,
 } from '../../constants/icons.tsx';
 import {
-  STATUS_CONFIG,
   getWorkflowTransitions,
   statusChoicesFor,
 } from '../../constants/patientStatus';
 import { displayFolio } from '../../utils/patientFolio';
+import { allergyAlertText } from '../../utils/patientAllergies';
 import { StaffAssignmentBar } from '../StaffAssignmentBar';
 
 interface Props {
@@ -84,22 +84,10 @@ export function PatientBanner({
     });
   };
   const { fecha, hora } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
-  const statusInfo = STATUS_CONFIG[patient.estado] || STATUS_CONFIG['Registrado'];
   const transitions = getWorkflowTransitions(patient);
   const statusChoices = statusChoicesFor(patient);
 
-  // Detección de alergias para Cintillo de Seguridad
-  const alergiasTexto =
-    (typeof patient.historiaClinicaNom004?.alergias === 'string' && patient.historiaClinicaNom004.alergias.trim()) ||
-    (typeof patient.alergias === 'string' && patient.alergias.trim()) ||
-    (typeof patient.acheSwift?.data?.alergias_lista === 'string' && (patient.acheSwift.data.alergias_lista as string).trim()) ||
-    '';
-
-  const tieneAlergias =
-    Boolean(alergiasTexto) &&
-    !alergiasTexto.toLowerCase().includes('negad') &&
-    !alergiasTexto.toLowerCase().includes('ningun') &&
-    !alergiasTexto.toLowerCase().includes('sin alergias');
+  const { text: alergiasTexto, isAlert: tieneAlergias } = allergyAlertText(patient);
 
   // Cálculo de tiempo transcurrido desde la recepción
   const tiempoTranscurrido = useMemo(() => {
@@ -165,9 +153,6 @@ export function PatientBanner({
               ☰ <span className="hidden xs:inline sm:inline">Cola</span>
             </button>
           )}
-          <span className="text-[10px] uppercase tracking-widest text-teal-300 font-black hidden md:inline px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30">
-            Paciente Activo
-          </span>
           <div className="flex items-center gap-1.5 min-w-0">
             <h2 className="text-sm sm:text-base lg:text-lg font-black truncate tracking-tight max-w-[180px] sm:max-w-[280px] md:max-w-none">{patient.nombre}</h2>
             {(onPrevPatient || onNextPatient) && (
@@ -196,12 +181,9 @@ export function PatientBanner({
               </div>
             )}
           </div>
+          <span className="text-[11px] font-mono text-slate-300 hidden sm:inline shrink-0">{displayFolio(patient)}</span>
           <span className={`px-2.5 py-0.5 text-xs rounded-full font-black shadow-sm shrink-0 ${prioridadStyles[patient.prioridad]}`}>
             {patient.prioridad}
-          </span>
-          {/* Badge del estatus actual */}
-          <span className={`text-xs px-2.5 py-0.5 rounded-lg font-bold shadow-sm border shrink-0 ${statusInfo.badgeClass}`}>
-            {statusInfo.stepNumber ? `${statusInfo.stepNumber}. ` : ''}{patient.estado}
           </span>
 
           {/* Chip de Alergias Prominente de Seguridad */}
@@ -213,7 +195,7 @@ export function PatientBanner({
             }`}
             title={tieneAlergias ? `Alergias registradas: ${alergiasTexto}` : 'Sin alergias registradas o negadas'}
           >
-            {tieneAlergias ? `⚠️ Alergias: ${alergiasTexto.slice(0, 24)}${alergiasTexto.length > 24 ? '…' : ''}` : '✓ Sin alergias'}
+            {tieneAlergias ? `Alergias: ${alergiasTexto.slice(0, 24)}${alergiasTexto.length > 24 ? '…' : ''}` : 'Sin alergias'}
           </span>
 
           {/* Tiempo transcurrido en hospital */}
@@ -227,10 +209,6 @@ export function PatientBanner({
             </span>
           )}
 
-          {/* Folio */}
-          <span className="text-[11px] font-mono text-slate-300 hidden sm:inline shrink-0">{displayFolio(patient)}</span>
-
-          
           {onSavePatient && (
             <div className="w-full basis-full sm:basis-auto sm:w-auto order-last sm:order-none">
               <StaffAssignmentBar
