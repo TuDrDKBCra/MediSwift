@@ -425,8 +425,8 @@ export function AppSidebar({
           className={`p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[44px] min-w-[44px] flex items-center justify-center ${
             !isExpanded ? 'mx-auto' : ''
           }`}
-          title={!isExpanded ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
-          aria-label={!isExpanded ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
+          title={isPinned ? 'Desfijar barra lateral' : 'Fijar barra lateral (mantener expandida)'}
+          aria-label={isPinned ? 'Desfijar barra lateral' : 'Fijar barra lateral'}
           aria-expanded={isExpanded}
         >
           <Menu className="w-4 h-4" />
