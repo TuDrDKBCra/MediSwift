@@ -288,6 +288,7 @@ export function SegurosHub({
 
           {activeSelectedPatient ? (
             <InformeAseguradoraTab
+              key={activeSelectedPatient.id}
               patient={activeSelectedPatient}
               theme={theme}
               readOnly={!canOpenPatientInforme}

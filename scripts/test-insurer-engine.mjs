@@ -1150,5 +1150,11 @@ await t('autollenar: sin aseguradora reconocida y sin elección no se ofrece «A
   assert.ok(/needsInsurerPick \? '' : insurers\[0\]\?\.id/.test(inf), 'no resalta una compañía por defecto');
 });
 
+console.log('\n[v41·2b] La compañía elegida a mano no se arrastra a otro paciente');
+await t('SegurosHub monta InformeAseguradoraTab con key=paciente (reinicia la compañía elegida, sincronización y avisos)', () => {
+  const hub = fs.readFileSync(path.join(root, 'src/components/SegurosHub.tsx'), 'utf8');
+  assert.ok(/<InformeAseguradoraTab\s+key=\{activeSelectedPatient\.id\}/.test(hub));
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }
