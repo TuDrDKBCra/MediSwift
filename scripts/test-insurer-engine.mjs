@@ -1084,5 +1084,11 @@ await t('ClinicalErrorBoundary fuerza outline azul 700 sin box-shadow (pisa .dar
   assert.ok(/\.dark \.his-btn:focus-visible/.test(css), 'la regla global sigue existiendo para el resto de la app');
 });
 
+console.log('\n[v41·5f] ClinicalErrorBoundary: foco en el primer montaje');
+await t('componentDidMount enfoca el título cuando ya hay error al montar (la comprobación en navegador está en el arnés)', () => {
+  const src = fs.readFileSync(path.join(root, 'src/components/layout/ClinicalErrorBoundary.tsx'), 'utf8');
+  assert.ok(/componentDidMount\(\) \{[^}]*this\.state\.error\) this\.titleRef\.current\?\.focus\(\)/s.test(src));
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }

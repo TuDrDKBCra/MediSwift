@@ -34,6 +34,11 @@ export class ClinicalErrorBoundary extends Component<Props, State> {
     console.error('Error en historia clínica:', error, info.componentStack);
   }
 
+  componentDidMount() {
+    // Si el error ocurre en el primer montaje no hay componentDidUpdate: sin esto el foco se quedaría en <body>.
+    if (this.state.error) this.titleRef.current?.focus();
+  }
+
   componentDidUpdate(_prev: Props, prevState: State) {
     // Al aparecer un error (nuevo o el mismo tras «Reintentar»), el foco pasa al título para que lectores de pantalla y teclado lo encuentren.
     if (this.state.error && this.state.error !== prevState.error) this.titleRef.current?.focus();
