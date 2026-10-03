@@ -68,7 +68,10 @@ export function InformeAseguradoraTab({
   const isQualitas = (n.includes('qualitas') || n.includes('quálitas')) || isQualitasSalud;
   const isChubb = n.includes('chubb');
   const onlyHc = isOnlyHistoriaClinicaInsurer(insurer?.nombre ?? patient.aseguradora ?? '');
-  const isAutoFillable = isQualitas || isChubb;
+  // Paciente sin aseguradora reconocida (Particular, Desconocido, sin asignar) y sin elección manual:
+  // el listado cae a la primera compañía, pero NO debe ofrecerse autollenar esa por defecto.
+  const needsInsurerPick = !selected && !patientInsurer && insurers.length > 0;
+  const isAutoFillable = (isQualitas || isChubb) && !needsInsurerPick;
   const activeFormat = pdfFormats.find((f) => f.id === formatId);
 
   const validation = useMemo(
@@ -337,7 +340,7 @@ export function InformeAseguradoraTab({
                 setFormatId('');
               }}
               className={`p-3 rounded-lg border text-left text-sm transition min-h-[64px] ${FOCUS_RING} ${
-                (selected || patientInsurer?.id || insurers[0]?.id) === a.id
+                (selected || patientInsurer?.id || (needsInsurerPick ? '' : insurers[0]?.id)) === a.id
                   ? 'border-sky-500 bg-sky-50 dark:bg-slate-700 ring-1 ring-sky-400/50'
                   : `${theme.panel} hover:border-mdc-teal`
               }`}
@@ -352,6 +355,18 @@ export function InformeAseguradoraTab({
           <div className="p-4 text-center text-sm text-slate-500">Cargando formatos…</div>
         ) : (
           <>
+            {needsInsurerPick && !onlyHc && (
+              <div
+                className="p-4 rounded-lg border border-slate-300 dark:border-slate-600 mb-4"
+                data-testid="informe-elegir-compania"
+              >
+                <p className={`text-xs ${theme.muted}`}>
+                  Este paciente no tiene una aseguradora reconocida ({patient.aseguradora || 'sin aseguradora'}).
+                  Elija arriba la <strong>compañía del informe</strong> para ver el botón de autollenado.
+                </p>
+              </div>
+            )}
+
             {isAutoFillable && !onlyHc && (
               <div className="p-4 rounded-lg border border-sky-500/40 bg-sky-500/10 mb-4">
                 <p className={`text-xs mb-3 ${theme.muted}`}>
