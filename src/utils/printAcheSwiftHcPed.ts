@@ -182,6 +182,31 @@ export function printAcheSwiftHcPed(
   const medCedula = profile?.cedulaProfesional || patient.notaFirma?.cedula || (acheData.med_cedula as string) || '—';
   const medEspecialidad = profile?.especialidad || (acheData.med_universidad as string) || 'Pediatría';
   
+  // Exploración capturada en el editor (un solo cuadro): se imprime como bloque único «Exploración física».
+  const exploracionCapturada = String(acheData.ef_bloque_unico ?? '').trim();
+  const exploracionHtml = exploracionCapturada
+    ? [
+        renderField('Exploración física', exploracionCapturada, true),
+        ...([
+          ['Habitus / estado general', 'habitus'], ['Cabeza / fontanelas / cuello', 'ef_cabeza'], ['Tórax / pulmones', 'ef_torax'],
+          ['Cardiovascular', 'ef_cv'], ['Abdomen', 'ef_abd'], ['Genitales / tanner (si aplica)', 'ef_gen'],
+          ['Extremidades / caderas / columna', 'ef_ext'], ['Neurológico / reflejos', 'ef_neuro'], ['Piel y anexos', 'ef_piel'],
+        ] as const)
+          .filter(([, k]) => String(acheData[k] ?? '').trim())
+          .map(([label, k]) => renderField(label, acheData[k], true)),
+      ].join('\n')
+    : `
+      ${renderField('Habitus / estado general', acheData.habitus, true)}
+      ${renderField('Cabeza / fontanelas / cuello', acheData.ef_cabeza, true)}
+      ${renderField('Tórax / pulmones', acheData.ef_torax, true)}
+      ${renderField('Cardiovascular', acheData.ef_cv, true)}
+      ${renderField('Abdomen', acheData.ef_abd, true)}
+      ${renderField('Genitales / tanner (si aplica)', acheData.ef_gen, true)}
+      ${renderField('Extremidades / caderas / columna', acheData.ef_ext, true)}
+      ${renderField('Neurológico / reflejos', acheData.ef_neuro, true)}
+      ${renderField('Piel y anexos', acheData.ef_piel, true)}
+`;
+
   const win = window.open('', '_blank', 'width=940,height=1100,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');
   if (!win) {
     alert('Permita ventanas emergentes para visualizar la Nota.');
@@ -304,15 +329,7 @@ export function printAcheSwiftHcPed(
       ${renderField('Percentil peso / talla / PC', acheData.ped_percentiles)}
     </div>
     <div class="grid">
-      ${renderField('Habitus / estado general', acheData.habitus, true)}
-      ${renderField('Cabeza / fontanelas / cuello', acheData.ef_cabeza, true)}
-      ${renderField('Tórax / pulmones', acheData.ef_torax, true)}
-      ${renderField('Cardiovascular', acheData.ef_cv, true)}
-      ${renderField('Abdomen', acheData.ef_abd, true)}
-      ${renderField('Genitales / tanner (si aplica)', acheData.ef_gen, true)}
-      ${renderField('Extremidades / caderas / columna', acheData.ef_ext, true)}
-      ${renderField('Neurológico / reflejos', acheData.ef_neuro, true)}
-      ${renderField('Piel y anexos', acheData.ef_piel, true)}
+      ${exploracionHtml}
     </div>
 
     <div class="sec">10. ESTUDIOS DE LABORATORIO Y GABINETE</div>

@@ -275,6 +275,8 @@ export function printResumenDerechohabiencia(
   logoSrc?: string,
   physician?: PrintPhysician,
   htmlBody?: string,
+  /** Título y destinatario capturados en el editor de formatos (opcionales). */
+  headerOverride?: { title?: string; recipient?: string },
 ) {
   const win = window.open('', '_blank', 'width=850,height=1100');
   if (!win) {
@@ -282,6 +284,8 @@ export function printResumenDerechohabiencia(
     return;
   }
 
+  const docTitle = headerOverride?.title?.trim() || 'Resumen Médico de Atención';
+  const docRecipient = headerOverride?.recipient?.trim() || 'A quien corresponda';
   const fechaAtencion = formatFechaAtencion(patient);
   const paragraphs = generateSoapSummary(patient);
   const bodyHtml = htmlBody && /<[a-z][\s\S]*>/i.test(htmlBody)
@@ -455,8 +459,8 @@ export function printResumenDerechohabiencia(
       </div>
     </div>
     <div class="header-right">
-      <div class="doc-title">Resumen Médico de Atención</div>
-      <div class="doc-subtitle">A quien corresponda</div>
+      <div class="doc-title">${escapeHtml(docTitle)}</div>
+      <div class="doc-subtitle">${escapeHtml(docRecipient)}</div>
     </div>
   </div>
 

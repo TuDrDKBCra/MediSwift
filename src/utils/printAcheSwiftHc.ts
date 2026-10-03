@@ -367,6 +367,35 @@ export function printAcheSwiftHistoriaClinica(
   const medEspecialidad = profile?.especialidad || (acheData.med_caracter as string) || 'Medicina General';
   const medFecha = patient.notaFirma?.at ? new Date(patient.notaFirma.at).toLocaleString('es-MX') : new Date().toLocaleString('es-MX');
 
+  // Si el médico capturó la exploración en el editor de formatos (un solo cuadro), se imprime
+  // ese texto como un único bloque «Exploración física» y NO los textos normales por defecto
+  // de los campos sueltos (NOM-004: no registrar como explorado lo que nadie exploró).
+  const exploracionCapturada = String(acheData.ef_bloque_unico ?? '').trim();
+  const exploracionHtml = exploracionCapturada
+    ? [
+        renderField('Exploración física', exploracionCapturada, true),
+        ...([
+          ['Habitus exterior', 'habitus'], ['Piel y anexos', 'ef_piel'], ['Cabeza y cuello', 'ef_cabeza'],
+          ['Tórax / Pulmones', 'ef_torax'], ['Cardiovascular', 'ef_cv'], ['Abdomen', 'ef_abd'],
+          ['Genitales', 'ef_gen'], ['Extremidades', 'ef_ext'], ['Neurológico', 'ef_neuro'],
+          ['Columna / Músculo-esquelético', 'ef_columna'],
+        ] as const)
+          .filter(([, k]) => String(acheData[k] ?? '').trim())
+          .map(([label, k]) => renderField(label, acheData[k], true)),
+      ].join('\n')
+    : `
+      ${renderField('Habitus exterior (edad aparente, marcha, actitud, orientación x3, Glasgow)', (acheData.habitus as string) || 'Paciente consciente, orientado en tiempo, espacio y persona, marcha conservada, adecuado estado hidroelectrolítico.', true)}
+      ${renderField('Piel y anexos', (acheData.ef_piel as string) || 'Normotérmica, adecuada coloración e hidratación.', true)}
+      ${renderField('Cabeza y cuello', (acheData.ef_cabeza as string) || 'Normocéfalo, pupilas isocóricas normorreflecticas, cuello sin adenomegalias.', true)}
+      ${renderField('Tórax / Pulmones', (acheData.ef_torax as string) || 'Campos pulmonares bien ventilados, sin estertores ni sibilancias.', true)}
+      ${renderField('Cardiovascular', (acheData.ef_cv as string) || 'Ruidos cardiacos rítmicos de buen tono e intensidad, sin soplos.', true)}
+      ${renderField('Abdomen', (acheData.ef_abd as string) || 'Blando, depresible, no doloroso a la palpación, ruidos hidroaéreos presentes.', true)}
+      ${renderField('Genitales', (acheData.ef_gen as string) || 'Diferidos / acorde a edad y sexo.', true)}
+      ${renderField('Extremidades', (acheData.ef_ext as string) || 'Simétricas, pulsos periféricos presentes, llenado capilar inmediato.', true)}
+      ${renderField('Neurológico', (acheData.ef_neuro as string) || 'Funciones mentales conservadas, pares craneales íntegros, sin datos de focalización.', true)}
+      ${renderField('Columna / Músculo-esquelético', (acheData.ef_columna as string) || nota.exploracionFisica || 'Sin deformidades ni dolor a la movilización.', true)}
+`;
+
   const win = window.open('', '_blank', 'width=940,height=1100,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');
   if (!win) {
     alert('Permita ventanas emergentes para visualizar la Historia Clínica.');
@@ -605,16 +634,7 @@ export function printAcheSwiftHistoriaClinica(
       ${renderField('SatO₂', sato2 ? `${sato2} %` : '—')}
     </div>
     <div class="grid">
-      ${renderField('Habitus exterior (edad aparente, marcha, actitud, orientación x3, Glasgow)', (acheData.habitus as string) || 'Paciente consciente, orientado en tiempo, espacio y persona, marcha conservada, adecuado estado hidroelectrolítico.', true)}
-      ${renderField('Piel y anexos', (acheData.ef_piel as string) || 'Normotérmica, adecuada coloración e hidratación.', true)}
-      ${renderField('Cabeza y cuello', (acheData.ef_cabeza as string) || 'Normocéfalo, pupilas isocóricas normorreflecticas, cuello sin adenomegalias.', true)}
-      ${renderField('Tórax / Pulmones', (acheData.ef_torax as string) || 'Campos pulmonares bien ventilados, sin estertores ni sibilancias.', true)}
-      ${renderField('Cardiovascular', (acheData.ef_cv as string) || 'Ruidos cardiacos rítmicos de buen tono e intensidad, sin soplos.', true)}
-      ${renderField('Abdomen', (acheData.ef_abd as string) || 'Blando, depresible, no doloroso a la palpación, ruidos hidroaéreos presentes.', true)}
-      ${renderField('Genitales', (acheData.ef_gen as string) || 'Diferidos / acorde a edad y sexo.', true)}
-      ${renderField('Extremidades', (acheData.ef_ext as string) || 'Simétricas, pulsos periféricos presentes, llenado capilar inmediato.', true)}
-      ${renderField('Neurológico', (acheData.ef_neuro as string) || 'Funciones mentales conservadas, pares craneales íntegros, sin datos de focalización.', true)}
-      ${renderField('Columna / Músculo-esquelético', (acheData.ef_columna as string) || nota.exploracionFisica || 'Sin deformidades ni dolor a la movilización.', true)}
+      ${exploracionHtml}
     </div>
 
     <!-- 10. ESTUDIOS -->

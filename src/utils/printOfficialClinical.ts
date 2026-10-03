@@ -3,7 +3,7 @@ import type { UserProfile } from '../types/auth';
 import type { ClinicalEvent } from '../types/clinical';
 import type { ClinicalEventType } from '../constants/clinicalWorkflow';
 import { CLINICAL_EVENT_LABELS } from '../constants/clinicalWorkflow';
-import { parseNotaFromPatient } from '../types/nom004';
+import { parseNotaFromPatient, type NotaMedicaNom004 } from '../types/nom004';
 import { openPrintableClinicalPopup } from './printDocumentPopup';
 import { printAcheSwiftHistoriaClinica } from './printAcheSwiftHc';
 import { printAcheSwiftNotaEvolucion } from './printAcheSwiftEvol';
@@ -37,6 +37,7 @@ import {
   HOSPITAL_PHONE,
   HOSPITAL_TAGLINE,
 } from '../constants/hospitalBranding';
+import { TEMPLATE_NOTA_RESUMEN } from '../constants/clinicalTemplates';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
 
@@ -340,6 +341,103 @@ function printAcheMirror(
   return false;
 }
 
+/**
+ * Los formatos "espejo Ache-Swift" (HC adulto/pediátrica/RN y nota de evolución) leen
+ * del expediente guardado (nota NOM-004 + patient.acheSwift.data), no de lo que el usuario
+ * está capturando en el editor de formatos. Esta función superpone los valores del editor
+ * sobre una copia de nota/paciente para que la ventana de impresión salga LLENA.
+ */
+const HC_NOTA_KEYS = [
+  'motivoConsulta',
+  'padecimientoActual',
+  'antecedentesHeredofamiliares',
+  'antecedentesPersonalesNoPatologicos',
+  'antecedentesPersonalesPatologicos',
+  'interrogatorioAparatosSistemas',
+  'exploracionFisica',
+  'estudiosAuxiliares',
+  'diagnostico',
+  'tratamientoPlan',
+] as const;
+
+/** clave de nota NOM-004 → claves de patient.acheSwift.data que la ocultarían al imprimir. */
+const HC_ACHE_ALIASES: Record<string, string[]> = {
+  motivoConsulta: ['motivo'],
+  padecimientoActual: ['padecimiento'],
+  antecedentesHeredofamiliares: ['ahf_otros'],
+  antecedentesPersonalesNoPatologicos: ['apnp_otros'],
+  antecedentesPersonalesPatologicos: ['app_otros'],
+  interrogatorioAparatosSistemas: ['dig_det'],
+  estudiosAuxiliares: ['estudios'],
+  diagnostico: ['dx'],
+  tratamientoPlan: ['plan'],
+};
+
+const EVOL_MAP: Record<string, { nota: keyof NotaMedicaNom004; ache: string }> = {
+  subjetivo: { nota: 'padecimientoActual', ache: 'ne_evolucion' },
+  objetivo: { nota: 'estudiosAuxiliares', ache: 'ne_labs' },
+  analisis: { nota: 'diagnostico', ache: 'ne_dx' },
+  plan: { nota: 'tratamientoPlan', ache: 'ne_tratamiento' },
+  pronostico: { nota: 'pronostico', ache: 'ne_pronostico' },
+};
+
+export function applyEditorValuesToAcheSwift(
+  patient: Patient,
+  nota: NotaMedicaNom004,
+  templateId: string,
+  vals: Record<string, string>,
+): { patient: Patient; nota: NotaMedicaNom004 } {
+  const outNota: NotaMedicaNom004 = { ...nota };
+  const ache: Record<string, unknown> = {
+    ...((patient.acheSwift?.data as Record<string, unknown> | undefined) || {}),
+  };
+  const setNota = (k: keyof NotaMedicaNom004, v: string) => {
+    (outNota as unknown as Record<string, unknown>)[k as string] = v;
+  };
+
+  if (templateId === 'nota_evolucion') {
+    for (const [field, m] of Object.entries(EVOL_MAP)) {
+      if (typeof vals[field] !== 'string' || !vals[field].trim()) continue;
+      setNota(m.nota, vals[field]);
+      ache[m.ache] = vals[field];
+    }
+    if (typeof vals.pronostico === 'string' && vals.pronostico.trim()) ache.pronostico = vals.pronostico;
+  } else {
+    for (const k of HC_NOTA_KEYS) {
+      // Editor vacío en un campo => se conserva lo guardado en el expediente.
+      if (typeof vals[k] !== 'string' || !vals[k].trim()) continue;
+      setNota(k, vals[k]);
+      for (const alias of HC_ACHE_ALIASES[k] || []) ache[alias] = vals[k];
+    }
+    // La exploración del editor es UN solo cuadro: se imprime como bloque único y las
+    // plantillas no deben rellenar los aparatos sueltos con textos «normales» por defecto.
+    if (typeof vals.exploracionFisica === 'string' && vals.exploracionFisica.trim()) {
+      ache.ef_bloque_unico = vals.exploracionFisica;
+      ache.rn_ef = vals.exploracionFisica; // HC recién nacido (campo único de exploración)
+    }
+  }
+
+  const outPatient: Patient = {
+    ...patient,
+    acheSwift: {
+      rev: patient.acheSwift?.rev ?? 0,
+      savedAt: patient.acheSwift?.savedAt ?? '',
+      source: patient.acheSwift?.source ?? 'medi-swift',
+      data: ache,
+    },
+  };
+  return { patient: outPatient, nota: outNota };
+}
+
+function textToParagraphsHtml(...chunks: (string | undefined)[]): string {
+  return chunks
+    .map((c) => (c || '').trim())
+    .filter(Boolean)
+    .flatMap((c) => c.split(/\n{2,}/))
+    .map((par) => `<p>${escapeHtml(par).replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
 /** Formatos del editor de plantillas oficiales. */
 export function printOfficialByTemplateId(
   patient: Patient,
@@ -424,17 +522,17 @@ export function printOfficialByTemplateId(
       );
       return true;
     case 'nota_hc':
-      printAcheSwiftHistoriaClinica(patient, nota, opts?.profile);
-      return true;
     case 'nota_hc_ped':
-      printAcheSwiftHcPed(patient, nota, opts?.profile);
-      return true;
     case 'nota_hc_rn':
-      printAcheSwiftHcRn(patient, nota, opts?.profile);
+    case 'nota_evolucion': {
+      // Imprimir lo capturado en el editor, no solo lo ya guardado en el expediente.
+      const filled = applyEditorValuesToAcheSwift(patient, nota, templateId, vals);
+      if (templateId === 'nota_hc') printAcheSwiftHistoriaClinica(filled.patient, filled.nota, opts?.profile);
+      else if (templateId === 'nota_hc_ped') printAcheSwiftHcPed(filled.patient, filled.nota, opts?.profile);
+      else if (templateId === 'nota_hc_rn') printAcheSwiftHcRn(filled.patient, filled.nota, opts?.profile);
+      else printAcheSwiftNotaEvolucion(filled.patient, filled.nota, opts?.profile, vals.subjetivo);
       return true;
-    case 'nota_evolucion':
-      printAcheSwiftNotaEvolucion(patient, nota, opts?.profile, vals.subjetivo);
-      return true;
+    }
     case 'nota_ingreso':
     case 'nota_egreso':
     case 'nota_triage':
@@ -462,9 +560,21 @@ export function printOfficialByTemplateId(
         physician,
       );
       return true;
-    case 'nota_resumen':
-      printResumenDerechohabiencia(patient, undefined, physician);
+    case 'nota_resumen': {
+      // Reposo y cláusula de validez vienen precargados con texto genérico: solo se imprimen
+      // si el médico los modificó (valor distinto al predeterminado de la plantilla).
+      const dflt = TEMPLATE_NOTA_RESUMEN.defaultFields;
+      const edited = (k: string) => {
+        const v = (vals[k] || '').trim();
+        return v && v !== (dflt[k] || '').trim() ? v : '';
+      };
+      const body = textToParagraphsHtml(vals.cuerpoResumen, edited('diasReposo'), edited('observaciones'));
+      printResumenDerechohabiencia(patient, undefined, physician, body || undefined, {
+        title: vals.titulo,
+        recipient: vals.destinatario,
+      });
       return true;
+    }
     default:
       return false;
   }
