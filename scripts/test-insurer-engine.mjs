@@ -1120,5 +1120,11 @@ await t('encabezados del panel «Más» y pista de los atajos de Seguros usan 11
   assert.ok(!/text-\[10px\] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1\.5/.test(nav));
 });
 
+console.log('\n[v41·6a] Pie de impresión legible');
+await t('pie «Confidencial» de impresión: 9 px y #555 (no 8.5 px #777)', () => {
+  const src = fs.readFileSync(path.join(root, 'src/utils/printOfficialClinical.ts'), 'utf8');
+  assert.ok(/font-size:9px;color:#555">Confidencial/.test(src) && !/font-size:8\.5px;color:#777/.test(src));
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }

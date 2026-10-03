@@ -199,7 +199,7 @@ function asHeader(title: string): string {
   return `<div class="as-header"><img src="${HOSPITAL_LOGO_BASE64}" alt="${escapeHtml(HOSPITAL_NAME)}"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(HOSPITAL_NAME)} — ${escapeHtml(HOSPITAL_TAGLINE.split('—')[0].trim())}</p></div>`;
 }
 function asFooter(): string {
-  return `<div class="as-footer"><div style="font-weight:700">${escapeHtml(HOSPITAL_NAME)}</div><div>${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div><div style="font-size:8.5px;color:#777">Confidencial · ${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div></div>`;
+  return `<div class="as-footer"><div style="font-weight:700">${escapeHtml(HOSPITAL_NAME)}</div><div>${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div><div style="font-size:9px;color:#555">Confidencial · ${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div></div>`;
 }
 function asPatientId(patient: Patient): string {
   const sexo = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—';
