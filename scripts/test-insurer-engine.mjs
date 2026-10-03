@@ -1105,5 +1105,12 @@ await t('todo shortLabel está contenido en su nombre accesible; «Chat» ya no 
   assert.ok(/aria-label=\{sectionAccessibleName\(s\)\}/.test(nav) && !/aria-label=\{s\.label\}\s*>\s*<Icon/.test(nav));
 });
 
+console.log('\n[v41·5d] «Cerrar» del panel «Más» con foco cian');
+await t('el botón «Cerrar» del panel «Más» usa el FOCUS_RING cian del panel', () => {
+  const nav = fs.readFileSync(path.join(root, 'src/components/layout/MobileBottomNav.tsx'), 'utf8');
+  assert.ok(/\$\{FOCUS_RING\}`\}\s*aria-label="Cerrar"/.test(nav));
+  assert.ok(/focus-visible:outline-cyan-300/.test(nav.split('const FOCUS_RING')[1].split(';')[0]));
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }
