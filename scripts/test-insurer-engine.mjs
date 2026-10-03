@@ -1011,12 +1011,12 @@ await t('WCAG 2.5.3: el nombre accesible de los atajos contiene el texto visible
 });
 
 console.log('\n[v40·5] ClinicalErrorBoundary: «Sigue el error» y detalle técnico con teclado');
-await t('si «Reintentar» vuelve a fallar se muestra «Sigue el error» (texto visible, dentro de role=alert + aria-live); <pre> con tabIndex=0', () => {
+await t('si «Reintentar» vuelve a fallar se muestra «Sigue el error» (texto visible, dentro de role=alert, sin aria-live duplicado); <pre> con tabIndex=0', () => {
   const src = fs.readFileSync(path.join(root, 'src/components/layout/ClinicalErrorBoundary.tsx'), 'utf8');
   const alertAt = src.indexOf('role="alert"');
   const msgAt = src.indexOf('Sigue el error');
   assert.ok(alertAt > 0 && msgAt > alertAt, '«Sigue el error» debe estar dentro del contenedor role=alert');
-  assert.ok(/aria-live="assertive"/.test(src) && /stillFailing &&/.test(src));
+  assert.ok(!/aria-live=/.test(src) && /stillFailing &&/.test(src), 'v41: role=alert ya es assertive; sin aria-live duplicado');
   assert.ok(/attempts: s\.attempts \+ 1, retried: true/.test(src), 'Reintentar cuenta el intento');
   assert.ok(/this\.state\.error !== prevState\.error/.test(src), 'el foco vuelve al título también cuando el reintento falla');
   assert.ok(/<pre\s+tabIndex=\{0\}/.test(src) && /overflow-auto/.test(src));

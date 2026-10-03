@@ -81,7 +81,6 @@ export class ClinicalErrorBoundary extends Component<Props, State> {
         {stillFailing && (
           <p
             key={this.state.attempts}
-            aria-live="assertive"
             className="mt-2 rounded-lg border-l-4 border-red-700 bg-red-50 p-2 text-sm font-bold text-red-900"
           >
             Sigue el error: al reintentar, la pantalla volvió a fallar (intento {this.state.attempts}). Puede volver a
