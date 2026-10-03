@@ -1156,5 +1156,10 @@ await t('SegurosHub monta InformeAseguradoraTab con key=paciente (reinicia la co
   assert.ok(/<InformeAseguradoraTab\s+key=\{activeSelectedPatient\.id\}/.test(hub));
 });
 
+console.log('\n[v41·SW] Service worker');
+await t('public/sw.js: caché mediswift-shell-v41', () => {
+  assert.match(fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8'), /const CACHE = 'mediswift-shell-v41';/);
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }
