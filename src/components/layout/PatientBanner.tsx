@@ -3,6 +3,7 @@ import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatBirthDate, formatReceptionDateTime } from '../../utils/datetime';
+import { DateValue } from '../ui/DateValue';
 import { ageLabel } from '../../utils/patientAge';
 import { PatientScanLinks } from '../PatientScanLinks';
 import {
@@ -128,10 +129,10 @@ export function PatientBanner({
         ]
       : []),
     { label: 'Edad', value: ageLabel(patient) },
-    { label: 'Nacimiento', value: formatBirthDate(patient.fechaNacimiento) },
+    { label: 'Nacimiento', value: formatBirthDate(patient.fechaNacimiento), date: true },
     { label: 'Sexo', value: patient.sexo === 'M' ? 'Masc.' : patient.sexo === 'F' ? 'Fem.' : '—' },
-    { label: 'Hora recepción', value: hora, highlight: true },
-    { label: 'Fecha ingreso', value: fecha },
+    { label: 'Hora recepción', value: hora, highlight: true, date: true },
+    { label: 'Fecha ingreso', value: fecha, date: true },
     { label: 'Aseguradora', value: patient.aseguradora },
     { label: 'Póliza', value: patient.poliza || '—' },
     { label: 'Siniestro', value: patient.siniestro || '—' },
@@ -224,7 +225,7 @@ export function PatientBanner({
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="flex items-center gap-1.5 text-xs bg-slate-800/90 px-2.5 py-1.5 rounded-xl border border-slate-700">
-            <span className="text-mdc-gold font-black">{hora}</span>
+            <span className="text-mdc-gold font-black"><DateValue value={hora} /></span>
             <span className="text-slate-300 hidden sm:inline">recepción</span>
           </div>
 
@@ -281,7 +282,7 @@ export function PatientBanner({
 
             <div className="flex items-center gap-1">
               <span className={`text-[10px] uppercase tracking-wider font-extrabold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Ingreso:</span>
-              <span className="font-bold text-slate-900 dark:text-white">{fecha}</span>
+              <span className="font-bold text-slate-900 dark:text-white"><DateValue value={fecha} /></span>
             </div>
 
             <div className="flex items-center gap-1">
@@ -361,7 +362,7 @@ export function PatientBanner({
               : 'bg-white text-slate-950 border-slate-300 shadow-2xs'
           }`}
         >
-          {fields.map(({ label, value, mono, highlight }) => (
+          {fields.map(({ label, value, mono, highlight, date }) => (
             <div key={label} className="flex items-baseline gap-1">
               <span
                 className={`text-[10px] uppercase tracking-wider font-extrabold ${
@@ -381,7 +382,7 @@ export function PatientBanner({
                       : 'text-slate-900 font-bold'
                 }`}
               >
-                {value}
+                {date ? <DateValue value={value} /> : value}
               </span>
             </div>
           ))}

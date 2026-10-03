@@ -5,6 +5,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { Patient, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
 import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
+import { DateValue } from '../components/ui/DateValue';
 import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
 import { STATUS_CONFIG } from '../constants/patientStatus';
@@ -423,8 +424,8 @@ export function PatientsView({
                     </div>
                     <div>
                       <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Recepción</span>
-                      <span className="font-bold text-mdc-gold">{hora}</span>
-                      <span className={`block text-[9px] ${theme.muted}`}>{fecha}</span>
+                      <span className="font-bold text-mdc-gold"><DateValue value={hora} /></span>
+                      <span className={`block text-[9px] ${theme.muted}`}><DateValue value={fecha} /></span>
                     </div>
                     <div>
                       <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Aseguradora</span>
@@ -564,11 +565,11 @@ export function PatientsView({
                         {ageLabel(p)}
                       </td>
                       <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 text-xs cursor-pointer hidden xl:table-cell">
-                        {formatBirthDate(p.fechaNacimiento)}
+                        <DateValue value={formatBirthDate(p.fechaNacimiento)} />
                       </td>
                       <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer">
-                        <span className="font-bold text-mdc-gold">{hora}</span>
-                        <span className={`text-xs block ${theme.muted}`}>{fecha}</span>
+                        <span className="font-bold text-mdc-gold"><DateValue value={hora} /></span>
+                        <span className={`text-xs block ${theme.muted}`}><DateValue value={fecha} /></span>
                       </td>
                       <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer">
                         <span className={`px-2 py-0.5 rounded-full text-xs font-black shadow-sm ${prioridadStyles[p.prioridad]}`}>

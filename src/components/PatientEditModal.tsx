@@ -7,6 +7,7 @@ import { BrandLogo } from './BrandLogo';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
 import { PatientScanLinks } from './PatientScanLinks';
 import { ageFromBirthDate, formatBirthDate } from '../utils/datetime';
+import { DateValue } from './ui/DateValue';
 import { ageLabel, withSyncedAge } from '../utils/patientAge';
 import { uploadPatientDocument } from '../utils/patientDocuments';
 import { FolioSerialFields } from './patients/FolioSerialFields';
@@ -373,7 +374,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                 {fechaNacimiento ? ageLabel({ fechaNacimiento, edad: edadCalculada }) : `${patient.edad} años`}
               </div>
               {fechaNacimiento && (
-                <p className={`text-[10px] mt-1 ${theme.muted}`}>Nac. {formatBirthDate(fechaNacimiento)}</p>
+                <p className={`text-[10px] mt-1 ${theme.muted}`}>Nac. <DateValue value={formatBirthDate(fechaNacimiento)} /></p>
               )}
             </div>
           </div>

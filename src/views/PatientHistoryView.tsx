@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
 import { formatReceptionDateTime } from '../utils/datetime';
+import { DateValue } from '../components/ui/DateValue';
 import {
   SHIFT_LABELS,
   SHIFT_ORDER,
@@ -175,7 +176,7 @@ export function PatientHistoryView({ patients, theme, onSelect }: Props) {
                                   previewId === p.id ? 'bg-blue-50 dark:bg-slate-700/80' : ''
                                 }`}
                               >
-                                <td className="py-2.5 font-bold text-mdc-gold whitespace-nowrap">{hora}</td>
+                                <td className="py-2.5 font-bold text-mdc-gold whitespace-nowrap"><DateValue value={hora} /></td>
                                 <td className="py-2.5 font-mono text-mdc-blue text-xs">{p.id}</td>
                                 <td className="py-2.5 font-semibold">{p.nombre}</td>
                                 <td className="py-2.5 hidden sm:table-cell">{p.edad}</td>

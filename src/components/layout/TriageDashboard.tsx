@@ -9,6 +9,7 @@ import {
   User
 } from 'lucide-react';
 import { formatReceptionDateTime, formatWaitDuration, waitMinutesSince } from '../../utils/datetime';
+import { DateValue } from '../ui/DateValue';
 import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
@@ -155,7 +156,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
                           <Clock className="w-4 h-4" />
                           {formatWaitDuration(waitMins)}
                         </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">Esperando desde {formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion).full}</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">Esperando desde <DateValue value={formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion).full} /></div>
                       </div>
                       <button
                         type="button"

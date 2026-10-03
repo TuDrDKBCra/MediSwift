@@ -3,6 +3,7 @@ import { ESTADOS_PACIENTE } from '../../constants/catalogs';
 import { STATUS_CONFIG } from '../../constants/patientStatus';
 import { prioridadStyles } from '../../theme/hospitalTheme';
 import { formatReceptionDateTime } from '../../utils/datetime';
+import { DateValue } from '../ui/DateValue';
 import {  X } from '../../constants/icons';
 import { useRef, useCallback, useEffect, useState } from 'react';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
@@ -169,7 +170,7 @@ export function PatientSidebar({
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
-                    <span className="text-[10px] font-bold text-mdc-gold">{hora}</span>
+                    <span className="text-[10px] font-bold text-mdc-gold"><DateValue value={hora} /></span>
                     <span
                       className={`inline-block px-1.5 py-0.5 text-[10px] rounded-full font-bold ${pat.prioridad ? prioridadStyles[pat.prioridad] : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}
                     >

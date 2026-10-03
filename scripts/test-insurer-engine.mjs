@@ -15,6 +15,10 @@ import { detectInsurerTemplate } from '../src/utils/pdfFormHelpers.ts';
 import { isOnlyHistoriaClinicaInsurer } from '../src/constants/aseguradoras.ts';
 import { formatReceptionDateTime, formatBirthDate, formatDateOrDash, parseFlexibleDate, parseReceptionInstant } from '../src/utils/datetime.ts';
 import { buildDailyItinerary, NO_DATE_LABEL } from '../src/utils/dailyItinerary.ts';
+import { renderToStaticMarkup } from 'react-dom/server';
+import React, { createElement } from 'react';
+globalThis.React = React; // tsx compila JSX clásico fuera del tsconfig de la app
+import { DateValue } from '../src/components/ui/DateValue.tsx';
 import { segurosShortcutsFor } from '../src/utils/segurosShortcuts.ts';
 import { getAllowedSections, ROLE_LABELS } from '../src/constants/permissions.ts';
 import { resolveSegurosPatient } from '../src/utils/segurosPatient.ts';
@@ -1061,6 +1065,15 @@ await t('paciente sin fecha válida: «Sin fecha» al final en «Hoy»; fuera de
   assert.equal(ok.dateIso, iso); assert.match(ok.timeLabel, /10:15/);
   for (const mode of ['ayer', 'semana', 'mes']) assert.ok(!buildDailyItinerary(pts, [], { mode }).some((v) => v.patientId === 'BAD'), `fuera de «${mode}»`);
   assert.ok(!/\|\| new Date\(\);/.test(fs.readFileSync(path.join(root, 'src/utils/dailyItinerary.ts'), 'utf8').split('function patientTime')[1].split('NO_DATE_LABEL')[0]));
+});
+
+console.log('\n[v41·5c] «—» de fecha inválida: texto solo para lector «sin fecha»');
+await t('DateValue: «—» aria-hidden + sr-only «sin fecha»; fecha válida sin cambios; y se usa en el encabezado', () => {
+  const dash = renderToStaticMarkup(createElement(DateValue, { value: formatReceptionDateTime('Invalid Date', '').fecha }));
+  assert.match(dash, /<span aria-hidden="true">—<\/span><span class="sr-only">sin fecha<\/span>/);
+  assert.equal(renderToStaticMarkup(createElement(DateValue, { value: '28 sep 2026' })), '28 sep 2026');
+  const banner = fs.readFileSync(path.join(root, 'src/components/layout/PatientBanner.tsx'), 'utf8');
+  assert.ok(/<DateValue value=\{hora\}/.test(banner) && /<DateValue value=\{fecha\}/.test(banner) && /date \? <DateValue value=\{value\}/.test(banner));
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
