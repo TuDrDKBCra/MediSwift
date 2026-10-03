@@ -1132,5 +1132,23 @@ await t('FOCUS_RING anula ring y ring-offset en focus-visible (solo queda el con
   assert.ok(/focus-visible:ring-0/.test(src) && /focus-visible:ring-offset-0/.test(src) && /outline-\[3px\]/.test(src));
 });
 
+console.log('\n[v41·1-2] Bóveda de documentos y botón de autollenado');
+await t('bóveda: sin documento de demo, key por paciente, aviso honesto en role=status; sin descarga con url «#»', () => {
+  const v = fs.readFileSync(path.join(root, 'src/components/insurance/InsurerDocumentsVault.tsx'), 'utf8');
+  assert.ok(!/Carta_Garantia_\$\{/.test(v) && !/245 KB/.test(v) && /useState<VaultDoc\[\]>\(\[\]\)/.test(v), 'sin demo');
+  assert.ok(!/exitosamente a la póliza/.test(v) && /Adjuntado solo en esta sesión; no se guarda en el expediente/.test(v));
+  assert.ok(/role="status"/.test(v) && /doc\.url !== '#' &&/.test(v), 'región status y Descargar solo con archivo real');
+  assert.ok(/URL\.revokeObjectURL/.test(v), 'libera los blob: temporales');
+  assert.ok(!/ref=\{[^}]*\}[^>]*\bupload\(|uploadBytes|firebase\/storage/.test(v), 'no implementa guardado real');
+  const inf = fs.readFileSync(path.join(root, 'src/components/InformeAseguradoraTab.tsx'), 'utf8');
+  assert.ok(/<InsurerDocumentsVault key=\{patient\.id\} /.test(inf), 'estado reiniciado al cambiar de paciente');
+});
+await t('autollenar: sin aseguradora reconocida y sin elección no se ofrece «Autollenar informe PDF (…)» de la primera compañía', () => {
+  const inf = fs.readFileSync(path.join(root, 'src/components/InformeAseguradoraTab.tsx'), 'utf8');
+  assert.ok(/const needsInsurerPick = !selected && !patientInsurer && insurers\.length > 0;/.test(inf));
+  assert.ok(/const isAutoFillable = \(isQualitas \|\| isChubb\) && !needsInsurerPick;/.test(inf));
+  assert.ok(/needsInsurerPick \? '' : insurers\[0\]\?\.id/.test(inf), 'no resalta una compañía por defecto');
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }
