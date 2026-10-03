@@ -57,6 +57,7 @@ import { isKioskRoute, isPortalRoute } from './utils/kioskSanitizer';
 import { PublicKioskView } from './views/PublicKioskView';
 import { PublicPortalView } from './views/PublicPortalView';
 import { VisualInspectorTool } from './components/ui/VisualInspectorTool';
+import { restoreSegurosSubTab } from './engine/insurance/access';
 
 const IDENTITY_KEY = 'mediswift_session_identity';
 
@@ -169,16 +170,14 @@ export default function App() {
   const [isPlatformStatusOpen, setIsPlatformStatusOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [activeSegurosTab, setActiveSegurosTab] = useState<SegurosSubTab>(() => {
-    const saved = localStorage.getItem('mediswift_seguros_tab') as SegurosSubTab | null;
-    if (saved && ['cobranza', 'facturas', 'tabuladores', 'formatos', 'aseguradoras'].includes(saved)) {
-      return saved;
-    }
-    return 'cobranza';
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('mediswift_seguros_tab'); } catch { /* almacenamiento no disponible */ }
+    return restoreSegurosSubTab(saved);
   });
 
   const handleSegurosTabChange = useCallback((tab: SegurosSubTab) => {
     setActiveSegurosTab(tab);
-    localStorage.setItem('mediswift_seguros_tab', tab);
+    try { localStorage.setItem('mediswift_seguros_tab', tab); } catch { /* almacenamiento no disponible */ }
   }, []);
 
   // Global listener for Ctrl+K / Cmd+K Universal Search

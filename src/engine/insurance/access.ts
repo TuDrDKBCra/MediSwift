@@ -17,6 +17,14 @@ export function segurosSubTabsForRole(role: string | undefined | null): SegurosS
   return canOpenInsurerTemplates(role) ? [...SEGUROS_BASE_SUBTABS, 'plantillas'] : [...SEGUROS_BASE_SUBTABS];
 }
 
+/**
+ * Restaura la subpestaña guardada en localStorage (`mediswift_seguros_tab`). Valores desconocidos o viejos → 'cobranza'.
+ * El permiso por rol lo sigue aplicando SegurosHub (p. ej. «plantillas» sin acceso muestra el aviso), no esta función.
+ */
+export function restoreSegurosSubTab(saved: string | null | undefined): SegurosSubTabId {
+  return (['cobranza', 'informes', 'tarifario', 'plantillas'] as const).find((t) => t === saved) ?? 'cobranza';
+}
+
 export function isSegurosSubTabAllowed(role: string | undefined | null, tab: SegurosSubTabId): boolean {
   return segurosSubTabsForRole(role).includes(tab);
 }

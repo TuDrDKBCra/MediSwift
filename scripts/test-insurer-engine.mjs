@@ -1018,5 +1018,14 @@ await t('si «Reintentar» vuelve a fallar se muestra «Sigue el error» (texto 
   assert.ok(/min-h-\[44px\]/.test(src) && /outline-\[3px\]/.test(src));
 });
 
+console.log('\n[v41·3] Pestaña de Seguros persistente al recargar');
+await t('restoreSegurosSubTab restaura informes/plantillas/tarifario/cobranza y descarta valores viejos o inválidos', () => {
+  for (const tab of ['cobranza', 'informes', 'tarifario', 'plantillas']) assert.equal(E.restoreSegurosSubTab(tab), tab);
+  for (const bad of [null, undefined, '', 'facturas', 'tabuladores', 'formatos', 'aseguradoras', 'INFORMES', '__proto__']) assert.equal(E.restoreSegurosSubTab(bad), 'cobranza');
+  const app = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+  assert.ok(/restoreSegurosSubTab\(saved\)/.test(app), 'App.tsx usa restoreSegurosSubTab al iniciar');
+  assert.ok(!/\['cobranza', 'facturas'/.test(app), 'ya no queda la lista vieja de pestañas');
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }
