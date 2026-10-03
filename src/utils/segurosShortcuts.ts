@@ -10,10 +10,10 @@ export type SegurosShortcutTab = Extract<SegurosSubTabId, 'informes' | 'plantill
 
 export interface SegurosShortcut {
   tab: SegurosShortcutTab;
+  /** Texto visible. Es también el nombre accesible (WCAG 2.5.3: el nombre contiene el texto visible). */
   label: string;
+  /** Descripción visible; va en aria-describedby, no en el nombre. */
   hint: string;
-  /** Texto para lector de pantalla / búsqueda. */
-  ariaLabel: string;
   keywords: string;
 }
 
@@ -22,14 +22,12 @@ const SHORTCUTS: readonly SegurosShortcut[] = [
     tab: 'informes',
     label: 'Seguros · Informes',
     hint: 'Informe médico de aseguradora',
-    ariaLabel: 'Ir a Seguros, pestaña Informes',
     keywords: 'seguros informes informe aseguradora siniestro pdf quálitas qualitas chubb',
   },
   {
     tab: 'plantillas',
     label: 'Seguros · Plantillas',
     hint: 'Plantillas de aseguradoras',
-    ariaLabel: 'Ir a Seguros, pestaña Plantillas de aseguradoras',
     keywords: 'seguros plantillas formatos mapeo aseguradoras motor',
   },
 ];

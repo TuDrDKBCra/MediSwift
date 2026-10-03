@@ -980,13 +980,29 @@ await t('atajos por rol: coordinadora y administradora → Informes+Plantillas; 
 });
 await t('menú «Más» y búsqueda global: botones ≥ 44 px, etiquetas accesibles, foco de 3 px y cableado en App', () => {
   const nav = fs.readFileSync(path.join(root, 'src/components/layout/MobileBottomNav.tsx'), 'utf8');
-  assert.ok(/aria-label=\{sc\.ariaLabel\}/.test(nav) && /min-h-\[44px\]/.test(nav) && /outline-\[3px\]/.test(nav));
+  assert.ok(/aria-label=\{sc\.label\}/.test(nav) && /aria-describedby=\{`seguros-sc-\$\{sc\.tab\}-hint`\}/.test(nav) && /min-h-\[44px\]/.test(nav) && /outline-\[3px\]/.test(nav));
   const pal = fs.readFileSync(path.join(root, 'src/components/CommandPalette.tsx'), 'utf8');
   assert.ok(/segurosTab: sc\.tab/.test(pal) && /onNavigateSegurosTab\(item\.segurosTab\)/.test(pal) && /min-h-\[44px\]/.test(pal));
   const app = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
   assert.ok(/segurosShortcutsFor\(allowedSections, effectiveRole\)/.test(app));
   assert.ok(/onSegurosShortcut=\{handleSegurosShortcut\}/.test(app) && /onNavigateSegurosTab=/.test(app));
   assert.ok(/handleSectionChange\('aseguradoras'\);\s*handleSegurosTabChange\(tab\)/.test(app));
+});
+
+await t('WCAG 2.5.3: el nombre accesible de los atajos contiene el texto visible; la pista va en aria-describedby', () => {
+  const sc = segurosShortcutsFor(['aseguradoras'], 'administradora');
+  assert.deepEqual(sc.map((x) => x.label), ['Seguros · Informes', 'Seguros · Plantillas']);
+  assert.ok(sc.every((x) => !('ariaLabel' in x)), 'ya no hay un aria-label distinto del texto visible');
+  const nav = fs.readFileSync(path.join(root, 'src/components/layout/MobileBottomNav.tsx'), 'utf8');
+  const pal = fs.readFileSync(path.join(root, 'src/components/CommandPalette.tsx'), 'utf8');
+  // MobileBottomNav: aria-label = sc.label (idéntico al texto visible {sc.label}); la pista tiene id y se referencia
+  assert.ok(/aria-label=\{sc\.label\}/.test(nav) && /\{sc\.label\}<\/span>/.test(nav));
+  assert.ok(/id=\{`seguros-sc-\$\{sc\.tab\}-hint`\}[^>]*>\{sc\.hint\}/.test(nav));
+  // CommandPalette: aria-label = item.title (texto visible) y subtítulo referenciado por aria-describedby
+  assert.ok(/aria-label=\{item\.segurosTab \? item\.title : undefined\}/.test(pal) && /aria-describedby=\{item\.segurosTab && item\.subtitle \? `\$\{item\.id\}-hint`/.test(pal) && /id=\{`\$\{item\.id\}-hint`\}/.test(pal));
+  // Regla general en el paquete v40: todo aria-label con texto visible lo contiene (Ver PDF de …)
+  const inf = fs.readFileSync(path.join(root, 'src/components/InformeAseguradoraTab.tsx'), 'utf8');
+  assert.ok(/aria-label=\{`Ver PDF de \$\{f\.nombre\}`\}/.test(inf));
 });
 
 console.log('\n[v40·5] ClinicalErrorBoundary: «Sigue el error» y detalle técnico con teclado');

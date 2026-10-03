@@ -211,7 +211,8 @@ export function MobileBottomNav({
                           key={sc.tab}
                           type="button"
                           onClick={() => goShortcut(sc.tab)}
-                          aria-label={sc.ariaLabel}
+                          aria-label={sc.label}
+                          aria-describedby={`seguros-sc-${sc.tab}-hint`}
                           aria-current={active ? 'page' : undefined}
                           className={`relative flex items-center gap-2.5 p-3 min-h-[44px] rounded-xl text-left transition ${FOCUS_RING} ${
                             active
@@ -221,7 +222,7 @@ export function MobileBottomNav({
                         >
                           <div className="min-w-0 flex-1">
                             <span className="text-xs font-semibold block leading-tight">{sc.label}</span>
-                            <span className="text-[10px] text-slate-300 block leading-tight">{sc.hint}</span>
+                            <span id={`seguros-sc-${sc.tab}-hint`} className="text-[10px] text-slate-300 block leading-tight">{sc.hint}</span>
                           </div>
                         </button>
                       );

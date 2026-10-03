@@ -425,7 +425,8 @@ export function CommandPalette({
                   data-index={idx}
                   onClick={() => handleSelectItem(item)}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  aria-label={item.segurosTab ? segurosShortcuts.find((sc) => sc.tab === item.segurosTab)?.ariaLabel : undefined}
+                  aria-label={item.segurosTab ? item.title : undefined}
+                  aria-describedby={item.segurosTab && item.subtitle ? `${item.id}-hint` : undefined}
                   className={`w-full text-left p-2.5 sm:p-3 min-h-[44px] rounded-xl transition flex items-center justify-between gap-3 ${FOCUS_RING} ${
                     isSelected
                       ? 'bg-blue-600 text-white shadow-sm ring-1 ring-white/20'
@@ -478,6 +479,7 @@ export function CommandPalette({
 
                       {item.subtitle && (
                         <p
+                          id={`${item.id}-hint`}
                           className={`text-xs truncate ${
                             isSelected ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
                           }`}
