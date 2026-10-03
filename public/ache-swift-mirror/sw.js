@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20260917-boot-mobile';
+const CACHE = 'ache-swift-v20261003-hotfix-sin-respaldo';
 const PRECACHE = [
   './',
   './index.html',
@@ -38,6 +38,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // HOTFIX: nunca interceptar ni cachear /data/ (respaldos)
+  if (url.pathname.indexOf('/data/') !== -1) return;
 
   // Red primero para páginas HTML de navegación para que los cambios se reflejen inmediatamente
   if (req.mode === 'navigate' || req.destination === 'document') {

@@ -13,11 +13,14 @@ const srcDir = path.join(rootDir, 'public', 'ache-swift');
 const destDir = path.join(rootDir, 'public', 'ache-swift-his');
 
 const SKIP_DIRS = new Set(['node_modules', 'test-results']);
+// HOTFIX: el respaldo clinico nunca se copia al clon (ni se publica).
+const SKIP_FILES = new Set(['recovered-hc-backup.json']);
 
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
     if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
+    if (!entry.isDirectory() && SKIP_FILES.has(entry.name)) continue;
     const from = path.join(src, entry.name);
     const to = path.join(dest, entry.name);
     if (entry.isDirectory()) copyDir(from, to);

@@ -11,12 +11,17 @@
     "public": "dist",
     "ignore": [
       "firebase.json",
+      "**/firebase.json",
+      "firestore.rules",
+      "storage.rules",
+      "**/*.rules",
+      "**/firestore.indexes.json",
       "**/.*",
       "**/node_modules/**"
     ],
     "rewrites": [
       {
-        "source": "**",
+        "source": "**/!(*.*)",
         "destination": "/index.html"
       }
     ],

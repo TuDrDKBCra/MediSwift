@@ -449,24 +449,7 @@ export class AcheSwiftSyncService {
     const bridge = await getAcheSwiftBridge();
     await pullHcGlobal(bridge?.db ?? null);
 
-    if (typeof fetch === 'function') {
-      try {
-        const res = await fetch('/ache-swift-his/data/recovered-hc-backup.json');
-        if (res.ok) {
-          const json = (await res.json()) as { historial?: Array<Record<string, unknown>> };
-          const list = Array.isArray(json?.historial) ? json.historial : [];
-          for (const item of list) {
-            if (item?.papelera) continue;
-            const data = ((item.data as AcheSwiftFormData) || (item as AcheSwiftFormData));
-            const id = String(item.id || data.folio || data.id || '').trim();
-            if (!id) continue;
-            queue({ ...data, id, folio: data.folio || id, nombre: data.nombre || String(item.nombre || '') }, id);
-          }
-        }
-      } catch (err) {
-        console.warn('Reconcile: backup AcheSwift no disponible', err);
-      }
-    }
+    // HOTFIX: el respaldo recovered-hc-backup.json ya no se publica en Hosting; se retira su descarga.
 
     if (typeof localStorage !== 'undefined') {
       for (const k of ['hc_historial', 'hc_historial_v1']) {

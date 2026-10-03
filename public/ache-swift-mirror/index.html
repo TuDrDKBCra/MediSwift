@@ -16873,11 +16873,8 @@ async function fetchRecoveredBackup() {
       window._cachedRecoveredBackup = JSON.parse(el.textContent);
       return window._cachedRecoveredBackup;
     }
-    const res = await fetch('./data/recovered-hc-backup.json');
-    if (res.ok) {
-      window._cachedRecoveredBackup = await res.json();
-      return window._cachedRecoveredBackup;
-    }
+    // HOTFIX: el respaldo ya no se publica en Hosting ni se descarga solo.
+    // (se retiro fetch del respaldo; sin copia embebida devuelve null)
   } catch (e) {
     console.warn('[Ache-Swift] Error loading recovered backup:', e);
   }

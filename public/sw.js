@@ -1,7 +1,7 @@
 /* MediSwift HIS — app-shell service worker.
  * Cachea solo estáticos del origen. Nunca intercepta Firebase/Auth/PHI. */
 
-const CACHE = 'mediswift-shell-v41';
+const CACHE = 'mediswift-shell-v41-hotfix';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -72,6 +72,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (isSensitive(url)) return;
+  // HOTFIX: nunca interceptar ni cachear respaldos de AcheSwift (/data/ de ache-swift*)
+  if (/recovered-hc-backup/.test(url.pathname) || /^\/ache-swift[^/]*\/data\//.test(url.pathname)) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(
