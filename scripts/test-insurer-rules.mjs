@@ -1,8 +1,10 @@
-// Pruebas de las reglas BORRADOR del motor de aseguradoras contra el EMULADOR (nunca producción).
+// Pruebas de las reglas del motor de aseguradoras contra el EMULADOR (nunca producción).
+// Firestore: se prueba el firestore.rules REAL del repo (ya incluye el bloque del motor + cierres de DE).
+// Storage: (1) storage.rules REAL, solo lo que la app necesita para subir/leer plantillas; (2) el BORRADOR de
+// docs/insurer-engine/storage.rules.draft (NO desplegado) combinado en memoria, como referencia del endurecimiento futuro.
 //   npx firebase emulators:exec --only firestore,storage --project demo-test \
 //     --config scripts/emulator/firebase.test.json "node scripts/test-insurer-rules.mjs"
-// Requiere @firebase/rules-unit-testing (instalar con --no-save). Combina firestore.rules / storage.rules reales
-// con docs/insurer-engine/*.rules.draft en MEMORIA; no modifica ningún archivo de reglas.
+// Requiere @firebase/rules-unit-testing (instalar con --no-save). No modifica ningún archivo de reglas.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,16 +16,9 @@ setLogLevel('silent');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-// Firestore: insertar el borrador antes de los dos últimos "}" (cierre de /documents y de service).
-const fsReal = rd('firestore.rules');
-const fsDraft = rd('docs/insurer-engine/firestore.rules.draft');
-const lastBrace = fsReal.lastIndexOf('}'); const prevBrace = fsReal.lastIndexOf('}', lastBrace - 1);
-const fsMerged = fsReal.slice(0, prevBrace) + '\n' + fsDraft + '\n  ' + fsReal.slice(prevBrace);
-// Cambio obligatorio documentado en el borrador: excluir los docs del motor de la regla genérica de settings.
-const SETTINGS_OLD = "allow write: if isAdmin() || (docId in ['hc_aseguradoras_cat', 'hc_medicos_catalog'] && clinicalWriter());";
-const SETTINGS_NEW = "allow write: if (isAdmin() && !(docId in ['insurers_migration', 'insurance_ai', 'aseguradoras_frozen'])) || (docId in ['hc_aseguradoras_cat', 'hc_medicos_catalog'] && clinicalWriter());";
-if (!fsMerged.includes(SETTINGS_OLD)) throw new Error('no se encontró la regla genérica de settings');
-const FS_RULES = process.env.SIN_PARCHE_SETTINGS ? fsMerged : fsMerged.replace(SETTINGS_OLD, SETTINGS_NEW);
+// Firestore: el archivo real ya contiene el motor.
+const FS_RULES = rd('firestore.rules');
+if (!FS_RULES.includes('match /insurers/{id}')) throw new Error('firestore.rules no contiene el bloque del motor');
 
 // Storage: reemplazar el bloque `match /aseguradoras/{allPaths=**} {...}` por el borrador.
 const stReal = rd('storage.rules');
@@ -148,6 +143,31 @@ await t('no autenticado no lee ni escribe versiones', async () => {
   await NO(getDoc(doc(F(null), P.v('v1')))); await NO(setDoc(doc(F(null), P.v('z')), { status: 'draft', rev: 1 }));
 });
 
+console.log('\n[Firestore] versions: cierre «una versión publicada no se reescribe»');
+await t('coordinadora NO reescribe una versión publicada (contenido, mismo status ni vuelta a draft)', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'insurers/qualitas/formats/informe/versions/vp'), { status: 'published', rev: 1, map: { a: 1 } }); });
+  await NO(updateDoc(doc(F('coord'), P.v('vp')), { map: { hack: 1 } }));
+  await NO(updateDoc(doc(F('coord'), P.v('vp')), { status: 'published', map: { hack: 1 } }));
+  await NO(updateDoc(doc(F('coord'), P.v('vp')), { status: 'draft' }));
+  await NO(updateDoc(doc(F('coord'), P.v('vp')), { status: 'proposed' }));
+});
+await t('coordinadora SÍ archiva una publicada (solo status/archivedBy/archivedAt)', () =>
+  OK(updateDoc(doc(F('coord'), P.v('vp')), { status: 'archived', archivedBy: 'coord', archivedAt: 1 })));
+await t('coordinadora NO aprovecha el archivado para reescribir el contenido', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'insurers/qualitas/formats/informe/versions/vq'), { status: 'published', rev: 1, map: { a: 1 } }); });
+  await NO(updateDoc(doc(F('coord'), P.v('vq')), { status: 'archived', archivedBy: 'coord', archivedAt: 1, map: { hack: 1 } }));
+});
+await t('coordinadora sigue editando/publicando versiones no publicadas (draft, proposed, archived)', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'insurers/qualitas/formats/informe/versions/vd'), { status: 'draft', rev: 1, map: {} }); });
+  await OK(updateDoc(doc(F('coord'), P.v('vd')), { map: { b: 1 } }));
+  await OK(updateDoc(doc(F('coord'), P.v('vd')), { status: 'proposed' }));
+  await OK(updateDoc(doc(F('coord'), P.v('vd')), { status: 'published' }));
+});
+await t('administradora tampoco toca versiones publicadas ni archivadas', async () => {
+  await NO(updateDoc(doc(F('admin'), P.v('vd')), { map: { hack: 1 } }));
+  await NO(updateDoc(doc(F('admin'), P.v('vp')), { map: { hack: 1 } }));
+});
+
 console.log('\n[Firestore] history / migración / IA / auditoría');
 await t('history: coord y admin leen y crean; médico no lee ni crea', async () => {
   for (const base of ['insurers/qualitas/history', 'insurers/qualitas/formats/informe/history']) {
@@ -164,16 +184,20 @@ await t('settings_backup: lee solo coordinadora; nadie escribe desde cliente', a
   await OK(getDoc(doc(F('coord'), 'settings_backup/x'))); await NO(getDoc(doc(F('admin'), 'settings_backup/x')));
   await NO(setDoc(doc(F('coord'), 'settings_backup/y'), { a: 1 })); await NO(setDoc(doc(F('admin'), 'settings_backup/y'), { a: 1 }));
 });
-await t('settings/insurers_migration: lectura coord/admin, escritura nadie', async () => {
-  await OK(getDoc(doc(F('admin'), 'settings/insurers_migration'))); await OK(getDoc(doc(F('medico'), 'settings/insurers_migration'))); // lectura abierta por la regla genérica de settings (y la app la necesita)
+await t('settings/insurers_migration: lectura coord/admin/director, escritura nadie; médico/enfermería/recepción NO leen (cierre DE)', async () => {
+  for (const u of ['coord', 'admin', 'director']) await OK(getDoc(doc(F(u), 'settings/insurers_migration')));
+  for (const u of ['medico', 'enfer', 'recep', 'coordOff']) await NO(getDoc(doc(F(u), 'settings/insurers_migration')));
+  await NO(getDoc(doc(F(null), 'settings/insurers_migration')));
   await NO(setDoc(doc(F('coord'), 'settings/insurers_migration'), { status: 'x' }));
 });
 await t('ai_mapping_runs: lee coordinadora; nadie escribe', async () => {
   await OK(getDoc(doc(F('coord'), 'ai_mapping_runs/r1'))); await NO(getDoc(doc(F('admin'), 'ai_mapping_runs/r1')));
   await NO(setDoc(doc(F('coord'), 'ai_mapping_runs/r2'), { a: 1 }));
 });
-await t('settings/insurance_ai: lee coord/admin; escribe solo coordinadora', async () => {
-  await OK(getDoc(doc(F('admin'), 'settings/insurance_ai'))); await OK(setDoc(doc(F('coord'), 'settings/insurance_ai'), { enabled: true }));
+await t('settings/insurance_ai: lee coord/admin/director; escribe solo coordinadora; médico no lee (cierre DE)', async () => {
+  for (const u of ['admin', 'coord', 'director']) await OK(getDoc(doc(F(u), 'settings/insurance_ai')));
+  for (const u of ['medico', 'enfer', 'recep']) await NO(getDoc(doc(F(u), 'settings/insurance_ai')));
+  await OK(setDoc(doc(F('coord'), 'settings/insurance_ai'), { enabled: true }));
 });
 await t('settings/insurance_ai: administradora y director NO escriben (regla genérica de settings excluida)', async () => {
   await NO(setDoc(doc(F('admin'), 'settings/insurance_ai'), { enabled: true })); await NO(setDoc(doc(F('director'), 'settings/insurance_ai'), { enabled: true }));
@@ -181,7 +205,14 @@ await t('settings/insurance_ai: administradora y director NO escriben (regla gen
 await t('settings/insurers_migration: administradora y director NO escriben', async () => {
   await NO(setDoc(doc(F('admin'), 'settings/insurers_migration'), { status: 'x' })); await NO(setDoc(doc(F('director'), 'settings/insurers_migration'), { status: 'x' }));
 });
-await t('settings genérico sigue igual: administradora escribe otros settings', () => OK(setDoc(doc(F('admin'), 'settings/otro'), { a: 1 })));
+await t('settings genérico sigue igual: administradora escribe otros settings; activos los leen', async () => {
+  await OK(setDoc(doc(F('admin'), 'settings/otro'), { a: 1 }));
+  for (const u of ['medico', 'recep', 'enfer']) await OK(getDoc(doc(F(u), 'settings/otro')));
+});
+await t('settings/aseguradoras_frozen: nadie escribe; usuarios activos siguen leyendo', async () => {
+  for (const u of ['admin', 'director', 'coord', 'medico']) await NO(setDoc(doc(F(u), 'settings/aseguradoras_frozen'), { a: 1 }));
+  await OK(getDoc(doc(F('medico'), 'settings/aseguradoras_frozen')));
+});
 await t('informes_emitidos: clinicalWriter crea; nadie edita/borra', async () => {
   await OK(setDoc(doc(F('medico'), 'informes_emitidos/i1'), { a: 1 })); await NO(updateDoc(doc(F('medico'), 'informes_emitidos/i1'), { a: 2 }));
   await NO(deleteDoc(doc(F('admin'), 'informes_emitidos/i1')));
@@ -190,7 +221,7 @@ await t('mapping_feedback: coord/admin crean; médico no', async () => {
   await OK(setDoc(doc(F('coord'), 'mapping_feedback/fa'), { a: 1 })); await NO(setDoc(doc(F('medico'), 'mapping_feedback/fb'), { a: 1 }));
 });
 
-console.log('\n[Storage] aseguradoras/**');
+console.log('\n[Storage BORRADOR en memoria, NO desplegado] aseguradoras/**');
 const pdf = new Uint8Array([37, 80, 68, 70]);
 await env.withSecurityRulesDisabled(async (ctx) => {
   await uploadBytes(ref(ctx.storage(), 'aseguradoras/qualitas/informe/v1/plantilla.pdf'), pdf);
@@ -229,5 +260,28 @@ await t('legado v1 (≤3 segmentos): sigue permitido a roles clínicos (document
 });
 
 await env.cleanup();
+
+// ── Storage REAL (storage.rules sin tocar): lo mínimo que la app necesita para subir/leer plantillas del motor ──
+console.log('\n[Storage REAL] rutas que usa insurersRepository (draft/ y v{n}/)');
+const env2 = await initializeTestEnvironment({
+  projectId: 'demo-test',
+  firestore: { rules: FS_RULES, host: '127.0.0.1', port: 8080 },
+  storage: { rules: stReal, host: '127.0.0.1', port: 9199 },
+});
+await env2.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  for (const [uid, role] of Object.entries(ROLES)) await setDoc(doc(db, 'users', uid), { role, activo: true });
+  await uploadBytes(ref(ctx.storage(), 'aseguradoras/qualitas/informe/v1/plantilla.pdf'), pdf);
+});
+const R2 = (uid, p) => ref(env2.authenticatedContext(uid).storage(), p);
+await t('REAL: coordinadora y administradora suben borrador (draft/plantilla.pdf)', async () => {
+  for (const u of ['coord', 'admin']) await OK(uploadBytes(R2(u, 'aseguradoras/qualitas/informe/draft/plantilla.pdf'), pdf));
+});
+await t('REAL: coordinadora publica copiando a v{n}/plantilla.pdf', () => OK(uploadBytes(R2('coord', 'aseguradoras/qualitas/informe/v2/plantilla.pdf'), pdf)));
+await t('REAL: usuarios activos (médico, recepción) leen la plantilla publicada para generar el informe', async () => {
+  for (const u of ['medico', 'recep', 'enfer']) await OK(getBytes(R2(u, 'aseguradoras/qualitas/informe/v1/plantilla.pdf')));
+  await NO(getBytes(ref(env2.unauthenticatedContext().storage(), 'aseguradoras/qualitas/informe/v1/plantilla.pdf')));
+});
+await env2.cleanup();
 console.log(`\n${pass} pasaron, ${fails.length} fallaron`);
 if (fails.length) { console.log(fails.map((f) => ' - ' + f).join('\n')); process.exit(1); }
