@@ -263,6 +263,19 @@ export function useAppNavigation({
     [activeSection, activeTab, effectiveRole, pushHistory],
   );
 
+  /**
+   * Elige paciente SIN cambiar de vista (p. ej. el selector de Seguros > Informes): solo actualiza el
+   * paciente activo, lo recuerda como reciente y registra el historial en la sección actual.
+   */
+  const selectPatientQuiet = useCallback(
+    (id: string) => {
+      setSelectedPatientIdState(id || null);
+      rememberRecentPatient(id);
+      pushHistory({ section: activeSection, tab: activeTab, patientId: id || null });
+    },
+    [activeSection, activeTab, pushHistory],
+  );
+
   /** Abre al paciente en Admisión → Signos (flujo de 30 s). */
   const startTurn = useCallback(
     (id: string) => {
@@ -330,6 +343,7 @@ export function useAppNavigation({
     isSidebarOpen,
     setIsSidebarOpen,
     selectPatient,
+    selectPatientQuiet,
     startTurn,
     navigateToSection,
     activePatient,

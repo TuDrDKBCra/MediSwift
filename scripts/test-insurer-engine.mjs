@@ -13,6 +13,7 @@ import { QUALITAS_FIELD_MAP, CHUBB_FIELD_MAP } from '../src/utils/informeHcMap.t
 import { findInsurerForPatient } from '../src/utils/insurerMatch.ts';
 import { detectInsurerTemplate } from '../src/utils/pdfFormHelpers.ts';
 import { isOnlyHistoriaClinicaInsurer } from '../src/constants/aseguradoras.ts';
+import { resolveSegurosPatient } from '../src/utils/segurosPatient.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pdf = (n) => new Uint8Array(fs.readFileSync(path.join(root, 'public/pdfs', n)));
@@ -878,6 +879,42 @@ await t('error de render en Seguros: pantalla accesible en español con Reintent
   assert.ok(/Reintentar/.test(eb) && /Volver al inicio/.test(eb) && /min-h-\[44px\]/.test(eb));
   const am = fs.readFileSync(path.join(root, 'src/components/layout/AppMainContent.tsx'), 'utf8');
   assert.ok(/fallbackTitle="No se pudo abrir Seguros" onBack=\{\(\) => onNavigate\('inicio'\)\}/.test(am));
+});
+
+console.log('\n[v40·1] Seguros > Informes: selector de paciente sin cambiar de vista');
+const PTS = [
+  { id: 'PAC-1', nombre: 'Desconocido', aseguradora: undefined },
+  { id: 'PAC-2', nombre: 'Ana Quálitas', aseguradora: 'Quálitas' },
+  { id: 'PAC-3', nombre: 'Beto Chubb', aseguradora: 'CHUBB Seguros' },
+];
+await t('resolveSegurosPatient: el elegido manda; si no, el activo; si tampoco, NINGUNO (nunca patients[0])', () => {
+  assert.equal(resolveSegurosPatient(PTS, 'PAC-2', PTS[0]).id, 'PAC-2');
+  assert.equal(resolveSegurosPatient(PTS, null, PTS[2]).id, 'PAC-3');
+  assert.equal(resolveSegurosPatient(PTS, 'no-existe', PTS[2]).id, 'PAC-3');
+  assert.equal(resolveSegurosPatient(PTS, null, undefined), null);
+  assert.equal(resolveSegurosPatient(PTS, '', null), null);
+  assert.equal(resolveSegurosPatient([], null, null), null);
+});
+await t('aseguradora por paciente elegido: Quálitas → Quálitas, Chubb → Chubb, «Desconocido» → ninguna (sin botón de autollenado)', () => {
+  const ins = [{ id: 'qualitas', nombre: 'Quálitas', formatos: [] }, { id: 'chubb', nombre: 'Chubb', formatos: [] }];
+  const pick = (id) => findInsurerForPatient(resolveSegurosPatient(PTS, id, null)?.aseguradora, ins)?.id;
+  assert.equal(pick('PAC-2'), 'qualitas'); assert.equal(pick('PAC-3'), 'chubb'); assert.equal(pick('PAC-1'), undefined); assert.equal(pick(null), undefined);
+});
+await t('selectPatientQuiet existe, NO cambia de sección ni de pestaña y se pasa a SegurosHub; selectPatient normal queda para las demás vistas', () => {
+  const nav = fs.readFileSync(path.join(root, 'src/hooks/useAppNavigation.ts'), 'utf8');
+  const body = /const selectPatientQuiet = useCallback\(([\s\S]*?)\n  \);/.exec(nav)?.[1] ?? '';
+  assert.ok(body.includes('setSelectedPatientIdState') && body.includes('rememberRecentPatient') && body.includes('pushHistory({ section: activeSection, tab: activeTab'));
+  assert.ok(!/setActiveSectionState|setActiveTabState|setIsSidebarOpen/.test(body), 'cambia de vista');
+  assert.ok(/selectPatientQuiet,\n/.test(nav));
+  const am = fs.readFileSync(path.join(root, 'src/components/layout/AppMainContent.tsx'), 'utf8');
+  assert.ok(/onGoUrgencias=\{\(\) => onNavigate\('urgencias'\)\}\n\s+onSelectPatient=\{nav\.selectPatientQuiet\}/.test(am));
+  assert.equal((am.match(/nav\.selectPatient\b/g) || []).length, 2);
+});
+await t('selector de Informes: label asociado, opción «Elige un paciente» sin paciente, 44 px y anillo de foco', () => {
+  const sh = fs.readFileSync(path.join(root, 'src/components/SegurosHub.tsx'), 'utf8');
+  assert.ok(/htmlFor="seguros-informe-paciente"/.test(sh) && /id="seguros-informe-paciente"/.test(sh));
+  assert.ok(/Elige un paciente/.test(sh) && /min-h-\[44px\]/.test(sh) && /\$\{FOCUS_RING\}/.test(sh));
+  assert.ok(!/patients\[0\]/.test(sh), 'no debe elegir patients[0]');
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);

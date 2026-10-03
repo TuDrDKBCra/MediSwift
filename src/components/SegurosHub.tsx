@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import type { ServicePrice } from '../types/settings';
 import type { UserProfile } from '../types/auth';
@@ -18,6 +18,8 @@ import {
   type PatientFilterState,
 } from '../utils/patientSearch';
 import { insurerDisplayName, isPlaceholderPatientName } from '../utils/insurerDisplay';
+import { resolveSegurosPatient } from '../utils/segurosPatient';
+import { FOCUS_RING } from './insurance/engine/focus';
 import { FinanzasTab } from './FinanzasTab';
 import { HospitalReceiptPanel } from './insurance/HospitalReceiptPanel';
 import { InformeAseguradoraTab } from './InformeAseguradoraTab';
@@ -70,9 +72,11 @@ export function SegurosHub({
 }: SegurosHubProps) {
   const [internalSubTab] = useState<SegurosSubTab>('cobranza');
   const activeSubTab = activeSubTabProp ?? internalSubTab;
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(
-    patient?.id || (patients.length > 0 ? patients[0].id : null)
-  );
+  // Valor inicial: el paciente activo de la app. Sin paciente activo queda vacío («Elige un paciente»); nunca el primero de la lista.
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(patient?.id ?? null);
+  useEffect(() => {
+    if (patient?.id) setSelectedPatientId(patient.id);
+  }, [patient?.id]);
 
   const [filters, setFilters] = useState<PatientFilterState>({
     ...EMPTY_PATIENT_FILTERS,
@@ -87,17 +91,14 @@ export function SegurosHub({
     [patients],
   );
 
-  // Paciente actualmente activo o seleccionado dentro del hub
-  const activeSelectedPatient = useMemo(() => {
-    if (selectedPatientId) {
-      const found = patients.find((p) => p.id === selectedPatientId);
-      if (found) return found;
-    }
-    return patient || (patients.length > 0 ? patients[0] : null);
-  }, [selectedPatientId, patients, patient]);
+  // Paciente actualmente activo o seleccionado dentro del hub (ninguno si nadie lo eligió)
+  const activeSelectedPatient = useMemo(
+    () => resolveSegurosPatient(patients, selectedPatientId, patient),
+    [selectedPatientId, patients, patient],
+  );
 
   const handleSelectPatientLocal = (id: string) => {
-    setSelectedPatientId(id);
+    setSelectedPatientId(id || null);
     onSelectPatient(id);
   };
 
@@ -267,13 +268,15 @@ export function SegurosHub({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 min-w-[240px]">
-              <label className={`text-xs font-bold uppercase ${theme.muted}`}>Paciente:</label>
+            <div className="flex items-center gap-2 min-w-[240px] w-full sm:w-auto">
+              <label htmlFor="seguros-informe-paciente" className={`text-xs font-bold uppercase ${theme.muted}`}>Paciente:</label>
               <select
+                id="seguros-informe-paciente"
                 value={activeSelectedPatient?.id || ''}
                 onChange={(e) => handleSelectPatientLocal(e.target.value)}
-                className={`p-2 rounded-xl border text-xs font-bold ${theme.input}`}
+                className={`p-2 rounded-xl border text-xs font-bold min-h-[44px] min-w-0 flex-1 sm:flex-none sm:max-w-md ${theme.input} ${FOCUS_RING}`}
               >
+                {!activeSelectedPatient && <option value="">Elige un paciente</option>}
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nombre} — {p.aseguradora || 'Particular'} (Folio: {p.id})

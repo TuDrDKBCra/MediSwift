@@ -490,7 +490,7 @@ export function AppMainContent({
                 !!effectiveRole && getAllowedTabs(effectiveRole).includes('finanzas')
               }
               onGoUrgencias={() => onNavigate('urgencias')}
-              onSelectPatient={nav.selectPatient}
+              onSelectPatient={nav.selectPatientQuiet}
               onOpenPatientTab={(tab) => {
                 onNavigate('urgencias');
                 onTabChange(tab);
