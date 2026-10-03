@@ -7,9 +7,9 @@ import { PdfViewer } from './PdfViewer';
 import { findInsurerForPatient, formatsWithPdf } from '../utils/insurerMatch';
 import { Shield, FileText, Download, AlertTriangle, CheckCircle2, XCircle, Zap } from '../constants/icons';
 import { useToast, ToastContainer } from './ui/Toast';
-import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
-import { fillChubbPdf } from '../utils/chubbFill';
-import { fillMappedPdf } from '../utils/fillMappedPdf';
+import { QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
+import { fillBuiltinInsurerPdf, fillFieldsForPatient, fillLegacyBindings } from '../insurance/fillInsurerPdf';
+import { downloadStoragePdf, loadPublishedInformeFormat } from '../insurance/insurersRepository';
 import type { PdfFieldBinding } from '../utils/informeHcMap';
 import { extractInformeClinical, applyInformeToHc } from '../utils/informeHcMap';
 import { mediSwiftToAcheSwiftFormData } from '../utils/acheSwiftAdapter';
@@ -83,32 +83,37 @@ export function InformeAseguradoraTab({
     if (!insurer || !isAutoFillable || readOnly) return;
     setGenerating(true);
     try {
+      // Orden: 1) versión PUBLICADA del motor  2) fieldMap guardado (legado)  3) mapa de fábrica corregido del motor
+      const insurerKey = isChubb ? 'chubb' : 'qualitas';
+      const published = await loadPublishedInformeFormat(insurerKey);
       const mappedFmt = (insurer?.formatos || []).find((f) => f.pdfUrl && (f.fieldMap || []).length > 0);
-      let pdfUrl = mappedFmt?.pdfUrl || QUALITAS_TEMPLATE_URL;
-      if (!mappedFmt) {
-        if (isChubb) pdfUrl = '/pdfs/chubb_informe.pdf';
-        else if (isQualitas) pdfUrl = QUALITAS_TEMPLATE_URL;
+      let filledPdfBytes: Uint8Array | null = null;
+
+      if (published) {
+        try {
+          const tpl = published.storagePath
+            ? await downloadStoragePdf(published.storagePath)
+            : new Uint8Array(await (await fetch(isChubb ? '/pdfs/chubb_informe.pdf' : QUALITAS_TEMPLATE_URL)).arrayBuffer());
+          filledPdfBytes = (await fillFieldsForPatient(tpl, published.fields, patient, profile)).bytes;
+        } catch (e) {
+          console.warn('[insurer-engine] versión publicada no utilizable; se usa respaldo', e);
+        }
       }
 
-      const res = await fetch(pdfUrl);
-      if (!res.ok) throw new Error(`No se encontró la plantilla (${res.status})`);
-      const arrayBuffer = await res.arrayBuffer();
-
-      let filledPdfBytes: Uint8Array;
-      if (mappedFmt?.fieldMap?.length) {
-        filledPdfBytes = await fillMappedPdf(
-          arrayBuffer,
-          patient,
-          profile,
-          mappedFmt.fieldMap as PdfFieldBinding[],
-        );
-      } else if (isQualitas) {
-        filledPdfBytes = await fillQualitasPdf(arrayBuffer, patient, profile);
-      } else if (isChubb) {
-        filledPdfBytes = await fillChubbPdf(arrayBuffer, patient, profile);
-      } else {
-        toast('El autollenado aún no está soportado para esta aseguradora.', 'warning');
-        return;
+      if (!filledPdfBytes) {
+        let pdfUrl = mappedFmt?.pdfUrl || QUALITAS_TEMPLATE_URL;
+        if (!mappedFmt) pdfUrl = isChubb ? '/pdfs/chubb_informe.pdf' : QUALITAS_TEMPLATE_URL;
+        const res = await fetch(pdfUrl);
+        if (!res.ok) throw new Error(`No se encontró la plantilla (${res.status})`);
+        const arrayBuffer = await res.arrayBuffer();
+        if (mappedFmt?.fieldMap?.length) {
+          filledPdfBytes = await fillLegacyBindings(arrayBuffer, mappedFmt.fieldMap as PdfFieldBinding[], patient, profile);
+        } else if (isQualitas || isChubb) {
+          filledPdfBytes = await fillBuiltinInsurerPdf(insurerKey, arrayBuffer, patient, profile);
+        } else {
+          toast('El autollenado aún no está soportado para esta aseguradora.', 'warning');
+          return;
+        }
       }
 
       const blob = new Blob([filledPdfBytes as BlobPart], { type: 'application/pdf' });
@@ -385,11 +390,11 @@ export function InformeAseguradoraTab({
                         try {
                           const res = await fetch(f.pdfUrl!);
                           const buf = await res.arrayBuffer();
-                          const filled = await fillMappedPdf(
+                          const filled = await fillLegacyBindings(
                             buf,
+                            (f.fieldMap || []) as PdfFieldBinding[],
                             patient,
                             profile,
-                            (f.fieldMap || []) as PdfFieldBinding[],
                           );
                           openFilePreview({
                             blob: new Blob([filled as BlobPart], { type: 'application/pdf' }),

@@ -63,10 +63,11 @@ const ALL_SECTION_IDS: AppSection[] = [
 export function isAppSection(value: string | null | undefined): value is AppSection {
   return Boolean(value && (ALL_SECTION_IDS as string[]).includes(value));
 }
-export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario';
+export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario' | 'plantillas';
 
 export const MODULOS_SEGUROS = [
   { id: 'cobranza', label: 'Cobranza', iconKey: 'finanzas' },
   { id: 'informes', label: 'Informes', iconKey: 'informe' },
-  { id: 'tarifario', label: 'Tarifario', iconKey: 'tarifario' }
+  { id: 'tarifario', label: 'Tarifario', iconKey: 'tarifario' },
+  { id: 'plantillas', label: 'Plantillas', iconKey: 'informe' },
 ] as const;

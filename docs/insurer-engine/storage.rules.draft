@@ -1,0 +1,33 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// BORRADOR — NO DESPLEGADO — Storage del motor de aseguradoras (reemplaza el bloque
+// `match /aseguradoras/{allPaths=**}` de storage.rules; storage.rules real NO fue modificado).
+// Storage no puede leer el estado de Firestore → borradores y publicadas viven en rutas distintas:
+//   aseguradoras/{insurerId}/{formatId}/draft/plantilla.pdf   (borradores: coordinadora y administradora)
+//   aseguradoras/{insurerId}/{formatId}/v{n}/plantilla.pdf    (publicadas: solo la coordinadora, solo crear)
+// Nota: `v{n}` no es comodín válido de Storage; se comprueba con matches() sobre el segmento.
+// ─────────────────────────────────────────────────────────────────────────────
+function isCoordSeguros() {
+  return isActiveUser() && userProfile().data.role == 'coordinadora_seguros';
+}
+
+match /aseguradoras/{insurerId}/{formatId}/{ver}/{file=**} {
+  allow read: if isActiveUser();
+  // borradores: ambas funciones (replica `isActiveAdmin()` existente + coordinadora)
+  allow write: if ver == 'draft' && (isCoordSeguros() || isActiveAdmin());
+  // publicadas: solo la coordinadora y solo crear (no sobrescribir ni borrar)
+  allow create: if ver.matches('v[0-9]+') && isCoordSeguros()
+    && resource == null;   // solo si el objeto NO existe (el emulador trata la sobrescritura como create)
+  allow update, delete: if false;
+}
+
+// Archivos legados v1 (profundidad ≤ 3 segmentos tras `aseguradoras/`) conservan la regla actual hasta el corte.
+// Se enumeran por profundidad para que NO se solapen con la regla nueva (las reglas permisivas se suman con OR).
+match /aseguradoras/{insurerId}/{file} {
+  allow read: if isActiveUser();
+  allow write: if isActiveAdmin() || canWritePatientDocs();
+}
+match /aseguradoras/{insurerId}/{formatId}/{file} {
+  allow read: if isActiveUser();
+  allow write: if isActiveAdmin() || canWritePatientDocs();
+}
+// Verificar con el emulador que las rutas reales de `insurerFormatOps` caben en estas profundidades antes de adoptar.

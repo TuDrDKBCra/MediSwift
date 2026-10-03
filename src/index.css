@@ -514,6 +514,18 @@
     border-color: #94a3b8;
   }
 
+  /* Foco visible en botones del HIS (claro y oscuro) */
+  .his-btn:focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px #ffffff;
+  }
+  .dark .his-btn:focus-visible,
+  [data-theme='dark'] .his-btn:focus-visible {
+    outline-color: #7dd3fc;
+    box-shadow: 0 0 0 5px #0f172a;
+  }
+
   .his-btn-ingreso {
     @apply his-btn font-black text-slate-950;
     background: #fbbf24;

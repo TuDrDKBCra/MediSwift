@@ -171,6 +171,13 @@ export interface SiniestroAseguradoraInfo {
   referido?: string;
   cie10?: string;
   relacionadoOtro?: string;
+  /** Código CPT-4 del procedimiento (Chubb). Opcional; sin pantalla de captura todavía. */
+  cpt?: string;
+  /** Incapacidad (Chubb): 'temporal' | 'permanente' y fechas ISO. Opcionales; sin pantalla de captura todavía. */
+  incapacidadTipo?: string;
+  incapacidadInicio?: string;
+  incapacidadTermino?: string;
+  terapiasInicio?: string;
 }
 
 export interface DemograficosExtra {

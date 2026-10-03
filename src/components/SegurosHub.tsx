@@ -23,8 +23,10 @@ import { HospitalReceiptPanel } from './insurance/HospitalReceiptPanel';
 import { InformeAseguradoraTab } from './InformeAseguradoraTab';
 import { ServicePricesView } from '../views/ServicePricesView';
 import { syncPatientFinanzas } from '../services/billingEngine';
+import { isSegurosSubTabAllowed } from '../engine/insurance/access';
+import { InsurerEnginePanel } from './insurance/engine/InsurerEnginePanel';
 
-export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario';
+export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario' | 'plantillas';
 
 export interface SegurosHubProps {
   theme: Theme;
@@ -299,6 +301,20 @@ export function SegurosHub({
             </div>
           )}
         </div>
+      )}
+
+      {/* Sub-Pestaña 4: Motor de mapeo de plantillas de aseguradoras (coordinadora_seguros y administradora; permisos finos con can()) */}
+      {activeSubTab === 'plantillas' && (
+        isSegurosSubTabAllowed(profile?.role, 'plantillas') ? (
+          <div className="space-y-4">
+            <InsurerEnginePanel theme={theme} onNotify={onNotify || (() => {})} />
+          </div>
+        ) : (
+          <div role="alert" className={`p-8 text-center rounded-2xl border ${theme.panel} ${theme.border}`}>
+            <h3 className={`text-base font-bold ${theme.text}`}>Sin acceso a las plantillas de aseguradoras</h3>
+            <p className={`text-xs mt-1 ${theme.muted}`}>Solo la coordinadora de seguros y la administradora pueden verlas.</p>
+          </div>
+        )
       )}
 
       {/* Sub-Pestaña 3: Catálogo de Precios y Tarifario */}

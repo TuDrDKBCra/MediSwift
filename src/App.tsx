@@ -44,6 +44,7 @@ import { useRoleAttention } from './hooks/useRoleAttention';
 import type { AppSection } from './constants/navigation';
 import type { ClinicalTabId } from './types/auth';
 import type { SegurosSubTab } from './constants/catalogs';
+import { segurosSubTabsForRole } from './engine/insurance/access';
 import type { AttentionItem } from './constants/attention';
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
@@ -626,6 +627,7 @@ export default function App() {
             tabAlerts={clinicalTabAlerts}
             activeSegurosTab={activeSegurosTab}
             onSegurosTabChange={handleSegurosTabChange}
+            segurosTabs={segurosSubTabsForRole(effectiveRole)}
           />
 
           <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">

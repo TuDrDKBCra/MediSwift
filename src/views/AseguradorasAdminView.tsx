@@ -6,6 +6,7 @@ import { HisPanel } from '../components/ui/HisPanel';
 import { useInsurerFormats } from '../hooks/useInsurerFormats';
 import { PdfFormFieldEditor } from '../components/insurance/PdfFormFieldEditor';
 import { InsuranceTemplateAdminView } from '../components/insurance/InsuranceTemplateAdminView';
+import { InsurerEnginePanel } from '../components/insurance/engine/InsurerEnginePanel';
 import { Shield, Plus, Upload, Download, Trash2, Pencil, FileText, Settings2 } from '../constants/icons';
 import { getBlob, ref as storageRef } from 'firebase/storage';
 import { storage } from '../lib/firebase';
@@ -41,7 +42,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
     map: PdfFieldBinding[];
   } | null>(null);
   const [savingMap, setSavingMap] = useState(false);
-  const [subTab, setSubTab] = useState<'dynamic' | 'legacy'>('dynamic');
+  const [subTab, setSubTab] = useState<'engine' | 'dynamic' | 'legacy'>('engine');
 
   const selected = insurers.find((i) => i.id === (selectedId || insurers[0]?.id)) ?? insurers[0];
 
@@ -90,32 +91,58 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
   return (
     <div className="max-w-5xl space-y-6">
       {/* Selector Unificado de Gestión de Plantillas */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-stretch gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setSubTab('engine')}
+          aria-pressed={subTab === 'engine'}
+          aria-current={subTab === 'engine' ? 'page' : undefined}
+          className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
+            subTab === 'engine'
+              ? 'bg-mdc-blue text-white shadow-sm'
+              : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
+          }`}
+        >
+          <Shield className="w-4 h-4 text-amber-400" aria-hidden="true" />
+          <span className="sm:hidden" aria-hidden="true">Motor</span>
+          <span className="sr-only sm:not-sr-only">Motor de mapeo (Quálitas y Chubb)</span>
+          {subTab === 'engine' ? <span aria-hidden="true" className="font-black">✓</span> : null}
+        </button>
         <button
           type="button"
           onClick={() => setSubTab('dynamic')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-xs ${
+          aria-pressed={subTab === 'dynamic'}
+          aria-current={subTab === 'dynamic' ? 'page' : undefined}
+          className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
             subTab === 'dynamic'
               ? 'bg-mdc-blue text-white shadow-sm'
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
           }`}
         >
-          <Settings2 className="w-4 h-4 text-cyan-400" />
-          <span>Editor de Plantillas y Mapeos Dinámicos</span>
+          <Settings2 className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+          <span className="sm:hidden" aria-hidden="true">Editor</span>
+          <span className="sr-only sm:not-sr-only">Editor de Plantillas y Mapeos Dinámicos</span>
+          {subTab === 'dynamic' ? <span aria-hidden="true" className="font-black">✓</span> : null}
         </button>
         <button
           type="button"
           onClick={() => setSubTab('legacy')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-xs ${
+          aria-pressed={subTab === 'legacy'}
+          aria-current={subTab === 'legacy' ? 'page' : undefined}
+          className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
             subTab === 'legacy'
               ? 'bg-mdc-blue text-white shadow-sm'
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
           }`}
         >
-          <FileText className="w-4 h-4 text-emerald-400" />
-          <span>Bóveda de Archivos Oficiales (PDF / Word)</span>
+          <FileText className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+          <span className="sm:hidden" aria-hidden="true">Bóveda</span>
+          <span className="sr-only sm:not-sr-only">Bóveda de Archivos Oficiales (PDF / Word)</span>
+          {subTab === 'legacy' ? <span aria-hidden="true" className="font-black">✓</span> : null}
         </button>
       </div>
+
+      {subTab === 'engine' && <InsurerEnginePanel theme={theme} onNotify={onNotify} />}
 
       {subTab === 'dynamic' && (
         <InsuranceTemplateAdminView theme={theme} onNotify={onNotify} />
@@ -159,12 +186,14 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                   key={a.id}
                   type="button"
                   onClick={() => setSelectedId(a.id)}
-                  className={`p-3 rounded-lg border text-left text-sm transition ${
-                    selected?.id === a.id ? 'border-mdc-blue bg-blue-50 dark:bg-slate-700' : `${theme.panel} hover:border-mdc-teal`
+                  aria-pressed={selected?.id === a.id}
+                  aria-current={selected?.id === a.id ? 'true' : undefined}
+                  className={`p-3 rounded-lg border text-left text-sm transition min-h-[44px] ${
+                    selected?.id === a.id ? 'border-mdc-blue border-2 bg-blue-50 dark:bg-slate-700' : `${theme.panel} hover:border-mdc-teal`
                   }`}
                 >
-                  <Shield className="w-4 h-4 text-mdc-blue mb-1" strokeWidth={1.75} />
-                  <div className="font-bold">{a.nombre}</div>
+                  <Shield className="w-4 h-4 text-mdc-blue mb-1" strokeWidth={1.75} aria-hidden="true" />
+                  <div className="font-bold">{selected?.id === a.id ? '✓ ' : ''}{a.nombre}</div>
                   <div className={`text-[10px] ${theme.muted}`}>{a.formatos.length} formatos</div>
                 </button>
               ))}

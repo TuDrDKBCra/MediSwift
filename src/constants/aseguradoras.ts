@@ -13,6 +13,12 @@ export const ASEGURADORAS_CON_FORMATOS = [
     autoFill: true as const,
   },
   {
+    id: 'chubb',
+    nombre: 'Chubb',
+    formatos: ['Informe médico'],
+    autoFill: true as const,
+  },
+  {
     id: 'general-seguros',
     nombre: 'General de Seguros',
     formatos: ['Informe médico', 'Historial clínico'],
@@ -34,7 +40,8 @@ export const ASEGURADORAS_CON_FORMATOS = [
     id: 'mapfre',
     nombre: 'MAPFRE',
     formatos: ['Informe médico', 'Autorización', 'Historial clínico'],
-    autoFill: true as const,
+    /** Sin mapa de campos integrado (pendiente de integrar, Hito B): no prometer autollenado. */
+    autoFill: false as const,
   },
   {
     id: 'consultas-privadas',

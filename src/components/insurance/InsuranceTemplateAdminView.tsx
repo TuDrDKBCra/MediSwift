@@ -7,19 +7,15 @@ import { InsuranceMappingEditor } from './InsuranceMappingEditor';
 import { FileText, Plus, Shield, Trash2 } from '../../constants/icons';
 import { firestoreErrorMessage } from '../../utils/firestore';
 
+import { sortedCatalog } from '../../engine/insurance/catalog';
 interface Props {
   theme: Theme;
   onNotify: (text: string, type?: 'success' | 'error') => void;
 }
 
+/** Lista derivada del catálogo único del motor (Quálitas y Chubb primero) + «Otra / convenio». */
 const INSURER_KEYS: Array<{ id: string; label: string }> = [
-  { id: 'qualitas', label: 'Quálitas' },
-  { id: 'chubb', label: 'CHUBB' },
-  { id: 'gnp', label: 'GNP' },
-  { id: 'mapfre', label: 'MAPFRE' },
-  { id: 'axa', label: 'AXA' },
-  { id: 'inbursa', label: 'Inbursa' },
-  { id: 'general-seguros', label: 'General de Seguros' },
+  ...sortedCatalog().map((c) => ({ id: c.id, label: c.nombre })),
   { id: 'otra', label: 'Otra / convenio' },
 ];
 

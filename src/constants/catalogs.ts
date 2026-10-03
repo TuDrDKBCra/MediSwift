@@ -166,12 +166,14 @@ export const MODULOS_HIS = [
   { id: 'nom004', label: 'Resumen clínico', iconKey: 'nom004', group: 'clinica' as const, shortcut: '4' },
 ] as const;
 
-export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario';
+export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario' | 'plantillas';
 
 export const MODULOS_SEGUROS = [
   { id: 'cobranza' as const, label: 'Cobranza', iconKey: 'finanzas' },
   { id: 'informes' as const, label: 'Informes', iconKey: 'informe' },
   { id: 'tarifario' as const, label: 'Tarifario', iconKey: 'tarifario' },
+  /** Motor de mapeo de aseguradoras: solo para roles con `view` del motor (coordinadora_seguros, administradora). */
+  { id: 'plantillas' as const, label: 'Plantillas', iconKey: 'informe' },
 ] as const;
 
 

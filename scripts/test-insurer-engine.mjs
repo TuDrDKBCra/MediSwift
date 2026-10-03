@@ -1,0 +1,847 @@
+// Pruebas del motor de aseguradoras (Hito A). Ejecutar: npx tsx scripts/test-insurer-engine.mjs
+// Sin Firebase, sin red, sin producción: solo PDFs de public/pdfs y pacientes ficticios.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PDFDocument } from 'pdf-lib';
+import { GOLDEN_PATIENT, GOLDEN_PROFILE, SPARSE_PATIENT } from './fixtures/insurerGolden.ts';
+import * as E from '../src/engine/insurance/index.ts';
+import { buildCanonicalContext } from '../src/insurance/mediswiftContext.ts';
+import { fillBuiltinInsurerPdf, fillLegacyBindings } from '../src/insurance/fillInsurerPdf.ts';
+import { QUALITAS_FIELD_MAP, CHUBB_FIELD_MAP } from '../src/utils/informeHcMap.ts';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pdf = (n) => new Uint8Array(fs.readFileSync(path.join(root, 'public/pdfs', n)));
+const baseline = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/insurer-baseline-v1.json'), 'utf8'));
+
+let passed = 0;
+const failures = [];
+async function t(name, fn) {
+  try { await fn(); passed += 1; console.log('  ✓', name); }
+  catch (e) { failures.push(name); console.log('  ✗', name, '\n    ', e.message.split('\n').slice(0, 6).join('\n     ')); }
+}
+
+async function dump(bytes) {
+  const doc = await PDFDocument.load(bytes);
+  const out = {};
+  for (const f of doc.getForm().getFields()) {
+    const n = f.getName();
+    if (f.constructor.name === 'PDFTextField') out[n] = f.getText() ?? '';
+    else if (f.constructor.name === 'PDFCheckBox') out[n] = f.isChecked() ? '[x]' : '';
+  }
+  return out;
+}
+const NOW = Date.UTC(2026, 9, 2, 17, 0, 0);
+
+console.log('\n[A1] Núcleo agnóstico y registro canónico');
+await t('el núcleo no importa React/Firebase/tipos de la app', () => {
+  const dir = path.join(root, 'src/engine/insurance');
+  const files = [];
+  (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(path.join(d, f.name)) : files.push(path.join(d, f.name)); })(dir);
+  const bad = [];
+  for (const f of files) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/from\s+'([^']+)'/g)) {
+      const spec = m[1];
+      if (spec.startsWith('.') && !spec.startsWith('./') && !spec.startsWith('../') ) bad.push([f, spec]);
+      const resolved = spec.startsWith('.') ? path.resolve(path.dirname(f), spec) : null;
+      if (resolved && !resolved.startsWith(dir) && !resolved.endsWith('constants/hcFieldCatalog.ts')) bad.push([path.relative(root, f), spec]);
+      if (/^(react|firebase|firebase\/.*|react-dom)$/.test(spec)) bad.push([path.relative(root, f), spec]);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+await t('registro: 189 claves hc.* activas (184 nativas + 5 ficha)', () => {
+  const hc = E.listCanonicalFields().filter((f) => f.key.startsWith('hc.'));
+  assert.equal(hc.length, 189);
+});
+await t('claves heredadas v1 conservan nombre (todas las de HcSourceKey)', async () => {
+  const { HC_SOURCE_OPTIONS } = await import('../src/utils/informeHcMap.ts');
+  const legacy = E.listCanonicalFields().filter((f) => f.legacy);
+  const v1 = HC_SOURCE_OPTIONS.map((o) => o.key).filter(Boolean);
+  assert.equal(legacy.length, v1.length);
+  assert.deepEqual(v1.filter((k) => !E.isActiveKey(k)), []);
+  for (const k of ['nombre', 'resumenMedico', 'fechaIngresoYyyy', 'marcaX', 'medicoCedula']) assert.ok(E.isActiveKey(k), k);
+});
+await t('datos de póliza en STANDBY: no aparecen, no se resuelven, no rompen', () => {
+  assert.equal(E.STANDBY_POLICY_KEYS.length, 8);
+  const active = new Set(E.listCanonicalFields().map((f) => f.key));
+  for (const k of E.STANDBY_POLICY_KEYS) { assert.ok(!active.has(k)); assert.ok(E.isKnownKey(k)); assert.ok(!E.isActiveKey(k)); }
+  const f = { id: 'x', pdfField: 'Text117', kind: 'text', source: { type: 'canonical', key: 'seguro.certificado' }, origin: 'manual' };
+  const r = E.resolveField(f, { 'seguro.certificado': 'NO-DEBE-SALIR' });
+  assert.equal(r.value, ''); assert.equal(r.inactiveKey, 'seguro.certificado');
+  const g = E.resolveField({ ...f, source: { type: 'canonical', key: 'clave.inexistente' } }, {});
+  assert.equal(g.value, '');
+});
+await t('extensión: activar una clave standby la hace visible sin rehacer nada', () => {
+  assert.ok(E.setCanonicalStatus('seguro.vigencia_hasta', 'active'));
+  assert.ok(E.listCanonicalFields().some((f) => f.key === 'seguro.vigencia_hasta'));
+  assert.equal(E.resolveField({ id: 'v', kind: 'text', source: { type: 'canonical', key: 'seguro.vigencia_hasta' }, origin: 'manual' }, { 'seguro.vigencia_hasta': '31/12/2026' }).value, '31/12/2026');
+  E.setCanonicalStatus('seguro.vigencia_hasta', 'standby');
+  assert.ok(!E.isActiveKey('seguro.vigencia_hasta'));
+});
+await t('transforms: singleLine/truncate/dropPlaceholders/defaultIfEmpty', () => {
+  assert.equal(E.applyTransforms('a\nb\n\nc', [{ op: 'singleLine' }]), 'a; b; c');
+  assert.equal(E.applyTransforms('abcdefghij', [{ op: 'truncate', arg: 4 }]), 'abcd');
+  assert.equal(E.applyTransforms('Pendiente de integrar', [{ op: 'dropPlaceholders' }]), '');
+  assert.equal(E.applyTransforms('Pendiente de integrar.', [{ op: 'dropPlaceholders' }]), '');
+  assert.equal(E.applyTransforms('Fractura', [{ op: 'dropPlaceholders' }]), 'Fractura');
+  assert.equal(E.applyTransforms('', [{ op: 'defaultIfEmpty', arg: 'N/A' }]), 'N/A');
+});
+await t('concat y enumMap', () => {
+  const ctx = { a: 'uno', b: '', c: 'dos', t: 'agudo' };
+  const cc = { type: 'concat', sep: ' / ', parts: [{ type: 'canonical', key: 'a' }, { type: 'canonical', key: 'b' }, { type: 'canonical', key: 'c' }, { type: 'const', value: 'fin' }] };
+  assert.equal(E.resolveSource(cc, ctx).value, 'uno / dos / fin');
+  assert.equal(E.resolveSource({ type: 'enumMap', key: 't', map: { agudo: 'A' }, fallback: '?' }, ctx).value, 'A');
+});
+
+console.log('\n[A2] Catálogo único');
+await t('ocho aseguradoras, orden, solo Quálitas y Chubb "listo"', () => {
+  assert.equal(E.INSURER_CATALOG.length, 8);
+  assert.deepEqual(E.sortedCatalog().map((e) => e.id), ['qualitas', 'chubb', 'general-seguros', 'mapfre', 'mms', 'convenio-farms', 'aig', 'integra-salud']);
+  assert.deepEqual(E.sortedCatalog(true).map((e) => e.id), ['qualitas', 'chubb']);
+  assert.equal(E.INSURER_CATALOG.filter((e) => e.integrationStatus === 'listo').length, 2);
+  assert.equal(E.findCatalogInsurer('QUÁLITAS')?.id, 'qualitas');
+  assert.equal(E.findCatalogInsurer('CHUBB Seguros México')?.id, 'chubb');
+  assert.equal(E.findCatalogInsurer('MAPFRE')?.id, 'mapfre');
+  assert.equal(E.findCatalogInsurer('Quálitas Salud'), undefined);
+  assert.equal(E.INSURER_CATALOG.find((e) => e.id === 'integra-salud').integrationStatus, 'por_agregar');
+});
+
+console.log('\n[A1/A4] Llenado de Quálitas y Chubb con el motor (igual o mejor que v1)');
+const ctxGolden = buildCanonicalContext(GOLDEN_PATIENT, GOLDEN_PROFILE);
+const qGold = await dump(await fillBuiltinInsurerPdf('qualitas', pdf('qualitas_informe.pdf'), GOLDEN_PATIENT, GOLDEN_PROFILE));
+const cGold = await dump(await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), GOLDEN_PATIENT, GOLDEN_PROFILE));
+const qSparse = await dump(await fillBuiltinInsurerPdf('qualitas', pdf('qualitas_informe.pdf'), SPARSE_PATIENT, GOLDEN_PROFILE));
+const cSparse = await dump(await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), SPARSE_PATIENT, GOLDEN_PROFILE));
+
+await t('Quálitas: cajas de identificadores en su lugar (reporte/siniestro/póliza/inciso)', () => {
+  assert.equal(qGold.Text113, 'REP-445566'); assert.equal(qGold.Text114, 'SIN-2026-0099');
+  assert.equal(qGold.Text115, 'POL-778899'); assert.equal(qGold.Text116, '001');
+});
+await t('Quálitas: fechas ocurrido / emisión / atención (no nacimiento)', () => {
+  assert.deepEqual([qGold.Text121, qGold.Text122, qGold.Text123], ['28', '09', '2026']);
+  const t0 = new Date(); const dd = String(t0.getDate()).padStart(2, '0'); const mm = String(t0.getMonth() + 1).padStart(2, '0');
+  assert.deepEqual([qGold.Text124, qGold.Text125, qGold.Text126], [dd, mm, String(t0.getFullYear())]);
+  assert.deepEqual([qGold.Text127, qGold.Text128, qGold.Text129], ['28', '09', '2026']);
+});
+await t('Quálitas: cinemática y plan marcan según el dato, y 142/143 quedan apagadas', () => {
+  assert.equal(qGold.Text132, 'X');
+  for (const k of ['Text133', 'Text134', 'Text135', 'Text136', 'Text137']) assert.equal(qGold[k], '');
+  assert.equal(qGold.Text141, 'X'); assert.equal(qGold.Text142, ''); assert.equal(qGold.Text143, '');
+  assert.equal(qGold.Text119, ''); assert.equal(qGold.Text120, 'X');
+});
+await t('Quálitas: Text139 = resumen narrativo AcheSwift (signos vitales una vez); Text138 = resumen APP (solo positivos o "Negado")', () => {
+  const n = (qGold.Text139.match(/signos vitales/gi) || []).length;
+  assert.equal(n, 1, 'signos vitales una sola vez');
+  assert.ok(qGold.Text139.includes('Dolor en hombro derecho posterior a colisión'));
+  assert.equal(qGold.Text138, 'Negado');
+  assert.ok(!qGold.Text138.includes('Madre con hipertensión'));
+  assert.ok(qGold.Text145.includes('Naproxeno'));
+});
+await t('Quálitas: paciente con huecos NO hereda X ni fechas de muestra de la plantilla', () => {
+  assert.equal(qSparse.Text132, ''); assert.equal(qSparse.Text141, '');
+  assert.equal(qSparse.Text122, ''); assert.equal(qSparse.Text123, ''); // "06"/"26" de la plantilla
+  assert.equal(qSparse.Text127, '01'); // atención = ingreso
+  assert.equal(qSparse.Text117, 'Juan Soto');
+});
+await t('Chubb: apellidos/nombres separados (v1 duplicaba el nombre completo)', () => {
+  assert.equal(cGold['Apellidos del Paciente'], 'de la Cruz Pérez López');
+  assert.equal(cGold['Nombre del Paciente'], 'María Fernanda');
+});
+await t('Chubb: gineco ≠ heredofamiliares; perinatales vacío en adulto; año a 4 dígitos', () => {
+  assert.equal(cGold['Antecedentes Gineco-Obstétricos'], 'G:1 P:1 C:0 A:0');
+  assert.equal(cGold['Antecedentes Perinatales'] || '', '');
+  assert.equal(cGold['Año'], '2026');
+  assert.deepEqual([cGold['Día'], cGold['Mes']], ['28', '09']);
+  assert.equal(cGold['Fecha de Inicio'], '28/09/2026');
+});
+await t('Chubb: signos y síntomas incluye signos vitales + padecimiento + exploración', () => {
+  const v = cGold['Signos y Síntomas'];
+  assert.ok(v.includes('Signos vitales: TA: 120/80') && v.includes('Refiere colisión') && v.includes('Exploración:'));
+});
+await t('Chubb: casillas antes sin mapear ahora se llenan (tipo, relacionado, dirección, firma, tel/email)', () => {
+  assert.equal(cGold.Agudo, '[x]'); assert.equal(cGold.Crónico, ''); assert.equal(cGold.No, '[x]'); assert.equal(cGold['Sí'], '');
+  assert.ok(cGold['Dirección'].includes('Madero')); assert.equal(cGold['Firma del médico tratante'], 'Dra. Prueba Ficticia');
+  assert.equal(cGold['Teléfono'], '6860000000'); assert.equal(cGold.Email, 'prueba@example.invalid');
+});
+await t('Chubb: tipo "crónico" apaga el "Agudo" prellenado de la plantilla', async () => {
+  const p = structuredClone(GOLDEN_PATIENT); p.historiaClinicaNom004.siniestro.tipoPadecimiento = 'crónico'; p.historiaClinicaNom004.siniestro.relacionadoOtro = 'Sí';
+  const d = await dump(await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), p, GOLDEN_PROFILE));
+  assert.equal(d.Agudo, ''); assert.equal(d.Crónico, '[x]'); assert.equal(d['Sí'], '[x]'); assert.equal(d.No, '');
+});
+await t('"Pendiente de integrar" (autollenado) no sale en el informe', async () => {
+  const p = structuredClone(GOLDEN_PATIENT); p.historiaClinicaNom004.diagnostico = 'Pendiente de integrar'; p.historiaClinicaNom004.codigoCie10 = '';
+  const q = await dump(await fillBuiltinInsurerPdf('qualitas', pdf('qualitas_informe.pdf'), p, GOLDEN_PROFILE));
+  const c = await dump(await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), p, GOLDEN_PROFILE));
+  assert.ok(!(q.Text140 || '').includes('Pendiente')); assert.ok(!(c['Diagnóstico'] || '').includes('Pendiente'));
+});
+await t('perinatales de pediatría se llenan en Chubb', async () => {
+  const p = structuredClone(GOLDEN_PATIENT); p.historiaClinicaNom004.pediatrico = { gesta: '2', semanasGestacion: '39', tipoParto: 'Eutócico', apgar: '9/9' };
+  const d = await dump(await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), p, GOLDEN_PROFILE));
+  assert.ok(d['Antecedentes Perinatales'].includes('Semanas de gestación: 39'));
+});
+await t('cobertura: el motor llena ≥ los campos que llenaba v1 (salvo cambios intencionales)', () => {
+  const intentionalDrop = new Set(['Text116' /*folio→inciso*/]);
+  for (const [label, now, base] of [['qualitas', qGold, baseline.golden.qualitas_map], ['chubb', cGold, baseline.golden.chubb_map]]) {
+    const lost = Object.keys(base).filter((k) => base[k] && !now[k] && !intentionalDrop.has(k));
+    // Chubb: 'Antecedentes Perinatales' v1 traía heredofamiliares (error semántico), Tratamiento etc. siguen
+    const allowed = new Set(['Antecedentes Perinatales', 'Text141x']);
+    const real = lost.filter((k) => !allowed.has(k));
+    assert.deepEqual(real, [], `${label} perdió: ${real.join(', ')}`);
+    const gained = Object.keys(now).filter((k) => now[k] && !base[k]);
+    console.log(`     ${label}: v1 llenaba ${Object.values(base).filter(Boolean).length} casillas, motor ${Object.values(now).filter(Boolean).length} (+${gained.length}: ${gained.join(', ')})`);
+  }
+});
+await t('migración sin pérdida: mapa v1 vía motor == fillMappedPdf v1 (salvo claves corregidas)', async () => {
+  const q = await dump(await fillLegacyBindings(pdf('qualitas_informe.pdf'), QUALITAS_FIELD_MAP, GOLDEN_PATIENT, GOLDEN_PROFILE));
+  const c = await dump(await fillLegacyBindings(pdf('chubb_informe.pdf'), CHUBB_FIELD_MAP, GOLDEN_PATIENT, GOLDEN_PROFILE));
+  const diffsQ = Object.keys(q).filter((k) => q[k] !== baseline.golden.qualitas_map[k]);
+  const diffsC = Object.keys(c).filter((k) => c[k] !== baseline.golden.chubb_map[k]);
+  assert.deepEqual(diffsQ, ['Text139'], 'solo Text139 (de-duplicación de signos vitales)');
+  assert.deepEqual(diffsC, [], 'Chubb idéntico');
+});
+
+console.log('\n[A3] Sugerencias por capas, IA opcional y privacidad');
+const qDesc = await E.describeAcroFormFields(pdf('chubb_informe.pdf'));
+const inputs = qDesc.map((f) => ({ id: f.name, pdfField: f.name, label: f.name, kind: f.kind, maxLen: f.maxLen }));
+await t('reglas locales: ≥60 % de las casillas de Chubb con clave coincidente a la de fábrica', () => {
+  const sug = E.suggestAllLocal(inputs);
+  const GENERIC = /^(Día|Mes|Año|Hora|Min)(_\d+)?$/; // nombres sin significado: solo la geometría los distingue (los mapea la fábrica)
+  const builtin = new Map(E.CHUBB_INFORME_FIELDS.filter((f) => !GENERIC.test(f.pdfField)).map((f) => [f.pdfField, f.source.key]));
+  let agree = 0; let hi = 0; let hiAgree = 0;
+  for (const s of sug) {
+    const exp = builtin.get(s.fieldId);
+    if (!exp) continue;
+    const EQ = { antecedentesPersonalesPatologicos: 'antecedentesPatologicosLinea', antecedentesPersonalesNoPatologicos: 'antecedentesNoPatologicosResumen', antecedentesGinecoObstetricos: 'antecedentesGinecoObstetricosResumen' };
+    const same = s.key === exp || (EQ[s.key] ?? s.key) === exp;
+    if (same) agree += 1;
+    if (s.confidence >= 0.85) { hi += 1; if (same) hiAgree += 1; }
+  }
+  const ratio = agree / builtin.size;
+  console.log(`     coinciden ${agree}/${builtin.size} (${Math.round(ratio * 100)} %); con conf ≥ 0.85: ${hiAgree}/${hi}`);
+  assert.ok(ratio >= 0.6, `ratio ${ratio}`);
+  assert.ok(hi === 0 || hiAgree / hi >= 0.9, 'las sugerencias de alta confianza deben ser correctas');
+});
+await t('modo manual: la IA NO se llama; reglas locales corren; nada se aplica solo', async () => {
+  let calls = 0;
+  const spy = { id: 'spy', describe: () => ({ provider: 'spy', model: 'x' }), async suggest() { calls += 1; return []; } };
+  const set = await E.suggestMapping({ mode: 'manual', fields: inputs, insurerName: 'Chubb', formatName: 'Informe', ai: spy });
+  assert.equal(calls, 0); assert.equal(set.aiUsed, false); assert.equal(set.aiSentFields, 0);
+  assert.ok(set.items.every((i) => i.status === 'pending' || i.status === 'preselected'));
+  const base = inputs.map((i) => ({ id: i.id, pdfField: i.pdfField, kind: 'text', source: { type: 'canonical', key: '' }, origin: 'manual' }));
+  const untouched = E.applySuggestions(base, set, { ids: [] });
+  assert.deepEqual(untouched, base);
+  const acc = E.applySuggestions(base, set, { aboveThreshold: 0.85 });
+  assert.ok(acc.some((f) => f.source.key && f.origin === 'rule'));
+});
+await t('modo IA: solo recibe casillas dudosas, descarta claves inventadas, marca origen rule+ai/ai', async () => {
+  let captured = null;
+  const ai = {
+    id: 'spy', describe: () => ({ provider: 'spy', model: 'x' }),
+    async suggest(req) {
+      captured = req;
+      const f0 = req.fields[0];
+      return [{ fieldId: f0.id, key: 'medicoRfc', confidence: 0.9 }, { fieldId: f0.id, key: 'clave.inventada', confidence: 0.99 }, { fieldId: 'no-existe', key: 'edad', confidence: 1 }];
+    },
+  };
+  const odd = [{ id: 'Casilla X', pdfField: 'Casilla X', label: 'Zzz qqq', kind: 'text' }, { id: 'Edad', pdfField: 'Edad', label: 'Edad', kind: 'text' }];
+  const set = await E.suggestMapping({ mode: 'ai', fields: odd, insurerName: 'Chubb', formatName: 'Informe', ai });
+  assert.equal(set.aiUsed, true);
+  assert.ok(captured.fields.every((f) => f.id !== 'Edad'), 'Edad ya tenía regla local ≥0.85: no se manda a la IA');
+  const x = set.items.find((i) => i.fieldId === 'Casilla X');
+  assert.equal(x.key, 'medicoRfc'); assert.equal(x.origin, 'ai'); assert.equal(x.status, 'preselected');
+  assert.equal(set.items.find((i) => i.fieldId === 'Edad').origin, 'rule');
+});
+await t('si la IA falla, se usan las reglas locales (respaldo)', async () => {
+  const bad = { id: 'bad', describe: () => ({ provider: 'bad', model: 'x' }), async suggest() { throw new Error('sin red'); } };
+  const set = await E.suggestMapping({ mode: 'ai', fields: [{ id: 'Casilla', label: 'Zzz', kind: 'text' }, { id: 'Edad', label: 'Edad', kind: 'text' }], insurerName: 'X', formatName: 'Y', ai: bad });
+  assert.equal(set.aiUsed, false); assert.equal(set.aiError, 'sin red');
+  assert.equal(set.items.find((i) => i.fieldId === 'Edad').key, 'edad');
+});
+await t('PRIVACIDAD: el payload a la IA no contiene datos de paciente ni de médico ni valores prellenados', async () => {
+  // Plantilla Quálitas CON valores prellenados del médico ("José Luis Beltrán", cédula 12851652)
+  let payload = '';
+  const spy = { id: 'spy', describe: () => ({ provider: 'spy', model: 'x' }), async suggest(req) { payload = JSON.stringify(req); return []; } };
+  const desc = await E.describeAcroFormFields(pdf('qualitas_informe.pdf'));
+  const fields = desc.map((f) => ({ id: f.name, pdfField: f.name, label: f.name, kind: f.kind, maxLen: f.maxLen }));
+  await E.suggestMapping({ mode: 'ai', fields, insurerName: 'Quálitas', formatName: 'Informe médico', ai: spy, threshold: 1.01 });
+  assert.ok(payload.length > 100, 'sí se envió estructura');
+  const sentinels = [
+    'María', 'Fernanda', 'Cruz', 'Pérez', 'SIN-2026-0099', 'POL-778899', 'REP-445566', 'Dolor en hombro', 'Naproxeno',
+    'Dra. Prueba', 'prueba@example', '6860000000', '0000000', 'Col. Centro', '1992-03-14',
+    'Beltrán', 'Beltran', '12851652', 'Hernández', // valores prellenados de la plantilla
+    ...Object.values(ctxGolden).filter((v) => typeof v === 'string' && v.length > 12).slice(0, 400),
+  ];
+  const leaks = sentinels.filter((s) => s && payload.includes(s));
+  // el catálogo contiene etiquetas genéricas; ninguna debe coincidir con valores reales
+  assert.deepEqual(leaks.slice(0, 5), []);
+});
+await t('PRIVACIDAD: cadenas con CURP/RFC/correo/teléfono/fecha se redactan', () => {
+  assert.ok(E.containsPii('CURP PEPM920314MBCRRR09'));
+  assert.ok(E.containsPii('juan@correo.com')); assert.ok(E.containsPii('686 123 4567')); assert.ok(E.containsPii('14/03/1992'));
+  const req = E.buildAiRequest({ insurerName: 'X', formatName: 'Y', fields: [{ id: 'a', pdfField: 'Text1', label: 'Paciente MARA920314HBCRRR09', kind: 'text' }] });
+  assert.equal(req.fields[0].label, undefined);
+  assert.ok(E.summarizeAiRequest(req).includes('Sin datos de pacientes'));
+});
+await t('disponibilidad de IA: apagada, sin proveedor, rol sin permiso, cuota', () => {
+  assert.equal(E.aiAvailability({ enabled: false, hasProvider: true, role: 'coordinadora_seguros' }).available, false);
+  assert.equal(E.aiAvailability({ enabled: true, hasProvider: false, role: 'administradora' }).available, false);
+  assert.equal(E.aiAvailability({ enabled: true, hasProvider: true, role: 'medico' }).available, false);
+  assert.equal(E.aiAvailability({ enabled: true, hasProvider: true, role: 'administradora', remainingQuota: 0 }).available, false);
+  assert.equal(E.aiAvailability({ enabled: true, hasProvider: true, role: 'administradora', remainingQuota: 5 }).available, true);
+});
+
+console.log('\n[A2/A6] Modelo de colecciones, roles, versiones y rollback');
+const base = { id: 'informe-medico', insurerId: 'chubb', nombre: 'Informe', kind: 'informe', engine: 'acroform', currentVersion: null, active: true, archived: false, portable: true, rev: 1, createdAt: NOW, updatedAt: NOW };
+await t('matriz de permisos: administradora no publica/aprueba/archiva/rollback/estado; coordinadora sí', () => {
+  for (const a of ['publish', 'approve', 'reject', 'archive', 'rollback', 'changeStatus', 'changePriority', 'changeOrder', 'toggleActive', 'configureAi']) {
+    assert.equal(E.can('administradora', a), false, a); assert.equal(E.can('coordinadora_seguros', a), true, a);
+  }
+  for (const a of ['view', 'createInsurer', 'createFormat', 'editDraft', 'propose', 'versionize', 'useAi', 'exportPackage', 'importPackage']) {
+    assert.equal(E.can('administradora', a), true, a); assert.equal(E.can('coordinadora_seguros', a), true, a);
+  }
+  for (const r of ['medico', 'recepcionista', 'enfermeria', 'director', undefined]) assert.equal(E.can(r, 'view'), false);
+});
+await t('flujo: admin edita borrador → propone → admin NO publica → coordinadora publica', () => {
+  let v = E.newDraftVersion({ version: 1, fields: E.CHUBB_INFORME_FIELDS.slice(0, 3), by: 'admin1', now: NOW });
+  v = E.editDraftFields(v, E.CHUBB_INFORME_FIELDS.slice(0, 5), 'administradora');
+  const p = E.proposeVersion(v, 'admin1', 'administradora', NOW + 1);
+  assert.equal(p.version.status, 'proposed'); assert.equal(p.history.action, 'propose');
+  assert.throws(() => E.publishVersion(p.version, base, 'admin1', 'administradora', NOW + 2), E.PermissionError);
+  const pub = E.publishVersion(p.version, base, 'coord1', 'coordinadora_seguros', NOW + 3);
+  assert.equal(pub.version.status, 'published'); assert.equal(pub.version.approvedBy, 'coord1');
+  assert.equal(pub.format.currentVersion, 1); assert.equal(pub.format.rev, 2); assert.equal(pub.history.action, 'approve');
+  // la coordinadora también puede publicar directo un borrador
+  const d = E.newDraftVersion({ version: 2, fields: [], by: 'c', now: NOW });
+  assert.equal(E.publishVersion(d, pub.format, 'coord1', 'coordinadora_seguros', NOW + 4).history.action, 'publish');
+});
+await t('versión publicada es inmutable; archivar/rechazar exigen rol y comentario', () => {
+  const pub = E.publishVersion(E.newDraftVersion({ version: 1, fields: [], by: 'c', now: NOW }), base, 'c', 'coordinadora_seguros', NOW).version;
+  assert.throws(() => E.editDraftFields(pub, [], 'coordinadora_seguros'), E.ImmutableVersionError);
+  assert.throws(() => E.archiveVersion(pub, base, 'a', 'administradora', NOW), E.PermissionError);
+  const prop = E.proposeVersion(E.newDraftVersion({ version: 2, fields: [], by: 'a', now: NOW }), 'a', 'administradora', NOW).version;
+  assert.throws(() => E.rejectVersion(prop, 'c', 'coordinadora_seguros', NOW, '  '));
+  assert.equal(E.rejectVersion(prop, 'c', 'coordinadora_seguros', NOW, 'faltan casillas').version.status, 'rejected');
+});
+await t('rollback: puntero y copia; append-only; solo coordinadora', () => {
+  const mk = (n) => E.publishVersion(E.newDraftVersion({ version: n, fields: [{ id: `f${n}`, kind: 'text', source: { type: 'const', value: String(n) }, origin: 'manual' }], by: 'c', now: NOW }), base, 'c', 'coordinadora_seguros', NOW + n).version;
+  const versions = [mk(1), mk(2), mk(3)];
+  const fmt = { ...base, currentVersion: 3, rev: 4 };
+  assert.throws(() => E.rollbackFormat({ format: fmt, versions, toVersion: 1, mode: 'pointer', actor: 'a', role: 'administradora', now: NOW }), E.PermissionError);
+  const ptr = E.rollbackFormat({ format: fmt, versions, toVersion: 1, mode: 'pointer', actor: 'c', role: 'coordinadora_seguros', now: NOW });
+  assert.equal(ptr.format.currentVersion, 1); assert.equal(ptr.format.rev, 5); assert.equal(ptr.history.fromVersion, 3);
+  const cp = E.rollbackFormat({ format: fmt, versions, toVersion: 1, mode: 'copy', actor: 'c', role: 'coordinadora_seguros', now: NOW });
+  assert.equal(cp.newVersion.version, 4); assert.equal(cp.newVersion.rolledBackFrom, 1); assert.equal(cp.format.currentVersion, 4);
+  assert.equal(cp.newVersion.fields[0].id, 'f1'); assert.equal(versions.length, 3, 'no se tocó el historial');
+  assert.equal(E.nextVersionNumber(versions), 4);
+});
+await t('concurrencia (rev) y restricciones de campos del documento de aseguradora', () => {
+  const ins = E.insurerFromCatalog(E.INSURER_CATALOG[0], NOW);
+  assert.throws(() => E.updateInsurerDoc(ins, { nombre: 'X' }, 'a', 'administradora', NOW, 7), E.ConcurrencyError);
+  const ok = E.updateInsurerDoc(ins, { nombre: 'Quálitas Seguros' }, 'a', 'administradora', NOW, 1);
+  assert.equal(ok.doc.rev, 2);
+  for (const patch of [{ integrationStatus: 'en_integracion' }, { priority: 'baja' }, { sortOrder: 9 }, { activa: false }]) {
+    assert.throws(() => E.updateInsurerDoc(ins, patch, 'a', 'administradora', NOW, 1), E.PermissionError, JSON.stringify(patch));
+    assert.doesNotThrow(() => E.updateInsurerDoc(ins, patch, 'c', 'coordinadora_seguros', NOW, 1));
+  }
+  assert.equal(E.updateInsurerDoc(ins, { integrationStatus: 'en_integracion' }, 'c', 'coordinadora_seguros', NOW, 1).history.action, 'status_change');
+});
+
+console.log('\n[A2] Migración idempotente + lectura de compatibilidad');
+const legacy = [
+  { id: 'qualitas', nombre: 'Quálitas', extraLegacy: 'x', formatos: [
+    { id: 'uuid-1', nombre: 'Informe médico', pdfUrl: 'https://x/q.pdf', pdfStoragePath: 'aseguradoras/qualitas/uuid-1/plantilla.pdf', fieldMap: QUALITAS_FIELD_MAP.map((b) => ({ ...b })), campoRaro: 1 },
+    { id: 'uuid-2', nombre: 'Historial clínico', hcUrl: 'https://x/h.docx' } ] },
+  { id: 'chubb', nombre: 'CHUBB', formatos: [{ id: 'uuid-3', nombre: 'Informe médico', fieldMap: CHUBB_FIELD_MAP.map((b) => ({ ...b })) }] },
+  { id: 'qualitas-salud', nombre: 'Quálitas Salud', formatos: [{ id: 'uuid-4', nombre: 'Informe de accidentes' }] },
+  { id: 'consultas-privadas', nombre: 'Consultas privadas', formatos: [{ id: 'uuid-5', nombre: 'Historia clínica' }] },
+  { id: 'mapfre', nombre: 'MAPFRE', formatos: [{ id: 'uuid-6', nombre: 'Informe médico' }] },
+];
+const plan = E.planMigration(legacy, { now: NOW });
+await t('plan: 8 del catálogo + extras inactivos; Quálitas/Chubb publicadas; nada se descarta', () => {
+  assert.equal(plan.insurers.length, 10);
+  assert.deepEqual(plan.insurers.slice(0, 2).map((i) => i.id), ['qualitas', 'chubb']);
+  assert.equal(plan.insurers.filter((i) => !i.activa).length, 2);
+  const qs = plan.insurers.find((i) => i.id === 'qualitas-salud'); assert.equal(qs.integrationStatus, 'por_agregar');
+  assert.equal(plan.insurers.find((i) => i.id === 'consultas-privadas').tipo, 'privado');
+  assert.equal(plan.insurers.find((i) => i.id === 'qualitas').legacyExtra.extraLegacy, 'x');
+  assert.equal(plan.insurers.find((i) => i.id === 'mapfre').integrationStatus, 'pendiente_de_integrar');
+  const qv = plan.versions.find((v) => v.insurerId === 'qualitas' && v.formatId === 'informe-medico');
+  assert.equal(qv.version.status, 'published'); assert.equal(qv.version.fields.length, QUALITAS_FIELD_MAP.length);
+  assert.equal(qv.version.migratedFrom.doc, 'settings/aseguradoras');
+  const qf = plan.formats.find((f) => f.insurerId === 'qualitas' && f.id === 'informe-medico');
+  assert.equal(qf.legacyAssets.pdfStoragePath, 'aseguradoras/qualitas/uuid-1/plantilla.pdf'); assert.equal(qf.legacyExtra.campoRaro, 1); assert.equal(qf.currentVersion, 1);
+  assert.equal(plan.report.legacyFields, QUALITAS_FIELD_MAP.length + CHUBB_FIELD_MAP.length);
+  assert.equal(plan.report.unknownKeys.length, 0);
+  // Chubb sin mapa propio no se da: aquí sí tiene; Quálitas Salud no genera versión
+  assert.ok(!plan.versions.some((v) => v.insurerId === 'qualitas-salud'));
+});
+await t('sin mapa guardado: Quálitas/Chubb se siembran con el mapa corregido de fábrica', () => {
+  const p2 = E.planMigration([], { now: NOW });
+  assert.equal(p2.insurers.length, 8); assert.deepEqual(p2.report.seededBuiltin.sort(), ['chubb/informe-medico', 'qualitas/informe-medico']);
+  assert.equal(p2.versions.find((v) => v.insurerId === 'chubb').version.fields.length, E.CHUBB_INFORME_FIELDS.length);
+  assert.equal(p2.formats.find((f) => f.insurerId === 'chubb').currentVersion, 1);
+});
+await t('idempotencia: re-ejecutar no cambia nada; el plan es determinista', () => {
+  const plan2 = E.planMigration(legacy, { now: NOW + 99999 });
+  const strip = (p) => JSON.stringify(p.insurers.map((i) => i.migratedFrom).concat(p.formats.map((f) => [f.id, f.insurerId, f.migratedFrom])));
+  assert.equal(strip(plan), strip(plan2));
+  const existing = { insurers: new Map(plan.insurers.map((i) => [i.id, i])), formats: new Map(plan.formats.map((f) => [`${f.insurerId}/${f.id}`, f])), versions: new Set(plan.versions.map((v) => `${v.insurerId}/${v.formatId}/${v.version.version}`)) };
+  const ops = E.reconcileMigration(plan2, existing);
+  const changed = ops.filter((o) => o.kind !== 'history' && o.decision !== 'noop');
+  assert.deepEqual(changed.map((o) => o.path), []);
+});
+await t('no pisa ediciones posteriores (rev>1); sí actualiza si sigue en rev 1 y el legado cambió', () => {
+  const legacy2 = structuredClone(legacy); legacy2[1].formatos[0].fieldMap[0].hcKey = 'edad';
+  const plan2 = E.planMigration(legacy2, { now: NOW });
+  const mk = (rev) => ({ insurers: new Map(plan.insurers.map((i) => [i.id, i])), formats: new Map(plan.formats.map((f) => [`${f.insurerId}/${f.id}`, { ...f, rev: f.insurerId === 'chubb' ? rev : 1 }])), versions: new Set(plan.versions.map((v) => `${v.insurerId}/${v.formatId}/${v.version.version}`)) });
+  const opsEdited = E.reconcileMigration(plan2, mk(3)).filter((o) => o.kind === 'format' && o.path.includes('chubb'));
+  assert.ok(opsEdited.every((o) => o.decision === 'skip-edited'));
+  const opsFresh = E.reconcileMigration(plan2, mk(1)).filter((o) => o.kind === 'format' && o.path.includes('chubb/formats/informe-medico'));
+  assert.equal(opsFresh[0].decision, 'update');
+  const vers = E.reconcileMigration(plan2, mk(1)).filter((o) => o.kind === 'version');
+  assert.ok(vers.every((o) => o.decision === 'noop'), 'las versiones son append-only');
+});
+await t('lectura de compatibilidad: colecciones → forma legada con el mismo fieldMap', () => {
+  const back = E.collectionsToLegacy({ insurers: plan.insurers, formats: plan.formats, versions: plan.versions });
+  assert.deepEqual(back.map((b) => b.id).slice(0, 2), ['qualitas', 'chubb']);
+  const qb = back.find((b) => b.id === 'qualitas').formatos.find((f) => f.nombre === 'Informe médico');
+  assert.deepEqual(qb.fieldMap.map((b) => [b.pdfField, b.hcKey]), QUALITAS_FIELD_MAP.map((b) => [b.pdfField, b.hcKey]));
+  assert.equal(qb.id, 'uuid-1'); assert.equal(qb.pdfUrl, 'https://x/q.pdf');
+  assert.ok(!back.some((b) => b.id === 'qualitas-salud'), 'inactivas no se listan');
+  assert.equal(E.resolveReadSource(undefined, true), 'legacy'); assert.equal(E.resolveReadSource('legacy', true), 'legacy');
+  assert.equal(E.resolveReadSource('dual_read', true), 'dual'); assert.equal(E.resolveReadSource('dual_read', false), 'legacy');
+  assert.equal(E.resolveReadSource('cutover', true), 'collections'); assert.equal(E.resolveReadSource('done', false), 'legacy');
+});
+await t('verificación de llenado: legado vs. colecciones migradas dan PDF idéntico', async () => {
+  const back = E.collectionsToLegacy({ insurers: plan.insurers, formats: plan.formats, versions: plan.versions });
+  const qb = back.find((b) => b.id === 'qualitas').formatos.find((f) => f.nombre === 'Informe médico').fieldMap;
+  const a = await dump(await fillLegacyBindings(pdf('qualitas_informe.pdf'), qb, GOLDEN_PATIENT, GOLDEN_PROFILE));
+  const b = await dump(await fillLegacyBindings(pdf('qualitas_informe.pdf'), QUALITAS_FIELD_MAP, GOLDEN_PATIENT, GOLDEN_PROFILE));
+  assert.deepEqual(a, b);
+});
+
+console.log('\n[A5] Paquete de plantilla exportable/importable');
+await t('ida y vuelta: exportar → importar entra como "proposed", con sha256 y mismo llenado', async () => {
+  const ver = E.publishVersion(E.newDraftVersion({ version: 3, fields: E.QUALITAS_INFORME_FIELDS, by: 'c', now: NOW, pageCount: 2 }), { ...base, insurerId: 'qualitas' }, 'c', 'coordinadora_seguros', NOW).version;
+  const pdfBytes = pdf('qualitas_informe.pdf');
+  const pkg = await E.exportTemplatePackage({ insurerId: 'qualitas', insurerName: 'Quálitas', formatId: 'informe-medico', formatName: 'Informe médico', version: ver, pdfBytes, from: 'mediswift', now: NOW });
+  const wire = JSON.parse(JSON.stringify(pkg)); // simula archivo .json entre productos
+  assert.equal(wire.manifest.exportedFrom, 'mediswift'); assert.equal(wire.manifest.pdfSha256.length, 64);
+  const imp = await E.importTemplatePackage(wire, 'admin-acheswift', NOW + 10);
+  assert.equal(imp.ok, true, imp.errors.join()); assert.equal(imp.version.status, 'proposed'); assert.equal(imp.version.proposedBy, 'admin-acheswift');
+  assert.deepEqual(imp.warnings, []);
+  assert.deepEqual(imp.pdfBytes, pdfBytes);
+  const direct = await dump((await E.fillAcroForm(pdfBytes, E.QUALITAS_INFORME_FIELDS, ctxGolden)).bytes);
+  const viaPkg = await dump((await E.fillAcroForm(imp.pdfBytes, imp.version.fields, ctxGolden)).bytes);
+  assert.deepEqual(viaPkg, direct);
+});
+await t('importar: PDF alterado, esquema futuro, claves desconocidas/standby', async () => {
+  const ver = E.newDraftVersion({ version: 1, fields: [{ id: 'a', pdfField: 'Text117', kind: 'text', source: { type: 'canonical', key: 'clave.nueva' }, origin: 'manual' }, { id: 'b', pdfField: 'Text118', kind: 'text', source: { type: 'canonical', key: 'seguro.deducible' }, origin: 'manual' }], by: 'c', now: NOW });
+  const pdfBytes = pdf('qualitas_informe.pdf');
+  const pkg = JSON.parse(JSON.stringify(await E.exportTemplatePackage({ insurerId: 'q', insurerName: 'Q', formatId: 'f', formatName: 'F', version: ver, pdfBytes, from: 'acheswift', now: NOW })));
+  const ok = await E.importTemplatePackage(pkg, 'x', NOW);
+  assert.equal(ok.ok, true); assert.equal(ok.warnings.length, 2);
+  const tampered = structuredClone(pkg); tampered.pdfBase64 = tampered.pdfBase64.slice(0, -8) + 'AAAAAAAA';
+  assert.equal((await E.importTemplatePackage(tampered, 'x', NOW)).ok, false);
+  const future = structuredClone(pkg); future.manifest.schemaVersion = 99;
+  assert.equal((await E.importTemplatePackage(future, 'x', NOW)).ok, false);
+  assert.equal((await E.importTemplatePackage({ foo: 1 }, 'x', NOW)).ok, false);
+});
+
+// ───────────────────────── Decisiones de Fabián (2 oct 2026) ─────────────────────────
+console.log('\n[Fabián 2-oct] Referencia = vista en vivo; casillas nuevas; defectos; flag enabled');
+const { fillQualitasPdf } = await import('../src/utils/qualitasFill.ts');
+const { fillChubbPdf } = await import('../src/utils/chubbFill.ts');
+const live = async (id, p) => dump(await (id === 'qualitas' ? fillQualitasPdf : fillChubbPdf)(pdf(id === 'qualitas' ? 'qualitas_informe.pdf' : 'chubb_informe.pdf'), p, GOLDEN_PROFILE));
+const eng = async (id, p, prof = GOLDEN_PROFILE) => dump(await fillBuiltinInsurerPdf(id, pdf(id === 'qualitas' ? 'qualitas_informe.pdf' : 'chubb_informe.pdf'), p, prof));
+
+// Diferencias INTENCIONALES (corrección de defectos de la vista en vivo; verificadas visualmente sobre el PDF):
+const ALLOWED = {
+  qualitas: {
+    Text113: 'caja «Nº de reporte» (la vista en vivo ponía ahí el siniestro)', Text114: 'siniestro (en vivo: póliza)', Text115: 'póliza (en vivo: vacío)',
+    Text116: 'inciso (en vivo: folio interno del paciente)', Text121: 'fecha de ocurrido (en vivo: hoy)', Text122: 'idem', Text123: 'idem',
+    Text124: 'fecha de emisión (en vivo: ingreso)', Text125: 'idem', Text126: 'idem', Text127: 'fecha de atención (en vivo: NACIMIENTO)', Text128: 'idem', Text129: 'idem',
+    Text131: 'residencia del paciente (en vivo: ciudad del hospital)', Text132: 'colisión solo si hay dato (en vivo: X para todos)', Text141: 'plan solo si hay dato',
+    Text145: 'plan + receta', Text138: 'APP', Text139: 'resumen',
+  },
+  chubb: {
+    'Antecedentes Perinatales': 'perinatales reales (en vivo: heredofamiliares)', 'Antecedentes Gineco-Obstétricos': 'GO real',
+    'Signos y Síntomas': 'signos vitales + padecimiento + exploración', 'Año': 'año de 4 dígitos (casilla ancha; en vivo: 2 dígitos)',
+    'Text1': 'sin encabezado repetido', 'Tratamiento': 'una línea', 'Complicaciones': 'sin texto automático',
+    'Nombre del Paciente': 'nombres sin duplicar', 'Referido por otro Médico': 'sin dato no hereda el «No» de muestra de la plantilla', Agudo: 'idem: sin dato no hereda «Agudo»', No: 'idem', 'Apellidos del Paciente': 'apellidos sin duplicar',
+  },
+};
+for (const [id, patients] of [['qualitas', [['golden', GOLDEN_PATIENT], ['sparse', SPARSE_PATIENT]]], ['chubb', [['golden', GOLDEN_PATIENT], ['sparse', SPARSE_PATIENT]]]]) {
+  for (const [pn, p] of patients) {
+    await t(`${id}/${pn}: todo lo que llenaba la vista en vivo sale igual o mejor (diferencias solo en la lista de correcciones)`, async () => {
+      const a = await live(id, p); const b = await eng(id, p);
+      const unexpected = [];
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        // «igual o mejor»: solo se examina lo que la vista en vivo SÍ llenaba (casillas nuevas con dato = mejora)
+        if ((a[k] ?? '') && (a[k] ?? '') !== (b[k] ?? '') && !(k in ALLOWED[id])) unexpected.push(`${k}: vivo=${JSON.stringify(a[k])} motor=${JSON.stringify(b[k])}`);
+      }
+      assert.deepEqual(unexpected, []);
+      // y nada que llenaba la vista en vivo se pierde sin sustituto, salvo casillas de muestra de la plantilla
+      const lost = Object.keys(a).filter((k) => a[k] && !b[k] && !(k in ALLOWED[id]));
+      assert.deepEqual(lost, []);
+    });
+  }
+}
+
+const FULL = structuredClone(GOLDEN_PATIENT);
+FULL.hospitalizaciones = [
+  { id: 'h0', fechaIngreso: '2026-08-01T09:00', fechaEgreso: '2026-08-02T10:00', ambulatorio: true },
+  { id: 'h1', fechaIngreso: '2026-09-28T16:05', fechaEgreso: '2026-09-30T11:40', activa: false },
+];
+FULL.historiaClinicaNom004.siniestro = { ...FULL.historiaClinicaNom004.siniestro, cpt: '99283', incapacidadTipo: 'Temporal', incapacidadInicio: '2026-09-28', incapacidadTermino: '2026-10-12', terapiasInicio: '2026-10-13' };
+const FULL_PROFILE = { ...GOLDEN_PROFILE, rfc: 'XAXX010101000', celular: '6861112233' };
+await t('Chubb pág. 2: CPT, tratamiento, incapacidad, terapias y hospitalización (ingreso/egreso con hora) se llenan desde la HC', async () => {
+  const c = await eng('chubb', FULL, FULL_PROFILE);
+  assert.equal(c['Código CPT-4'], '99283');
+  assert.deepEqual([c.Día_1, c.Mes_1, c.Año_1], ['28', '09', '2026']);
+  assert.equal(c.Temporal, '[x]'); assert.equal(c.Permanente, '');
+  assert.deepEqual([c.Día_5, c.Mes_5, c.Año_5], ['28', '09', '2026']);
+  assert.deepEqual([c.Día_2, c.Mes_2, c.Año_2], ['12', '10', '2026']);
+  assert.deepEqual([c.Día_3, c.Mes_3, c.Año_3], ['13', '10', '2026']);
+  assert.deepEqual([c.Día_6, c.Mes_6, c.Año_6, c.Hora_1, c.Min_1], ['28', '09', '2026', '16', '05']);
+  assert.deepEqual([c.Día_4, c.Mes_4, c.Año_4, c.Hora, c.Min], ['30', '09', '2026', '11', '40']);
+  assert.equal(c.RFC, 'XAXX010101000'); assert.equal(c.Celular, '6861112233'); assert.equal(c['Teléfono'], '6860000000');
+});
+await t('Chubb pág. 2: sin hospitalización ni incapacidad en la HC, esas casillas quedan vacías (no inventa datos)', async () => {
+  const c = await eng('chubb', GOLDEN_PATIENT);
+  for (const k of ['Código CPT-4', 'Temporal', 'Permanente', 'Día_5', 'Día_2', 'Día_3', 'Día_6', 'Hora_1', 'Día_4', 'Hora', 'Min']) assert.equal(c[k], '', k);
+  assert.equal(c.Día_1, '28'); // inicio de tratamiento = fecha de atención (hay plan)
+  const amb = structuredClone(GOLDEN_PATIENT); amb.hospitalizaciones = [{ id: 'a', fechaIngreso: '2026-09-28T14:35', ambulatorio: true }];
+  assert.equal((await eng('chubb', amb))['Día_6'], '');
+  const inp = structuredClone(GOLDEN_PATIENT); inp.estado = 'Hospitalizado'; inp.horaRecepcion = '14:35';
+  const ci = await eng('chubb', inp);
+  assert.deepEqual([ci.Día_6, ci.Hora_1, ci.Min_1, ci.Día_4], ['28', '14', '35', '']);
+});
+await t('Quálitas: teléfono y celular del médico (perfil)', async () => {
+  const q = await eng('qualitas', FULL, FULL_PROFILE);
+  assert.equal(q.Text149, '6860000000'); assert.equal(q.Text150, '6861112233');
+});
+
+const bindingsOf = (id) => (id === 'chubb' ? E.CHUBB_INFORME_FIELDS : E.QUALITAS_INFORME_FIELDS);
+await t('flag enabled: una casilla desactivada NO se llena, se reporta y no afecta a las demás; reactivar la restablece', async () => {
+  const fields = E.CHUBB_INFORME_FIELDS.map((f) => (f.pdfField === 'Temporal' || f.pdfField === 'RFC' ? { ...f, enabled: false } : f));
+  const res = await E.fillAcroForm(pdf('chubb_informe.pdf'), fields, buildCanonicalContext(FULL, FULL_PROFILE));
+  const d = await dump(res.bytes);
+  assert.equal(d.Temporal, ''); assert.equal(d.RFC, '');
+  assert.deepEqual(res.report.disabled.sort(), ['RFC', 'Temporal']);
+  assert.equal(d.Permanente, ''); assert.equal(d['Código CPT-4'], '99283'); assert.equal(d.Celular, '6861112233');
+  assert.equal(E.isFieldEnabled({}), true); assert.equal(E.isFieldEnabled({ enabled: false }), false); assert.equal(E.isFieldEnabled({ enabled: true }), true);
+  const again = await dump((await E.fillAcroForm(pdf('chubb_informe.pdf'), fields.map((f) => ({ ...f, enabled: true })), buildCanonicalContext(FULL, FULL_PROFILE))).bytes);
+  assert.equal(again.Temporal, '[x]'); assert.equal(again.RFC, 'XAXX010101000');
+});
+await t('flag enabled sobrevive a editar borrador, proponer, publicar y al paquete exportable', async () => {
+  const fields = E.CHUBB_INFORME_FIELDS.map((f) => (f.pdfField === 'Temporal' ? { ...f, enabled: false } : f));
+  const draft = E.newDraftVersion({ version: 1, fields, by: 'adm', now: NOW });
+  const edited = E.editDraftFields(draft, fields.map((f) => (f.pdfField === 'RFC' ? { ...f, enabled: false } : f)), 'administradora', 'cambio');
+  assert.equal(edited.fields.find((f) => f.pdfField === 'RFC').enabled, false);
+  const pkg = JSON.parse(JSON.stringify(await E.exportTemplatePackage({ insurerId: 'chubb', insurerName: 'Chubb', formatId: 'f', formatName: 'F', version: edited, pdfBytes: pdf('chubb_informe.pdf'), from: 'acheswift', now: NOW })));
+  const imp = await E.importTemplatePackage(pkg, 'x', NOW);
+  assert.equal(imp.ok, true);
+  assert.deepEqual(imp.version.fields.filter((f) => f.enabled === false).map((f) => f.pdfField).sort(), ['RFC', 'Temporal']);
+});
+
+// ── Defectos listados ──
+const AUTO = structuredClone(GOLDEN_PATIENT);
+Object.assign(AUTO.historiaClinicaNom004, {
+  diagnostico: 'Pendiente de integrar', pronostico: 'Bueno', estudiosAuxiliares: 'Ninguno por el momento',
+  tratamientoPlan: 'Medidas generales, vigilancia y revaloración.',
+  antecedentesGinecoObstetricos: 'G:0 P:0 C:0 A:0. Sin antecedentes gineco-obstétricos patológicos.',
+  antecedentesPersonalesPatologicos: 'Patologías crónico-degenerativas, quirúrgicos, traumáticos, alérgicos y transfusionales interrogados y negados.',
+});
+AUTO.diagnostico = 'Pendiente de integrar';
+AUTO.acheSwift = { data: { dx: 'Pendiente de integrar', pronostico: 'Bueno', estudios: 'Ninguno por el momento', plan: 'Medidas generales, vigilancia y revaloración' }, rev: 1, savedAt: 'x', source: 'medi-swift' };
+await t('textos automáticos («Pendiente de integrar», «Bueno», «Ninguno por el momento», negados genéricos) NO llegan a ningún informe', async () => {
+  const banned = [/pendiente de integrar/i, /\bbueno\b\.?$/im, /ninguno por el momento/i, /medidas generales, vigilancia/i, /interrogados y negados/i, /sin antecedentes gineco/i, /G:0 P:0 C:0 A:0/];
+  for (const id of ['qualitas', 'chubb']) {
+    const d = await eng(id, AUTO);
+    for (const [k, v] of Object.entries(d)) for (const re of banned) assert.ok(!re.test(v), `${id}/${k}: «${v.slice(0, 80)}» coincide con ${re}`);
+  }
+  const ctx = buildCanonicalContext(AUTO, GOLDEN_PROFILE);
+  assert.ok(!/Pendiente de integrar/i.test(ctx.resumenNarrativo));
+  assert.equal(ctx.pronostico, ''); assert.equal(ctx.estudiosAuxiliares, '');
+  // una frase real que contiene la palabra no se toca
+  assert.equal(E.resolveField({ id: 'x', kind: 'text', source: { type: 'canonical', key: 'pronostico' }, origin: 'manual' }, { pronostico: 'Bueno para la función' }).value, 'Bueno para la función');
+  assert.equal(E.isAutoText('Bueno'), true); assert.equal(E.isAutoText('bueno.'), true); assert.equal(E.isAutoText('Regular'), false);
+});
+await t('textos automáticos se filtran también si llegan por el mapa legado (fieldMap guardado)', async () => {
+  const bytes = await fillLegacyBindings(pdf('chubb_informe.pdf'), [{ pdfField: 'Diagnóstico', hcKey: 'diagnostico' }, { pdfField: 'Complicaciones', hcKey: 'pronostico' }], AUTO, GOLDEN_PROFILE);
+  const d = await dump(bytes);
+  assert.equal(d['Diagnóstico'], ''); assert.equal(d.Complicaciones, '');
+});
+await t('Chubb: apellidos y nombres separados (no duplica el nombre completo); año de inicio de 4 dígitos', async () => {
+  const c = await eng('chubb', GOLDEN_PATIENT);
+  assert.equal(c['Apellidos del Paciente'], 'de la Cruz Pérez López'); assert.equal(c['Nombre del Paciente'], 'María Fernanda');
+  assert.ok(!c['Apellidos del Paciente'].includes('María') && !c['Nombre del Paciente'].includes('Pérez'));
+  assert.equal(c['Año'], '2026'); assert.equal(c['Año_1'], '2026');
+  const sp = await eng('chubb', SPARSE_PATIENT);
+  assert.equal(sp['Apellidos del Paciente'], 'Soto'); assert.equal(sp['Nombre del Paciente'], 'Juan');
+});
+await t('Chubb: Gineco-Obstétricos real (no heredofamiliares ni aparatos y sistemas); paciente masculino sin GO inventado', async () => {
+  const c = await eng('chubb', GOLDEN_PATIENT);
+  assert.equal(c['Antecedentes Gineco-Obstétricos'], 'G:1 P:1 C:0 A:0');
+  assert.ok(!c['Antecedentes Gineco-Obstétricos'].includes('hipertensión') && !c['Antecedentes Gineco-Obstétricos'].includes('Sin otros síntomas'));
+  assert.equal((await eng('chubb', SPARSE_PATIENT))['Antecedentes Gineco-Obstétricos'], '');
+});
+await t('Quálitas: resumen médico sin duplicados (cada bloque una sola vez)', async () => {
+  const q = await eng('qualitas', GOLDEN_PATIENT);
+  const t139 = q.Text139;
+  for (const frag of ['Dolor en hombro derecho posterior a colisión', 'presión arterial de 120/80', 'Rx hombro derecho sin fracturas']) {
+    assert.equal(t139.split(frag).length - 1, 1, frag);
+  }
+});
+await t('siniestro/póliza/reporte/inciso: HC nativa (siniestro.* y bolsa AcheSwift) además de patient.*', async () => {
+  const onlyHc = structuredClone(GOLDEN_PATIENT); delete onlyHc.siniestro; delete onlyHc.poliza;
+  const q = await eng('qualitas', onlyHc);
+  assert.deepEqual([q.Text113, q.Text114, q.Text115, q.Text116], ['REP-445566', 'SIN-2026-0099', 'POL-778899', '001']);
+  const bag = structuredClone(GOLDEN_PATIENT); delete bag.siniestro; delete bag.poliza; delete bag.historiaClinicaNom004.siniestro;
+  bag.acheSwift = { data: { n_siniestro: 'SIN-BAG-1', n_poliza: 'POL-BAG-2', n_reporte: 'REP-BAG-3', n_inciso: '009' }, rev: 1, savedAt: 'x', source: 'medi-swift' };
+  const q2 = await eng('qualitas', bag);
+  assert.deepEqual([q2.Text113, q2.Text114, q2.Text115, q2.Text116], ['REP-BAG-3', 'SIN-BAG-1', 'POL-BAG-2', '009']);
+  const pOnly = structuredClone(GOLDEN_PATIENT); delete pOnly.historiaClinicaNom004.siniestro;
+  const q3 = await eng('qualitas', pOnly);
+  assert.equal(q3.Text114, 'SIN-2026-0099'); assert.equal(q3.Text115, 'POL-778899');
+  const both = structuredClone(GOLDEN_PATIENT); both.siniestro = 'OTRO';
+  assert.equal((await eng('qualitas', both)).Text114, 'SIN-2026-0099'); // la HC nativa manda
+});
+await t('plantilla: valores de muestra (06/26, X, «Agudo», «No») no se heredan cuando no hay dato', async () => {
+  const q = await eng('qualitas', SPARSE_PATIENT); const c = await eng('chubb', SPARSE_PATIENT);
+  assert.equal(q.Text132, ''); assert.equal(q.Text141, ''); assert.notEqual(q.Text122, '06'); // mes = ingreso, no la muestra «06»
+  assert.equal(c.Agudo, ''); assert.equal(c.No, '');
+});
+
+// ── Plantillas con datos reales + IA ──
+await t('plantilla subida CON datos reales: describe no devuelve valores, el filtro de IA no filtra nada y strip la deja en blanco', async () => {
+  const filled = (await E.fillAcroForm(pdf('qualitas_informe.pdf'), E.QUALITAS_INFORME_FIELDS, ctxGolden)).bytes;
+  const desc = await E.describeAcroFormFields(filled);
+  assert.ok(desc.filter((d) => d.hasValue).length > 20);
+  assert.ok(desc.every((d) => !('value' in d) && !('text' in d)));
+  let payload = '';
+  const spy = { id: 'spy', describe: () => ({ provider: 'spy', model: 'x' }), async suggest(req) { payload = JSON.stringify(req); return []; } };
+  await E.suggestMapping({ mode: 'ai', fields: desc.filter((d) => d.kind !== 'other').map((d) => ({ id: d.name, pdfField: d.name, label: d.name, kind: d.kind, maxLen: d.maxLen })), insurerName: 'Quálitas', formatName: 'Informe', ai: spy, threshold: 1.01 });
+  for (const sentinel of ['María', 'Pérez', 'SIN-2026-0099', 'POL-778899', 'REP-445566', 'Naproxeno', 'Dolor en hombro', 'Col. Centro', 'prueba@example', '6860000000']) assert.ok(!payload.includes(sentinel), sentinel);
+  const { bytes, cleared } = await E.stripAcroFormValues(filled);
+  assert.ok(cleared > 20);
+  const after = await E.describeAcroFormFields(bytes);
+  assert.equal(after.filter((d) => d.hasValue).length, 0);
+});
+
+// ───────────────────────── IA: Gemini en Vertex AI (servidor) ─────────────────────────
+console.log('\n[Fabián 2-oct] IA = Gemini en Vertex AI vía Cloud Function (sin red real)');
+const aiFields = [
+  { id: 'Text117', pdfField: 'Text117', label: 'Text117', kind: 'text', maxLen: 80 },
+  { id: 'Text118', pdfField: 'Text118', label: 'Text118', kind: 'text' },
+  { id: 'Temporal', pdfField: 'Temporal', label: 'Temporal', kind: 'checkbox' },
+];
+const aiReq = E.buildAiRequest({ insurerName: 'Chubb', formatName: 'Informe médico', fields: aiFields });
+const vertexOk = (items) => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(items) }] } }] });
+function mkDeps(over = {}) {
+  const calls = { vertex: [], runs: [] };
+  const deps = {
+    project: 'demo-proyecto',
+    getUserRole: async (uid) => ({ u_adm: 'administradora', u_coord: 'coordinadora_seguros', u_med: 'medico' })[uid],
+    getConfig: async () => ({ enabled: true, monthlyLimit: 10 }),
+    countRunsThisMonth: async () => 0,
+    callVertex: async (url, body) => { calls.vertex.push({ url, body }); return vertexOk([{ fieldId: 'Text117', key: 'nombre', confidence: 0.93, reason: 'etiqueta' }, { fieldId: 'Text118', key: 'clave.inventada', confidence: 1 }, { fieldId: 'ajeno', key: 'edad', confidence: 1 }]); },
+    recordRun: async (r) => { calls.runs.push(r); },
+    now: () => NOW,
+    ...over,
+  };
+  return { deps, calls };
+}
+await t('Vertex: endpoint, cuerpo con JSON estructurado, sin claves y solo estructura', () => {
+  const url = E.buildVertexEndpoint({ project: 'p1' });
+  assert.equal(url, 'https://us-central1-aiplatform.googleapis.com/v1/projects/p1/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent');
+  const body = E.buildVertexRequestBody(aiReq);
+  assert.equal(body.generationConfig.responseMimeType, 'application/json'); assert.equal(body.generationConfig.responseSchema.type, 'ARRAY');
+  assert.equal(body.generationConfig.temperature, 0);
+  const text = JSON.stringify(body);
+  assert.ok(!/api[_-]?key|bearer|authorization|secret/i.test(text));
+  assert.ok(text.includes('Text117') && text.includes('catalogo'));
+});
+await t('Vertex: respuesta válida → solo ids propios y claves activas del catálogo; basura → error claro', () => {
+  const ok = E.parseVertexResponse(vertexOk([{ fieldId: 'Text117', key: 'nombre', confidence: 7 }, { fieldId: 'Text118', key: 'zzz', confidence: 1 }, { fieldId: 'otro', key: 'edad', confidence: 1 }, { fieldId: 'Text118', key: 'seguro.certificado', confidence: 1 }]), aiReq);
+  assert.deepEqual(ok.map((i) => [i.fieldId, i.key, i.confidence]), [['Text117', 'nombre', 1]]);
+  assert.throws(() => E.parseVertexResponse({}, aiReq), /candidatos/);
+  assert.throws(() => E.parseVertexResponse({ candidates: [{ finishReason: 'SAFETY' }] }, aiReq), /SAFETY/);
+  assert.throws(() => E.parseVertexResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'no json' }] } }] }, aiReq), /JSON inválido/);
+});
+await t('servidor: re-valida que la petición sea SOLO estructura (rechaza PII, propiedades extra y valores)', () => {
+  assert.doesNotThrow(() => E.sanitizeStructureOnly(JSON.parse(JSON.stringify(aiReq))));
+  const bad = (mut) => { const r = JSON.parse(JSON.stringify(aiReq)); mut(r); return () => E.sanitizeStructureOnly(r); };
+  assert.throws(bad((r) => { r.fields[0].value = 'María Pérez'; }), E.AiPayloadRejected);          // propiedad con valor
+  assert.throws(bad((r) => { r.paciente = { nombre: 'x' }; }), E.AiPayloadRejected);                // propiedad extra
+  assert.throws(bad((r) => { r.fields[0].label = 'juan@correo.com'; }), E.AiPayloadRejected);      // correo
+  assert.throws(bad((r) => { r.fields[1].name = 'PEPJ920314HBCRRN09'; }), E.AiPayloadRejected);     // CURP
+  assert.throws(bad((r) => { r.formatName = '686 123 4567 89'; }), E.AiPayloadRejected);            // teléfono
+  assert.throws(bad((r) => { r.fields = []; }), E.AiPayloadRejected);
+  assert.throws(bad((r) => { r.fields[0].label = 'x'.repeat(500); }), E.AiPayloadRejected);
+});
+await t('servidor: roles — administradora y coordinadora pueden; médico/anónimo no', async () => {
+  for (const uid of ['u_adm', 'u_coord']) {
+    const { deps } = mkDeps();
+    const r = await E.handleSuggestMappingAI(deps, uid, aiReq);
+    assert.deepEqual(r.items.map((i) => i.key), ['nombre']); assert.equal(r.provider, 'gemini-vertex'); assert.equal(r.model, 'gemini-2.5-flash');
+  }
+  await assert.rejects(E.handleSuggestMappingAI(mkDeps().deps, 'u_med', aiReq), (e) => e.code === 'permission-denied');
+  await assert.rejects(E.handleSuggestMappingAI(mkDeps().deps, undefined, aiReq), (e) => e.code === 'unauthenticated');
+  await assert.rejects(E.handleSuggestMappingAI(mkDeps().deps, 'desconocido', aiReq), (e) => e.code === 'permission-denied');
+});
+await t('servidor: interruptor apagado, tope mensual, petición con PII → NO llama a Vertex', async () => {
+  const a = mkDeps({ getConfig: async () => ({ enabled: false, monthlyLimit: 10 }) });
+  await assert.rejects(E.handleSuggestMappingAI(a.deps, 'u_adm', aiReq), (e) => e.code === 'failed-precondition');
+  const b = mkDeps({ countRunsThisMonth: async () => 10 });
+  await assert.rejects(E.handleSuggestMappingAI(b.deps, 'u_adm', aiReq), (e) => e.code === 'resource-exhausted');
+  const c = mkDeps({ getConfig: async () => undefined });
+  await assert.rejects(E.handleSuggestMappingAI(c.deps, 'u_adm', aiReq), (e) => e.code === 'failed-precondition');
+  const dirty = JSON.parse(JSON.stringify(aiReq)); dirty.fields[0].label = 'paciente@correo.com';
+  const d = mkDeps();
+  await assert.rejects(E.handleSuggestMappingAI(d.deps, 'u_adm', dirty), (e) => e.code === 'invalid-argument');
+  assert.equal(a.calls.vertex.length + b.calls.vertex.length + c.calls.vertex.length + d.calls.vertex.length, 0);
+});
+await t('servidor: auditoría sin contenido; si Vertex falla → error genérico + registro, el cliente cae a reglas locales', async () => {
+  const ok = mkDeps();
+  await E.handleSuggestMappingAI(ok.deps, 'u_adm', aiReq);
+  const rec = ok.calls.runs[0];
+  assert.deepEqual(Object.keys(rec).sort(), ['at', 'catalogSize', 'fieldsSent', 'formatName', 'insurerName', 'itemsReturned', 'location', 'model', 'ok', 'provider', 'uid']);
+  assert.equal(rec.fieldsSent, 3); assert.equal(rec.ok, true);
+  const bad = mkDeps({ callVertex: async () => { throw new Error('503 upstream con detalle interno'); } });
+  await assert.rejects(E.handleSuggestMappingAI(bad.deps, 'u_adm', aiReq), (e) => e.code === 'internal' && !/503/.test(e.message));
+  assert.equal(bad.calls.runs[0].ok, false);
+  // configuración de modelo/región desde settings/insurance_ai
+  const cfg = mkDeps({ getConfig: async () => ({ enabled: true, monthlyLimit: 5, model: 'gemini-2.5-pro', location: 'us-east4' }) });
+  await E.handleSuggestMappingAI(cfg.deps, 'u_coord', aiReq);
+  assert.ok(cfg.calls.vertex[0].url.includes('us-east4-aiplatform') && cfg.calls.vertex[0].url.includes('gemini-2.5-pro'));
+});
+await t('cliente: adaptador callable (simulado) + suggestMapping: la IA solo ve lo dudoso; el cliente apagado no instancia nada', async () => {
+  const { createCallableAiAdapter, AI_MAPPING_ENABLED, getMappingAiAdapter } = await import('../src/insurance/aiAdapter.ts');
+  assert.equal(AI_MAPPING_ENABLED, false); assert.equal(getMappingAiAdapter(), null);
+  let seen;
+  const adapter = createCallableAiAdapter(async (req) => { seen = req; return { items: [{ fieldId: 'Q1', key: 'medicoRfc', confidence: 0.9 }], provider: 'gemini-vertex', model: 'gemini-2.5-flash' }; });
+  const set = await E.suggestMapping({ mode: 'ai', fields: [{ id: 'Q1', pdfField: 'Q1', label: 'Zzz qqq', kind: 'text' }, { id: 'Edad', pdfField: 'Edad', label: 'Edad', kind: 'text' }], insurerName: 'Chubb', formatName: 'Informe', ai: adapter });
+  assert.deepEqual(seen.fields.map((f) => f.id), ['Q1']); // 'Edad' ya la resolvieron las reglas locales
+  assert.equal(set.items.find((i) => i.fieldId === 'Q1').origin, 'ai');
+  assert.deepEqual(adapter.describe(), { provider: 'gemini-vertex', model: 'gemini-2.5-flash' });
+  assert.ok(set.items.every((i) => i.status === 'pending' || i.status === 'preselected')); // nada aplicado sin confirmar
+});
+await t('el código del cliente y del núcleo no contiene claves ni llama a Vertex directamente', () => {
+  const files = ['src/insurance/aiAdapter.ts', 'src/engine/insurance/vertex.ts', 'src/engine/insurance/aiServer.ts', 'functions/src/index.ts'];
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(!/AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z]{20,}|-----BEGIN/.test(src), `clave embebida en ${f}`);
+  }
+  for (const f of ['src/insurance/aiAdapter.ts', 'src/engine/insurance/vertex.ts']) {
+    assert.ok(!/\bfetch\s*\(|XMLHttpRequest|aiplatform\.googleapis\.com\/v1\/projects\/[^$`]*\)/.test(fs.readFileSync(path.join(root, f), 'utf8').replace(/`https:\/\/\$\{location\}[^`]*`/g, '')), `${f} no debe llamar a la red`);
+  }
+});
+
+// ───────────────────────── Retención del documento legado ─────────────────────────
+console.log('\n[Fabián 2-oct] Documento legado: 90 días de solo lectura tras migrar');
+await t('retención 90 días: antes del corte editable; 90 días después solo lectura; luego retirable solo con autorización', () => {
+  assert.equal(E.LEGACY_RETENTION_DAYS, 90);
+  const cut = Date.UTC(2026, 10, 1);
+  const r = E.legacyRetention(cut);
+  assert.equal(r.readOnlyUntil - cut, 90 * 86_400_000);
+  assert.equal(E.legacyRetentionState(cut - 1, undefined), 'legacy-writable');
+  assert.equal(E.legacyRetentionState(cut, cut), 'legacy-read-only');
+  assert.equal(E.legacyRetentionState(cut + 89 * 86_400_000, cut), 'legacy-read-only');
+  assert.equal(E.legacyRetentionState(cut + 90 * 86_400_000, cut), 'legacy-retirable');
+  const rules = fs.readFileSync(path.join(root, 'docs/insurer-engine/firestore.rules.draft'), 'utf8');
+  assert.ok(/90 días/.test(rules) && /settings\/aseguradoras/.test(rules));
+});
+
+await t('roles: el motor se monta en Seguros solo para coordinadora_seguros y administradora; el resto no lo ve', () => {
+  for (const r of ['coordinadora_seguros', 'administradora']) {
+    assert.ok(E.canOpenInsurerTemplates(r), r);
+    assert.deepEqual(E.segurosSubTabsForRole(r), ['cobranza', 'informes', 'tarifario', 'plantillas']);
+    assert.ok(E.isSegurosSubTabAllowed(r, 'plantillas'));
+  }
+  for (const r of ['medico', 'recepcionista', 'farmacia', 'enfermeria', 'director', undefined, null, '']) {
+    assert.ok(!E.canOpenInsurerTemplates(r), String(r));
+    assert.deepEqual(E.segurosSubTabsForRole(r), ['cobranza', 'informes', 'tarifario']);
+    assert.ok(!E.isSegurosSubTabAllowed(r, 'plantillas'));
+  }
+  // La coordinadora llega a Seguros por permisos de sección (sin Configuración) y desde ahí puede publicar.
+  assert.ok(E.can('coordinadora_seguros', 'publish'));
+  assert.ok(!E.can('administradora', 'publish') && E.can('administradora', 'editDraft'));
+  // El subtab está cableado en los 3 tipos, el catálogo del sidebar, SegurosHub y App.
+  const rd = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+  for (const f of ['src/constants/catalogs.ts', 'src/constants/navigation.ts', 'src/components/SegurosHub.tsx']) assert.ok(/'plantillas'/.test(rd(f)), f);
+  assert.ok(/InsurerEnginePanel/.test(rd('src/components/SegurosHub.tsx')));
+  assert.ok(/segurosSubTabsForRole\(effectiveRole\)/.test(rd('src/App.tsx')));
+  assert.ok(/segurosTabs\.includes\(st\.id\)/.test(rd('src/components/layout/AppSidebar.tsx')));
+});
+
+await t('reglas sin publicar: el panel degrada a solo lectura con aviso (no botones que fallen)', () => {
+  const ok = E.engineWriteGate({ readDenied: false, writeDenied: false, collectionsMissing: false });
+  assert.deepEqual([ok.canWrite, ok.reason, ok.notice], [true, 'ok', '']);
+  for (const g of [
+    E.engineWriteGate({ readDenied: true, writeDenied: false, collectionsMissing: true }),
+    E.engineWriteGate({ readDenied: false, writeDenied: true, collectionsMissing: false }),
+  ]) {
+    assert.equal(g.canWrite, false);
+    assert.equal(g.reason, 'rules-not-published');
+    assert.ok(/solo lectura hasta publicar/i.test(g.notice));
+  }
+  assert.equal(E.engineWriteGate({ readDenied: false, writeDenied: false, collectionsMissing: true }).reason, 'collections-missing');
+  assert.ok(E.isPermissionDenied({ code: 'permission-denied', message: 'x' }));
+  assert.ok(E.isPermissionDenied(new Error('Missing or insufficient permissions.')));
+  assert.ok(E.isPermissionDenied({ code: 'storage/unauthorized' }));
+  assert.ok(!E.isPermissionDenied(new Error('network down')) && !E.isPermissionDenied(null));
+  const panel = fs.readFileSync(path.join(root, 'src/components/insurance/engine/InsurerEnginePanel.tsx'), 'utf8');
+  assert.ok(/engineWriteGate/.test(panel) && /setWriteDenied\(true\)/.test(panel) && /disabled=\{[^}]*!canWrite/.test(panel));
+});
+
+await t('IA apagada (AI_MAPPING_ENABLED=false): la opción IA se ve «no disponible» y deshabilitada', () => {
+  const off = E.aiAvailability({ enabled: false, hasProvider: false, role: 'coordinadora_seguros' });
+  assert.equal(off.available, false);
+  assert.ok(/desactivada/i.test(off.reason));
+  const dlg = fs.readFileSync(path.join(root, 'src/components/insurance/engine/UploadTemplateDialog.tsx'), 'utf8');
+  assert.ok(/disabled=\{!avail\.available\}/.test(dlg) && /no disponible/.test(dlg));
+});
+
+await t('accesibilidad del diálogo y la tabla (presencia de los atributos pedidos)', () => {
+  const rd = (f) => fs.readFileSync(path.join(root, 'src/components/insurance/engine', f), 'utf8');
+  const dlg = rd('UploadTemplateDialog.tsx');
+  for (const re of [/useFocusTrap\(/, /onEscape/, /initialFocusRef: selectedRadioRef/, /aria-labelledby=\{titleId\}/, /max-h-\[90dvh\] overflow-y-auto/, /<fieldset/, /<legend/, /aria-describedby/, /role="status"/, /role="alert"/]) assert.ok(re.test(dlg), String(re));
+  assert.ok(!/text-amber-600/.test(dlg) && /text-amber-800 dark:text-amber-300/.test(dlg) && /dark:text-rose-300/.test(dlg));
+  const tbl = rd('TemplateFieldsTable.tsx');
+  for (const re of [/<caption className="sr-only">/, /scope="col"/, /role="region"/, /tabIndex=\{0\}/, /w-5 h-5/, /min-h-\[44px\]/, /Aceptar sugerencia para \$\{/, /aria-hidden="true"/]) assert.ok(re.test(tbl), String(re));
+  assert.ok(!/text-\[1[01]px\]/.test(tbl) && !/text-amber-600/.test(tbl));
+  const panel = rd('InsurerEnginePanel.tsx');
+  assert.ok(/aria-pressed=\{sel\}/.test(panel) && /aria-current/.test(panel) && /role="status"/.test(panel) && !/\bconfirm\(|\bprompt\(/.test(panel));
+  assert.ok(/se abre en otra pestaña/.test(panel));
+});
+
+await t('tamaños de letra fijos en casillas conflictivas (revisión visual): Chubb Estudios 9 pt; Quálitas resumen 10.2 pt y fechas 11 pt', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const size = async (bytes, name) => {
+    const da = (await PDFDocument.load(bytes)).getForm().getTextField(name).acroField.getDefaultAppearance() ?? '';
+    return Number(/([\d.]+)\s+Tf/.exec(da)?.[1]);
+  };
+  const q = await fillBuiltinInsurerPdf('qualitas', pdf('qualitas_informe.pdf'), GOLDEN_PATIENT, GOLDEN_PROFILE);
+  const c = await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), GOLDEN_PATIENT, GOLDEN_PROFILE);
+  assert.equal(await size(c.bytes ?? c, 'Text1'), 9);
+  for (const n of ['Text139', 'Text140', 'Text145']) assert.equal(await size(q.bytes ?? q, n), 10.2, n);
+  for (let n = 121; n <= 129; n++) assert.equal(await size(q.bytes ?? q, `Text${n}`), 11, `Text${n}`);
+});
+
+await t('tabla de casillas: sin ancho mínimo fijo, tarjetas en pantallas angostas, selector buscable y encabezado fijo', () => {
+  const rd = (f) => fs.readFileSync(path.join(root, 'src/components/insurance/engine', f), 'utf8');
+  const tbl = rd('TemplateFieldsTable.tsx');
+  assert.ok(!/min-w-\[(180|640)px\]/.test(tbl));
+  assert.ok(/block md:table/.test(tbl) && /md:sticky md:top-0/.test(tbl) && /max-h-\[70vh\] overflow-y-auto/.test(tbl) && /role="cell"/.test(tbl));
+  assert.ok(/CanonicalPicker/.test(tbl) && !/<select[^>]*Origen de/.test(tbl));
+  assert.ok(/aria-expanded/.test(rd('CanonicalPicker.tsx')) && /type="search"/.test(rd('CanonicalPicker.tsx')));
+  const dlg = rd('UploadTemplateDialog.tsx');
+  assert.ok(/flex items-start gap-3/.test(dlg) && /mt-0\.5 w-5 h-5/.test(dlg));
+});
+
+console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
+if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }

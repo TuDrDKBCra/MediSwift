@@ -45,6 +45,8 @@ interface Props {
   tabAlerts?: Partial<Record<ClinicalTabId, AttentionPriority | null>>;
   activeSegurosTab?: SegurosSubTab;
   onSegurosTabChange?: (subTab: SegurosSubTab) => void;
+  /** Subpestañas de Seguros visibles para el rol efectivo (por omisión, las tres operativas). */
+  segurosTabs?: readonly SegurosSubTab[];
 }
 
 interface SubMenuItem {
@@ -54,6 +56,8 @@ interface SubMenuItem {
   action: () => void;
   isActive?: boolean;
 }
+
+const DEFAULT_SEGUROS_TABS: readonly SegurosSubTab[] = ['cobranza', 'informes', 'tarifario'];
 
 const STORAGE_KEY = 'mediswift_app_sidebar_collapsed';
 
@@ -73,6 +77,7 @@ export function AppSidebar({
   tabAlerts: _tabAlerts = {},
   activeSegurosTab = 'cobranza',
   onSegurosTabChange,
+  segurosTabs = DEFAULT_SEGUROS_TABS,
 }: Props) {
   const [isPinned, setIsPinned] = useState<boolean>(() => {
     try {
@@ -347,7 +352,7 @@ export function AppSidebar({
       },
       aseguradoras: {
         title: 'Seguros y Convenios',
-        items: MODULOS_SEGUROS.map((st) => {
+        items: MODULOS_SEGUROS.filter((st) => segurosTabs.includes(st.id)).map((st) => {
           const SubIcon = MODULE_ICONS[st.iconKey] || Wallet;
           return {
             id: st.id,
@@ -385,7 +390,7 @@ export function AppSidebar({
         ],
       },
     };
-  }, [activeSection, activeTab, activeSegurosTab, hasActivePatient, onSectionChange, onTabChange, onSegurosTabChange]);
+  }, [activeSection, activeTab, activeSegurosTab, hasActivePatient, onSectionChange, onTabChange, onSegurosTabChange, segurosTabs]);
 
   // Secciones primarias visibles
   const visiblePrimary = APP_SECTIONS.filter(

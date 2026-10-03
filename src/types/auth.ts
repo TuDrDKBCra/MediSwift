@@ -52,6 +52,9 @@ export interface UserProfile {
   especialidad?: string;
   cedulaProfesional?: string;
   telefono?: string;
+  /** Celular y RFC del médico (se usan en los informes de aseguradora). Sin pantalla de captura todavía. */
+  celular?: string;
+  rfc?: string;
   area?: string;
   activo: boolean;
   canDeleteStaff?: boolean;
@@ -69,6 +72,9 @@ export interface UserProfileInput {
   especialidad?: string;
   cedulaProfesional?: string;
   telefono?: string;
+  /** Celular y RFC del médico (se usan en los informes de aseguradora). Sin pantalla de captura todavía. */
+  celular?: string;
+  rfc?: string;
   area?: string;
   activo: boolean;
   canDeleteStaff?: boolean;

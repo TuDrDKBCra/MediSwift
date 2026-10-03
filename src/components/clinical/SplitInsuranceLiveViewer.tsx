@@ -213,13 +213,9 @@ export function SplitInsuranceLiveViewer({
         const pdfBytes = await res.arrayBuffer();
 
         let filledBytes: Uint8Array;
-        if (templateType === 'chubb') {
-          const { fillChubbPdf } = await import('../../utils/chubbFill');
-          filledBytes = await fillChubbPdf(pdfBytes, pWithHc, profile);
-        } else {
-          const { fillQualitasPdf } = await import('../../utils/qualitasFill');
-          filledBytes = await fillQualitasPdf(pdfBytes, pWithHc, profile);
-        }
+        // Motor de aseguradoras: mapa de fábrica corregido (Quálitas / Chubb)
+        const { fillBuiltinInsurerPdf } = await import('../../insurance/fillInsurerPdf');
+        filledBytes = await fillBuiltinInsurerPdf(templateType === 'chubb' ? 'chubb' : 'qualitas', pdfBytes, pWithHc, profile);
 
         const blob = new Blob([filledBytes as BlobPart], { type: 'application/pdf' });
         revokePdfUrl();

@@ -1,7 +1,7 @@
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
-import { fillQualitasPdf, QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
-import { fillChubbPdf } from '../utils/chubbFill';
+import { QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
+import { fillBuiltinInsurerPdf } from '../insurance/fillInsurerPdf';
 import { detectInsurerTemplate } from '../utils/pdfFormHelpers';
 import { openFilePreview } from '../utils/filePreview';
 
@@ -34,9 +34,9 @@ export class PdfExportService {
       let pdfBytesFilled: Uint8Array;
 
       if (template === 'qualitas') {
-        pdfBytesFilled = await fillQualitasPdf(pdfBytes, patient, profile);
+        pdfBytesFilled = await fillBuiltinInsurerPdf('qualitas', pdfBytes, patient, profile);
       } else if (template === 'chubb') {
-        pdfBytesFilled = await fillChubbPdf(pdfBytes, patient, profile);
+        pdfBytesFilled = await fillBuiltinInsurerPdf('chubb', pdfBytes, patient, profile);
       } else {
         const { PDFDocument } = await import('pdf-lib');
         const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });

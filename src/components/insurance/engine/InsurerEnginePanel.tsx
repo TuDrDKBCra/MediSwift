@@ -1,0 +1,321 @@
+import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import type { Theme } from '../../../types';
+import { useAuth } from '../../../hooks/useAuth';
+import { useFormatVersions, useInsurerFormatsDocs, useInsurers } from '../../../hooks/useInsurers';
+import * as E from '../../../engine/insurance';
+import * as Repo from '../../../insurance/insurersRepository';
+import { fillFieldsForPatient } from '../../../insurance/fillInsurerPdf';
+import { SAMPLE_PATIENT, SAMPLE_PROFILE } from '../../../insurance/samplePatient';
+import { TemplateFieldsTable } from './TemplateFieldsTable';
+import { UploadTemplateDialog } from './UploadTemplateDialog';
+import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog';
+import type { SuggestionSet } from '../../../engine/insurance/ai';
+
+interface Props {
+  theme: Theme;
+  onNotify: (text: string, type?: 'success' | 'error') => void;
+}
+
+const STATUS_BADGE: Record<string, string> = {
+  listo: 'bg-emerald-100 text-emerald-800',
+  en_integracion: 'bg-sky-100 text-sky-800',
+  pendiente_de_integrar: 'bg-amber-100 text-amber-900',
+  por_agregar: 'bg-slate-200 text-slate-700',
+};
+const VERSION_BADGE: Record<string, string> = {
+  draft: 'bg-slate-200 text-slate-700', proposed: 'bg-sky-100 text-sky-800', published: 'bg-emerald-100 text-emerald-800',
+  archived: 'bg-slate-300 text-slate-800', rejected: 'bg-rose-100 text-rose-800',
+};
+const VERSION_LABEL: Record<string, string> = {
+  draft: 'Borrador', proposed: 'Propuesta', published: 'Publicada', archived: 'Archivada', rejected: 'Rechazada',
+};
+
+const NO_FIELDS: E.FormatField[] = [];
+const FOCUS_RING = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-sky-300';
+
+function download(name: string, text: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/**
+ * Motor de mapeo de aseguradoras (Hito A): catálogo único, Quálitas y Chubb primero, versiones
+ * con flujo borrador → propuesta → publicada, rollback, paquete exportable/importable.
+ */
+export function InsurerEnginePanel({ theme, onNotify }: Props) {
+  const { profile } = useAuth();
+  const role = profile?.role;
+  const actor = profile?.uid || 'desconocido';
+  const { insurers, collectionsCount, migrationStatus, source, loading, error } = useInsurers(true);
+  const [onlyReady, setOnlyReady] = useState(true);
+  const [insurerId, setInsurerId] = useState('qualitas');
+  const formats = useInsurerFormatsDocs(collectionsCount ? insurerId : null);
+  const [formatId, setFormatId] = useState<string | null>(null);
+  const effFormatId = formats.some((f) => f.id === formatId) ? formatId : (formats[0]?.id ?? null);
+  const versions = useFormatVersions(collectionsCount ? insurerId : null, effFormatId);
+  const [versionN, setVersionN] = useState<number | null>(null);
+  const [fields, setFields] = useState<E.FormatField[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [suggestions, setSuggestions] = useState<SuggestionSet | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [newDraft, setNewDraft] = useState<{ bytes: Uint8Array; name: string } | null>(null);
+  const [writeDenied, setWriteDenied] = useState(false);
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const settleRef = useRef<((v: string | null) => void) | null>(null);
+
+  const visible = useMemo(() => insurers.filter((i) => !onlyReady || i.integrationStatus === 'listo'), [insurers, onlyReady]);
+  const insurer = insurers.find((i) => i.id === insurerId) ?? insurers[0];
+  const builtin = E.getBuiltinTemplate(insurer?.id ?? '');
+  const format = formats.find((f) => f.id === effFormatId) ?? null;
+  const lastV = versions.length ? versions[versions.length - 1].version : null;
+  const curV = format?.currentVersion ?? lastV;
+  const effVersionN = versions.some((v) => v.version === versionN) ? versionN : (versions.some((v) => v.version === curV) ? curV : lastV);
+  const version = versions.find((v) => v.version === effVersionN) ?? null;
+  const factoryMode = !collectionsCount; // colecciones aún no migradas
+  // Reglas nuevas sin publicar (lectura o escritura rechazadas por permisos) o sin migrar → solo lectura, sin botones que fallen.
+  const gate = E.engineWriteGate({ readDenied: E.isPermissionDenied(error ? { message: error } : null), writeDenied, collectionsMissing: factoryMode });
+  const canWrite = gate.canWrite;
+
+  // Ajuste de estado durante el render (no en un efecto): al cambiar la fuente de casillas (mapa de fábrica o versión), se recargan.
+  const srcFields = factoryMode ? (builtin?.fields ?? NO_FIELDS) : (version?.fields ?? null);
+  const [prevSrc, setPrevSrc] = useState<E.FormatField[] | null | undefined>(undefined);
+  if (srcFields !== prevSrc) {
+    setPrevSrc(srcFields);
+    if (srcFields) { setFields(srcFields); setDirty(false); if (!factoryMode) setSuggestions(null); }
+  }
+
+  const readOnlyVersion = !canWrite || !version || !['draft', 'proposed', 'rejected'].includes(version.status) || !E.can(role, 'editDraft');
+  const run = async (label: string, fn: () => Promise<void>) => {
+    setBusy(true);
+    try { await fn(); onNotify(label); }
+    catch (e) {
+      if (E.isPermissionDenied(e)) {
+        setWriteDenied(true);
+        onNotify('Las reglas de Firestore/Storage aún no permiten esta acción: el panel queda en solo lectura hasta publicarlas.', 'error');
+      } else onNotify(e instanceof Error ? e.message : 'No se pudo completar la acción', 'error');
+    }
+    finally { setBusy(false); }
+  };
+
+  /** Reemplaza los diálogos nativos del navegador por uno accesible. Resuelve con el texto (o '') al confirmar, null al cancelar. */
+  const ask = (r: Omit<ConfirmRequest, 'onConfirm'>) => new Promise<string | null>((resolve) => {
+    settleRef.current = resolve;
+    setConfirmReq({ ...r, onConfirm: (v) => settle(v) });
+  });
+  const settle = (v: string | null) => { settleRef.current?.(v); settleRef.current = null; setConfirmReq(null); };
+
+  const openFilePicker = (e: ReactMouseEvent<HTMLButtonElement>) => { openerRef.current = e.currentTarget; fileRef.current?.click(); };
+  const closeUpload = () => {
+    setPendingFile(null);
+    window.setTimeout(() => { const o = openerRef.current; if (o && o.isConnected) o.focus({ preventScroll: true }); }, 0);
+  };
+
+  const loadPdf = async (): Promise<Uint8Array> => {
+    if (newDraft) return newDraft.bytes;
+    if (version?.storagePath) return Repo.downloadStoragePdf(version.storagePath);
+    if (builtin) return new Uint8Array(await (await fetch(builtin.templatePublicPath)).arrayBuffer());
+    throw new Error('Este formato no tiene PDF base.');
+  };
+
+  const preview = () => run('Vista previa generada (paciente ficticio)', async () => {
+    const { bytes } = await fillFieldsForPatient(await loadPdf(), fields, SAMPLE_PATIENT, SAMPLE_PROFILE);
+    window.open(URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' })), '_blank', 'noopener');
+  });
+
+  const exportPkg = () => run('Paquete exportado', async () => {
+    const v: E.FormatVersion = version ?? E.newDraftVersion({ version: 1, fields, by: actor, now: Date.now() });
+    const pdfBytes = await loadPdf().catch(() => undefined);
+    const pkg = await E.exportTemplatePackage({
+      insurerId: insurer.id, insurerName: insurer.nombre, formatId: format?.id ?? builtin?.formatId ?? 'formato',
+      formatName: format?.nombre ?? builtin?.nombre ?? 'Formato', version: { ...v, fields }, pdfBytes, from: 'mediswift', by: actor, now: Date.now(),
+    });
+    download(`${insurer.id}.${pkg.manifest.formatId}.v${v.version}.paquete.json`, JSON.stringify(pkg, null, 2));
+  });
+
+  const importPkg = (file: File | undefined) => file && run('Paquete importado como propuesta', async () => {
+    const res = await E.importTemplatePackage(JSON.parse(await file.text()), actor, Date.now());
+    if (!res.ok) throw new Error(res.errors.join(' '));
+    if (res.warnings.length) {
+      const yes = await ask({ title: 'Avisos del paquete', message: `- ${res.warnings.join('\n- ')}\n\n¿Importar de todos modos?`, confirmLabel: 'Importar' });
+      if (yes === null) return;
+    }
+    if (factoryMode) throw new Error('Aún no hay colecciones: ejecuta primero la migración (scripts/migrate-insurers.mjs).');
+    const out = await Repo.importPackageAsProposed({ insurerId: insurer.id, importResult: res, actor, role: role ?? '' });
+    setFormatId(out.formatId); setVersionN(out.version);
+  });
+
+  const saveDraft = () => run('Borrador guardado', async () => {
+    if (!format || !version) throw new Error('Selecciona un formato.');
+    const n = await Repo.saveDraftFields({ insurerId: insurer.id, formatId: format.id, baseVersion: version.version, fields, actor, role: role ?? '' });
+    setVersionN(n); setDirty(false);
+  });
+  const common = () => ({ insurerId: insurer.id, formatId: format!.id, version: version!.version, actor, role: role ?? '', expectedFormatRev: format!.rev });
+
+  const restoreFactory = () => {
+    if (!builtin) return;
+    setFields(builtin.fields); setDirty(true); setSuggestions(null);
+    onNotify('Mapa corregido de fábrica cargado como borrador: revisa y guarda.');
+  };
+
+  const reject = async () => {
+    const c = await ask({ title: 'Rechazar propuesta', message: 'Indica el motivo para que quien la propuso pueda corregirla.', inputLabel: 'Motivo del rechazo', confirmLabel: 'Rechazar' });
+    if (c) await run('Propuesta rechazada', () => Repo.rejectFormatVersion({ ...common(), comment: c }));
+  };
+  const archive = async () => {
+    const yes = await ask({ title: 'Archivar versión', message: '¿Archivar esta versión? Dejará de usarse.', confirmLabel: 'Archivar' });
+    if (yes !== null) await run('Versión archivada', () => Repo.archiveFormatVersion(common()));
+  };
+  const rollback = async () => {
+    if (!format || !version) return;
+    const yes = await ask({ title: 'Volver a una versión anterior', message: `¿Volver a la v${version.version}? (queda en el historial)`, confirmLabel: 'Volver a esta versión' });
+    if (yes !== null) {
+      await run('Rollback aplicado', () => Repo.rollbackFormatVersion({ insurerId: insurer.id, formatId: format.id, toVersion: version.version, mode: version.status === 'published' ? 'pointer' : 'copy', actor, role: role ?? '', expectedFormatRev: format.rev }));
+    }
+  };
+
+  if (loading) return <p role="status" className={theme.muted}>Cargando motor de aseguradoras…</p>;
+
+  const blockTitle = canWrite ? undefined : gate.notice;
+  const showRawError = error && !E.isPermissionDenied({ message: error });
+
+  return (
+    <div className="space-y-4">
+      <header className={`rounded-xl border px-4 py-3 ${theme.panel}`}>
+        <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Motor de mapeo de aseguradoras</h3>
+        <p className={`text-xs mt-1 ${theme.muted}`}>
+          Lee: <b>{source === 'legacy' ? 'documento legado (colecciones aún sin migrar)' : source === 'dual' ? 'colecciones + legado (dual_read)' : 'colecciones'}</b>
+          {' · '}Tu rol: <b>{role ?? 'sin sesión'}</b>
+          {E.can(role, 'publish') ? ' (puedes publicar, archivar y revertir)' : E.can(role, 'editDraft') ? ' (editas borradores y propones; la coordinadora publica)' : ' (solo lectura)'}
+          {migrationStatus !== 'legacy' ? ` · migración: ${migrationStatus}` : ''}
+        </p>
+        {showRawError ? <p role="alert" className="text-xs text-rose-600 dark:text-rose-300 mt-1">{error}</p> : null}
+        {!canWrite ? (
+          <p role="status" className="text-xs font-semibold text-amber-800 dark:text-amber-300 mt-1">
+            <span aria-hidden="true">⚠ </span>{gate.notice}
+            {gate.reason === 'collections-missing' ? <> Para editar/publicar corre la migración en el emulador (<code>docs/insurer-engine/README.md</code>).</> : null}
+          </p>
+        ) : null}
+      </header>
+
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <label className="text-xs flex items-center gap-2 min-h-[44px] cursor-pointer"><input type="checkbox" className="w-5 h-5" checked={onlyReady} onChange={(e) => setOnlyReady(e.target.checked)} /> Solo listas</label>
+        <span className={`text-xs ${theme.muted}`}>Orden: {visible.map((i) => i.nombre).join(', ') || 'sin aseguradoras visibles'}</span>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {visible.map((i) => {
+          const sel = insurer?.id === i.id;
+          return (
+            <button key={i.id} type="button" aria-pressed={sel} aria-current={sel ? 'true' : undefined}
+              onClick={() => { setInsurerId(i.id); setFormatId(null); setVersionN(null); setNewDraft(null); }}
+              className={`p-3 rounded-lg border-2 text-left text-sm min-h-[44px] ${FOCUS_RING} ${sel ? 'border-mdc-blue bg-blue-50 dark:bg-slate-700' : `border-transparent ${theme.panel}`}`}>
+              <div className="font-bold">{sel ? <span aria-hidden="true">✓ </span> : null}{i.sortOrder}. {i.nombre}{sel ? <span className="sr-only"> (seleccionada)</span> : null}</div>
+              <span className={`inline-block mt-1 text-xs px-1.5 py-0.5 rounded font-bold ${STATUS_BADGE[i.integrationStatus]}`}>{E.INTEGRATION_STATUS_LABEL[i.integrationStatus]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {insurer && insurer.integrationStatus !== 'listo' ? (
+        <div className={`rounded-xl border p-4 ${theme.panel}`}>
+          <p className="text-sm font-bold">{insurer.nombre}: {E.INTEGRATION_STATUS_LABEL[insurer.integrationStatus]}</p>
+          <p className={`text-xs ${theme.muted}`}>No se promete autollenado hasta publicar su formato (Hito {E.findCatalogInsurer(insurer.id)?.hito ?? 'B'}).</p>
+          {E.can(role, 'createFormat') ? (
+            <button type="button" className="his-btn-primary mt-2" disabled={!canWrite} title={blockTitle} onClick={openFilePicker}>Subir formato / iniciar integración</button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {insurer && (insurer.integrationStatus === 'listo' || newDraft) ? (
+        <div className={`rounded-xl border p-4 space-y-3 ${theme.panel}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <b className="text-sm">{insurer.nombre}</b>
+            {formats.length ? (
+              <select className={`px-2 py-1 min-h-[44px] rounded border text-xs ${theme.input}`} value={effFormatId ?? ''} onChange={(e) => { setFormatId(e.target.value); setVersionN(null); }} aria-label="Formato">
+                {formats.map((f) => <option key={f.id} value={f.id}>{f.nombre}{f.archived ? ' (archivado)' : ''}</option>)}
+              </select>
+            ) : <span className="text-xs">{builtin?.nombre ?? 'Sin formatos'}</span>}
+            {versions.length ? (
+              <select className={`px-2 py-1 min-h-[44px] rounded border text-xs ${theme.input}`} value={effVersionN ?? ''} onChange={(e) => setVersionN(Number(e.target.value))} aria-label="Versión">
+                {versions.map((v) => <option key={v.version} value={v.version}>v{v.version} — {VERSION_LABEL[v.status]}{format?.currentVersion === v.version ? ' ★ vigente' : ''}</option>)}
+              </select>
+            ) : null}
+            {version ? <span className={`text-xs px-1.5 py-0.5 rounded font-bold ${VERSION_BADGE[version.status]}`}>{VERSION_LABEL[version.status]}</span> : null}
+            {version?.rejectionNote ? <span className="text-xs text-rose-600 dark:text-rose-300">Rechazo: {version.rejectionNote}</span> : null}
+          </div>
+
+          <TemplateFieldsTable theme={theme} fields={fields} readOnly={readOnlyVersion && !newDraft}
+            onChange={(f) => { setFields(f); setDirty(true); }} suggestions={suggestions} />
+
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="his-btn-secondary" disabled={busy} onClick={() => void preview()}>
+              Vista previa con paciente de prueba <span className="font-normal text-xs">(se abre en otra pestaña)</span>
+            </button>
+            {suggestions && !readOnlyVersion ? (
+              <button type="button" className="his-btn-secondary" onClick={() => { setFields(E.applySuggestions(fields, suggestions, { aboveThreshold: E.AUTO_SELECT_THRESHOLD })); setDirty(true); }}>Aceptar ≥ 85 %</button>
+            ) : null}
+            {E.can(role, 'editDraft') && builtin ? <button type="button" className="his-btn-secondary" onClick={restoreFactory}>Cargar mapa corregido de fábrica</button> : null}
+            {E.can(role, 'editDraft') && !factoryMode && version ? <button type="button" className="his-btn-primary" disabled={busy || !dirty || !canWrite} title={blockTitle} onClick={() => void saveDraft()}>Guardar borrador</button> : null}
+            {E.can(role, 'propose') && !factoryMode && version?.status === 'draft' && !dirty ? (
+              <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void run('Propuesta enviada a la coordinadora', () => Repo.proposeFormatVersion(common()))}>Proponer para publicación</button>
+            ) : null}
+            {E.can(role, 'publish') && !factoryMode && version && ['draft', 'proposed'].includes(version.status) && !dirty ? (
+              <button type="button" className="his-btn-primary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void run('Versión publicada', () => Repo.publishFormatVersion(common()))}>Publicar</button>
+            ) : null}
+            {E.can(role, 'reject') && !factoryMode && version?.status === 'proposed' ? (
+              <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void reject()}>Rechazar</button>
+            ) : null}
+            {E.can(role, 'archive') && !factoryMode && version && version.status === 'published' ? (
+              <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void archive()}>Archivar</button>
+            ) : null}
+            {E.can(role, 'rollback') && !factoryMode && format && version && ['published', 'archived'].includes(version.status) && format.currentVersion !== version.version ? (
+              <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void rollback()}>Volver a esta versión</button>
+            ) : null}
+            {E.can(role, 'exportPackage') ? <button type="button" className="his-btn-secondary" disabled={busy} onClick={() => void exportPkg()}>Exportar paquete</button> : null}
+            {E.can(role, 'importPackage') ? <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={(e) => { openerRef.current = e.currentTarget; importRef.current?.click(); }}>Importar paquete</button> : null}
+            {E.can(role, 'createFormat') ? <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={openFilePicker}>Subir formato nuevo</button> : null}
+          </div>
+          {version?.migratedFrom ? <p className={`text-xs ${theme.muted}`}>Migrado de {version.migratedFrom.doc} (hash {version.migratedFrom.legacyHash}).</p> : null}
+          {newDraft ? (
+            <div className="flex items-center gap-2">
+              <span className="text-xs">Formato nuevo «{newDraft.name}» sin guardar.</span>
+              <button type="button" className="his-btn-primary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void run('Formato creado como borrador', async () => {
+                E.assertCan(role, 'createFormat');
+                const fid = `${E.slugify(newDraft.name)}-${Math.random().toString(36).slice(2, 8)}`;
+                const sha256 = await E.sha256Hex(newDraft.bytes);
+                const path = await Repo.uploadDraftPdf(insurer.id, fid, newDraft.bytes);
+                const created = await Repo.createFormat({ insurerId: insurer.id, formatId: fid, nombre: newDraft.name, fields, actor, role: role ?? '', storagePath: path, sha256 });
+                setNewDraft(null); setSuggestions(null); setFormatId(created.format.id); setVersionN(1);
+              })}>Crear borrador</button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <input ref={fileRef} type="file" accept=".pdf,application/pdf" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; if (f) setPendingFile(f); if (fileRef.current) fileRef.current.value = ''; }} />
+      <input ref={importRef} type="file" accept="application/json,.json" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => { void importPkg(e.target.files?.[0]); if (importRef.current) importRef.current.value = ''; }} />
+
+      {pendingFile && insurer ? (
+        <UploadTemplateDialog theme={theme} insurerName={insurer.nombre} role={role} file={pendingFile}
+          onCancel={closeUpload}
+          onReady={(r) => { closeUpload(); setFields(r.fields); setSuggestions(r.suggestions); setNewDraft({ bytes: r.bytes, name: r.name }); setDirty(true);
+            onNotify(r.suggestions.aiUsed ? 'Sugerencias de reglas + IA listas: revísalas y acepta.' : 'Sugerencias de reglas locales listas: revísalas y acepta.'); }} />
+      ) : null}
+
+      <ConfirmDialog theme={theme} request={confirmReq} onCancel={() => settle(null)} />
+
+      {version ? (
+        <p className={`text-xs ${theme.muted}`}>
+          v{version.version}: creada por {version.createdBy}{version.approvedBy ? ` · aprobada por ${version.approvedBy}` : ''}{version.changeNote ? ` · ${version.changeNote}` : ''}
+        </p>
+      ) : null}
+    </div>
+  );
+}

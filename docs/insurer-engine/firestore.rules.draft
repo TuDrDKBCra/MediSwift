@@ -1,0 +1,71 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// BORRADOR — NO DESPLEGADO — Motor de aseguradoras (Hito A, MediSwift / AcheSwift)
+// Copiar DENTRO de `match /databases/{database}/documents { ... }` de firestore.rules
+// solo tras revisión de Jose/Fabián y pruebas en el emulador (ver README.md §Reglas).
+// Reglas Firestore "reales" (firestore.rules) NO fueron modificadas.
+// Usa los helpers que ya existen en firestore.rules: isActiveUser(), userData(), clinicalWriter().
+//
+// ⚠ CAMBIO OBLIGATORIO ADICIONAL (hallado en pruebas con el emulador): en Firestore las reglas permisivas se
+// suman con OR. El `match /settings/{docId}` existente da `write` a isAdmin() (administradora y director) y
+// anularía las reglas de `settings/insurers_migration` y `settings/insurance_ai` de abajo. Hay que reemplazar su
+// línea `allow write` por:
+//
+//   allow write: if (isAdmin() && !(docId in ['insurers_migration', 'insurance_ai', 'aseguradoras_frozen']))
+//                || (docId in ['hc_aseguradoras_cat', 'hc_medicos_catalog'] && clinicalWriter());
+//
+// (la prueba scripts/test-insurer-rules.mjs aplica este cambio en memoria antes de evaluar).
+// Igual tras el corte: para congelar `settings/aseguradoras` hay que excluirlo ahí también; la regla comentada
+// de abajo, por sí sola, NO basta.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function isCoordSeguros() { return isActiveUser() && userData().role == 'coordinadora_seguros'; }
+function isAdminA()       { return isActiveUser() && userData().role == 'administradora'; }
+function canEditTemplates() { return isCoordSeguros() || isAdminA(); }
+// Concurrencia optimista: toda escritura sube `rev` en exactamente 1.
+function revBumped() { return request.resource.data.rev == resource.data.rev + 1; }
+
+match /insurers/{id} {
+  allow read: if isActiveUser();
+  allow create: if canEditTemplates();
+  allow update: if revBumped() && (
+       isCoordSeguros()
+    || (isAdminA() && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['integrationStatus', 'priority', 'sortOrder', 'activa'])));
+  allow delete: if false;                      // las aseguradoras se desactivan (coordinadora), no se borran
+
+  match /formats/{fid} {
+    allow read: if isActiveUser();
+    allow create: if canEditTemplates();
+    allow update: if revBumped() && (
+         isCoordSeguros()
+      || (isAdminA() && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['currentVersion', 'active', 'archived'])));   // publicar / archivar / activar = coordinadora
+    allow delete: if false;
+
+    match /versions/{v} {
+      allow read: if isActiveUser();
+      allow create: if isCoordSeguros()
+        || (isAdminA() && request.resource.data.status in ['draft', 'proposed']);
+      allow update: if isCoordSeguros()                                  // aprobar, publicar, archivar, rechazar
+        || (isAdminA() && resource.data.status in ['draft', 'proposed']
+            && request.resource.data.status in ['draft', 'proposed']);   // la administradora edita y propone; nunca publica
+      allow delete: if false;                                            // las versiones son append-only
+    }
+    match /history/{h} { allow read: if canEditTemplates(); allow create: if canEditTemplates(); allow update, delete: if false; }
+  }
+  match /history/{h} { allow read: if canEditTemplates(); allow create: if canEditTemplates(); allow update, delete: if false; }
+}
+
+// Migración: tras el corte el documento legado queda SOLO LECTURA durante 90 días (decisión 2 oct 2026;
+// settings/insurers_migration.legacyReadOnlyUntil). Activar SOLO después de `cutover`; retirarlo requiere autorización.
+// match /settings/aseguradoras { allow read: if isActiveUser(); allow write: if false; }
+match /settings_backup/{d}          { allow read: if isCoordSeguros(); allow write: if false; }   // lo escribe el script (Admin SDK)
+match /settings/insurers_migration  { allow read: if canEditTemplates(); allow write: if false; }   // OJO: la lectura la sigue teniendo todo usuario activo por la regla genérica de settings (es lo que la app necesita para decidir la fuente de lectura)
+
+// IA (no implementada en Hito A): solo el servidor escribe el registro de ejecuciones.
+match /ai_mapping_runs/{id}         { allow read: if isCoordSeguros(); allow write: if false; }
+match /settings/insurance_ai        { allow read: if canEditTemplates(); allow write: if isCoordSeguros(); }
+
+// Auditoría de informes emitidos (A6, aún no cableada en la app).
+match /informes_emitidos/{id}       { allow read: if isActiveUser(); allow create: if clinicalWriter(); allow update, delete: if false; }
+match /mapping_feedback/{id}        { allow read: if canEditTemplates(); allow create: if canEditTemplates(); }
