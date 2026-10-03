@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { FOCUS_RING } from './engine/focus';
 import type { Patient, Theme } from '../../types';
 import { Folder, Upload, FileText, Trash2, Download, Plus, X, CheckCircle2 } from '../../constants/icons';
@@ -48,21 +48,31 @@ const CATEGORY_META: Record<
 };
 
 export function InsurerDocumentsVault({ patient, theme }: Props) {
-  const [docs, setDocs] = useState<VaultDoc[]>([
-    {
-      id: 'doc-1',
-      name: `Carta_Garantia_${patient.aseguradora || 'Aseguradora'}.pdf`,
-      category: 'carta_garantia',
-      date: new Date().toLocaleDateString('es-MX'),
-      size: '245 KB',
-      url: '#',
-    },
-  ]);
+  // Sin documentos de demostración: la bandeja arranca vacía y los adjuntos viven solo en esta sesión.
+  const [docs, setDocs] = useState<VaultDoc[]>([]);
 
   const [showAttachModal, setShowAttachModal] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<VaultDoc['category']>('carta_garantia');
   const [feedback, setFeedback] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blobUrls = useRef<Set<string>>(new Set());
+
+  const showFeedback = (msg: string, ms: number) => {
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    setFeedback(msg);
+    feedbackTimer.current = setTimeout(() => setFeedback(null), ms);
+  };
+
+  // Libera los blob: temporales y el temporizador al desmontar (p. ej. al cambiar de paciente).
+  useEffect(() => {
+    const urls = blobUrls.current;
+    return () => {
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
+    };
+  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -74,6 +84,7 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
         : `${Math.max(1, Math.round(file.size / 1024))} KB`;
 
     const blobUrl = URL.createObjectURL(file);
+    blobUrls.current.add(blobUrl);
     const newDoc: VaultDoc = {
       id: `doc-${Date.now()}`,
       name: file.name,
@@ -85,8 +96,7 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
 
     setDocs((prev) => [newDoc, ...prev]);
     setShowAttachModal(false);
-    setFeedback(`Documento "${file.name}" adjuntado exitosamente a la póliza.`);
-    setTimeout(() => setFeedback(null), 4000);
+    showFeedback(`Adjuntado solo en esta sesión; no se guarda en el expediente: "${file.name}".`, 8000);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -95,9 +105,12 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
 
   const handleDeleteDoc = (id: string, name: string) => {
     if (confirm(`¿Desea eliminar el documento adjunto "${name}"?`)) {
-      setDocs((prev) => prev.filter((d) => d.id !== id));
-      setFeedback(`Documento eliminado.`);
-      setTimeout(() => setFeedback(null), 3000);
+      setDocs((prev) => {
+        const gone = prev.find((d) => d.id === id);
+        if (gone && blobUrls.current.delete(gone.url)) URL.revokeObjectURL(gone.url);
+        return prev.filter((d) => d.id !== id);
+      });
+      showFeedback('Documento quitado de esta sesión.', 4000);
     }
   };
 
@@ -121,7 +134,7 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
               Bandeja Digital de Cartas Garantía y Pólizas
             </h3>
             <p className={`text-xs ${theme.muted}`}>
-              Repositorio documental adjunto al folio {patient.id} ({patient.aseguradora || 'Particular'})
+              Adjuntos temporales del folio {patient.id} ({patient.aseguradora || 'Particular'}): solo en esta sesión, no se guardan en el expediente
             </p>
           </div>
         </div>
@@ -130,19 +143,22 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
           type="button"
           onClick={() => setShowAttachModal(true)}
           className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] w-full sm:w-auto px-4 py-2 rounded-xl bg-mdc-blue hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition ${FOCUS_RING}`}
-          title="Adjuntar nuevo archivo a la póliza"
+          title="Adjuntar un archivo (solo en esta sesión)"
         >
           <Upload className="w-3.5 h-3.5 shrink-0" />
           <span>Adjuntar Carta / Póliza</span>
         </button>
       </div>
 
-      {feedback && (
-        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
+      {/* La región role="status" existe siempre para que el lector de pantalla anuncie el texto al aparecer. */}
+      <div role="status" data-testid="vault-status">
+        {feedback && (
+          <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+            <span>{feedback}</span>
+          </div>
+        )}
+      </div>
 
       {/* Modal / Diálogo para Seleccionar Categoría y Archivo */}
       {showAttachModal && (
@@ -191,8 +207,8 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
               </button>
             </div>
           </div>
-          <p className="text-[10px] text-slate-500">
-            Formatos admitidos: PDF, JPG, PNG, DOCX hasta 25MB. El archivo se vinculará a la aseguradora {patient.aseguradora || 'convenio'}.
+          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+            Formatos admitidos: PDF, JPG, PNG, DOCX hasta 25MB. El archivo se conserva solo en esta sesión; no se guarda en el expediente.
           </p>
         </div>
       )}
@@ -200,8 +216,8 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
       {docs.length === 0 ? (
         <div className={`p-6 text-center rounded-xl border border-dashed ${theme.border}`}>
           <Folder className="w-8 h-8 mx-auto text-slate-400 mb-2 opacity-50" />
-          <p className={`text-xs font-bold ${theme.muted}`}>No hay documentos adjuntos en esta póliza</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">
+          <p className={`text-xs font-bold ${theme.muted}`}>No hay documentos adjuntos en esta sesión</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
             Presione "Adjuntar Carta / Póliza" para registrar cartas de garantía o formatos autorizados.
           </p>
         </div>
@@ -222,13 +238,13 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
                     <p className="text-xs font-bold text-slate-900 dark:text-white truncate" title={doc.name}>
                       {doc.name}
                     </p>
-                    <p className="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-1.5 flex-wrap">
                       <span>{doc.date}</span>
                       {doc.size && <span>· {doc.size}</span>}
                     </p>
                     <div className="mt-1">
                       <span
-                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${meta.badgeBg} ${meta.badgeText} ${meta.border}`}
+                        className={`text-[11px] font-bold px-1.5 py-0.5 rounded border ${meta.badgeBg} ${meta.badgeText} ${meta.border}`}
                       >
                         {meta.label}
                       </span>

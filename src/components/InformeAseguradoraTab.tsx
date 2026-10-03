@@ -291,7 +291,7 @@ export function InformeAseguradoraTab({
 
         {/* Repositorio Documental Digital (Opción 3C) */}
         <div className="mb-5">
-          <InsurerDocumentsVault patient={patient} theme={theme} />
+          <InsurerDocumentsVault key={patient.id} patient={patient} theme={theme} />
         </div>
 
         {onlyHc && (
