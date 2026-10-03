@@ -3,7 +3,7 @@ import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import type { AppSection } from '../../constants/navigation';
-import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../../constants/navigation';
+import { APP_SECTIONS, ACCOUNT_SECTIONS, sectionAccessibleName } from '../../constants/navigation';
 import { MoreHorizontal, X } from '../../constants/icons';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
@@ -303,7 +303,7 @@ export function MobileBottomNav({
                     : 'text-slate-200 hover:text-white hover:bg-white/5'
                 }`}
                 aria-current={active ? 'page' : undefined}
-                aria-label={s.label}
+                aria-label={sectionAccessibleName(s)}
               >
                 <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
                 {count > 0 && (

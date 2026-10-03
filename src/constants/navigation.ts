@@ -33,6 +33,16 @@ export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; sh
   { id: 'usuarios', label: 'Usuarios', shortLabel: 'Usuarios', icon: NAV_ICONS.usuarios },
 ];
 
+/**
+ * Nombre accesible de un módulo en la barra inferior móvil. WCAG 2.5.3 (Label in Name): debe contener el texto visible
+ * (`shortLabel`, p. ej. «Chat»). Si el nombre completo ya lo contiene se usa tal cual; si no, «Chat · Comunicación».
+ */
+export function sectionAccessibleName(s: { label: string; shortLabel?: string }): string {
+  const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const visible = s.shortLabel ?? s.label;
+  return norm(s.label).includes(norm(visible)) ? s.label : `${visible} · ${s.label}`;
+}
+
 /** Barra principal: un solo menú, sin duplicar Chat / Reportes / Usuarios. */
 export const PRIMARY_NAV: AppSection[] = [
   'inicio',

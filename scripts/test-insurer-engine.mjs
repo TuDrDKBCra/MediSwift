@@ -19,6 +19,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import React, { createElement } from 'react';
 globalThis.React = React; // tsx compila JSX clásico fuera del tsconfig de la app
 import { DateValue } from '../src/components/ui/DateValue.tsx';
+import { APP_SECTIONS, sectionAccessibleName } from '../src/constants/navigation.ts';
 import { segurosShortcutsFor } from '../src/utils/segurosShortcuts.ts';
 import { getAllowedSections, ROLE_LABELS } from '../src/constants/permissions.ts';
 import { resolveSegurosPatient } from '../src/utils/segurosPatient.ts';
@@ -1088,6 +1089,20 @@ console.log('\n[v41·5f] ClinicalErrorBoundary: foco en el primer montaje');
 await t('componentDidMount enfoca el título cuando ya hay error al montar (la comprobación en navegador está en el arnés)', () => {
   const src = fs.readFileSync(path.join(root, 'src/components/layout/ClinicalErrorBoundary.tsx'), 'utf8');
   assert.ok(/componentDidMount\(\) \{[^}]*this\.state\.error\) this\.titleRef\.current\?\.focus\(\)/s.test(src));
+});
+
+console.log('\n[v41·5g] Barra inferior: nombre accesible contiene el texto visible (WCAG 2.5.3)');
+await t('todo shortLabel está contenido en su nombre accesible; «Chat» ya no se llama solo «Comunicación»', () => {
+  const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  for (const s of APP_SECTIONS) {
+    const visible = s.shortLabel ?? s.label;
+    assert.ok(norm(sectionAccessibleName(s)).includes(norm(visible)), `${s.id}: «${sectionAccessibleName(s)}» no contiene «${visible}»`);
+  }
+  const chat = APP_SECTIONS.find((s) => s.id === 'comunicacion');
+  assert.equal(sectionAccessibleName(chat), 'Chat · Comunicación');
+  assert.equal(sectionAccessibleName(APP_SECTIONS.find((s) => s.id === 'agenda')), 'Agenda Quirúrgica');
+  const nav = fs.readFileSync(path.join(root, 'src/components/layout/MobileBottomNav.tsx'), 'utf8');
+  assert.ok(/aria-label=\{sectionAccessibleName\(s\)\}/.test(nav) && !/aria-label=\{s\.label\}\s*>\s*<Icon/.test(nav));
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
