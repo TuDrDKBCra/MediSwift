@@ -31,6 +31,7 @@ import {
 import { InsuranceSiniestrosPanel } from './insurance/InsuranceSiniestrosPanel';
 import { resolveServicePrice } from '../utils/insurerPriceResolver';
 import { DEFAULT_SERVICE_PRICES } from '../constants/services';
+import { formatDateOrDash } from '../utils/datetime';
 import {
   generateAutoCharges,
   mergeFinanzasAutoCharges,
@@ -1104,7 +1105,7 @@ export const FinanzasTab = ({
                                   Orden Médica ·{' '}
                                 </span>
                               )}
-                              {cargo.fecha ? new Date(cargo.fecha).toLocaleDateString('es-MX') : ''}
+                              {cargo.fecha ? formatDateOrDash(cargo.fecha) : ''}
                             </p>
                           </div>
                         </div>

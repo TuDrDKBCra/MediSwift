@@ -47,8 +47,11 @@ export function parseFlexibleDate(raw?: string): Date | null {
   if (value.includes('/')) {
     const parts = value.split('/');
     if (parts.length >= 3) {
-      const d = new Date(Number(parts[2].slice(0, 4)), Number(parts[1]) - 1, Number(parts[0]));
-      return Number.isNaN(d.getTime()) ? null : d;
+      const y = Number(parts[2].slice(0, 4)), m = Number(parts[1]), day = Number(parts[0]);
+      const d = new Date(y, m - 1, day);
+      // 31/31/2026 no debe «rodar» a otra fecha: se descarta.
+      if (Number.isNaN(d.getTime()) || d.getMonth() !== m - 1 || d.getDate() !== day) return null;
+      return d;
     }
   }
   const parsed = new Date(value);
@@ -118,21 +121,25 @@ export function formatWaitDuration(minutes: number | null | undefined): string {
   return remH ? `${days} d ${remH} h` : `${days} d`;
 }
 
-export function formatReceptionDateTime(fechaIngreso: string, horaRecepcion?: string) {
-  try {
-    const d = new Date(fechaIngreso);
-    const fecha = d.toLocaleDateString('es-MX', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-    const hora =
-      horaRecepcion ||
-      d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: true });
-    return { fecha, hora, full: `${fecha} ${hora}` };
-  } catch {
-    return { fecha: fechaIngreso, hora: horaRecepcion ?? '—', full: fechaIngreso };
-  }
+const FECHA_CORTA: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' };
+
+/** Fecha legible es-MX; «—» si viene vacía o no es una fecha válida (nunca «Invalid Date»). */
+export function formatDateOrDash(raw?: string | Date | null): string {
+  const d = raw instanceof Date ? (Number.isNaN(raw.getTime()) ? null : raw) : parseFlexibleDate(raw ?? undefined);
+  return d ? d.toLocaleDateString('es-MX', FECHA_CORTA) : '—';
+}
+
+export function formatReceptionDateTime(fechaIngreso?: string, horaRecepcion?: string) {
+  const d = parseFlexibleDate(String(fechaIngreso || '').trim() || undefined);
+  const fecha = d ? d.toLocaleDateString('es-MX', FECHA_CORTA) : '—';
+  const horaTxt = String(horaRecepcion || '').trim();
+  const hora =
+    horaTxt ||
+    (d && /T\d{2}:\d{2}/.test(String(fechaIngreso))
+      ? d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: true })
+      : '—');
+  const full = fecha === '—' && hora === '—' ? '—' : `${fecha} ${hora}`;
+  return { fecha, hora, full };
 }
 
 export function ageFromBirthDate(isoDate: string): number | null {
@@ -150,15 +157,9 @@ export function ageFromBirthDate(isoDate: string): number | null {
 
 export function formatBirthDate(isoDate?: string): string {
   if (!isoDate?.trim()) return '—';
-  try {
-    return new Date(`${isoDate}T12:00:00`).toLocaleDateString('es-MX', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  } catch {
-    return isoDate;
-  }
+  const iso = isoDate.trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  const d = iso ? new Date(`${iso[1]}T12:00:00`) : parseFlexibleDate(isoDate);
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('es-MX', FECHA_CORTA) : '—';
 }
 
 export function getReceptionTimeNow(): string {

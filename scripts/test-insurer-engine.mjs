@@ -13,6 +13,7 @@ import { QUALITAS_FIELD_MAP, CHUBB_FIELD_MAP } from '../src/utils/informeHcMap.t
 import { findInsurerForPatient } from '../src/utils/insurerMatch.ts';
 import { detectInsurerTemplate } from '../src/utils/pdfFormHelpers.ts';
 import { isOnlyHistoriaClinicaInsurer } from '../src/constants/aseguradoras.ts';
+import { formatReceptionDateTime, formatBirthDate, formatDateOrDash } from '../src/utils/datetime.ts';
 import { resolveSegurosPatient } from '../src/utils/segurosPatient.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -932,6 +933,32 @@ await t('Ver PDF, Vista previa en blanco, Sincronizar, Adjuntar Carta/Póliza y 
   }
   assert.ok(!/px-2 py-1 rounded/.test(inf), 'quedan botones chicos px-2 py-1');
   assert.ok(/id="vault-doc-category"/.test(vault) && /htmlFor="vault-doc-category"/.test(vault));
+});
+
+console.log('\n[v40·3] Fechas inválidas: «—» en lugar de «Invalid Date»');
+await t('formatReceptionDateTime / formatBirthDate / formatDateOrDash devuelven «—» con fecha vacía o inválida', () => {
+  for (const bad of [undefined, '', '   ', 'no-es-fecha', 'Invalid Date', '31/31/2026', 'undefined']) {
+    const r = formatReceptionDateTime(bad, undefined);
+    assert.equal(r.fecha, '—', `fecha ${JSON.stringify(bad)}`); assert.equal(r.hora, '—'); assert.equal(r.full, '—');
+    assert.ok(!/Invalid/i.test(JSON.stringify(r)));
+    assert.equal(formatBirthDate(bad), '—'); assert.equal(formatDateOrDash(bad), '—');
+  }
+  assert.equal(formatDateOrDash(new Date('x')), '—'); assert.equal(formatDateOrDash(null), '—');
+  // fecha inválida pero con hora capturada: se conserva la hora y la fecha va con «—»
+  const r = formatReceptionDateTime('basura', '06:15 p.m.');
+  assert.equal(r.fecha, '—'); assert.equal(r.hora, '06:15 p.m.'); assert.ok(!/Invalid/.test(r.full));
+});
+await t('fechas válidas (ISO, ISO con hora, d/m/a) siguen formateando y respetan el día local', () => {
+  const iso = formatReceptionDateTime('2026-09-28', '07:05 a.m.');
+  assert.match(iso.fecha, /28/); assert.match(iso.fecha, /2026/); assert.equal(iso.hora, '07:05 a.m.');
+  assert.match(formatReceptionDateTime('28/09/2026', '1:00 p.m.').fecha, /28.*2026/);
+  assert.match(formatReceptionDateTime('2026-09-28T14:30:00', undefined).hora, /2:30|02:30/);
+  assert.match(formatBirthDate('1990-03-05'), /05.*1990/);
+  assert.match(formatDateOrDash('2026-09-28'), /28.*2026/);
+});
+await t('el flujo de informe/finanzas no usa new Date(...).toLocale* directo con fechas de paciente/cargo', () => {
+  const fin = fs.readFileSync(path.join(root, 'src/components/FinanzasTab.tsx'), 'utf8');
+  assert.ok(!/new Date\(cargo\.fecha\)\.toLocaleDateString/.test(fin) && /formatDateOrDash\(cargo\.fecha\)/.test(fin));
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
