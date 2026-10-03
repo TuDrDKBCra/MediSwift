@@ -14,6 +14,7 @@ import { findInsurerForPatient } from '../src/utils/insurerMatch.ts';
 import { detectInsurerTemplate } from '../src/utils/pdfFormHelpers.ts';
 import { isOnlyHistoriaClinicaInsurer } from '../src/constants/aseguradoras.ts';
 import { formatReceptionDateTime, formatBirthDate, formatDateOrDash, parseFlexibleDate, parseReceptionInstant } from '../src/utils/datetime.ts';
+import { buildDailyItinerary, NO_DATE_LABEL } from '../src/utils/dailyItinerary.ts';
 import { segurosShortcutsFor } from '../src/utils/segurosShortcuts.ts';
 import { getAllowedSections, ROLE_LABELS } from '../src/constants/permissions.ts';
 import { resolveSegurosPatient } from '../src/utils/segurosPatient.ts';
@@ -1042,6 +1043,24 @@ await t('d/m/yy suma 2000 (no 1926); d/m/yyyy y fechas imposibles siguen igual',
   assert.equal(parseFlexibleDate('3/10/'), null);
   assert.equal(parseFlexibleDate(''), null);
   assert.equal(parseReceptionInstant('3/10/26', '06:15 p.m.').getFullYear(), 2026);
+});
+
+console.log('\n[v41·4b] dailyItinerary: fecha inválida no cae a «ahora»');
+await t('paciente sin fecha válida: «Sin fecha» al final en «Hoy»; fuera de otros filtros; con fecha válida no cambia', () => {
+  const now = new Date();
+  const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const mk = (id, extra) => ({ id, nombre: `P ${id}`, estado: 'En consulta', prioridad: 'Verde', ...extra });
+  const pts = [mk('OK', { fechaIngreso: iso, horaRecepcion: '10:15 a.m.' }), mk('BAD', { fechaIngreso: 'Invalid Date' }), mk('EMPTY', { fechaIngreso: '', horaRecepcion: '09:00 a.m.' })];
+  const hoy = buildDailyItinerary(pts, [], { mode: 'hoy' });
+  assert.deepEqual(hoy.map((v) => v.patientId), ['OK', 'BAD', 'EMPTY'], 'los sin fecha van al final');
+  const bad = hoy.find((v) => v.patientId === 'BAD');
+  assert.equal(bad.timeLabel, NO_DATE_LABEL); assert.equal(bad.dateIso, undefined);
+  assert.ok(bad.timeMs > now.getTime() * 2, 'no usa la hora actual');
+  assert.equal(hoy.find((v) => v.patientId === 'EMPTY').timeLabel, NO_DATE_LABEL);
+  const ok = hoy.find((v) => v.patientId === 'OK');
+  assert.equal(ok.dateIso, iso); assert.match(ok.timeLabel, /10:15/);
+  for (const mode of ['ayer', 'semana', 'mes']) assert.ok(!buildDailyItinerary(pts, [], { mode }).some((v) => v.patientId === 'BAD'), `fuera de «${mode}»`);
+  assert.ok(!/\|\| new Date\(\);/.test(fs.readFileSync(path.join(root, 'src/utils/dailyItinerary.ts'), 'utf8').split('function patientTime')[1].split('NO_DATE_LABEL')[0]));
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);

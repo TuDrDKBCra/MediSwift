@@ -56,9 +56,11 @@ function timeLabelFromDate(d: Date): string {
   return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
-function patientTime(p: Patient): Date {
+/** Sin fecha de ingreso válida devuelve null: NO se inventa «ahora» (el paciente se marca «Sin fecha»). */
+function patientTime(p: Patient): Date | null {
   const createdAtStr = typeof p.createdAt === 'string' ? p.createdAt : undefined;
-  const base = parseFlexibleDate(p.fechaIngreso) || parseFlexibleDate(createdAtStr) || new Date();
+  const base = parseFlexibleDate(p.fechaIngreso) || parseFlexibleDate(createdAtStr);
+  if (!base) return null;
   if (p.horaRecepcion) {
     const m = p.horaRecepcion.match(/(\d{1,2}):(\d{2})/);
     if (m) {
@@ -73,6 +75,8 @@ function patientTime(p: Patient): Date {
   }
   return base;
 }
+
+export const NO_DATE_LABEL = 'Sin fecha';
 
 /** Una línea para la tarjeta de Inicio. El expediente guarda el texto completo. */
 export function shortAttentionLine(raw?: string): string | undefined {
@@ -255,9 +259,9 @@ export function buildDailyItinerary(
     items.push({
       id: `p-${p.id}`,
       kind,
-      timeMs: t.getTime(),
-      timeLabel: timeLabelFromDate(t),
-      dateIso: localDateISO(t),
+      timeMs: t ? t.getTime() : Number.MAX_SAFE_INTEGER, // sin fecha: al final de la lista
+      timeLabel: t ? timeLabelFromDate(t) : NO_DATE_LABEL,
+      dateIso: t ? localDateISO(t) : undefined,
       patientId: p.id,
       patientName: p.nombre || 'Sin nombre',
       summary: motivo || DAY_VISIT_LABEL[kind],
