@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { FOCUS_RING } from './engine/focus';
 import type { Patient, Theme } from '../../types';
 import { Folder, Upload, FileText, Trash2, Download, Plus, X, CheckCircle2 } from '../../constants/icons';
 
@@ -128,10 +129,10 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
         <button
           type="button"
           onClick={() => setShowAttachModal(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-mdc-blue hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition"
+          className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] w-full sm:w-auto px-4 py-2 rounded-xl bg-mdc-blue hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition ${FOCUS_RING}`}
           title="Adjuntar nuevo archivo a la póliza"
         >
-          <Upload className="w-3.5 h-3.5" />
+          <Upload className="w-3.5 h-3.5 shrink-0" />
           <span>Adjuntar Carta / Póliza</span>
         </button>
       </div>
@@ -154,7 +155,8 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
             <button
               type="button"
               onClick={() => setShowAttachModal(false)}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              aria-label="Cerrar adjuntar documento"
+              className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 ${FOCUS_RING}`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -162,13 +164,14 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <div>
-              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              <label htmlFor="vault-doc-category" className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
                 Tipo o Categoría del Documento
               </label>
               <select
+                id="vault-doc-category"
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value as VaultDoc['category'])}
-                className={`w-full p-2 rounded-lg border text-xs font-semibold ${theme.input}`}
+                className={`w-full min-h-[44px] p-2 rounded-lg border text-xs font-semibold ${theme.input} ${FOCUS_RING}`}
               >
                 <option value="carta_garantia">Carta de Garantía Inicial</option>
                 <option value="ampliacion">Ampliación de Cobertura / Días</option>
@@ -181,7 +184,7 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full py-2 px-3 text-xs font-bold flex items-center justify-center gap-2 bg-mdc-blue hover:bg-blue-700 text-white rounded-lg shadow-xs transition"
+                className={`w-full min-h-[44px] py-2 px-3 text-xs font-bold flex items-center justify-center gap-2 bg-mdc-blue hover:bg-blue-700 text-white rounded-lg shadow-xs transition ${FOCUS_RING}`}
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Seleccionar Archivo (PDF, Imagen, DOCX)</span>
@@ -240,8 +243,9 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
                       download={doc.name}
                       target="_blank"
                       rel="noreferrer"
-                      className="p-1.5 text-slate-500 hover:text-mdc-blue hover:bg-blue-500/10 rounded-lg transition"
+                      className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-slate-600 hover:text-mdc-blue hover:bg-blue-500/10 rounded-lg transition ${FOCUS_RING}`}
                       title="Descargar o ver archivo"
+                      aria-label={`Descargar o ver ${doc.name}`}
                     >
                       <Download className="w-3.5 h-3.5" />
                     </a>
@@ -249,8 +253,9 @@ export function InsurerDocumentsVault({ patient, theme }: Props) {
                   <button
                     type="button"
                     onClick={() => handleDeleteDoc(doc.id, doc.name)}
-                    className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-500/10 rounded-lg transition"
+                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-red-600 hover:text-red-700 hover:bg-red-500/10 rounded-lg transition ${FOCUS_RING}`}
                     title="Eliminar documento adjunto"
+                    aria-label={`Eliminar ${doc.name}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

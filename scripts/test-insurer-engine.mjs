@@ -917,5 +917,22 @@ await t('selector de Informes: label asociado, opción «Elige un paciente» sin
   assert.ok(!/patients\[0\]/.test(sh), 'no debe elegir patients[0]');
 });
 
+console.log('\n[v40·2] Informes: botones ≥ 44 px y foco de 3 px');
+await t('Ver PDF, Vista previa en blanco, Sincronizar, Adjuntar Carta/Póliza y selectores traen min-h-[44px] y FOCUS_RING', () => {
+  const inf = fs.readFileSync(path.join(root, 'src/components/InformeAseguradoraTab.tsx'), 'utf8');
+  const vault = fs.readFileSync(path.join(root, 'src/components/insurance/InsurerDocumentsVault.tsx'), 'utf8');
+  const btnOf = (src, needle) => {
+    const i = src.indexOf(needle); assert.ok(i > 0, needle);
+    const start = src.lastIndexOf('<button', i); return src.slice(start, src.indexOf('</button>', i));
+  };
+  for (const [src, needle] of [[inf, 'Ver PDF de ${f.nombre}'], [inf, 'Vista previa en blanco'], [inf, 'Sincronizar y Precargar'], [vault, 'Adjuntar Carta / Póliza']]) {
+    const b = btnOf(src, needle);
+    assert.ok(/min-h-\[44px\]/.test(b), `${needle}: sin min-h-[44px]`);
+    assert.ok(/FOCUS_RING/.test(b), `${needle}: sin FOCUS_RING`);
+  }
+  assert.ok(!/px-2 py-1 rounded/.test(inf), 'quedan botones chicos px-2 py-1');
+  assert.ok(/id="vault-doc-category"/.test(vault) && /htmlFor="vault-doc-category"/.test(vault));
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }

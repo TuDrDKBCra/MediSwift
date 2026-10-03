@@ -17,6 +17,7 @@ import { isOnlyHistoriaClinicaInsurer } from '../constants/aseguradoras';
 import { openFilePreview, openUrlPreview } from '../utils/filePreview';
 import { InsurerValidator } from '../utils/insurerValidator';
 import { InsurerDocumentsVault } from './insurance/InsurerDocumentsVault';
+import { FOCUS_RING } from './insurance/engine/focus';
 
 interface Props {
   patient: Patient;
@@ -194,14 +195,14 @@ export function InformeAseguradoraTab({
         <div className="flex flex-wrap gap-2 mt-2">
           <button
             type="button"
-            className="his-btn-secondary text-xs"
+            className={`his-btn-secondary text-xs ${FOCUS_RING}`}
             onClick={() => onOpenClinical?.('nota')}
           >
             Ir a nota médica (clínica)
           </button>
           <button
             type="button"
-            className="his-btn-secondary text-xs"
+            className={`his-btn-secondary text-xs ${FOCUS_RING}`}
             onClick={() => onOpenClinical?.('nom004')}
           >
             Ir a expediente / HC hospitalaria
@@ -241,9 +242,9 @@ export function InformeAseguradoraTab({
             type="button"
             disabled={readOnly}
             onClick={handleSyncAcheSwiftToInsurer}
-            className="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-700 via-sky-600 to-teal-600 hover:from-blue-600 hover:to-teal-500 text-white shadow-md transition active:scale-95 flex items-center gap-2"
+            className={`min-h-[44px] w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-700 via-sky-600 to-teal-600 hover:from-blue-600 hover:to-teal-500 text-white shadow-md transition active:scale-95 flex items-center justify-center gap-2 text-left disabled:opacity-50 ${FOCUS_RING}`}
           >
-            <Zap className="w-4 h-4 text-amber-300 fill-amber-300" />
+            <Zap className="w-4 h-4 text-amber-300 fill-amber-300 shrink-0" />
             <span>⚡ Sincronizar y Precargar datos desde Historia Clínica (Técnica AcheSwift)</span>
           </button>
         </div>
@@ -314,7 +315,7 @@ export function InformeAseguradoraTab({
               </p>
               <button
                 type="button"
-                className="his-btn-primary text-xs mt-2"
+                className={`his-btn-primary text-xs mt-2 ${FOCUS_RING}`}
                 onClick={() => onOpenClinical?.('nota')}
               >
                 Completar nota médica
@@ -335,7 +336,7 @@ export function InformeAseguradoraTab({
                 setSelected(a.id);
                 setFormatId('');
               }}
-              className={`p-3 rounded-lg border text-left text-sm transition min-h-[64px] ${
+              className={`p-3 rounded-lg border text-left text-sm transition min-h-[64px] ${FOCUS_RING} ${
                 (selected || patientInsurer?.id || insurers[0]?.id) === a.id
                   ? 'border-sky-500 bg-sky-50 dark:bg-slate-700 ring-1 ring-sky-400/50'
                   : `${theme.panel} hover:border-mdc-teal`
@@ -361,7 +362,7 @@ export function InformeAseguradoraTab({
                   type="button"
                   onClick={generatePdfAuto}
                   disabled={generating || readOnly}
-                  className="his-btn-primary w-full text-center justify-center disabled:opacity-50"
+                  className={`his-btn-primary w-full text-center justify-center disabled:opacity-50 ${FOCUS_RING}`}
                 >
                   <FileText className="w-4 h-4 mr-2" strokeWidth={1.75} />
                   {generating
@@ -384,7 +385,7 @@ export function InformeAseguradoraTab({
                       key={f.id}
                       type="button"
                       disabled={generating || readOnly}
-                      className="his-btn-secondary text-xs w-full justify-center"
+                      className={`his-btn-secondary text-xs w-full justify-center ${FOCUS_RING}`}
                       onClick={async () => {
                         setGenerating(true);
                         try {
@@ -420,7 +421,7 @@ export function InformeAseguradoraTab({
             <ul className="space-y-3 mb-5">
               {insurer?.formatos.map((f) => (
                 <li key={f.id} className={`p-3 rounded border ${theme.border}`}>
-                  <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2">
                       <FileText className="w-4 h-4 text-sky-600 shrink-0" strokeWidth={1.75} />
                       <span className="font-semibold text-sm">{f.nombre}</span>
@@ -429,7 +430,9 @@ export function InformeAseguradoraTab({
                       <button
                         type="button"
                         onClick={() => setFormatId(f.id)}
-                        className={`text-xs font-bold px-2 py-1 rounded ${
+                        aria-pressed={activeFormat?.id === f.id}
+                        aria-label={`Ver PDF de ${f.nombre}`}
+                        className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-xs font-bold px-3 py-2 rounded-lg shrink-0 ${FOCUS_RING} ${
                           activeFormat?.id === f.id
                             ? 'bg-sky-600 text-white'
                             : 'bg-slate-100 dark:bg-slate-700 text-sky-700 dark:text-sky-300'
@@ -450,9 +453,9 @@ export function InformeAseguradoraTab({
                           toast('No se pudo abrir la vista previa de la plantilla.', 'error');
                         });
                       }}
-                      className={`flex items-center gap-1 text-xs px-2 py-1 rounded border ${theme.border}`}
+                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] text-xs font-semibold px-3 py-2 rounded-lg border ${theme.border} ${FOCUS_RING}`}
                     >
-                      <Download className="w-3 h-3" />
+                      <Download className="w-3.5 h-3.5 shrink-0" />
                       Vista previa en blanco
                     </button>
                   ) : (
@@ -471,7 +474,7 @@ export function InformeAseguradoraTab({
               <div className="mb-5 border rounded overflow-hidden">
                 <div className="bg-slate-100 dark:bg-slate-800 p-2 text-xs font-bold flex justify-between items-center border-b">
                   <span>Vista previa: {activeFormat.nombre}</span>
-                  <button type="button" onClick={() => setFormatId('')} className="text-slate-500">
+                  <button type="button" onClick={() => setFormatId('')} className={`min-h-[44px] min-w-[44px] px-3 text-slate-600 dark:text-slate-300 rounded-lg ${FOCUS_RING}`}>
                     Cerrar
                   </button>
                 </div>
