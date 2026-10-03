@@ -30,19 +30,16 @@ service cloud.firestore {
 
     function clinicalWriter() {
       return isActiveUser() && userData().role in [
-        'administradora',
-        'director',
-        'medico',
-        'cirujano',
-        'especialista',
-        'enfermeria',
-        'recepcion'
+        'recepcion', 'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
+        'coordinadora_seguros', 'administradora', 'director', 'farmacia'
       ];
     }
 
     match /users/{uid} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      // Solo administración da de alta usuarios (evita autoasignarse un rol). El alta
+      // normal pasa por la vista de Usuarios (useUsers.createUser), que corre como admin.
+      allow create: if isAdmin();
       allow update: if isAdmin()
         || (isSignedIn()
           && request.auth.uid == uid
@@ -59,7 +56,8 @@ service cloud.firestore {
 
       match /clinicalNotes/{noteId} {
         allow read: if isActiveUser();
-        allow create: if clinicalWriter();
+        allow create: if clinicalWriter()
+          && request.resource.data.status in ['borrador', 'cerrada'];
         allow update: if clinicalWriter() && (
           (resource.data.status == 'borrador'
             && request.resource.data.status in ['borrador', 'cerrada'])
@@ -68,7 +66,17 @@ service cloud.firestore {
             && request.time < resource.data.createdAtServer + duration.value(30, 'm')
           )
           || isAdmin()
+          || (
+            resource.data.status == 'cerrada'
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['addenda', 'updatedAt'])
+            && request.resource.data.addenda.size() == resource.data.addenda.size() + 1
+          )
         );
+        allow delete: if isAdministradora()
+          || (clinicalWriter()
+            && resource.data.createdAtServer is timestamp
+            && request.time < resource.data.createdAtServer + duration.value(30, 'm'));
       }
 
       match /consentimientos/{consentId} {
@@ -87,7 +95,7 @@ service cloud.firestore {
 
     match /staff/{id} {
       allow read: if isActiveUser();
-      allow write: if isAdmin();
+      allow write: if isAdmin() || (isActiveUser() && userData().role in ['administradora', 'director', 'medico']);
     }
 
     match /meds/{id} {
@@ -102,9 +110,9 @@ service cloud.firestore {
     }
 
     match /pharmacy_requests/{id} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn();
-      allow delete: if isAdmin() || isSignedIn();
+      allow read: if isActiveUser();
+      allow create, update: if clinicalWriter();
+      allow delete: if isAdmin();
     }
 
     match /agenda/{id} {
@@ -130,7 +138,11 @@ service cloud.firestore {
 
     match /settings/{docId} {
       allow read: if isActiveUser();
-      allow write: if isAdmin() || (docId in ['hc_aseguradoras_cat', 'hc_medicos_catalog'] && clinicalWriter());
+      // Incluye settings/branding (metadatos de logos, íconos y miniaturas).
+      // Los documentos del motor de aseguradoras tienen su propia regla (match propio más abajo);
+      // se excluyen aquí porque las reglas permisivas se suman con OR.
+      allow write: if (isAdmin() && !(docId in ['insurers_migration', 'insurance_ai', 'aseguradoras_frozen']))
+        || (docId in ['hc_aseguradoras_cat', 'hc_medicos_catalog'] && clinicalWriter());
     }
 
     match /plantillas_pdf/{id} {
@@ -141,6 +153,22 @@ service cloud.firestore {
     match /insurance_templates/{id} {
       allow read: if isActiveUser();
       allow create, update, delete: if isAdmin();
+    }
+
+    match /hc_pacientes_global/{id} {
+      allow read: if isActiveUser();
+      allow write: if clinicalWriter();
+    }
+
+    match /cola_recepcion/{id} {
+      allow read: if isActiveUser();
+      allow write: if clinicalWriter();
+    }
+
+    // Una placa por documento. La escribe el puente de la clínica, no el navegador.
+    match /radiografias/{id} {
+      allow read: if isActiveUser();
+      allow write: if false;
     }
   }
 }
