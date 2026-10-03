@@ -1126,5 +1126,11 @@ await t('pie «Confidencial» de impresión: 9 px y #555 (no 8.5 px #777)', () =
   assert.ok(/font-size:9px;color:#555">Confidencial/.test(src) && !/font-size:8\.5px;color:#777/.test(src));
 });
 
+console.log('\n[v41·6b] FOCUS_RING sin anillo ring doble');
+await t('FOCUS_RING anula ring y ring-offset en focus-visible (solo queda el contorno de 3 px)', () => {
+  const src = fs.readFileSync(path.join(root, 'src/components/insurance/engine/focus.ts'), 'utf8');
+  assert.ok(/focus-visible:ring-0/.test(src) && /focus-visible:ring-offset-0/.test(src) && /outline-\[3px\]/.test(src));
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }
