@@ -815,7 +815,7 @@ await t('accesibilidad del diálogo y la tabla (presencia de los atributos pedid
   for (const re of [/<caption className="sr-only">/, /scope="col"/, /role="region"/, /tabIndex=\{0\}/, /w-5 h-5/, /min-h-\[44px\]/, /Aceptar sugerencia para \$\{/, /aria-hidden="true"/]) assert.ok(re.test(tbl), String(re));
   assert.ok(!/text-\[1[01]px\]/.test(tbl) && !/text-amber-600/.test(tbl));
   const panel = rd('InsurerEnginePanel.tsx');
-  assert.ok(/aria-pressed=\{sel\}/.test(panel) && /aria-current/.test(panel) && /role="status"/.test(panel) && !/\bconfirm\(|\bprompt\(/.test(panel));
+  assert.ok(/aria-pressed=\{sel\}/.test(panel) && !/aria-current/.test(panel) && /FOCUS_RING/.test(panel) && /role="status"/.test(panel) && !/\bconfirm\(|\bprompt\(/.test(panel));
   assert.ok(/se abre en otra pestaña/.test(panel));
 });
 

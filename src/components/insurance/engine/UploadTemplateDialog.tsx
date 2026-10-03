@@ -129,7 +129,7 @@ export function UploadTemplateDialog({ theme, insurerName, role, file, onCancel,
         </label>
         {busy ? <p role="status" className={`text-xs font-semibold ${theme.text}`}>Analizando el formato…</p> : null}
         {error ? <p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{error}</p> : null}
-        <div className="flex justify-end gap-2">
+        <div className={`flex justify-end gap-2 sticky bottom-0 py-2 ${theme.panel}`}>
           <button type="button" className="his-btn-secondary" onClick={onCancel} disabled={busy}>Cancelar</button>
           <button type="button" className="his-btn-primary" onClick={() => void run()} disabled={busy}>{busy ? 'Analizando…' : 'Continuar'}</button>
         </div>

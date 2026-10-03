@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
+import { FOCUS_RING } from './focus';
 import type { Theme } from '../../../types';
 import type { CanonicalField } from '../../../engine/insurance/canonical';
 
@@ -48,7 +49,7 @@ export function CanonicalPicker({ theme, value, def, groups, disabled, ariaLabel
         aria-controls={open ? panelId : undefined}
         aria-label={`${ariaLabel}: ${current}`}
         onClick={() => setOpen((o) => !o)}
-        className={`w-full min-h-[44px] px-2 py-1 rounded border text-left flex items-center justify-between gap-2 ${theme.input} ${dimmed ? 'opacity-60' : ''}`}
+        className={`w-full min-h-[44px] px-2 py-1 rounded border text-left flex items-center justify-between gap-2 ${theme.input} ${FOCUS_RING} ${dimmed ? 'opacity-60' : ''}`}
       >
         <span className="min-w-0 break-words">{current}</span>
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
@@ -62,11 +63,11 @@ export function CanonicalPicker({ theme, value, def, groups, disabled, ariaLabel
             onChange={(e) => setQ(e.target.value)}
             placeholder="Buscar dato…"
             aria-label="Buscar dato por nombre, clave o sinónimo"
-            className={`w-full min-h-[44px] px-2 rounded border ${theme.input}`}
+            className={`w-full min-h-[44px] px-2 rounded border ${theme.input} ${FOCUS_RING}`}
           />
           <p role="status" className={`text-xs ${theme.muted}`}>{count} resultado(s)</p>
           <div className="max-h-64 overflow-y-auto space-y-2">
-            <button type="button" onClick={() => pick('')} aria-current={!value ? 'true' : undefined} className="w-full min-h-[44px] text-left px-2 rounded hover:bg-slate-100 dark:hover:bg-slate-700">
+            <button type="button" onClick={() => pick('')} aria-current={!value ? 'true' : undefined} className={`w-full min-h-[44px] text-left px-2 rounded hover:bg-slate-100 dark:hover:bg-slate-700 ${FOCUS_RING}`}>
               {!value ? '✓ ' : ''}(sin asignar)
             </button>
             {shown.map(([g, list]) => (
@@ -74,7 +75,7 @@ export function CanonicalPicker({ theme, value, def, groups, disabled, ariaLabel
                 <p className={`px-2 text-xs font-bold uppercase ${theme.muted}`}>{g}</p>
                 {list.map((c) => (
                   <button key={c.key} type="button" onClick={() => pick(c.key)} aria-current={c.key === value ? 'true' : undefined}
-                    className="w-full min-h-[44px] text-left px-2 rounded hover:bg-slate-100 dark:hover:bg-slate-700">
+                    className={`w-full min-h-[44px] text-left px-2 rounded hover:bg-slate-100 dark:hover:bg-slate-700 ${FOCUS_RING}`}>
                     {c.key === value ? '✓ ' : ''}{c.label}{c.status === 'standby' ? ' (standby)' : ''}
                   </button>
                 ))}

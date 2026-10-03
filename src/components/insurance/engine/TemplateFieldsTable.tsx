@@ -4,6 +4,7 @@ import { getCanonicalField, listCanonicalFields } from '../../../engine/insuranc
 import { isFieldEnabled, type FormatField, type OnEmpty } from '../../../engine/insurance/schema';
 import type { SuggestionSet } from '../../../engine/insurance/ai';
 import { CanonicalPicker } from './CanonicalPicker';
+import { FOCUS_RING } from './focus';
 
 const ORIGIN_LABEL: Record<string, string> = {
   manual: 'manual', default: 'fábrica', rule: 'regla', ai: 'IA', 'rule+ai': 'regla+IA', migrated: 'migrado',
@@ -119,7 +120,7 @@ export function TemplateFieldsTable({ theme, fields, onChange, readOnly, suggest
                     disabled={readOnly}
                     value={f.onEmpty ?? 'keep'}
                     onChange={(e) => patch(f.id, { onEmpty: e.target.value as OnEmpty })}
-                    className={`min-h-[44px] px-1.5 py-1 rounded border ${theme.input} ${isFieldEnabled(f) ? '' : 'opacity-60'}`}
+                    className={`min-h-[44px] px-1.5 py-1 rounded border ${theme.input} ${FOCUS_RING} ${isFieldEnabled(f) ? '' : 'opacity-60'}`}
                     aria-label={`Si queda vacío ${f.pdfField}`}
                   >
                     <option value="keep">Respetar plantilla</option>

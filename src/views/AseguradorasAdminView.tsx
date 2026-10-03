@@ -96,7 +96,6 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           type="button"
           onClick={() => setSubTab('engine')}
           aria-pressed={subTab === 'engine'}
-          aria-current={subTab === 'engine' ? 'page' : undefined}
           className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
             subTab === 'engine'
               ? 'bg-mdc-blue text-white shadow-sm'
@@ -112,7 +111,6 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           type="button"
           onClick={() => setSubTab('dynamic')}
           aria-pressed={subTab === 'dynamic'}
-          aria-current={subTab === 'dynamic' ? 'page' : undefined}
           className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
             subTab === 'dynamic'
               ? 'bg-mdc-blue text-white shadow-sm'
@@ -128,7 +126,6 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           type="button"
           onClick={() => setSubTab('legacy')}
           aria-pressed={subTab === 'legacy'}
-          aria-current={subTab === 'legacy' ? 'page' : undefined}
           className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
             subTab === 'legacy'
               ? 'bg-mdc-blue text-white shadow-sm'
@@ -187,7 +184,6 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                   type="button"
                   onClick={() => setSelectedId(a.id)}
                   aria-pressed={selected?.id === a.id}
-                  aria-current={selected?.id === a.id ? 'true' : undefined}
                   className={`p-3 rounded-lg border text-left text-sm transition min-h-[44px] ${
                     selected?.id === a.id ? 'border-mdc-blue border-2 bg-blue-50 dark:bg-slate-700' : `${theme.panel} hover:border-mdc-teal`
                   }`}

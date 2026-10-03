@@ -1,3 +1,4 @@
+import { FOCUS_RING } from './focus';
 import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Theme } from '../../../types';
 import { useAuth } from '../../../hooks/useAuth';
@@ -31,7 +32,6 @@ const VERSION_LABEL: Record<string, string> = {
 };
 
 const NO_FIELDS: E.FormatField[] = [];
-const FOCUS_RING = 'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-sky-300';
 
 function download(name: string, text: string) {
   const a = document.createElement('a');
@@ -213,7 +213,7 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
         {visible.map((i) => {
           const sel = insurer?.id === i.id;
           return (
-            <button key={i.id} type="button" aria-pressed={sel} aria-current={sel ? 'true' : undefined}
+            <button key={i.id} type="button" aria-pressed={sel}
               onClick={() => { setInsurerId(i.id); setFormatId(null); setVersionN(null); setNewDraft(null); }}
               className={`p-3 rounded-lg border-2 text-left text-sm min-h-[44px] ${FOCUS_RING} ${sel ? 'border-mdc-blue bg-blue-50 dark:bg-slate-700' : `border-transparent ${theme.panel}`}`}>
               <div className="font-bold">{sel ? <span aria-hidden="true">✓ </span> : null}{i.sortOrder}. {i.nombre}{sel ? <span className="sr-only"> (seleccionada)</span> : null}</div>
@@ -238,12 +238,12 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
           <div className="flex flex-wrap items-center gap-2">
             <b className="text-sm">{insurer.nombre}</b>
             {formats.length ? (
-              <select className={`px-2 py-1 min-h-[44px] rounded border text-xs ${theme.input}`} value={effFormatId ?? ''} onChange={(e) => { setFormatId(e.target.value); setVersionN(null); }} aria-label="Formato">
+              <select className={`px-2 py-1 min-h-[44px] rounded border text-xs ${theme.input} ${FOCUS_RING}`} value={effFormatId ?? ''} onChange={(e) => { setFormatId(e.target.value); setVersionN(null); }} aria-label="Formato">
                 {formats.map((f) => <option key={f.id} value={f.id}>{f.nombre}{f.archived ? ' (archivado)' : ''}</option>)}
               </select>
             ) : <span className="text-xs">{builtin?.nombre ?? 'Sin formatos'}</span>}
             {versions.length ? (
-              <select className={`px-2 py-1 min-h-[44px] rounded border text-xs ${theme.input}`} value={effVersionN ?? ''} onChange={(e) => setVersionN(Number(e.target.value))} aria-label="Versión">
+              <select className={`px-2 py-1 min-h-[44px] rounded border text-xs ${theme.input} ${FOCUS_RING}`} value={effVersionN ?? ''} onChange={(e) => setVersionN(Number(e.target.value))} aria-label="Versión">
                 {versions.map((v) => <option key={v.version} value={v.version}>v{v.version} — {VERSION_LABEL[v.status]}{format?.currentVersion === v.version ? ' ★ vigente' : ''}</option>)}
               </select>
             ) : null}
