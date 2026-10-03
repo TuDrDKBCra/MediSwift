@@ -66,7 +66,7 @@ export function CanonicalPicker({ theme, value, def, groups, disabled, ariaLabel
             className={`w-full min-h-[44px] px-2 rounded border ${theme.input} ${FOCUS_RING}`}
           />
           <p role="status" className={`text-xs ${theme.muted}`}>{count} resultado(s)</p>
-          <div className="max-h-64 overflow-y-auto space-y-2">
+          <div className="max-h-64 overflow-y-auto space-y-2 p-1">
             <button type="button" onClick={() => pick('')} aria-current={!value ? 'true' : undefined} className={`w-full min-h-[44px] text-left px-2 rounded hover:bg-slate-100 dark:hover:bg-slate-700 ${FOCUS_RING}`}>
               {!value ? '✓ ' : ''}(sin asignar)
             </button>

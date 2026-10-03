@@ -10,6 +10,7 @@ import { InsurerEnginePanel } from '../components/insurance/engine/InsurerEngine
 import { Shield, Plus, Upload, Download, Trash2, Pencil, FileText, Settings2 } from '../constants/icons';
 import { getBlob, ref as storageRef } from 'firebase/storage';
 import { storage } from '../lib/firebase';
+import { FOCUS_RING } from '../components/insurance/engine/focus';
 
 interface Props {
   theme: Theme;
@@ -96,7 +97,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           type="button"
           onClick={() => setSubTab('engine')}
           aria-pressed={subTab === 'engine'}
-          className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
+          className={`${FOCUS_RING} flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
             subTab === 'engine'
               ? 'bg-mdc-blue text-white shadow-sm'
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
@@ -111,7 +112,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           type="button"
           onClick={() => setSubTab('dynamic')}
           aria-pressed={subTab === 'dynamic'}
-          className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
+          className={`${FOCUS_RING} flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
             subTab === 'dynamic'
               ? 'bg-mdc-blue text-white shadow-sm'
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
@@ -126,7 +127,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           type="button"
           onClick={() => setSubTab('legacy')}
           aria-pressed={subTab === 'legacy'}
-          className={`flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
+          className={`${FOCUS_RING} flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
             subTab === 'legacy'
               ? 'bg-mdc-blue text-white shadow-sm'
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
@@ -184,7 +185,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                   type="button"
                   onClick={() => setSelectedId(a.id)}
                   aria-pressed={selected?.id === a.id}
-                  className={`p-3 rounded-lg border text-left text-sm transition min-h-[44px] ${
+                  className={`${FOCUS_RING} p-3 rounded-lg border text-left text-sm transition min-h-[44px] ${
                     selected?.id === a.id ? 'border-mdc-blue border-2 bg-blue-50 dark:bg-slate-700' : `${theme.panel} hover:border-mdc-teal`
                   }`}
                 >

@@ -1,3 +1,4 @@
+import { FOCUS_RING } from './focus';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Theme } from '../../../types';
 import { describeAcroFormFields, stripAcroFormValues } from '../../../engine/insurance/fill/acroform';
@@ -96,7 +97,7 @@ export function UploadTemplateDialog({ theme, insurerName, role, file, onCancel,
           <label className={`flex items-start gap-3 p-3 rounded-xl border-2 ${mode === 'ai' ? 'border-mdc-blue' : 'border-slate-300 dark:border-slate-600'} ${avail.available ? 'cursor-pointer' : 'cursor-not-allowed border-dashed bg-slate-100 dark:bg-slate-800'}`}>
             <input
               ref={mode === 'ai' ? selectedRadioRef : undefined}
-              type="radio" name="mapmode" className="mt-0.5 w-5 h-5 shrink-0 self-start"
+              type="radio" name="mapmode" className={`mt-0.5 w-5 h-5 shrink-0 self-start ${FOCUS_RING} focus-visible:shadow-none`}
               disabled={!avail.available} checked={mode === 'ai'} onChange={() => setMode('ai')}
               aria-describedby={`${aiDescId}${avail.available ? '' : ` ${aiStateId}`}`}
             />
@@ -110,7 +111,7 @@ export function UploadTemplateDialog({ theme, insurerName, role, file, onCancel,
           <label className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer ${mode === 'manual' ? 'border-mdc-blue' : 'border-slate-300 dark:border-slate-600'}`}>
             <input
               ref={mode === 'manual' ? selectedRadioRef : undefined}
-              type="radio" name="mapmode" className="mt-0.5 w-5 h-5 shrink-0 self-start"
+              type="radio" name="mapmode" className={`mt-0.5 w-5 h-5 shrink-0 self-start ${FOCUS_RING} focus-visible:shadow-none`}
               checked={mode === 'manual'} onChange={() => setMode('manual')} aria-describedby={manualDescId}
             />
             <span>
@@ -120,7 +121,7 @@ export function UploadTemplateDialog({ theme, insurerName, role, file, onCancel,
           </label>
         </fieldset>
         <label className={`flex gap-2 text-xs min-h-[44px] items-start ${theme.text}`}>
-          <input type="checkbox" className="mt-0.5 w-5 h-5 shrink-0 self-start" checked={stripValues} disabled={busy} onChange={(e) => setStripValues(e.target.checked)} />
+          <input type="checkbox" className={`mt-0.5 w-5 h-5 shrink-0 self-start ${FOCUS_RING} focus-visible:shadow-none`} checked={stripValues} disabled={busy} onChange={(e) => setStripValues(e.target.checked)} />
           <span>
             Vaciar los valores que traiga la plantilla antes de guardarla (recomendado).
             <span className={`block ${theme.muted}`}>Puedes subir un formato con datos reales: <b>nunca se envían a la IA</b>, solo se leen los nombres de las casillas.</span>
@@ -129,7 +130,7 @@ export function UploadTemplateDialog({ theme, insurerName, role, file, onCancel,
         </label>
         {busy ? <p role="status" className={`text-xs font-semibold ${theme.text}`}>Analizando el formato…</p> : null}
         {error ? <p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{error}</p> : null}
-        <div className={`flex justify-end gap-2 sticky bottom-0 py-2 ${theme.panel}`}>
+        <div className={`flex justify-end gap-2 sticky bottom-0 py-2 bg-white dark:bg-[#131D33]`}>
           <button type="button" className="his-btn-secondary" onClick={onCancel} disabled={busy}>Cancelar</button>
           <button type="button" className="his-btn-primary" onClick={() => void run()} disabled={busy}>{busy ? 'Analizando…' : 'Continuar'}</button>
         </div>

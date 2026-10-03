@@ -205,7 +205,7 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
       </header>
 
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <label className="text-xs flex items-center gap-2 min-h-[44px] cursor-pointer"><input type="checkbox" className="w-5 h-5" checked={onlyReady} onChange={(e) => setOnlyReady(e.target.checked)} /> Solo listas</label>
+        <label className="text-xs flex items-center gap-2 min-h-[44px] cursor-pointer"><input type="checkbox" className={`w-5 h-5 ${FOCUS_RING} focus-visible:shadow-none`} checked={onlyReady} onChange={(e) => setOnlyReady(e.target.checked)} /> Solo listas</label>
         <span className={`text-xs ${theme.muted}`}>Orden: {visible.map((i) => i.nombre).join(', ') || 'sin aseguradoras visibles'}</span>
       </div>
 

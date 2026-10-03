@@ -76,7 +76,7 @@ export function TemplateFieldsTable({ theme, fields, onChange, readOnly, suggest
                   <label className="inline-flex items-center gap-2 min-h-[44px] min-w-[44px] cursor-pointer">
                     <input
                       type="checkbox"
-                      className="w-5 h-5"
+                      className={`w-5 h-5 ${FOCUS_RING} focus-visible:shadow-none`}
                       checked={isFieldEnabled(f)}
                       disabled={readOnly}
                       onChange={(e) => patch(f.id, { enabled: e.target.checked ? undefined : false })}
