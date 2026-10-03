@@ -1112,5 +1112,13 @@ await t('el botón «Cerrar» del panel «Más» usa el FOCUS_RING cian del pane
   assert.ok(/focus-visible:outline-cyan-300/.test(nav.split('const FOCUS_RING')[1].split(';')[0]));
 });
 
+console.log('\n[v41·5e] Textos nuevos de v40 ≥ 11 px');
+await t('encabezados del panel «Más» y pista de los atajos de Seguros usan 11 px (no 10 px)', () => {
+  const nav = fs.readFileSync(path.join(root, 'src/components/layout/MobileBottomNav.tsx'), 'utf8');
+  assert.equal((nav.match(/text-\[11px\] uppercase font-bold tracking-wider text-slate-300/g) || []).length, 3);
+  assert.ok(/text-\[11px\] text-slate-300 block leading-tight">\{sc\.hint\}/.test(nav));
+  assert.ok(!/text-\[10px\] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1\.5/.test(nav));
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }

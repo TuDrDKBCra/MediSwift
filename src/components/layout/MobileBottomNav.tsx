@@ -147,7 +147,7 @@ export function MobileBottomNav({
               {/* Sección 1: Operación del turno */}
               {turnoItems.length > 0 && (
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
+                  <span className="text-[11px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
                     Operación del turno
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -200,7 +200,7 @@ export function MobileBottomNav({
               {/* Acceso directo a subpestañas de Seguros (solo roles con la sección) */}
               {shortcutItems.length > 0 && (
                 <div role="group" aria-label="Seguros: accesos directos">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
+                  <span className="text-[11px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
                     Seguros
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -222,7 +222,7 @@ export function MobileBottomNav({
                         >
                           <div className="min-w-0 flex-1">
                             <span className="text-xs font-semibold block leading-tight">{sc.label}</span>
-                            <span id={`seguros-sc-${sc.tab}-hint`} className="text-[10px] text-slate-300 block leading-tight">{sc.hint}</span>
+                            <span id={`seguros-sc-${sc.tab}-hint`} className="text-[11px] text-slate-300 block leading-tight">{sc.hint}</span>
                           </div>
                         </button>
                       );
@@ -234,7 +234,7 @@ export function MobileBottomNav({
               {/* Sección 2: Administración */}
               {adminItems.length > 0 && (
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
+                  <span className="text-[11px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
                     Administración
                   </span>
                   <div className="grid grid-cols-2 gap-2">
