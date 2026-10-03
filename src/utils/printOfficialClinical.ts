@@ -37,7 +37,7 @@ import {
   HOSPITAL_PHONE,
   HOSPITAL_TAGLINE,
 } from '../constants/hospitalBranding';
-import { TEMPLATE_NOTA_RESUMEN } from '../constants/clinicalTemplates';
+import { ALL_CLINICAL_TEMPLATES } from '../constants/clinicalTemplates';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
 
@@ -381,12 +381,31 @@ const EVOL_MAP: Record<string, { nota: keyof NotaMedicaNom004; ache: string }> =
   pronostico: { nota: 'pronostico', ache: 'ne_pronostico' },
 };
 
+/**
+ * El editor arranca con `defaultFields` de la plantilla (textos clínicos precargados).
+ * Un valor igual (trim) al predeterminado NO lo escribió el médico: se trata como
+ * «no capturado» (cadena vacía) para que no pise lo guardado ni se imprima como propio.
+ */
+export function stripTemplateDefaults(
+  templateId: string,
+  vals: Record<string, string>,
+): Record<string, string> {
+  const dflt = ALL_CLINICAL_TEMPLATES.find((t) => t.id === templateId)?.defaultFields || {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(vals)) {
+    const d = (dflt[k] ?? '').trim();
+    out[k] = typeof v === 'string' && d && v.trim() === d ? '' : v;
+  }
+  return out;
+}
+
 export function applyEditorValuesToAcheSwift(
   patient: Patient,
   nota: NotaMedicaNom004,
   templateId: string,
-  vals: Record<string, string>,
+  valsIn: Record<string, string>,
 ): { patient: Patient; nota: NotaMedicaNom004 } {
+  const vals = stripTemplateDefaults(templateId, valsIn);
   const outNota: NotaMedicaNom004 = { ...nota };
   const ache: Record<string, unknown> = {
     ...((patient.acheSwift?.data as Record<string, unknown> | undefined) || {}),
@@ -527,10 +546,11 @@ export function printOfficialByTemplateId(
     case 'nota_evolucion': {
       // Imprimir lo capturado en el editor, no solo lo ya guardado en el expediente.
       const filled = applyEditorValuesToAcheSwift(patient, nota, templateId, vals);
+      const subjetivo = stripTemplateDefaults(templateId, vals).subjetivo;
       if (templateId === 'nota_hc') printAcheSwiftHistoriaClinica(filled.patient, filled.nota, opts?.profile);
       else if (templateId === 'nota_hc_ped') printAcheSwiftHcPed(filled.patient, filled.nota, opts?.profile);
       else if (templateId === 'nota_hc_rn') printAcheSwiftHcRn(filled.patient, filled.nota, opts?.profile);
-      else printAcheSwiftNotaEvolucion(filled.patient, filled.nota, opts?.profile, vals.subjetivo);
+      else printAcheSwiftNotaEvolucion(filled.patient, filled.nota, opts?.profile, subjetivo);
       return true;
     }
     case 'nota_ingreso':
@@ -561,17 +581,13 @@ export function printOfficialByTemplateId(
       );
       return true;
     case 'nota_resumen': {
-      // Reposo y cláusula de validez vienen precargados con texto genérico: solo se imprimen
-      // si el médico los modificó (valor distinto al predeterminado de la plantilla).
-      const dflt = TEMPLATE_NOTA_RESUMEN.defaultFields;
-      const edited = (k: string) => {
-        const v = (vals[k] || '').trim();
-        return v && v !== (dflt[k] || '').trim() ? v : '';
-      };
-      const body = textToParagraphsHtml(vals.cuerpoResumen, edited('diasReposo'), edited('observaciones'));
+      // Todo valor igual al predeterminado de la plantilla (cuerpo, reposo, validez, título,
+      // destinatario) se considera «no capturado»: el cuerpo cae al resumen automático.
+      const r = stripTemplateDefaults('nota_resumen', vals);
+      const body = textToParagraphsHtml(r.cuerpoResumen, r.diasReposo, r.observaciones);
       printResumenDerechohabiencia(patient, undefined, physician, body || undefined, {
-        title: vals.titulo,
-        recipient: vals.destinatario,
+        title: r.titulo,
+        recipient: r.destinatario,
       });
       return true;
     }

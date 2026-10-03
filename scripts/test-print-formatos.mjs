@@ -79,5 +79,29 @@ check('resumen: cuerpo capturado se imprime', lastHtml.includes('CUERPO-XYZ'));
 run(patient, 'nota_resumen', { ...d, cuerpoResumen: 'CUERPO-XYZ', diasReposo: 'REPOSO-EDITADO-7', observaciones: 'VALIDEZ-EDITADA' });
 check('resumen: reposo y validez editados SÍ se imprimen', lastHtml.includes('REPOSO-EDITADO-7') && lastHtml.includes('VALIDEZ-EDITADA'));
 
+// 6) defaultFields REALES de las plantillas no deben pisar lo guardado ni imprimirse como propios
+const { TEMPLATE_NOTA_EVOLUCION } = await import('../src/constants/clinicalTemplates.ts');
+const evDefaults = TEMPLATE_NOTA_EVOLUCION.defaultFields;
+run(filled, 'nota_evolucion', { ...evDefaults });
+check(
+  'evolución con defaultFields completos + expediente lleno → imprime el expediente',
+  lastHtml.includes('GUARDADO-PADEC') && lastHtml.includes('GUARDADO-DX-NOTA') && lastHtml.includes('GUARDADO-PLAN') &&
+    !lastHtml.includes('adecuada evolución clínica') && !lastHtml.includes('campos pulmonares limpios') &&
+    !lastHtml.includes('evolución clínica y hemodinámica favorable') && !lastHtml.includes('Valorar pase a manejo ambulatorio'),
+);
+run(patient, 'nota_evolucion', { ...evDefaults, plan: 'PLAN-REAL-EDITADO' });
+check('evolución: defaults no impresos y lo editado sí (expediente vacío)', lastHtml.includes('PLAN-REAL-EDITADO') && !lastHtml.includes('adecuada evolución clínica'));
+
+const { generateSoapSummary } = await import('../src/utils/generateSoapSummary.ts');
+const soapPatient = { ...filled, edad: 40, diagnostico: 'DX-SOAP-AUTO' };
+const auto = generateSoapSummary(soapPatient);
+run(soapPatient, 'nota_resumen', { ...d });
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+check(
+  'resumen con cuerpoResumen por defecto → imprime el resumen automático',
+  !lastHtml.includes('estabilidad hemodinámica satisfactoria') && auto.length > 0 && lastHtml.includes(esc(auto[0]).slice(0, 60)),
+  'auto[0]=' + (auto[0] || '').slice(0, 60),
+);
+
 assert.equal(fails, 0, `${fails} verificación(es) fallaron`);
 console.log('Todas las verificaciones de impresión pasaron.');
