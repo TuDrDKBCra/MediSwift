@@ -474,7 +474,7 @@ export function AppMainContent({
 
       {activeSection === 'aseguradoras' && (
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content} space-y-4`}>
-          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Seguros">
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Seguros" onBack={() => onNavigate('inicio')} backLabel="Volver al inicio">
             <SegurosHub
               theme={theme}
               patients={patients}

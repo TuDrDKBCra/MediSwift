@@ -28,8 +28,8 @@ interface Props {
   onSavePatient?: (patch: Partial<Patient> & { id: string }) => void;
 }
 
-function normalizeName(s: string): string {
-  return s
+function normalizeName(s?: string | null): string {
+  return String(s ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

@@ -55,7 +55,7 @@ export const ASEGURADORAS_CON_FORMATOS = [
 /** Ruta de plantillas: public/templates/aseguradoras/{id}/archivo.pdf|.docx */
 export const TEMPLATES_FOLDER = 'templates/aseguradoras';
 
-export function isOnlyHistoriaClinicaInsurer(nombre: string): boolean {
-  const n = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export function isOnlyHistoriaClinicaInsurer(nombre?: string | null): boolean {
+  const n = String(nombre ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return n.includes('consultas privadas') || n.includes('particular') || n.includes('privada');
 }

@@ -10,6 +10,9 @@ import * as E from '../src/engine/insurance/index.ts';
 import { buildCanonicalContext } from '../src/insurance/mediswiftContext.ts';
 import { fillBuiltinInsurerPdf, fillLegacyBindings } from '../src/insurance/fillInsurerPdf.ts';
 import { QUALITAS_FIELD_MAP, CHUBB_FIELD_MAP } from '../src/utils/informeHcMap.ts';
+import { findInsurerForPatient } from '../src/utils/insurerMatch.ts';
+import { detectInsurerTemplate } from '../src/utils/pdfFormHelpers.ts';
+import { isOnlyHistoriaClinicaInsurer } from '../src/constants/aseguradoras.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pdf = (n) => new Uint8Array(fs.readFileSync(path.join(root, 'public/pdfs', n)));
@@ -841,6 +844,40 @@ await t('tabla de casillas: sin ancho mínimo fijo, tarjetas en pantallas angost
   assert.ok(/aria-expanded/.test(rd('CanonicalPicker.tsx')) && /type="search"/.test(rd('CanonicalPicker.tsx')));
   const dlg = rd('UploadTemplateDialog.tsx');
   assert.ok(/flex items-start gap-3/.test(dlg) && /mt-0\.5 w-5 h-5/.test(dlg));
+});
+
+console.log('\n[Informes] paciente sin aseguradora / datos incompletos (no debe lanzar TypeError)');
+const INSURERS = [
+  { id: 'qualitas', nombre: 'Quálitas', formatos: [] },
+  { id: 'chubb', nombre: 'Chubb', formatos: [] },
+  { id: 'sin-nombre', nombre: undefined, formatos: [] },   // dato legado incompleto
+  { id: undefined, nombre: '', formatos: [] },
+];
+await t('findInsurerForPatient: undefined, null, vacío y solo espacios devuelven undefined sin lanzar', () => {
+  for (const v of [undefined, null, '', '   ', '\t\n']) assert.equal(findInsurerForPatient(v, INSURERS), undefined);
+});
+await t('findInsurerForPatient: «Desconocido», Particular, IMSS y valores no string no lanzan ni coinciden con aseguradoras sin nombre/id', () => {
+  assert.equal(findInsurerForPatient('Desconocido', INSURERS), undefined);
+  for (const v of ['Particular', 'IMSS', 'ISSSTE', 'Seguro Popular', 'Otra']) assert.equal(findInsurerForPatient(v, INSURERS), undefined);
+  assert.equal(findInsurerForPatient(123, INSURERS), undefined);
+  assert.equal(findInsurerForPatient('Desconocido', []), undefined);
+});
+await t('findInsurerForPatient: sigue encontrando Quálitas/Chubb (con acentos y mayúsculas) aun con aseguradoras incompletas en la lista', () => {
+  assert.equal(findInsurerForPatient('QUÁLITAS', INSURERS)?.id, 'qualitas');
+  assert.equal(findInsurerForPatient('  chubb seguros ', INSURERS)?.id, 'chubb');
+  assert.equal(findInsurerForPatient('Quálitas Salud', INSURERS)?.id, 'qualitas');
+});
+await t('detectInsurerTemplate e isOnlyHistoriaClinicaInsurer toleran undefined/null/vacío', () => {
+  for (const v of [undefined, null, '', '   ']) { assert.equal(detectInsurerTemplate(v), null); assert.equal(isOnlyHistoriaClinicaInsurer(v), false); }
+  assert.equal(detectInsurerTemplate('Quálitas Salud'), 'qualitas');
+  assert.equal(isOnlyHistoriaClinicaInsurer('Particular'), true);
+});
+await t('error de render en Seguros: pantalla accesible en español con Reintentar y Volver al inicio', () => {
+  const eb = fs.readFileSync(path.join(root, 'src/components/layout/ClinicalErrorBoundary.tsx'), 'utf8');
+  assert.ok(/role="alert"/.test(eb) && /tabIndex=\{-1\}/.test(eb) && /\.focus\(\)/.test(eb));
+  assert.ok(/Reintentar/.test(eb) && /Volver al inicio/.test(eb) && /min-h-\[44px\]/.test(eb));
+  const am = fs.readFileSync(path.join(root, 'src/components/layout/AppMainContent.tsx'), 'utf8');
+  assert.ok(/fallbackTitle="No se pudo abrir Seguros" onBack=\{\(\) => onNavigate\('inicio'\)\}/.test(am));
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);

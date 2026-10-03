@@ -5,15 +5,19 @@ export type TemplateContext = 'informe' | 'historial' | 'any';
 const INFORME_KEYWORDS = ['informe', 'report', 'claim', 'médico', 'medico', 'siniestro'];
 const HISTORIAL_KEYWORDS = ['historial', 'expediente', 'clínico', 'clinico', 'alta', 'autorización', 'autorizacion'];
 
-function normalize(text: string): string {
-  return text
+/** Tolera datos incompletos del paciente o de la aseguradora (undefined, null, números): devuelve '' en vez de lanzar. */
+function normalize(text?: string | null): string {
+  return String(text ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim();
 }
 
-export function findInsurerForPatient(aseguradora: string, insurers: InsurerConfig[]): InsurerConfig | undefined {
+export function findInsurerForPatient(
+  aseguradora: string | null | undefined,
+  insurers: InsurerConfig[],
+): InsurerConfig | undefined {
   const key = normalize(aseguradora);
   if (!key || key === 'particular' || key === 'imss' || key === 'issste' || key === 'seguro popular' || key === 'otra') {
     return undefined;
@@ -22,12 +26,10 @@ export function findInsurerForPatient(aseguradora: string, insurers: InsurerConf
   return insurers.find((ins) => {
     const name = normalize(ins.nombre);
     const id = normalize(ins.id);
+    // Una aseguradora sin nombre o sin id no debe coincidir con todo ('abc'.includes('') es true).
     return (
-      name === key ||
-      id === key ||
-      name.includes(key) ||
-      key.includes(name) ||
-      key.includes(id)
+      (!!name && (name === key || name.includes(key) || key.includes(name))) ||
+      (!!id && (id === key || key.includes(id)))
     );
   });
 }
