@@ -1076,5 +1076,13 @@ await t('DateValue: «—» aria-hidden + sr-only «sin fecha»; fecha válida s
   assert.ok(/<DateValue value=\{hora\}/.test(banner) && /<DateValue value=\{fecha\}/.test(banner) && /date \? <DateValue value=\{value\}/.test(banner));
 });
 
+console.log('\n[v41·5a] Foco de «Reintentar» en oscuro');
+await t('ClinicalErrorBoundary fuerza outline azul 700 sin box-shadow (pisa .dark .his-btn:focus-visible)', () => {
+  const src = fs.readFileSync(path.join(root, 'src/components/layout/ClinicalErrorBoundary.tsx'), 'utf8');
+  assert.ok(/focus-visible:!outline-blue-700/.test(src) && /focus-visible:!shadow-none/.test(src));
+  const css = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
+  assert.ok(/\.dark \.his-btn:focus-visible/.test(css), 'la regla global sigue existiendo para el resto de la app');
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }

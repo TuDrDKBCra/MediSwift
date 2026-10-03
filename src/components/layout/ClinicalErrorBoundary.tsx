@@ -15,8 +15,10 @@ interface State {
   retried: boolean;
 }
 
+// La tarjeta es blanca también en tema oscuro: `.dark .his-btn:focus-visible` (index.css) pintaría el contorno celeste
+// con un halo navy (1.7:1 sobre blanco). Se fuerza azul 700 (≈6.7:1) y se anula el box-shadow del botón.
 const FOCUS =
-  'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+  'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:!outline-blue-700 focus-visible:!shadow-none';
 
 /** Evita que un fallo en el editor clínico (o en una vista) deje la app en pantalla roja o blanca sin salida. */
 export class ClinicalErrorBoundary extends Component<Props, State> {
