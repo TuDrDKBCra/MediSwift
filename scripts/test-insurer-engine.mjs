@@ -14,6 +14,8 @@ import { findInsurerForPatient } from '../src/utils/insurerMatch.ts';
 import { detectInsurerTemplate } from '../src/utils/pdfFormHelpers.ts';
 import { isOnlyHistoriaClinicaInsurer } from '../src/constants/aseguradoras.ts';
 import { formatReceptionDateTime, formatBirthDate, formatDateOrDash } from '../src/utils/datetime.ts';
+import { segurosShortcutsFor } from '../src/utils/segurosShortcuts.ts';
+import { getAllowedSections, ROLE_LABELS } from '../src/constants/permissions.ts';
 import { resolveSegurosPatient } from '../src/utils/segurosPatient.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -959,6 +961,32 @@ await t('fechas válidas (ISO, ISO con hora, d/m/a) siguen formateando y respeta
 await t('el flujo de informe/finanzas no usa new Date(...).toLocale* directo con fechas de paciente/cargo', () => {
   const fin = fs.readFileSync(path.join(root, 'src/components/FinanzasTab.tsx'), 'utf8');
   assert.ok(!/new Date\(cargo\.fecha\)\.toLocaleDateString/.test(fin) && /formatDateOrDash\(cargo\.fecha\)/.test(fin));
+});
+
+console.log('\n[v40·4] Ruta móvil / búsqueda global a Seguros > Informes y Plantillas');
+await t('atajos por rol: coordinadora y administradora → Informes+Plantillas; director → solo Informes; el resto → ninguno (sin acceso nuevo)', () => {
+  const tabs = (role) => segurosShortcutsFor(getAllowedSections(role), role).map((x) => x.tab);
+  assert.deepEqual(tabs('coordinadora_seguros'), ['informes', 'plantillas']);
+  assert.deepEqual(tabs('administradora'), ['informes', 'plantillas']);
+  assert.deepEqual(tabs('director'), ['informes']);
+  const extra = Object.keys(ROLE_LABELS).filter((r) => !['coordinadora_seguros', 'administradora', 'director'].includes(r));
+  assert.ok(extra.length >= 8, 'roles esperados');
+  for (const r of extra) assert.deepEqual(tabs(r), [], `rol ${r} no debe recibir atajos`);
+  // un rol con la subpestaña permitida pero SIN la sección (overlay del administrador) tampoco
+  assert.deepEqual(segurosShortcutsFor(['inicio', 'pacientes'], 'coordinadora_seguros'), []);
+  assert.deepEqual(segurosShortcutsFor(undefined, 'administradora'), []);
+  // la sección sí está para estos roles (cubre el caso de la regla real)
+  for (const r of ['coordinadora_seguros', 'administradora', 'director']) assert.ok(getAllowedSections(r).includes('aseguradoras'), r);
+});
+await t('menú «Más» y búsqueda global: botones ≥ 44 px, etiquetas accesibles, foco de 3 px y cableado en App', () => {
+  const nav = fs.readFileSync(path.join(root, 'src/components/layout/MobileBottomNav.tsx'), 'utf8');
+  assert.ok(/aria-label=\{sc\.ariaLabel\}/.test(nav) && /min-h-\[44px\]/.test(nav) && /outline-\[3px\]/.test(nav));
+  const pal = fs.readFileSync(path.join(root, 'src/components/CommandPalette.tsx'), 'utf8');
+  assert.ok(/segurosTab: sc\.tab/.test(pal) && /onNavigateSegurosTab\(item\.segurosTab\)/.test(pal) && /min-h-\[44px\]/.test(pal));
+  const app = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+  assert.ok(/segurosShortcutsFor\(allowedSections, effectiveRole\)/.test(app));
+  assert.ok(/onSegurosShortcut=\{handleSegurosShortcut\}/.test(app) && /onNavigateSegurosTab=/.test(app));
+  assert.ok(/handleSectionChange\('aseguradoras'\);\s*handleSegurosTabChange\(tab\)/.test(app));
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);

@@ -7,6 +7,7 @@ import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../../constants/navigation';
 import { MoreHorizontal, X } from '../../constants/icons';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
+import type { SegurosShortcut, SegurosShortcutTab } from '../../utils/segurosShortcuts';
 
 interface Props {
   activeSection: AppSection;
@@ -15,7 +16,15 @@ interface Props {
   pharmacyPending?: number;
   sectionAlerts?: Partial<Record<AppSection, AttentionPriority | null>>;
   onSectionChange: (s: AppSection) => void;
+  /** Accesos directos a Seguros > Informes / Plantillas (ya filtrados por rol). */
+  segurosShortcuts?: SegurosShortcut[];
+  activeSegurosTab?: string;
+  onSegurosShortcut?: (tab: SegurosShortcutTab) => void;
 }
+
+/** Foco de 3 px sobre el azul marino de la barra (el anillo azul del motor no se ve sobre fondo oscuro). */
+const FOCUS_RING =
+  'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-cyan-300';
 
 /** 4 destinos principales en la barra inferior fija */
 const PRIMARY_MOBILE_SECTIONS: AppSection[] = [
@@ -45,6 +54,9 @@ export function MobileBottomNav({
   pharmacyPending = 0,
   sectionAlerts = {},
   onSectionChange,
+  segurosShortcuts = [],
+  activeSegurosTab,
+  onSegurosShortcut,
 }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const closeMore = useCallback(() => setMoreOpen(false), []);
@@ -75,7 +87,8 @@ export function MobileBottomNav({
     apariencia: 'Tema visual',
     configuracion: 'Hospital y catálogos',
   };
-  const hasMore = turnoItems.length > 0 || adminItems.length > 0;
+  const shortcutItems = onSegurosShortcut ? segurosShortcuts : [];
+  const hasMore = turnoItems.length > 0 || adminItems.length > 0 || shortcutItems.length > 0;
   useFocusTrap(moreOpen && hasMore, morePanelRef, { onEscape: closeMore });
   const isMoreActive = [...turnoItems, ...adminItems].some((s) => s.id === activeSection);
 
@@ -87,6 +100,11 @@ export function MobileBottomNav({
 
   const go = (id: AppSection) => {
     onSectionChange(id);
+    setMoreOpen(false);
+  };
+
+  const goShortcut = (tab: SegurosShortcutTab) => {
+    onSegurosShortcut?.(tab);
     setMoreOpen(false);
   };
 
@@ -129,7 +147,7 @@ export function MobileBottomNav({
               {/* Sección 1: Operación del turno */}
               {turnoItems.length > 0 && (
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 px-1 block mb-1.5">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
                     Operación del turno
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -144,7 +162,7 @@ export function MobileBottomNav({
                           key={s.id}
                           type="button"
                           onClick={() => go(s.id)}
-                          className={`relative flex items-center gap-2.5 p-3 rounded-xl text-left transition ${
+                          className={`relative flex items-center gap-2.5 p-3 min-h-[44px] rounded-xl text-left transition ${FOCUS_RING} ${
                             active
                               ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
                               : 'bg-white/5 hover:bg-white/10 text-white'
@@ -179,10 +197,43 @@ export function MobileBottomNav({
                 </div>
               )}
 
+              {/* Acceso directo a subpestañas de Seguros (solo roles con la sección) */}
+              {shortcutItems.length > 0 && (
+                <div role="group" aria-label="Seguros: accesos directos">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
+                    Seguros
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {shortcutItems.map((sc) => {
+                      const active = activeSection === 'aseguradoras' && activeSegurosTab === sc.tab;
+                      return (
+                        <button
+                          key={sc.tab}
+                          type="button"
+                          onClick={() => goShortcut(sc.tab)}
+                          aria-label={sc.ariaLabel}
+                          aria-current={active ? 'page' : undefined}
+                          className={`relative flex items-center gap-2.5 p-3 min-h-[44px] rounded-xl text-left transition ${FOCUS_RING} ${
+                            active
+                              ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                              : 'bg-white/5 hover:bg-white/10 text-white'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="text-xs font-semibold block leading-tight">{sc.label}</span>
+                            <span className="text-[10px] text-slate-300 block leading-tight">{sc.hint}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Sección 2: Administración */}
               {adminItems.length > 0 && (
                 <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 px-1 block mb-1.5">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-300 px-1 block mb-1.5">
                     Administración
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -196,7 +247,7 @@ export function MobileBottomNav({
                           key={s.id}
                           type="button"
                           onClick={() => go(s.id)}
-                          className={`relative flex items-center gap-2.5 p-3 rounded-xl text-left transition ${
+                          className={`relative flex items-center gap-2.5 p-3 min-h-[44px] rounded-xl text-left transition ${FOCUS_RING} ${
                             active
                               ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
                               : 'bg-white/5 hover:bg-white/10 text-white'
@@ -245,7 +296,7 @@ export function MobileBottomNav({
                 key={s.id}
                 type="button"
                 onClick={() => go(s.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 min-h-[58px] px-1 transition ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 min-h-[58px] px-1 transition ${FOCUS_RING} ${
                   active
                     ? 'text-cyan-300 bg-white/10 font-bold border-t-2 border-cyan-300 -mt-[1px]'
                     : 'text-slate-200 hover:text-white hover:bg-white/5'
@@ -276,7 +327,7 @@ export function MobileBottomNav({
             <button
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 min-h-[58px] px-1 transition ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 min-h-[58px] px-1 transition ${FOCUS_RING} ${
                 isMoreActive || moreOpen
                   ? 'text-cyan-300 bg-white/10 font-bold border-t-2 border-cyan-300 -mt-[1px]'
                   : 'text-slate-200 hover:text-white hover:bg-white/5'

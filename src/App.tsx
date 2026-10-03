@@ -31,6 +31,7 @@ import { AppSecurityBoundary } from './components/layout/AppSecurityBoundary';
 import { AppBanners } from './components/layout/AppBanners';
 import { Breadcrumbs } from './components/layout/Breadcrumbs';
 import { CommandPalette } from './components/CommandPalette';
+import { segurosShortcutsFor, type SegurosShortcutTab } from './utils/segurosShortcuts';
 import { AppMainContent } from './components/layout/AppMainContent';
 import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary';
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
@@ -388,6 +389,20 @@ export default function App() {
     [attention, setActiveSection, selectPatient],
   );
 
+  // Atajos móviles / búsqueda global a Seguros > Informes | Plantillas (solo roles con la sección y la subpestaña permitida)
+  const segurosShortcuts = useMemo(
+    () => segurosShortcutsFor(allowedSections, effectiveRole),
+    [allowedSections, effectiveRole],
+  );
+  const handleSegurosShortcut = useCallback(
+    (tab: SegurosShortcutTab) => {
+      if (!segurosShortcuts.some((sc) => sc.tab === tab)) return;
+      handleSectionChange('aseguradoras');
+      handleSegurosTabChange(tab);
+    },
+    [segurosShortcuts, handleSectionChange, handleSegurosTabChange],
+  );
+
   const handleOpenAttentionItem = useCallback(
     (item: AttentionItem) => {
       attention.dismissItem(item);
@@ -733,6 +748,9 @@ export default function App() {
           pharmacyPending={pharmacyPending}
           sectionAlerts={sectionAlerts}
           onSectionChange={handleSectionChange}
+          segurosShortcuts={segurosShortcuts}
+          activeSegurosTab={activeSegurosTab}
+          onSegurosShortcut={handleSegurosShortcut}
         />
 
         <AppModalsContainer
@@ -821,6 +839,11 @@ export default function App() {
           }}
           onNavigateSection={(section) => {
             handleSectionChange(section);
+            setIsCommandPaletteOpen(false);
+          }}
+          segurosShortcuts={segurosShortcuts}
+          onNavigateSegurosTab={(tab) => {
+            handleSegurosShortcut(tab);
             setIsCommandPaletteOpen(false);
           }}
           onNewPatient={() => {

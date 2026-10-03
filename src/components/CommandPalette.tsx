@@ -7,6 +7,8 @@ import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../constants/navigation';
 import { displayFolio } from '../utils/patientFolio';
 import { ageLabel } from '../utils/patientAge';
 import { prioridadStyles } from '../theme/hospitalTheme';
+import { FOCUS_RING } from './insurance/engine/focus';
+import type { SegurosShortcut, SegurosShortcutTab } from '../utils/segurosShortcuts';
 import {
   Search,
   User,
@@ -31,6 +33,9 @@ interface Props {
   allowedSections?: AppSection[];
   onSelectPatient: (patientId: string) => void;
   onNavigateSection: (section: AppSection) => void;
+  /** Accesos a Seguros > Informes / Plantillas (ya filtrados por rol). */
+  segurosShortcuts?: SegurosShortcut[];
+  onNavigateSegurosTab?: (tab: SegurosShortcutTab) => void;
   onNewPatient?: () => void;
   onToggleTheme?: () => void;
   onOpenAccessibility?: () => void;
@@ -50,6 +55,8 @@ interface PaletteItem {
   shortcut?: string;
   patient?: Patient;
   section?: AppSection;
+  segurosTab?: SegurosShortcutTab;
+  keywords?: string;
   actionKey?: string;
 }
 
@@ -62,6 +69,8 @@ export function CommandPalette({
   allowedSections,
   onSelectPatient,
   onNavigateSection,
+  segurosShortcuts = [],
+  onNavigateSegurosTab,
   onNewPatient,
   onToggleTheme,
   onOpenAccessibility,
@@ -139,7 +148,7 @@ export function CommandPalette({
   // Módulos HIS disponibles para el usuario
   const allModules: PaletteItem[] = useMemo(() => {
     const list = [...APP_SECTIONS, ...ACCOUNT_SECTIONS];
-    return list
+    const modules: PaletteItem[] = list
       .filter((m) => !allowedSections || allowedSections.includes(m.id))
       .map((m) => ({
         id: `module-${m.id}`,
@@ -150,7 +159,24 @@ export function CommandPalette({
         icon: m.icon,
         section: m.id,
       }));
-  }, [allowedSections]);
+    // Subpestañas de Seguros permitidas para el rol (Informes / Plantillas) justo después de «Seguros».
+    const segurosIcon = list.find((m) => m.id === 'aseguradoras')?.icon;
+    const subtabs: PaletteItem[] = onNavigateSegurosTab
+      ? segurosShortcuts.map((sc) => ({
+          id: `module-seguros-${sc.tab}`,
+          type: 'module' as PaletteItemType,
+          title: sc.label,
+          subtitle: sc.hint,
+          badge: 'Módulo',
+          icon: segurosIcon,
+          section: 'aseguradoras' as AppSection,
+          segurosTab: sc.tab,
+          keywords: sc.keywords,
+        }))
+      : [];
+    const at = modules.findIndex((m) => m.section === 'aseguradoras');
+    return at < 0 ? modules : [...modules.slice(0, at + 1), ...subtabs, ...modules.slice(at + 1)];
+  }, [allowedSections, segurosShortcuts, onNavigateSegurosTab]);
 
   // Pacientes formateados
   const patientItems: PaletteItem[] = useMemo(() => {
@@ -176,6 +202,7 @@ export function CommandPalette({
       if (!q) return true;
       if (item.title.toLowerCase().includes(q)) return true;
       if (item.subtitle && item.subtitle.toLowerCase().includes(q)) return true;
+      if (item.keywords && item.keywords.toLowerCase().includes(q)) return true;
       if (item.patient) {
         const p = item.patient;
         const curp = ((p as { curp?: string }).curp || '').toLowerCase();
@@ -221,6 +248,9 @@ export function CommandPalette({
   const handleSelectItem = (item: PaletteItem) => {
     if (item.type === 'patient' && item.patient) {
       onSelectPatient(item.patient.id);
+      onClose();
+    } else if (item.type === 'module' && item.segurosTab && onNavigateSegurosTab) {
+      onNavigateSegurosTab(item.segurosTab);
       onClose();
     } else if (item.type === 'module' && item.section) {
       onNavigateSection(item.section);
@@ -325,7 +355,7 @@ export function CommandPalette({
           <button
             type="button"
             onClick={() => setActiveFilter('all')}
-            className={`px-2.5 py-1 rounded-lg font-bold text-xs transition whitespace-nowrap ${
+            className={`px-3 py-2 min-h-[44px] rounded-lg font-bold text-xs transition ${FOCUS_RING} whitespace-nowrap ${
               activeFilter === 'all'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
@@ -336,7 +366,7 @@ export function CommandPalette({
           <button
             type="button"
             onClick={() => setActiveFilter('patient')}
-            className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-3 py-2 min-h-[44px] rounded-lg font-bold text-xs transition ${FOCUS_RING} flex items-center gap-1.5 whitespace-nowrap ${
               activeFilter === 'patient'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
@@ -348,7 +378,7 @@ export function CommandPalette({
           <button
             type="button"
             onClick={() => setActiveFilter('module')}
-            className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-3 py-2 min-h-[44px] rounded-lg font-bold text-xs transition ${FOCUS_RING} flex items-center gap-1.5 whitespace-nowrap ${
               activeFilter === 'module'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
@@ -360,7 +390,7 @@ export function CommandPalette({
           <button
             type="button"
             onClick={() => setActiveFilter('action')}
-            className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1.5 whitespace-nowrap ${
+            className={`px-3 py-2 min-h-[44px] rounded-lg font-bold text-xs transition ${FOCUS_RING} flex items-center gap-1.5 whitespace-nowrap ${
               activeFilter === 'action'
                 ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
@@ -395,7 +425,8 @@ export function CommandPalette({
                   data-index={idx}
                   onClick={() => handleSelectItem(item)}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full text-left p-2.5 sm:p-3 rounded-xl transition flex items-center justify-between gap-3 ${
+                  aria-label={item.segurosTab ? segurosShortcuts.find((sc) => sc.tab === item.segurosTab)?.ariaLabel : undefined}
+                  className={`w-full text-left p-2.5 sm:p-3 min-h-[44px] rounded-xl transition flex items-center justify-between gap-3 ${FOCUS_RING} ${
                     isSelected
                       ? 'bg-blue-600 text-white shadow-sm ring-1 ring-white/20'
                       : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-200'
