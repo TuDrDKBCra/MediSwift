@@ -13,7 +13,7 @@ import { QUALITAS_FIELD_MAP, CHUBB_FIELD_MAP } from '../src/utils/informeHcMap.t
 import { findInsurerForPatient } from '../src/utils/insurerMatch.ts';
 import { detectInsurerTemplate } from '../src/utils/pdfFormHelpers.ts';
 import { isOnlyHistoriaClinicaInsurer } from '../src/constants/aseguradoras.ts';
-import { formatReceptionDateTime, formatBirthDate, formatDateOrDash } from '../src/utils/datetime.ts';
+import { formatReceptionDateTime, formatBirthDate, formatDateOrDash, parseFlexibleDate, parseReceptionInstant } from '../src/utils/datetime.ts';
 import { segurosShortcutsFor } from '../src/utils/segurosShortcuts.ts';
 import { getAllowedSections, ROLE_LABELS } from '../src/constants/permissions.ts';
 import { resolveSegurosPatient } from '../src/utils/segurosPatient.ts';
@@ -1025,6 +1025,23 @@ await t('restoreSegurosSubTab restaura informes/plantillas/tarifario/cobranza y 
   const app = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
   assert.ok(/restoreSegurosSubTab\(saved\)/.test(app), 'App.tsx usa restoreSegurosSubTab al iniciar');
   assert.ok(!/\['cobranza', 'facturas'/.test(app), 'ya no queda la lista vieja de pestañas');
+});
+
+console.log('\n[v41·4a] parseFlexibleDate: año de 2 dígitos');
+await t('d/m/yy suma 2000 (no 1926); d/m/yyyy y fechas imposibles siguen igual', () => {
+  const ymd = (d) => d && [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
+  assert.equal(ymd(parseFlexibleDate('3/10/26')), '2026-10-3');
+  assert.equal(ymd(parseFlexibleDate('03/10/26')), '2026-10-3');
+  assert.equal(ymd(parseFlexibleDate('3/10/05')), '2005-10-3');
+  assert.equal(ymd(parseFlexibleDate('3/10/26 10:15')), '2026-10-3');
+  assert.equal(ymd(parseFlexibleDate('03/10/2026')), '2026-10-3');
+  assert.equal(ymd(parseFlexibleDate('03/10/1985')), '1985-10-3');
+  assert.equal(ymd(parseFlexibleDate('2026-10-03')), '2026-10-3');
+  assert.equal(parseFlexibleDate('31/31/26'), null);
+  assert.equal(parseFlexibleDate('30/02/26'), null);
+  assert.equal(parseFlexibleDate('3/10/'), null);
+  assert.equal(parseFlexibleDate(''), null);
+  assert.equal(parseReceptionInstant('3/10/26', '06:15 p.m.').getFullYear(), 2026);
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);

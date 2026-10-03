@@ -47,7 +47,12 @@ export function parseFlexibleDate(raw?: string): Date | null {
   if (value.includes('/')) {
     const parts = value.split('/');
     if (parts.length >= 3) {
-      const y = Number(parts[2].slice(0, 4)), m = Number(parts[1]), day = Number(parts[0]);
+      // Año de 2 dígitos («3/10/26») = 2000+yy; new Date(26, …) lo interpretaría como 1926.
+      const yearRaw = (parts[2].trim().match(/^\d+/)?.[0] ?? '').slice(0, 4);
+      let y = Number(yearRaw);
+      if (!yearRaw) return null;
+      if (yearRaw.length <= 2) y += 2000;
+      const m = Number(parts[1]), day = Number(parts[0]);
       const d = new Date(y, m - 1, day);
       // 31/31/2026 no debe «rodar» a otra fecha: se descarta.
       if (Number.isNaN(d.getTime()) || d.getMonth() !== m - 1 || d.getDate() !== day) return null;
