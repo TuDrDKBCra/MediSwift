@@ -989,5 +989,18 @@ await t('menú «Más» y búsqueda global: botones ≥ 44 px, etiquetas accesib
   assert.ok(/handleSectionChange\('aseguradoras'\);\s*handleSegurosTabChange\(tab\)/.test(app));
 });
 
+console.log('\n[v40·5] ClinicalErrorBoundary: «Sigue el error» y detalle técnico con teclado');
+await t('si «Reintentar» vuelve a fallar se muestra «Sigue el error» (texto visible, dentro de role=alert + aria-live); <pre> con tabIndex=0', () => {
+  const src = fs.readFileSync(path.join(root, 'src/components/layout/ClinicalErrorBoundary.tsx'), 'utf8');
+  const alertAt = src.indexOf('role="alert"');
+  const msgAt = src.indexOf('Sigue el error');
+  assert.ok(alertAt > 0 && msgAt > alertAt, '«Sigue el error» debe estar dentro del contenedor role=alert');
+  assert.ok(/aria-live="assertive"/.test(src) && /stillFailing &&/.test(src));
+  assert.ok(/attempts: s\.attempts \+ 1, retried: true/.test(src), 'Reintentar cuenta el intento');
+  assert.ok(/this\.state\.error !== prevState\.error/.test(src), 'el foco vuelve al título también cuando el reintento falla');
+  assert.ok(/<pre\s+tabIndex=\{0\}/.test(src) && /overflow-auto/.test(src));
+  assert.ok(/min-h-\[44px\]/.test(src) && /outline-\[3px\]/.test(src));
+});
+
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);
 if (failures.length) { console.log('FALLAS:\n - ' + failures.join('\n - ')); process.exit(1); }

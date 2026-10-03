@@ -10,14 +10,21 @@ interface Props {
 
 interface State {
   error: Error | null;
+  /** Veces que se pulsó «Reintentar» sin que la pantalla se recuperara. */
+  attempts: number;
+  retried: boolean;
 }
+
+const FOCUS =
+  'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-blue-700';
 
 /** Evita que un fallo en el editor clínico (o en una vista) deje la app en pantalla roja o blanca sin salida. */
 export class ClinicalErrorBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  state: State = { error: null, attempts: 0, retried: false };
   private titleRef = createRef<HTMLHeadingElement>();
+  private settleTimer: ReturnType<typeof setTimeout> | null = null;
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(error: Error): Partial<State> {
     return { error };
   }
 
@@ -26,9 +33,22 @@ export class ClinicalErrorBoundary extends Component<Props, State> {
   }
 
   componentDidUpdate(_prev: Props, prevState: State) {
-    // Al aparecer el error, el foco pasa al título para que lectores de pantalla y teclado lo encuentren.
-    if (this.state.error && !prevState.error) this.titleRef.current?.focus();
+    // Al aparecer un error (nuevo o el mismo tras «Reintentar»), el foco pasa al título para que lectores de pantalla y teclado lo encuentren.
+    if (this.state.error && this.state.error !== prevState.error) this.titleRef.current?.focus();
+    // Si el reintento se recuperó (sin nuevo error), limpiar el contador tras un momento: un fallo en efectos tardíos aún cuenta como «sigue».
+    if (!this.state.error && this.state.retried && !this.settleTimer) {
+      this.settleTimer = setTimeout(() => {
+        this.settleTimer = null;
+        if (!this.state.error) this.setState({ attempts: 0, retried: false });
+      }, 1500);
+    }
   }
+
+  componentWillUnmount() {
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+  }
+
+  private retry = () => this.setState((s) => ({ error: null, attempts: s.attempts + 1, retried: true }));
 
   render() {
     if (!this.state.error) {
@@ -39,6 +59,7 @@ export class ClinicalErrorBoundary extends Component<Props, State> {
       );
     }
     const { onBack, backLabel } = this.props;
+    const stillFailing = this.state.retried && this.state.attempts > 0;
     return (
       <div
         role="alert"
@@ -47,7 +68,7 @@ export class ClinicalErrorBoundary extends Component<Props, State> {
         <h2
           ref={this.titleRef}
           tabIndex={-1}
-          className="text-base font-black text-red-800 outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          className={`text-base font-black text-red-800 outline-none ${FOCUS}`}
         >
           Error: {this.props.fallbackTitle || 'No se pudo abrir la historia clínica'}
         </h2>
@@ -55,26 +76,41 @@ export class ClinicalErrorBoundary extends Component<Props, State> {
           Ocurrió un problema al mostrar esta pantalla. No se perdió información guardada y el resto de la
           aplicación sigue disponible. Pulse «Reintentar» o vuelva a la pantalla anterior.
         </p>
+        {stillFailing && (
+          <p
+            key={this.state.attempts}
+            aria-live="assertive"
+            className="mt-2 rounded-lg border-l-4 border-red-700 bg-red-50 p-2 text-sm font-bold text-red-900"
+          >
+            Sigue el error: al reintentar, la pantalla volvió a fallar (intento {this.state.attempts}). Puede volver a
+            intentarlo o salir de esta vista y avisar a soporte con el detalle técnico.
+          </p>
+        )}
         <details className="mt-3 text-xs text-slate-700">
           <summary className="cursor-pointer font-bold min-h-[44px] flex items-center">Detalle técnico (para soporte)</summary>
-          <pre className="mt-1 font-mono whitespace-pre-wrap text-red-900 bg-red-50 p-2 rounded-lg max-h-32 overflow-auto">
+          <pre
+            tabIndex={0}
+            role="region"
+            aria-label="Detalle técnico del error (se puede desplazar con el teclado)"
+            className={`mt-1 font-mono whitespace-pre-wrap text-red-900 bg-red-50 p-2 rounded-lg max-h-32 overflow-auto ${FOCUS}`}
+          >
             {this.state.error.message}
           </pre>
         </details>
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
-            className="his-btn-primary text-sm min-h-[44px] px-4"
-            onClick={() => this.setState({ error: null })}
+            className={`his-btn-primary text-sm min-h-[44px] px-4 ${FOCUS}`}
+            onClick={this.retry}
           >
             Reintentar
           </button>
           {onBack && (
             <button
               type="button"
-              className="min-h-[44px] px-4 rounded-lg border-2 border-slate-600 bg-white text-sm font-bold text-slate-900 hover:bg-slate-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              className={`min-h-[44px] px-4 rounded-lg border-2 border-slate-600 bg-white text-sm font-bold text-slate-900 hover:bg-slate-100 ${FOCUS}`}
               onClick={() => {
-                this.setState({ error: null });
+                this.setState({ error: null, attempts: 0, retried: false });
                 onBack();
               }}
             >
