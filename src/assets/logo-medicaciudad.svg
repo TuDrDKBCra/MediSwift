@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 160" width="100%" height="100%" role="img" aria-label="Médica de la Ciudad">
+  <title>Hospital Médica de la Ciudad</title>
+  <defs>
+    <linearGradient id="mcCrossGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C5DD00" />
+      <stop offset="100%" stop-color="#A5C700" />
+    </linearGradient>
+    <linearGradient id="mcGreenLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38B342" />
+      <stop offset="100%" stop-color="#24872C" />
+    </linearGradient>
+    <linearGradient id="mcTealLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#008E9B" />
+      <stop offset="100%" stop-color="#006A76" />
+    </linearGradient>
+  </defs>
+
+  <!-- Emblema Médica de la Ciudad (Cruz Dorada + Hojas Verdes) -->
+  <g id="emblem">
+    <!-- Hoja Izquierda (Verde Vida) -->
+    <path
+      d="M 88 148 C 50 148 14 116 10 74 C 7 60 22 65 48 68 C 68 70 82 104 88 148 Z"
+      fill="url(#mcGreenLeaf)"
+    />
+    <!-- Hoja Derecha (Teal Salud) -->
+    <path
+      d="M 88 148 C 126 148 162 116 166 74 C 169 60 154 65 128 68 C 108 70 94 104 88 148 Z"
+      fill="url(#mcTealLeaf)"
+    />
+    <!-- Cruz Griega Central (Amarillo Lima / Chartreuse) -->
+    <g fill="url(#mcCrossGrad)">
+      <!-- Barra Vertical -->
+      <rect x="68" y="24" width="40" height="106" rx="3" />
+      <!-- Barra Horizontal -->
+      <rect x="35" y="57" width="106" height="40" rx="3" />
+    </g>
+  </g>
+
+  <!-- Tipografía Oficial Nítida -->
+  <g id="typography">
+    <!-- MÉDICA DE -->
+    <text
+      x="185"
+      y="62"
+      font-family="'Plus Jakarta Sans', Montserrat, 'Segoe UI', system-ui, sans-serif"
+      font-weight="800"
+      font-size="46"
+      letter-spacing="-0.5"
+      fill="#122A4C"
+    >
+      MÉDICA DE
+    </text>
+    <!-- LA CIUDAD® -->
+    <text
+      x="185"
+      y="114"
+      font-family="'Plus Jakarta Sans', Montserrat, 'Segoe UI', system-ui, sans-serif"
+      font-weight="900"
+      font-size="54"
+      letter-spacing="-1"
+      fill="#122A4C"
+    >
+      LA CIUDAD<tspan font-size="24" font-weight="700" dy="-22">®</tspan>
+    </text>
+    <!-- CUIDAMOS LA VIDA -->
+    <text
+      x="188"
+      y="144"
+      font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif"
+      font-weight="700"
+      font-size="18"
+      letter-spacing="5"
+      fill="#008E9B"
+    >
+      CUIDAMOS LA VIDA
+    </text>
+  </g>
+</svg>

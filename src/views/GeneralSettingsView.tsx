@@ -45,6 +45,7 @@ import { RoleAccessMatrix } from '../components/admin/RoleAccessMatrix';
 import { useBedContext } from '../contexts/BedContext';
 import { BedFormModal } from '../components/census/BedModals';
 import { HOSPITAL_NAME, HOSPITAL_ADDRESS } from '../constants/hospitalBranding';
+import { BrandLogo } from '../components/BrandLogo';
 
 const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: string[] }[] = [
   { id: 'classic', name: 'Clásico Marino', desc: 'Institucional MediSwift', swatch: ['#1a2e4a', '#2ec4b6', '#0077b6'] },
@@ -684,16 +685,111 @@ export function GeneralSettingsView({
                     placeholder="Tel. (686) 552-5220"
                   />
                 </label>
-                <label className="block">
-                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>URL de Logotipo Institucional</span>
-                  <input
-                    type="url"
-                    value={local.hospitalLogoUrl}
-                    onChange={(e) => patch({ hospitalLogoUrl: e.target.value })}
-                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="https://..."
-                  />
-                </label>
+                <div className="md:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className={`text-xs font-bold uppercase ${theme.muted}`}>
+                        Logotipo e Identidad Institucional
+                      </span>
+                      <p className={`text-[11px] ${theme.muted} mt-0.5`}>
+                        Admite vector SVG de máxima nitidez o imagen PNG/JPG. Se estampa en el login, encabezados y membretes oficiales NOM-004.
+                      </p>
+                    </div>
+                    {local.hospitalLogoUrl ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <CheckCircle2 className="w-3 h-3" /> Logotipo Personalizado Activo
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                        Logotipo Oficial Predeterminado (Médica de la Ciudad Vector SVG)
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Previsualización en Vivo */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    {/* Fondo Claro (Documentos impresos / Recetas) */}
+                    <div className="p-3 rounded-lg border border-slate-200 bg-white text-center flex flex-col items-center justify-center min-h-[90px] shadow-2xs">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 mb-1">Vista Previa: Documentos Oficiales (Fondo Blanco)</span>
+                      {local.hospitalLogoUrl ? (
+                        <img
+                          src={local.hospitalLogoUrl}
+                          alt="Logotipo del hospital"
+                          className="h-12 max-w-[200px] object-contain"
+                        />
+                      ) : (
+                        <BrandLogo className="h-12 max-w-[200px]" plain />
+                      )}
+                    </div>
+                    {/* Fondo Oscuro (Pantalla de Login / Tema Marino) */}
+                    <div className="p-3 rounded-lg border border-slate-800 bg-[#0B2F64] text-center flex flex-col items-center justify-center min-h-[90px] shadow-2xs">
+                      <span className="text-[10px] uppercase font-bold text-slate-300/80 mb-1">Vista Previa: Pantalla de Acceso (Fondo Oscuro)</span>
+                      {local.hospitalLogoUrl ? (
+                        <img
+                          src={local.hospitalLogoUrl}
+                          alt="Logotipo del hospital"
+                          className="h-12 max-w-[200px] object-contain drop-shadow-md"
+                        />
+                      ) : (
+                        <BrandLogo className="h-12 max-w-[200px]" onDark />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Herramientas de Carga y URL */}
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-mdc-teal hover:bg-teal-600 text-white text-xs font-bold cursor-pointer transition shadow-xs">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Subir Logotipo (SVG / PNG / JPG)</span>
+                      <input
+                        type="file"
+                        accept="image/svg+xml,image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          if (file.size > 2.5 * 1024 * 1024) {
+                            onNotify('El archivo supera los 2.5 MB. Elige una imagen más liviana.', 'error');
+                            return;
+                          }
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            const result = event.target?.result as string;
+                            if (result) {
+                              patch({ hospitalLogoUrl: result });
+                              onNotify('Logotipo cargado en memoria. Haz clic en "Guardar Cambios" para aplicarlo a todo el hospital.', 'success');
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
+
+                    {local.hospitalLogoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          patch({ hospitalLogoUrl: '' });
+                          onNotify('Logotipo restablecido al oficial predeterminado.', 'warning');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Restablecer Predeterminado</span>
+                      </button>
+                    )}
+
+                    <div className="flex-1 min-w-[200px]">
+                      <input
+                        type="url"
+                        value={local.hospitalLogoUrl.startsWith('data:') ? '' : local.hospitalLogoUrl}
+                        onChange={(e) => patch({ hospitalLogoUrl: e.target.value })}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                        placeholder="O ingresa URL directa de imagen: https://..."
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Certificaciones Oficiales NOM-024 / DGIS */}

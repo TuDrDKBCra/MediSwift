@@ -1,10 +1,12 @@
+import React from 'react';
+
 interface MediSwiftLogoProps {
   className?: string;
   /** Si está sobre fondo oscuro (texto y pico navy pasan a blanco) */
   onDark?: boolean;
-  /** Variante compacta (solo icono) o completa con texto */
+  /** Variante compacta (solo icono monograma) o completa con texto */
   variant?: 'full' | 'icon';
-  /** Altura aproximada */
+  /** Altura aproximada en píxeles o CSS */
   height?: number | string;
 }
 
@@ -14,78 +16,74 @@ export function MediSwiftLogo({
   variant = 'full',
   height = 24,
 }: MediSwiftLogoProps) {
-  // Logo oficial MediSwift (A + M). Verde oscuro en fondo claro para >=3:1; verde original en fondo oscuro.
-  const primaryColor = onDark ? '#FFFFFF' : '#122A4C';
-  const limeColor = onDark ? '#8AC30E' : '#6F9E0B';
+  // Logo oficial MediSwift (Monograma M + ediSwift con punto triangular lima)
+  const primaryColor = onDark ? '#FFFFFF' : '#0B2F64';
+  const limeColor = onDark ? '#8AC30E' : '#7CB342';
 
   if (variant === 'icon') {
     return (
       <svg
-        viewBox="321.959 556.958 238.434 277.039"
+        viewBox="40 10 320 280"
         height={height}
         style={{ height, width: 'auto', display: 'inline-block' }}
-        className={`shrink-0 ${className}`}
+        className={`shrink-0 select-none ${className}`}
         aria-label="MediSwift"
       >
-        {/* A (azul) */}
-        <path
-          d="M366.82583,790.01305l43.81738,-100.70011l30.39088,-69.84362l27.53403,61.43559l15.87727,-23.80344l-43.4113,-100.14334l-119.07509,276.00035z"
-          fill={primaryColor}
-        />
-        {/* M (verde) */}
-        <path
-          d="M484.34651,718.39073l32.646,75.12122l43.40083,40.48518l-71.2954,-166.09406l-48.06385,72.84226l-25.04519,-39.65088l-11.49552,26.75281l36.54071,57.40505z"
-          fill={limeColor}
-        />
+        <g transform="translate(-80, -140)">
+          {/* Pieza 1 (Pico / Compás Navy o Blanco) */}
+          <path
+            d="M130 412 L282 161 L338 258 L308 276 L282 230 L186 390 Z"
+            fill={primaryColor}
+          />
+          {/* Pieza 2 (S Puntiaguda Verde Lima) */}
+          <path
+            d="M 198 296 L 242 228 L 262 268 L 282 308 L 345 258 L 434 412 L 384 412 L 322 305 L 282 367 L 224 314 Z"
+            fill={limeColor}
+          />
+        </g>
       </svg>
     );
   }
 
   return (
-    <div
-      className={`inline-flex items-center gap-1.5 select-none ${className}`}
-      style={{ height }}
+    <svg
+      viewBox="0 0 1240 300"
+      height={height}
+      style={{ height, width: 'auto', display: 'inline-block' }}
+      className={`shrink-0 select-none ${className}`}
+      role="img"
+      aria-label="MediSwift"
     >
-      <svg
-        viewBox="321.959 556.958 238.434 277.039"
-        height={height}
-        style={{ height: '100%', width: 'auto' }}
-        className="shrink-0"
-        aria-hidden="true"
-      >
+      <title>MediSwift</title>
+      {/* Monograma M Oficial */}
+      <g transform="translate(-80, -140)">
+        {/* Pieza 1 (Pico Navy o Blanco) */}
         <path
-          d="M366.82583,790.01305l43.81738,-100.70011l30.39088,-69.84362l27.53403,61.43559l15.87727,-23.80344l-43.4113,-100.14334l-119.07509,276.00035z"
+          d="M130 412 L282 161 L338 258 L308 276 L282 230 L186 390 Z"
           fill={primaryColor}
         />
+        {/* Pieza 2 (S Verde Lima) */}
         <path
-          d="M484.34651,718.39073l32.646,75.12122l43.40083,40.48518l-71.2954,-166.09406l-48.06385,72.84226l-25.04519,-39.65088l-11.49552,26.75281l36.54071,57.40505z"
+          d="M 198 296 L 242 228 L 262 268 L 282 308 L 345 258 L 434 412 L 384 412 L 322 305 L 282 367 L 224 314 Z"
           fill={limeColor}
         />
-      </svg>
-      <span
-        className="font-bold tracking-tight leading-none"
-        style={{
-          color: primaryColor,
-          fontFamily: 'Outfit, "Segoe UI", system-ui, sans-serif',
-          fontSize: typeof height === 'number' ? `${height * 0.72}px` : '1em',
-        }}
+      </g>
+      {/* Wordmark ediSwift (completa MediSwift junto a la M) */}
+      <text
+        x="375"
+        y="245"
+        fontFamily="Outfit, 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif"
+        fontSize="195"
+        fontWeight="800"
+        fill={primaryColor}
+        letterSpacing="-6"
       >
-        ed<span className="relative inline-block">
-          <span
-            className="absolute"
-            style={{
-              top: '-0.28em',
-              left: '0.04em',
-              width: 0,
-              height: 0,
-              borderLeft: '0.2em solid transparent',
-              borderRight: '0.2em solid transparent',
-              borderBottom: `0.32em solid ${limeColor}`,
-            }}
-          />
-          i
-        </span>Swift
-      </span>
-    </div>
+        ediSwift
+      </text>
+      {/* Punto triangular lima oficial sobre la primera i */}
+      <polygon points="562,70 584,116 540,116" fill={limeColor} />
+    </svg>
   );
 }
+
+export default MediSwiftLogo;

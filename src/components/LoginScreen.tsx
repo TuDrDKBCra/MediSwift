@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, type FormEvent, type KeyboardEvent } from 
 import { BrandLogo } from './BrandLogo';
 import { MediSwiftLogo } from './MediSwiftLogo';
 import {
-  Stethoscope,
   User,
   KeyRound,
   Eye,
@@ -16,8 +15,9 @@ import {
   Share2,
 } from '../constants/icons';
 import { getDemoLoginConfig } from '../constants/demo';
-import { BRAND_NAME, BRAND_LOCATION, BRAND_TAGLINE } from '../constants/brandMeta';
+import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { useAppConfig } from '../hooks/useAppConfig';
 
 interface Props {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -27,6 +27,9 @@ interface Props {
 }
 
 export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
+  const { config } = useAppConfig();
+  const hospitalName = config.hospitalDisplayName || BRAND_NAME;
+  const hospitalLocation = config.hospitalLocation || BRAND_LOCATION;
   const demo = getDemoLoginConfig();
   const [username, setUsername] = useState(() => {
     try {
@@ -89,25 +92,18 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
       {/* Top Banner / Hospital Header */}
       <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
         <BrandLogo className="h-32 sm:h-40 lg:h-48 mx-auto mb-3 drop-shadow-md" onDark />
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-400/20 text-blue-300 text-xs font-bold uppercase tracking-widest mb-1.5 shadow-xs">
-          <Stethoscope className="w-3.5 h-3.5" strokeWidth={2} />
-          <span>{BRAND_TAGLINE}</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">{BRAND_NAME}</h1>
-        <p className="text-xs sm:text-sm text-slate-300 mt-0.5">{BRAND_LOCATION}</p>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">{hospitalName}</h1>
+        <p className="text-xs sm:text-sm text-slate-300 mt-0.5">{hospitalLocation}</p>
       </header>
 
       {/* Main Login Card */}
       <main className="w-full max-w-md my-4 animate-in fade-in zoom-in-95 duration-200">
         <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
-          <div className="border-b border-slate-800 pb-4">
+          <div className="border-b border-slate-800 pb-3">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Lock className="w-4 h-4 text-blue-400" />
               Acceso al Sistema Hospitalario
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Ingrese con su usuario institucional (médico, enfermería, recepción o administración)
-            </p>
           </div>
 
           {error && (
@@ -159,9 +155,6 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   placeholder="ej. dr.sanchez, recepcion, admin"
                 />
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">
-                No requiere ingresar correo electrónico ni dominio (@)
-              </p>
             </div>
 
             {/* Campo: Contraseña */}
@@ -279,11 +272,9 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             </div>
           )}
 
-          {/* MediSwift discreto en el interior del login */}
-          <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center gap-1.5 text-xs text-slate-400">
-            <span className="text-[11px] font-medium text-slate-400">Sistema</span>
-            <span className="text-slate-600">·</span>
-            <MediSwiftLogo height={16} onDark />
+          {/* MediSwift oficial en el interior del login */}
+          <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center">
+            <MediSwiftLogo height={22} onDark />
           </div>
         </div>
       </main>
@@ -294,7 +285,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
           <Shield className="w-3.5 h-3.5 text-blue-400" />
           Sistema seguro para Urgencias y Hospitalización · Expediente Clínico Oficial
         </p>
-        <p className="text-slate-500">{BRAND_LOCATION}</p>
+        <p className="text-slate-500">{hospitalLocation}</p>
       </footer>
     </div>
   );

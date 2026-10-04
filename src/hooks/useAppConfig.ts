@@ -297,6 +297,9 @@ export function applyAppConfigToDom(config: AppConfig): void {
     root.style.setProperty('--md-sys-color-primary', '#0B2F64');
   }
   root.setAttribute('data-hospital-contrast', config.hospitalContrast);
+  if (typeof document !== 'undefined' && config.hospitalDisplayName) {
+    document.title = `${config.hospitalDisplayName} — MediSwift HIS`;
+  }
 }
 
 export const UI_PREFERENCES_KEY = 'mediswift_user_ui_preferences';

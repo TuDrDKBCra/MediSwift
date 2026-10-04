@@ -15,10 +15,31 @@ Traduce la frase a una labor y no mezcles labores en el mismo cambio.
 | publica, sube, deploy, ya quedó | publicar | Sigue la skill `deploy-seguro`. |
 | farmacia, stock, despacho, medicamento | farmacia | Ids de `meds` sin barras. El motivo del bloqueo en español y con la causa real. |
 | hoja, nota, expediente, formato | clínica | La hoja clínica se queda blanca. |
+| Alta, cola, espera, ambulatorio, hospitalizado, ya atendidos | flujo | Banner, cola y estados. No toques la hoja blanca. |
+| ache-swift, motivo sucio, signos que cruzan, rev | sync | Merge AcheSwift ↔ MediSwift sin iframe. |
+| aseguradora, Qualitas, informe, póliza, tarifario | seguros | Cobranza, informes y tarifario que ya existen. |
+| pon a todos, folio en la nube, Firestore | datos | Script puntual. Nunca Alta masiva salvo lista dictada. |
 | colores, apariencia, logo, nombre del hospital | apariencia | Usa lo que el administrador ya guardó. No inventes paleta ni módulos. |
 | se ve, acomoda botones, estética, visor | apariencia | El visor recorre con browser-use. Un control por acción. HIS/EMR sobre lo que ya existe. |
 
+Si el mensaje mezcla dos labores, haz la primera y di cuál queda pendiente.
 Si no dijo "publica", el cambio se queda en la máquina.
+
+## Agentes
+
+Un agente por labor. El chat principal rutea; no lances dos a la vez.
+
+| Labor | Agente |
+|---|---|
+| clínica | `mediswift-clinica` |
+| flujo | `mediswift-flujo` |
+| sync | `mediswift-sync` |
+| seguros | `mediswift-seguros` |
+| farmacia | `mediswift-farmacia` |
+| datos | `mediswift-datos` |
+| apariencia | `mediswift-visor` |
+| revisar | `mediswift-revisar` |
+| publicar | `mediswift-publicar` |
 
 ## Invariantes
 
