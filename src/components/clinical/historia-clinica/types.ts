@@ -47,6 +47,7 @@ export interface AcheSwiftHistoriaClinicaData {
 
   // Sección 3: Padecimiento Actual (Campo 36)
   padecimiento?: string;
+  padecimiento_informe?: string;
 
   // Sección 4: Antecedentes Heredofamiliares (Campos 37 a 46)
   ahf_dm?: string;

@@ -109,7 +109,7 @@ export const STATUS_CONFIG: Record<string, StatusWorkflowInfo> = {
     badgeClass: 'bg-rose-100 text-rose-900 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300 dark:border-rose-700',
     description: 'Paciente en cama de hospitalización.',
     nextDefault: 'Alta',
-    nextActionLabel: 'Emitir nota de egreso → Dar de alta',
+    nextActionLabel: 'Alta con nota',
   },
   Ambulatorio: {
     id: 'Ambulatorio',
@@ -117,7 +117,7 @@ export const STATUS_CONFIG: Record<string, StatusWorkflowInfo> = {
     badgeClass: 'bg-sky-100 text-sky-900 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-300 dark:border-sky-700',
     description: 'Atención ambulatoria de corta estancia.',
     nextDefault: 'Alta',
-    nextActionLabel: 'Finalizar estancia → Alta',
+    nextActionLabel: 'Alta',
   },
   Alta: {
     id: 'Alta',
@@ -230,11 +230,20 @@ export function getWorkflowTransitions(patient: Patient): {
         },
       };
 
+    case 'Hospitalizado':
+      return {
+        primaryNext: null,
+        waitingRoomOption: {
+          status: 'En sala de espera',
+          label: 'Mandar a Sala de espera',
+        },
+      };
+
     case 'En espera de medicamentos':
       return {
         primaryNext: {
           status: 'Alta',
-          label: 'Finalizar y dar de Alta',
+          label: 'Alta',
         },
         waitingRoomOption: {
           status: 'En sala de espera',
@@ -278,5 +287,8 @@ export function statusChoicesFor(patient: Patient): string[] {
   push(STATUS_CONFIG[patient.estado]?.nextDefault);
   push('Hospitalizado');
   push('Ambulatorio');
+  if (patient.estado !== 'Alta' && patient.estado !== 'Hospitalizado' && !patient.hospitalizado) {
+    push('Alta');
+  }
   return ordered;
 }

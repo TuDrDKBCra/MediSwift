@@ -17,6 +17,14 @@ import type { AcheSwiftHistoriaClinicaData } from './types';
 import { SomatometryEngine } from '../../../services/clinicalEngine/somatometry';
 import { HOSPITAL_NAME, HOSPITAL_ADDRESS } from '../../../constants/hospitalBranding';
 import { ageFromBirthDate } from '../../../utils/datetime';
+import {
+  overlayNonEmpty,
+  applyAcheSwiftIdentityGuards,
+  mergePatientSignos,
+  firstNonEmpty,
+  firstVitalText,
+} from '../../../utils/hydrateAcheSwiftSheet';
+import { clinicalNameParts } from '../../../utils/pdfFormHelpers';
 
 const setIfBlank = (curr: string | undefined | null, def: string): string =>
   curr != null && String(curr).trim() !== '' ? String(curr) : def;
@@ -232,18 +240,19 @@ export function useHistoriaClinicaState(
       nota.demograficos?.genero === 'Masculino' ||
       (patient as any).genero === 'Masculino';
 
-    const pNombre = patient.primerNombre || patient.nombre || '';
+    const names = clinicalNameParts(patient);
+    const mergedSv = mergePatientSignos(patient, nota, 'ms');
     const pApellidos = typeof (patient as any).apellidos === 'string' ? ((patient as any).apellidos as string) : '';
     const partsAp = pApellidos ? pApellidos.trim().split(/\s+/) : [];
-    const apPat = patient.apellidoPaterno || (partsAp.length > 0 ? partsAp[0] : '');
-    const apMat = patient.apellidoMaterno || (partsAp.length > 1 ? partsAp.slice(1).join(' ') : '');
+    const apPat = names.apellidoPaterno || (partsAp.length > 0 ? partsAp[0] : '');
+    const apMat = names.apellidoMaterno || (partsAp.length > 1 ? partsAp.slice(1).join(' ') : '');
 
-    return {
+    const mapped: AcheSwiftHistoriaClinicaData = {
       // Sección 1
       apellido_paterno: apPat,
       apellido_materno: apMat,
-      nombres: pNombre,
-      nombre: patient.nombre || `${pNombre} ${pApellidos}`.trim(),
+      nombres: names.nombres,
+      nombre: names.nombreCompleto || patient.nombre || '',
       expediente: patient.aseguradora || nota.siniestro?.aseguradora || 'particular',
       fecha_hc:
         nota.acheSwiftData?.fecha_hc ||
@@ -286,6 +295,7 @@ export function useHistoriaClinicaState(
 
       // Sección 3
       padecimiento: nota.padecimientoActual || '',
+      padecimiento_informe: String(nota.acheSwiftData?.padecimiento_informe || ''),
 
       // Sección 4
       ahf_dm: nota.ahfStructured?.dm || '',
@@ -420,19 +430,19 @@ export function useHistoriaClinicaState(
       hem_ade: Boolean(nota.acheSwiftData?.hem_ade),
       hem_det: nota.ipasStructured?.hematoLinfatico || nota.acheSwiftData?.hem_det || '',
 
-      // Sección 9
-      peso: nota.somatometria?.peso || (patient.signosVitales?.peso != null ? String(patient.signosVitales.peso) : ''),
-      talla: nota.somatometria?.talla || (patient.signosVitales?.talla != null ? String(patient.signosVitales.talla) : ''),
+      // Sección 9 — signos de la pestaña MediSwift y de AcheSwift, unidos
+      peso: firstVitalText(nota.somatometria?.peso, mergedSv.peso),
+      talla: firstVitalText(nota.somatometria?.talla, mergedSv.talla),
       imc:
         nota.somatometria?.imc ||
-        (patient.signosVitales?.peso && patient.signosVitales?.talla
-          ? String(SomatometryEngine.calculateImc(patient.signosVitales.peso, patient.signosVitales.talla).imc || '')
+        (mergedSv.peso && mergedSv.talla
+          ? String(SomatometryEngine.calculateImc(mergedSv.peso, mergedSv.talla).imc || '')
           : ''),
-      pa: patient.signosVitales?.ta || nota.acheSwiftData?.pa || '',
-      fc: patient.signosVitales?.fc != null ? String(patient.signosVitales.fc) : nota.acheSwiftData?.fc || '',
-      fr: patient.signosVitales?.fr != null ? String(patient.signosVitales.fr) : nota.acheSwiftData?.fr || '',
-      temp: patient.signosVitales?.temp != null ? String(patient.signosVitales.temp) : nota.acheSwiftData?.temp || '',
-      sato2: patient.signosVitales?.satO2 != null ? String(patient.signosVitales.satO2) : nota.acheSwiftData?.sato2 || '',
+      pa: firstNonEmpty(mergedSv.ta, nota.acheSwiftData?.pa),
+      fc: firstNonEmpty(mergedSv.fc, nota.acheSwiftData?.fc),
+      fr: firstNonEmpty(mergedSv.fr, nota.acheSwiftData?.fr),
+      temp: firstNonEmpty(mergedSv.temp, nota.acheSwiftData?.temp),
+      sato2: firstNonEmpty(mergedSv.satO2, nota.acheSwiftData?.sato2),
 
       habitus: nota.efStructured?.habitus || '',
       ef_piel: nota.efStructured?.piel || '',
@@ -469,9 +479,19 @@ export function useHistoriaClinicaState(
       med_estab: nota.acheSwiftData?.med_estab || HOSPITAL_NAME,
       med_dom: nota.acheSwiftData?.med_dom || HOSPITAL_ADDRESS,
       med_sello: nota.acheSwiftData?.med_sello || '(espacio para sello)',
-
-      ...(nota.acheSwiftData || {}),
     };
+
+    return applyAcheSwiftIdentityGuards(
+      overlayNonEmpty(
+        overlayNonEmpty(
+          mapped as Record<string, unknown>,
+          (nota.acheSwiftData || {}) as Record<string, unknown>,
+        ),
+        patient.acheSwift?.data,
+      ),
+      patient,
+      [nota.motivoConsulta, patient.mecanismo],
+    ) as AcheSwiftHistoriaClinicaData;
   }, [patient, nota, profile]);
 
   const [data, setData] = useState<AcheSwiftHistoriaClinicaData>(initialData);
@@ -488,6 +508,41 @@ export function useHistoriaClinicaState(
     boundPatientIdRef.current = patient.id;
     setData(initialData);
   }, [initialData, nota, patient.id]);
+
+  // Signos de la pestaña MediSwift entran a la hoja; AcheSwift llena huecos.
+  useEffect(() => {
+    const ms = patient.signosVitales || {};
+    const sv = mergePatientSignos(patient, nota);
+    setData((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      const put = (key: 'pa' | 'fc' | 'fr' | 'temp' | 'sato2' | 'peso' | 'talla', preferred: string, fallback: string) => {
+        const val = firstNonEmpty(preferred, firstNonEmpty(prev[key]) ? '' : fallback);
+        if (!val || firstNonEmpty(prev[key]) === val) return;
+        if (preferred) {
+          next[key] = preferred;
+          changed = true;
+          return;
+        }
+        if (!firstNonEmpty(prev[key]) && fallback) {
+          next[key] = fallback;
+          changed = true;
+        }
+      };
+      put('pa', ms.ta || '', sv.ta || '');
+      put('fc', ms.fc || '', sv.fc || '');
+      put('fr', ms.fr || '', sv.fr || '');
+      put('temp', ms.temp || '', sv.temp || '');
+      put('sato2', ms.satO2 || '', sv.satO2 || '');
+      put('peso', ms.peso || '', sv.peso || '');
+      put('talla', ms.talla || '', sv.talla || '');
+      if (changed && next.peso && next.talla) {
+        const imcRes = SomatometryEngine.calculateImc(next.peso, next.talla);
+        if (imcRes.imc != null) next.imc = String(imcRes.imc);
+      }
+      return changed ? next : prev;
+    });
+  }, [patient.id, patient.signosVitales, patient.acheSwift?.rev]);
 
   // Regla de Género Masculino reactiva
   const isMale = useMemo(() => {
@@ -607,6 +662,16 @@ export function useHistoriaClinicaState(
               break;
             case 'padecimiento':
               nextNota.padecimientoActual = value;
+              break;
+            case 'padecimiento_informe':
+              if (!String(prevNota.padecimientoActual || '').trim()) {
+                nextNota.padecimientoActual = value;
+                nextNota.acheSwiftData = {
+                  ...(nextNota.acheSwiftData || {}),
+                  padecimiento_informe: value,
+                  padecimiento: value,
+                };
+              }
               break;
             case 'alergias_lista':
               nextNota.alergias = value;

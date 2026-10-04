@@ -10,7 +10,7 @@ export {
   printOfficialByEventType,
   printOfficialByTemplateId,
 } from './printOfficialClinical';
-export { printAcheSwiftHistoriaClinica } from './printAcheSwiftHc';
+export { printAcheSwiftHistoriaClinica, printNativeAcheSwiftSheet } from './printAcheSwiftHc';
 export {
   escapeHtml,
   buildPrintToolbar,

@@ -1,7 +1,6 @@
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import type { NotaMedicaNom004 } from '../types/nom004';
-import { parseNotaFromPatient } from '../types/nom004';
 import {
   HOSPITAL_NAME,
   HOSPITAL_ADDRESS,
@@ -11,6 +10,14 @@ import {
 import { escapeHtml } from './print';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
+import { clinicalNameParts } from './pdfFormHelpers';
+import {
+  firstClinicalText,
+  firstNonEmpty,
+  parseNotaHydratedFromPatient,
+  mergePatientSignos,
+} from './hydrateAcheSwiftSheet';
+import { openHtmlInPrintWindow } from './printWindowHelper';
 
 /**
  * Estilos CSS clonados fielmente de Ache-Swift (doc_hc)
@@ -289,6 +296,99 @@ const ACHE_SWIFT_HC_CSS = `
   }
 `;
 
+/**
+ * Imprime la hoja nativa (.as-doc) igual que vistaPreviaHC de AcheSwift:
+ * clona el documento en pantalla con sus estilos, sin reconstruir campos.
+ */
+export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: string }): boolean {
+  if (typeof document === 'undefined') return false;
+  const rootId = opts?.rootId || 'print-area';
+  const root = document.getElementById(rootId);
+  const src = (root?.querySelector('.as-doc') as HTMLElement | null) || root;
+  if (!src) return false;
+
+  const clone = src.cloneNode(true) as HTMLElement;
+  clone.removeAttribute('hidden');
+  const copyControl = (origList: NodeListOf<HTMLElement>, cloneList: NodeListOf<HTMLElement>) => {
+    origList.forEach((orig, i) => {
+      const dest = cloneList[i];
+      if (!dest) return;
+      if (orig instanceof HTMLTextAreaElement && dest instanceof HTMLTextAreaElement) {
+        dest.value = orig.value;
+        const h = orig.scrollHeight || 40;
+        dest.style.height = `${Math.max(h, 40)}px`;
+        dest.style.minHeight = `${Math.max(h, 40)}px`;
+        dest.style.maxHeight = 'none';
+        dest.style.overflow = 'visible';
+        dest.style.whiteSpace = 'pre-wrap';
+      } else if (orig instanceof HTMLInputElement && dest instanceof HTMLInputElement) {
+        if (orig.type === 'checkbox' || orig.type === 'radio') dest.checked = orig.checked;
+        else dest.value = orig.value;
+      } else if (orig instanceof HTMLSelectElement && dest instanceof HTMLSelectElement) {
+        dest.value = orig.value;
+      }
+    });
+  };
+  copyControl(src.querySelectorAll('textarea'), clone.querySelectorAll('textarea'));
+  copyControl(src.querySelectorAll('input'), clone.querySelectorAll('input'));
+  copyControl(src.querySelectorAll('select'), clone.querySelectorAll('select'));
+  clone.querySelectorAll('input, textarea, select, button').forEach((el) => {
+    el.setAttribute('readonly', 'readonly');
+    if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) {
+      el.disabled = true;
+    }
+    if (el instanceof HTMLButtonElement) el.style.display = 'none';
+  });
+
+  const pageStyles = [...document.querySelectorAll('style')]
+    .map((s) => s.innerHTML)
+    .join('\n');
+  const links = [...document.querySelectorAll('link[rel="stylesheet"]')]
+    .map((l) => `<link rel="stylesheet" href="${(l as HTMLLinkElement).href}">`)
+    .join('\n');
+
+  const title = opts?.title || 'Historia Clínica';
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(title)}</title>
+  ${links}
+  <style>${pageStyles}
+    body { background:#fff; margin:0; }
+    .toolbar, .prefill-banner, header, nav, aside, .print\\:hidden, .no-print { display:none !important; }
+    .as-doc, .hc-sheet, #print-area { box-shadow:none !important; margin:0 auto !important; max-width:210mm !important; background:#fff !important; }
+    input:disabled, textarea:disabled, select:disabled {
+      opacity:1 !important; color:#111 !important; -webkit-text-fill-color:#111;
+      background:transparent !important; border:none !important;
+    }
+    textarea { height:auto !important; max-height:none !important; overflow:visible !important; white-space:pre-wrap !important; }
+    @media print {
+      .no-print, .bar { display:none !important; }
+      @page { size: letter portrait; margin: 12mm 14mm 14mm 14mm; }
+      html, body { background:#fff !important; margin:0 !important; padding:0 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .as-sec { background:#1F4E79 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .as-sub { background:#2E75B6 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .as-field label { background:#E8F0F7 !important; color:#1a3a5c !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:system-ui,sans-serif;">
+    <strong style="font-size:13px;">HISTORIA CLÍNICA · Ache-Swift</strong>
+    <div style="display:flex;gap:8px;">
+      <button type="button" onclick="window.print()" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Imprimir / Guardar PDF</button>
+      <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Cerrar</button>
+    </div>
+  </div>
+  <div style="padding:12px 16px 24px;">${clone.outerHTML}</div>
+</body>
+</html>`;
+
+  const opened = openHtmlInPrintWindow(html, { title, width: 940, height: 1100 });
+  return opened != null || true;
+}
+
 function renderField(label: string, value?: unknown, full = false): string {
   const v = value != null && String(value).trim() ? String(value) : '—';
   return `<div class="field ${full ? 'full' : ''}"><label>${escapeHtml(label)}</label><div class="val">${escapeHtml(v)}</div></div>`;
@@ -328,38 +428,43 @@ export function printAcheSwiftHistoriaClinica(
   notaIn?: NotaMedicaNom004,
   profile?: UserProfile | null,
 ): void {
-  const nota = notaIn || parseNotaFromPatient(
-    patient.historiaClinicaNom004,
+  const nota = notaIn || parseNotaHydratedFromPatient(
+    patient,
     typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
   );
 
-  const acheData: Record<string, unknown> = (patient.acheSwift?.data as Record<string, unknown>) || {};
-  const sv = patient.signosVitales || {};
+  const acheData: Record<string, unknown> = {
+    ...((patient.acheSwift?.data as Record<string, unknown>) || {}),
+    ...((nota.acheSwiftData || {}) as Record<string, unknown>),
+  };
+  const names = clinicalNameParts(patient);
+  const sv = mergePatientSignos(patient, nota, 'ms');
   const soma = nota.somatometria || {};
 
-  const apellidoPaterno = patient.apellidoPaterno || (acheData.apellido_paterno as string) || '';
-  const apellidoMaterno = patient.apellidoMaterno || (acheData.apellido_materno as string) || '';
-  const nombres = patient.primerNombre || patient.nombre || (acheData.nombres as string) || '';
-  const edad = ageLabel(patient) || (acheData.edad as string) || (patient.edad ? `${patient.edad} años` : '—');
-  const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || (acheData.genero as string) || '—';
-  const curp = patient.curp || (acheData.curp as string) || '—';
-  const aseguradora = patient.aseguradora || (acheData.expediente as string) || 'Particular';
-  const poliza = patient.poliza || (acheData.n_poliza as string) || '—';
-  const fechaHc = patient.fechaIngreso || (acheData.fecha_hc as string) || new Date().toISOString().split('T')[0];
-  const fnac = patient.fechaNacimiento || (acheData.fnac as string) || '—';
-  const telefono = patient.telefono || (acheData.tel as string) || '—';
-  const direccion = patient.direccion || (acheData.direccion as string) || '—';
-  const alergias = patient.historiaClinicaNom004?.alergias || (acheData.alergias_lista as string) || 'Negadas';
+  const apellidoPaterno = firstNonEmpty(acheData.apellido_paterno, names.apellidoPaterno);
+  const apellidoMaterno = firstNonEmpty(acheData.apellido_materno, names.apellidoMaterno);
+  const nombres = firstNonEmpty(acheData.nombres, names.nombres);
+  const edad = ageLabel(patient) || firstNonEmpty(acheData.edad) || (patient.edad ? `${patient.edad} años` : '—');
+  const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : firstNonEmpty(patient.sexo, acheData.genero) || '—';
+  const curp = firstNonEmpty(patient.curp, acheData.curp) || '—';
+  const aseguradora = firstNonEmpty(patient.aseguradora, acheData.expediente) || 'Particular';
+  const poliza = firstNonEmpty(patient.poliza, acheData.n_poliza) || '—';
+  const fechaHc = firstNonEmpty(patient.fechaIngreso, acheData.fecha_hc) || new Date().toISOString().split('T')[0];
+  const fnac = firstNonEmpty(patient.fechaNacimiento, acheData.fnac) || '—';
+  const telefono = firstNonEmpty(patient.telefono, acheData.tel) || '—';
+  const direccion = firstNonEmpty(patient.direccion, acheData.direccion) || '—';
+  const alergias = firstNonEmpty(nota.alergias, acheData.alergias_lista, acheData.alergias) || 'Negadas';
+  const motivoPrint = firstClinicalText(patient, nota.motivoConsulta, acheData.motivo, patient.mecanismo);
+  const padecimientoPrint = firstNonEmpty(nota.padecimientoActual, acheData.padecimiento, acheData.padecimientoActual);
 
-  // Somatometría y signos
-  const peso = soma.peso || (acheData.peso as string) || (sv as { peso?: string }).peso || '—';
-  const talla = soma.talla || (acheData.talla as string) || (sv as { talla?: string }).talla || '—';
-  const imc = soma.imc || (acheData.imc as string) || (sv as { imc?: string }).imc || '—';
-  const pa = sv.ta || (acheData.pa as string) || '—';
-  const fc = sv.fc || (acheData.fc as string) || '—';
-  const fr = sv.fr || (acheData.fr as string) || '—';
-  const temp = sv.temp || (acheData.temp as string) || '—';
-  const sato2 = sv.satO2 || (acheData.sato2 as string) || '—';
+  const peso = firstNonEmpty(soma.peso, acheData.peso, sv.peso);
+  const talla = firstNonEmpty(soma.talla, acheData.talla, sv.talla);
+  const imc = firstNonEmpty(soma.imc, acheData.imc);
+  const pa = firstNonEmpty(sv.ta, acheData.pa);
+  const fc = firstNonEmpty(sv.fc, acheData.fc);
+  const fr = firstNonEmpty(sv.fr, acheData.fr);
+  const temp = firstNonEmpty(sv.temp, acheData.temp);
+  const sato2 = firstNonEmpty(sv.satO2, acheData.sato2);
 
   // Médico
   const medNombre = profile?.nombre || patient.notaFirma?.nombre || (acheData.med_nombre as string) || 'Médico de guardia';
@@ -479,14 +584,14 @@ export function printAcheSwiftHistoriaClinica(
     <!-- 2. MOTIVO DE CONSULTA -->
     <div class="sec">2. MOTIVO DE CONSULTA</div>
     <div class="grid">
-      ${renderField('Motivo principal', nota.motivoConsulta || (acheData.motivo as string) || patient.motivoAtencion, true)}
+      ${renderField('Motivo principal', motivoPrint, true)}
     </div>
 
     <!-- 3. PADECIMIENTO ACTUAL -->
     <div class="sec">3. PADECIMIENTO ACTUAL (Principio y Evolución)</div>
     <div class="sub">Incluir: inicio, evolución cronológica, características, tratamientos previos (convencionales / alternativos / tradicionales)</div>
     <div class="grid">
-      ${renderField('Descripción del padecimiento actual', nota.padecimientoActual || (acheData.padecimiento as string) || patient.notaMedica, true)}
+      ${renderField('Descripción del padecimiento actual', padecimientoPrint, true)}
     </div>
 
     <!-- 4. ANTECEDENTES HEREDOFAMILIARES -->
@@ -634,20 +739,33 @@ export function printAcheSwiftHistoriaClinica(
       ${renderField('SatO₂', sato2 ? `${sato2} %` : '—')}
     </div>
     <div class="grid">
-      ${exploracionHtml}
+      ${exploracionCapturada
+        ? renderField('Exploración física', exploracionCapturada, true)
+        : `
+      ${renderField('Habitus exterior (edad aparente, marcha, actitud, orientación x3, Glasgow)', acheData.habitus, true)}
+      ${renderField('Piel y anexos', acheData.ef_piel, true)}
+      ${renderField('Cabeza y cuello', acheData.ef_cabeza, true)}
+      ${renderField('Tórax / Pulmones', acheData.ef_torax, true)}
+      ${renderField('Cardiovascular', acheData.ef_cv, true)}
+      ${renderField('Abdomen', acheData.ef_abd, true)}
+      ${renderField('Genitales', acheData.ef_gen, true)}
+      ${renderField('Extremidades', acheData.ef_ext, true)}
+      ${renderField('Neurológico', acheData.ef_neuro, true)}
+      ${renderField('Columna / Músculo-esquelético', firstNonEmpty(acheData.ef_columna, nota.exploracionFisica), true)}
+        `}
     </div>
 
     <!-- 10. ESTUDIOS -->
     <div class="sec">10. RESULTADOS DE ESTUDIOS DE LABORATORIO, GABINETE Y OTROS</div>
     <div class="sub">Incluir estudios previos y actuales (fechas y hallazgos relevantes)</div>
     <div class="grid">
-      ${renderField('Estudios auxiliares', nota.estudiosAuxiliares || (acheData.estudios as string) || 'Sin estudios previos al momento del ingreso.', true)}
+      ${renderField('Estudios auxiliares', firstNonEmpty(nota.estudiosAuxiliares, acheData.estudios), true)}
     </div>
 
     <!-- 11. DIAGNÓSTICOS -->
     <div class="sec">11. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
     <div class="grid">
-      ${renderField('Diagnóstico(s) CIE-10 / Problemas clínicos', nota.diagnostico || (acheData.dx as string) || patient.diagnostico || 'Por determinar', true)}
+      ${renderField('Diagnóstico(s) CIE-10 / Problemas clínicos', firstNonEmpty(nota.diagnostico, acheData.dx, patient.diagnostico), true)}
       ${nota.codigoCie10 ? renderField('Código CIE-10', nota.codigoCie10, true) : ''}
     </div>
 
@@ -657,11 +775,11 @@ export function printAcheSwiftHistoriaClinica(
       <div class="prognostico-opts">
         <span><b>Pronóstico:</b></span>
         <span class="badge-prio" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">
-          ${escapeHtml(nota.pronostico || (acheData.pronostico as string) || 'Bueno para la vida y función')}
+          ${escapeHtml(firstNonEmpty(nota.pronostico, acheData.pronostico) || '—')}
         </span>
       </div>
       <div style="font-size:11px;color:#475569;margin-top:2px;">
-        <b>Fundamento:</b> ${escapeHtml((acheData.pronostico_fund as string) || 'Basado en estado clínico general, respuesta a tratamiento y ausencia de complicaciones inmediatas.')}
+        <b>Fundamento:</b> ${escapeHtml(firstNonEmpty(acheData.pronostico_fund) || '—')}
       </div>
     </div>
 
@@ -669,7 +787,7 @@ export function printAcheSwiftHistoriaClinica(
     <div class="sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
     <div class="sub">Farmacológico + no farmacológico + interconsultas + estudios + recomendaciones + cita de control</div>
     <div class="grid">
-      ${renderField('Plan de manejo', nota.tratamientoPlan || (acheData.plan as string) || '1. Dieta adecuada.\\n2. Reposo.\\n3. Vigilancia de signos vitales y datos de alarma.\\n4. Tratamiento médico sintomático prescrito.', true)}
+      ${renderField('Plan de manejo', firstNonEmpty(nota.tratamientoPlan, acheData.plan, acheData.plan_tratamiento), true)}
     </div>
 
     <!-- 14. MÉDICO TRATANTE Y ESTABLECIMIENTO -->

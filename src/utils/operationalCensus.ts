@@ -53,12 +53,10 @@ export function patientOperationalCensus(patients: Patient[]) {
   };
 }
 
-/** Siguiente paciente del turno: rojo en espera, luego cola, luego cualquier activo. */
+/** Siguiente paciente del turno: rojo en espera, luego el resto de la cola. */
 export function nextWaitingPatient(patients: Patient[]): Patient | null {
   const live = livePatients(patients);
   const redWaiting = live.find((p) => p.prioridad === 'Rojo' && isWaitingStatus(p.estado));
   if (redWaiting) return redWaiting;
-  const waiting = live.find((p) => isWaitingStatus(p.estado));
-  if (waiting) return waiting;
-  return live[0] ?? null;
+  return live.find((p) => isWaitingStatus(p.estado)) ?? null;
 }

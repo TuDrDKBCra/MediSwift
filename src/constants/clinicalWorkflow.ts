@@ -120,6 +120,50 @@ export function requiresAltaNote(patient: {
   return patient.estado === 'Hospitalizado' || patient.hospitalizado === true;
 }
 
+const GENERAL_MEDICINE_SPEC =
+  /medicina\s*general|medicina\s*familiar|consulta\s*privada|generalista|^general$/i;
+
+export function isGeneralMedicineStay(patient: { especialidad?: string }): boolean {
+  const spec = String(patient.especialidad || '').trim();
+  if (!spec) return true;
+  return GENERAL_MEDICINE_SPEC.test(spec);
+}
+
+/** Alta directa: ambulatorio o consulta de medicina general. Hospitalizados van con nota. */
+export function canQuickAlta(patient: {
+  estado?: string;
+  esAmbulatorio?: boolean;
+  hospitalizado?: boolean;
+  especialidad?: string;
+  anulado?: boolean;
+}): boolean {
+  if (patient.anulado || patient.estado === 'Alta') return false;
+  if (requiresAltaNote(patient)) return false;
+  const st = patient.estado;
+  if (st === 'Ambulatorio' || st === 'En espera de medicamentos') return true;
+  if (st === 'En consulta' || st === 'En Consulta') return isGeneralMedicineStay(patient);
+  return false;
+}
+
+export type DischargeAction =
+  | { kind: 'quick'; label: 'Alta' }
+  | { kind: 'withNote'; label: 'Alta con nota' };
+
+export function dischargeActionFor(patient: {
+  estado?: string;
+  esAmbulatorio?: boolean;
+  hospitalizado?: boolean;
+  especialidad?: string;
+  anulado?: boolean;
+}): DischargeAction | null {
+  if (patient.anulado || patient.estado === 'Alta') return null;
+  if (requiresAltaNote(patient) || patient.estado === 'Hospitalizado') {
+    return { kind: 'withNote', label: 'Alta con nota' };
+  }
+  if (canQuickAlta(patient)) return { kind: 'quick', label: 'Alta' };
+  return null;
+}
+
 /** Flags persistidos al registrar un ingreso. Default: ambulatorio (casilla hospitalizado desmarcada). */
 export function stayFlagsForAdmission(hospitalizado: boolean): {
   esAmbulatorio: boolean;

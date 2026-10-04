@@ -250,6 +250,17 @@ export function UrgenciasWorkspace({
                   profile={uiProfile}
                   onEditDemographics={onEditDemographics}
                   onStatusChange={onStatusChange}
+                  onOpenAltaNote={() => {
+                    try {
+                      localStorage.setItem(`mediswift_active_format_${activePatient.id}`, 'nota_egreso');
+                    } catch {}
+                    window.dispatchEvent(
+                      new CustomEvent('mediswift:open-format', {
+                        detail: { patientId: activePatient.id, formatId: 'nota_egreso' },
+                      }),
+                    );
+                    onTabChange('nota');
+                  }}
                   onDelete={onDeletePatient}
                   onClosePatient={() => onSelectPatient('')}
                   onPrevPatient={handlePrev}

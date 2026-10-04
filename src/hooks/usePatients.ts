@@ -149,33 +149,36 @@ export function usePatients(user: User | null) {
       },
     );
 
-    // 2. AcheSwift cloud: solo alta de folios que aún no existen en MediSwift.
-    // No pisa un expediente ya en /patients (cama, bitácora, finanzas, anulado).
+    // 2. Espejo hc_pacientes_global de MediSwift: alta y actualización por rev.
+    const applyCloudPatient = (patient: Patient) => {
+      patientMapRef.current.set(patient.id, patient);
+      setPatients(sortPatients(Array.from(patientMapRef.current.values())));
+    };
     const unsubHcGlobal = onSnapshot(
       collection(db, 'hc_pacientes_global'),
       (snapshot) => {
-        let changed = false;
-        snapshot.forEach((d) => {
-          const patientId = d.id;
-          if (patientMapRef.current.has(patientId)) return;
-          const raw = d.data() as Record<string, unknown>;
-          const asData = { ...raw, ...((raw.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
-          asData.id = patientId;
-          const converted = acheSwiftToMediSwiftPatient(asData, null);
-          converted.id = patientId;
-          patientMapRef.current.set(patientId, converted);
-          changed = true;
-          void AcheSwiftSyncService.saveAcheSwiftPayloadDirectly(db, patientId, asData).catch((err) => {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === 'removed') return;
+          const patientId = change.doc.id;
+          const raw = change.doc.data() as Record<string, unknown>;
+          const existing = patientMapRef.current.get(patientId);
+          void AcheSwiftSyncService.ingestAcheSwiftCloudPayload(db, patientId, raw, existing || null).then((converted) => {
+            if (converted) applyCloudPatient(converted);
+          }).catch((err) => {
             console.warn('Persistir HC AcheSwift en /patients:', err);
           });
         });
-        if (changed) {
-          setPatients(sortPatients(Array.from(patientMapRef.current.values())));
-        }
       },
       (err) => {
         console.warn('Firestore hc_pacientes_global listener:', err);
       },
+    );
+
+    // 2b. Nube nativa de AcheSwift (proyecto ache-swift): el alta allá llega acá.
+    const unsubAcheCloud = AcheSwiftSyncService.startAcheSwiftCloudListener(
+      db,
+      (id) => patientMapRef.current.get(id),
+      applyCloudPatient,
     );
 
     // 3. Escuchar en tiempo real la colección /cola_recepcion
@@ -215,6 +218,7 @@ export function usePatients(user: User | null) {
     return () => {
       unsubPatients();
       unsubHcGlobal();
+      unsubAcheCloud();
       unsubCola();
       unsubGlobalSync();
     };

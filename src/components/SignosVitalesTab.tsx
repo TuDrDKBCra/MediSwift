@@ -11,6 +11,11 @@ import { printTriageSheet, physicianFromProfile } from '../utils/clinicalPrint';
 import { logoUrl } from '../assets/brand';
 import { Printer, Activity, Heart, Sparkles } from '../constants/icons';
 import { TelemetryGlanceBar } from './clinical/TelemetryGlanceBar';
+import {
+  mergePatientSignos,
+  acheSwiftVitalsFromSignos,
+  overlayNonEmpty,
+} from '../utils/hydrateAcheSwiftSheet';
 
 interface Props {
   patient: Patient;
@@ -21,8 +26,9 @@ interface Props {
 }
 
 export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, profile }) => {
-  const [signos, setSignos] = useState<SignosVitales>(patient.signosVitales || {});
-  const hasData = useMemo(() => hasSignosData(patient.signosVitales), [patient.signosVitales]);
+  const mergedSignos = useMemo(() => mergePatientSignos(patient, patient.historiaClinicaNom004, 'ms'), [patient]);
+  const [signos, setSignos] = useState<SignosVitales>(mergedSignos);
+  const hasData = useMemo(() => hasSignosData(mergedSignos), [mergedSignos]);
   const lock = useSectionLock(hasData, readOnly, patient.id, { preferUnlocked: true });
   const physician = physicianFromProfile(profile);
 
@@ -35,8 +41,8 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
   const [evaDolor, setEvaDolor] = useState<number>(0);
 
   useEffect(() => {
-    setSignos(patient.signosVitales || {});
-  }, [patient.signosVitales, patient.id]);
+    setSignos(mergePatientSignos(patient, patient.historiaClinicaNom004, 'ms'));
+  }, [patient.signosVitales, patient.acheSwift?.rev, patient.id]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -44,12 +50,26 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
   };
 
   const handleSave = () => {
-    onSave({ id: patient.id, signosVitales: signos });
+    const savedAt = Date.now();
+    const asData = overlayNonEmpty(
+      (patient.acheSwift?.data || {}) as Record<string, unknown>,
+      acheSwiftVitalsFromSignos(signos),
+    );
+    onSave({
+      id: patient.id,
+      signosVitales: signos,
+      acheSwift: {
+        data: asData,
+        rev: savedAt,
+        savedAt: new Date(savedAt).toISOString(),
+        source: patient.acheSwift?.source || 'medi-swift',
+      },
+    });
     lock.lock();
   };
 
   const handleCancel = () => {
-    setSignos(patient.signosVitales || {});
+    setSignos(mergePatientSignos(patient, patient.historiaClinicaNom004, 'ms'));
     lock.cancelEdit();
   };
 

@@ -6,7 +6,8 @@ import { stripUndefined } from './firestore.ts';
 import { makeClinicalEvent, appendClinicalEvent, hasHistoriaClinicaInicial } from './clinicalEvents.ts';
 import { localDateISO } from './datetime.ts';
 import { applyInformeToHc, extractInformeClinical } from './informeHcMap.ts';
-import { parseMexicanFullName, formatPatientFullName } from './pdfFormHelpers.ts';
+import { parseMexicanFullName, formatPatientFullName, clinicalNameParts } from './pdfFormHelpers.ts';
+import { firstClinicalText, firstNonEmpty, mergePatientSignos, acheSwiftVitalsFromSignos } from './hydrateAcheSwiftSheet.ts';
 import { stayFlagsFromAcheSwift } from '../constants/clinicalWorkflow.ts';
 
 /**
@@ -561,14 +562,17 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
   const nom004 = acheSwiftToNom004(asData);
   const notaMedicaCompiled = compileNotaMedicaText(nom004);
 
+  const existingSv = existing?.signosVitales || {};
   const signosVitales: SignosVitales = {
-    ta: String(asData.pa || asData.sv_ta || existing?.signosVitales?.ta || ''),
-    fc: String(asData.fc || asData.sv_fc || existing?.signosVitales?.fc || ''),
-    fr: String(asData.fr || asData.sv_fr || existing?.signosVitales?.fr || ''),
-    temp: String(asData.temp || asData.sv_temp || existing?.signosVitales?.temp || ''),
-    satO2: String(asData.sato2 || asData.satO2 || asData.sv_sato2 || existing?.signosVitales?.satO2 || ''),
-    glucosa: String(asData.glucosa || asData.sv_glucosa || existing?.signosVitales?.glucosa || ''),
-    notasTriage: String(asData.habitus || existing?.signosVitales?.notasTriage || ''),
+    ta: firstNonEmpty(asData.pa, asData.sv_ta, existingSv.ta),
+    fc: firstNonEmpty(asData.fc, asData.sv_fc, existingSv.fc),
+    fr: firstNonEmpty(asData.fr, asData.sv_fr, existingSv.fr),
+    temp: firstNonEmpty(asData.temp, asData.sv_temp, existingSv.temp),
+    satO2: firstNonEmpty(asData.sato2, asData.satO2, asData.sv_sato2, existingSv.satO2),
+    glucosa: firstNonEmpty(asData.glucosa, asData.sv_glucosa, asData.dxt, existingSv.glucosa),
+    peso: firstNonEmpty(asData.peso, existingSv.peso),
+    talla: firstNonEmpty(asData.talla, existingSv.talla),
+    notasTriage: firstNonEmpty(existingSv.notasTriage),
   };
 
   // Preservar y mapear receta
@@ -744,12 +748,13 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
  */
 export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedicaNom004): AcheSwiftFormData {
   const hc = nom004 || patient.historiaClinicaNom004 || ({} as NotaMedicaNom004);
-  const sv = patient.signosVitales || {};
-  const names = (patient.primerNombre || patient.apellidoPaterno)
+  const sv = mergePatientSignos(patient, hc);
+  const nameParts = clinicalNameParts(patient);
+  const names = (nameParts.nombres || nameParts.apellidoPaterno)
     ? {
-        nombres: [patient.primerNombre, patient.segundoNombre].filter(Boolean).map((s) => s?.trim()).filter(Boolean).join(' '),
-        paterno: patient.apellidoPaterno || '',
-        materno: patient.apellidoMaterno || '',
+        nombres: nameParts.nombres,
+        paterno: nameParts.apellidoPaterno,
+        materno: nameParts.apellidoMaterno,
       }
     : splitFullName(patient.nombre);
   const preserved = { ...((patient.acheSwift?.data || {}) as AcheSwiftFormData) };
@@ -797,6 +802,7 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     n_siniestro: keep(patient.siniestro, preserved.n_siniestro),
     fecha_hc: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : localDateISO(),
 
+    ...acheSwiftVitalsFromSignos(sv),
     pa: keep(sv.ta, preserved.pa || preserved.sv_ta),
     sv_ta: keep(sv.ta, preserved.sv_ta),
     fc: keep(sv.fc, preserved.fc || preserved.sv_fc),
@@ -810,14 +816,26 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     sv_sato2: keep(sv.satO2, preserved.sv_sato2),
     glucosa: keep(sv.glucosa, preserved.glucosa || preserved.sv_glucosa),
     sv_glucosa: keep(sv.glucosa, preserved.sv_glucosa),
-    peso: keep(hc.somatometria?.peso, preserved.peso),
-    talla: keep(hc.somatometria?.talla, preserved.talla),
+    peso: keep(sv.peso || hc.somatometria?.peso, preserved.peso),
+    talla: keep(sv.talla || hc.somatometria?.talla, preserved.talla),
     imc: keep(hc.somatometria?.imc, preserved.imc),
     cintura: keep(hc.somatometria?.cintura, preserved.cintura),
     perimetroCefalico: keep(hc.somatometria?.perimetroCefalico, preserved.perimetroCefalico),
 
-    motivo: keep(hc.motivoConsulta, preserved.motivo || preserved.motivoConsulta),
-    motivoConsulta: keep(hc.motivoConsulta, preserved.motivoConsulta),
+    motivo: firstClinicalText(
+      patient,
+      hc.motivoConsulta,
+      preserved.motivo,
+      preserved.motivoConsulta,
+      patient.mecanismo,
+    ),
+    motivoConsulta: firstClinicalText(
+      patient,
+      hc.motivoConsulta,
+      preserved.motivoConsulta,
+      preserved.motivo,
+      patient.mecanismo,
+    ),
     padecimiento: keep(hc.padecimientoActual, preserved.padecimiento || preserved.padecimientoActual),
     padecimientoActual: keep(hc.padecimientoActual, preserved.padecimientoActual),
     padecimiento_informe: keep(hc.padecimientoActual, preserved.padecimiento_informe),
@@ -833,7 +851,7 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     ago: keep(hc.antecedentesGinecoObstetricos, preserved.ago),
     interrogatorio: keep(hc.interrogatorioAparatosSistemas, preserved.interrogatorio),
     interrogatorioAparatosSistemas: keep(hc.interrogatorioAparatosSistemas, preserved.interrogatorioAparatosSistemas),
-    habitus: keep(sv.notasTriage, preserved.habitus),
+    habitus: keep(hc.efStructured?.habitus, preserved.habitus),
     ef_piel: keep(hc.exploracionFisica, preserved.ef_piel),
     exploracionFisica: keep(hc.exploracionFisica, preserved.exploracionFisica),
     estudios: keep(hc.estudiosAuxiliares, preserved.estudios),

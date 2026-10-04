@@ -1,31 +1,24 @@
 ---
 name: deploy-seguro
-description: Proceso estricto de despliegue para MediSwift. Construye el código, previene errores, guarda en GitHub y sube a Firebase Hosting.
+description: >
+  Publica MediSwift en Firebase Hosting. Úsala cuando José diga publica,
+  sube, deploy o "ya quedó" referido a dejar la app en línea.
 ---
 
-# Habilidad: Deploy Seguro (MediSwift)
+# Deploy seguro (MediSwift)
 
-Sigue estos pasos EXACTOS cada vez que el usuario te pida "haz deploy" o publicar la app:
+Trabaja en `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad`.
 
-1. **Validación de Tipos (TypeScript)**
-   Ejecuta 	sc -b. Si arroja errores (ej. variables sin usar, problemas JSX), ARREGLA los errores editando los archivos problemáticos y vuelve a intentar. No puedes pasar al paso 2 si hay errores de TypeScript.
+1. Si el cambio toca la interfaz, sube el nombre de caché en `public/sw.js` (`mediswift-shell-vNN`, un número más que el actual).
+2. Ejecuta `npx tsc -b`. Si falla, corrige y repite. No sigas con errores.
+3. Ejecuta `npm run build`. Si Vite falla, corrige y repite.
+4. Revisa `git status`. Incluye en el commit solo los archivos de este cambio. No incluyas `.env`, `.env.local` ni `tools/dicom-bridge/service-account.json`.
+5. Commit con un mensaje que diga qué salió. Push a `main`. Si el push rechaza por historial remoto, detente y dilo.
+6. Publica solo hosting:
 
-2. **Compilación (Build)**
-   Ejecuta 
-pm run build. Esto empaquetará el código. Si falla el build de Vite, corrige el problema.
+```powershell
+npx firebase deploy --only hosting --project mediswift-hospital --non-interactive
+```
 
-3. **Control de Versiones (Git)**
-   Ejecuta git status. Si hay cambios pendientes:
-   - Haz git add .
-   - Haz git commit -m "chore: actualizacion y preparacion para deploy" (usa un mensaje descriptivo si hubo una tarea principal).
-   - Haz git push. (Si falla por conflictos, deten el proceso e informa al usuario).
-
-4. **Despliegue a Firebase**
-   Ejecuta irebase deploy --only hosting. Espera a que termine exitosamente y te devuelva la URL https://mediswift-hospital.web.app.
-
-5. **Verificación Visual**
-   Utiliza el sub-agente Browser Verifier (research agent) o la herramienta /browser si está disponible, pasándole la URL.
-   Instruye al subagente: *"Visita https://mediswift-hospital.web.app, toma un screenshot y confirma que no haya pantallas blancas ni errores 500"*.
-
-6. **Reporte Final**
-   Informa al usuario que el sistema está en vivo y funcional, mencionando brevemente los commits subidos.
+7. Di que está en línea solo si ese comando terminó bien y mostró https://mediswift-hospital.web.app. Si el build ya estaba hecho y falló la API de hosting, reintenta el deploy sin volver a construir.
+8. Resume en español qué se publicó. No afirmes una revisión visual que no hayas hecho en este turno.

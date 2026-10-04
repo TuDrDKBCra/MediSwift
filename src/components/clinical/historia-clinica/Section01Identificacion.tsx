@@ -224,6 +224,21 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
             </div>
           )}
 
+          <div className="as-grid border-t-0">
+            <AcheField
+              full
+              label="Padecimiento actual (informe → se copia a la historia clínica)"
+              name="padecimiento_informe"
+              type="textarea"
+              minRows={3}
+              value={data.padecimiento_informe}
+              onChange={(v) => onChangeField('padecimiento_informe', v)}
+              placeholder="Describa el padecimiento en el informe; se guarda también en la HC."
+              readOnly={readOnly}
+              printPreviewMode={printPreviewMode}
+            />
+          </div>
+
           {/* Sub-bloque CHUBB */}
           {(isChubb || (printPreviewMode && (data.tipo_padecimiento || data.referido || data.cie10))) && (
             <div className="as-grid as-g2 border-t-0" id="chubb_extra">

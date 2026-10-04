@@ -10680,10 +10680,20 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
   const docId = id || mDoc.id || String(Date.now());
   const hc = mDoc.historiaClinicaNom004 || {};
   const sv = mDoc.signosVitales || {};
+  const givenNames = [mDoc.primerNombre, mDoc.segundoNombre].filter(function (s) {
+    return s && String(s).trim();
+  }).map(function (s) { return String(s).trim(); }).join(' ');
+  const rawMotivo = String(hc.motivoConsulta || mDoc.motivoConsulta || '').trim();
+  const nameBag = [mDoc.primerNombre, mDoc.segundoNombre, mDoc.apellidoPaterno, mDoc.apellidoMaterno, mDoc.nombre, givenNames]
+    .join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const motivoTokens = rawMotivo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
+  const motivoEsNombre = motivoTokens.length > 0 && motivoTokens.length <= 4 && motivoTokens.every(function (t) {
+    return nameBag.indexOf(t) !== -1;
+  });
   const d = {
-    apellido_paterno: '',
-    apellido_materno: '',
-    nombres: mDoc.nombre || '',
+    apellido_paterno: mDoc.apellidoPaterno || '',
+    apellido_materno: mDoc.apellidoMaterno || '',
+    nombres: givenNames || '',
     nombre: mDoc.nombre || '',
     edad: mDoc.edad != null ? String(mDoc.edad) : '',
     genero: (mDoc.sexo === 'M' || mDoc.sexo === 'Masculino') ? 'Masculino' : ((mDoc.sexo === 'F' || mDoc.sexo === 'Femenino') ? 'Femenino' : (mDoc.sexo || '')),
@@ -10692,8 +10702,8 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     aseguradora: mDoc.aseguradora || '',
     dx: mDoc.diagnostico || hc.diagnostico || '',
     cie10: hc.codigoCie10 || '',
-    motivo: hc.motivoConsulta || mDoc.motivoConsulta || mDoc.notaMedica || '',
-    padecimiento: hc.padecimientoActual || mDoc.notaMedica || mDoc.motivoConsulta || '',
+    motivo: motivoEsNombre ? (mDoc.mecanismo || '') : rawMotivo,
+    padecimiento: hc.padecimientoActual || '',
     pa: sv.ta || '',
     fc: sv.fc || '',
     fr: sv.fr || '',

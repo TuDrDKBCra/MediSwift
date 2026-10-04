@@ -11,6 +11,7 @@ import {
 import { formatReceptionDateTime, formatWaitDuration, waitMinutesSince } from '../../utils/datetime';
 import { DateValue } from '../ui/DateValue';
 import { displayFolio } from '../../utils/patientFolio';
+import { isWaitingStatus } from '../../constants/patientStatus';
 
 interface Props {
   theme: Theme;
@@ -29,9 +30,9 @@ const TRIAGE_LEVELS = {
 
 export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }: Props) {
   const [query, setQuery] = useState('');
-  // Only show active patients in ER waiting for triage or attention
+  // Cola de espera: quien ya está en consulta, ambulatorio u hospitalizado no espera turno.
   const activePatients = useMemo(() => {
-    return patients.filter(p => !p.anulado && p.estado !== 'Alta' && (p.prioridad || p.estado === 'En sala de espera' || p.estado === 'Espera Triage'));
+    return patients.filter((p) => !p.anulado && p.estado !== 'Alta' && isWaitingStatus(p.estado));
   }, [patients]);
 
   const sortedPatients = useMemo(() => {

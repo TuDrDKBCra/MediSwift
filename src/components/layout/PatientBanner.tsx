@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Clock,
   CheckCircle,
+  FileText,
   X,
   ChevronLeft,
   ChevronRight,
@@ -20,6 +21,7 @@ import {
   getWorkflowTransitions,
   statusChoicesFor,
 } from '../../constants/patientStatus';
+import { dischargeActionFor } from '../../constants/clinicalWorkflow';
 import { displayFolio } from '../../utils/patientFolio';
 import { allergyAlertText } from '../../utils/patientAllergies';
 import { StaffAssignmentBar } from '../StaffAssignmentBar';
@@ -32,6 +34,8 @@ interface Props {
   canEditDemographics?: boolean;
   profile?: UserProfile | null;
   onStatusChange: (estado: Patient['estado']) => void;
+  /** Hospitalizados: abre la nota de egreso. Ambulatorio / consulta general usan Alta directa. */
+  onOpenAltaNote?: () => void;
   onDelete?: () => void;
   onEditDemographics?: () => void;
   onClosePatient?: () => void;
@@ -55,6 +59,7 @@ export function PatientBanner({
   canEditDemographics: _canEditDemographics,
   profile,
   onStatusChange,
+  onOpenAltaNote,
   onDelete: _onDelete,
   onEditDemographics: _onEditDemographics,
   onClosePatient,
@@ -87,6 +92,7 @@ export function PatientBanner({
   const { fecha, hora } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
   const transitions = getWorkflowTransitions(patient);
   const statusChoices = statusChoicesFor(patient);
+  const discharge = dischargeActionFor(patient);
 
   const { text: alergiasTexto, isAlert: tieneAlergias } = allergyAlertText(patient);
 
@@ -247,7 +253,29 @@ export function PatientBanner({
             <span className="text-xs text-slate-300 px-2 py-1 border border-slate-600 rounded">{patient.estado}</span>
           )}
 
-          {/* Mobile action dropdown removed */}
+          {canChangeStatus && discharge?.kind === 'quick' && (
+            <button
+              type="button"
+              onClick={() => onStatusChange('Alta')}
+              className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-50 px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 border border-emerald-500/80 shrink-0 transition shadow-xs cursor-pointer active:scale-95 min-h-[36px]"
+              title="Dar de alta: consulta de medicina general o atención ambulatoria"
+            >
+              <CheckCircle className="w-3.5 h-3.5" />
+              <span>Alta</span>
+            </button>
+          )}
+          {canChangeStatus && discharge?.kind === 'withNote' && (
+            <button
+              type="button"
+              onClick={() => onOpenAltaNote?.()}
+              disabled={!onOpenAltaNote}
+              className="inline-flex items-center gap-1.5 text-xs font-black text-white px-2.5 py-1.5 rounded-xl bg-[#0B2F64] hover:bg-[#163a73] border border-sky-400/50 shrink-0 transition shadow-xs cursor-pointer active:scale-95 min-h-[36px] disabled:opacity-50"
+              title="Alta hospitalaria: primero la nota de egreso"
+            >
+              <FileText className="w-3.5 h-3.5 text-sky-200" />
+              <span>Alta con nota</span>
+            </button>
+          )}
 
           {/* Botón Salir del Expediente con Alto Contraste y Claridad */}
           {onClosePatient && (
@@ -336,7 +364,7 @@ export function PatientBanner({
                   ⏳ {transitions.authRequiredOption.label}
                 </button>
               )}
-              {transitions.primaryNext && (
+              {transitions.primaryNext && transitions.primaryNext.status !== 'Alta' && (
                 <button
                   type="button"
                   onClick={() => onStatusChange(transitions.primaryNext!.status)}

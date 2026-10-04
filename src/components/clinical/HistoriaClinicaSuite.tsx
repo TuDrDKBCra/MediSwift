@@ -5,13 +5,18 @@ import type { Patient, Theme, RecetaItem } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import {
   compileNotaMedicaText,
-  parseNotaFromPatient,
   autorellenarNegados,
   emptyNotaNom004,
   NOM004_SECTIONS,
   type NotaMedicaNom004,
   type PediatricoInfo,
 } from '../../types/nom004';
+import {
+  parseNotaHydratedFromPatient,
+  mergeAcheSwiftForSave,
+  retainAcheSwiftFicha,
+  mergePatientSignos,
+} from '../../utils/hydrateAcheSwiftSheet';
 import { useClinicalPredictions } from '../../hooks/useClinicalPredictions';
 import { useSectionLock } from '../../hooks/useSectionLock';
 import { hasNotaData } from '../../utils/sectionData';
@@ -25,6 +30,7 @@ import { displayFolio } from '../../utils/patientFolio';
 import { allergyAlertText } from '../../utils/patientAllergies';
 import {
   Printer,
+  FileText,
   AlertTriangle,
   User,
   Heart,
@@ -59,8 +65,9 @@ import { AcheSwiftHistoriaClinicaSheet } from './AcheSwiftHistoriaClinicaSheet';
 import { autorellenarNegadosAcheSwift } from './historia-clinica/useHistoriaClinicaState';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
-import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica } from '../../utils/clinicalPrint';
+import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica, printNativeAcheSwiftSheet } from '../../utils/clinicalPrint';
 import { makeClinicalEvent, appendClinicalEvent } from '../../utils/clinicalEvents';
+import { requiresAltaNote } from '../../constants/clinicalWorkflow';
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import type {
   SoapMacro,
@@ -128,8 +135,8 @@ export function HistoriaClinicaSuite(props: Props) {
   const { patient, onSave, theme, readOnly, profile } = props;
   const { motivos } = useClinicalPredictions(profile?.uid);
   const [nota, setNota] = useState<NotaMedicaNom004>(() =>
-    parseNotaFromPatient(
-      patient.historiaClinicaNom004,
+    parseNotaHydratedFromPatient(
+      patient,
       typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
     ),
   );
@@ -196,6 +203,16 @@ export function HistoriaClinicaSuite(props: Props) {
     // 2. Conmutar el documento activo en el lienzo
     setActiveDocumentId(formatId);
   };
+
+  useEffect(() => {
+    const onOpenFormat = (event: Event) => {
+      const detail = (event as CustomEvent<{ patientId?: string; formatId?: string }>).detail;
+      if (!detail?.formatId || detail.patientId !== patient.id) return;
+      handleSelectFormatInCanvas(detail.formatId);
+    };
+    window.addEventListener('mediswift:open-format', onOpenFormat);
+    return () => window.removeEventListener('mediswift:open-format', onOpenFormat);
+  }, [patient.id, nota]);
 
   const [showResumenModal, setShowResumenModal] = useState(false);
   const [showFormatEditorModal, setShowFormatEditorModal] = useState(false);
@@ -403,7 +420,7 @@ export function HistoriaClinicaSuite(props: Props) {
       return;
     }
 
-    let next = parseNotaFromPatient(patient.historiaClinicaNom004, legacyNota);
+    let next = parseNotaHydratedFromPatient(patient, legacyNota);
     if (switchingPatient) {
       try {
         const raw = localStorage.getItem(`mediswift_draft_hc_${patient.id}`);
@@ -411,7 +428,10 @@ export function HistoriaClinicaSuite(props: Props) {
           const draft = JSON.parse(raw) as { nota?: NotaMedicaNom004; updatedAt?: number };
           const serverAt = typeof patient.hcAutosavedAt === 'number' ? patient.hcAutosavedAt : 0;
           if (draft.nota && typeof draft.updatedAt === 'number' && draft.updatedAt > serverAt) {
-            next = parseNotaFromPatient(draft.nota, legacyNota);
+            next = parseNotaHydratedFromPatient(
+              { ...patient, historiaClinicaNom004: draft.nota },
+              legacyNota,
+            );
           }
         }
       } catch {
@@ -485,6 +505,11 @@ export function HistoriaClinicaSuite(props: Props) {
           }
 
           try {
+            const asData = mergeAcheSwiftForSave(patient, payload);
+            const signosVitales = mergePatientSignos(
+              { ...patient, acheSwift: { data: asData, rev: savedAt, savedAt: new Date(savedAt).toISOString(), source: patient.acheSwift?.source || 'medi-swift' } },
+              payload,
+            );
             await setDoc(
               doc(db, 'patients', patient.id),
               stripUndefined({
@@ -492,6 +517,13 @@ export function HistoriaClinicaSuite(props: Props) {
                 notaMedica: compiled,
                 historiaClinicaCompleta: compiled.trim().length > 0,
                 hcAutosavedAt: savedAt,
+                signosVitales,
+                acheSwift: {
+                  data: asData,
+                  rev: savedAt,
+                  savedAt: new Date(savedAt).toISOString(),
+                  source: patient.acheSwift?.source || 'medi-swift',
+                },
               }),
               { merge: true },
             );
@@ -1054,6 +1086,12 @@ export function HistoriaClinicaSuite(props: Props) {
         notaMedica: '',
         historiaClinicaCompleta: false,
         notaCerrada: false,
+        acheSwift: {
+          data: retainAcheSwiftFicha(patient.acheSwift?.data),
+          rev: Date.now(),
+          savedAt: new Date().toISOString(),
+          source: 'medi-swift',
+        },
         bitacora: appendAudit(patient, {
           ...actor,
           action: 'nota',
@@ -1107,11 +1145,24 @@ export function HistoriaClinicaSuite(props: Props) {
         ...nota,
         tipoModalidad: modalidad,
       };
+      const savedAt = Date.now();
+      const asData = mergeAcheSwiftForSave(patient, payload);
+      const signosVitales = mergePatientSignos(
+        { ...patient, acheSwift: { data: asData, rev: savedAt, savedAt: new Date(savedAt).toISOString(), source: patient.acheSwift?.source || 'medi-swift' } },
+        payload,
+      );
       const updatedPatient = {
         id: patient.id,
         historiaClinicaNom004: payload,
         notaMedica: compiled,
         historiaClinicaCompleta: complete,
+        signosVitales,
+        acheSwift: stripUndefined({
+          data: asData,
+          rev: savedAt,
+          savedAt: new Date(savedAt).toISOString(),
+          source: patient.acheSwift?.source || 'medi-swift',
+        }),
       };
 
       await onSavePatient(updatedPatient);
@@ -1148,7 +1199,7 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   const handleCancel = () => {
-    setNota(parseNotaFromPatient(patient.historiaClinicaNom004, legacyNota));
+    setNota(parseNotaHydratedFromPatient(patient, legacyNota));
     lock.cancelEdit();
   };
 
@@ -1172,10 +1223,10 @@ export function HistoriaClinicaSuite(props: Props) {
         profile,
         nota,
       });
-      if (!success) {
+      if (!success && !printNativeAcheSwiftSheet({ title: `Historia Clínica — ${patient.nombre || 'Paciente'}` })) {
         printAcheSwiftHistoriaClinica(patient, nota, profile);
       }
-    } else {
+    } else if (!printNativeAcheSwiftSheet({ title: `Historia Clínica — ${patient.nombre || 'Paciente'}` })) {
       printAcheSwiftHistoriaClinica(patient, nota, profile);
     }
   };
@@ -1185,8 +1236,10 @@ export function HistoriaClinicaSuite(props: Props) {
     const currentVals = customFormatValues[activeDocumentId] || activeTemplateDef.defaultFields;
     try {
       const actor = actorFromProfile(profile);
+      const isEgreso = activeDocumentId === 'nota_egreso';
+      const altaHospitalaria = isEgreso && requiresAltaNote(patient);
       const event = makeClinicalEvent({
-        type: 'otro',
+        type: isEgreso ? 'nota_alta' : 'otro',
         title: activeTemplateDef.title || activeTemplateDef.headerTitle,
         body: JSON.stringify(currentVals),
         createdBy: actor.actorNombre,
@@ -1213,19 +1266,28 @@ export function HistoriaClinicaSuite(props: Props) {
       const updatedBitacora = appendAudit(patient, {
         ...actor,
         action: 'edicion',
-        detalle: `Registró documento clínico oficial: ${activeTemplateDef.title}`,
+        detalle: isEgreso
+          ? 'Registró nota de alta hospitalaria'
+          : `Registró documento clínico oficial: ${activeTemplateDef.title}`,
       });
 
-      onSave({
+      const payload: Partial<Patient> & { id: string } = {
         id: patient.id,
         eventosClinicos: updatedEvents,
         bitacora: updatedBitacora,
-      });
+      };
+      if (altaHospitalaria) {
+        payload.estado = 'Alta';
+      }
+
+      onSave(payload);
 
       triggerNotification({
         type: 'success',
-        title: 'Formato Guardado en Expediente',
-        message: `«${activeTemplateDef.title}» guardado y asentado con éxito.`,
+        title: altaHospitalaria ? 'Alta hospitalaria' : 'Formato Guardado en Expediente',
+        message: altaHospitalaria
+          ? 'Nota de alta guardada. El paciente queda en Alta.'
+          : `«${activeTemplateDef.title}» guardado y asentado con éxito.`,
       });
     } catch (e) {
       console.error('Error al guardar formato en lienzo:', e);
@@ -1570,15 +1632,30 @@ export function HistoriaClinicaSuite(props: Props) {
               </button>
             )}
 
-            {/* Imprimir */}
+            {/* Imprimir la hoja activa (AcheSwift / formato). Un control por acción. */}
             <button
               type="button"
-              onClick={() => ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile)}
+              onClick={handlePrintCurrentDocument}
               className="py-1 px-3 rounded-md text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 min-h-[36px]"
-              title="Generar y previsualizar expediente clínico en PDF"
+              title="Imprimir la hoja clínica abierta"
             >
               <Printer className="w-3.5 h-3.5 text-[#1F4E79] dark:text-blue-400" />
               <span>Imprimir</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsSplitInsuranceOpen((open) => !open)}
+              aria-pressed={isSplitInsuranceOpen}
+              className={`py-1 px-3 rounded-md text-xs font-bold flex items-center gap-1.5 min-h-[36px] ${
+                isSplitInsuranceOpen
+                  ? 'bg-[#0B2F64] text-white shadow-xs'
+                  : 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+              title="Crear informe médico de aseguradora"
+            >
+              <FileText className={`w-3.5 h-3.5 ${isSplitInsuranceOpen ? 'text-white' : 'text-[#1F4E79] dark:text-blue-400'}`} />
+              <span>Informe médico</span>
             </button>
 
             {/* Menú Herramientas Discreto */}
@@ -1631,32 +1708,24 @@ export function HistoriaClinicaSuite(props: Props) {
                       type="button"
                       onClick={() => {
                         setConsultMenuOpen(false);
-                        setIsSplitInsuranceOpen(true);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Informe Aseguradora
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
                         setShowResumenModal(true);
                       }}
                       className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       Resumen SOAP
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
-                        handlePrintCurrentDocument();
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Imprimir Documento
-                    </button>
+                    {!activeTemplateDef && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConsultMenuOpen(false);
+                          void ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
+                        }}
+                        className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        PDF expediente
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -1727,9 +1796,11 @@ export function HistoriaClinicaSuite(props: Props) {
               saveLabel={
                 isManualSaving
                   ? 'Guardando…'
-                  : activeTemplateDef
-                    ? 'Guardar formato'
-                    : 'Guardar'
+                  : activeDocumentId === 'nota_egreso' && requiresAltaNote(patient)
+                    ? 'Guardar y dar de alta'
+                    : activeTemplateDef
+                      ? 'Guardar formato'
+                      : 'Guardar'
               }
             />
 

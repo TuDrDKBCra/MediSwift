@@ -1,5 +1,5 @@
 import type { Firestore } from 'firebase/firestore';
-import { collection, doc, getDoc, getDocs, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import type { Patient } from '../types.ts';
 import {
   type AcheSwiftFormData,
@@ -260,6 +260,113 @@ export class AcheSwiftSyncService {
       console.error('Error saving patient directly to Firestore:', err);
       throw err;
     }
+  }
+
+  /**
+   * Une un documento de hc_pacientes_global (AcheSwift o espejo) en /patients de MediSwift.
+   * Respeta rev: no pisa un expediente más nuevo. Conserva cama, bitácora y anulado.
+   */
+  public static parseAcheSwiftCloudDoc(
+    docId: string,
+    raw: Record<string, unknown>,
+  ): AcheSwiftFormData {
+    const nested = (raw.data as AcheSwiftFormData) || {};
+    return {
+      ...raw,
+      ...nested,
+      id: String(nested.id || raw.folio || raw.id || docId),
+      folio: String(nested.folio || raw.folio || raw.id || docId),
+      nombre: String(nested.nombre || raw.nombre || ''),
+      rev: Number(nested.rev || raw.rev || 0) || undefined,
+    };
+  }
+
+  public static incomingRevIsStale(incomingRev: number, existing?: Patient | null): boolean {
+    if (!existing) return false;
+    if (!incomingRev) return true;
+    const existingRev = Number(existing.rev || existing.acheSwift?.rev || 0);
+    if (!existingRev) return false;
+    return incomingRev <= existingRev;
+  }
+
+  public static async ingestAcheSwiftCloudPayload(
+    db: Firestore,
+    docId: string,
+    raw: Record<string, unknown>,
+    existing?: Patient | null,
+  ): Promise<Patient | null> {
+    if (!db || !docId) return null;
+    let current = existing || null;
+    if (!current) {
+      try {
+        const snap = await getDoc(doc(db, 'patients', docId));
+        if (snap.exists()) current = { id: snap.id, ...snap.data() } as Patient;
+      } catch {
+        /* lectura previa opcional */
+      }
+    }
+    if (current?.anulado) return null;
+    const asFormData = this.parseAcheSwiftCloudDoc(docId, raw);
+    const incomingRev = Number(asFormData.rev || 0);
+    if (this.incomingRevIsStale(incomingRev, current)) return null;
+    try {
+      const converted = acheSwiftToMediSwiftPatient(asFormData, current);
+      converted.id = docId;
+      if (converted.acheSwift) {
+        converted.acheSwift.source = current ? (current.acheSwift?.source || 'ache-swift') : 'import';
+      }
+      await this.syncPatientDirectlyToFirestore(db, converted, incomingRev || Date.now());
+      return converted;
+    } catch (err) {
+      console.warn('Ingest AcheSwift cloud:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Escucha hc_pacientes_global del proyecto ache-swift y lo refleja en MediSwift.
+   * Pacientes nuevos y actualizaciones con rev mayor entran sin importar dónde se crearon.
+   */
+  public static startAcheSwiftCloudListener(
+    msDb: Firestore,
+    getExisting: (id: string) => Patient | undefined,
+    onPatient: (patient: Patient) => void,
+  ): () => void {
+    let unsub: (() => void) | null = null;
+    let cancelled = false;
+
+    void getAcheSwiftBridge().then((bridge) => {
+      if (!bridge?.db || cancelled) return;
+      try {
+        unsub = onSnapshot(
+          collection(bridge.db, 'hc_pacientes_global'),
+          (snapshot) => {
+            snapshot.docChanges().forEach((change) => {
+              if (change.type === 'removed') return;
+              const id = change.doc.id;
+              const raw = change.doc.data() as Record<string, unknown>;
+              void this.ingestAcheSwiftCloudPayload(msDb, id, raw, getExisting(id) || null).then((patient) => {
+                if (patient) onPatient(patient);
+              });
+            });
+          },
+          (err) => {
+            console.warn('Listener AcheSwift hc_pacientes_global:', err);
+          },
+        );
+      } catch (err) {
+        console.warn('No se pudo abrir el listener AcheSwift:', err);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      try {
+        unsub?.();
+      } catch {
+        /* ignore */
+      }
+    };
   }
 
   /**

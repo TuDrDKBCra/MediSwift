@@ -409,6 +409,33 @@ assert(!bareSheetMarkup.includes('<iframe'), 'Adversarial: Zero <iframe> tags re
 assert(!sheetMarkupDefault.includes('<iframe'), 'Adversarial: Zero <iframe> tags rendered in default sheet');
 assert(!sheetMarkupPreview.includes('<iframe'), 'Adversarial: Zero <iframe> tags rendered in preview sheet');
 
+// 2.8b Native visor hydrates AcheSwift payload (no iframe) over NOM-004 stubs
+const acheMotivo = 'Accidente automovilistico impacto por alcance por tractocamión y frontal';
+const achePad =
+  'Acude paciente masculino por accidente automovilístico de tipo impacto por alcance.';
+const sheetHydratedAche = renderToStaticMarkup(
+  React.createElement(AcheSwiftHistoriaClinicaSheet, {
+    patient: {
+      ...mockMalePatient,
+      acheSwift: {
+        data: { motivo: acheMotivo, padecimiento: achePad },
+        rev: 1,
+        savedAt: '2026-09-28T06:38:46.422Z',
+        source: 'ache-swift',
+      },
+    },
+    nota: {
+      ...mockNota,
+      motivoConsulta: 'Fabián',
+      padecimientoActual: 'Si',
+      acheSwiftData: { motivo: 'Fabián', padecimiento: 'Si' },
+    },
+  }),
+);
+assert(sheetHydratedAche.includes(acheMotivo), 'Native sheet shows patient.acheSwift.data.motivo, not the NOM-004 stub');
+assert(sheetHydratedAche.includes(achePad), 'Native sheet shows patient.acheSwift.data.padecimiento');
+assert(!sheetHydratedAche.includes('<iframe'), 'Hydrated native sheet still has zero iframe tags');
+
 // 2.9 Adversarial: Extreme text payload in AutoExpandTextarea
 const extremeUnicodeText = '🚨 PACIENTE EN ESTADO CRÍTICO: \u200B\u200B Presión arterial 180/110 mmHg. \n\t\r Doble salto de línea y caracteres especiales: <script>alert("xss")</script> & <html>';
 const extremeTextareaMarkup = renderToStaticMarkup(
