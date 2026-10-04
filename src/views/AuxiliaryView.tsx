@@ -13,9 +13,10 @@ import { BandejaRadiografias } from '../components/dicom/BandejaRadiografias';
 interface Props {
   theme: Theme;
   type: 'laboratorio' | 'imagenologia';
+  onTypeChange?: (type: 'laboratorio' | 'imagenologia') => void;
 }
 
-export const AuxiliaryView: React.FC<Props> = ({ theme, type }) => {
+export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) => {
   const { profile } = useAuth();
   const { requests, loading, completeRequest } = useAuxiliaryRequests(undefined, type);
   const [selectedReq, setSelectedReq] = useState<AuxiliaryRequest | null>(null);
@@ -65,14 +66,45 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type }) => {
         <DicomViewer url={viewingDicomUrl} onClose={() => setViewingDicomUrl(null)} />
       )}
       {type === 'imagenologia' && <BandejaRadiografias theme={theme} />}
-      <header className="flex items-center gap-3">
-        <div className={`p-3 rounded-xl ${theme.panel} ${theme.border} border shadow-sm`}>
-          <Icon className="w-6 h-6 text-mdc-teal" />
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className={`p-3 rounded-xl ${theme.panel} ${theme.border} border shadow-sm`}>
+            <Icon className="w-6 h-6 text-mdc-teal" />
+          </div>
+          <div>
+            <h1 className={`text-2xl font-black ${theme.text}`}>{title}</h1>
+            <p className={theme.muted}>Gestión de solicitudes y captura de resultados.</p>
+          </div>
         </div>
-        <div>
-          <h1 className={`text-2xl font-black ${theme.text}`}>{title}</h1>
-          <p className={theme.muted}>Gestión de solicitudes y captura de resultados.</p>
-        </div>
+
+        {onTypeChange && (
+          <div className="flex bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl border border-slate-300 dark:border-slate-700 shadow-xs">
+            <button
+              type="button"
+              onClick={() => onTypeChange('laboratorio')}
+              className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold rounded-lg transition ${
+                type === 'laboratorio'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              Laboratorio
+            </button>
+            <button
+              type="button"
+              onClick={() => onTypeChange('imagenologia')}
+              className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold rounded-lg transition ${
+                type === 'imagenologia'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              Imagenología
+            </button>
+          </div>
+        )}
       </header>
 
       {loading ? (

@@ -4,6 +4,7 @@ import { HisPanel } from '../components/ui/HisPanel';
 import { getStockLevel } from '../utils/stockLevel';
 import { parsePharmacyExcel } from '../utils/pharmacyImport';
 import { Upload, Search, AlertTriangle, Package, Printer } from '../constants/icons';
+import { ShoppingCart } from 'lucide-react';
 import { PharmacyRequestsPanel } from '../components/pharmacy/PharmacyRequestsPanel';
 import type { PharmacyRequest } from '../types/pharmacy';
 import { evaluateLotStatus, getExpiringLotsAlert } from '../services/pharmacy/inventoryAlertEngine.ts';
@@ -34,6 +35,7 @@ interface Props {
   onDispatchRequest?: (request: PharmacyRequest, options?: { adminOverride?: boolean }) => Promise<void>;
   onNotify?: (text: string, type?: 'success' | 'error' | 'warning') => void;
   userRole?: string;
+  onNavigateToPurchases?: () => void;
 }
 
 /** Código internacional / ATC (usa codigo del inventario). */
@@ -98,6 +100,7 @@ export function PharmacyView({
   onDispatchRequest,
   onNotify,
   userRole,
+  onNavigateToPurchases,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
@@ -466,6 +469,17 @@ export function PharmacyView({
                 <Upload className="w-4 h-4" strokeWidth={1.75} />
                 {importing ? 'Importando…' : 'Importar Excel'}
               </button>
+              {onNavigateToPurchases && (
+                <button
+                  type="button"
+                  onClick={onNavigateToPurchases}
+                  className="his-btn-secondary"
+                  title="Ir a órdenes de compra y abastecimiento de insumos"
+                >
+                  <ShoppingCart className="w-4 h-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+                  <span>Compras / Proveedores</span>
+                </button>
+              )}
             </>
           )
         }

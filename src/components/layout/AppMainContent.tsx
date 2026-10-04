@@ -338,6 +338,7 @@ export function AppMainContent({
                   onCancelRequest={onCancelPharmacyRequest}
                   onDispatchRequest={onDispatchPharmacyRequest}
                   onNotify={triggerNotification}
+                  onNavigateToPurchases={allowedSections.includes('compras') ? () => onNavigate('compras') : undefined}
               />
             </SuspenseWithRetry>
           </ClinicalErrorBoundary>
@@ -361,6 +362,7 @@ export function AppMainContent({
               <AuxiliaryView
                 theme={theme}
                 type={activeSection}
+                onTypeChange={(t) => onNavigate(t)}
               />
             </SuspenseWithRetry>
           </ClinicalErrorBoundary>
