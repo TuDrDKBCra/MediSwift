@@ -23,7 +23,7 @@ Traduce la frase a una labor y no mezcles labores en el mismo cambio.
 | se ve, acomoda botones, estética, visor | apariencia | El visor recorre con browser-use. Un control por acción. HIS/EMR sobre lo que ya existe. |
 
 Si el mensaje mezcla dos labores, haz la primera y di cuál queda pendiente.
-Si no dijo "publica", el cambio se queda en la máquina.
+Realiza deploy a Firebase al terminar cualquier cambio solicitado, salvo que José pida explícitamente en el prompt no hacerlo.
 
 ## Agentes
 

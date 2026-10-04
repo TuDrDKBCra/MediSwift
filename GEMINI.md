@@ -16,5 +16,6 @@ Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwi
 - **Borrado Lógico (Soft Delete)**: Los documentos médicos nunca se borran por completo de la base de datos (hard delete), sino que se marcan como inactivos, conservando quién y cuándo los eliminó.
 
 ## 4. Despliegues y Control de Versiones
-- Nunca despliegues cambios directamente sin verificar primero TypeScript (	sc -b), errores de linter y guardar en Git.
+- **Despliegue al finalizar**: Realizar deploy a Firebase Hosting al terminar cualquier cambio solicitado, salvo que José pida explícitamente en el prompt no hacerlo.
+- Nunca despliegues cambios directamente sin verificar primero TypeScript (tsc -b), errores de linter y guardar en Git.
 - Para realizar despliegues, usa la habilidad deploy-seguro.
