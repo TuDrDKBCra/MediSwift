@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import type { Theme } from '../types';
 import {
   useAppConfig,
@@ -8,15 +8,12 @@ import {
   type AppConfig,
   type DefaultLanding,
   type ThemePreset,
-  type FontFamily,
-  type IconWeight,
-  type IconStyle,
 } from '../hooks/useAppConfig';
 import { APP_SECTIONS, type AppSection } from '../constants/navigation';
 import { CONFIGURABLE_SECTIONS, ROLE_LABELS, defaultConfigurableSections } from '../constants/permissions';
 import type { UserRole } from '../types/auth';
 import { db } from '../lib/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDocs, collection } from 'firebase/firestore';
 import {
   Settings2,
   Building2,
@@ -26,19 +23,28 @@ import {
   Undo,
   RefreshCw,
   Palette,
-  Type,
   Maximize,
   Activity,
-  Shapes,
   Bed,
   Plus,
   Trash2,
+  User,
+  Stethoscope,
+  Download,
+  Upload,
+  Lock,
+  CheckCircle2,
+  AlertTriangle,
+  Check,
+  RotateCcw,
+  FileText,
 } from '../constants/icons';
 import { AseguradorasAdminView } from './AseguradorasAdminView';
 import { EspecialidadesAdminPanel } from '../components/admin/EspecialidadesAdminPanel';
 import { RoleAccessMatrix } from '../components/admin/RoleAccessMatrix';
 import { useBedContext } from '../contexts/BedContext';
 import { BedFormModal } from '../components/census/BedModals';
+import { HOSPITAL_NAME, HOSPITAL_ADDRESS } from '../constants/hospitalBranding';
 
 const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: string[] }[] = [
   { id: 'classic', name: 'Clásico Marino', desc: 'Institucional MediSwift', swatch: ['#1a2e4a', '#2ec4b6', '#0077b6'] },
@@ -55,54 +61,166 @@ const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: stri
   { id: 'coral', name: 'Coral', desc: 'Energético y legible', swatch: ['#7c2d12', '#fb923c', '#ea580c'] },
 ];
 
-const FONT_OPTIONS: { id: FontFamily; name: string; desc: string; css: string }[] = [
-  { id: 'plus-jakarta', name: 'Plus Jakarta Sans', desc: 'Institucional formal (predeterminada)', css: '"Plus Jakarta Sans", sans-serif' },
-  { id: 'ibm-plex', name: 'IBM Plex Sans', desc: 'Clínica de alta precisión', css: '"IBM Plex Sans", sans-serif' },
-  { id: 'inter', name: 'Inter', desc: 'Moderna digital', css: 'Inter, sans-serif' },
-  { id: 'roboto', name: 'Roboto', desc: 'Reportes y legibilidad', css: 'Roboto, sans-serif' },
-  { id: 'nunito', name: 'Nunito', desc: 'Amigable redondeada', css: 'Nunito, sans-serif' },
-  { id: 'atkinson', name: 'Atkinson Hyperlegible', desc: 'Máxima accesibilidad', css: 'Atkinson Hyperlegible, sans-serif' },
-  { id: 'source-sans', name: 'Source Sans 3', desc: 'Clara para pantallas', css: '"Source Sans 3", sans-serif' },
-  { id: 'open-sans', name: 'Open Sans', desc: 'Neutral universal', css: '"Open Sans", sans-serif' },
-  { id: 'lato', name: 'Lato', desc: 'Equilibrada y limpia', css: 'Lato, sans-serif' },
-  { id: 'manrope', name: 'Manrope', desc: 'Geométrica moderna', css: 'Manrope, sans-serif' },
-  { id: 'dm-sans', name: 'DM Sans', desc: 'Compacta y nítida', css: '"DM Sans", sans-serif' },
-  { id: 'jetbrains', name: 'JetBrains Mono', desc: 'Códigos y monospaciada', css: '"JetBrains Mono", monospace' },
-];
+export interface MedicoPrefill {
+  med_nombre: string;
+  med_cedula: string;
+  med_universidad: string;
+  med_caracter: string;
+  med_sello: string;
+  med_estab: string;
+  med_dom: string;
+  habitus: string;
+  plan: string;
+  pronostico: string;
+  pronostico_fund: string;
+  estudios: string;
+}
 
-const WEIGHT_OPTIONS: { id: IconWeight; name: string }[] = [
-  { id: 'light', name: 'Finos' },
-  { id: 'regular', name: 'Regulares' },
-  { id: 'bold', name: 'Gruesos' },
-  { id: 'heavy', name: 'Extra' },
-];
+export interface MedicoCatalogItem {
+  id: string;
+  nombre: string;
+  cedula: string;
+  universidad?: string;
+  caracter: string;
+  activo?: boolean;
+  createdAt?: string;
+}
 
-const STYLE_OPTIONS: { id: IconStyle; name: string; desc: string }[] = [
-  { id: 'outline', name: 'Contorno', desc: 'Líneas clásicas (Lucide)' },
-  { id: 'soft', name: 'Suave', desc: 'Extremos redondeados' },
-  { id: 'solid', name: 'Sólido', desc: 'Relleno de color' },
-  { id: 'minimal', name: 'Mínimal', desc: 'Trazo muy fino' },
-];
+const SUGGESTED_NOM004_PREFILL: MedicoPrefill = {
+  med_nombre: '',
+  med_cedula: '',
+  med_universidad: '',
+  med_caracter: 'Médico General',
+  med_sello: '(espacio para sello digital)',
+  med_estab: HOSPITAL_NAME,
+  med_dom: HOSPITAL_ADDRESS,
+  habitus: 'Edad aparente igual a cronológica, marcha normal, actitud libre, cooperador, orientado en tiempo, persona y espacio. Estado general bueno.',
+  plan: 'Medidas generales, vigilancia clínica estrecha y revaloración según evolución.',
+  pronostico: 'Bueno para la vida y la función.',
+  pronostico_fund: 'Según hallazgos clínicos y evolución observada al momento de la valoración actual.',
+  estudios: 'Ninguno por el momento',
+};
+
+const loadNom004Defaults = (): MedicoPrefill => {
+  try {
+    const raw = localStorage.getItem('hc_nom004_defaults');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        med_nombre: parsed.med_nombre || '',
+        med_cedula: parsed.med_cedula || '',
+        med_universidad: parsed.med_universidad || '',
+        med_caracter: parsed.med_caracter || 'Médico General',
+        med_sello: parsed.med_sello || '',
+        med_estab: parsed.med_estab || HOSPITAL_NAME,
+        med_dom: parsed.med_dom || HOSPITAL_ADDRESS,
+        habitus: parsed.habitus || SUGGESTED_NOM004_PREFILL.habitus,
+        plan: parsed.plan || SUGGESTED_NOM004_PREFILL.plan,
+        pronostico: parsed.pronostico || SUGGESTED_NOM004_PREFILL.pronostico,
+        pronostico_fund: parsed.pronostico_fund || SUGGESTED_NOM004_PREFILL.pronostico_fund,
+        estudios: parsed.estudios || SUGGESTED_NOM004_PREFILL.estudios,
+      };
+    }
+  } catch {}
+  return { ...SUGGESTED_NOM004_PREFILL };
+};
+
+const loadMedicosCatalog = (): MedicoCatalogItem[] => {
+  try {
+    const raw = localStorage.getItem('hc_medicos_catalog_v1');
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) return list;
+    }
+  } catch {}
+  return [];
+};
+
+type SettingsTab = 'identidad' | 'medico' | 'catalogos' | 'nube' | 'apariencia';
 
 interface Props {
   theme: Theme;
   onNotify: (msg: string, type: 'success' | 'error' | 'warning') => void;
   isAdmin?: boolean;
-  initialTab?: 'identidad' | 'apariencia' | 'catalogos' | 'avisos';
+  initialTab?: SettingsTab | 'avisos';
   onOpenUsers?: () => void;
 }
 
-export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'identidad', onOpenUsers }: Props) {
+export function GeneralSettingsView({
+  theme,
+  onNotify,
+  isAdmin,
+  initialTab = 'identidad',
+  onOpenUsers,
+}: Props) {
   const { config: globalConfig, loading, error } = useAppConfig();
   const [local, setLocal] = useState<AppConfig>(globalConfig);
   const [saving, setSaving] = useState(false);
-  const [currentTab, setCurrentTab] = useState<'identidad' | 'apariencia' | 'catalogos' | 'avisos'>(initialTab);
+
+  // Mapeo seguro de pestaña inicial
+  const safeTab: SettingsTab =
+    initialTab === 'avisos' ? 'identidad' : (initialTab as SettingsTab);
+  const [currentTab, setCurrentTab] = useState<SettingsTab>(safeTab);
+
+  // Estados de médico y prefill clínico (AcheSwift NOM-004)
+  const [medicoDefaults, setMedicoDefaults] = useState<MedicoPrefill>(loadNom004Defaults);
+  const [medicosCatalog, setMedicosCatalog] = useState<MedicoCatalogItem[]>(loadMedicosCatalog);
+  const [showAddDoctorForm, setShowAddDoctorForm] = useState(false);
+  const [newDoctor, setNewDoctor] = useState({
+    nombre: '',
+    cedula: '',
+    universidad: '',
+    caracter: 'Médico General',
+  });
+
+  // Estados de Censo y Camas
   const [isAddBedModalOpen, setIsAddBedModalOpen] = useState(false);
+  const [bedAreaFilter, setBedAreaFilter] = useState<string>('all');
   const { beds, addBed, deleteBed } = useBedContext();
+
+  // Estados de Respaldo y Recuperación
+  const [isExportingBackup, setIsExportingBackup] = useState(false);
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
+  const [restoreConfirmData, setRestoreConfirmData] = useState<{
+    patients: any[];
+    defaultData?: any;
+    medicos?: any[];
+  } | null>(null);
+
+  // Estados de AcheSwift
+  const [isReconciling, setIsReconciling] = useState(false);
+  const [reconcileStats, setReconcileStats] = useState<{
+    imported: number;
+    updated: number;
+    skipped: number;
+    total: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!loading) setLocal(globalConfig);
   }, [globalConfig, loading]);
+
+  // Cargar catálogo de médicos desde Firestore si existe
+  useEffect(() => {
+    const fetchFirestoreMedicos = async () => {
+      try {
+        const snap = await getDocs(collection(db, 'settings'));
+        const docMed = snap.docs.find((d) => d.id === 'hc_medicos_catalog');
+        if (docMed?.exists()) {
+          const data = docMed.data();
+          if (Array.isArray(data.list) && data.list.length > 0) {
+            setMedicosCatalog(data.list);
+            try {
+              localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(data.list));
+            } catch {}
+          }
+        }
+      } catch (err) {
+        console.warn('Lectura de catálogo médico en Firestore no disponible:', err);
+      }
+    };
+    fetchFirestoreMedicos();
+  }, []);
 
   // Vista previa en vivo cuando se cambia apariencia
   useEffect(() => {
@@ -113,6 +231,8 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
   }, [local, globalConfig, currentTab]);
 
   const patch = (partial: Partial<AppConfig>) => setLocal((p) => ({ ...p, ...partial }));
+  const patchMedico = (partial: Partial<MedicoPrefill>) =>
+    setMedicoDefaults((p) => ({ ...p, ...partial }));
 
   const sectionsForRole = (role: UserRole): AppSection[] =>
     local.roleModules[role] ?? defaultConfigurableSections(role);
@@ -125,6 +245,7 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
     patch({ roleModules: { ...local.roleModules, [role]: next } });
   };
 
+  // Guardado centralizado
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -133,549 +254,914 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
       } catch {}
       applyAppConfigToDom(local);
       await setDoc(doc(db, 'settings', 'hospital'), local, { merge: true });
-      onNotify('Configuración guardada exitosamente.', 'success');
+
+      // Guardar defaults médicos en localStorage y sincronizar evento
+      try {
+        localStorage.setItem('hc_nom004_defaults', JSON.stringify(medicoDefaults));
+        window.dispatchEvent(
+          new StorageEvent('storage', {
+            key: 'hc_nom004_defaults',
+            newValue: JSON.stringify(medicoDefaults),
+          }),
+        );
+      } catch {}
+
+      onNotify('Configuración institucional y perfil médico guardados exitosamente.', 'success');
     } catch (e) {
       console.warn('Firestore save failed, local preferences saved:', e);
-      onNotify('Preferencias de interfaz guardadas en este dispositivo.', 'success');
+      onNotify('Preferencias guardadas en este dispositivo.', 'success');
     } finally {
       setSaving(false);
     }
   };
 
+  // Agregar médico al catálogo institucional
+  const handleAddDoctor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDoctor.nombre.trim() || !newDoctor.cedula.trim()) {
+      onNotify('El nombre y la cédula son obligatorios.', 'error');
+      return;
+    }
+    const item: MedicoCatalogItem = {
+      id: 'med_' + Date.now().toString(36),
+      nombre: newDoctor.nombre.trim(),
+      cedula: newDoctor.cedula.trim(),
+      universidad: newDoctor.universidad.trim(),
+      caracter: newDoctor.caracter.trim() || 'Médico General',
+      activo: true,
+      createdAt: new Date().toISOString(),
+    };
+    const nextList = [...medicosCatalog, item];
+    setMedicosCatalog(nextList);
+    try {
+      localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
+      await setDoc(doc(db, 'settings', 'hc_medicos_catalog'), { list: nextList }, { merge: true });
+    } catch {}
+    setNewDoctor({ nombre: '', cedula: '', universidad: '', caracter: 'Médico General' });
+    setShowAddDoctorForm(false);
+    onNotify(`Dr(a). ${item.nombre} agregado al catálogo de firmantes.`, 'success');
+  };
+
+  // Activar médico en esta terminal
+  const handleActivateDoctor = (docItem: MedicoCatalogItem) => {
+    const updated: MedicoPrefill = {
+      ...medicoDefaults,
+      med_nombre: docItem.nombre.startsWith('Dr') ? docItem.nombre : `Dr(a). ${docItem.nombre}`,
+      med_cedula: docItem.cedula,
+      med_universidad: docItem.universidad || '',
+      med_caracter: docItem.caracter || 'Médico General',
+    };
+    setMedicoDefaults(updated);
+    try {
+      localStorage.setItem('hc_nom004_defaults', JSON.stringify(updated));
+    } catch {}
+    onNotify(`Médico activo actualizado: ${docItem.nombre} (${docItem.cedula}).`, 'success');
+  };
+
+  // Eliminar médico del catálogo
+  const handleDeleteDoctor = async (id: string, nombre: string) => {
+    if (!confirm(`¿Eliminar al Dr(a). ${nombre} del catálogo institucional?`)) return;
+    const nextList = medicosCatalog.filter((m) => m.id !== id);
+    setMedicosCatalog(nextList);
+    try {
+      localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
+      await setDoc(doc(db, 'settings', 'hc_medicos_catalog'), { list: nextList }, { merge: true });
+    } catch {}
+    onNotify(`Dr(a). ${nombre} removido del catálogo.`, 'success');
+  };
+
+  // Exportar respaldo JSON completo
+  const handleExportBackup = async () => {
+    try {
+      setIsExportingBackup(true);
+      onNotify('Generando archivo de respaldo institucional...', 'warning');
+      const snap = await getDocs(collection(db, 'patients'));
+      const patients = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+      const backupPayload = {
+        metadata: {
+          app: 'MediSwift HIS',
+          schema: '2.0-nom004-nom024',
+          hospital: local.hospitalDisplayName,
+          clues: local.hospitalClues || 'BCMS00042',
+          oid: local.hospitalOid || '2.16.840.1.113883.3.215.1',
+          exportedAt: new Date().toISOString(),
+          totalPatients: patients.length,
+          totalBeds: beds.length,
+        },
+        patients,
+        medicoDefaults,
+        medicosCatalog,
+        beds,
+        config: local,
+      };
+
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `MediSwift_Respaldo_Clinico_${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      onNotify(`Respaldo generado con éxito (${patients.length} pacientes exportados).`, 'success');
+    } catch (err) {
+      console.error('Error al exportar respaldo:', err);
+      onNotify('Error al generar el respaldo de la base de datos.', 'error');
+    } finally {
+      setIsExportingBackup(false);
+    }
+  };
+
+  // Manejo de archivo JSON de respaldo seleccionado
+  const handleFileRestoreSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target?.result as string;
+        const parsed = JSON.parse(text);
+        let patientsList: any[] = [];
+        if (Array.isArray(parsed)) {
+          patientsList = parsed;
+        } else if (Array.isArray(parsed.patients)) {
+          patientsList = parsed.patients;
+        } else if (Array.isArray(parsed.pacientes)) {
+          patientsList = parsed.pacientes;
+        } else {
+          throw new Error('Estructura de respaldo no válida. No se encontró la lista de pacientes.');
+        }
+
+        if (patientsList.length === 0) {
+          onNotify('El archivo de respaldo no contiene pacientes registrados.', 'warning');
+          return;
+        }
+
+        setRestoreConfirmData({
+          patients: patientsList,
+          defaultData: parsed.medicoDefaults || parsed.defaults?.data,
+          medicos: parsed.medicosCatalog || parsed.medicos,
+        });
+      } catch (err: any) {
+        onNotify(`Error al leer archivo JSON: ${err.message}`, 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // Ejecución de la restauración
+  const handleExecuteRestore = async () => {
+    if (!restoreConfirmData) return;
+    setIsRestoringBackup(true);
+    onNotify(`Restaurando ${restoreConfirmData.patients.length} pacientes en Firestore...`, 'warning');
+    let imported = 0;
+    try {
+      for (const p of restoreConfirmData.patients) {
+        const id = String(p.id || p.folio || '').trim();
+        if (!id) continue;
+        await setDoc(doc(db, 'patients', id), p, { merge: true });
+        imported++;
+      }
+      if (restoreConfirmData.defaultData) {
+        localStorage.setItem('hc_nom004_defaults', JSON.stringify(restoreConfirmData.defaultData));
+        setMedicoDefaults(restoreConfirmData.defaultData);
+      }
+      if (restoreConfirmData.medicos && Array.isArray(restoreConfirmData.medicos)) {
+        localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(restoreConfirmData.medicos));
+        setMedicosCatalog(restoreConfirmData.medicos);
+        await setDoc(
+          doc(db, 'settings', 'hc_medicos_catalog'),
+          { list: restoreConfirmData.medicos },
+          { merge: true },
+        );
+      }
+      onNotify(`Restauración exitosa: ${imported} registros integrados en la base de datos.`, 'success');
+      setRestoreConfirmData(null);
+    } catch (err) {
+      console.error('Error restaurando pacientes:', err);
+      onNotify('Ocurrió un error al restaurar algunos pacientes en la base de datos.', 'error');
+    } finally {
+      setIsRestoringBackup(false);
+    }
+  };
+
+  // Reconciliación con Ache-Swift
+  const handleReconcileAcheSwift = async () => {
+    setIsReconciling(true);
+    onNotify('Iniciando reconciliación cruzada con AcheSwift...', 'warning');
+    try {
+      const { AcheSwiftSyncService } = await import('../services/acheSwiftSyncService');
+      const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db);
+      setReconcileStats(res);
+      onNotify(
+        `AcheSwift: ${res.imported} nuevos, ${res.updated} actualizados, ${res.skipped} sin cambio.`,
+        'success',
+      );
+    } catch (err) {
+      console.error(err);
+      onNotify('Error al reconciliar expedientes con AcheSwift.', 'error');
+    } finally {
+      setIsReconciling(false);
+    }
+  };
+
+  // Limpieza de memoria caché
+  const handleClearCache = async () => {
+    if (
+      !confirm(
+        '¿Desea limpiar la memoria caché de la aplicación y recargar? Los datos clínicos de la base de datos no se perderán.',
+      )
+    )
+      return;
+    try {
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+        await Promise.all(cacheNames.map((name) => caches.delete(name)));
+      }
+      localStorage.removeItem('mediswift_pending_sync');
+      onNotify('Caché purgada correctamente. Recargando...', 'success');
+      setTimeout(() => window.location.reload(), 800);
+    } catch {
+      onNotify('No se pudo limpiar la caché automáticamente.', 'error');
+    }
+  };
+
+  // Bloqueo instantáneo de pantalla (NOM-024)
+  const handleLockScreen = () => {
+    localStorage.setItem('mediswift_station_locked', 'true');
+    window.dispatchEvent(new Event('mediswift_lock_station'));
+    onNotify('Estación asegurada conforme a NOM-024.', 'success');
+  };
+
+  // Métricas de camas
+  const bedStats = useMemo(() => {
+    const total = beds.length;
+    const ocupadas = beds.filter((b) => b.status === 'ocupada').length;
+    const disponibles = beds.filter((b) => b.status === 'disponible').length;
+    const mantenimiento = total - (ocupadas + disponibles);
+    const porcentaje = total > 0 ? Math.round((ocupadas / total) * 100) : 0;
+    return { total, ocupadas, disponibles, mantenimiento, porcentaje };
+  }, [beds]);
+
+  const filteredBeds = useMemo(() => {
+    if (bedAreaFilter === 'all') return beds;
+    return beds.filter((b) => b.areaId === bedAreaFilter);
+  }, [beds, bedAreaFilter]);
+
   if (loading) {
-    return <p className={`p-8 text-sm ${theme.muted}`}>Cargando configuración…</p>;
+    return <p className={`p-8 text-sm ${theme.muted}`}>Cargando configuración institucional…</p>;
   }
 
   return (
-    <div className={`${isAdmin ? 'max-w-5xl' : 'max-w-4xl'} mx-auto pb-10 space-y-6`}>
-      <div>
-        <h2 className={`text-xl font-bold uppercase tracking-wide flex items-center gap-2 ${theme.text}`}>
-          <Settings2 className="w-5 h-5 text-mdc-blue" strokeWidth={1.75} />
-          Panel de Administración y Configuración
-        </h2>
-        <p className={`mt-1 text-sm ${theme.muted}`}>
-          Administración centralizada de identidad del hospital, apariencia global, catálogos médicos y políticas operativas.
-        </p>
-        {error && (
-          <p className="mt-2 text-xs text-amber-700 bg-amber-50 dark:bg-amber-900/30 border border-amber-300 rounded px-3 py-2">
-            Aviso: {error}
+    <div className={`${isAdmin ? 'max-w-5xl' : 'max-w-4xl'} mx-auto pb-12 space-y-6`}>
+      {/* Encabezado Principal */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className={`text-xl font-bold uppercase tracking-wide flex items-center gap-2 ${theme.text}`}>
+            <Settings2 className="w-5 h-5 text-mdc-blue" strokeWidth={1.75} />
+            Configuración y Gobernanza Hospitalaria
+          </h2>
+          <p className={`mt-1 text-xs sm:text-sm ${theme.muted}`}>
+            Control central de identidad, médicos firmantes, censos, respaldos y ergonomía clínica.
           </p>
-        )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleLockScreen}
+            className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 text-xs font-semibold flex items-center gap-1.5 shadow-xs"
+            title="Asegurar pantalla de la estación clínica de inmediato (NOM-024)"
+          >
+            <Lock className="w-3.5 h-3.5 text-amber-600" />
+            <span>Bloquear Terminal</span>
+          </button>
+        </div>
       </div>
 
-      {/* Selector de Pestañas Unificado */}
-      <div className={`flex flex-wrap gap-2 p-1.5 rounded-xl border ${theme.panel} ${theme.border}`}>
+      {error && (
+        <p className="text-xs text-amber-700 bg-amber-50 dark:bg-amber-900/30 border border-amber-300 rounded-lg px-3.5 py-2.5">
+          Aviso del sistema: {error}
+        </p>
+      )}
+
+      {/* Selector de Pestañas Unificado (5 Pilares de AcheSwift / MediSwift) */}
+      <div className={`flex flex-wrap gap-1.5 p-1.5 rounded-xl border ${theme.panel} ${theme.border}`}>
         <button
           type="button"
           onClick={() => setCurrentTab('identidad')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
             currentTab === 'identidad'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
           }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>1. Identidad</span>
+          <span>1. Institución</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('medico')}
+          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+            currentTab === 'medico'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <Stethoscope className="w-4 h-4" />
+          <span>2. Médico & Prefill</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('catalogos')}
+          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+            currentTab === 'catalogos'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <Bed className="w-4 h-4" />
+          <span>3. Camas & Servicios</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('nube')}
+          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+            currentTab === 'nube'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>4. Respaldo & Nube</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setCurrentTab('apariencia')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
             currentTab === 'apariencia'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
           }`}
         >
           <Palette className="w-4 h-4" />
-          <span>2. Apariencia</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setCurrentTab('catalogos')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-            currentTab === 'catalogos'
-              ? 'bg-mdc-teal text-white shadow-sm'
-              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
-          }`}
-        >
-          <Shield className="w-4 h-4" />
-          <span>3. Módulos y Catálogos</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setCurrentTab('avisos')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-            currentTab === 'avisos'
-              ? 'bg-mdc-teal text-white shadow-sm'
-              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
-          }`}
-        >
-          <Bell className="w-4 h-4" />
-          <span>4. Avisos y Operación</span>
+          <span>5. Apariencia</span>
         </button>
       </div>
 
-      {/* Pestaña 1: Identidad Institucional */}
+      {/* =========================================================================
+          PESTAÑA 1: INSTITUCIÓN, POLÍTICAS Y CERTIFICACIÓN
+         ========================================================================= */}
       {currentTab === 'identidad' && (
-        <section className={`rounded-xl border overflow-hidden ${theme.panel} space-y-4`}>
-          <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
-            <Building2 className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-            <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Datos Institucionales y Membretes</h3>
-          </header>
-          <div className="p-4 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label className="block">
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Nombre Oficial de la Institución</span>
-                <input
-                  type="text"
-                  value={local.hospitalDisplayName}
-                  onChange={(e) => patch({ hospitalDisplayName: e.target.value })}
-                  className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Hospital Médica de la Ciudad"
-                />
-              </label>
-              <label className="block">
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Lema / Eslogan Institucional</span>
-                <input
-                  type="text"
-                  value={local.hospitalTagline}
-                  onChange={(e) => patch({ hospitalTagline: e.target.value })}
-                  className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Cuidamos la vida — Urgencias 24 hrs"
-                />
-              </label>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label className="block">
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Dirección Física</span>
-                <input
-                  type="text"
-                  value={local.hospitalAddress}
-                  onChange={(e) => patch({ hospitalAddress: e.target.value })}
-                  className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Av. Fco. I. Madero #714, Col. Primera, C.P. 21100"
-                />
-              </label>
-              <label className="block">
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Ciudad / Localidad</span>
-                <input
-                  type="text"
-                  value={local.hospitalLocation}
-                  onChange={(e) => patch({ hospitalLocation: e.target.value })}
-                  className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Mexicali, B.C."
-                />
-              </label>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label className="block">
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Teléfono de Contacto</span>
-                <input
-                  type="text"
-                  value={local.hospitalPhone}
-                  onChange={(e) => patch({ hospitalPhone: e.target.value })}
-                  className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Tel. (686) 552-5220"
-                />
-              </label>
-              <label className="block">
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>URL de Logotipo Institucional (Opcional)</span>
-                <input
-                  type="url"
-                  value={local.hospitalLogoUrl}
-                  onChange={(e) => patch({ hospitalLogoUrl: e.target.value })}
-                  className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="https://..."
-                />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label className="block">
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Clave Única de Establecimientos de Salud (CLUES)</span>
-                <input
-                  type="text"
-                  value={local.hospitalClues || ''}
-                  onChange={(e) => patch({ hospitalClues: e.target.value })}
-                  className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono ${theme.input}`}
-                  placeholder="BCMS00042"
-                />
-              </label>
-              <label className="block">
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Identificador OID (HL7 / DGIS)</span>
-                <input
-                  type="text"
-                  value={local.hospitalOid || ''}
-                  onChange={(e) => patch({ hospitalOid: e.target.value })}
-                  className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono ${theme.input}`}
-                  placeholder="2.16.840.1.113883.3.215.1"
-                />
-              </label>
-            </div>
-
-            <div className={`p-3 rounded-lg border text-xs ${theme.border} ${theme.muted}`}>
-              Estos datos institucionales y de certificación DGIS / NOM-024 (CLUES y OID) se utilizan automáticamente en los paquetes XML oficiales, en la cabecera del sistema, en las recetas impresas, en las notas NOM-004 y en los informes de aseguradoras.
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Pestaña 2: Apariencia Global */}
-      {currentTab === 'apariencia' && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
-              <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
-                <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Tema de color</h3>
-              </header>
-              <div className="p-4 space-y-2">
-                {THEME_OPTIONS.map((t) => {
-                  const selected = local.themePreset === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => patch({ themePreset: t.id })}
-                      className={`w-full flex items-start gap-3 p-3 border rounded-xl text-left transition ${
-                        selected
-                          ? 'border-mdc-blue ring-2 ring-mdc-blue/30 bg-mdc-blue/5'
-                          : `${theme.border} hover:border-mdc-teal`
-                      }`}
-                    >
-                      <span className="flex gap-1 mt-1 shrink-0">
-                        {t.swatch.map((c) => (
-                          <span key={c} className="w-4 h-4 rounded-full border border-black/10" style={{ background: c }} />
-                        ))}
-                      </span>
-                      <span>
-                        <span className={`block font-semibold text-sm ${theme.text}`}>{t.name}</span>
-                        <span className={`block text-xs ${theme.muted}`}>{t.desc}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
-              <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
-                <Type className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Tipografía</h3>
-              </header>
-              <div className="p-4 space-y-2">
-                {FONT_OPTIONS.map((f) => {
-                  const selected = local.fontFamily === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => patch({ fontFamily: f.id })}
-                      className={`w-full flex items-start gap-3 p-3 border rounded-xl text-left transition ${
-                        selected
-                          ? 'border-mdc-blue ring-2 ring-mdc-blue/30 bg-mdc-blue/5'
-                          : `${theme.border} hover:border-mdc-teal`
-                      }`}
-                    >
-                      <span>
-                        <span className={`block font-semibold text-sm ${theme.text}`} style={{ fontFamily: f.css }}>
-                          {f.name}
-                        </span>
-                        <span className={`block text-xs ${theme.muted}`}>{f.desc}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section className={`rounded-xl border overflow-hidden ${theme.panel} md:col-span-2`}>
-              <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
-                <Shapes className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Iconografía</h3>
-              </header>
-              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <p className={`text-xs font-bold uppercase mb-2 ${theme.muted}`}>Peso del trazo</p>
-                  <div className="flex flex-wrap gap-2">
-                    {WEIGHT_OPTIONS.map((w) => {
-                      const selected = local.iconWeight === w.id;
-                      return (
-                        <button
-                          key={w.id}
-                          type="button"
-                          onClick={() => patch({ iconWeight: w.id })}
-                          className={`px-3 py-2 rounded-lg border text-sm font-semibold transition ${
-                            selected ? 'bg-mdc-teal text-white border-mdc-teal' : `${theme.border} ${theme.text}`
-                          }`}
-                        >
-                          {w.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div>
-                  <p className={`text-xs font-bold uppercase mb-2 ${theme.muted}`}>Estilo de íconos</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {STYLE_OPTIONS.map((s) => {
-                      const selected = local.iconStyle === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => patch({ iconStyle: s.id })}
-                          className={`p-3 rounded-xl border text-left transition ${
-                            selected
-                              ? 'border-mdc-blue ring-2 ring-mdc-blue/30 bg-mdc-blue/5'
-                              : `${theme.border} hover:border-mdc-teal`
-                          }`}
-                        >
-                          <span className={`block font-semibold text-sm ${theme.text}`}>{s.name}</span>
-                          <span className={`block text-[11px] ${theme.muted}`}>{s.desc}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section className={`rounded-xl border overflow-hidden ${theme.panel} md:col-span-2`}>
-              <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
-                <Maximize className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Accesibilidad y Escala</h3>
-              </header>
-              <div className="p-4 space-y-5">
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className={`font-semibold text-sm ${theme.text}`}>Escala de la interfaz</span>
-                    <span className="text-sm font-bold text-mdc-blue">{Math.round(local.uiScale * 100)}%</span>
-                  </div>
+        <div className="space-y-6">
+          <section className={`rounded-xl border overflow-hidden ${theme.panel} space-y-4`}>
+            <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
+              <Building2 className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Datos Oficiales y Membretes Institucionales</h3>
+            </header>
+            <div className="p-4 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Nombre Oficial de la Institución</span>
                   <input
-                    type="range"
-                    min={0.8}
-                    max={1.5}
-                    step={0.05}
-                    value={local.uiScale}
-                    onChange={(e) => patch({ uiScale: parseFloat(e.target.value) })}
-                    className="w-full accent-[var(--mdc-blue)]"
+                    type="text"
+                    value={local.hospitalDisplayName}
+                    onChange={(e) => patch({ hospitalDisplayName: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Hospital Médica de la Ciudad"
                   />
-                  <p className={`text-xs mt-2 ${theme.muted}`}>Aumente el tamaño de texto y controles en toda la app.</p>
+                </label>
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Lema / Eslogan Institucional</span>
+                  <input
+                    type="text"
+                    value={local.hospitalTagline}
+                    onChange={(e) => patch({ hospitalTagline: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Cuidamos la vida — Urgencias 24 hrs"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Dirección Física del Establecimiento</span>
+                  <input
+                    type="text"
+                    value={local.hospitalAddress}
+                    onChange={(e) => patch({ hospitalAddress: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Av. Fco. I. Madero #714, Col. Primera, C.P. 21100"
+                  />
+                </label>
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Ciudad / Entidad Federativa</span>
+                  <input
+                    type="text"
+                    value={local.hospitalLocation}
+                    onChange={(e) => patch({ hospitalLocation: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Mexicali, B.C."
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Teléfono de Contacto y Conmutador</span>
+                  <input
+                    type="text"
+                    value={local.hospitalPhone}
+                    onChange={(e) => patch({ hospitalPhone: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Tel. (686) 552-5220"
+                  />
+                </label>
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>URL de Logotipo Institucional</span>
+                  <input
+                    type="url"
+                    value={local.hospitalLogoUrl}
+                    onChange={(e) => patch({ hospitalLogoUrl: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="https://..."
+                  />
+                </label>
+              </div>
+
+              {/* Certificaciones Oficiales NOM-024 / DGIS */}
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>
+                    Clave Única de Establecimientos de Salud (CLUES)
+                  </span>
+                  <input
+                    type="text"
+                    value={local.hospitalClues || ''}
+                    onChange={(e) => patch({ hospitalClues: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
+                    placeholder="BCMS00042"
+                  />
+                </label>
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>
+                    Identificador OID (HL7 / DGIS México)
+                  </span>
+                  <input
+                    type="text"
+                    value={local.hospitalOid || ''}
+                    onChange={(e) => patch({ hospitalOid: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
+                    placeholder="2.16.840.1.113883.3.215.1"
+                  />
+                </label>
+              </div>
+
+              <div className={`p-3 rounded-lg border text-xs leading-relaxed ${theme.border} ${theme.muted}`}>
+                🛡️ Los membretes institucionales, el CLUES y el OID oficial se estampan de forma automatizada en las recetas médicas, historias clínicas, paquetes XML DGIS y reclamaciones a aseguradoras conforme a NOM-004 y NOM-024.
+              </div>
+            </div>
+          </section>
+
+          {/* Políticas de Inicio y Pantallas */}
+          <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
+            <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
+              <LayoutDashboard className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Políticas de Inicio y Ergonomía de Sesión</h3>
+            </header>
+            <div className="p-4 space-y-4">
+              <div>
+                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Pantalla de aterrizaje al iniciar sesión</span>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'inicio' as DefaultLanding, label: 'Panel Inicio General' },
+                      { id: 'urgencias' as DefaultLanding, label: 'Urgencias (Cola de Pacientes)' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => patch({ defaultLanding: opt.id })}
+                      className={`px-3.5 py-2 rounded-lg border text-xs font-bold transition-all ${
+                        local.defaultLanding === opt.id
+                          ? 'bg-mdc-teal text-white border-mdc-teal shadow-xs'
+                          : `${theme.border} ${theme.text} hover:bg-slate-50 dark:hover:bg-slate-800`
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
-                <label className="flex items-start gap-3 cursor-pointer">
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <input
                     type="checkbox"
-                    className="mt-1 accent-[var(--mdc-teal)]"
-                    checked={local.animationsEnabled}
-                    onChange={(e) => patch({ animationsEnabled: e.target.checked })}
+                    className="mt-0.5 accent-[var(--mdc-teal)]"
+                    checked={local.showPatientCounter}
+                    onChange={(e) => patch({ showPatientCounter: e.target.checked })}
                   />
                   <span>
-                    <span className={`block font-semibold text-sm ${theme.text}`}>Animaciones fluidas</span>
-                    <span className={`block text-xs ${theme.muted}`}>
-                      Desactive para reducir el movimiento en equipos ligeros.
-                    </span>
+                    <span className={`block font-semibold text-xs ${theme.text}`}>Contador de pacientes en cabecera</span>
+                    <span className={`block text-[11px] ${theme.muted}`}>Muestra en tiempo real los registros activos en sala.</span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-[var(--mdc-teal)]"
+                    checked={local.compactHeader}
+                    onChange={(e) => patch({ compactHeader: e.target.checked })}
+                  />
+                  <span>
+                    <span className={`block font-semibold text-xs ${theme.text}`}>Cabecera compacta</span>
+                    <span className={`block text-[11px] ${theme.muted}`}>Maximiza el área de lectura reduciendo márgenes superiores.</span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-[var(--mdc-teal)]"
+                    checked={local.soundNotifications}
+                    onChange={(e) => patch({ soundNotifications: e.target.checked })}
+                  />
+                  <span>
+                    <span className={`block font-semibold text-xs ${theme.text}`}>Alertas sonoras de urgencias</span>
+                    <span className={`block text-[11px] ${theme.muted}`}>Avisos sonoros ante nuevos ingresos y triage de alta prioridad.</span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-[var(--mdc-teal)]"
+                    checked={local.autoLockReminders}
+                    onChange={(e) => patch({ autoLockReminders: e.target.checked })}
+                  />
+                  <span>
+                    <span className={`block font-semibold text-xs ${theme.text}`}>Recordatorios de bloqueo (NOM-024)</span>
+                    <span className={`block text-[11px] ${theme.muted}`}>Avisa oportunamente si la estación queda desatendida.</span>
                   </span>
                 </label>
               </div>
-            </section>
-          </div>
-
-          {isAdmin && (
-            <section className={`rounded-xl border p-5 space-y-4 ${theme.panel} ${theme.border}`}>
-              <div>
-                <h3 className={`font-bold ${theme.text}`}>Colores y contraste del hospital</h3>
-                <p className={`text-xs mt-1 ${theme.muted}`}>
-                  Los elige el administrador y se ven en toda la aplicación. La hoja de la historia clínica sigue en blanco.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {([
-                  ['shellPrimary', 'Primario', '#1F4E79'],
-                  ['shellNavy', 'Barra', '#0e2138'],
-                  ['shellAccent', 'Acento', '#0f766e'],
-                ] as const).map(([key, label, fallback]) => (
-                  <label key={key} className={`text-xs font-bold ${theme.text}`}>
-                    {label}
-                    <input
-                      type="color"
-                      aria-label={label}
-                      className="mt-1 block h-11 w-full cursor-pointer rounded-lg border bg-white"
-                      value={local[key] || fallback}
-                      onChange={(event) => patch({ [key]: event.target.value })}
-                    />
-                  </label>
-                ))}
-              </div>
-              <label className="flex items-center gap-2 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5"
-                  checked={local.hospitalContrast === 'high'}
-                  onChange={(event) => patch({ hospitalContrast: event.target.checked ? 'high' : 'standard' })}
-                />
-                Contraste alto en el marco
-              </label>
-              <button
-                type="button"
-                className="text-xs font-bold underline"
-                onClick={() => patch({ shellPrimary: '', shellNavy: '', shellAccent: '', hospitalContrast: 'standard' })}
-              >
-                Volver a los colores del preset
-              </button>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="rounded-xl p-3 text-white" style={{ background: 'var(--mdc-navy, #0e2138)' }}>
-                  <p className="text-[10px] uppercase tracking-wider opacity-80">Cola</p>
-                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-white/10 px-2 py-2 text-sm">
-                    <span className="truncate">Ficticio Prueba · MDCXLA0002</span>
-                    <span className="font-mono text-xs">12 min</span>
-                    <span className="shrink-0 rounded-lg px-3 py-2 text-xs font-bold" style={{ background: 'var(--mdc-teal, #0f766e)' }}>Atender</span>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-500">Historia clínica</p>
-                  <p className="mt-2 text-sm">Hoja tamaño carta. Este papel permanece blanco.</p>
-                </div>
-              </div>
-            </section>
-          )}
-
-          <section className={`rounded-xl border border-dashed border-mdc-blue p-5 ${theme.panelAlt}`}>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-mdc-blue mb-3">Vista previa en vivo</h3>
-            <div className="flex flex-wrap gap-3 items-center">
-              <button type="button" className="his-btn-primary">
-                Botón primario
-              </button>
-              <button type="button" className="his-btn-secondary">
-                Secundario
-              </button>
-              <span className="px-3 py-1.5 rounded-lg bg-mdc-teal/15 text-mdc-teal text-sm font-semibold">
-                Acento teal
-              </span>
-              <Activity className="w-6 h-6 text-mdc-teal" />
             </div>
           </section>
         </div>
       )}
 
-      {/* Pestaña 3: Módulos y Catálogos */}
+      {/* =========================================================================
+          PESTAÑA 2: MÉDICO FIRMANTE Y PREFILL CLÍNICO (NOM-004 ACHESWIFT)
+         ========================================================================= */}
+      {currentTab === 'medico' && (
+        <div className="space-y-6">
+          {/* Tarjeta del Médico Activo en la Terminal */}
+          <section className={`rounded-xl border overflow-hidden ${theme.panel} space-y-4`}>
+            <header className={`px-4 py-3 border-b flex items-center justify-between ${theme.border}`}>
+              <div className="flex items-center gap-2">
+                <Stethoscope className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
+                  Médico Responsable y Firmante en esta Estación
+                </h3>
+              </div>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                NOM-004 Autocompletado
+              </span>
+            </header>
+
+            <div className="p-4 space-y-4">
+              <p className={`text-xs ${theme.muted}`}>
+                Los datos aquí configurados se autollenan en la Sección 14 de las notas médicas e historias clínicas cuando se abra un nuevo paciente en este dispositivo.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Nombre Completo del Médico</span>
+                  <input
+                    type="text"
+                    value={medicoDefaults.med_nombre}
+                    onChange={(e) => patchMedico({ med_nombre: e.target.value })}
+                    className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Dr. José Luis Beltrán Hernández"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Cédula Profesional</span>
+                  <input
+                    type="text"
+                    value={medicoDefaults.med_cedula}
+                    onChange={(e) => patchMedico({ med_cedula: e.target.value })}
+                    className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm font-mono ${theme.input}`}
+                    placeholder="12851652"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Universidad de Egreso</span>
+                  <input
+                    type="text"
+                    value={medicoDefaults.med_universidad}
+                    onChange={(e) => patchMedico({ med_universidad: e.target.value })}
+                    className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Ej. UABC, UNAM..."
+                  />
+                </label>
+
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Carácter / Especialidad</span>
+                  <input
+                    type="text"
+                    value={medicoDefaults.med_caracter}
+                    onChange={(e) => patchMedico({ med_caracter: e.target.value })}
+                    className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Médico General"
+                  />
+                </label>
+
+                <label className="block sm:col-span-2">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Leyenda Institucional de Firma / Sello</span>
+                  <input
+                    type="text"
+                    value={medicoDefaults.med_sello}
+                    onChange={(e) => patchMedico({ med_sello: e.target.value })}
+                    className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Médico Adscrito al Servicio de Urgencias"
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+
+          {/* Plantillas de Texto Predeterminado NOM-004 */}
+          <section className={`rounded-xl border overflow-hidden ${theme.panel} space-y-4`}>
+            <header className={`px-4 py-3 border-b flex items-center justify-between ${theme.border}`}>
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
+                  Plantillas de Texto Predeterminado (Prefill Clínico)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMedicoDefaults((prev) => ({
+                    ...prev,
+                    habitus: SUGGESTED_NOM004_PREFILL.habitus,
+                    plan: SUGGESTED_NOM004_PREFILL.plan,
+                    pronostico: SUGGESTED_NOM004_PREFILL.pronostico,
+                    pronostico_fund: SUGGESTED_NOM004_PREFILL.pronostico_fund,
+                    estudios: SUGGESTED_NOM004_PREFILL.estudios,
+                  }));
+                  onNotify('Plantillas estándar sugeridas NOM-004 cargadas.', 'success');
+                }}
+                className="text-xs font-bold text-mdc-blue hover:underline flex items-center gap-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restaurar textos estándar NOM-004</span>
+              </button>
+            </header>
+
+            <div className="p-4 space-y-4">
+              <label className="block">
+                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Habitus Exterior Predeterminado</span>
+                <textarea
+                  rows={2}
+                  value={medicoDefaults.habitus}
+                  onChange={(e) => patchMedico({ habitus: e.target.value })}
+                  className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                  placeholder="Edad aparente igual a cronológica, marcha normal..."
+                />
+              </label>
+
+              <label className="block">
+                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Plan de Tratamiento Predeterminado</span>
+                <textarea
+                  rows={2}
+                  value={medicoDefaults.plan}
+                  onChange={(e) => patchMedico({ plan: e.target.value })}
+                  className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                  placeholder="Medidas generales, vigilancia y revaloración..."
+                />
+              </label>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Pronóstico Predeterminado</span>
+                  <input
+                    type="text"
+                    value={medicoDefaults.pronostico}
+                    onChange={(e) => patchMedico({ pronostico: e.target.value })}
+                    className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Bueno para la vida y función"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Estudios de Laboratorio Iniciales</span>
+                  <input
+                    type="text"
+                    value={medicoDefaults.estudios}
+                    onChange={(e) => patchMedico({ estudios: e.target.value })}
+                    className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                    placeholder="Ninguno por el momento"
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Fundamentación del Pronóstico</span>
+                <input
+                  type="text"
+                  value={medicoDefaults.pronostico_fund}
+                  onChange={(e) => patchMedico({ pronostico_fund: e.target.value })}
+                  className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
+                  placeholder="Según hallazgos clínicos y evolución observada"
+                />
+              </label>
+            </div>
+          </section>
+
+          {/* Catálogo de Médicos Firmantes Institucionales */}
+          <section className={`rounded-xl border overflow-hidden ${theme.panel} space-y-4`}>
+            <header className={`px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2 ${theme.border}`}>
+              <div className="flex items-center gap-2">
+                <User className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
+                  Catálogo de Médicos Firmantes del Hospital ({medicosCatalog.length})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddDoctorForm((p) => !p)}
+                className="his-btn-primary text-xs font-bold px-3 py-1.5 flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{showAddDoctorForm ? 'Cancelar' : 'Registrar Nuevo Médico'}</span>
+              </button>
+            </header>
+
+            <div className="p-4 space-y-4">
+              {showAddDoctorForm && (
+                <form
+                  onSubmit={handleAddDoctor}
+                  className="p-4 rounded-xl border border-teal-200 dark:border-teal-900 bg-teal-50/50 dark:bg-teal-950/20 space-y-3"
+                >
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                    Dar de alta nuevo médico firmante
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Nombre (ej. Dr. Juan Pérez)"
+                      value={newDoctor.nombre}
+                      onChange={(e) => setNewDoctor({ ...newDoctor, nombre: e.target.value })}
+                      className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Cédula profesional"
+                      value={newDoctor.cedula}
+                      onChange={(e) => setNewDoctor({ ...newDoctor, cedula: e.target.value })}
+                      className="px-3 py-1.5 border rounded-lg text-xs font-mono bg-white dark:bg-slate-800"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Universidad (opcional)"
+                      value={newDoctor.universidad}
+                      onChange={(e) => setNewDoctor({ ...newDoctor, universidad: e.target.value })}
+                      className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Especialidad / Carácter"
+                      value={newDoctor.caracter}
+                      onChange={(e) => setNewDoctor({ ...newDoctor, caracter: e.target.value })}
+                      className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddDoctorForm(false)}
+                      className="his-btn-secondary text-xs px-3 py-1.5"
+                    >
+                      Cancelar
+                    </button>
+                    <button type="submit" className="his-btn-primary text-xs px-4 py-1.5">
+                      Guardar Médico
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {medicosCatalog.length === 0 ? (
+                <p className={`text-xs italic py-4 text-center ${theme.muted}`}>
+                  No hay médicos registrados en el catálogo institucional. Puede registrar al personal para permitir que firmen con un solo clic.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {medicosCatalog.map((m) => {
+                    const isCurrent =
+                      medicoDefaults.med_cedula === m.cedula ||
+                      medicoDefaults.med_nombre.toLowerCase().includes(m.nombre.toLowerCase());
+                    return (
+                      <div
+                        key={m.id}
+                        className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2.5 ${
+                          isCurrent
+                            ? 'border-mdc-blue ring-2 ring-mdc-blue/20 bg-blue-50/30 dark:bg-blue-950/20'
+                            : `${theme.border} bg-white dark:bg-slate-800`
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-1">
+                            <span className="font-bold text-xs text-slate-900 dark:text-white line-clamp-1">
+                              {m.nombre}
+                            </span>
+                            {isCurrent && (
+                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                Activo
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                            Cédula: {m.cedula}
+                          </div>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                            {m.caracter} {m.universidad ? `· ${m.universidad}` : ''}
+                          </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleActivateDoctor(m)}
+                            disabled={isCurrent}
+                            className={`text-xs font-bold px-2.5 py-1 rounded transition ${
+                              isCurrent
+                                ? 'text-slate-400 cursor-default'
+                                : 'bg-mdc-teal text-white hover:opacity-90'
+                            }`}
+                          >
+                            {isCurrent ? 'Firmante en uso' : 'Activar aquí'}
+                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDoctor(m.id, m.nombre)}
+                              className="text-slate-400 hover:text-rose-600 p-1 rounded transition"
+                              title="Eliminar médico del catálogo"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* =========================================================================
+          PESTAÑA 3: CAMAS, CENSO Y CATÁLOGOS CLÍNICOS
+         ========================================================================= */}
       {currentTab === 'catalogos' && (
         <div className="space-y-6">
-          {isAdmin && (
-            <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border}`}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className={`font-bold text-base ${theme.text}`}>Vistas por rol</h3>
-                  <p className={`text-xs mt-1 ${theme.muted}`}>
-                    Apague el módulo que no quiera mostrar. Inicio se conserva si el rol atiende pacientes. Reportes no aparecen al médico hasta que usted los active.
-                  </p>
-                </div>
-                {onOpenUsers && (
-                  <button type="button" onClick={onOpenUsers} className="his-btn-secondary min-h-11 px-4">
-                    Usuarios del hospital
-                  </button>
-                )}
-              </div>
-              <div className="space-y-4">
-                {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
-                  <fieldset key={role} className="border border-slate-200 dark:border-slate-700 rounded-xl p-3">
-                    <legend className={`px-1 text-xs font-black uppercase ${theme.text}`}>{ROLE_LABELS[role]}</legend>
-                    <div className="flex flex-wrap gap-2">
-                      {CONFIGURABLE_SECTIONS.map((section) => {
-                        const label = APP_SECTIONS.find((item) => item.id === section)?.shortLabel || section;
-                        const checked = sectionsForRole(role).includes(section);
-                        return (
-                          <label key={section} className={`inline-flex items-center gap-2 rounded-lg border px-2 py-2 text-xs font-semibold min-h-11 ${theme.border}`}>
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4"
-                              checked={checked}
-                              onChange={() => toggleRoleModule(role, section)}
-                            />
-                            {label}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Matriz de Roles y Accesos (RBAC) */}
-          <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border} shadow-xs`}>
-            <div className="border-b pb-3 border-slate-200 dark:border-slate-800">
-              <h3 className={`font-bold text-base ${theme.text}`}>Matriz de Permisos y Control de Acceso (RBAC)</h3>
-              <p className={`text-xs mt-1 ${theme.muted}`}>
-                Auditoría y consulta detallada de capacidades operativas y permisos específicos por rol institucional (médicos, enfermería, recepción, farmacia y administración).
-              </p>
-            </div>
-            <RoleAccessMatrix theme={theme} />
-          </section>
-          {/* Sincronización Ache-Swift */}
-          <section className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-sm`}>
-            <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
-                  <RefreshCw className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className={`font-bold text-base ${theme.text}`}>Base de Datos Ache-Swift ↔ Medi-Swift</h3>
-                  <p className={`text-xs ${theme.muted}`}>
-                    Integración y reconciliación bidireccional en tiempo real entre Firestore (`hc_pacientes_global` ↔ `patients`).
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
-                🟢 Puente Activo
-              </span>
-            </div>
-
-            <p className={`text-xs leading-relaxed ${theme.muted}`}>
-              Trae a MediSwift las historias de AcheSwift (nube, este navegador y el respaldo del hospital). Empareja por folio o por el mismo nombre, aunque la fecha de nacimiento venga vacía.
-            </p>
-
-            <button
-              type="button"
-              onClick={async () => {
-                onNotify('Trayendo expedientes de AcheSwift…', 'warning');
-                try {
-                  const { AcheSwiftSyncService } = await import('../services/acheSwiftSyncService');
-                  const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db);
-                  onNotify(
-                    `AcheSwift: ${res.imported} nuevos, ${res.updated} actualizados, ${res.skipped} sin cambio.`,
-                    'success',
-                  );
-                } catch (err) {
-                  onNotify('Error al traer expedientes de AcheSwift.', 'error');
-                }
-              }}
-              className="his-btn-primary text-xs font-bold px-4 py-2.5 flex items-center gap-2 shadow-xs"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Traer expedientes de AcheSwift</span>
-            </button>
-          </section>
-
-          {/* Gestión Directa de Camas Hospitalarias */}
-          <section id="gestion-camas" className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-sm`}>
+          {/* Censo y Camas Hospitalarias con Métricas en Vivo */}
+          <section id="gestion-camas" className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-xs`}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-blue-500/15 text-blue-600 dark:text-teal-400">
                   <Bed className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className={`font-bold text-base ${theme.text}`}>Censo y Camas Hospitalarias</h3>
+                  <h3 className={`font-bold text-base ${theme.text}`}>Censo y Capacidad Hospitalaria</h3>
                   <p className={`text-xs ${theme.muted}`}>
-                    Catálogo de camas, habitaciones y áreas clínicas ({beds.length} camas registradas en el sistema).
+                    Monitoreo en tiempo real de camas, áreas de choque, observación y hospitalización.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddBedModalOpen(true)}
-                className="his-btn-primary text-xs font-bold px-4 py-2.5 flex items-center gap-2 shadow-xs cursor-pointer"
+                className="his-btn-primary text-xs font-bold px-4 py-2 flex items-center gap-2 shadow-xs cursor-pointer"
                 title="Registrar nueva cama hospitalaria"
               >
                 <Plus className="w-4 h-4" />
@@ -683,23 +1169,93 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 max-h-64 overflow-y-auto p-1">
-              {beds.map((b) => (
+            {/* Tarjetas de Métricas de Camas */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/60">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total de Camas</span>
+                <p className="text-xl font-black text-slate-900 dark:text-white mt-1">{bedStats.total}</p>
+              </div>
+              <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Disponibles</span>
+                <p className="text-xl font-black text-emerald-600 dark:text-emerald-300 mt-1">{bedStats.disponibles}</p>
+              </div>
+              <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">Ocupadas</span>
+                <p className="text-xl font-black text-rose-600 dark:text-rose-300 mt-1">{bedStats.ocupadas}</p>
+              </div>
+              <div className="p-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">Tasa Ocupación</span>
+                <p className="text-xl font-black text-blue-600 dark:text-blue-300 mt-1">{bedStats.porcentaje}%</p>
+              </div>
+            </div>
+
+            {/* Barra de progreso visual de ocupación */}
+            <div>
+              <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all ${
+                    bedStats.porcentaje > 85 ? 'bg-rose-500' : bedStats.porcentaje > 65 ? 'bg-amber-500' : 'bg-emerald-500'
+                  }`}
+                  style={{ width: `${Math.min(100, bedStats.porcentaje)}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Filtros rápidos por área clínica */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {[
+                { id: 'all', label: 'Todas las áreas' },
+                { id: 'urgencias', label: 'Urgencias' },
+                { id: 'choque', label: 'Choque' },
+                { id: 'obs_adultos', label: 'Obs. Adultos' },
+                { id: 'obs_pediatria', label: 'Obs. Pediatría' },
+                { id: 'piso', label: 'Hospitalización' },
+                { id: 'uci', label: 'UCI' },
+              ].map((filter) => (
+                <button
+                  key={filter.id}
+                  type="button"
+                  onClick={() => setBedAreaFilter(filter.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    bedAreaFilter === filter.id
+                      ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+                  }`}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Parrilla de Camas */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 max-h-72 overflow-y-auto p-1">
+              {filteredBeds.map((b) => (
                 <div
                   key={b.id}
                   className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex flex-col justify-between text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono font-bold text-slate-900 dark:text-white">{b.code}</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded font-semibold ${
-                      b.status === 'disponible' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' :
-                      b.status === 'ocupada' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300' :
-                      'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                    }`}>
+                    <span className="font-mono font-bold text-slate-900 dark:text-white truncate">{b.code}</span>
+                    <span
+                      className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
+                        b.status === 'disponible'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : b.status === 'ocupada'
+                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                      }`}
+                    >
                       {b.status}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{b.label} ({b.room})</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {b.label} ({b.room})
+                  </div>
+                  {b.patientNombre && (
+                    <div className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold truncate">
+                      👤 {b.patientNombre}
+                    </div>
+                  )}
                   {isAdmin && (
                     <div className="pt-1 border-t border-slate-100 dark:border-slate-700 flex justify-end">
                       <button
@@ -722,19 +1278,18 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
             </div>
           </section>
 
-          {/* Especialidades */}
+          {/* Panel de Especialidades Médicas */}
           <EspecialidadesAdminPanel theme={theme} onNotify={onNotify} />
 
-          {/* Aseguradoras */}
+          {/* Plantillas de Aseguradoras */}
           {isAdmin && (
             <section id="plantillas-aseguradoras" className="space-y-3">
               <header className={`rounded-xl border px-4 py-3 flex items-center gap-2 ${theme.panel}`}>
                 <Shield className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
                 <div>
-                  <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Plantillas de aseguradoras</h3>
+                  <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Plantillas de Aseguradoras y Convenios</h3>
                   <p className={`text-xs ${theme.muted}`}>
-                    Arriba: motor de mapeo a la historia clínica (hoja hospitalaria o PDF). Abajo: archivos PDF/Word
-                    oficiales. Los informes se ven con el paciente abierto, al lado de la HC.
+                    Mapeo a la historia clínica y formatos oficiales de aseguradoras.
                   </p>
                 </div>
               </header>
@@ -744,157 +1299,468 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
               />
             </section>
           )}
+
+          {/* Vistas por Rol y Matriz RBAC */}
+          {isAdmin && (
+            <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border}`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className={`font-bold text-base ${theme.text}`}>Vistas y Módulos por Rol</h3>
+                  <p className={`text-xs mt-1 ${theme.muted}`}>
+                    Personalice qué secciones son visibles para cada perfil operativo del hospital.
+                  </p>
+                </div>
+                {onOpenUsers && (
+                  <button type="button" onClick={onOpenUsers} className="his-btn-secondary min-h-10 px-3.5 text-xs">
+                    Gestionar Usuarios del Hospital
+                  </button>
+                )}
+              </div>
+              <div className="space-y-4">
+                {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
+                  <fieldset key={role} className="border border-slate-200 dark:border-slate-700 rounded-xl p-3">
+                    <legend className={`px-1 text-xs font-black uppercase ${theme.text}`}>{ROLE_LABELS[role]}</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {CONFIGURABLE_SECTIONS.map((section) => {
+                        const label = APP_SECTIONS.find((item) => item.id === section)?.shortLabel || section;
+                        const checked = sectionsForRole(role).includes(section);
+                        return (
+                          <label
+                            key={section}
+                            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${theme.border} hover:bg-slate-50 dark:hover:bg-slate-800`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-[var(--mdc-teal)]"
+                              checked={checked}
+                              onChange={() => toggleRoleModule(role, section)}
+                            />
+                            {label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Matriz RBAC */}
+          <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border} shadow-xs`}>
+            <div className="border-b pb-3 border-slate-200 dark:border-slate-800">
+              <h3 className={`font-bold text-base ${theme.text}`}>Matriz de Permisos y Control de Acceso (RBAC)</h3>
+              <p className={`text-xs mt-1 ${theme.muted}`}>
+                Auditoría detallada de capacidades operativas y permisos específicos por rol institucional.
+              </p>
+            </div>
+            <RoleAccessMatrix theme={theme} />
+          </section>
         </div>
       )}
 
-      {/* Pestaña 4: Avisos y Operación */}
-      {currentTab === 'avisos' && (
-        <div className="space-y-5">
+      {/* =========================================================================
+          PESTAÑA 4: RESPALDO, RECUPERACIÓN Y NUBE (ACHESWIFT & FIRESTORE)
+         ========================================================================= */}
+      {currentTab === 'nube' && (
+        <div className="space-y-6">
+          {/* Diagnóstico de Conexión en Tiempo Real */}
+          <section className={`p-5 rounded-2xl border ${theme.panel} ${theme.border} space-y-3`}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
+                    Estado de Conexión a la Nube (Google Firestore)
+                  </h3>
+                  <p className={`text-xs ${theme.muted}`}>
+                    Colección oficial: <code className="font-mono font-bold">patients</code> · Puente: <code className="font-mono font-bold">hc_pacientes_global</code>
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                🟢 En Línea y Conectado
+              </span>
+            </div>
+          </section>
+
+          {/* Respaldo y Recuperación (Disaster Recovery JSON) */}
+          <section className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-5 shadow-xs`}>
+            <div className="border-b pb-3 border-slate-200 dark:border-slate-800">
+              <h3 className={`font-bold text-base ${theme.text}`}>
+                Respaldo Completo y Recuperación de Base de Datos (Disaster Recovery)
+              </h3>
+              <p className={`text-xs mt-1 ${theme.muted}`}>
+                Garantiza la continuidad operativa y el resguardo de expedientes clínicos conforme a NOM-024 ante contingencias o migraciones.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Tarjeta de Exportación */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/50 flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center gap-2 text-mdc-blue font-bold text-sm">
+                    <Download className="w-4 h-4" />
+                    <span>Exportar Respaldo Clínico (.JSON)</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
+                    Descarga en un único archivo JSON todos los pacientes registrados en Firestore, notas clínicas, prefill médico y catálogos hospitalarios.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isExportingBackup}
+                  onClick={handleExportBackup}
+                  className="his-btn-primary text-xs font-bold py-2.5 px-4 flex items-center justify-center gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{isExportingBackup ? 'Generando archivo…' : 'Descargar Respaldo Ahora'}</span>
+                </button>
+              </div>
+
+              {/* Tarjeta de Importación / Restauración */}
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/50 flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center gap-2 text-teal-600 dark:text-teal-400 font-bold text-sm">
+                    <Upload className="w-4 h-4" />
+                    <span>Restaurar Base de Datos desde Respaldo (.JSON)</span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-relaxed">
+                    Carga un archivo de respaldo generado previamente en MediSwift o AcheSwift para reintegrar pacientes y notas a la nube.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="his-btn-secondary text-xs font-bold py-2.5 px-4 flex items-center justify-center gap-2 cursor-pointer w-full text-center">
+                    <Upload className="w-4 h-4" />
+                    <span>Seleccionar Archivo de Respaldo</span>
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={handleFileRestoreSelected}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal de confirmación de restauración */}
+            {restoreConfirmData && (
+              <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 space-y-3">
+                <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-sm">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>Confirmación de Recuperación de Datos</span>
+                </div>
+                <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                  Se detectaron <strong className="font-bold">{restoreConfirmData.patients.length} pacientes</strong> en el archivo de respaldo. ¿Desea proceder a integrarlos en la base de datos Firestore?
+                </p>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isRestoringBackup}
+                    onClick={() => setRestoreConfirmData(null)}
+                    className="his-btn-secondary text-xs px-3 py-1.5"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isRestoringBackup}
+                    onClick={handleExecuteRestore}
+                    className="his-btn-primary text-xs px-4 py-1.5"
+                  >
+                    {isRestoringBackup ? 'Restaurando pacientes…' : 'Confirmar e Integrar en Firestore'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Sincronización y Reconciliación Ache-Swift */}
+          <section className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-xs`}>
+            <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400">
+                  <RefreshCw className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className={`font-bold text-base ${theme.text}`}>Puente Ache-Swift ↔ Medi-Swift</h3>
+                  <p className={`text-xs ${theme.muted}`}>
+                    Reconciliación bidireccional entre la base local del médico y Firestore central.
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                🟢 Puente Activo
+              </span>
+            </div>
+
+            <p className={`text-xs leading-relaxed ${theme.muted}`}>
+              Trae a MediSwift las historias clínicas de AcheSwift (nube, navegador y memoria local). Empareja por folio o por nombre para evitar duplicidades.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={isReconciling}
+                onClick={handleReconcileAcheSwift}
+                className="his-btn-primary text-xs font-bold px-4 py-2.5 flex items-center gap-2 shadow-xs"
+              >
+                <RefreshCw className={`w-4 h-4 ${isReconciling ? 'animate-spin' : ''}`} />
+                <span>{isReconciling ? 'Reconciliando expedientes…' : 'Traer expedientes de AcheSwift'}</span>
+              </button>
+
+              {reconcileStats && (
+                <div className="text-xs font-mono px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300">
+                  Resultado: {reconcileStats.imported} nuevos · {reconcileStats.updated} actualizados · {reconcileStats.skipped} sin cambio
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Mantenimiento del Sistema y Caché */}
+          <section className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-xs`}>
+            <header className="border-b pb-3 border-slate-200 dark:border-slate-800">
+              <h3 className={`font-bold text-base ${theme.text}`}>Mantenimiento y Rendimiento de la Estación</h3>
+              <p className={`text-xs mt-1 ${theme.muted}`}>
+                Herramientas para resolver inconsistencias visuales o recargar los recursos del Service Worker.
+              </p>
+            </header>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleClearCache}
+                className="his-btn-secondary text-xs font-bold px-4 py-2.5 flex items-center gap-2"
+                title="Vaciar almacenamiento temporal del navegador"
+              >
+                <RotateCcw className="w-4 h-4 text-slate-500" />
+                <span>Purgar Caché Local y Recargar App</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLockScreen}
+                className="his-btn-secondary text-xs font-bold px-4 py-2.5 flex items-center gap-2"
+              >
+                <Lock className="w-4 h-4 text-amber-600" />
+                <span>Bloquear Pantalla de Estación (NOM-024)</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* =========================================================================
+          PESTAÑA 5: APARIENCIA, TEMA Y ERGONOMÍA VISUAL
+         ========================================================================= */}
+      {currentTab === 'apariencia' && (
+        <div className="space-y-6">
+          {/* Regla Inviolable de la Hoja Clínica */}
+          <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/20 text-xs text-blue-900 dark:text-blue-300 leading-relaxed flex items-start gap-2.5">
+            <span className="text-base shrink-0">📄</span>
+            <span>
+              <strong>Invariante Institucional NOM-004:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong> para garantizar validez médico-legal. Los temas y colores personalizan únicamente el marco, la barra superior y los menús.
+            </span>
+          </div>
+
+          {/* Temas Hospitalarios */}
           <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
             <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
-              <LayoutDashboard className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Inicio y cabecera</h3>
+              <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Paleta y Tema Institucional del Marco</h3>
+            </header>
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {THEME_OPTIONS.map((t) => {
+                const selected = local.themePreset === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => patch({ themePreset: t.id })}
+                    className={`w-full flex items-start gap-3 p-3 border rounded-xl text-left transition ${
+                      selected
+                        ? 'border-mdc-blue ring-2 ring-mdc-blue/30 bg-mdc-blue/5'
+                        : `${theme.border} hover:border-mdc-teal`
+                    }`}
+                  >
+                    <span className="flex gap-1 mt-1 shrink-0">
+                      {t.swatch.map((c) => (
+                        <span key={c} className="w-3.5 h-3.5 rounded-full border border-black/10" style={{ background: c }} />
+                      ))}
+                    </span>
+                    <div>
+                      <span className={`block font-semibold text-xs ${theme.text}`}>{t.name}</span>
+                      <span className={`block text-[11px] ${theme.muted}`}>{t.desc}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Colores corporativos para administradores */}
+          {isAdmin && (
+            <section className={`rounded-xl border p-5 space-y-4 ${theme.panel} ${theme.border}`}>
+              <div>
+                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Personalización Avanzada de Color (Administrador)</h3>
+                <p className={`text-xs mt-1 ${theme.muted}`}>
+                  Ajuste fino de colores corporativos del hospital. La hoja de impresión clínica permanece en blanco.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {([
+                  ['shellPrimary', 'Color Primario', '#1F4E79'],
+                  ['shellNavy', 'Color Barra', '#0e2138'],
+                  ['shellAccent', 'Color Acento', '#0f766e'],
+                ] as const).map(([key, label, fallback]) => (
+                  <label key={key} className={`text-xs font-bold ${theme.text}`}>
+                    {label}
+                    <input
+                      type="color"
+                      aria-label={label}
+                      className="mt-1 block h-10 w-full cursor-pointer rounded-lg border bg-white"
+                      value={local[key] || fallback}
+                      onChange={(event) => patch({ [key]: event.target.value })}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <label className="flex items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-[var(--mdc-teal)]"
+                    checked={local.hospitalContrast === 'high'}
+                    onChange={(event) => patch({ hospitalContrast: event.target.checked ? 'high' : 'standard' })}
+                  />
+                  Modo Alto Contraste en el marco exterior
+                </label>
+                <button
+                  type="button"
+                  className="text-xs font-bold text-mdc-blue underline"
+                  onClick={() =>
+                    patch({ shellPrimary: '', shellNavy: '', shellAccent: '', hospitalContrast: 'standard' })
+                  }
+                >
+                  Restablecer a colores del preset
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* Ergonomía y Accesibilidad */}
+          <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
+            <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
+              <Maximize className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Accesibilidad y Escala de Interfaz</h3>
             </header>
             <div className="p-4 space-y-4">
               <div>
-                <span className={`text-xs font-bold uppercase ${theme.muted}`}>Pantalla al iniciar sesión</span>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(
-                    [
-                      { id: 'inicio' as DefaultLanding, label: 'Panel Inicio' },
-                      { id: 'urgencias' as DefaultLanding, label: 'Urgencias (cola)' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => patch({ defaultLanding: opt.id })}
-                      className={`px-3 py-2 rounded-lg border text-sm font-semibold ${
-                        local.defaultLanding === opt.id
-                          ? 'bg-mdc-teal text-white border-mdc-teal'
-                          : `${theme.border} ${theme.text}`
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                <div className="flex justify-between items-center mb-1.5">
+                  <span className={`font-semibold text-xs ${theme.text}`}>Escala de la interfaz (Zoom de pantalla)</span>
+                  <span className="text-xs font-bold text-mdc-blue">{Math.round(local.uiScale * 100)}%</span>
                 </div>
+                <input
+                  type="range"
+                  min={0.85}
+                  max={1.3}
+                  step={0.05}
+                  value={local.uiScale}
+                  onChange={(e) => patch({ uiScale: parseFloat(e.target.value) })}
+                  className="w-full accent-[var(--mdc-blue)]"
+                />
+                <p className={`text-[11px] mt-1 ${theme.muted}`}>
+                  Ideal para pantallas táctiles de pasillo o monitores médicos de alta resolución.
+                </p>
               </div>
 
-              <label className="flex items-start gap-3 cursor-pointer">
+              <label className="flex items-start gap-3 cursor-pointer pt-2">
                 <input
                   type="checkbox"
-                  className="mt-1 accent-[var(--mdc-teal)]"
-                  checked={local.showPatientCounter}
-                  onChange={(e) => patch({ showPatientCounter: e.target.checked })}
+                  className="mt-0.5 accent-[var(--mdc-teal)]"
+                  checked={local.animationsEnabled}
+                  onChange={(e) => patch({ animationsEnabled: e.target.checked })}
                 />
                 <span>
-                  <span className={`block font-semibold text-sm ${theme.text}`}>Contador de pacientes en cabecera</span>
-                  <span className={`block text-xs ${theme.muted}`}>Muestra cuántos registros hay en cola/sistema.</span>
-                </span>
-              </label>
-
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-[var(--mdc-teal)]"
-                  checked={local.compactHeader}
-                  onChange={(e) => patch({ compactHeader: e.target.checked })}
-                />
-                <span>
-                  <span className={`block font-semibold text-sm ${theme.text}`}>Cabecera compacta</span>
-                  <span className={`block text-xs ${theme.muted}`}>Reduce la altura del menú superior.</span>
+                  <span className={`block font-semibold text-xs ${theme.text}`}>Animaciones fluidas</span>
+                  <span className={`block text-[11px] ${theme.muted}`}>
+                    Desactive para optimizar la velocidad en equipos ligeros o terminales compartidas.
+                  </span>
                 </span>
               </label>
             </div>
           </section>
 
-          <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
-            <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
-              <Bell className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Avisos y seguridad</h3>
-            </header>
-            <div className="p-4 space-y-4">
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-[var(--mdc-teal)]"
-                  checked={local.soundNotifications}
-                  onChange={(e) => patch({ soundNotifications: e.target.checked })}
-                />
-                <span>
-                  <span className={`block font-semibold text-sm ${theme.text}`}>Notificaciones sonoras</span>
-                  <span className={`block text-xs ${theme.muted}`}>
-                    Alertas audibles ante nuevos ingresos y eventos de alta prioridad.
-                  </span>
-                </span>
-              </label>
-
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-[var(--mdc-teal)]"
-                  checked={local.autoLockReminders}
-                  onChange={(e) => patch({ autoLockReminders: e.target.checked })}
-                />
-                <span>
-                  <span className={`block font-semibold text-sm ${theme.text}`}>Recordatorios de bloqueo por inactividad</span>
-                  <span className={`block text-xs ${theme.muted}`}>
-                    Mantiene avisos de seguridad de sesión en pantallas clínicas.
-                  </span>
-                </span>
-              </label>
-
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-[var(--mdc-teal)]"
-                  checked={local.enableVisualInspector}
-                  onChange={(e) => patch({ enableVisualInspector: e.target.checked })}
-                />
-                <span>
-                  <span className={`block font-semibold text-sm ${theme.text}`}>Herramientas de Asistente AI</span>
-                  <span className={`block text-xs ${theme.muted}`}>
-                    Habilita las sugerencias en vivo y el señalador de cursor para administradores.
-                  </span>
-                </span>
-              </label>
-
-              <div className={`flex items-start gap-2 p-3 rounded-lg border text-xs ${theme.border} ${theme.muted}`}>
-                <Shield className="w-4 h-4 shrink-0 text-mdc-teal" strokeWidth={1.75} />
-                El bloqueo por PIN y el cierre de sesión por inactividad siguen activos según la política del hospital.
-              </div>
+          {/* Vista Previa en Vivo */}
+          <section className={`rounded-xl border border-dashed border-mdc-blue p-4 ${theme.panelAlt}`}>
+            <h4 className="text-xs font-bold uppercase tracking-wide text-mdc-blue mb-2.5">Vista previa de controles</h4>
+            <div className="flex flex-wrap gap-2.5 items-center">
+              <button type="button" className="his-btn-primary text-xs px-3 py-1.5">
+                Botón Primario
+              </button>
+              <button type="button" className="his-btn-secondary text-xs px-3 py-1.5">
+                Botón Secundario
+              </button>
+              <span className="px-2.5 py-1 rounded-lg bg-mdc-teal/15 text-mdc-teal text-xs font-semibold">
+                Acento Clínico
+              </span>
+              <Activity className="w-5 h-5 text-mdc-teal" />
             </div>
           </section>
         </div>
       )}
 
-      <div className={`sticky bottom-4 flex flex-wrap justify-end gap-3 p-3 rounded-xl border backdrop-blur shadow-md ${theme.panel}`}>
+      {/* Barra Inferior Flotante de Acciones */}
+      <div className={`sticky bottom-4 flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border backdrop-blur shadow-md ${theme.panel}`}>
         <button
           type="button"
-          className="his-btn-secondary"
+          className="his-btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5"
           disabled={saving}
-          onClick={() =>
+          onClick={() => {
             setLocal({
               ...local,
               hospitalDisplayName: DEFAULT_CONFIG.hospitalDisplayName,
+              hospitalTagline: DEFAULT_CONFIG.hospitalTagline,
               defaultLanding: DEFAULT_CONFIG.defaultLanding,
               showPatientCounter: DEFAULT_CONFIG.showPatientCounter,
               compactHeader: DEFAULT_CONFIG.compactHeader,
               soundNotifications: DEFAULT_CONFIG.soundNotifications,
               autoLockReminders: DEFAULT_CONFIG.autoLockReminders,
-              enableVisualInspector: DEFAULT_CONFIG.enableVisualInspector,
-            })
-          }
+              uiScale: DEFAULT_CONFIG.uiScale,
+              animationsEnabled: DEFAULT_CONFIG.animationsEnabled,
+            });
+            onNotify('Valores por defecto restablecidos en el formulario.', 'warning');
+          }}
         >
-          <Undo className="w-4 h-4" strokeWidth={1.75} />
-          Restaurar
+          <Undo className="w-3.5 h-3.5" strokeWidth={1.75} />
+          <span>Restablecer Valores</span>
         </button>
-        <button type="button" className="his-btn-primary" disabled={saving} onClick={handleSave}>
-          {saving ? 'Guardando…' : 'Guardar configuración'}
+
+        <button
+          type="button"
+          className="his-btn-primary text-xs font-bold px-5 py-2.5 flex items-center gap-2"
+          disabled={saving}
+          onClick={handleSave}
+        >
+          {saving ? (
+            <>
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              <span>Guardando…</span>
+            </>
+          ) : (
+            <>
+              <Check className="w-3.5 h-3.5" />
+              <span>Guardar Configuración</span>
+            </>
+          )}
         </button>
       </div>
 
+      {/* Modal para Agregar Cama */}
       {isAddBedModalOpen && (
         <BedFormModal
           theme={theme}
@@ -909,3 +1775,5 @@ export function GeneralSettingsView({ theme, onNotify, isAdmin, initialTab = 'id
     </div>
   );
 }
+
+export default GeneralSettingsView;

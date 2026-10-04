@@ -247,6 +247,13 @@ export function useHistoriaClinicaState(
     const apPat = names.apellidoPaterno || (partsAp.length > 0 ? partsAp[0] : '');
     const apMat = names.apellidoMaterno || (partsAp.length > 1 ? partsAp.slice(1).join(' ') : '');
 
+    let nom004Defaults: Record<string, any> = {};
+    if (typeof localStorage !== 'undefined') {
+      try {
+        nom004Defaults = JSON.parse(localStorage.getItem('hc_nom004_defaults') || '{}') || {};
+      } catch {}
+    }
+
     const mapped: AcheSwiftHistoriaClinicaData = {
       // Sección 1
       apellido_paterno: apPat,
@@ -444,41 +451,41 @@ export function useHistoriaClinicaState(
       temp: firstNonEmpty(mergedSv.temp, nota.acheSwiftData?.temp),
       sato2: firstNonEmpty(mergedSv.satO2, nota.acheSwiftData?.sato2),
 
-      habitus: nota.efStructured?.habitus || '',
-      ef_piel: nota.efStructured?.piel || '',
-      ef_cabeza: nota.efStructured?.cabeza || '',
-      ef_torax: nota.efStructured?.torax || '',
-      ef_cv: nota.efStructured?.cardiovascular || '',
-      ef_abd: nota.efStructured?.abdomen || '',
-      ef_gen: nota.efStructured?.genitales || '',
-      ef_ext: nota.efStructured?.extremidades || '',
-      ef_neuro: nota.efStructured?.neurologico || '',
-      ef_columna: nota.efStructured?.columna || '',
+      habitus: nota.efStructured?.habitus || nom004Defaults.habitus || '',
+      ef_piel: nota.efStructured?.piel || nom004Defaults.ef_piel || '',
+      ef_cabeza: nota.efStructured?.cabeza || nom004Defaults.ef_cabeza || '',
+      ef_torax: nota.efStructured?.torax || nom004Defaults.ef_torax || '',
+      ef_cv: nota.efStructured?.cardiovascular || nom004Defaults.ef_cv || '',
+      ef_abd: nota.efStructured?.abdomen || nom004Defaults.ef_abd || '',
+      ef_gen: nota.efStructured?.genitales || nom004Defaults.ef_gen || '',
+      ef_ext: nota.efStructured?.extremidades || nom004Defaults.ef_ext || '',
+      ef_neuro: nota.efStructured?.neurologico || nom004Defaults.ef_neuro || '',
+      ef_columna: nota.efStructured?.columna || nom004Defaults.ef_columna || '',
 
       // Sección 10
-      estudios: nota.estudiosAuxiliares || '',
+      estudios: nota.estudiosAuxiliares || nom004Defaults.estudios || '',
 
       // Sección 11
       dx: nota.diagnostico || '',
 
       // Sección 12
-      pronostico: nota.pronostico || 'Bueno',
-      pronostico_fund: nota.acheSwiftData?.pronostico_fund || '',
+      pronostico: nota.pronostico || nom004Defaults.pronostico || 'Bueno',
+      pronostico_fund: nota.acheSwiftData?.pronostico_fund || nom004Defaults.pronostico_fund || '',
 
       // Sección 13
-      plan: nota.tratamientoPlan || '',
+      plan: nota.tratamientoPlan || nom004Defaults.plan || '',
 
       // Sección 14
-      med_firmante_id: nota.acheSwiftData?.med_firmante_id || profile?.uid || '',
-      med_nombre: nota.acheSwiftData?.med_nombre || (profile ? `Dr(a). ${profile.nombre}` : ''),
-      med_cedula: nota.acheSwiftData?.med_cedula || profile?.cedulaProfesional || '',
-      med_universidad: nota.acheSwiftData?.med_universidad || (profile as any)?.universidad || '',
-      med_caracter: nota.acheSwiftData?.med_caracter || profile?.especialidad || 'Médico General',
-      med_firma: nota.acheSwiftData?.med_firma || '________________________',
+      med_firmante_id: nota.acheSwiftData?.med_firmante_id || profile?.uid || nom004Defaults.med_firmante_id || '',
+      med_nombre: nota.acheSwiftData?.med_nombre || (profile?.nombre ? `Dr(a). ${profile.nombre}` : '') || nom004Defaults.med_nombre || '',
+      med_cedula: nota.acheSwiftData?.med_cedula || profile?.cedulaProfesional || nom004Defaults.med_cedula || '',
+      med_universidad: nota.acheSwiftData?.med_universidad || (profile as any)?.universidad || nom004Defaults.med_universidad || '',
+      med_caracter: nota.acheSwiftData?.med_caracter || profile?.especialidad || nom004Defaults.med_caracter || 'Médico General',
+      med_firma: nota.acheSwiftData?.med_firma || nom004Defaults.med_firma || '________________________',
       med_fecha: nota.acheSwiftData?.med_fecha || new Date().toISOString().slice(0, 16),
-      med_estab: nota.acheSwiftData?.med_estab || HOSPITAL_NAME,
-      med_dom: nota.acheSwiftData?.med_dom || HOSPITAL_ADDRESS,
-      med_sello: nota.acheSwiftData?.med_sello || '(espacio para sello)',
+      med_estab: nota.acheSwiftData?.med_estab || nom004Defaults.med_estab || HOSPITAL_NAME,
+      med_dom: nota.acheSwiftData?.med_dom || nom004Defaults.med_dom || HOSPITAL_ADDRESS,
+      med_sello: nota.acheSwiftData?.med_sello || nom004Defaults.med_sello || '(espacio para sello)',
     };
 
     return applyAcheSwiftIdentityGuards(
