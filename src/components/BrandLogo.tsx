@@ -58,21 +58,25 @@ export function BrandLogo({ className = 'h-12', alt = BRAND_NAME, onDark = false
 
       {/* Emblema: Cruz Griega + Hojas Orgánicas */}
       <g id="brand-emblem">
-        {/* Hoja Izquierda Verde */}
+        {/* 1. Hoja Derecha Azul / Teal (Al fondo, detrás de la cruz) */}
         <path
-          d="M 88 148 C 50 148 14 116 10 74 C 7 60 22 65 48 68 C 68 70 82 104 88 148 Z"
-          fill="url(#brandMcGreenLeaf)"
-        />
-        {/* Hoja Derecha Teal */}
-        <path
-          d="M 88 148 C 126 148 162 116 166 74 C 169 60 154 65 128 68 C 108 70 94 104 88 148 Z"
+          d="M 88 144 C 120 144 148 126 164 96 C 168 88 170 76 166 68 C 163 62 154 64 142 67 C 122 71 106 94 90 134 Z"
           fill="url(#brandMcTealLeaf)"
         />
-        {/* Cruz Central Dorada */}
+
+        {/* 2. Cruz Central Gruesa (Enfrente de la hoja azul, detrás de la hoja verde) */}
         <g fill="url(#brandMcCrossGrad)">
-          <rect x="68" y="24" width="40" height="106" rx="3" />
-          <rect x="35" y="57" width="106" height="40" rx="3" />
+          {/* Brazo Vertical */}
+          <rect x="62" y="20" width="52" height="114" rx="4" />
+          {/* Brazo Horizontal */}
+          <rect x="32" y="51" width="112" height="52" rx="4" />
         </g>
+
+        {/* 3. Hoja Izquierda Verde (Al frente, cubriendo el brazo izquierdo y base de la cruz) */}
+        <path
+          d="M 92 144 C 54 144 20 120 12 82 C 9 66 22 66 42 68 C 66 70 82 98 92 144 Z"
+          fill="url(#brandMcGreenLeaf)"
+        />
       </g>
 
       {/* Tipografía Nítida Oficial */}
