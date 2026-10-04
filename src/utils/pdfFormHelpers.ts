@@ -243,18 +243,20 @@ export function clinicalNameParts(source?: NameSource | null): {
   if (!source) return empty;
   const primer = String(source.primerNombre || '').trim();
   const segundo = String(source.segundoNombre || '').trim();
+  const explicitNombresProvided = Boolean(primer || segundo);
   const structuredNombres = [primer, segundo].filter(Boolean).join(' ') || String(source.nombres || '').trim();
   const apellidoPaterno = String(source.apellidoPaterno || '').trim();
   const apellidoMaterno = String(source.apellidoMaterno || '').trim();
   const nombre = String(source.nombre || source.nombreCompleto || '').trim();
   const given = new Set(nameTokens(structuredNombres).map(foldNameToken));
   const surnameRepeatsGiven = [apellidoPaterno, apellidoMaterno].some((part) =>
-    nameTokens(part).some((token) => given.has(foldNameToken(token))),
+    part && nameTokens(part).some((token) => given.has(foldNameToken(token))),
   );
   const surnameMissing = !apellidoPaterno && nameTokens(nombre).length >= 2;
 
   let parts = { nombres: structuredNombres, apellidoPaterno, apellidoMaterno };
-  if ((surnameRepeatsGiven || surnameMissing || !structuredNombres) && nombre) {
+  // Only fallback to full name parsing if they DID NOT explicitly provide primer/segundo names
+  if (!explicitNombresProvided && (surnameRepeatsGiven || surnameMissing || !structuredNombres) && nombre) {
     parts = dropRepeatedSurname(splitPatientName(nombre));
   } else {
     parts = dropRepeatedSurname(parts);
