@@ -39,6 +39,7 @@ import { AccessibilityModal } from './components/modals/AccessibilityModal';
 import { HospitalBrandingModal } from './components/modals/HospitalBrandingModal';
 import { ExecutivePresentationModal } from './components/layout/ExecutivePresentationModal';
 import { PlatformStatusModal } from './components/layout/PlatformStatusModal';
+import { NotificationHistoryModal } from './components/NotificationHistoryModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { LOCKED_IDENTITY_KEY } from './constants/session';
 import { useRoleAttention } from './hooks/useRoleAttention';
@@ -46,7 +47,7 @@ import type { AppSection } from './constants/navigation';
 import type { ClinicalTabId } from './types/auth';
 import type { SegurosSubTab } from './constants/catalogs';
 import { segurosSubTabsForRole } from './engine/insurance/access';
-import type { AttentionItem } from './constants/attention';
+import type { AttentionItem, AttentionHistoryRecord } from './constants/attention';
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
 import { db } from './lib/firebase';
@@ -166,6 +167,7 @@ export default function App() {
   );
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
   const [isHospitalBrandingOpen, setIsHospitalBrandingOpen] = useState(false);
+  const [isNotificationHistoryOpen, setIsNotificationHistoryOpen] = useState(false);
   const [isPresentationOpen, setIsPresentationOpen] = useState(false);
   const [isPlatformStatusOpen, setIsPlatformStatusOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -403,8 +405,10 @@ export default function App() {
   );
 
   const handleOpenAttentionItem = useCallback(
-    (item: AttentionItem) => {
-      attention.dismissItem(item);
+    (item: AttentionItem | AttentionHistoryRecord) => {
+      if ('dismissed' in item ? !item.dismissed : true) {
+        attention.dismissItem(item);
+      }
       if (item.patientId) {
         nav.selectPatient(item.patientId);
       }
@@ -605,6 +609,9 @@ export default function App() {
           onOpenStatus={() => setIsPlatformStatusOpen(true)}
           showPatientCount={appConfig.showPatientCounter}
           attentionItems={attention.visible}
+          attentionRecentSeen={attention.recentSeen}
+          attentionHistoryCount={attention.history.length}
+          onOpenAttentionHistory={() => setIsNotificationHistoryOpen(true)}
           attentionFlash={
             attention.incomingFlash?.id === 'hc:missing' &&
             activeSection === 'urgencias' &&
@@ -820,6 +827,14 @@ export default function App() {
           theme={theme}
           isDark={isDark}
           role={effectiveRole ?? profile?.role}
+        />
+
+        <NotificationHistoryModal
+          open={isNotificationHistoryOpen}
+          onClose={() => setIsNotificationHistoryOpen(false)}
+          history={attention.history}
+          onOpenItem={handleOpenAttentionItem}
+          onClearHistory={attention.clearHistory}
         />
 
         <CommandPalette

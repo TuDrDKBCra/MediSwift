@@ -4,11 +4,15 @@ import type { AppSection } from '../constants/navigation';
 import type { Announcement } from '../types/comms';
 import type { ClinicalTabId, UserRole } from '../types/auth';
 import {
+  type AttentionHistoryRecord,
   type AttentionItem,
   type AttentionPriority,
   buildRoleAttentionItems,
   highestPriority,
+  loadAttentionHistory,
   loadAttentionSeen,
+  MAX_ATTENTION_HISTORY_ITEMS,
+  persistAttentionHistory,
   persistAttentionSeen,
 } from '../constants/attention';
 
@@ -56,36 +60,108 @@ export function useRoleAttention({
   );
 
   const [seen, setSeen] = useState<Record<string, string>>(() => loadAttentionSeen(uid));
+  const [history, setHistory] = useState<AttentionHistoryRecord[]>(() =>
+    loadAttentionHistory(uid),
+  );
   const [incomingFlash, setIncomingFlash] = useState<AttentionItem | null>(null);
   const prevVisibleRef = useRef<string>('');
 
   useEffect(() => {
     setSeen(loadAttentionSeen(uid));
+    setHistory(loadAttentionHistory(uid));
   }, [uid]);
+
+  // Sincronizar items activos dentro del histórico
+  useEffect(() => {
+    if (!items.length) return;
+    setHistory((prevHistory) => {
+      const existingTokens = new Set(prevHistory.map((h) => `${h.id}:${h.fingerprint}`));
+      const toAdd: AttentionHistoryRecord[] = [];
+      const nowIso = new Date().toISOString();
+
+      for (const item of items) {
+        const token = `${item.id}:${item.fingerprint}`;
+        if (!existingTokens.has(token)) {
+          const isDismissed = seen[item.id] === item.fingerprint;
+          toAdd.push({
+            ...item,
+            createdAt: nowIso,
+            seenAt: isDismissed ? nowIso : undefined,
+            dismissed: isDismissed,
+          });
+        }
+      }
+
+      if (!toAdd.length) return prevHistory;
+      const next = [...toAdd, ...prevHistory].slice(0, MAX_ATTENTION_HISTORY_ITEMS);
+      persistAttentionHistory(uid, next);
+      return next;
+    });
+  }, [items, seen, uid]);
 
   const visible = useMemo(
     () => items.filter((item) => seen[item.id] !== item.fingerprint),
     [items, seen],
   );
 
+  const recentSeen = useMemo(() => {
+    return history.filter((h) => h.dismissed).slice(0, 5);
+  }, [history]);
+
   const dismiss = useCallback(
     (id: string, fingerprint: string) => {
+      const nowIso = new Date().toISOString();
       setSeen((prev) => {
         const next = { ...prev, [id]: fingerprint };
         persistAttentionSeen(uid, next);
         return next;
       });
+      setHistory((prevHistory) => {
+        let matched = false;
+        const next = prevHistory.map((h) => {
+          if (h.id === id && h.fingerprint === fingerprint) {
+            matched = true;
+            return { ...h, seenAt: h.seenAt || nowIso, dismissed: true };
+          }
+          return h;
+        });
+        if (!matched) {
+          const foundItem = items.find((i) => i.id === id && i.fingerprint === fingerprint);
+          if (foundItem) {
+            next.unshift({
+              ...foundItem,
+              createdAt: nowIso,
+              seenAt: nowIso,
+              dismissed: true,
+            });
+          }
+        }
+        persistAttentionHistory(uid, next);
+        return next;
+      });
     },
-    [uid],
+    [uid, items],
   );
 
   const dismissMany = useCallback(
     (targets: AttentionItem[]) => {
       if (!targets.length) return;
+      const nowIso = new Date().toISOString();
       setSeen((prev) => {
         const next = { ...prev };
         for (const item of targets) next[item.id] = item.fingerprint;
         persistAttentionSeen(uid, next);
+        return next;
+      });
+      setHistory((prevHistory) => {
+        const targetTokens = new Set(targets.map((t) => `${t.id}:${t.fingerprint}`));
+        const next = prevHistory.map((h) => {
+          if (targetTokens.has(`${h.id}:${h.fingerprint}`)) {
+            return { ...h, seenAt: h.seenAt || nowIso, dismissed: true };
+          }
+          return h;
+        });
+        persistAttentionHistory(uid, next);
         return next;
       });
     },
@@ -110,6 +186,11 @@ export function useRoleAttention({
     },
     [dismissMany, items],
   );
+
+  const clearHistory = useCallback(() => {
+    setHistory([]);
+    persistAttentionHistory(uid, []);
+  }, [uid]);
 
   const sectionPriority = useCallback(
     (section: AppSection): AttentionPriority | null =>
@@ -139,11 +220,15 @@ export function useRoleAttention({
   return {
     items,
     visible,
+    recentSeen,
+    history,
     dismissItem,
+    dismissMany,
     dismissSection,
     dismissClinicalTab,
     sectionPriority,
     clinicalTabPriority,
     incomingFlash,
+    clearHistory,
   };
 }

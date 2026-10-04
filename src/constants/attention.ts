@@ -326,3 +326,44 @@ export function persistAttentionSeen(uid: string, seen: Record<string, string>):
     /* ignore quota */
   }
 }
+
+export interface AttentionHistoryRecord {
+  id: string;
+  fingerprint: string;
+  section?: AppSection;
+  clinicalTab?: ClinicalTabId;
+  priority: AttentionPriority;
+  title: string;
+  message: string;
+  count?: number;
+  patientId?: string;
+  createdAt: string;
+  seenAt?: string;
+  dismissed: boolean;
+}
+
+const HISTORY_KEY = (uid: string) => `mediswift_attn_history_v1_${uid || 'anon'}`;
+export const MAX_ATTENTION_HISTORY_ITEMS = 100;
+
+export function loadAttentionHistory(uid: string): AttentionHistoryRecord[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY(uid));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed as AttentionHistoryRecord[];
+  } catch {
+    return [];
+  }
+}
+
+export function persistAttentionHistory(uid: string, history: AttentionHistoryRecord[]): void {
+  try {
+    localStorage.setItem(
+      HISTORY_KEY(uid),
+      JSON.stringify(history.slice(0, MAX_ATTENTION_HISTORY_ITEMS)),
+    );
+  } catch {
+    /* ignore quota */
+  }
+}

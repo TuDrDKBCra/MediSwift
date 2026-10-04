@@ -9,7 +9,7 @@ import { UserAccountMenu } from '../UserAccountMenu';
 import { BRAND_NAME, BRAND_SHORT, BRAND_LOCATION } from '../../constants/brandMeta';
 import { HomeClock } from './HomeClock';
 import { HeaderAttention } from './HeaderAttention';
-import type { AttentionItem, AttentionPriority } from '../../constants/attention';
+import type { AttentionItem, AttentionPriority, AttentionHistoryRecord } from '../../constants/attention';
 import type { Notification } from '../../types';
 import type { RolePreviewState } from '../AdminRolePreviewModal';
 import { ROLE_LABELS } from '../../constants/permissions';
@@ -57,10 +57,13 @@ interface Props {
   onOpenUniversalSearch?: () => void;
   showPatientCount?: boolean;
   attentionItems?: AttentionItem[];
+  attentionRecentSeen?: AttentionHistoryRecord[];
+  attentionHistoryCount?: number;
   attentionFlash?: AttentionItem | null;
   sectionAlerts?: Partial<Record<AppSection, AttentionPriority | null>>;
-  onOpenAttentionItem?: (item: AttentionItem) => void;
+  onOpenAttentionItem?: (item: AttentionItem | AttentionHistoryRecord) => void;
   onDismissAttentionItem?: (item: AttentionItem) => void;
+  onOpenAttentionHistory?: () => void;
   notification?: Notification | null;
 }
 
@@ -104,10 +107,13 @@ export function Header({
   onOpenUniversalSearch,
   showPatientCount = true,
   attentionItems = [],
+  attentionRecentSeen = [],
+  attentionHistoryCount = 0,
   attentionFlash = null,
   sectionAlerts = {},
   onOpenAttentionItem,
   onDismissAttentionItem,
+  onOpenAttentionHistory,
   notification = null,
 }: Props) {
   const { config: appConfig } = useAppConfig();
@@ -272,9 +278,12 @@ export function Header({
         {onOpenAttentionItem && onDismissAttentionItem && (
           <HeaderAttention
             items={attentionItems}
+            recentSeen={attentionRecentSeen}
+            historyTotalCount={attentionHistoryCount}
             flash={attentionFlash}
             onOpenItem={onOpenAttentionItem}
             onDismissItem={onDismissAttentionItem}
+            onOpenHistory={onOpenAttentionHistory}
           />
         )}
 
