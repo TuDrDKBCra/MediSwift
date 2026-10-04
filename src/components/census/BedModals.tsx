@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { HospitalBed, BedMaintenanceStatus, BedType, ClinicalAreaId } from '../../types/beds';
 import { HOSPITAL_CLINICAL_AREAS } from '../../types/beds';
 import type { Patient, Theme } from '../../types';
@@ -34,6 +35,8 @@ export function BedFormModal({
   onSave,
   onClose,
 }: BedFormModalProps) {
+  const trapRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, trapRef, { onEscape: onClose });
   const isEditing = !!bed;
 
   const [code, setCode] = useState(bed?.code || '');
@@ -100,6 +103,7 @@ export function BedFormModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
+      ref={trapRef}
     >
       <div className={`w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 max-h-[92vh] flex flex-col ${theme.panel}`}>
         <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
@@ -136,11 +140,10 @@ export function BedFormModal({
         <form onSubmit={handleSubmit} className="space-y-4 flex-1 overflow-y-auto pr-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] uppercase font-bold text-slate-500 dark:text-slate-400 mb-1">
+              <label htmlFor="f_label" className="block text-[11px] uppercase font-bold text-slate-500 dark:text-slate-400 mb-1">
                 Código / Identificador *
               </label>
-              <input
-                type="text"
+              <input id="f_label" type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="Ej. URG-07, H-107"
@@ -348,6 +351,8 @@ interface DeleteBedModalProps {
 }
 
 export function DeleteBedModal({ bed, theme, onConfirm, onClose }: DeleteBedModalProps) {
+  const trapRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, trapRef, { onEscape: onClose });
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -370,6 +375,7 @@ export function DeleteBedModal({ bed, theme, onConfirm, onClose }: DeleteBedModa
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
+      ref={trapRef}
     >
       <div className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 ${theme.panel}`}>
         <div className="flex items-start justify-between gap-3">
@@ -462,6 +468,8 @@ export function AssignPatientModal({
   onAssign,
   onClose,
 }: AssignPatientModalProps) {
+  const trapRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, trapRef, { onEscape: onClose });
   const [searchTerm, setSearchTerm] = useState('');
   const [assigning, setAssigning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -497,6 +505,7 @@ export function AssignPatientModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
+      ref={trapRef}
     >
       <div className={`w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 max-h-[88vh] flex flex-col ${theme.panel}`}>
         <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
@@ -632,6 +641,8 @@ export function TransferBedModal({
   onTransfer,
   onClose,
 }: TransferBedModalProps) {
+  const trapRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, trapRef, { onEscape: onClose });
   const [selectedToBedId, setSelectedToBedId] = useState<string>('');
   const [reason, setReason] = useState('Pase por evolución clínica y asignación de área');
   const [transferring, setTransferring] = useState(false);
@@ -669,6 +680,7 @@ export function TransferBedModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
+      ref={trapRef}
     >
       <div className={`w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 max-h-[90vh] flex flex-col ${theme.panel}`}>
         <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
@@ -803,6 +815,8 @@ export function BedStatusModal({
   onUpdateStatus,
   onClose,
 }: BedStatusModalProps) {
+  const trapRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, trapRef, { onEscape: onClose });
   const [selectedStatus, setSelectedStatus] = useState<BedMaintenanceStatus>(bed.status);
   const [notes, setNotes] = useState(bed.notes || '');
   const [saving, setSaving] = useState(false);
@@ -832,6 +846,7 @@ export function BedStatusModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
+      ref={trapRef}
     >
       <div className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 ${theme.panel}`}>
         <div className="flex items-center justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
