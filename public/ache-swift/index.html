@@ -5753,7 +5753,10 @@ service cloud.firestore {
   </div>
 
   <!-- 9. EF -->
-  <div class="sec" id="as_sec_ef">9. EXPLORACIÓN FÍSICA</div>
+  <div class="sec" id="as_sec_ef" style="display:flex;justify-content:space-between;align-items:center;">
+    <span>9. EXPLORACIÓN FÍSICA</span>
+    <button type="button" class="no-print" onclick="prellenarEFNormal()" style="font-size:12px;padding:4px 8px;background:#10b981;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">🪄 Autollenar EF Normal</button>
+  </div>
   <div class="sub" id="as_sec_signos">SIGNOS VITALES Y SOMATOMETRÍA</div>
   <div class="grid g4">
     <div class="field"><label>Peso (kg)</label><div class="sv-field-wrap"><input name="peso" type="text" inputmode="decimal" placeholder="70" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">kg</span></div></div>
@@ -5766,16 +5769,16 @@ service cloud.firestore {
     <div class="field"><label>SatO₂ (%)</label><div class="sv-field-wrap"><input name="sato2" type="text" placeholder="98"><span class="sv-unit-suffix">%</span></div></div>
   </div>
   <div class="grid">
-    <div class="field full"><label>Habitus exterior (edad aparente, marcha, actitud, cooperador, orientación ×3, Glasgow, estado general)</label><textarea name="habitus" rows="1"></textarea></div>
-    <div class="field full"><label>Piel y anexos</label><textarea name="ef_piel" rows="1"></textarea></div>
-    <div class="field full"><label>Cabeza y cuello</label><textarea name="ef_cabeza" rows="1"></textarea></div>
-    <div class="field full"><label>Tórax / Pulmones</label><textarea name="ef_torax" rows="1"></textarea></div>
-    <div class="field full"><label>Cardiovascular</label><textarea name="ef_cv" rows="1"></textarea></div>
-    <div class="field full"><label>Abdomen</label><textarea name="ef_abd" rows="1"></textarea></div>
-    <div class="field full"><label>Genitales</label><textarea name="ef_gen" rows="1"></textarea></div>
-    <div class="field full"><label>Extremidades</label><textarea name="ef_ext" rows="1"></textarea></div>
-    <div class="field full"><label>Neurológico</label><textarea name="ef_neuro" rows="1"></textarea></div>
-    <div class="field full"><label>Columna / Músculo-esquelético</label><textarea name="ef_columna" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Habitus exterior (edad aparente, marcha, actitud, cooperador, orientación ×3, Glasgow, estado general)</span> <button type="button" class="no-print" onclick="prellenarEF('habitus')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="habitus" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Piel y anexos</span> <button type="button" class="no-print" onclick="prellenarEF('ef_piel')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_piel" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Cabeza y cuello</span> <button type="button" class="no-print" onclick="prellenarEF('ef_cabeza')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_cabeza" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Tórax / Pulmones</span> <button type="button" class="no-print" onclick="prellenarEF('ef_torax')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_torax" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Cardiovascular</span> <button type="button" class="no-print" onclick="prellenarEF('ef_cv')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_cv" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Abdomen</span> <button type="button" class="no-print" onclick="prellenarEF('ef_abd')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_abd" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Genitales</span> <button type="button" class="no-print" onclick="prellenarEF('ef_gen')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_gen" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Extremidades</span> <button type="button" class="no-print" onclick="prellenarEF('ef_ext')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_ext" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Neurológico</span> <button type="button" class="no-print" onclick="prellenarEF('ef_neuro')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_neuro" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Columna / Músculo-esquelético</span> <button type="button" class="no-print" onclick="prellenarEF('ef_columna')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_columna" rows="1"></textarea></div>
   </div>
 
   <!-- 10. ESTUDIOS -->
@@ -11709,6 +11712,53 @@ function calcularIMC() {
   } catch (e) { /* silent */ }
 }
 window.calcularIMC = calcularIMC;
+
+const EF_DEFAULTS = {
+  habitus: "Paciente cooperador, consciente y orientado en sus 3 esferas. Marcha normal. Buen estado general.",
+  ef_piel: "Adecuada coloración e hidratación, sin presencia de lesiones dérmicas.",
+  ef_cabeza: "Normocéfalo, pupilas isocóricas y normorreflécticas. Cuello cilíndrico, tráquea central, sin adenomegalias palpables.",
+  ef_torax: "Tórax simétrico, movimientos respiratorios normales. Murmullo vesicular presente, sin estertores ni sibilancias.",
+  ef_cv: "Ruidos cardiacos rítmicos, de buena intensidad. Sin soplos ni ruidos agregados.",
+  ef_abd: "Abdomen blando, depresible, no doloroso a la palpación superficial ni profunda. Sin visceromegalias. Peristalsis presente y normal.",
+  ef_gen: "Diferido / Sin alteraciones.",
+  ef_ext: "Íntegras, simétricas, arcos de movilidad conservados. Pulsos presentes, sin edema. Llenado capilar < 2s.",
+  ef_neuro: "Funciones mentales y pares craneales conservados. Sensibilidad y fuerza muscular conservadas.",
+  ef_columna: "Curvaturas fisiológicas, sin dolor a la palpación espinosa, sin espasmos musculares."
+};
+
+function prellenarEFNormal() {
+  let filledCount = 0;
+  for (const [key, text] of Object.entries(EF_DEFAULTS)) {
+    const el = document.querySelector(`textarea[name="${key}"]`);
+    if (el && !el.value.trim()) {
+      el.value = text;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      filledCount++;
+    }
+  }
+  if (filledCount > 0) {
+    toast("Exploración física normal prellenada");
+    autoSaveForm(100);
+  } else {
+    toast("Los campos ya tenían información. No se sobreescribió nada.");
+  }
+}
+window.prellenarEFNormal = prellenarEFNormal;
+
+function prellenarEF(key) {
+  const el = document.querySelector(`textarea[name="${key}"]`);
+  if (el) {
+    if (!el.value.trim()) {
+      el.value = EF_DEFAULTS[key] || "Sin alteraciones.";
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      toast("Campo autollenado");
+      autoSaveForm(100);
+    } else {
+      toast("El campo ya tiene texto, bórralo primero para prellenar");
+    }
+  }
+}
+window.prellenarEF = prellenarEF;
 
 let _cachedHistorial = null;
 
