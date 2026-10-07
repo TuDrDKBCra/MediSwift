@@ -22,6 +22,7 @@ import {
   WEIGHT_OPTIONS,
   DENSITY_OPTIONS,
   ACCESSIBILITY_FONT_OPTIONS,
+  ensureFontLoaded,
 } from '../../types/accessibility';
 
 interface Props {
@@ -58,7 +59,10 @@ export function AccessibilityModal({
   useFocusTrap(isOpen, dialogPanelRef, { onEscape: close, initialFocusRef: closeBtnRef });
 
   useEffect(() => {
-    if (isOpen) setLocalSettings(settings);
+    if (isOpen) {
+      setLocalSettings(settings);
+      ACCESSIBILITY_FONT_OPTIONS.forEach((f) => ensureFontLoaded(f.id));
+    }
   }, [isOpen, settings]);
 
   if (!isOpen) return null;
@@ -295,7 +299,7 @@ export function AccessibilityModal({
                     <span className="block text-xs font-bold" style={{ fontFamily: f.css }}>
                       {f.name}
                     </span>
-                    <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5" style={{ fontFamily: f.css }}>
                       {f.desc}
                     </span>
                   </button>
@@ -305,7 +309,10 @@ export function AccessibilityModal({
           </section>
 
           {/* 6. Caja de Vista Previa en Vivo */}
-          <div className="p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/80 space-y-2">
+          <div
+            className="p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/80 space-y-2 transition-all"
+            style={{ fontFamily: ACCESSIBILITY_FONT_OPTIONS.find((f) => f.id === localSettings.fontFamily)?.css || 'var(--app-font)' }}
+          >
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
               <span>Vista previa en vivo</span>
               <span className="text-mdc-teal font-semibold">Hospital Médica de la Ciudad</span>

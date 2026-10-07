@@ -67,13 +67,48 @@ export const ACCESSIBILITY_FONT_OPTIONS: {
   desc: string;
   css: string;
 }[] = [
-  { id: 'plus-jakarta', name: 'Plus Jakarta Sans', desc: 'Institucional formal (predeterminada)', css: '"Plus Jakarta Sans", sans-serif' },
-  { id: 'ibm-plex', name: 'IBM Plex Sans', desc: 'Clínica de alta precisión y formalidad', css: '"IBM Plex Sans", sans-serif' },
-  { id: 'inter', name: 'Inter', desc: 'Moderna digital', css: 'Inter, sans-serif' },
-  { id: 'atkinson', name: 'Atkinson Hyperlegible', desc: 'Máxima legibilidad visual médica', css: 'Atkinson Hyperlegible, sans-serif' },
-  { id: 'roboto', name: 'Roboto', desc: 'Reportes y expedientes clínicos', css: 'Roboto, sans-serif' },
-  { id: 'source-sans', name: 'Source Sans 3', desc: 'Clara para pantallas y monitores', css: '"Source Sans 3", sans-serif' },
-  { id: 'open-sans', name: 'Open Sans', desc: 'Neutral universal descansada', css: '"Open Sans", sans-serif' },
-  { id: 'nunito', name: 'Nunito', desc: 'Amigable redondeada', css: 'Nunito, sans-serif' },
-  { id: 'jetbrains', name: 'JetBrains Mono', desc: 'Monospaciada de alta precisión', css: '"JetBrains Mono", monospace' },
+  { id: 'plus-jakarta', name: 'Plus Jakarta Sans', desc: 'Institucional formal (predeterminada)', css: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" },
+  { id: 'ibm-plex', name: 'IBM Plex Sans', desc: 'Clínica de alta precisión y formalidad', css: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" },
+  { id: 'inter', name: 'Inter', desc: 'Moderna digital', css: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" },
+  { id: 'atkinson', name: 'Atkinson Hyperlegible', desc: 'Máxima legibilidad visual médica', css: "'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" },
+  { id: 'roboto', name: 'Roboto', desc: 'Reportes y expedientes clínicos', css: "'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" },
+  { id: 'source-sans', name: 'Source Sans 3', desc: 'Clara para pantallas y monitores', css: "'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" },
+  { id: 'open-sans', name: 'Open Sans', desc: 'Neutral universal descansada', css: "'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" },
+  { id: 'nunito', name: 'Nunito', desc: 'Amigable redondeada', css: "'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" },
+  { id: 'jetbrains', name: 'JetBrains Mono', desc: 'Monospaciada de alta precisión', css: "'JetBrains Mono', 'Consolas', 'Courier New', monospace" },
 ];
+
+export const FONT_STYLESHEET_URLS: Record<string, string> = {
+  'plus-jakarta': 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
+  'ibm-plex': 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap',
+  inter: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
+  atkinson: 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap',
+  roboto: 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap',
+  'source-sans': 'https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap',
+  'open-sans': 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap',
+  nunito: 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap',
+  jetbrains: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap',
+  lato: 'https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap',
+  manrope: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap',
+  'dm-sans': 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap',
+};
+
+export const ALL_FONTS_BUNDLE_URL =
+  'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=DM+Sans:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Lato:wght@400;700&family=Manrope:wght@400;600;700&family=Nunito:wght@400;600;700;800&family=Open+Sans:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Source+Sans+3:wght@400;600;700&display=swap';
+
+export function ensureFontLoaded(fontId: string): void {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('app-fonts-bundle')) return;
+
+  const linkId = `app-font-${fontId}`;
+  if (document.getElementById(linkId)) return;
+
+  const url = FONT_STYLESHEET_URLS[fontId];
+  if (!url) return;
+
+  const link = document.createElement('link');
+  link.id = linkId;
+  link.rel = 'stylesheet';
+  link.href = url;
+  document.head.appendChild(link);
+}

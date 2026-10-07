@@ -4,6 +4,7 @@ import { db } from '../lib/firebase';
 import { setRoleModuleOverlay, type RoleModuleMap } from '../constants/permissions';
 import type { AppSection } from '../constants/navigation';
 import type { UserRole } from '../types/auth';
+import { ACCESSIBILITY_FONT_OPTIONS } from '../types/accessibility';
 
 export type ThemePreset =
   | 'classic'
@@ -274,16 +275,37 @@ function applyFontStylesheet(family: FontFamily): void {
 export function applyAppConfigToDom(config: AppConfig): void {
   const root = document.documentElement;
   root.setAttribute('data-theme-preset', config.themePreset);
-  root.setAttribute('data-font', config.fontFamily);
+
+  // Respetar tipografía de accesibilidad si fue definida por el usuario
+  const hasUserFont = root.getAttribute('data-user-font');
+  if (!hasUserFont) {
+    root.setAttribute('data-font', config.fontFamily);
+    const fontMeta = ACCESSIBILITY_FONT_OPTIONS.find((f) => f.id === config.fontFamily);
+    if (fontMeta) {
+      root.style.setProperty('--app-font', fontMeta.css);
+      if (document.body) {
+        document.body.style.setProperty('--app-font', fontMeta.css);
+        document.body.style.fontFamily = fontMeta.css;
+      }
+    }
+    applyFontStylesheet(config.fontFamily);
+  }
+
   root.setAttribute('data-icon-weight', config.iconWeight);
   root.setAttribute('data-icon-style', config.iconStyle);
-  root.style.setProperty('--ui-scale', String(config.uiScale));
-  root.style.fontSize = `${15 * config.uiScale}px`;
+
+  // Respetar tamaño de texto de accesibilidad del usuario si está activo
+  const hasUserTextSize = root.getAttribute('data-text-size');
+  if (!hasUserTextSize || hasUserTextSize === 'normal') {
+    root.style.setProperty('--ui-scale', String(config.uiScale));
+    root.style.fontSize = `${15 * config.uiScale}px`;
+  }
+
   if (!config.animationsEnabled) root.classList.add('reduce-motion');
   else root.classList.remove('reduce-motion');
   if (config.compactHeader) root.classList.add('compact-header');
   else root.classList.remove('compact-header');
-  applyFontStylesheet(config.fontFamily);
+
   const paint = (name: string, value: string) => {
     if (value) root.style.setProperty(name, value);
     else root.style.removeProperty(name);
