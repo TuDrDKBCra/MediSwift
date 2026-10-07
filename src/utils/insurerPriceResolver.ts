@@ -30,7 +30,8 @@ export function normalizeInsurerKey(name?: string): string {
  * Lista de aseguradoras clave predeterminadas para los tabuladores hospitalarios.
  */
 export const DEFAULT_TABULADOR_INSURERS: { key: string; label: string; badgeClass: string }[] = [
-  { key: 'particular', label: 'Tarifa Base (Particular)', badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700' },
+  { key: 'consulta_privada', label: 'Consulta privada', badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700' },
+  { key: 'particular', label: 'Particular', badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700' },
   { key: 'qualitas', label: 'Quálitas Compañía de Seguros', badgeClass: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30' },
   { key: 'chubb', label: 'CHUBB Seguros México', badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30' },
   { key: 'banorte', label: 'Grupo Financiero Banorte', badgeClass: 'bg-red-600/15 text-red-800 dark:text-red-300 border-red-600/30' },

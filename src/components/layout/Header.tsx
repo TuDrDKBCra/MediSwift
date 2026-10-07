@@ -157,7 +157,7 @@ export function Header({
         <button
           type="button"
           onClick={goHome}
-          className="flex items-center gap-2 rounded-xl px-1.5 py-1 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] transition text-left shrink-0"
+          className="flex items-center gap-2 rounded-xl px-1.5 py-1 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] transition text-left shrink-0 cursor-pointer"
           aria-label={`${institutionName}: ir a Inicio`}
           title={`${institutionName} · Ir a Inicio`}
         >

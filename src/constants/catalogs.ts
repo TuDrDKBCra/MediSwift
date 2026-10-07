@@ -120,15 +120,19 @@ export function saveActiveEspecialidades(list: string[]): void {
 /** Especialidades compatibles hacia atrás */
 export const ESPECIALIDADES = ESPECIALIDADES_ACTIVAS_DEFAULT;
 
-/** Aseguradoras / convenios activos en el hospital. */
+/** Aseguradoras / convenios activos en el hospital exactamente sincronizados con AcheSwift (11 registros 1:1). */
 export const ASEGURADORAS = [
+  'Consulta privada',
+  'Particular',
   'Quálitas',
-  'Quálitas Salud',
-  'General de Seguros',
-  'Convenio Láser',
-  'Convenio Farms LLC',
-  'MAPFRE',
-  'Consultas privadas',
+  'CHUBB',
+  'Banorte',
+  'MetLife',
+  'AXA',
+  'GNP',
+  'Seguros Monterrey',
+  'Mapfre',
+  'Inbursa',
 ] as const;
 
 export const ESTADOS_PACIENTE = [
