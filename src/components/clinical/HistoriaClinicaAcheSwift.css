@@ -197,12 +197,34 @@
 
 
 @media print {
+  .ache-swift-theme {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .ache-swift-theme .doc-panel {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  .ache-swift-theme button {
+    display: none !important;
+  }
+
   .ache-swift-theme .field input,
   .ache-swift-theme .field select,
   .ache-swift-theme .field textarea {
     border: none !important;
     background: transparent !important;
     box-shadow: none !important;
+    color: #000000 !important;
   }
   
   .ache-swift-theme .field input::placeholder,
@@ -214,5 +236,22 @@
     appearance: none !important;
     -webkit-appearance: none !important;
     -moz-appearance: none !important;
+  }
+
+  .ache-swift-theme .firma-box input {
+    border: none !important;
+    border-bottom: 1px solid #94a3b8 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .ache-swift-theme .sec,
+  .ache-swift-theme .sub,
+  .ache-swift-theme .grid,
+  .ache-swift-theme .firma-box,
+  .ache-swift-theme .prognostico-box {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }
