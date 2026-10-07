@@ -149,6 +149,7 @@ export function AcheSwiftHistoriaClinicaSheet({
         onChangeField={handleChangeField}
         readOnly={readOnly}
         printPreviewMode={printPreviewMode}
+        patient={patient}
       />
       <Section11Diagnosticos
         data={data}

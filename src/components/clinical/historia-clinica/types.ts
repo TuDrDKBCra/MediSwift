@@ -248,6 +248,7 @@ export interface BaseSectionProps {
   onChangeField: (key: keyof AcheSwiftHistoriaClinicaData, value: any) => void;
   readOnly?: boolean;
   printPreviewMode?: boolean;
+  patient?: Patient;
 }
 
 /**
