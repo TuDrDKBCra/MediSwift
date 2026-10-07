@@ -1,6 +1,17 @@
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
+import { getActiveAseguradoras } from '../../../constants/catalogs';
+import { registerNewInsurerInDatabase } from '../../../utils/insurerFormatOps';
+
+function getInsurerOptionValue(name: string): string {
+  const lower = name.toLowerCase().trim();
+  if (lower === 'quálitas' || lower === 'qualitas') return 'qualitas';
+  if (lower === 'chubb') return 'chubb';
+  if (lower === 'particular') return 'particular';
+  if (lower === 'consulta privada' || lower === 'consultas privadas') return 'consulta_privada';
+  return lower.replace(/\s+/g, '_');
+}
 
 export const Section01Identificacion: React.FC<BaseSectionProps> = ({
   data,
@@ -8,6 +19,76 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
   readOnly,
   printPreviewMode,
 }) => {
+  const [aseguradorasList, setAseguradorasList] = useState<string[]>(() => getActiveAseguradoras());
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [newInsurerName, setNewInsurerName] = useState('');
+  const [isSavingInsurer, setIsSavingInsurer] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handler = () => {
+      setAseguradorasList(getActiveAseguradoras());
+    };
+    window.addEventListener('mediswift_aseguradoras_changed', handler);
+    return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
+  }, []);
+
+  const insurerOptions = useMemo(() => {
+    const list: Array<{ label: string; value: string }> = [
+      { label: '— Seleccione tipo de atención —', value: '' },
+      { label: 'Consulta privada', value: 'consulta_privada' },
+      { label: 'Particular', value: 'particular' },
+    ];
+
+    const seenValues = new Set<string>(['', 'consulta_privada', 'particular']);
+
+    aseguradorasList.forEach((name) => {
+      const val = getInsurerOptionValue(name);
+      if (!seenValues.has(val)) {
+        seenValues.add(val);
+        list.push({ label: name, value: val });
+      }
+    });
+
+    // Si el valor actual de expediente no está en la lista generada, preservarlo
+    if (data.expediente && !seenValues.has(data.expediente)) {
+      list.push({ label: data.expediente, value: data.expediente });
+    }
+
+    return list;
+  }, [aseguradorasList, data.expediente]);
+
+  const handleSaveNewInsurer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newInsurerName.trim();
+    if (!trimmed) {
+      setSaveError('Escriba el nombre de la aseguradora o convenio');
+      return;
+    }
+    setIsSavingInsurer(true);
+    setSaveError(null);
+    try {
+      await registerNewInsurerInDatabase(trimmed);
+      const optVal = getInsurerOptionValue(trimmed);
+      onChangeField('expediente', optVal);
+      setNewInsurerName('');
+      setIsAddModalOpen(false);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Error al registrar la aseguradora');
+    } finally {
+      setIsSavingInsurer(false);
+    }
+  };
+
+  const handleNavigateToSettings = () => {
+    setIsAddModalOpen(false);
+    window.dispatchEvent(
+      new CustomEvent('mediswift:navigate', {
+        detail: { section: 'aseguradoras', segurosTab: 'plantillas' },
+      })
+    );
+  };
+
   const showAsegExtra =
     Boolean(data.expediente) &&
     data.expediente !== 'consulta_privada' &&
@@ -56,31 +137,116 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           label={
             <div className="flex justify-between items-center w-full">
               <span>Expediente / Aseguradora</span>
+              {!readOnly && !printPreviewMode && (
+                <div className="flex items-center gap-1 font-normal">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsAddModalOpen(true);
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-medium transition-colors cursor-pointer border border-sky-300"
+                    title="Registrar una nueva aseguradora o convenio en la base de datos"
+                  >
+                    + Agregar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNavigateToSettings();
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] transition-colors cursor-pointer border border-slate-300"
+                    title="Ir al módulo administrativo de aseguradoras y formatos oficiales"
+                  >
+                    ⚙️ Gestionar
+                  </button>
+                </div>
+              )}
             </div>
           }
           name="expediente"
           type="select"
           value={data.expediente || 'particular'}
           onChange={(v) => onChangeField('expediente', v)}
-          options={[
-            { label: '— Seleccione tipo de atención —', value: '' },
-            { label: 'Consulta privada', value: 'consulta_privada' },
-            { label: 'Particular', value: 'particular' },
-            { label: 'Quálitas', value: 'qualitas' },
-            { label: 'CHUBB', value: 'chubb' },
-            { label: 'GNP Seguros', value: 'gnp' },
-            { label: 'AXA Seguros', value: 'axa' },
-            { label: 'Mapfre', value: 'mapfre' },
-            { label: 'Seguros Monterrey', value: 'monterrey' },
-            { label: 'Inbursa', value: 'inbursa' },
-            { label: 'Bupa', value: 'bupa' },
-            { label: 'MetLife', value: 'metlife' },
-            { label: 'Zurich', value: 'zurich' },
-            { label: 'Allianz', value: 'allianz' },
-          ]}
+          options={insurerOptions}
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
         />
+
+        {/* Modal de Alta Rápida de Aseguradora */}
+        {isAddModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            onClick={() => setIsAddModalOpen(false)}
+          >
+            <div
+              className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 border border-slate-200 text-left font-sans"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                <h3 className="text-base font-bold text-slate-900">
+                  Registrar Nueva Aseguradora
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 text-lg font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveNewInsurer} className="mt-4 space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Nombre oficial de la aseguradora o convenio:
+                  </label>
+                  <input
+                    type="text"
+                    value={newInsurerName}
+                    onChange={(e) => setNewInsurerName(e.target.value)}
+                    placeholder="Ej. Plan Seguro, Allianz, MetLife, Convenio X..."
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    autoFocus
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Se registrará en la base de datos oficial y quedará disponible para todos los expedientes e informes.
+                  </p>
+                  {saveError && (
+                    <p className="mt-1 text-xs text-red-600 font-medium">{saveError}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={handleNavigateToSettings}
+                    className="text-xs text-sky-600 hover:text-sky-800 underline"
+                  >
+                    Ir al panel de plantillas y formatos →
+                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddModalOpen(false)}
+                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingInsurer || !newInsurerName.trim()}
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 rounded-md shadow-sm"
+                    >
+                      {isSavingInsurer ? 'Guardando...' : 'Guardar y Seleccionar'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         <AcheField
           label="Fecha HC"

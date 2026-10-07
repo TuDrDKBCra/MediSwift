@@ -232,10 +232,16 @@
     color: transparent !important;
   }
   
-  .ache-swift-theme .field select {
+  .ache-swift-theme .field select,
+  .as-select-screen {
+    display: none !important;
     appearance: none !important;
     -webkit-appearance: none !important;
     -moz-appearance: none !important;
+  }
+
+  .as-select-print {
+    display: block !important;
   }
 
   .ache-swift-theme .firma-box input {

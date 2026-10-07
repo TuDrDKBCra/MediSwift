@@ -194,6 +194,22 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
+  // Global listener for programmatic navigation
+  useEffect(() => {
+    const handleNavigate = (e: Event) => {
+      const ce = e as CustomEvent<{ section?: any; segurosTab?: SegurosSubTab }>;
+      if (!ce.detail) return;
+      if (ce.detail.section) {
+        setActiveSection(ce.detail.section);
+      }
+      if (ce.detail.segurosTab) {
+        handleSegurosTabChange(ce.detail.segurosTab);
+      }
+    };
+    window.addEventListener('mediswift:navigate', handleNavigate);
+    return () => window.removeEventListener('mediswift:navigate', handleNavigate);
+  }, [setActiveSection, handleSegurosTabChange]);
+
   const triggerNotification = useCallback((text: string, type: Notification['type'] = 'success') => {
     setNotification({ text, type });
     setTimeout(() => setNotification(null), 3500);

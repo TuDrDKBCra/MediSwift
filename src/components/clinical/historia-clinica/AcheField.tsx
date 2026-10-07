@@ -104,20 +104,25 @@ export const AcheField: React.FC<AcheFieldProps> = ({
           className="as-val"
         />
       ) : type === 'select' ? (
-        <select
-          name={name}
-          value={displayVal}
-          onChange={(e) => onChange?.(e.target.value)}
-          disabled={readOnly}
-          title={title}
-          className="as-val"
-        >
-          {options?.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <>
+          <select
+            name={name}
+            value={displayVal}
+            onChange={(e) => onChange?.(e.target.value)}
+            disabled={readOnly}
+            title={title}
+            className="as-val as-select-screen"
+          >
+            {options?.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <div className="as-val as-select-print hidden">
+            {options?.find((opt) => opt.value === displayVal)?.label || displayVal || '\u00A0'}
+          </div>
+        </>
       ) : effSuffix ? (
         <div className="as-sv-wrap">
           <input

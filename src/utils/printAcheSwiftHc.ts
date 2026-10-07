@@ -324,14 +324,27 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       } else if (orig instanceof HTMLInputElement && dest instanceof HTMLInputElement) {
         if (orig.type === 'checkbox' || orig.type === 'radio') dest.checked = orig.checked;
         else dest.value = orig.value;
-      } else if (orig instanceof HTMLSelectElement && dest instanceof HTMLSelectElement) {
-        dest.value = orig.value;
       }
     });
   };
   copyControl(src.querySelectorAll('textarea'), clone.querySelectorAll('textarea'));
   copyControl(src.querySelectorAll('input'), clone.querySelectorAll('input'));
-  copyControl(src.querySelectorAll('select'), clone.querySelectorAll('select'));
+
+  // Reemplazar selects por divs con el texto exacto de la opción seleccionada (sin flecha de dropdown)
+  const srcSelects = src.querySelectorAll('select');
+  const cloneSelects = clone.querySelectorAll('select');
+  srcSelects.forEach((orig, i) => {
+    const dest = cloneSelects[i];
+    if (!dest) return;
+    const selectedOpt = orig.options[orig.selectedIndex];
+    const text = (selectedOpt ? selectedOpt.text : orig.value) || '';
+    const replacement = document.createElement('div');
+    replacement.className = dest.className ? `${dest.className} print-val` : 'as-val print-val';
+    replacement.textContent = text || '\u00A0';
+    replacement.style.cssText = 'min-height:18px; padding:2px 4px; font-size:inherit; color:#111; line-height:1.2; word-break:break-word; border:none; background:transparent;';
+    dest.parentNode?.replaceChild(replacement, dest);
+  });
+
   clone.querySelectorAll('input, textarea, select, button').forEach((el) => {
     el.setAttribute('readonly', 'readonly');
     if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) {
@@ -362,6 +375,10 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       opacity:1 !important; color:#111 !important; -webkit-text-fill-color:#111;
       background:transparent !important; border:none !important;
     }
+    select { display:none !important; }
+    .as-select-screen { display:none !important; }
+    .as-select-print { display:block !important; }
+    .print-val { display:block !important; }
     textarea { height:auto !important; max-height:none !important; overflow:visible !important; white-space:pre-wrap !important; }
     @media print {
       .no-print, .bar { display:none !important; }
@@ -370,6 +387,10 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       .as-sec { background:#1F4E79 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-sub { background:#2E75B6 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-field label { background:#E8F0F7 !important; color:#1a3a5c !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      select { display:none !important; }
+      .as-select-screen { display:none !important; }
+      .as-select-print { display:block !important; }
+      .print-val { display:block !important; }
     }
   </style>
 </head>
