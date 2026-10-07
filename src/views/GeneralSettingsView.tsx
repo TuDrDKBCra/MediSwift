@@ -48,18 +48,7 @@ import { HOSPITAL_NAME, HOSPITAL_ADDRESS } from '../constants/hospitalBranding';
 import { BrandLogo } from '../components/BrandLogo';
 
 const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: string[] }[] = [
-  { id: 'classic', name: 'Clásico Marino', desc: 'Institucional MediSwift', swatch: ['#1a2e4a', '#2ec4b6', '#0077b6'] },
-  { id: 'clinical', name: 'Clínico Esmeralda', desc: 'Alto contraste clínico', swatch: ['#064e3b', '#10b981', '#059669'] },
-  { id: 'pediatric', name: 'Pediátrico', desc: 'Cálido y amigable', swatch: ['#4c1d95', '#f472b6', '#8b5cf6'] },
-  { id: 'ocean', name: 'Oceánico', desc: 'Azul y turquesa', swatch: ['#0f172a', '#0ea5e9', '#2563eb'] },
-  { id: 'midnight', name: 'Medianoche', desc: 'Oscuro tecnológico', swatch: ['#020617', '#38bdf8', '#6366f1'] },
-  { id: 'rose', name: 'Rosa clínico', desc: 'Acentos rosados', swatch: ['#4c0519', '#fb7185', '#e11d48'] },
-  { id: 'forest', name: 'Bosque', desc: 'Verdes profundos', swatch: ['#14532d', '#4ade80', '#16a34a'] },
-  { id: 'graphite', name: 'Grafito', desc: 'Neutral profesional', swatch: ['#18181b', '#a1a1aa', '#71717a'] },
-  { id: 'amber', name: 'Ámbar', desc: 'Cálido hospitalario', swatch: ['#78350f', '#fbbf24', '#d97706'] },
-  { id: 'cyan', name: 'Cian', desc: 'Urgencias frescas', swatch: ['#164e63', '#22d3ee', '#0891b2'] },
-  { id: 'lavender', name: 'Lavanda', desc: 'Suave y moderno', swatch: ['#312e81', '#c4b5fd', '#7c3aed'] },
-  { id: 'coral', name: 'Coral', desc: 'Energético y legible', swatch: ['#7c2d12', '#fb923c', '#ea580c'] },
+  { id: 'classic', name: 'Enterprise HIS Clásico', desc: 'Estándar único institucional de alta densidad', swatch: ['#0B1F3A', '#0369a1', '#f59e0b'] },
 ];
 
 export interface MedicoPrefill {

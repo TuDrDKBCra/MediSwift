@@ -121,3 +121,92 @@ export function validateCurp(rawCurp: string): CurpValidationResult {
     estadoNacimiento,
   };
 }
+
+
+// --- AUTO-GENERADOR DE CURP ---
+
+function removeAccents(str: string): string {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+}
+
+function getFirstInternalConsonant(str: string): string {
+  const consonants = 'BCDFGHJKLMNPQRSTVWXYZ';
+  for (let i = 1; i < str.length; i++) {
+    if (consonants.includes(str[i])) return str[i];
+  }
+  return 'X';
+}
+
+function getFirstInternalVowel(str: string): string {
+  const vowels = 'AEIOU';
+  for (let i = 1; i < str.length; i++) {
+    if (vowels.includes(str[i])) return str[i];
+  }
+  return 'X';
+}
+
+/**
+ * Genera los primeros 16 caracteres de la CURP en base a los datos del paciente.
+ */
+export function generatePartialCurp(
+  nombre: string,
+  apellidoPaterno: string,
+  apellidoMaterno: string,
+  fechaNacimiento: string, // YYYY-MM-DD
+  sexo: 'M' | 'F' | string,
+  entidad: string // Clave de 2 letras (ej. 'BC')
+): string {
+  const cleanPaterno = removeAccents(apellidoPaterno.trim()) || 'X';
+  const cleanMaterno = removeAccents(apellidoMaterno.trim()) || 'X';
+  const cleanNombre = removeAccents(nombre.trim()) || 'X';
+
+  // 1. Letra inicial y primera vocal interna del primer apellido
+  const char1 = cleanPaterno.charAt(0);
+  const char2 = getFirstInternalVowel(cleanPaterno);
+
+  // 2. Letra inicial del segundo apellido
+  const char3 = cleanMaterno.charAt(0);
+
+  // 3. Letra inicial del nombre (Considerar Jose/Maria compuestos, pero por simpleza tomamos el primero o segundo si el primero es JOSE/MARIA)
+  let n = cleanNombre.split(' ');
+  let usedName = n[0];
+  if (n.length > 1 && (n[0] === 'JOSE' || n[0] === 'MARIA')) {
+    usedName = n[1];
+  }
+  const char4 = usedName.charAt(0);
+
+  // 4. Fecha de nacimiento (YYMMDD)
+  const [yyyy, mm, dd] = fechaNacimiento.split('-');
+  const yy = yyyy ? yyyy.substring(2, 4) : '00';
+  const month = mm || '01';
+  const day = dd || '01';
+
+  // 5. Sexo
+  const s = sexo.toUpperCase() === 'M' ? 'H' : sexo.toUpperCase() === 'F' ? 'M' : 'X';
+
+  // 6. Entidad Federativa (2 letras)
+  let ent = 'NE';
+  if (entidad) {
+    const matchedCode = Object.keys(ESTADOS_MAP).find(
+      (k) => ESTADOS_MAP[k].toLowerCase() === entidad.toLowerCase()
+    );
+    if (matchedCode) ent = matchedCode;
+    else if (entidad.length === 2) ent = entidad.toUpperCase();
+  }
+
+  // 7. Consonantes internas
+  const consP = getFirstInternalConsonant(cleanPaterno);
+  const consM = getFirstInternalConsonant(cleanMaterno);
+  const consN = getFirstInternalConsonant(usedName);
+
+  const partial = `${char1}${char2}${char3}${char4}${yy}${month}${day}${s}${ent}${consP}${consM}${consN}`;
+  
+  // Reemplazar palabras altisonantes según RENAPO
+  const badWords = ['BACA','BAKA','BUEI','BUEY','CACA','CACO','CAGA','CAGO','CAKA','CAKO','COGE','COGI','COJA','COJE','COJI','COJO','COLA','CULO','FALO','FETO','GETA','GUEI','GUEY','JETA','JOTO','KACA','KACO','KAGA','KAGO','KAKA','KAKO','KOGE','KOGI','KOJA','KOJE','KOJI','KOJO','KOLA','KULO','LILO','LOCA','LOCO','LOKA','LOKO','MAME','MAMI','MAMO','MEAR','MEAS','MEON','MIAR','MION','MOCO','MOKO','MULA','MULO','NACA','NACO','PEDA','PEDO','PENE','PIPI','PITO','POPO','PUTA','PUTO','QULO','RATA','ROBA','ROBE','ROBO','RUIN','SENO','TETA','VACA','VAGA','VAGO','VAKA','VUEI','VUEY','WUEI','WUEY'];
+  let curp16 = partial;
+  if (badWords.includes(partial.substring(0, 4))) {
+    curp16 = partial.substring(0, 1) + 'X' + partial.substring(2);
+  }
+
+  return curp16;
+}

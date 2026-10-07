@@ -30,8 +30,8 @@ export function BrandLogo({ className = 'h-12', alt = BRAND_NAME, onDark = false
   }
 
   // Logotipo institucional vectorial de alta definición (Médica de la Ciudad)
-  const textColor = onDark ? '#FFFFFF' : '#122A4C';
-  const taglineColor = onDark ? '#2EC4B6' : '#008E9B';
+  const textColor = onDark ? '#F1F5F9' : '#334155';
+  const taglineColor = onDark ? '#94A3B8' : '#64748B';
 
   return (
     <svg

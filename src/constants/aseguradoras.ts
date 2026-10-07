@@ -1,61 +1,20 @@
-/** Catálogo de aseguradoras/convenios con formatos esperados. */
+/** Catálogo de aseguradoras/convenios alineado con Ache-Swift. */
 export const ASEGURADORAS_CON_FORMATOS = [
-  {
-    id: 'qualitas',
-    nombre: 'Quálitas',
-    formatos: ['Informe médico', 'Solicitud autorización', 'Historial clínico'],
-    autoFill: true as const,
-  },
-  {
-    id: 'qualitas-salud',
-    nombre: 'Quálitas Salud',
-    formatos: ['Informe de accidentes', 'Formato de alta', 'Historial clínico'],
-    autoFill: true as const,
-  },
-  {
-    id: 'chubb',
-    nombre: 'Chubb',
-    formatos: ['Informe médico'],
-    autoFill: true as const,
-  },
-  {
-    id: 'general-seguros',
-    nombre: 'General de Seguros',
-    formatos: ['Informe médico', 'Historial clínico'],
-    autoFill: false as const,
-  },
-  {
-    id: 'convenio-laser',
-    nombre: 'Convenio Láser',
-    formatos: ['Historial clínico'],
-    autoFill: false as const,
-  },
-  {
-    id: 'convenio-farms',
-    nombre: 'Convenio Farms LLC',
-    formatos: ['Historial clínico'],
-    autoFill: false as const,
-  },
-  {
-    id: 'mapfre',
-    nombre: 'MAPFRE',
-    formatos: ['Informe médico', 'Autorización', 'Historial clínico'],
-    /** Sin mapa de campos integrado (pendiente de integrar, Hito B): no prometer autollenado. */
-    autoFill: false as const,
-  },
-  {
-    id: 'consultas-privadas',
-    nombre: 'Consultas privadas',
-    formatos: ['Historia clínica'],
-    /** Solo se llena el formato de historia clínica. */
-    onlyHistoriaClinica: true as const,
-  },
+  { id: 'qualitas', nombre: 'Quálitas Compañía de Seguros', alias: 'Quálitas', formatos: ['Informe médico'], autoFill: true },
+  { id: 'chubb', nombre: 'CHUBB Seguros México', alias: 'CHUBB', formatos: ['Informe médico'], autoFill: true },
+  { id: 'banorte', nombre: 'Grupo Financiero Banorte', alias: 'Banorte', formatos: ['Informe médico'], autoFill: false },
+  { id: 'metlife', nombre: 'MetLife México', alias: 'MetLife', formatos: ['Informe médico'], autoFill: false },
+  { id: 'axa', nombre: 'AXA Seguros México', alias: 'AXA', formatos: ['Informe médico'], autoFill: false },
+  { id: 'gnp', nombre: 'GNP Seguros', alias: 'GNP', formatos: ['Informe médico'], autoFill: true },
+  { id: 'monterrey', nombre: 'Seguros Monterrey New York Life', alias: 'Seguros Monterrey', formatos: ['Informe médico'], autoFill: false },
+  { id: 'mapfre', nombre: 'Mapfre México', alias: 'Mapfre', formatos: ['Informe médico'], autoFill: false },
+  { id: 'inbursa', nombre: 'Seguros Inbursa', alias: 'Inbursa', formatos: ['Informe médico'], autoFill: false },
+  { id: 'particular', nombre: 'Consultas Privadas / Particular', alias: 'Particular', formatos: ['Historia clínica'], onlyHistoriaClinica: true }
 ] as const;
 
-/** Ruta de plantillas: public/templates/aseguradoras/{id}/archivo.pdf|.docx */
 export const TEMPLATES_FOLDER = 'templates/aseguradoras';
 
 export function isOnlyHistoriaClinicaInsurer(nombre?: string | null): boolean {
   const n = String(nombre ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  return n.includes('consultas privadas') || n.includes('particular') || n.includes('privada');
+  return n.includes('consultas privadas') || n.includes('particular') || n.includes('privada') || n.includes('ninguna') || n.includes('sin aseguradora');
 }

@@ -1,6 +1,6 @@
 /**
- * Extractor inteligente de datos de identificaciones mexicanas (INE/IFE/CURP).
- * Soporta análisis de texto frontal, CURP y Machine Readable Zone (MRZ) posterior.
+ * Extractor universal e inteligente de datos de identificaciones.
+ * Soporta análisis de texto frontal, MRZ universal (Pasaportes, IDs), y formato INE.
  */
 
 export interface ExtractedIdData {
@@ -38,16 +38,16 @@ export function parseCurpData(curp: string): { fechaNacimiento?: string; edad?: 
     return {};
   }
 
-  // Determinar siglo (si yy > año actual % 100 -> siglo XX, de lo contrario siglo XXI)
   const currentYear = new Date().getFullYear();
   const currentYY = currentYear % 100;
-  const fullYear = yy > currentYY ? 1900 + yy : 2000 + yy;
+  const char16 = clean.charAt(16);
+  const isCentury21 = /[A-Z]/.test(char16) || (!/[0-9]/.test(char16) && yy <= currentYY);
+  const fullYear = isCentury21 ? 2000 + yy : 1900 + yy;
 
   const mmFormatted = mm.toString().padStart(2, "0");
   const ddFormatted = dd.toString().padStart(2, "0");
   const fechaNacimiento = `${fullYear}-${mmFormatted}-${ddFormatted}`;
 
-  // Calcular edad exacta
   const birthDate = new Date(fullYear, mm - 1, dd);
   const today = new Date();
   let edad = today.getFullYear() - birthDate.getFullYear();
@@ -66,7 +66,7 @@ export function parseCurpData(curp: string): { fechaNacimiento?: string; edad?: 
 }
 
 /**
- * Analiza texto libre u OCR de una credencial para extraer campos estructurados.
+ * Analiza texto libre u OCR de una credencial/pasaporte para extraer campos estructurados.
  */
 export function parseIneOcrText(text: string): ExtractedIdData {
   const result: ExtractedIdData = {
@@ -81,7 +81,7 @@ export function parseIneOcrText(text: string): ExtractedIdData {
     .map((l) => l.trim())
     .filter(Boolean);
 
-  // 1. Búsqueda de CURP
+  // 1. Búsqueda de CURP (exclusivo MX pero muy seguro si existe)
   for (const line of lines) {
     const curpMatch = line.match(CURP_REGEX);
     if (curpMatch) {
@@ -95,42 +95,25 @@ export function parseIneOcrText(text: string): ExtractedIdData {
     }
   }
 
-  // 2. Búsqueda de Nombre en formato INE frontal
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].toUpperCase();
-    if (line.includes("NOMBRE") || line.includes("APELLIDO PATERNO")) {
-      const candidates = [];
-      for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
-        const nextLine = lines[j].trim();
-        if (!/^(DOMICILIO|EDAD|SEXO|FOLIO|CLAVE|CURP|ESTADO|MUNICIPIO|SECCION|VIGENCIA)/i.test(nextLine)) {
-          const cleanName = nextLine.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, "").trim();
-          if (cleanName.length > 2) {
-            candidates.push(cleanName);
-          }
-        } else {
-          break;
-        }
-      }
-      if (candidates.length > 0) {
-        result.nombre = candidates.join(" ").replace(/\s+/g, " ");
-        result.confidence += 0.35;
-        break;
-      }
-    }
-  }
-
-  // 3. Fallback de Nombre por MRZ en reverso (IDMEX...)
+  // 2. Extracción de Nombre mediante formato Universal MRZ (Pasaportes, IDs Internacionales)
   if (!result.nombre) {
     for (const line of lines) {
-      if (line.includes("<<") && line.length > 10) {
-        const parts = line.split("<<").filter(Boolean);
+      if (line.includes("<<")) {
+        let mrzNamePart = line;
+        // Si es pasaporte TD3 "P<UTOERIKSSON<<ANNA<MARIA<<"
+        if (/^[PVI]<[A-Z]{3}/.test(line)) {
+           mrzNamePart = line.substring(5);
+        } else if (/^[A-Z0-9I]+<+[A-Z0-9]+<</.test(line)) {
+           // Probablemente línea 1 de un TD1 (ID), saltarla ya que el nombre está en la 3.
+           continue;
+        }
+
+        const parts = mrzNamePart.split("<<").filter(Boolean);
         if (parts.length >= 2) {
-          const apPaterno = parts[0].replace(/[^a-zA-ZñÑ]/g, "").trim();
-          const rest = parts[1].split("<").filter(Boolean);
-          const apMaterno = rest[0]?.replace(/[^a-zA-ZñÑ]/g, "").trim() || "";
-          const nombres = rest.slice(1).join(" ").replace(/[^a-zA-ZñÑ\s]/g, "").trim();
-          if (apPaterno && nombres) {
-            result.nombre = `${nombres} ${apPaterno} ${apMaterno}`.trim();
+          const surname = parts[0].replace(/[^a-zA-ZñÑ]/g, "").trim();
+          const givenNames = parts[1].replace(/</g, " ").replace(/[^a-zA-ZñÑ\s]/g, "").trim();
+          if (surname && givenNames) {
+            result.nombre = `${givenNames} ${surname}`.trim();
             result.confidence += 0.35;
             break;
           }
@@ -139,16 +122,50 @@ export function parseIneOcrText(text: string): ExtractedIdData {
     }
   }
 
-  // 4. Fecha de nacimiento impresa
+  // 3. Extracción de Nombre mediante etiquetas (Universal: MX, US, etc.)
+  if (!result.nombre) {
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].toUpperCase();
+      if (/(NOMBRE|APELLIDO|NAME|SURNAME|GIVEN NAME)/i.test(line)) {
+        const candidates = [];
+        for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
+          const nextLine = lines[j].trim();
+          if (!/^(DOMICILIO|EDAD|SEXO|FOLIO|CLAVE|CURP|ESTADO|MUNICIPIO|SECCION|VIGENCIA|ADDRESS|DOB|DATE OF BIRTH|SEX|GENDER|NATIONALITY|EXPIRY|ISSUE)/i.test(nextLine)) {
+            const cleanName = nextLine.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, "").trim();
+            if (cleanName.length > 2 && !cleanName.includes("<<")) {
+              candidates.push(cleanName);
+            }
+          } else {
+            break;
+          }
+        }
+        if (candidates.length > 0) {
+          result.nombre = candidates.join(" ").replace(/\s+/g, " ");
+          result.confidence += 0.35;
+          break;
+        }
+      }
+    }
+  }
+
+  // 4. Fecha de nacimiento Universal (DOB, Date of Birth, Nacimiento)
   if (!result.fechaNacimiento) {
     const compact = text.replace(/\s+/g, ' ');
-    const labeled = compact.match(/NACIMIENTO\s*[:.]?\s*(\d{2})[\/\-.](\d{2})[\/\-.](\d{2,4})/i);
+    const labeled = compact.match(/(NACIMIENTO|DOB|DATE OF BIRTH|BIRTH|FECHA DE NACIMIENTO)\s*[:.]?\s*(\d{2})[\/\-.](\d{2})[\/\-.](\d{2,4})/i);
     const loose = compact.match(/\b(\d{2})[\/\-.](\d{2})[\/\-.](\d{4})\b/);
     const hit = labeled || loose;
     if (hit) {
-      const dd = hit[1];
-      const mm = hit[2];
-      let yyyy = hit[3];
+      // Offset matches depending on if it's labeled or loose
+      const offset = labeled ? 2 : 1;
+      let dd = hit[offset];
+      let mm = hit[offset + 1];
+      let yyyy = hit[offset + 2];
+      
+      // Auto-corrige formatos de mes y día (muy simple, asume formato local según si es mayor a 12)
+      if (parseInt(mm, 10) > 12 && parseInt(dd, 10) <= 12) {
+        const temp = dd; dd = mm; mm = temp;
+      }
+
       if (yyyy.length === 2) yyyy = (parseInt(yyyy, 10) > 30 ? '19' : '20') + yyyy;
       result.fechaNacimiento = `${yyyy}-${mm}-${dd}`;
       const birth = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
@@ -167,13 +184,19 @@ export function parseIneOcrText(text: string): ExtractedIdData {
     }
   }
 
-  // 5. Búsqueda de Sexo si aún no se tiene
+  // 5. Búsqueda de Sexo/Gender
   if (!result.sexo) {
     for (const line of lines) {
-      if (/SEXO\s*[:.]?\s*([HM])/i.test(line)) {
-        const match = line.match(/SEXO\s*[:.]?\s*([HM])/i);
+      if (/(SEXO|SEX|GENDER)\s*[:.]?\s*([HMF])/i.test(line)) {
+        const match = line.match(/(SEXO|SEX|GENDER)\s*[:.]?\s*([HMF])/i);
         if (match) {
-          result.sexo = match[1].toUpperCase() === "H" ? "M" : "F";
+          const char = match[2].toUpperCase();
+          result.sexo = char === "H" || char === "M" && line.toUpperCase().includes('SEXO') ? "M" : char === "M" && (line.toUpperCase().includes('SEX') || line.toUpperCase().includes('GENDER')) ? "M" : "F";
+          // Fix for "M" meaning Male in english and Mujer in spanish:
+          if (char === "M") {
+            if (line.toUpperCase().includes("SEXO")) result.sexo = "F"; // Mujer
+            else result.sexo = "M"; // Male
+          }
           result.confidence += 0.15;
           break;
         }

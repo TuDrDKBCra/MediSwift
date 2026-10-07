@@ -1858,7 +1858,7 @@ export function HistoriaClinicaSuite(props: Props) {
         <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1680px]' : 'max-w-[1360px]'} mx-auto min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start`}>
 
           {/* COLUMNA IZQUIERDA: PANEL LATERAL DE NAVEGACIÓN (ClinicalSectionNavRail) */}
-          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
+          {!isSplitInsuranceOpen && (<aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
             <ClinicalSectionNavRail
               sections={sectionNavList}
               activeSectionId={activeSectionId}
@@ -1879,7 +1879,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 </span>
               ))}
             </div>
-          </aside>
+          </aside>)}
 
           {/* NAVEGADOR DE SECCIONES COMPACTO HORIZONTAL PARA MÓVILES Y PANTALLAS PEQUEÑAS (< lg) */}
           <div className="block lg:hidden w-full sticky top-0 z-20 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-md pb-1.5 pt-0.5">
@@ -1910,7 +1910,7 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
 
           {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
-          <div className="lg:col-span-8 xl:col-span-9 min-w-0 w-full space-y-3">
+          <div className={`${!isSplitInsuranceOpen ? "lg:col-span-8 xl:col-span-9" : "lg:col-span-12"} min-w-0 w-full space-y-3`}>
             {/* Barra de Herramientas de Edición Médica Contextual Sticky (R2) */}
             {toolbarDock === 'top' && Boolean(activeTemplateDef) && (
               <ClinicalEditorToolbar
@@ -1933,7 +1933,7 @@ export function HistoriaClinicaSuite(props: Props) {
               />
             )}
 
-            <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'xl:grid-cols-2 gap-4' : 'gap-3'} items-start`}>
+            <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'lg:grid-cols-2 gap-4' : 'gap-3'} items-start`}>
               <div className="min-w-0 w-full space-y-3">
                 {activeTemplateDef ? (
                   <LetterSheetCanvas id="print-area">

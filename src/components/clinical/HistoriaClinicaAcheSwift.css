@@ -195,3 +195,24 @@
   }
 }
 
+
+@media print {
+  .ache-swift-theme .field input,
+  .ache-swift-theme .field select,
+  .ache-swift-theme .field textarea {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  
+  .ache-swift-theme .field input::placeholder,
+  .ache-swift-theme .field textarea::placeholder {
+    color: transparent !important;
+  }
+  
+  .ache-swift-theme .field select {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+  }
+}

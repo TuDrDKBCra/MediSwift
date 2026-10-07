@@ -135,7 +135,7 @@ export interface MigrationPlan {
 
 export function planMigration(legacy: LegacyInsurer[], opts: { now: number; actor?: string; legacyDocPath?: string }): MigrationPlan {
   const actor = opts.actor ?? 'migracion-v1';
-  const docPath = opts.legacyDocPath ?? 'settings/aseguradoras';
+  const docPath = opts.legacyDocPath ?? 'settings/hc_aseguradoras_cat';
   const insurers = new Map<string, InsurerDoc>();
   const formats: FormatDoc[] = [];
   const versions: PlannedVersion[] = [];

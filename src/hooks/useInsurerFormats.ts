@@ -12,7 +12,7 @@ import {
   type InsurerFormatAssetKind,
 } from '../utils/insurerFormatOps';
 
-const REF = doc(db, 'settings', 'aseguradoras');
+const REF = doc(db, 'settings', 'hc_aseguradoras_cat');
 
 function seedInsurers(): InsurerConfig[] {
   return ASEGURADORAS_CON_FORMATOS.map((a) => ({
@@ -38,11 +38,21 @@ export function useInsurerFormats(enabled: boolean) {
 
     const unsub = onSnapshot(
       REF,
-      (snap) => {
+      async (snap) => {
         if (snap.exists()) {
-          setInsurers((snap.data().insurers as InsurerConfig[]) ?? []);
+          const loaded = (snap.data().insurers as InsurerConfig[]) ?? [];
+          // Si detecta alguna de las aseguradoras antiguas no-AcheSwift, fuerza el seed
+          if (loaded.some((a) => a.id === 'qualitas-salud' || a.id === 'general-seguros' || a.id === 'convenio-laser')) {
+            const seed = seedInsurers();
+            await setDoc(REF, { insurers: seed, updatedAt: serverTimestamp() }, { merge: true });
+            setInsurers(seed);
+          } else {
+            setInsurers(loaded);
+          }
         } else {
-          setInsurers(seedInsurers());
+          const seed = seedInsurers();
+          await setDoc(REF, { insurers: seed, updatedAt: serverTimestamp() }, { merge: true });
+          setInsurers(seed);
         }
         setLoading(false);
       },

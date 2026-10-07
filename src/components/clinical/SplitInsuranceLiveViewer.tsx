@@ -74,7 +74,6 @@ export function SplitInsuranceLiveViewer({
   const [activeAseg, setActiveAseg] = useState<string>(selectedAseguradora || 'qualitas');
   const { templates } = useInsuranceTemplates(true);
   const [templateId, setTemplateId] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'form' | 'pdf'>('form');
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
@@ -191,54 +190,6 @@ export function SplitInsuranceLiveViewer({
       : '') ||
     'Reposo relativo, vigilancia y seguimiento médico.';
 
-  // Generación reactiva del PDF oficial para modo vista PDF
-  useEffect(() => {
-    if (viewMode !== 'pdf') return;
-
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-
-    debounceTimerRef.current = setTimeout(async () => {
-      try {
-        setIsPdfGenerating(true);
-        const pWithHc: Patient = {
-          ...patient,
-          historiaClinicaNom004: nota,
-        };
-
-        const templateType = isChubb ? 'chubb' : 'qualitas';
-        const templateUrl = templateType === 'chubb' ? '/pdfs/chubb_informe.pdf' : '/pdfs/qualitas_informe.pdf';
-
-        const res = await fetch(templateUrl);
-        if (!res.ok) return;
-        const pdfBytes = await res.arrayBuffer();
-
-        let filledBytes: Uint8Array;
-        // Motor de aseguradoras: mapa de fábrica corregido (Quálitas / Chubb)
-        const { fillBuiltinInsurerPdf } = await import('../../insurance/fillInsurerPdf');
-        filledBytes = await fillBuiltinInsurerPdf(templateType === 'chubb' ? 'chubb' : 'qualitas', pdfBytes, pWithHc, profile);
-
-        const blob = new Blob([filledBytes as BlobPart], { type: 'application/pdf' });
-        revokePdfUrl();
-        const objectUrl = URL.createObjectURL(blob);
-        pdfObjectUrlRef.current = objectUrl;
-        setPdfBlob(blob);
-        setPdfBlobUrl(objectUrl);
-      } catch (e) {
-        console.warn('Error generando vista previa PDF en vivo:', e);
-        revokePdfUrl();
-        setPdfBlob(null);
-        setPdfBlobUrl(null);
-      } finally {
-        setIsPdfGenerating(false);
-      }
-    }, 450);
-
-    return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    };
-  }, [viewMode, activeAseg, patient, nota, profile, isChubb]);
-
-  useEffect(() => () => revokePdfUrl(), []);
 
   const handleExportPdf = async () => {
     if (activeTemplate?.kind === 'sheet') {
@@ -297,36 +248,6 @@ export function SplitInsuranceLiveViewer({
               )}
           </select>
 
-          {!useDynamicSheet && (
-          <div className="inline-flex rounded-md shadow-xs bg-blue-950/80 p-0.5 border border-cyan-700/50">
-            <button
-              type="button"
-              onClick={() => setViewMode('form')}
-              className={`px-2 py-0.5 text-[11px] font-bold rounded flex items-center gap-1 transition ${
-                viewMode === 'form'
-                  ? 'bg-cyan-500 text-slate-950 shadow-xs'
-                  : 'text-cyan-200 hover:text-white'
-              }`}
-              title="Ver formato oficial interactivo réplica exacta"
-            >
-              <FileText className="w-3 h-3" />
-              <span>Réplica</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('pdf')}
-              className={`px-2 py-0.5 text-[11px] font-bold rounded flex items-center gap-1 transition ${
-                viewMode === 'pdf'
-                  ? 'bg-cyan-500 text-slate-950 shadow-xs'
-                  : 'text-cyan-200 hover:text-white'
-              }`}
-              title="Ver PDF oficial procesado en tiempo real"
-            >
-              <Eye className="w-3 h-3" />
-              <span>PDF Live</span>
-            </button>
-          </div>
-          )}
 
           {/* Botón de exportación o descarga oficial */}
           <button
@@ -336,7 +257,7 @@ export function SplitInsuranceLiveViewer({
             title={useDynamicSheet ? 'Imprimir hoja hospitalaria' : 'Generar y descargar el PDF oficial'}
           >
             <Printer className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{useDynamicSheet ? 'Imprimir' : 'Exportar PDF'}</span>
+            <span className="hidden sm:inline">{useDynamicSheet ? 'Imprimir' : 'Exportar'}</span>
           </button>
 
           {onClose && (
@@ -375,59 +296,6 @@ export function SplitInsuranceLiveViewer({
       <div className="flex-1 overflow-y-auto p-2 sm:p-4 bg-slate-200/90 dark:bg-slate-950/80">
         {useDynamicSheet && activeTemplate ? (
           <InsuranceSheetDocument template={activeTemplate} patient={patient} profile={profile} nota={nota} />
-        ) : viewMode === 'pdf' ? (
-          /* MODO VISOR PDF GENERADO EN TIEMPO REAL */
-          <div className="h-full flex flex-col items-center justify-center min-h-[500px] bg-slate-900/95 rounded-lg border border-slate-700 p-2 shadow-inner">
-            {isPdfGenerating && !pdfBlobUrl ? (
-              <div className="text-center text-cyan-300 space-y-2">
-                <div className="w-8 h-8 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs font-bold">Generando documento oficial de la aseguradora...</p>
-              </div>
-            ) : pdfBlobUrl ? (
-              <div className="w-full h-full min-h-[550px] flex flex-col">
-                <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 pb-2">
-                  {pdfBlob && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openFilePreview({
-                          blob: pdfBlob,
-                          filename: `${isChubb ? 'chubb' : 'qualitas'}_informe.pdf`,
-                          title: 'Formato oficial de aseguradora',
-                        })
-                      }
-                      className="text-[11px] font-bold text-cyan-300 underline"
-                    >
-                      Abrir PDF en pestaña
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('form')}
-                    className="text-[11px] font-bold text-cyan-300 underline"
-                  >
-                    Ver réplica en vivo
-                  </button>
-                </div>
-                <iframe
-                  title="Formato oficial de aseguradora en vivo"
-                  src={`${pdfBlobUrl}#toolbar=1&navpanes=0`}
-                  className="w-full flex-1 min-h-[520px] border-0 rounded bg-white"
-                />
-              </div>
-            ) : (
-              <div className="text-center text-slate-400 p-6">
-                <p className="text-xs">No se pudo cargar la vista de PDF en vivo.</p>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('form')}
-                  className="mt-2 text-xs font-bold text-cyan-400 underline"
-                >
-                  Regresar a la réplica del formato
-                </button>
-              </div>
-            )}
-          </div>
         ) : isQualitas ? (
           /* ========================================================================= */
           /* RÉPLICA 1:1 DEL FORMATO OFICIAL DE QUÁLITAS COMPAÑÍA DE SEGUROS (Text113-154) */

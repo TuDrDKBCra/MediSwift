@@ -70,7 +70,7 @@ export interface AppConfig {
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
-  themePreset: 'classic',
+  themePreset: 'clinical',
   fontFamily: 'plus-jakarta',
   iconWeight: 'regular',
   iconStyle: 'outline',

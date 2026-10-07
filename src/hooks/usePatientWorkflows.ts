@@ -95,17 +95,7 @@ export function usePatientWorkflows({
           payload = { ...payload, medicoAtencion: senderName };
         }
       }
-      if (
-        payload.estado === 'En toma de signos vitales' &&
-        current &&
-        !payload.enfermeraAtencion &&
-        !current.enfermeraAtencion
-      ) {
-        const role = profile?.role || '';
-        if (String(role) === 'enfermeria' || String(role) === 'paramedico') {
-          payload = { ...payload, enfermeraAtencion: senderName };
-        }
-      }
+      // enfermeraAtencion has been removed per user request
       if (payload.estado === 'Hospitalizado') {
         payload = { ...payload, hospitalizado: true, esAmbulatorio: false };
       }

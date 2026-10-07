@@ -185,7 +185,7 @@ export function UrgenciasWorkspace({
   }, [activePatient, allowedTabs, onTabChange, onViewClinicalTab]);
 
   return (
-    <div className="flex-1 flex flex-row overflow-hidden min-h-0 min-w-0">
+    <div className="flex-1 flex flex-row overflow-hidden min-h-0 min-w-0 relative">
       {isSidebarOpen && !hcFocus && (
         <button
           type="button"
@@ -213,18 +213,7 @@ export function UrgenciasWorkspace({
       />
       )}
 
-      {!isSidebarOpen && !hcFocus && (
-        <button
-          type="button"
-          onClick={() => setIsSidebarOpen(true)}
-          className="fixed left-0 top-28 z-30 bg-mdc-navy hover:bg-blue-800 text-white py-2 px-2 rounded-r-xl shadow-xl border border-l-0 border-cyan-400/50 flex items-center gap-1 text-xs font-bold transition-all"
-          title="Abrir lista de pacientes"
-          aria-label="Abrir lista de pacientes"
-        >
-          <ChevronRight className="w-4 h-4 text-cyan-300" />
-          <span className="hidden sm:inline">Pacientes</span>
-        </button>
-      )}
+      
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {activePatient ? (
@@ -242,7 +231,8 @@ export function UrgenciasWorkspace({
 
               return (
                 <PatientBanner
-                  patient={activePatient}
+                    onToggleQueue={() => setIsSidebarOpen(!isSidebarOpen)}
+                    patient={activePatient}
                   isDark={isDark}
                   canChangeStatus={canChangeStatus}
                   canDelete={canDeletePatient}

@@ -23,7 +23,7 @@ import {
   prefixForInsurer,
 } from '../utils/patientFolio';
 import { parseMexicanFullName, formatPatientFullName } from '../utils/pdfFormHelpers';
-import { validateCurp } from '../utils/curpValidator';
+import { validateCurp, generatePartialCurp } from '../utils/curpValidator';
 
 export interface PatientEditPayload {
   updates: Partial<Patient> & { id: string };
@@ -79,6 +79,16 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   const [paseMedicoFile, setPaseMedicoFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+
+  const handleAutoGenerateCurp = () => {
+    if (!nombre || !fechaNacimiento || !sexo || !estadoNacimiento) {
+      setCurpStatus({ isValid: false, message: 'Falta nombre, fecha, sexo o estado para generar' });
+      return;
+    }
+    const generated = generatePartialCurp(primerNombre || nombre, apellidoPaterno, apellidoMaterno, fechaNacimiento, sexo, estadoNacimiento);
+    handleCurpChange(generated);
+  };
 
   const handleCurpChange = (val: string) => {
     const raw = val.trim().toUpperCase();
@@ -315,24 +325,28 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="edit-curp" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
-                CURP (Clave Única de Registro de Población)
-              </label>
-              {curpStatus && (
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                    curpStatus.isValid
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                  }`}
-                >
-                  {curpStatus.isValid ? '✓ RENAPO' : 'Revisión'}
-                </span>
-              )}
-            </div>
-            <input
-              id="edit-curp"
+            
+              <div className="flex items-center justify-between">
+                <label htmlFor="edit-curp" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                  CURP (Clave Única de Registro de Población)
+                </label>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={handleAutoGenerateCurp} className="text-[10px] font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300 px-2 py-0.5 rounded-full hover:bg-cyan-200 dark:hover:bg-cyan-800 transition">Generar primeros 16</button>
+                  {curpStatus && (
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                        curpStatus.isValid
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                      }`}
+                    >
+                      {curpStatus.isValid ? '✓ RENAPO' : 'Revisión'}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <input
+                id="edit-curp"
               name="curp"
               type="text"
               maxLength={18}
