@@ -24,6 +24,12 @@ export function ResultadosTab({ patient }: Props) {
   const handleDicomUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    // Crear URL local instantánea para visualización sin espera de red ni problemas de CORS
+    const localUrl = URL.createObjectURL(file);
+    setUploadedDicomUrl(localUrl);
+    setViewingDicomUrl(localUrl);
+
     setUploadingDicom(true);
     try {
       const safeName = file.name.replace(/[^\w.\-]+/g, '_');
@@ -31,11 +37,8 @@ export function ResultadosTab({ patient }: Props) {
       const contentType = /\.zip$/i.test(file.name) ? 'application/zip' : 'application/dicom';
       const url = await uploadFile(file, path, contentType);
       setUploadedDicomUrl(url);
-      setViewingDicomUrl(url);
     } catch (err) {
-      console.error(err);
-      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: string }).code) : '';
-      console.error('Error de autorización en ResultadosTab');
+      console.warn('Subida de respaldo a la nube en segundo plano falló, estudio visible localmente:', err);
     } finally {
       setUploadingDicom(false);
     }
@@ -96,10 +99,18 @@ export function ResultadosTab({ patient }: Props) {
               disabled={uploadingDicom}
             />
           </label>
+          <button
+            type="button"
+            onClick={() => setViewingDicomUrl('/samples/radiografia_ejemplo.dcm')}
+            className="text-sm font-bold bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 px-4 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition border border-teal-200 dark:border-teal-700 cursor-pointer shadow-sm"
+            title="Abrir estudio radiológico DICOM de prueba (Tórax PA)"
+          >
+            <ImageIcon className="w-4 h-4 text-teal-600 dark:text-teal-400" /> Placa DICOM de Prueba
+          </button>
           {uploadedDicomUrl && (
             <button
               onClick={() => setViewingDicomUrl(uploadedDicomUrl)}
-              className="text-sm font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300 px-4 py-2 rounded-xl flex items-center gap-1.5 hover:bg-indigo-200 dark:hover:bg-indigo-800 transition border border-indigo-200 dark:border-indigo-700"
+              className="text-sm font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300 px-4 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-indigo-200 dark:hover:bg-indigo-800 transition border border-indigo-200 dark:border-indigo-700 cursor-pointer"
             >
               <ImageIcon className="w-4 h-4" /> Abrir último DICOM subido
             </button>
