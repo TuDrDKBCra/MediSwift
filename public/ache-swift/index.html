@@ -2492,12 +2492,12 @@
   .row-sys .cont { background: var(--yellow); padding: 3px 6px; }
   .row-sys .cont textarea { width: 100%; border: none; background: transparent; font-size: 12px; min-height: 22px; font-family: inherit; overflow-y: hidden; resize: none; }
   .firma-box {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px;
-    border: 1px solid var(--blue); padding: 12px; background: #EDF3F9;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px;
+    border: 1px solid var(--blue); padding: 8px 12px; background: #EDF3F9;
   }
-  .firma-box h4 { font-size: 11px; color: var(--blue); margin-bottom: 8px; font-weight: 800; letter-spacing: 0.5px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; text-transform: uppercase; }
-  .firma-box label { display: block; font-size: 10px; font-weight: 700; color: #1e3a8a; margin-top: 6px; margin-bottom: 2px; }
-  .firma-box input { width: 100%; border: none; border-bottom: 1px solid #94a3b8; background: #ffffff; padding: 4px 6px; margin-bottom: 6px; font-size: 12.5px; box-sizing: border-box; border-radius: 2px; }
+  .firma-box h4 { font-size: 10px; color: var(--blue); margin-bottom: 4px; font-weight: 800; letter-spacing: 0.5px; border-bottom: 1px solid #cbd5e1; padding-bottom: 2px; text-transform: uppercase; }
+  .firma-box label { display: block; font-size: 9px; font-weight: 700; color: #1e3a8a; margin-top: 2px; margin-bottom: 0px; }
+  .firma-box input { width: 100%; border: none; border-bottom: 1px solid #94a3b8; background: #ffffff; padding: 2px 4px; margin-bottom: 2px; font-size: 11.5px; box-sizing: border-box; border-radius: 2px; }
   .firma-box input:focus { border-bottom-color: var(--blue); outline: none; background: #f0f9ff; }
   .instr {
     margin-top: 18px; background: var(--orange); border: 1px solid #ffb74d; border-radius: 4px; padding: 10px 12px; font-size: 11px;
@@ -2869,6 +2869,13 @@
     page-break-inside: avoid;
   }
 
+  body.doc-readonly input::placeholder,
+  body.doc-readonly textarea::placeholder,
+  body.pdf-export input::placeholder,
+  body.pdf-export textarea::placeholder {
+    color: transparent !important;
+  }
+  
   /* Vista pantalla más limpia tipo hoja impresa */
   .field input, .field textarea, .field select {
     background: #ffffff;
@@ -5854,7 +5861,7 @@ service cloud.firestore {
         <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
           <option value="">— Seleccione médico firmante —</option>
         </select>
-        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
       </div>
       <label style="font-size:10px;font-weight:700;">Nombre completo</label>
       <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
@@ -5875,8 +5882,7 @@ service cloud.firestore {
       <input name="med_estab" type="text">
       <label style="font-size:10px;font-weight:700;">Domicilio del establecimiento</label>
       <input name="med_dom" type="text">
-      <label style="font-size:10px;font-weight:700;">Sello (si aplica)</label>
-      <input name="med_sello" type="text" placeholder="(espacio para sello)">
+      
     </div>
   </div>
 
@@ -5986,7 +5992,7 @@ service cloud.firestore {
         <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
           <option value="">— Seleccione médico firmante —</option>
         </select>
-        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
       </div>
       <label>Nombre completo</label>
       <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
@@ -6007,8 +6013,7 @@ service cloud.firestore {
       <input name="med_estab" type="text">
       <label>Domicilio del establecimiento</label>
       <input name="med_dom" type="text">
-      <label>Sello (si aplica)</label>
-      <input name="med_sello" type="text" placeholder="(espacio para sello)">
+      
     </div>
   </div>
 
@@ -6119,7 +6124,7 @@ service cloud.firestore {
         <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
           <option value="">— Seleccione médico firmante —</option>
         </select>
-        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
       </div>
       <label>Nombre completo</label>
       <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
@@ -6140,8 +6145,7 @@ service cloud.firestore {
       <input name="med_estab" type="text">
       <label>Domicilio del establecimiento</label>
       <input name="med_dom" type="text">
-      <label>Sello (si aplica)</label>
-      <input name="med_sello" type="text" placeholder="(espacio para sello)">
+      
     </div>
   </div>
 
@@ -17315,6 +17319,9 @@ function initMediSwiftBridge() {
       }
       if (data.type === 'ACHE_SWIFT_RELLENAR_NEG' && typeof rellenarVacios === 'function') {
         rellenarVacios();
+      }
+      if (data.type === 'ACHE_SWIFT_SYNC_MEDICOS' && data.list && window.AcheMedicos) {
+        window.AcheMedicos.applyCloudList(data.list);
       }
     } catch (e) {}
   });
