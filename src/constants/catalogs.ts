@@ -120,20 +120,95 @@ export function saveActiveEspecialidades(list: string[]): void {
 /** Especialidades compatibles hacia atrás */
 export const ESPECIALIDADES = ESPECIALIDADES_ACTIVAS_DEFAULT;
 
-/** Aseguradoras / convenios activos en el hospital exactamente sincronizados con AcheSwift (11 registros 1:1). */
-export const ASEGURADORAS = [
-  'Consulta privada',
+const ASEGURADORAS_STORAGE_KEY = 'mediswift_aseguradoras_activas_v1';
+
+export const ASEGURADORAS_DEFAULT = [
   'Particular',
   'Quálitas',
-  'CHUBB',
-  'Banorte',
-  'MetLife',
-  'AXA',
-  'GNP',
-  'Seguros Monterrey',
-  'Mapfre',
-  'Inbursa',
+  'Chubb',
+  'General de Seguros',
+  'Convenio Láser',
+  'Convenio Farms LLC',
+  'MAPFRE',
+  'Consultas privadas',
 ] as const;
+
+export function getActiveAseguradoras(): string[] {
+  try {
+    const raw = localStorage.getItem(ASEGURADORAS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const cleaned = parsed.filter((item) => {
+          const s = String(item).toLowerCase().trim();
+          return (
+            s !== 'quálitas salud' &&
+            s !== 'qualitas salud' &&
+            s !== 'axa' &&
+            s !== 'axa seguros' &&
+            s !== 'banorte' &&
+            s !== 'seguros banorte' &&
+            s !== 'metlife' &&
+            s !== 'gnp' &&
+            s !== 'gnp seguros' &&
+            s !== 'seguros monterrey' &&
+            s !== 'monterrey' &&
+            s !== 'inbursa' &&
+            s !== 'seguros inbursa'
+          );
+        });
+        const set = new Set(cleaned);
+        ASEGURADORAS_DEFAULT.forEach((d) => set.add(d));
+        return Array.from(set);
+      }
+    }
+  } catch {
+    /* fallback to defaults */
+  }
+  return [...ASEGURADORAS_DEFAULT];
+}
+
+export function saveActiveAseguradoras(list: string[]): void {
+  try {
+    const cleaned = list.filter((item) => {
+      const s = String(item).toLowerCase().trim();
+      return (
+        s !== 'quálitas salud' &&
+        s !== 'qualitas salud' &&
+        s !== 'axa' &&
+        s !== 'axa seguros' &&
+        s !== 'banorte' &&
+        s !== 'seguros banorte' &&
+        s !== 'metlife' &&
+        s !== 'gnp' &&
+        s !== 'gnp seguros' &&
+        s !== 'seguros monterrey' &&
+        s !== 'monterrey' &&
+        s !== 'inbursa' &&
+        s !== 'seguros inbursa'
+      );
+    });
+    localStorage.setItem(ASEGURADORAS_STORAGE_KEY, JSON.stringify(cleaned));
+    window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: cleaned }));
+  } catch {
+    /* ignore storage quota */
+  }
+}
+
+export function addActiveAseguradora(nombre: string): string[] {
+  const current = getActiveAseguradoras();
+  const trimmed = nombre.trim();
+  if (!trimmed) return current;
+  if (!current.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+    const next = [...current, trimmed];
+    saveActiveAseguradoras(next);
+    return next;
+  }
+  return current;
+}
+
+/** Aseguradoras / convenios activos en el hospital */
+export const ASEGURADORAS = ASEGURADORAS_DEFAULT;
 
 export const ESTADOS_PACIENTE = [
   'Todos',

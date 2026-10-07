@@ -4,10 +4,10 @@ const ALIASES: Record<string, string> = {
   qualitas: 'Quálitas',
   'qualitas seguros': 'Quálitas',
   'qualitas-seguros': 'Quálitas',
-  'qualitas salud': 'Quálitas Salud',
-  'qualitas-salud': 'Quálitas Salud',
+  'qualitas salud': 'Quálitas',
+  'qualitas-salud': 'Quálitas',
   'aseg qualitas': 'Quálitas',
-  'aseg qualitas salud': 'Quálitas Salud',
+  'aseg qualitas salud': 'Quálitas',
   chubb: 'CHUBB Seguros',
   'chubb seguros': 'CHUBB Seguros',
   'chubb-seguros': 'CHUBB Seguros',
@@ -34,14 +34,6 @@ const ALIASES: Record<string, string> = {
   'convenio-farms': 'Convenio Farms LLC',
   aseg_farms: 'Convenio Farms LLC',
   'aseg farms': 'Convenio Farms LLC',
-  gnp: 'GNP Seguros',
-  'gnp seguros': 'GNP Seguros',
-  axa: 'AXA Seguros',
-  'axa seguros': 'AXA Seguros',
-  metlife: 'MetLife',
-  inbursa: 'Seguros Inbursa',
-  banorte: 'Seguros Banorte',
-  monterrey: 'Seguros Monterrey',
 };
 
 function normalizeKey(raw: string): string {

@@ -21,6 +21,8 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
   const {
     insurers,
     loading,
+    addInsurer,
+    removeInsurer,
     updateFormatName,
     addFormat,
     removeFormat,
@@ -33,6 +35,10 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [uploading, setUploading] = useState<string | null>(null);
+  const [isAddingInsurer, setIsAddingInsurer] = useState(false);
+  const [newInsurerName, setNewInsurerName] = useState('');
+  const [newInsurerFormat, setNewInsurerFormat] = useState('Informe médico');
+  const [creatingInsurer, setCreatingInsurer] = useState(false);
   const pdfRef = useRef<HTMLInputElement>(null);
   const docxRef = useRef<HTMLInputElement>(null);
   const hcRef = useRef<HTMLInputElement>(null);
@@ -178,6 +184,77 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           <p className={theme.muted}>Cargando configuración…</p>
         ) : (
           <>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span className={`text-xs font-bold uppercase tracking-wide ${theme.muted}`}>
+                Catálogo de Aseguradoras y Convenios
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsAddingInsurer((v) => !v)}
+                className="his-btn-secondary text-xs flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {isAddingInsurer ? 'Cancelar' : 'Nueva aseguradora o convenio'}
+              </button>
+            </div>
+
+            {isAddingInsurer && (
+              <div className={`p-4 rounded-xl border mb-5 ${theme.panelAlt} space-y-3`}>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-mdc-blue">
+                  Registrar nueva aseguradora o convenio
+                </h4>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  <input
+                    value={newInsurerName}
+                    onChange={(e) => setNewInsurerName(e.target.value)}
+                    placeholder="Nombre oficial (ej. Seguros Atlas, PEMEX)"
+                    className={`px-3 py-2 rounded-lg border text-sm ${theme.input}`}
+                    aria-label="Nombre de la nueva aseguradora"
+                  />
+                  <input
+                    value={newInsurerFormat}
+                    onChange={(e) => setNewInsurerFormat(e.target.value)}
+                    placeholder="Formato inicial (ej. Informe médico)"
+                    className={`px-3 py-2 rounded-lg border text-sm ${theme.input}`}
+                    aria-label="Nombre del formato inicial"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingInsurer(false);
+                      setNewInsurerName('');
+                    }}
+                    className="his-btn-secondary text-xs"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!newInsurerName.trim() || creatingInsurer}
+                    onClick={async () => {
+                      setCreatingInsurer(true);
+                      try {
+                        await addInsurer(newInsurerName, newInsurerFormat);
+                        onNotify(`Aseguradora "${newInsurerName.trim()}" agregada`);
+                        setNewInsurerName('');
+                        setIsAddingInsurer(false);
+                      } catch (err: unknown) {
+                        const msg = err instanceof Error ? err.message : 'Error al agregar';
+                        onNotify(msg, 'error');
+                      } finally {
+                        setCreatingInsurer(false);
+                      }
+                    }}
+                    className="his-btn-primary text-xs"
+                  >
+                    {creatingInsurer ? 'Guardando…' : 'Crear aseguradora / convenio'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5">
               {insurers.map((a) => (
                 <button
@@ -198,7 +275,29 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
 
             {selected && (
               <>
-                <h3 className={`font-bold mb-3 ${theme.text}`}>Formatos — {selected.nombre}</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 className={`font-bold ${theme.text}`}>Formatos — {selected.nombre}</h3>
+                  {selected.id !== 'particular' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!confirm(`¿Eliminar la aseguradora "${selected.nombre}" del catálogo?`)) return;
+                        try {
+                          await removeInsurer(selected.id);
+                          onNotify(`Aseguradora "${selected.nombre}" eliminada`);
+                        } catch (err: unknown) {
+                          const msg = err instanceof Error ? err.message : 'Error al eliminar';
+                          onNotify(msg, 'error');
+                        }
+                      }}
+                      className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded border border-rose-200 dark:border-rose-800 flex items-center gap-1 transition"
+                      title="Eliminar aseguradora del catálogo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Eliminar aseguradora
+                    </button>
+                  )}
+                </div>
 
                 <div className="flex flex-col sm:flex-row gap-2 mb-4">
                   <input

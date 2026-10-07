@@ -26,7 +26,7 @@ export function InsuranceTemplateAdminView({ theme, onNotify }: Props) {
   const [saving, setSaving] = useState(false);
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState<InsuranceTemplateKind>('sheet');
-  const [newInsurer, setNewInsurer] = useState('gnp');
+  const [newInsurer, setNewInsurer] = useState('qualitas');
 
   const selected = useMemo(() => {
     if (draft && draft.id === selectedId) return draft;

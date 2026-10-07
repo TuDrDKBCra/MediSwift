@@ -12,17 +12,15 @@ export function normalizeInsurerKey(name?: string): string {
     .trim();
 
   if (clean.includes('particular') || clean === 'ninguna' || clean === 'sin aseguradora') return 'particular';
+  if (clean.includes('consulta privada') || clean.includes('consultas privadas')) return 'consultas_privadas';
   if (clean.includes('qualitas') || clean.includes('quálitas')) return 'qualitas';
   if (clean.includes('chubb')) return 'chubb';
-  if (clean.includes('gnp')) return 'gnp';
-  if (clean.includes('axa')) return 'axa';
-  if (clean.includes('metlife')) return 'metlife';
-  if (clean.includes('monterrey') || clean.includes('ny life')) return 'monterrey';
+  if (clean.includes('general') || clean.includes('general de seguros')) return 'general_seguros';
+  if (clean.includes('laser')) return 'convenio_laser';
+  if (clean.includes('farms')) return 'convenio_farms';
   if (clean.includes('mapfre')) return 'mapfre';
-  if (clean.includes('banorte')) return 'banorte';
-  if (clean.includes('inbursa')) return 'inbursa';
 
-  // Slug estándar por defecto
+  // Slug estándar por defecto para aseguradoras agregadas dinámicamente
   return clean.replace(/[^a-z0-9]+/g, '_');
 }
 
@@ -30,17 +28,14 @@ export function normalizeInsurerKey(name?: string): string {
  * Lista de aseguradoras clave predeterminadas para los tabuladores hospitalarios.
  */
 export const DEFAULT_TABULADOR_INSURERS: { key: string; label: string; badgeClass: string }[] = [
-  { key: 'consulta_privada', label: 'Consulta privada', badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700' },
   { key: 'particular', label: 'Particular', badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700' },
-  { key: 'qualitas', label: 'Quálitas Compañía de Seguros', badgeClass: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30' },
-  { key: 'chubb', label: 'CHUBB Seguros México', badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30' },
-  { key: 'banorte', label: 'Grupo Financiero Banorte', badgeClass: 'bg-red-600/15 text-red-800 dark:text-red-300 border-red-600/30' },
-  { key: 'metlife', label: 'MetLife México', badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
-  { key: 'axa', label: 'AXA Seguros México', badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30' },
-  { key: 'gnp', label: 'GNP Seguros', badgeClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
-  { key: 'monterrey', label: 'Seguros Monterrey New York Life', badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
-  { key: 'mapfre', label: 'Mapfre México', badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
-  { key: 'inbursa', label: 'Seguros Inbursa', badgeClass: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30' }
+  { key: 'qualitas', label: 'Quálitas', badgeClass: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30' },
+  { key: 'chubb', label: 'CHUBB Seguros', badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30' },
+  { key: 'general_seguros', label: 'General de Seguros', badgeClass: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30' },
+  { key: 'convenio_laser', label: 'Convenio Láser', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
+  { key: 'convenio_farms', label: 'Convenio Farms LLC', badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
+  { key: 'mapfre', label: 'MAPFRE', badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
+  { key: 'consultas_privadas', label: 'Consultas privadas', badgeClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30' },
 ];
 
 /**

@@ -241,9 +241,14 @@ export function SplitInsuranceLiveViewer({
                 ))
               : (
                 <>
-                  <option value="qualitas">Quálitas Compañía de Seguros</option>
-                  <option value="chubb">CHUBB Seguros México</option>
-                  <option value="gnp">GNP Seguros</option>
+                  <option value="qualitas">Quálitas</option>
+                  <option value="chubb">CHUBB Seguros</option>
+                  <option value="general-seguros">General de Seguros</option>
+                  <option value="convenio-laser">Convenio Láser</option>
+                  <option value="convenio-farms">Convenio Farms LLC</option>
+                  <option value="mapfre">MAPFRE</option>
+                  <option value="particular">Particular</option>
+                  <option value="consultas-privadas">Consultas privadas</option>
                 </>
               )}
           </select>

@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Patient, Theme } from '../types';
 import { Input, Select } from './forms';
-import { ASEGURADORAS } from '../constants/catalogs';
+import { getActiveAseguradoras, addActiveAseguradora } from '../constants/catalogs';
 import { BrandLogo } from './BrandLogo';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
 import { PatientScanLinks } from './PatientScanLinks';
@@ -119,6 +119,13 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   const [folioLocked, setFolioLocked] = useState(true);
   const [folioDraft, setFolioDraft] = useState({ prefix: '', serial: '' });
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
+  const [aseguradorasOptions, setAseguradorasOptions] = useState<string[]>(getActiveAseguradoras);
+
+  useEffect(() => {
+    const handler = () => setAseguradorasOptions(getActiveAseguradoras());
+    window.addEventListener('mediswift_aseguradoras_changed', handler);
+    return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
+  }, []);
 
   const edadCalculada = useMemo(() => {
     if (!fechaNacimiento) return patient.edad;
@@ -436,8 +443,29 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
               }
             }}
             theme={theme}
-            options={ASEGURADORAS}
+            options={aseguradorasOptions}
           />
+          <div className="flex justify-end -mt-2 mb-1">
+            <button
+              type="button"
+              onClick={() => {
+                const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
+                if (nueva && nueva.trim()) {
+                  const trimmed = nueva.trim();
+                  addActiveAseguradora(trimmed);
+                  setAseguradora(trimmed);
+                  if (folioLocked && !patient.folioPrefijo) {
+                    const pref = prefixForInsurer(trimmed);
+                    setFolioPrefix(pref);
+                    setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
+                  }
+                }
+              }}
+              className="text-xs font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400 flex items-center gap-1 cursor-pointer"
+            >
+              + Agregar aseguradora o convenio
+            </button>
+          </div>
 
           <FolioSerialFields
             theme={theme}

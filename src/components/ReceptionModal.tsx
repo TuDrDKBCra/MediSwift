@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FC, FormEvent, KeyboardEvent } from 'react';
 import type { Theme, Patient } from '../types';
 import { Input, Select } from './forms';
-import { ASEGURADORAS } from '../constants/catalogs';
+import { getActiveAseguradoras, addActiveAseguradora } from '../constants/catalogs';
 import { BrandLogo } from './BrandLogo';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
 import { getReceptionTimeNow, ageFromBirthDate } from '../utils/datetime';
@@ -121,18 +121,20 @@ export const ReceptionModal: FC<Props> = ({
     serial: '',
   });
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
+  const [aseguradorasOptions, setAseguradorasOptions] = useState<string[]>(getActiveAseguradoras);
+
+  useEffect(() => {
+    const handler = () => setAseguradorasOptions(getActiveAseguradoras());
+    window.addEventListener('mediswift_aseguradoras_changed', handler);
+    return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
+  }, []);
 
   const availableBeds = beds.filter((b) => b.status === 'disponible');
 
   const matches = useMemo(
     () =>
-      findAdmissionDuplicates(patients, {
-        nombre,
-        fechaNacimiento,
-        poliza,
-        siniestro,
-      }),
-    [patients, nombre, fechaNacimiento, poliza, siniestro],
+      findAdmissionDuplicates(patients, { nombre, fechaNacimiento, poliza, siniestro, curp }),
+    [patients, nombre, fechaNacimiento, poliza, siniestro, curp],
   );
 
   const needsMatchReview = !linkedPatient && !confirmDifferentPerson && matches.length > 0;
@@ -293,12 +295,7 @@ export const ReceptionModal: FC<Props> = ({
       return;
     }
 
-    const liveMatches = findAdmissionDuplicates(patients, {
-      nombre,
-      fechaNacimiento,
-      poliza,
-      siniestro,
-    });
+    const liveMatches = findAdmissionDuplicates(patients, { nombre, fechaNacimiento, poliza, siniestro, curp });
     const liveBlocking = !linkedPatient && !confirmDifferentPerson && hasBlockingDuplicate(liveMatches);
     const liveNeedsReview = !linkedPatient && !confirmDifferentPerson && liveMatches.length > 0;
     if (liveNeedsReview) {
@@ -754,22 +751,45 @@ export const ReceptionModal: FC<Props> = ({
             )}
           </div>
 
-          <Select
-            label="Aseguradora"
-            name="aseguradora"
-            value={aseguradora}
-            onChange={(e) => {
-              const next = e.target.value;
-              setAseguradora(next);
-              if (folioLocked && !linkedPatient) {
-                const pref = prefixForInsurer(next);
-                setFolioPrefix(pref);
-                setFolioSerial(nextFolioSerial(patients, pref));
-              }
-            }}
-            theme={theme}
-            options={ASEGURADORAS}
-          />
+          <div className="space-y-1">
+            <Select
+              label="Aseguradora"
+              name="aseguradora"
+              value={aseguradora}
+              onChange={(e) => {
+                const next = e.target.value;
+                setAseguradora(next);
+                if (folioLocked && !linkedPatient) {
+                  const pref = prefixForInsurer(next);
+                  setFolioPrefix(pref);
+                  setFolioSerial(nextFolioSerial(patients, pref));
+                }
+              }}
+              theme={theme}
+              options={aseguradorasOptions}
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
+                  if (nueva && nueva.trim()) {
+                    const trimmed = nueva.trim();
+                    addActiveAseguradora(trimmed);
+                    setAseguradora(trimmed);
+                    if (folioLocked && !linkedPatient) {
+                      const pref = prefixForInsurer(trimmed);
+                      setFolioPrefix(pref);
+                      setFolioSerial(nextFolioSerial(patients, pref));
+                    }
+                  }
+                }}
+                className="text-xs font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400 flex items-center gap-1 cursor-pointer"
+              >
+                + Agregar aseguradora o convenio
+              </button>
+            </div>
+          </div>
 
           <FolioSerialFields
             theme={theme}

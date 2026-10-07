@@ -3,6 +3,7 @@ import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
 import { ASEGURADORAS_CON_FORMATOS } from '../constants/aseguradoras';
+import { saveActiveAseguradoras } from '../constants/catalogs';
 import type { InsurerConfig } from '../types/settings';
 import {
   addFormatToInsurer,
@@ -41,18 +42,48 @@ export function useInsurerFormats(enabled: boolean) {
       async (snap) => {
         if (snap.exists()) {
           const loaded = (snap.data().insurers as InsurerConfig[]) ?? [];
-          // Si detecta alguna de las aseguradoras antiguas no-AcheSwift, fuerza el seed
-          if (loaded.some((a) => a.id === 'qualitas-salud' || a.id === 'general-seguros' || a.id === 'convenio-laser')) {
-            const seed = seedInsurers();
-            await setDoc(REF, { insurers: seed, updatedAt: serverTimestamp() }, { merge: true });
-            setInsurers(seed);
-          } else {
-            setInsurers(loaded);
+          const unwantedIds = new Set([
+            'qualitas-salud',
+            'axa',
+            'banorte',
+            'metlife',
+            'gnp',
+            'seguros-monterrey',
+            'monterrey',
+            'inbursa',
+          ]);
+          // Filtrar las no autorizadas
+          const filtered = loaded.filter((a) => !unwantedIds.has(a.id));
+
+          // Preservar base oficial y conservar agregados del usuario
+          const map = new Map(filtered.map((a) => [a.id, a]));
+          let needsUpdate = loaded.length !== filtered.length;
+
+          for (const base of ASEGURADORAS_CON_FORMATOS) {
+            if (!map.has(base.id)) {
+              map.set(base.id, {
+                id: base.id,
+                nombre: base.nombre,
+                formatos: base.formatos.map((nombre) => ({
+                  id: crypto.randomUUID(),
+                  nombre,
+                })),
+              });
+              needsUpdate = true;
+            }
           }
+
+          const finalized = Array.from(map.values());
+          if (needsUpdate) {
+            await setDoc(REF, { insurers: finalized, updatedAt: serverTimestamp() }, { merge: true });
+          }
+          setInsurers(finalized);
+          saveActiveAseguradoras(finalized.map((f) => f.nombre));
         } else {
           const seed = seedInsurers();
           await setDoc(REF, { insurers: seed, updatedAt: serverTimestamp() }, { merge: true });
           setInsurers(seed);
+          saveActiveAseguradoras(seed.map((s) => s.nombre));
         }
         setLoading(false);
       },
@@ -233,10 +264,60 @@ export function useInsurerFormats(enabled: boolean) {
     [insurers, saveInsurers],
   );
 
+  const addInsurer = useCallback(
+    async (nombre: string, formatoInicial?: string) => {
+      const cleanName = nombre.trim();
+      if (!cleanName) return;
+      const id =
+        cleanName
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || `convenio-${Date.now()}`;
+
+      if (insurers.some((i) => i.id === id || i.nombre.toLowerCase() === cleanName.toLowerCase())) {
+        throw new Error(`La aseguradora o convenio "${cleanName}" ya está registrado.`);
+      }
+
+      const newEntry: InsurerConfig = {
+        id,
+        nombre: cleanName,
+        formatos: [
+          {
+            id: crypto.randomUUID(),
+            nombre: (formatoInicial || 'Informe médico').trim(),
+          },
+        ],
+      };
+
+      const next = [...insurers, newEntry];
+      await saveInsurers(next);
+      setInsurers(next);
+      saveActiveAseguradoras(next.map((i) => i.nombre));
+    },
+    [insurers, saveInsurers],
+  );
+
+  const removeInsurer = useCallback(
+    async (insurerId: string) => {
+      if (insurerId === 'particular') {
+        throw new Error('No se puede eliminar la opción Particular.');
+      }
+      const next = insurers.filter((i) => i.id !== insurerId);
+      await saveInsurers(next);
+      setInsurers(next);
+      saveActiveAseguradoras(next.map((i) => i.nombre));
+    },
+    [insurers, saveInsurers],
+  );
+
   return {
     insurers,
     loading,
     saveInsurers,
+    addInsurer,
+    removeInsurer,
     updateFormatName,
     addFormat,
     removeFormat,

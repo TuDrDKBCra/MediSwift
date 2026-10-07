@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { getActiveAseguradoras, addActiveAseguradora } from '../../constants/catalogs';
 import './HistoriaClinicaAcheSwift.css';
 
 export interface AcheSwiftFormProps {
@@ -8,9 +9,16 @@ export interface AcheSwiftFormProps {
 
 export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, onChange }) => {
   const [localData, setLocalData] = useState<Record<string, string>>(data);
+  const [aseguradorasList, setAseguradorasList] = useState<string[]>(getActiveAseguradoras);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTyping = useRef(false);
   const pendingChanges = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    const handler = () => setAseguradorasList(getActiveAseguradoras());
+    window.addEventListener('mediswift_aseguradoras_changed', handler);
+    return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
+  }, []);
 
   useEffect(() => {
     if (!isTyping.current) {
@@ -58,14 +66,48 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     <div className="field">
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
         <span>Expediente / Aseguradora</span>
-        <button type="button" style={{ fontSize: '9.5px', padding: '1px 6px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', borderRadius: '4px', cursor: 'pointer', fontWeight: '700' }}>🏛️ Gestionar Plantillas</button>
+        <div style={{ display: 'flex', gap: '4px' }}>
+          <button
+            type="button"
+            onClick={() => {
+              const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
+              if (nueva && nueva.trim()) {
+                const clean = nueva.trim();
+                addActiveAseguradora(clean);
+                handleLocalChange('expediente', clean);
+              }
+            }}
+            style={{ fontSize: '9.5px', padding: '1px 6px', background: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0', borderRadius: '4px', cursor: 'pointer', fontWeight: '700' }}
+            title="Agregar nueva aseguradora o convenio a la lista"
+          >
+            + Agregar
+          </button>
+        </div>
       </label>
-      <select name="expediente" id="sel_aseg" value={localData.expediente || ''} onChange={e => handleLocalChange('expediente', e.target.value)}>
-        <option defaultValue="">— Seleccione tipo de atención —</option>
-        <option defaultValue="consulta_privada">Consulta privada</option>
-        <option defaultValue="particular">Particular</option>
-        <option defaultValue="qualitas">Quálitas</option>
-        <option defaultValue="chubb">CHUBB</option>
+      <select
+        name="expediente"
+        id="sel_aseg"
+        value={localData.expediente || ''}
+        onChange={e => {
+          if (e.target.value === '__nueva__') {
+            const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
+            if (nueva && nueva.trim()) {
+              const clean = nueva.trim();
+              addActiveAseguradora(clean);
+              handleLocalChange('expediente', clean);
+            }
+            return;
+          }
+          handleLocalChange('expediente', e.target.value);
+        }}
+      >
+        <option value="">— Seleccione tipo de atención —</option>
+        {aseguradorasList.map((a) => (
+          <option key={a} value={a}>
+            {a}
+          </option>
+        ))}
+        <option value="__nueva__">+ Agregar otra aseguradora / convenio…</option>
       </select>
     </div>
     <div className="field">
@@ -92,51 +134,58 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   
   <input type="hidden" name="nombre" id="nombre_completo" defaultValue="" />
 
-  
-  <div id="aseg_extra" style={{ display: 'none', marginTop: '6px' }}>
-    <div className="grid g3">
-      <div className="field"><label>N° Siniestro</label><input name="n_siniestro" type="text"  value={localData.n_siniestro || ''} onChange={e => handleLocalChange('n_siniestro', e.target.value)} /></div>
-      <div className="field"><label>N° Póliza</label><input name="n_poliza" type="text"  value={localData.n_poliza || ''} onChange={e => handleLocalChange('n_poliza', e.target.value)} /></div>
-      <div className="field"><label>N° Reporte</label><input name="n_reporte" type="text"  value={localData.n_reporte || ''} onChange={e => handleLocalChange('n_reporte', e.target.value)} /></div>
-      <div className="field"><label>N° Inciso</label><input name="n_inciso" type="text"  value={localData.n_inciso || ''} onChange={e => handleLocalChange('n_inciso', e.target.value)} /></div>
-      <div className="field"><label>Fecha ocurrido siniestro</label><input name="fecha_ocurrido" type="date"  value={localData.fecha_ocurrido || ''} onChange={e => handleLocalChange('fecha_ocurrido', e.target.value)} /></div>
-    </div>
-    <div className="grid g2" id="qualitas_extra" style={{ display: 'none' }}>
-      <div className="field"><label>Cinemática de trauma</label>
-        <select name="cinematica" value={localData.cinematica || ''} onChange={e => handleLocalChange('cinematica', e.target.value)}>
-          <option defaultValue="">—</option>
-          <option defaultValue="colision">Colisión</option>
-          <option defaultValue="atropello">Atropello</option>
-          <option defaultValue="volcadura">Volcadura</option>
-          <option defaultValue="caida">Caída</option>
-          <option defaultValue="robo">Robo con violencia</option>
-          <option defaultValue="otro">Otro</option>
-        </select>
+  {(() => {
+    const exp = (localData.expediente || '').toLowerCase();
+    const isParticular = !exp || exp === 'particular' || exp === 'consulta privada' || exp === 'consultas privadas' || exp === 'consulta_privada' || exp.includes('sin seguro');
+    const isQualitas = exp.includes('qualitas');
+    const isChubb = exp.includes('chubb');
+    return (
+      <div id="aseg_extra" style={{ display: isParticular ? 'none' : 'block', marginTop: '6px' }}>
+        <div className="grid g3">
+          <div className="field"><label>N° Siniestro</label><input name="n_siniestro" type="text" value={localData.n_siniestro || ''} onChange={e => handleLocalChange('n_siniestro', e.target.value)} /></div>
+          <div className="field"><label>N° Póliza</label><input name="n_poliza" type="text" value={localData.n_poliza || ''} onChange={e => handleLocalChange('n_poliza', e.target.value)} /></div>
+          <div className="field"><label>N° Reporte</label><input name="n_reporte" type="text" value={localData.n_reporte || ''} onChange={e => handleLocalChange('n_reporte', e.target.value)} /></div>
+          <div className="field"><label>N° Inciso</label><input name="n_inciso" type="text" value={localData.n_inciso || ''} onChange={e => handleLocalChange('n_inciso', e.target.value)} /></div>
+          <div className="field"><label>Fecha ocurrido siniestro</label><input name="fecha_ocurrido" type="date" value={localData.fecha_ocurrido || ''} onChange={e => handleLocalChange('fecha_ocurrido', e.target.value)} /></div>
+        </div>
+        <div className="grid g2" id="qualitas_extra" style={{ display: isQualitas ? 'grid' : 'none' }}>
+          <div className="field"><label>Cinemática de trauma</label>
+            <select name="cinematica" value={localData.cinematica || ''} onChange={e => handleLocalChange('cinematica', e.target.value)}>
+              <option value="">—</option>
+              <option value="colision">Colisión</option>
+              <option value="atropello">Atropello</option>
+              <option value="volcadura">Volcadura</option>
+              <option value="caida">Caída</option>
+              <option value="robo">Robo con violencia</option>
+              <option value="otro">Otro</option>
+            </select>
+          </div>
+          <div className="field"><label>Tipo plan de manejo</label>
+            <select name="plan_tipo" value={localData.plan_tipo || ''} onChange={e => handleLocalChange('plan_tipo', e.target.value)}>
+              <option value="medico">Médico</option>
+              <option value="hospitalario">Hospitalario</option>
+              <option value="quirurgico">Quirúrgico</option>
+            </select>
+          </div>
+        </div>
+        <div className="grid g2" id="chubb_extra" style={{ display: isChubb ? 'grid' : 'none' }}>
+          <div className="field"><label>Tipo de padecimiento</label>
+            <select name="tipo_padecimiento" value={localData.tipo_padecimiento || ''} onChange={e => handleLocalChange('tipo_padecimiento', e.target.value)}>
+              <option value="agudo">Agudo</option>
+              <option value="cronico">Crónico</option>
+              <option value="adquirido">Adquirido</option>
+              <option value="congenito">Congénito</option>
+            </select>
+          </div>
+          <div className="field"><label>Referido por otro médico</label><input name="referido" type="text" value={localData.referido || ''} onChange={e => handleLocalChange('referido', e.target.value)} /></div>
+          <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="Ej. M54.2" value={localData.cie10 || ''} onChange={e => handleLocalChange('cie10', e.target.value)} /></div>
+          <div className="field"><label>Relacionado con otro padecimiento</label>
+            <select name="relacionado_otro" value={localData.relacionado_otro || ''} onChange={e => handleLocalChange('relacionado_otro', e.target.value)}><option value="No">No</option><option value="si">Sí</option></select>
+          </div>
+        </div>
       </div>
-      <div className="field"><label>Tipo plan de manejo</label>
-        <select name="plan_tipo" value={localData.plan_tipo || ''} onChange={e => handleLocalChange('plan_tipo', e.target.value)}>
-          <option defaultValue="medico">Médico</option>
-          <option defaultValue="hospitalario">Hospitalario</option>
-          <option defaultValue="quirurgico">Quirúrgico</option>
-        </select>
-      </div>
-    </div>
-    <div className="grid g2" id="chubb_extra" style={{ display: 'none' }}>
-      <div className="field"><label>Tipo de padecimiento</label>
-        <select name="tipo_padecimiento" value={localData.tipo_padecimiento || ''} onChange={e => handleLocalChange('tipo_padecimiento', e.target.value)}>
-          <option defaultValue="agudo">Agudo</option>
-          <option defaultValue="cronico">Crónico</option>
-          <option defaultValue="adquirido">Adquirido</option>
-          <option defaultValue="congenito">Congénito</option>
-        </select>
-      </div>
-      <div className="field"><label>Referido por otro médico</label><input name="referido" type="text"   value={localData.referido || ''} onChange={e => handleLocalChange('referido', e.target.value)} /></div>
-      <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="Ej. M54.2"  value={localData.cie10 || ''} onChange={e => handleLocalChange('cie10', e.target.value)} /></div>
-      <div className="field"><label>Relacionado con otro padecimiento</label>
-        <select name="relacionado_otro" value={localData.relacionado_otro || ''} onChange={e => handleLocalChange('relacionado_otro', e.target.value)}><option >No</option><option defaultValue="si">Sí</option></select>
-      </div>
-    </div>
-  </div>
+    );
+  })()}
 
   <div className="grid g3" style={{ marginTop: '4px' }}>
 
