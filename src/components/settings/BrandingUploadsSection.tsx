@@ -245,6 +245,31 @@ function DropZone({
   );
 }
 
+
+function EmptyPlaceholderSlot({
+  label,
+  dimensions,
+  description,
+  aspectRatio = 'aspect-[3/1]',
+}: {
+  label: string;
+  dimensions: string;
+  description: string;
+  aspectRatio?: string;
+}) {
+  return (
+    <div
+      className={`w-full ${aspectRatio} max-h-32 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50/60 dark:bg-slate-900/40 flex flex-col items-center justify-center p-3 text-center select-none`}
+      aria-hidden="true"
+    >
+      <ImageIcon className="w-5 h-5 text-slate-400 mb-1" strokeWidth={1.5} />
+      <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{label}</span>
+      <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{description}</span>
+      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono mt-0.5 tracking-tight">{dimensions}</span>
+    </div>
+  );
+}
+
 export function BrandingUploadsSection({ theme, active, canEdit = false }: Props) {
   const { config } = useAppConfig();
   const branding = useBrandingAssets(active);
@@ -581,10 +606,7 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
           <Building2 className="w-4 h-4 text-mdc-blue" aria-hidden />
           <h4 className={`text-sm font-bold ${theme.text}`}>Logo del hospital</h4>
         </div>
-        <p className={`text-xs ${theme.muted}`}>
-          Un logo por hospital/inquilino. Agregue el nombre del hospital si renta el sistema a varias
-          instituciones.
-        </p>
+        <p className={`text-xs ${theme.muted}`}>Identidad principal en encabezado y membrete de notas médicas e impresión.</p>
 
         <div className="flex flex-col sm:flex-row gap-2">
           <label htmlFor={hospitalNameId} className="sr-only">
@@ -610,10 +632,16 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
         </div>
 
         {hospitals.length === 0 && (
-          <p className={`text-xs ${theme.muted}`}>
-            Aún no hay hospitales. Agregue uno (p. ej. «{config.hospitalDisplayName}») para subir su
-            logo.
-          </p>
+          <div className="space-y-2">
+            <EmptyPlaceholderSlot
+              label="Espacio para logo institucional"
+              dimensions="Recomendado: 240×80 px (PNG/SVG)"
+              description="Aparecerá en el encabezado de la app y en el membrete de notas médicas."
+            />
+            <p className={`text-xs ${theme.muted}`}>
+              Agregue el nombre arriba y pulse «Agregar hospital» para habilitar la carga.
+            </p>
+          </div>
         )}
 
         <ul className="space-y-4">
@@ -664,14 +692,21 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
                   }
                 />
               ) : (
-                <DropZone
-                  id={`logo-drop-${entry.hospitalId}`}
+                <div className="space-y-2">
+                  <EmptyPlaceholderSlot
+                    label={`Espacio para logo de ${entry.hospitalName}`}
+                    dimensions="Recomendado: 240×80 px (PNG/SVG)"
+                    description="Se usará en la esquina superior y en la impresión oficial."
+                  />
+                  <DropZone
+                    id={`logo-drop-${entry.hospitalId}`}
                   label="Subir logo del hospital"
                   hint="Arrastre una imagen o pulse para elegir (un archivo)"
                   theme={theme}
                   disabled={busy || !canEdit}
                   onFiles={(files) => handleLogoFiles(entry, files)}
-                />
+                  />
+                </div>
               )}
               {entry.logo && (
                 <DropZone
@@ -690,10 +725,13 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
 
       {/* Íconos */}
       <div className={`rounded-xl border p-4 space-y-3 ${theme.border} ${theme.panel}`}>
-        <h4 className={`text-sm font-bold flex items-center gap-2 ${theme.text}`}>
-          <GripVertical className="w-4 h-4 text-slate-400" aria-hidden />
-          Íconos
-        </h4>
+        <div className="space-y-0.5">
+          <h4 className={`text-sm font-bold flex items-center gap-2 ${theme.text}`}>
+            <GripVertical className="w-4 h-4 text-slate-400" aria-hidden />
+            Íconos de marca
+          </h4>
+          <p className={`text-xs ${theme.muted}`}>Isotipo para barra lateral colapsada, widgets y notificaciones.</p>
+        </div>
         <DropZone
           id="branding-icons-drop"
           label="Subir íconos"
@@ -703,6 +741,14 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
           disabled={busy || !canEdit}
           onFiles={(files) => handleMulti('icon', files)}
         />
+        {branding.catalog.icons.length === 0 && (
+          <EmptyPlaceholderSlot
+            label="Sin íconos de marca cargados"
+            dimensions="Recomendado: 64×64 px (cuadrado)"
+            description="Espacio reservado para el menú lateral minimizado y widgets."
+            aspectRatio="aspect-[4/1]"
+          />
+        )}
         {branding.catalog.icons.length > 0 && (
           <ul className="space-y-2" aria-label="Lista de íconos">
             {branding.catalog.icons.map((asset, i) => (
@@ -734,7 +780,10 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
 
       {/* Miniaturas */}
       <div className={`rounded-xl border p-4 space-y-3 ${theme.border} ${theme.panel}`}>
-        <h4 className={`text-sm font-bold ${theme.text}`}>Miniaturas / thumbnails</h4>
+        <div className="space-y-0.5">
+          <h4 className={`text-sm font-bold ${theme.text}`}>Miniaturas de apoyo</h4>
+          <p className={`text-xs ${theme.muted}`}>Imágenes para tarjetas de bienvenida, portal de pacientes y reportes.</p>
+        </div>
         <DropZone
           id="branding-thumbs-drop"
           label="Subir miniaturas"
@@ -744,6 +793,14 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
           disabled={busy || !canEdit}
           onFiles={(files) => handleMulti('thumbnail', files)}
         />
+        {branding.catalog.thumbnails.length === 0 && (
+          <EmptyPlaceholderSlot
+            label="Sin miniaturas registradas"
+            dimensions="Recomendado: 320×180 px (16:9)"
+            description="Espacio reservado para vistas previas de módulos y reportes."
+            aspectRatio="aspect-[4/1]"
+          />
+        )}
         {branding.catalog.thumbnails.length > 0 && (
           <ul className="space-y-2" aria-label="Lista de miniaturas">
             {branding.catalog.thumbnails.map((asset, i) => (
@@ -891,10 +948,19 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
 
         {/* Favicon opcional */}
         <div className={`pt-3 border-t ${theme.border} space-y-2`}>
-          <h5 className={`text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 ${theme.muted}`}>
-            <Globe className="w-3.5 h-3.5" aria-hidden />
-            Favicon del sitio del hospital (opcional)
-          </h5>
+          <div className="space-y-0.5">
+            <h5 className={`text-xs font-bold uppercase tracking-wide flex items-center gap-1.5 ${theme.muted}`}>
+              <Globe className="w-3.5 h-3.5" aria-hidden />
+              Favicon del navegador
+            </h5>
+            <p className={`text-xs ${theme.muted}`}>Micro-ícono para la pestaña del navegador, accesos directos y marcadores.</p>
+          </div>
+          <EmptyPlaceholderSlot
+            label="Espacio para Favicon"
+            dimensions="Recomendado: 32×32 o 48×48 px (ICO/PNG)"
+            description="Micro-ícono visible en la pestaña del navegador junto al título."
+            aspectRatio="aspect-[5/1]"
+          />
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"

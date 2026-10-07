@@ -16,19 +16,21 @@ function getSystemTheme(): ResolvedTheme {
 function readStoredMode(): ThemeMode {
   try {
     const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    if (saved === 'light' || saved === 'dark') return saved;
   } catch {
     /* ignore */
   }
-  return 'system';
+  // Por defecto la página es clara
+  return 'light';
 }
 
 function resolveMode(mode: ThemeMode): ResolvedTheme {
-  return mode === 'system' ? getSystemTheme() : mode;
+  if (mode === 'system') return 'light';
+  return mode;
 }
 
 function applyThemeColor(resolved: ResolvedTheme) {
-  const color = resolved === 'dark' ? '#0B132B' : '#0B2F64';
+  const color = resolved === 'dark' ? '#060e18' : '#0B1F3A';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', color);
 }
@@ -71,13 +73,9 @@ export function useThemeMode() {
     return () => mql.removeEventListener('change', onChange);
   }, [mode]);
 
-  /** Cicla Claro → Oscuro → Sistema → Claro (útil para el botón compacto del header). */
+  /** Cicla Claro → Oscuro → Claro */
   const toggle = useCallback(() => {
-    setModeState((m) => {
-      if (m === 'light') return 'dark';
-      if (m === 'dark') return 'system';
-      return 'light';
-    });
+    setModeState((m) => (m === 'light' ? 'dark' : 'light'));
   }, []);
 
   return {
