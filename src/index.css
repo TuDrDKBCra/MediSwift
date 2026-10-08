@@ -114,38 +114,8 @@
     color: #0b2f64 !important;
   }
 
-  html[data-theme='light'] .text-slate-400 {
-    color: #334155;
-    font-weight: 500;
-  }
-  html[data-theme='light'] .text-slate-500 {
-    color: #1e293b;
-    font-weight: 600;
-  }
-  html[data-theme='light'] .text-slate-600 {
-    color: #0f172a;
-    font-weight: 600;
-  }
-  html[data-theme='light'] .text-slate-700 {
-    color: #020617;
-    font-weight: 600;
-  }
-  html[data-theme='light'] .text-teal-300,
-  html[data-theme='light'] .text-teal-400 {
-    color: #0B2F64;
-    font-weight: 700;
-  }
-  html[data-theme='light'] .text-emerald-400,
-  html[data-theme='light'] .text-emerald-500 {
-    color: #065f46;
-    font-weight: 700;
-  }
-  html[data-theme='light'] .text-mdc-teal {
-    color: #0B2F64;
-    font-weight: 700;
-  }
   html[data-theme='light'] ::placeholder {
-    color: #334155;
+    color: #64748b;
     opacity: 0.9;
     font-weight: 500;
   }
@@ -163,15 +133,6 @@
   }
 
   /* Contraste reforzado en modo oscuro */
-  html[data-theme='dark'] .text-slate-400 {
-    color: #e2e8f0;
-  }
-  html[data-theme='dark'] .text-slate-500 {
-    color: #cbd5e1;
-  }
-  html[data-theme='dark'] .text-slate-600 {
-    color: #94a3b8;
-  }
   html[data-theme='dark'] ::placeholder {
     color: #94a3b8;
     opacity: 0.9;

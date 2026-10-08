@@ -690,7 +690,7 @@ export function GeneralSettingsView({
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                        Logotipo Oficial Predeterminado (Médica de la Ciudad Vector SVG)
+                        Logotipo Clínico Predeterminado (Vector Universal)
                       </span>
                     )}
                   </div>

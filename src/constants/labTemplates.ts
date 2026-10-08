@@ -119,76 +119,10 @@ export const LAB_PROFILE_TEMPLATES: LabProfileTemplate[] = [
   },
 ];
 
+import { parseCopiedLabText as parseCopiedLabTextUtil } from '../utils/labExtractor';
+
 /**
- * Parser inteligente de texto copiado de analizadores o reportes de laboratorio.
- * Extrae parámetros, resultados numéricos o cualitativos y rangos de referencia.
+ * Re-exporta el parser inteligente avanzado de texto de laboratorio.
  */
-export function parseCopiedLabText(text: string): LabResultItem[] {
-  if (!text || !text.trim()) return [];
+export const parseCopiedLabText = parseCopiedLabTextUtil;
 
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  const items: LabResultItem[] = [];
-
-  for (const line of lines) {
-    // Si la línea es muy corta o un encabezado obvio, omitir
-    if (line.length < 3 || /^(fecha|paciente|estudio|resultado|pagina|folio|laboratorio)/i.test(line)) {
-      continue;
-    }
-
-    // Patrón típico: "Nombre del Parametro [:] Valor [Unidades] [(Referencia)]"
-    // Ej: "Glucosa : 108 mg/dL (70 - 100)"
-    // Ej: "Hemoglobina 14.5 g/dL [12.0 - 16.0]"
-    // Ej: "Leucocitos 7.8 10^3/uL 4.5 - 11.0"
-    
-    let parametro = '';
-    let resultado = '';
-    let unidades = '';
-    let referencia = '';
-
-    // 1. Extraer referencia entre paréntesis o corchetes si existe
-    const refMatch = line.match(/[\(\[]\s*([0-9\.\-\s<>]|negativo|positivo)+[\)\]]/i);
-    let lineSinRef = line;
-    if (refMatch) {
-      referencia = refMatch[0].replace(/[\(\[\]\)]/g, '').trim();
-      lineSinRef = line.replace(refMatch[0], ' ');
-    }
-
-    // 2. Buscar número de resultado o valor
-    // Coincide con número decimal o entero (ej 14.5, 120, <0.5, Negativo)
-    const valMatch = lineSinRef.match(/(?:[:\s]|^)([<>]?\s*\d+(?:\.\d+)?|negativo|positivo|transparente|amarillo|escasas?)/i);
-    
-    if (valMatch && valMatch.index !== undefined) {
-      parametro = lineSinRef.substring(0, valMatch.index).replace(/[:\-–—\.]/g, ' ').trim();
-      resultado = valMatch[1].trim();
-
-      const resto = lineSinRef.substring(valMatch.index + valMatch[0].length).trim();
-      if (resto) {
-        // El resto puede contener unidades y opcionalmente la referencia si no tenía paréntesis
-        const tokens = resto.split(/\s{2,}|\t|\s+(?=\d+\s*[\-–])/);
-        if (tokens.length > 1) {
-          unidades = tokens[0].trim();
-          if (!referencia) referencia = tokens.slice(1).join(' ').trim();
-        } else {
-          unidades = resto.trim();
-        }
-      }
-    } else {
-      // Línea libre sin número detectable: poner la línea como parámetro y resultado en blanco
-      parametro = line;
-    }
-
-    if (parametro) {
-      items.push({
-        id: crypto.randomUUID(),
-        parametro,
-        resultado,
-        unidades,
-        referencia,
-        esAutomatico: true,
-        bloqueado: true, // Se bloquea por defecto como pide el requerimiento
-      });
-    }
-  }
-
-  return items;
-}
