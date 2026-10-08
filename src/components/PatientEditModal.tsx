@@ -238,7 +238,9 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-4 mb-6">
-          <BrandLogo className="h-10" alt="" />
+          <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
           <div>
             <h2 id="patient-edit-title" className={`text-xl font-black ${theme.text}`}>Editar paciente</h2>
             <p className={`text-sm ${theme.muted}`}>Folio {displayFolio(patient)}</p>

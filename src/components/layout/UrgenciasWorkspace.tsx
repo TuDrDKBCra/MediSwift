@@ -12,7 +12,7 @@ import { PatientBanner } from './PatientBanner';
 import { HisModuleNav } from './HisModuleNav';
 import { PatientSidebar } from './PatientSidebar';
 import { PatientQuickToolsRail } from './PatientQuickToolsRail';
-import { BrandLogo } from '../BrandLogo';
+
 import { SignosVitalesTab } from '../SignosVitalesTab';
 import { PatientVisitHub } from '../PatientVisitHub';
 const HistoriaClinicaSuite = lazy(() =>
@@ -368,7 +368,9 @@ export function UrgenciasWorkspace({
             <div className="max-w-5xl mx-auto space-y-4">
               <div className={`flex flex-wrap items-center justify-between gap-3 ${theme.panel} rounded-2xl border px-4 py-3`}>
                 <div className="flex items-center gap-3 min-w-0">
-                  <BrandLogo className="h-10 shrink-0" alt="" />
+                  <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+                  </div>
                   <div>
                     <h2 className={`text-base font-black ${theme.text}`}>Admisión</h2>
                     <p className={`text-xs ${theme.muted}`}>
