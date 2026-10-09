@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es-MX">
+<html lang="es-MX" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,42 +17,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="MediSwift" />
     <meta name="description" content="MediSwift Hospital — Sistema HIS Urgencias" />
-    <meta name="theme-color" content="#0f1f33" />
+    <meta name="theme-color" content="#f8fafc" />
     <meta name="application-name" content="MediSwift" />
     <title>MediSwift HIS</title>
     <script>
-      /* Early theme & font boot — avoid FOUC before React hydrates */
+      /* Primera visita: claro. Oscuro solo si el equipo ya lo eligió. */
       (function () {
         try {
           var KEY = 'mediswift-theme';
           var LEGACY = 'medicaciudad-theme';
-          var mode = localStorage.getItem(KEY) || localStorage.getItem(LEGACY) || 'system';
-          if (mode !== 'light' && mode !== 'dark' && mode !== 'system') mode = 'system';
-          function resolve() {
-            if (mode === 'system') {
-              return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            }
-            return mode;
-          }
+          var stored = localStorage.getItem(KEY) || localStorage.getItem(LEGACY);
+          var mode = stored === 'dark' ? 'dark' : 'light';
           function apply(resolved) {
             document.documentElement.setAttribute('data-theme', resolved);
             document.documentElement.classList.toggle('dark', resolved === 'dark');
             var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0B132B' : '#0B2F64');
+            if (meta) meta.setAttribute('content', resolved === 'dark' ? '#060e18' : '#f8fafc');
+            var splash = document.getElementById('boot-splash');
+            if (splash) {
+              splash.style.background = resolved === 'dark' ? '#0f1f33' : '#f8fafc';
+              splash.style.color = resolved === 'dark' ? '#f8fafc' : '#0B1F3A';
+            }
           }
-          apply(resolve());
-          if (mode === 'system' && window.matchMedia) {
-            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
-              if ((localStorage.getItem(KEY) || localStorage.getItem(LEGACY) || 'system') === 'system') {
-                apply(resolve());
-              }
-            });
+          apply(mode);
+          if (!stored) {
+            try { localStorage.setItem(KEY, 'light'); } catch (_) {}
           }
 
-          // Early typography boot
           var fontMap = {
             'plus-jakarta': "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
             'ibm-plex': "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
@@ -99,8 +93,8 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          background: #0f1f33;
-          color: #f8fafc;
+          background: #f8fafc;
+          color: #0B1F3A;
           font-family: system-ui, sans-serif;
         }
         #boot-splash .boot-inner {
@@ -115,13 +109,13 @@
         }
         #boot-splash .boot-mark img { height: 96px; width: auto; max-width: min(86vw, 22rem); background: transparent; }
         #boot-splash h1 { font-size: 1.5rem; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
-        #boot-splash p { margin: 8px 0 0; color: #2dd4bf; font-weight: 500; }
+        #boot-splash p { margin: 8px 0 0; color: #0369a1; font-weight: 500; }
         #boot-splash .boot-bar-track {
           margin-top: 24px; height: 4px; width: 160px;
-          overflow: hidden; border-radius: 9999px; background: rgba(255,255,255,0.1);
+          overflow: hidden; border-radius: 9999px; background: rgba(11,31,58,0.12);
         }
         #boot-splash .boot-bar {
-          height: 100%; width: 100%; border-radius: 9999px; background: #2dd4bf;
+          height: 100%; width: 100%; border-radius: 9999px; background: #0369a1;
           transform-origin: left; animation: splash-bar 1.5s cubic-bezier(0.4, 0, 0.2, 1) both;
         }
         @keyframes splash-enter {
@@ -161,8 +155,8 @@
           to { opacity: 1; transform: translateY(0); }
         }
         @keyframes splash-glow {
-          0%, 100% { filter: drop-shadow(0 0 0 rgba(45,212,191,0)); }
-          50% { filter: drop-shadow(0 0 12px rgba(45,212,191,0.6)); }
+          0%, 100% { filter: drop-shadow(0 0 0 rgba(3,105,161,0)); }
+          50% { filter: drop-shadow(0 0 12px rgba(3,105,161,0.35)); }
         }
       </style>
       <div class="boot-inner">
@@ -199,4 +193,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
