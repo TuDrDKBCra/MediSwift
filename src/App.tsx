@@ -13,6 +13,7 @@ import { useChat } from './hooks/useChat';
 import { useAnnouncements } from './hooks/useAnnouncements';
 import { useSystemControl } from './hooks/useSystemControl';
 import { useAppConfig } from './hooks/useAppConfig';
+import { useTenant } from './hooks/useTenant';
 import { useServicePrices } from './hooks/useServicePrices';
 import { useUsers } from './hooks/useUsers';
 import { usePharmacyRequests } from './hooks/usePharmacyRequests';
@@ -103,8 +104,28 @@ export default function App() {
   const modals = useAppModals();
 
   // Role simulation & RBAC access control
+  const { activeTenant } = useTenant();
   const roleSim = useRoleSimulation({ profile, role });
-  const { rolePreview, isAdminAccount, effectiveRole, uiProfile, senderName, applyRolePreview, allowedSections, permissions } = roleSim;
+  const { rolePreview, isAdminAccount, effectiveRole, uiProfile, senderName, applyRolePreview, allowedSections: rawAllowedSections, permissions } = roleSim;
+
+  // Filtrado de módulos según la matriz habilitada para el hospital / inquilino activo
+  const allowedSections = useMemo(() => {
+    return rawAllowedSections.filter((sec) => {
+      if (sec === 'inicio' || sec === 'comunicacion' || sec === 'usuarios' || sec === 'apariencia' || sec === 'configuracion' || sec === 'ceo_console') {
+        return true;
+      }
+      if (sec === 'urgencias') return activeTenant.modules.urgencias !== false;
+      if (sec === 'pacientes') return activeTenant.modules.urgencias !== false || activeTenant.modules.hospitalizacion !== false;
+      if (sec === 'agenda') return activeTenant.modules.urgencias !== false || activeTenant.modules.hospitalizacion !== false;
+      if (sec === 'farmacia') return activeTenant.modules.farmacia !== false;
+      if (sec === 'compras') return activeTenant.modules.farmacia !== false;
+      if (sec === 'laboratorio') return activeTenant.modules.laboratorio !== false;
+      if (sec === 'imagenologia') return activeTenant.modules.imagenologia !== false;
+      if (sec === 'aseguradoras') return activeTenant.modules.aseguradoras !== false;
+      if (sec === 'reportes') return activeTenant.modules.reportes !== false;
+      return true;
+    });
+  }, [rawAllowedSections, activeTenant.modules]);
 
   // Routing, filtering, search & patient selection
   const nav = useAppNavigation({

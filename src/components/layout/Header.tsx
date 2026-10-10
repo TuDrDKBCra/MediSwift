@@ -120,9 +120,21 @@ export function Header({
 }: Props) {
   const { config: appConfig } = useAppConfig();
   const { activeTenant } = useTenant();
-  const institutionName = appConfig.hospitalDisplayName || activeTenant.name;
-  const institutionShort = activeTenant.shortName || appConfig.hospitalDisplayName || BRAND_SHORT;
-  const institutionLocation = activeTenant.location || (appConfig as { hospitalLocation?: string }).hospitalLocation || BRAND_LOCATION;
+  const institutionName = activeTenant.isNeutral
+    ? activeTenant.name
+    : activeTenant.id !== 'medicaciudad'
+      ? activeTenant.name
+      : appConfig.hospitalDisplayName || activeTenant.name;
+  const institutionShort = activeTenant.isNeutral
+    ? activeTenant.shortName
+    : activeTenant.id !== 'medicaciudad'
+      ? activeTenant.shortName
+      : appConfig.hospitalDisplayName || activeTenant.shortName;
+  const institutionLocation = activeTenant.isNeutral
+    ? activeTenant.location
+    : activeTenant.id !== 'medicaciudad'
+      ? activeTenant.location
+      : (appConfig as { hospitalLocation?: string }).hospitalLocation || activeTenant.location;
 
   const statusLabel =
     connectionStatus === 'connected'

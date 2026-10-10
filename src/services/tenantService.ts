@@ -301,6 +301,11 @@ class TenantService {
     root.style.setProperty('--swift-primary', tenant.theme.primary);
     root.style.setProperty('--swift-accent', tenant.theme.accent);
     root.style.setProperty('--swift-navy', tenant.theme.navy);
+    root.style.setProperty('--mdc-blue', tenant.theme.primary);
+    root.style.setProperty('--mdc-navy', tenant.theme.primary);
+    root.style.setProperty('--mdc-teal', tenant.theme.accent);
+    root.style.setProperty('--md-sys-color-primary', tenant.theme.primary);
+    root.style.setProperty('--md-sys-color-on-primary-container', tenant.theme.primary);
     root.setAttribute('data-tenant', tenant.id);
     root.setAttribute('data-neutral', tenant.isNeutral ? 'true' : 'false');
 

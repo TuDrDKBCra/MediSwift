@@ -342,6 +342,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       onClick={(e) => {
                         e.stopPropagation();
                         switchTenant(t.id);
+                        handleSelectTenant(t);
                         if (onNotify) onNotify(`Vista cambiada a: ${t.name}`, 'success');
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -424,7 +425,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   onChange={(e) =>
                     setEditingTenant({ ...editingTenant, name: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                 />
               </div>
 
@@ -438,7 +439,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   onChange={(e) =>
                     setEditingTenant({ ...editingTenant, shortName: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                 />
               </div>
 
@@ -452,7 +453,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   onChange={(e) =>
                     setEditingTenant({ ...editingTenant, tagline: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                 />
               </div>
 
@@ -466,7 +467,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   onChange={(e) =>
                     setEditingTenant({ ...editingTenant, location: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                 />
               </div>
 
@@ -480,7 +481,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   onChange={(e) =>
                     setEditingTenant({ ...editingTenant, phone: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                 />
               </div>
 
@@ -494,7 +495,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   onChange={(e) =>
                     setEditingTenant({ ...editingTenant, address: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                 />
               </div>
             </div>
@@ -531,7 +532,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                           theme: { ...editingTenant.theme, primary: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
                     />
                   </div>
                 </div>
@@ -561,7 +562,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                           theme: { ...editingTenant.theme, accent: e.target.value },
                         })
                       }
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
                     />
                   </div>
                 </div>
@@ -618,7 +619,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 onChange={(e) =>
                   setEditingTenant({ ...editingTenant, logoUrl: e.target.value })
                 }
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
               />
               <p className="text-[11px] text-slate-500 mt-1">
                 Si se deja vacío, la interfaz presentará automáticamente el logotipo oficial de MediSwift.
@@ -917,7 +918,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       database: { ...editingTenant.database, firestorePrefix: e.target.value },
                     })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
                 />
               </div>
             </div>
@@ -949,7 +950,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       },
                     })
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
                 />
               </div>
             </div>
