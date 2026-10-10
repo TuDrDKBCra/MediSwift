@@ -1,0 +1,961 @@
+import React, { useState, useMemo } from 'react';
+import {
+  ShieldCheck,
+  Building2,
+  Palette,
+  Layers,
+  GitBranch,
+  Database,
+  ArrowRight,
+  Plus,
+  Trash2,
+  Download,
+  Upload,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  Lock,
+  Globe,
+  Sliders,
+  Sparkles,
+  ExternalLink,
+} from 'lucide-react';
+import { useTenant } from '../hooks/useTenant';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import type { TenantProfile, VersionReleaseChannel } from '../types/tenant';
+import type { Theme } from '../types';
+
+interface Props {
+  theme: Theme;
+  onNotify?: (msg: string, type: 'success' | 'error' | 'warning') => void;
+}
+
+type CeoTab = 'flota' | 'creador' | 'versiones' | 'datos';
+
+export function CeoMasterConsoleView({ theme, onNotify }: Props) {
+  const {
+    activeTenant,
+    fleet,
+    switchTenant,
+    updateTenant,
+    createTenant,
+    removeTenant,
+    exportTenant,
+    importTenant,
+  } = useTenant();
+
+  const [currentTab, setCurrentTab] = useState<CeoTab>('flota');
+  const [selectedTenantId, setSelectedTenantId] = useState<string>(activeTenant.id);
+  const [editingTenant, setEditingTenant] = useState<TenantProfile>(activeTenant);
+  const [testingDb, setTestingDb] = useState<boolean>(false);
+  const [dbStatus, setDbStatus] = useState<any>(null);
+
+  // Sincronizar edición cuando cambia la selección
+  const handleSelectTenant = (tenant: TenantProfile) => {
+    setSelectedTenantId(tenant.id);
+    setEditingTenant({ ...tenant });
+    setDbStatus(null);
+  };
+
+  // Test de conexión a base de datos de la rama
+  const handleTestDatabase = async (tenant: TenantProfile) => {
+    setTestingDb(true);
+    setDbStatus(null);
+    try {
+      const result = await tenantDatabaseBridge.testTenantConnection(tenant);
+      setDbStatus(result);
+      if (onNotify) {
+        onNotify(
+          result.ok
+            ? `Conexión verificada: ${result.mode} (${result.latencyMs}ms)`
+            : `Error de servidor: ${result.message}`,
+          result.ok ? 'success' : 'error'
+        );
+      }
+    } finally {
+      setTestingDb(false);
+    }
+  };
+
+  // Guardar cambios del formulario de edición
+  const handleSaveEdits = () => {
+    updateTenant(editingTenant);
+    if (onNotify) {
+      onNotify(`Rama "${editingTenant.name}" actualizada en el ecosistema MediSwift.`, 'success');
+    }
+  };
+
+  // Crear una nueva rama/hospital
+  const handleCreateNewHospital = () => {
+    const nuevo = createTenant({
+      name: 'Nueva Clínica Asociada',
+      shortName: 'Nueva Clínica',
+      tagline: 'Centro Médico Quirúrgico',
+      theme: {
+        primary: '#0B2F64',
+        accent: '#7CB342',
+        navy: '#071527',
+        fontFamily: 'plus-jakarta',
+        mode: 'system',
+        contrast: 'standard',
+      },
+    });
+    handleSelectTenant(nuevo);
+    setCurrentTab('creador');
+    if (onNotify) {
+      onNotify(`Nueva rama creada: ${nuevo.name}. Personalízala a continuación.`, 'success');
+    }
+  };
+
+  // Exportar archivo .swift-tenant.json
+  const handleExport = (tenant: TenantProfile) => {
+    const jsonStr = exportTenant(tenant.id);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${tenant.id}-swift-tenant.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    if (onNotify) {
+      onNotify(`Archivo de configuración exportado para ${tenant.shortName}.`, 'success');
+    }
+  };
+
+  // Importar archivo .swift-tenant.json
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target?.result as string;
+        const imported = importTenant(text);
+        handleSelectTenant(imported);
+        if (onNotify) {
+          onNotify(`Rama "${imported.name}" importada exitosamente al ecosistema.`, 'success');
+        }
+      } catch (err: any) {
+        if (onNotify) {
+          onNotify(`Error al importar: ${err?.message || 'Archivo inválido'}`, 'error');
+        }
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto pb-16">
+      {/* Banner Principal del CEO Command Center */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B2F64] via-[#081B38] to-[#040C1A] text-white p-6 md:p-8 shadow-xl border border-white/10">
+        <div className="absolute right-0 top-0 w-96 h-96 bg-[#7CB342]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wide text-teal-300">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#7CB342]" />
+              CONSOLA MAESTRA DE OPERACIONES Y FRANQUICIAS · CEO
+            </div>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
+              Ecosistema y Arquitectura <span className="text-[#7CB342]">MediSwift Core</span>
+            </h1>
+            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+              Supervisión centralizada del tronco funcional. Configura marcas externas, aísla servidores de historias clínicas (NOM-004) y controla las versiones desplegadas para cada institución.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={handleCreateNewHospital}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#7CB342] hover:bg-[#689f38] text-slate-950 font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              Crear Nueva Rama Swift
+            </button>
+            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-medium text-sm border border-white/10 transition-all cursor-pointer">
+              <Upload className="w-4 h-4 text-teal-300" />
+              Importar Rama (.json)
+              <input type="file" accept=".json" onChange={handleImportFile} className="hidden" />
+            </label>
+          </div>
+        </div>
+
+        {/* Barra de Estado del Tronco */}
+        <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+          <div>
+            <span className="text-slate-400 block">Tronco Funcional:</span>
+            <span className="font-bold text-white flex items-center gap-1.5 mt-0.5">
+              <GitBranch className="w-3.5 h-3.5 text-[#7CB342]" /> MediSwift Core v2.6.0
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 block">Ramas Activas:</span>
+            <span className="font-bold text-white mt-0.5 block">{fleet.length} Instituciones</span>
+          </div>
+          <div>
+            <span className="text-slate-400 block">Rama en Uso Local:</span>
+            <span className="font-bold text-[#7CB342] mt-0.5 block truncate">
+              {activeTenant.name}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 block">Aislamiento de Servidores:</span>
+            <span className="font-bold text-emerald-400 flex items-center gap-1.5 mt-0.5">
+              <Lock className="w-3.5 h-3.5" /> 100% Segregado (Cero Cruce)
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Selector de Pestañas */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
+        <button
+          onClick={() => setCurrentTab('flota')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer ${
+            currentTab === 'flota'
+              ? 'bg-[#0B2F64] text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Building2 className="w-4 h-4" />
+          Flota de Hospitales ({fleet.length})
+        </button>
+        <button
+          onClick={() => setCurrentTab('creador')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer ${
+            currentTab === 'creador'
+              ? 'bg-[#0B2F64] text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Palette className="w-4 h-4" />
+          Diseñador de Marca & Temas
+        </button>
+        <button
+          onClick={() => setCurrentTab('versiones')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer ${
+            currentTab === 'versiones'
+              ? 'bg-[#0B2F64] text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Sliders className="w-4 h-4" />
+          Módulos y Congelamiento
+        </button>
+        <button
+          onClick={() => setCurrentTab('datos')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer ${
+            currentTab === 'datos'
+              ? 'bg-[#0B2F64] text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Database className="w-4 h-4" />
+          Aislamiento de Bases de Datos
+        </button>
+      </div>
+
+      {/* CONTENIDO 1: FLOTA DE HOSPITALES / RAMAS SWIFT */}
+      {currentTab === 'flota' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {fleet.map((t) => {
+              const isActive = activeTenant.id === t.id;
+              const isSelected = selectedTenantId === t.id;
+
+              return (
+                <div
+                  key={t.id}
+                  onClick={() => handleSelectTenant(t)}
+                  className={`relative flex flex-col justify-between p-5 rounded-xl border transition-all cursor-pointer ${
+                    isActive
+                      ? 'border-[#7CB342] ring-2 ring-[#7CB342]/20 bg-white dark:bg-slate-900 shadow-md'
+                      : isSelected
+                      ? 'border-[#0B2F64] bg-white dark:bg-slate-900 shadow-sm'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+                  }`}
+                >
+                  {/* Etiqueta superior */}
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-1.5">
+                      {t.isNeutral ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#0B2F64] text-white">
+                          Tronco Matriz (Neutro)
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                          Rama Hospitalaria
+                        </span>
+                      )}
+                      {isActive && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#7CB342]/20 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> En Vivo
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <div
+                        className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-xs"
+                        style={{ backgroundColor: t.theme.primary }}
+                        title={`Color primario: ${t.theme.primary}`}
+                      />
+                      <div
+                        className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-xs"
+                        style={{ backgroundColor: t.theme.accent }}
+                        title={`Acento: ${t.theme.accent}`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Datos del Hospital */}
+                  <div className="space-y-1 mb-4">
+                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-tight">
+                      {t.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                      {t.tagline}
+                    </p>
+                    <div className="pt-2 text-[11px] text-slate-500 space-y-0.5">
+                      <p>
+                        <strong className="text-slate-700 dark:text-slate-300">Ubicación:</strong>{' '}
+                        {t.location}
+                      </p>
+                      <p>
+                        <strong className="text-slate-700 dark:text-slate-300">Prefijo BD:</strong>{' '}
+                        <code className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono">
+                          {t.database.firestorePrefix || 'default'}
+                        </code>
+                      </p>
+                      <p>
+                        <strong className="text-slate-700 dark:text-slate-300">Canal:</strong>{' '}
+                        {t.versionControl.channel === 'trunk_latest'
+                          ? 'Trunk (Siempre actualizado)'
+                          : 'LTS (Congelada)'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Acciones Rápidas */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        switchTenant(t.id);
+                        if (onNotify) onNotify(`Vista cambiada a: ${t.name}`, 'success');
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        isActive
+                          ? 'bg-slate-100 text-slate-500 cursor-default'
+                          : 'bg-[#0B2F64] hover:bg-[#0369a1] text-white active:scale-95'
+                      }`}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      {isActive ? 'Instancia Actual' : 'Conectar y Ver'}
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleExport(t);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        title="Exportar configuración"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                      {!t.isNeutral && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirm(`¿Eliminar la rama "${t.name}" del ecosistema?`)) {
+                              removeTenant(t.id);
+                              if (onNotify) onNotify(`Rama removida.`, 'warning');
+                            }
+                          }}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20"
+                          title="Eliminar rama"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* CONTENIDO 2: DISEÑADOR VISUAL & TEMATIZADOR */}
+      {currentTab === 'creador' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Formulario de Configuración (Col 7) */}
+          <div className="lg:col-span-7 space-y-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
+                  Identidad y Estilo: {editingTenant.shortName}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Ajusta la paleta cromática, nombre institucional y logotipos de esta rama.
+                </p>
+              </div>
+              <button
+                onClick={handleSaveEdits}
+                className="px-4 py-2 rounded-xl bg-[#0B2F64] hover:bg-[#0369a1] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4 text-[#7CB342]" />
+                Guardar Cambios
+              </button>
+            </div>
+
+            {/* Datos Generales */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Nombre Institucional Completo
+                </label>
+                <input
+                  type="text"
+                  value={editingTenant.name}
+                  onChange={(e) =>
+                    setEditingTenant({ ...editingTenant, name: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Nombre Corto (Header & App)
+                </label>
+                <input
+                  type="text"
+                  value={editingTenant.shortName}
+                  onChange={(e) =>
+                    setEditingTenant({ ...editingTenant, shortName: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Lema / Tagline Institucional
+                </label>
+                <input
+                  type="text"
+                  value={editingTenant.tagline}
+                  onChange={(e) =>
+                    setEditingTenant({ ...editingTenant, tagline: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Ciudad / Estado
+                </label>
+                <input
+                  type="text"
+                  value={editingTenant.location}
+                  onChange={(e) =>
+                    setEditingTenant({ ...editingTenant, location: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Teléfono Oficial
+                </label>
+                <input
+                  type="text"
+                  value={editingTenant.phone}
+                  onChange={(e) =>
+                    setEditingTenant({ ...editingTenant, phone: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Dirección Física Completa
+                </label>
+                <input
+                  type="text"
+                  value={editingTenant.address}
+                  onChange={(e) =>
+                    setEditingTenant({ ...editingTenant, address: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                />
+              </div>
+            </div>
+
+            {/* Paleta Cromática */}
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider">
+                Paleta de Color de la Rama
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Color Primario (Estructura / Header)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTenant.theme.primary}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, primary: e.target.value },
+                        })
+                      }
+                      className="w-9 h-9 rounded-lg border border-slate-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTenant.theme.primary}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, primary: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Color de Acento (Botones / Énfasis)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTenant.theme.accent}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, accent: e.target.value },
+                        })
+                      }
+                      className="w-9 h-9 rounded-lg border border-slate-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTenant.theme.accent}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, accent: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Presets Rápidos */}
+              <div className="pt-2">
+                <span className="text-[11px] text-slate-500 block mb-2 font-medium">
+                  Presets Cromáticos del Sistema:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { name: 'MediSwift Flagship', p: '#0B2F64', a: '#7CB342' },
+                    { name: 'Médica Clásico', p: '#0B1F3A', a: '#0284c7' },
+                    { name: 'Teal Quirúrgico', p: '#0F766E', a: '#14B8A6' },
+                    { name: 'Esmeralda', p: '#064E3B', a: '#10B981' },
+                    { name: 'Zafiro Intenso', p: '#1E3A8A', a: '#3B82F6' },
+                    { name: 'Vino / Rubí', p: '#881337', a: '#F43F5E' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.name}
+                      onClick={() =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, primary: preset.p, accent: preset.a },
+                        })
+                      }
+                      className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: preset.p }}
+                      />
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: preset.a }}
+                      />
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Logotipo */}
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+              <label className="font-bold text-slate-700 dark:text-slate-300 text-xs block mb-1">
+                URL o Path del Logotipo Institucional
+              </label>
+              <input
+                type="text"
+                value={editingTenant.logoUrl || ''}
+                placeholder="Ej. /mediswift-logo.png o https://..."
+                onChange={(e) =>
+                  setEditingTenant({ ...editingTenant, logoUrl: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+              />
+              <p className="text-[11px] text-slate-500 mt-1">
+                Si se deja vacío, la interfaz presentará automáticamente el logotipo oficial de MediSwift.
+              </p>
+            </div>
+          </div>
+
+          {/* Previsualizador en Vivo (Col 5) */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm sticky top-20">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#7CB342]" /> Previsualización en Vivo
+                </span>
+                <span className="text-[11px] text-slate-400">Simulador de Tema</span>
+              </div>
+
+              {/* Maqueta Simulada de Interfaz */}
+              <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs bg-slate-50 dark:bg-slate-950">
+                {/* Header Simulado */}
+                <div
+                  className="p-3 text-white flex items-center justify-between transition-colors"
+                  style={{ backgroundColor: editingTenant.theme.primary }}
+                >
+                  <div className="flex items-center gap-2">
+                    {editingTenant.logoUrl ? (
+                      <img
+                        src={editingTenant.logoUrl}
+                        alt="Logo"
+                        className="h-6 w-auto object-contain brightness-125"
+                      />
+                    ) : (
+                      <img
+                        src="/mediswift-logo.png"
+                        alt="MediSwift"
+                        className="h-6 w-auto object-contain brightness-125"
+                      />
+                    )}
+                    <span className="text-xs font-extrabold truncate max-w-[140px]">
+                      {editingTenant.shortName}
+                    </span>
+                  </div>
+                  <div
+                    className="px-2 py-0.5 rounded text-[10px] font-bold text-slate-950 transition-colors"
+                    style={{ backgroundColor: editingTenant.theme.accent }}
+                  >
+                    Activo
+                  </div>
+                </div>
+
+                {/* Cuerpo Simulado */}
+                <div className="p-4 space-y-3 text-xs">
+                  <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
+                        Expediente de Urgencias
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono">FOLIO #0412</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 line-clamp-2">
+                      {editingTenant.name} · {editingTenant.location}. Módulos configurados y listos.
+                    </p>
+                    <div className="pt-2 flex items-center gap-2">
+                      <button
+                        type="button"
+                        className="px-3 py-1.5 rounded-md text-white font-bold text-[11px] transition-colors"
+                        style={{ backgroundColor: editingTenant.theme.primary }}
+                      >
+                        Abrir Nota
+                      </button>
+                      <button
+                        type="button"
+                        className="px-3 py-1.5 rounded-md text-slate-950 font-bold text-[11px] transition-colors"
+                        style={{ backgroundColor: editingTenant.theme.accent }}
+                      >
+                        Acción Principal
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Hoja Clínica Garantizada */}
+                  <div className="p-3 bg-white border border-slate-300 rounded-lg shadow-2xs text-[11px] text-slate-800">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
+                      Hoja Clínica Oficial (NOM-004)
+                    </span>
+                    <p className="italic text-slate-600">
+                      "La hoja médica permanece siempre blanca pura, garantizando la validez legal y de impresión en todos los hospitales."
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONTENIDO 3: MÓDULOS Y CONGELAMIENTO DE VERSIONES */}
+      {currentTab === 'versiones' && (
+        <div className="space-y-6 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center justify-between">
+            <div>
+              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
+                Matriz de Módulos & Canales de Versión: {editingTenant.name}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Determina qué servicios tiene contratados esta institución y si recibe actualizaciones del tronco en tiempo real.
+              </p>
+            </div>
+            <button
+              onClick={handleSaveEdits}
+              className="px-4 py-2 rounded-xl bg-[#0B2F64] hover:bg-[#0369a1] text-white font-bold text-xs shadow-xs"
+            >
+              Guardar Reglas
+            </button>
+          </div>
+
+          {/* Canal de Despliegue (Trunk & Branch) */}
+          <div className="space-y-3">
+            <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider flex items-center gap-1.5">
+              <GitBranch className="w-4 h-4 text-[#7CB342]" /> Política de Actualizaciones de MediSwift Core
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                {
+                  id: 'trunk_latest' as VersionReleaseChannel,
+                  title: 'Canal Trunk (Latest)',
+                  desc: 'Recibe automáticamente todas las mejoras, parches y nuevas funciones que tú implementes en MediSwift.',
+                  badge: 'Recomendado',
+                },
+                {
+                  id: 'lts_stable' as VersionReleaseChannel,
+                  title: 'Canal LTS (Estable)',
+                  desc: 'Solo recibe actualizaciones aprobadas formalmente tras pasar por periodos de prueba.',
+                  badge: 'Conservador',
+                },
+                {
+                  id: 'pinned_frozen' as VersionReleaseChannel,
+                  title: 'Congelado (Pinned)',
+                  desc: 'La clínica se queda fija en una versión congelada. No sufrirá cambios visuales ni funcionales sin tu autorización.',
+                  badge: 'Fijo',
+                },
+              ].map((channel) => (
+                <div
+                  key={channel.id}
+                  onClick={() =>
+                    setEditingTenant({
+                      ...editingTenant,
+                      versionControl: {
+                        ...editingTenant.versionControl,
+                        channel: channel.id,
+                      },
+                    })
+                  }
+                  className={`p-4 rounded-xl border transition-all cursor-pointer ${
+                    editingTenant.versionControl.channel === channel.id
+                      ? 'border-[#0B2F64] ring-2 ring-[#0B2F64]/10 bg-blue-50/50 dark:bg-blue-950/20'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="font-extrabold text-xs text-slate-900 dark:text-white">
+                      {channel.title}
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                      {channel.badge}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {channel.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Matriz de Módulos (Feature Flags) */}
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-[#7CB342]" /> Módulos Habilitados para este Hospital
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+              {(
+                [
+                  { key: 'urgencias', label: 'Urgencias & Triage' },
+                  { key: 'hospitalizacion', label: 'Hospitalización' },
+                  { key: 'farmacia', label: 'Farmacia & Stock' },
+                  { key: 'laboratorio', label: 'Laboratorio' },
+                  { key: 'imagenologia', label: 'Rayos X / DICOM' },
+                  { key: 'aseguradoras', label: 'Aseguradoras & Folios' },
+                  { key: 'censo', label: 'Censo de Camas' },
+                  { key: 'reportes', label: 'Informes Médicos' },
+                  { key: 'portalPacientes', label: 'Portal Pacientes' },
+                  { key: 'quirofano', label: 'Quirófano & Cirugía' },
+                ] as const
+              ).map((mod) => {
+                const isEnabled = Boolean(editingTenant.modules[mod.key]);
+                return (
+                  <button
+                    key={mod.key}
+                    type="button"
+                    onClick={() =>
+                      setEditingTenant({
+                        ...editingTenant,
+                        modules: {
+                          ...editingTenant.modules,
+                          [mod.key]: !isEnabled,
+                        },
+                      })
+                    }
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      isEnabled
+                        ? 'border-[#7CB342] bg-[#7CB342]/10 text-slate-900 dark:text-white font-bold'
+                        : 'border-slate-200 dark:border-slate-800 text-slate-400 bg-slate-50 dark:bg-slate-900/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs">{mod.label}</span>
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full ${
+                          isEnabled ? 'bg-[#7CB342]' : 'bg-slate-300 dark:bg-slate-700'
+                        }`}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONTENIDO 4: AISLAMIENTO DE BASE DE DATOS */}
+      {currentTab === 'datos' && (
+        <div className="space-y-6 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center justify-between">
+            <div>
+              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
+                Seguridad y Aislamiento de Servidores: {editingTenant.name}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Garantiza que historias clínicas, notas y medicamentos pertenezcan a su propio proyecto de base de datos sin riesgo de contaminación cruzada.
+              </p>
+            </div>
+            <button
+              onClick={() => handleTestDatabase(editingTenant)}
+              disabled={testingDb}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${testingDb ? 'animate-spin' : ''}`} />
+              Test de Conexión
+            </button>
+          </div>
+
+          {/* Resultado de la prueba */}
+          {dbStatus && (
+            <div
+              className={`p-4 rounded-xl border text-xs flex items-start gap-3 ${
+                dbStatus.ok
+                  ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-300'
+                  : 'border-rose-300 bg-rose-50 dark:bg-rose-950/20 text-rose-900 dark:text-rose-300'
+              }`}
+            >
+              {dbStatus.ok ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-1">
+                <p className="font-bold">{dbStatus.message}</p>
+                <p className="text-[11px] opacity-80">
+                  Modo: {dbStatus.mode} · Proyecto: {dbStatus.projectId} · Latencia: {dbStatus.latencyMs}ms
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Opciones de Aislamiento */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+              <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Lock className="w-4 h-4 text-emerald-600" /> Partición Segura por Namespace (Automática)
+              </h4>
+              <p className="text-slate-500 leading-relaxed text-[11px]">
+                Todas las colecciones clínicas de este hospital se prefijan bajo un identificador exclusivo en Firestore para garantizar separación criptográfica lógica y de permisos.
+              </p>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Prefijo de Colecciones en Firestore
+                </label>
+                <input
+                  type="text"
+                  value={editingTenant.database.firestorePrefix || ''}
+                  onChange={(e) =>
+                    setEditingTenant({
+                      ...editingTenant,
+                      database: { ...editingTenant.database, firestorePrefix: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+              <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Database className="w-4 h-4 text-blue-600" /> Servidor / Proyecto Firebase Dedicado
+              </h4>
+              <p className="text-slate-500 leading-relaxed text-[11px]">
+                Para clientes de alta seguridad (gobierno o cadenas privadas) que requieren su propio cluster de Google Cloud o Firebase independiente.
+              </p>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  ID del Proyecto Firebase Dedicado (Opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="ej. hospital-privado-prod"
+                  value={editingTenant.database.customConfig?.projectId || ''}
+                  onChange={(e) =>
+                    setEditingTenant({
+                      ...editingTenant,
+                      database: {
+                        ...editingTenant.database,
+                        customConfig: {
+                          ...editingTenant.database.customConfig,
+                          projectId: e.target.value,
+                        },
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-mono text-xs"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

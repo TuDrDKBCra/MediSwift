@@ -1,11 +1,19 @@
 ---
-description: Ensure changes to Ache-Swift are propagated to both independent and integrated versions
+description: Reglas unificadas del agente Medi-Ache Swift para actualización y propagación de Ache-Swift
 trigger: model_decision
 ---
 
-# Ache-Swift Update Rules
+# Ache-Swift Update & Sync Rules (Medi-Ache Swift)
 
-When making changes to Ache-Swift (files in `public/ache-swift/`):
+> Esta regla está unificada bajo el protocolo del agente **Medi-Ache Swift**. Consulta la guía integral en [.agents/rules/mediswift_to_acheswift_sync.md](file:///c:/Users/Jose/Desktop/Proyectos/MedicaCiudad/.agents/rules/mediswift_to_acheswift_sync.md).
 
-1. **Modify the Source:** Always make your changes in the main directory: `public/ache-swift/`.
-2. **Propagate Changes:** After making changes, you MUST run `node scripts/build-ache-mirror.mjs` to propagate the changes to the integrated version (`public/ache-swift-his/`). This is necessary so the integrated version reflects your changes immediately during local development. (Note: `public/ache-swift-his/` is git-ignored, so it will be automatically built by CI/CD, but you need it locally to test integration).
+Al realizar cambios o sincronizaciones con Ache-Swift:
+
+1. **Autorización previa obligatoria:** **NUNCA** modificar Ache-Swift en automático. Siempre presentar la propuesta de cambios con pros y contras a José y esperar su autorización explícita.
+2. **Modificar en la fuente:** Todas las modificaciones deben realizarse en el directorio principal: `public/ache-swift/`.
+3. **Propagar cambios:** Inmediatamente después de editar la fuente, ejecutar obligatoriamente:
+   ```bash
+   node scripts/build-ache-mirror.mjs
+   ```
+   para reflejar los cambios en la versión integrada local (`public/ache-swift-his/`).
+4. **Paridad de datos:** Mantener la sincronización bidireccional 1:1 de pacientes e historias clínicas sin iframes.

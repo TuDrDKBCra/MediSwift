@@ -125,22 +125,31 @@ export function parseIneOcrText(text: string): ExtractedIdData {
   // 3. Extracción de Nombre mediante etiquetas (Universal: MX, US, etc.)
   if (!result.nombre) {
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].toUpperCase();
+      const line = lines[i].toUpperCase().trim();
       if (/(NOMBRE|APELLIDO|NAME|SURNAME|GIVEN NAME)/i.test(line)) {
         const candidates = [];
         for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
           const nextLine = lines[j].trim();
-          if (!/^(DOMICILIO|EDAD|SEXO|FOLIO|CLAVE|CURP|ESTADO|MUNICIPIO|SECCION|VIGENCIA|ADDRESS|DOB|DATE OF BIRTH|SEX|GENDER|NATIONALITY|EXPIRY|ISSUE)/i.test(nextLine)) {
-            const cleanName = nextLine.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, "").trim();
-            if (cleanName.length > 2 && !cleanName.includes("<<")) {
-              candidates.push(cleanName);
-            }
-          } else {
+          if (/^(DOMICILIO|EDAD|SEXO|FOLIO|CLAVE|CURP|ESTADO|MUNICIPIO|SECCION|VIGENCIA|ADDRESS|DOB|DATE OF BIRTH|SEX|GENDER|NATIONALITY|EXPIRY|ISSUE)/i.test(nextLine)) {
             break;
+          }
+          const cleanName = nextLine.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑs]/g, "").trim();
+          if (cleanName.length > 2 && !cleanName.includes("<<")) {
+            candidates.push(cleanName);
           }
         }
         if (candidates.length > 0) {
-          result.nombre = candidates.join(" ").replace(/\s+/g, " ");
+          // Si encontró 3 componentes (formato INE típico: Paterno, Materno, Nombres)
+          if (candidates.length === 3 && line === "NOMBRE") {
+            result.nombre = `${candidates[2]} ${candidates[0]} ${candidates[1]}`.replace(/\s+/g, " ");
+          } 
+          // Si encontró 2 componentes (apellidos, nombres)
+          else if (candidates.length === 2 && line === "NOMBRE") {
+            result.nombre = `${candidates[1]} ${candidates[0]}`.replace(/\s+/g, " ");
+          } 
+          else {
+            result.nombre = candidates.join(" ").replace(/\s+/g, " ");
+          }
           result.confidence += 0.35;
           break;
         }

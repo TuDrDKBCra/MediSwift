@@ -131,6 +131,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   comunicacion: MessageCircle,
   apariencia: Palette,
   configuracion: Settings2,
+  ceo_console: ShieldCheck,
 };
 
 export {

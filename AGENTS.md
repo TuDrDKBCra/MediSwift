@@ -16,7 +16,7 @@ Traduce la frase a una labor y no mezcles labores en el mismo cambio.
 | farmacia, stock, despacho, medicamento | farmacia | Ids de `meds` sin barras. El motivo del bloqueo en español y con la causa real. |
 | hoja, nota, expediente, formato | clínica | La hoja clínica se queda blanca. |
 | Alta, cola, espera, ambulatorio, hospitalizado, ya atendidos | flujo | Banner, cola y estados. No toques la hoja blanca. |
-| ache-swift, motivo sucio, signos que cruzan, rev | sync | Merge AcheSwift ↔ MediSwift sin iframe. |
+| ache-swift, motivo sucio, signos que cruzan, rev | sync | Merge AcheSwift ↔ MediSwift sin iframe (Medi-Ache Swift: requiere autorización previa). |
 | aseguradora, Qualitas, informe, póliza, tarifario | seguros | Cobranza, informes y tarifario que ya existen. |
 | pon a todos, folio en la nube, Firestore | datos | Script puntual. Nunca Alta masiva salvo lista dictada. |
 | colores, apariencia, logo, nombre del hospital | apariencia | Usa lo que el administrador ya guardó. No inventes paleta ni módulos. |
@@ -33,7 +33,7 @@ Un agente por labor. El chat principal rutea; no lances dos a la vez.
 |---|---|
 | clínica | `mediswift-clinica` |
 | flujo | `mediswift-flujo` |
-| sync | `mediswift-sync` |
+| sync | `Medi-Ache Swift` (`mediswift-sync`) |
 | seguros | `mediswift-seguros` |
 | farmacia | `mediswift-farmacia` |
 | datos | `mediswift-datos` |

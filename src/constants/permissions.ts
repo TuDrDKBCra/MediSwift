@@ -53,6 +53,7 @@ const ALL_SECTIONS: AppSection[] = [
   'usuarios',
   'apariencia',
   'configuracion',
+  'ceo_console',
 ];
 
 function withHome(sections: AppSection[]): AppSection[] {

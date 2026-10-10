@@ -10,7 +10,8 @@ export type DuplicateMatchKind =
   | 'name_partial'
   | 'folio'
   | 'poliza'
-  | 'siniestro';
+  | 'siniestro'
+  | 'curp';
 
 export type DuplicateSeverity = 'duplicate' | 'probable' | 'possible';
 
@@ -27,6 +28,7 @@ export interface AdmissionMatchQuery {
   fechaNacimiento?: string;
   poliza?: string;
   siniestro?: string;
+  curp?: string;
 }
 
 const NAME_MIN_CHARS = 3;
@@ -76,6 +78,7 @@ export function findAdmissionDuplicates(
   const qDob = dobKey(query.fechaNacimiento);
   const qPoliza = compact(query.poliza);
   const qSiniestro = compact(query.siniestro);
+  const qCurp = compact(query.curp).slice(0, 18);
   const qLooksLikeFolio = /mc-|\d{6,}/i.test(query.nombre || '');
 
   const ranked: DuplicateCandidate[] = [];
@@ -87,6 +90,7 @@ export function findAdmissionDuplicates(
     const pDob = dobKey(patient.fechaNacimiento);
     const pId = String(patient.id).toLowerCase();
     const pFolio = `${patient.folioPrefijo || ''}${patient.folioNumero || ''}`.toLowerCase();
+    const pCurp = compact(patient.curp).slice(0, 18);
     const reasons: string[] = [];
     let kind: DuplicateMatchKind | null = null;
     let score = 0;
@@ -94,7 +98,12 @@ export function findAdmissionDuplicates(
     const exactName = qName.length >= NAME_MIN_CHARS && pName === qName;
     const sameDob = Boolean(qDob && pDob && qDob === pDob);
 
-    if (exactName && sameDob) {
+    const sameCurp = Boolean(qCurp && pCurp && qCurp === pCurp && qCurp.length >= 10);
+    if (sameCurp) {
+      kind = 'curp';
+      score += 150;
+      reasons.push('CURP idéntica');
+    } else if (exactName && sameDob) {
       kind = 'name_dob';
       score = 100;
       reasons.push('Mismo nombre y fecha de nacimiento');

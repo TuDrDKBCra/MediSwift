@@ -15,7 +15,8 @@ export type AppSection =
   | 'comunicacion'
   | 'usuarios'
   | 'apariencia'
-  | 'configuracion';
+  | 'configuracion'
+  | 'ceo_console';
 
 /** Módulos del HIS (Apariencia y Configuración se abren desde el menú de usuario). */
 export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; shortLabel?: string }[] = [
@@ -31,6 +32,7 @@ export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; sh
   { id: 'reportes', label: 'Reportes', shortLabel: 'Reportes', icon: NAV_ICONS.reportes },
   { id: 'comunicacion', label: 'Comunicación', shortLabel: 'Chat', icon: NAV_ICONS.comunicacion },
   { id: 'usuarios', label: 'Usuarios', shortLabel: 'Usuarios', icon: NAV_ICONS.usuarios },
+  { id: 'ceo_console', label: 'Consola CEO', shortLabel: 'CEO', icon: NAV_ICONS.ceo_console },
 ];
 
 /**

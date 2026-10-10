@@ -146,8 +146,11 @@
           margin-bottom: 8px;
         }
         #boot-splash .boot-powered img {
-          height: 48px;
+          height: 36px;
           width: auto;
+          background: rgba(255, 255, 255, 0.95);
+          padding: 6px 16px;
+          border-radius: 12px;
           animation: splash-glow 2.5s ease-in-out infinite 1.5s;
         }
         @keyframes splash-slide-up {
@@ -170,7 +173,7 @@
         </div>
         <div class="boot-powered">
           <span>Tecnología desarrollada por</span>
-          <img src="/mediswift-full-light.svg" alt="MediSwift" />
+          <img src="/mediswift-logo.png" alt="MediSwift" />
         </div>
       </div>
       <script>
@@ -185,6 +188,18 @@
             var p = document.querySelector('#boot-splash p');
             if (h1) h1.textContent = 'Portal de Resultados para Pacientes';
             if (p) p.textContent = 'Abriendo portal…';
+          } else {
+            try {
+              var params = new URLSearchParams(window.location.search);
+              var tenantParam = params.get('tenant') || params.get('hospital');
+              var savedTenant = tenantParam || localStorage.getItem('mediswift_active_tenant_id');
+              var title = document.querySelector('#boot-splash h1');
+              if (savedTenant === 'mediswift-flagship') {
+                if (title) title.textContent = 'MediSwift Clinical Platform';
+              } else if (savedTenant === 'medicaciudad') {
+                if (title) title.textContent = 'Hospital Médica de la Ciudad';
+              }
+            } catch (_) {}
           }
         })();
       </script>

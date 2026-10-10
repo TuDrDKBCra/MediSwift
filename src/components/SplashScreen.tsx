@@ -1,14 +1,18 @@
 import { BrandLogo } from './BrandLogo';
-import { MediSwiftLogo } from './MediSwiftLogo';
+import { tenantService } from '../services/tenantService';
 
 export function SplashScreen() {
+  const activeTenant = tenantService.getActiveTenant();
+
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#0f1f33] text-slate-50">
       <div className="flex flex-col items-center splash-enter">
         <div className="mb-7 splash-breathe">
-          <BrandLogo className="h-24 sm:h-32 max-w-[min(86vw,22rem)]" plain />
+          <BrandLogo className="h-24 sm:h-32 max-w-[min(86vw,22rem)]" plain onDark />
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight">Médica de la Ciudad</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-white">
+          {activeTenant.isNeutral ? 'MediSwift Clinical Platform' : activeTenant.name}
+        </h1>
         <p className="text-[#2dd4bf] mt-2 font-medium">Iniciando sistema…</p>
         <div
           className="mt-6 h-1 w-40 overflow-hidden rounded-full bg-white/10"
@@ -18,10 +22,16 @@ export function SplashScreen() {
           <div className="splash-bar h-full w-full origin-left rounded-full bg-[#2dd4bf]" />
         </div>
 
-        {/* Logo MediSwift discreto en pantalla de carga */}
-        <div className="mt-8 flex items-center justify-center gap-1.5 opacity-75">
-          <span className="text-[11px] text-slate-400 font-medium tracking-wide">Plataforma</span>
-          <MediSwiftLogo height={16} onDark />
+        {/* Logo MediSwift oficial en pantalla de carga */}
+        <div className="mt-8 flex flex-col items-center justify-center gap-1 opacity-85">
+          <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-widest">
+            Tecnología desarrollada por
+          </span>
+          <img
+            src="/mediswift-logo.png"
+            alt="MediSwift"
+            className="h-7 w-auto object-contain brightness-125 filter drop-shadow-[0_0_8px_rgba(45,212,191,0.3)]"
+          />
         </div>
       </div>
       <style>{`

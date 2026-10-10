@@ -40,6 +40,21 @@
     --md-sys-color-outline: #cbd5e1;
     --md-sys-shape-corner-medium: 6px;
     --md-sys-shape-corner-large: 8px;
+    --swift-primary: var(--mdc-navy);
+    --swift-accent: var(--mdc-teal);
+    --swift-navy: #071527;
+  }
+
+  /* MEDISWIFT FLAGSHIP NEUTRAL BRAND THEME */
+  html[data-neutral="true"],
+  [data-tenant="mediswift-flagship"] {
+    --mdc-navy: #0B2F64 !important;
+    --mdc-teal: #7CB342 !important;
+    --mdc-blue: #0B2F64 !important;
+    --swift-primary: #0B2F64 !important;
+    --swift-accent: #7CB342 !important;
+    --md-sys-color-primary: #0B2F64 !important;
+    --md-sys-color-on-primary-container: #0B2F64 !important;
   }
 
   /* FONTS */

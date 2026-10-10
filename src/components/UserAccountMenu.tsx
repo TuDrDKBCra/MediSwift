@@ -260,6 +260,21 @@ export function UserAccountMenu({
             </button>
           )}
 
+          {onOpenModule && allowedSections.includes('ceo_console') && (
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                close();
+                onOpenModule('ceo_console');
+              }}
+              className="account-menu-item text-emerald-300 font-bold"
+            >
+              <ShieldCheck className="w-4 h-4 text-[#7CB342]" strokeWidth={1.75} />
+              Consola CEO MediSwift
+            </button>
+          )}
+
           {onOpenModule &&
             SECONDARY_NAV.filter((id) => allowedSections.includes(id)).map((id) => {
               const s = APP_SECTIONS.find((x) => x.id === id);

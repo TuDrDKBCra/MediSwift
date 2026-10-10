@@ -14,8 +14,10 @@ import type { Notification } from '../../types';
 import type { RolePreviewState } from '../AdminRolePreviewModal';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { useAppConfig } from '../../hooks/useAppConfig';
+import { useTenant } from '../../hooks/useTenant';
 import { Search } from '../../constants/icons';
 import { ThemeToggle } from '../ThemeToggle';
+import { ShieldCheck } from 'lucide-react';
 
 interface Props {
   connectionStatus: ConnectionStatus;
@@ -117,9 +119,10 @@ export function Header({
   notification = null,
 }: Props) {
   const { config: appConfig } = useAppConfig();
-  const institutionName = appConfig.hospitalDisplayName || BRAND_NAME;
-  const institutionShort = appConfig.hospitalDisplayName || BRAND_SHORT;
-  const institutionLocation = (appConfig as { hospitalLocation?: string }).hospitalLocation || BRAND_LOCATION;
+  const { activeTenant } = useTenant();
+  const institutionName = appConfig.hospitalDisplayName || activeTenant.name;
+  const institutionShort = activeTenant.shortName || appConfig.hospitalDisplayName || BRAND_SHORT;
+  const institutionLocation = activeTenant.location || (appConfig as { hospitalLocation?: string }).hospitalLocation || BRAND_LOCATION;
 
   const statusLabel =
     connectionStatus === 'connected'
@@ -297,6 +300,24 @@ export function Header({
           >
             <Plus className="w-4 h-4" strokeWidth={2.5} aria-hidden />
             <span className="hidden sm:inline">Ingreso</span>
+          </button>
+        )}
+
+        {/* Acceso a la Consola Maestra CEO */}
+        {(allowedSections.includes('ceo_console') || isAdminAccount) && (
+          <button
+            type="button"
+            onClick={() => onSectionChange('ceo_console')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition min-h-[40px] shrink-0 cursor-pointer ${
+              activeSection === 'ceo_console'
+                ? 'bg-[#7CB342] text-slate-950 border-[#7CB342] shadow-sm'
+                : 'bg-white/10 hover:bg-white/15 text-white border-white/15'
+            }`}
+            title="Consola Maestra de Operaciones y Franquicias Swift (CEO)"
+            aria-label="Abrir Consola CEO"
+          >
+            <ShieldCheck className="w-4 h-4 text-[#7CB342]" />
+            <span className="hidden md:inline font-extrabold tracking-tight">CEO</span>
           </button>
         )}
 

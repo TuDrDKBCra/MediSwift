@@ -196,6 +196,11 @@ export function AppSidebar({
         icon: BarChart3,
         alert: sectionAlerts['reportes'],
       },
+      {
+        id: 'ceo_console',
+        label: 'Consola CEO MediSwift',
+        icon: ShieldCheck,
+      },
     ];
     return items.filter((it) => allowedSections.includes(it.id));
   }, [allowedSections, sectionAlerts]);
