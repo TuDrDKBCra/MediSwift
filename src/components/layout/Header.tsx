@@ -176,7 +176,7 @@ export function Header({
           aria-label={`${institutionName}: ir a Inicio`}
           title={`${institutionName} · Ir a Inicio`}
         >
-          <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(26vw,6.5rem)] lg:max-w-[8.5rem] shrink-0" alt="" plain />
+          <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(28vw,7.5rem)] lg:max-w-[9rem] shrink-0" alt="" onDark contrastPill />
           <div className="hidden sm:flex flex-col justify-center leading-tight border-l border-white/20 pl-2.5 min-w-0">
             <span className="text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[9rem] md:max-w-[13rem] xl:max-w-[16rem]">
               {institutionShort}
@@ -328,7 +328,11 @@ export function Header({
             title="Consola Maestra de Operaciones y Franquicias Swift (CEO)"
             aria-label="Abrir Consola CEO"
           >
-            <ShieldCheck className="w-4 h-4 text-[#7CB342]" />
+            <ShieldCheck
+              className={`w-4 h-4 ${
+                activeSection === 'ceo_console' ? 'text-slate-950' : 'text-[#7CB342]'
+              }`}
+            />
             <span className="hidden md:inline font-extrabold tracking-tight">CEO</span>
           </button>
         )}

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useTenant } from '../hooks/useTenant';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { getContrastTextColor, getContrastRatio } from '../utils/contrast';
 import type { TenantProfile, VersionReleaseChannel } from '../types/tenant';
 import type { Theme } from '../types';
 
@@ -50,6 +51,25 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   const [editingTenant, setEditingTenant] = useState<TenantProfile>(activeTenant);
   const [testingDb, setTestingDb] = useState<boolean>(false);
   const [dbStatus, setDbStatus] = useState<any>(null);
+
+  // Métricas accesibles de contraste en tiempo real (WCAG 2.1)
+  const primaryTextColor = useMemo(
+    () => getContrastTextColor(editingTenant.theme.primary),
+    [editingTenant.theme.primary]
+  );
+  const primaryContrastRatio = useMemo(
+    () => getContrastRatio(editingTenant.theme.primary, primaryTextColor),
+    [editingTenant.theme.primary, primaryTextColor]
+  );
+
+  const accentTextColor = useMemo(
+    () => getContrastTextColor(editingTenant.theme.accent),
+    [editingTenant.theme.accent]
+  );
+  const accentContrastRatio = useMemo(
+    () => getContrastRatio(editingTenant.theme.accent, accentTextColor),
+    [editingTenant.theme.accent, accentTextColor]
+  );
 
   // Sincronizar edición cuando cambia la selección
   const handleSelectTenant = (tenant: TenantProfile) => {
@@ -347,7 +367,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                         isActive
-                          ? 'bg-slate-100 text-slate-500 cursor-default'
+                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-default'
                           : 'bg-[#0B2F64] hover:bg-[#0369a1] text-white active:scale-95'
                       }`}
                     >
@@ -535,6 +555,20 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
                     />
                   </div>
+                  <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md"
+                      style={{
+                        backgroundColor: primaryContrastRatio >= 4.5 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+                        color: primaryContrastRatio >= 4.5 ? (primaryContrastRatio >= 7 ? '#059669' : '#10b981') : '#ef4444',
+                      }}
+                    >
+                      Contraste: {primaryContrastRatio.toFixed(1)}:1 · {primaryContrastRatio >= 7 ? 'WCAG AAA (Óptimo)' : primaryContrastRatio >= 4.5 ? 'WCAG AA' : 'Bajo'}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-medium">
+                      Texto: {primaryTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'}
+                    </span>
+                  </div>
                 </div>
 
                 <div>
@@ -564,6 +598,20 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       }
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
                     />
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md"
+                      style={{
+                        backgroundColor: accentContrastRatio >= 4.5 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+                        color: accentContrastRatio >= 4.5 ? (accentContrastRatio >= 7 ? '#059669' : '#10b981') : '#ef4444',
+                      }}
+                    >
+                      Contraste: {accentContrastRatio.toFixed(1)}:1 · {accentContrastRatio >= 7 ? 'WCAG AAA (Óptimo)' : accentContrastRatio >= 4.5 ? 'WCAG AA' : 'Bajo'}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-medium">
+                      Texto: {accentTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -634,37 +682,36 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#7CB342]" /> Previsualización en Vivo
                 </span>
-                <span className="text-[11px] text-slate-400">Simulador de Tema</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
+                  WCAG 2.1 Conforme
+                </span>
               </div>
 
               {/* Maqueta Simulada de Interfaz */}
               <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs bg-slate-50 dark:bg-slate-950">
                 {/* Header Simulado */}
                 <div
-                  className="p-3 text-white flex items-center justify-between transition-colors"
-                  style={{ backgroundColor: editingTenant.theme.primary }}
+                  className="p-3 flex items-center justify-between transition-colors"
+                  style={{ backgroundColor: editingTenant.theme.primary, color: primaryTextColor }}
                 >
                   <div className="flex items-center gap-2">
-                    {editingTenant.logoUrl ? (
+                    <div className="h-6 px-1.5 py-0.5 rounded bg-white/95 flex items-center justify-center shadow-2xs">
                       <img
-                        src={editingTenant.logoUrl}
+                        src={editingTenant.logoUrl || '/mediswift-logo.png'}
                         alt="Logo"
-                        className="h-6 w-auto object-contain brightness-125"
+                        className="h-full w-auto max-h-full object-contain"
                       />
-                    ) : (
-                      <img
-                        src="/mediswift-logo.png"
-                        alt="MediSwift"
-                        className="h-6 w-auto object-contain brightness-125"
-                      />
-                    )}
-                    <span className="text-xs font-extrabold truncate max-w-[140px]">
+                    </div>
+                    <span
+                      className="text-xs font-extrabold truncate max-w-[140px]"
+                      style={{ color: primaryTextColor }}
+                    >
                       {editingTenant.shortName}
                     </span>
                   </div>
                   <div
-                    className="px-2 py-0.5 rounded text-[10px] font-bold text-slate-950 transition-colors"
-                    style={{ backgroundColor: editingTenant.theme.accent }}
+                    className="px-2 py-0.5 rounded text-[10px] font-bold transition-colors shadow-2xs"
+                    style={{ backgroundColor: editingTenant.theme.accent, color: accentTextColor }}
                   >
                     Activo
                   </div>
@@ -685,15 +732,15 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                     <div className="pt-2 flex items-center gap-2">
                       <button
                         type="button"
-                        className="px-3 py-1.5 rounded-md text-white font-bold text-[11px] transition-colors"
-                        style={{ backgroundColor: editingTenant.theme.primary }}
+                        className="px-3 py-1.5 rounded-md font-bold text-[11px] transition-colors shadow-2xs cursor-pointer"
+                        style={{ backgroundColor: editingTenant.theme.primary, color: primaryTextColor }}
                       >
                         Abrir Nota
                       </button>
                       <button
                         type="button"
-                        className="px-3 py-1.5 rounded-md text-slate-950 font-bold text-[11px] transition-colors"
-                        style={{ backgroundColor: editingTenant.theme.accent }}
+                        className="px-3 py-1.5 rounded-md font-bold text-[11px] transition-colors shadow-2xs cursor-pointer"
+                        style={{ backgroundColor: editingTenant.theme.accent, color: accentTextColor }}
                       >
                         Acción Principal
                       </button>

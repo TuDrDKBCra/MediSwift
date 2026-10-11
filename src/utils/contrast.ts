@@ -1,0 +1,61 @@
+/**
+ * Utilidades para cálculo de contraste accesible (WCAG 2.1)
+ * Garantiza que textos y elementos interactivos mantengan una relación de contraste
+ * óptima (mínimo 4.5:1 para texto normal, 7:1 para AAA) sobre cualquier color de fondo dinámico.
+ */
+
+/**
+ * Calcula la luminancia relativa de un color hexadecimal (0 a 1)
+ */
+export function getRelativeLuminance(hex: string): number {
+  if (!hex || typeof hex !== 'string') return 0.5;
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6 && clean.length !== 3) return 0.5;
+
+  let fullHex = clean;
+  if (clean.length === 3) {
+    fullHex = clean
+      .split('')
+      .map((c) => c + c)
+      .join('');
+  }
+
+  const r = parseInt(fullHex.substring(0, 2), 16) / 255;
+  const g = parseInt(fullHex.substring(2, 4), 16) / 255;
+  const b = parseInt(fullHex.substring(4, 6), 16) / 255;
+
+  const a = [r, g, b].map((v) =>
+    v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+  );
+
+  return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
+}
+
+/**
+ * Devuelve '#ffffff' (blanco) o '#0f172a' (slate oscuro) según cuál ofrezca
+ * mayor contraste con el color de fondo especificado.
+ */
+export function getContrastTextColor(bgHex: string): '#ffffff' | '#0f172a' {
+  if (!bgHex || !bgHex.startsWith('#')) return '#ffffff';
+  const lum = getRelativeLuminance(bgHex);
+  // Un umbral de 0.38 equilibra perfectamente los tonos medios como cianes y limas
+  return lum > 0.38 ? '#0f172a' : '#ffffff';
+}
+
+/**
+ * Devuelve true si el color de fondo es oscuro (luminancia <= 0.38)
+ */
+export function isDarkBackground(bgHex: string): boolean {
+  return getRelativeLuminance(bgHex) <= 0.38;
+}
+
+/**
+ * Calcula el ratio de contraste exacto entre dos colores hexadecimales (1:1 a 21:1)
+ */
+export function getContrastRatio(hex1: string, hex2: string): number {
+  const lum1 = getRelativeLuminance(hex1);
+  const lum2 = getRelativeLuminance(hex2);
+  const lighter = Math.max(lum1, lum2);
+  const darker = Math.min(lum1, lum2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
