@@ -1,3 +1,4 @@
+import { useState, useRef, useEffect } from 'react';
 import type { ConnectionStatus } from '../../hooks/useAuth';
 import type { ThemeMode } from '../../hooks/useThemeMode';
 import type { AppSection } from '../../constants/navigation';
@@ -17,7 +18,7 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
 import { Search } from '../../constants/icons';
 import { ThemeToggle } from '../ThemeToggle';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, ChevronDown, Check, Building2 } from 'lucide-react';
 
 interface Props {
   connectionStatus: ConnectionStatus;
@@ -119,7 +120,22 @@ export function Header({
   notification = null,
 }: Props) {
   const { config: appConfig } = useAppConfig();
-  const { activeTenant } = useTenant();
+  const { activeTenant, fleet, switchTenant } = useTenant();
+  const [tenantMenuOpen, setTenantMenuOpen] = useState(false);
+  const tenantMenuRef = useRef<HTMLDivElement>(null);
+
+  // Cerrar selector al hacer clic fuera
+  useEffect(() => {
+    if (!tenantMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (tenantMenuRef.current && !tenantMenuRef.current.contains(e.target as Node)) {
+        setTenantMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [tenantMenuOpen]);
+
   const institutionName = activeTenant.isNeutral
     ? activeTenant.name
     : activeTenant.id !== 'medicaciudad'
@@ -168,24 +184,105 @@ export function Header({
           </button>
         )}
 
-        {/* Identificador institucional unificado: Logotipo + Nombre oficial */}
-        <button
-          type="button"
-          onClick={goHome}
-          className="flex items-center gap-2 rounded-xl px-1.5 py-1 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] transition text-left shrink-0 cursor-pointer"
-          aria-label={`${institutionName}: ir a Inicio`}
-          title={`${institutionName} · Ir a Inicio`}
-        >
-          <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(28vw,7.5rem)] lg:max-w-[9rem] shrink-0" alt="" onDark contrastPill />
-          <div className="hidden sm:flex flex-col justify-center leading-tight border-l border-white/20 pl-2.5 min-w-0">
-            <span className="text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[9rem] md:max-w-[13rem] xl:max-w-[16rem]">
-              {institutionShort}
-            </span>
-            <span className="text-[9px] font-medium text-slate-300 tracking-wider">
-              {institutionLocation}
-            </span>
-          </div>
-        </button>
+        {/* Identificador institucional con Conmutador Rápido de Hospital (Linear/Vercel style) */}
+        <div className="relative flex items-center shrink-0" ref={tenantMenuRef}>
+          <button
+            type="button"
+            onClick={goHome}
+            className="flex items-center gap-2 rounded-l-xl px-1.5 py-1 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] hover:bg-white/5 transition text-left shrink-0 cursor-pointer"
+            aria-label={`${institutionName}: ir a Inicio`}
+            title={`${institutionName} · Ir a Inicio`}
+          >
+            <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(28vw,7.5rem)] lg:max-w-[9rem] shrink-0" alt="" onDark contrastPill />
+          </button>
+
+          {/* Botón selector con chevron */}
+          <button
+            type="button"
+            onClick={() => setTenantMenuOpen(!tenantMenuOpen)}
+            className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-r-xl hover:bg-white/10 border-l border-white/20 transition cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
+            title="Cambiar de Hospital o Marca (Conmutador Rápido)"
+            aria-label="Selector de Hospital"
+            aria-expanded={tenantMenuOpen}
+          >
+            <div className="flex flex-col justify-center leading-tight min-w-0">
+              <span className="text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[8rem] md:max-w-[12rem] xl:max-w-[15rem]">
+                {institutionShort}
+              </span>
+              <span className="text-[9px] font-medium text-slate-300 tracking-wider">
+                {institutionLocation}
+              </span>
+            </div>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-300 transition-transform duration-200 shrink-0 ${tenantMenuOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          {/* Menú Desplegable flotante */}
+          {tenantMenuOpen && (
+            <div className="absolute top-full left-0 mt-1.5 w-72 sm:w-80 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-slate-700/80 shadow-2xl z-50 text-slate-100 p-2 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+              <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-[#7CB342]" /> Hospitales & Marcas
+                </span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-teal-300">
+                  {fleet.length} Disponibles
+                </span>
+              </div>
+
+              <div className="max-h-64 overflow-y-auto space-y-1 py-1">
+                {fleet.map((t) => {
+                  const isCurrent = activeTenant.id === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        switchTenant(t.id);
+                        setTenantMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition text-xs cursor-pointer ${
+                        isCurrent
+                          ? 'bg-blue-600/30 text-white font-bold border border-blue-500/40'
+                          : 'hover:bg-white/10 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className="w-3 h-3 rounded-full shrink-0 border border-black/20"
+                          style={{ backgroundColor: t.theme.primary }}
+                        />
+                        <div className="truncate">
+                          <p className="font-bold truncate text-slate-100">{t.name}</p>
+                          <p className="text-[10px] text-slate-400 truncate">
+                            {t.location} · {t.isNeutral ? 'Tronco Matriz' : 'Rama Hospitalaria'}
+                          </p>
+                        </div>
+                      </div>
+                      {isCurrent && (
+                        <Check className="w-4 h-4 text-[#7CB342] shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(allowedSections.includes('ceo_console') || isAdminAccount) && (
+                <div className="pt-1.5 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSectionChange('ceo_console');
+                      setTenantMenuOpen(false);
+                    }}
+                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-white/15 transition cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#7CB342]" />
+                    Administrar Ecosistema en Consola CEO
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Buscador global central (⌘K / Ctrl+K) — visible y usable en móvil */}

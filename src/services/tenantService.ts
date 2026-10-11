@@ -1,5 +1,5 @@
 import type { TenantProfile } from '../types/tenant';
-import { getContrastTextColor } from '../utils/contrast';
+import { getContrastTextColor, getNightShiftTint } from '../utils/contrast';
 
 export const FLAGSHIP_TENANT: TenantProfile = {
   id: 'mediswift-flagship',
@@ -301,12 +301,14 @@ class TenantService {
     const root = document.documentElement;
     const onPrimary = getContrastTextColor(tenant.theme.primary);
     const onAccent = getContrastTextColor(tenant.theme.accent);
+    const nightSurface = getNightShiftTint(tenant.theme.primary);
 
     root.style.setProperty('--swift-primary', tenant.theme.primary);
     root.style.setProperty('--swift-accent', tenant.theme.accent);
     root.style.setProperty('--swift-navy', tenant.theme.navy);
     root.style.setProperty('--swift-on-primary', onPrimary);
     root.style.setProperty('--swift-on-accent', onAccent);
+    root.style.setProperty('--swift-night-surface', nightSurface);
     root.style.setProperty('--mdc-blue', tenant.theme.primary);
     root.style.setProperty('--mdc-navy', tenant.theme.primary);
     root.style.setProperty('--mdc-teal', tenant.theme.accent);

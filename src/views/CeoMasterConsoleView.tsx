@@ -51,6 +51,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   const [editingTenant, setEditingTenant] = useState<TenantProfile>(activeTenant);
   const [testingDb, setTestingDb] = useState<boolean>(false);
   const [dbStatus, setDbStatus] = useState<any>(null);
+  const [previewMode, setPreviewMode] = useState<'app' | 'print'>('app');
 
   // Métricas accesibles de contraste en tiempo real (WCAG 2.1)
   const primaryTextColor = useMemo(
@@ -336,17 +337,19 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                     <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
                       {t.tagline}
                     </p>
-                    <div className="pt-2 text-[11px] text-slate-500 space-y-0.5">
-                      <p>
-                        <strong className="text-slate-700 dark:text-slate-300">Ubicación:</strong>{' '}
-                        {t.location}
-                      </p>
-                      <p>
-                        <strong className="text-slate-700 dark:text-slate-300">Prefijo BD:</strong>{' '}
-                        <code className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono">
-                          {t.database.firestorePrefix || 'default'}
-                        </code>
-                      </p>
+                    <div className="pt-2 text-[11px] text-slate-500 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span><strong className="text-slate-700 dark:text-slate-300">Ubicación:</strong> {t.location}</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-full">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> En línea
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span><strong className="text-slate-700 dark:text-slate-300">Prefijo BD:</strong> <code className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono text-[10px]">{t.database.firestorePrefix || 'default'}</code></span>
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                          {Object.values(t.modules).filter(Boolean).length}/10 Módulos
+                        </span>
+                      </div>
                       <p>
                         <strong className="text-slate-700 dark:text-slate-300">Canal:</strong>{' '}
                         {t.versionControl.channel === 'trunk_latest'
@@ -678,86 +681,185 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           {/* Previsualizador en Vivo (Col 5) */}
           <div className="lg:col-span-5 space-y-4">
             <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm sticky top-20">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#7CB342]" /> Previsualización en Vivo
-                </span>
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 flex-wrap gap-2">
+                <div className="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('app')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                      previewMode === 'app'
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                    }`}
+                  >
+                    🖥 Pantalla App
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('print')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                      previewMode === 'print'
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                    }`}
+                  >
+                    📄 Membrete Impreso (NOM-004)
+                  </button>
+                </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
                   WCAG 2.1 Conforme
                 </span>
               </div>
 
-              {/* Maqueta Simulada de Interfaz */}
-              <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs bg-slate-50 dark:bg-slate-950">
-                {/* Header Simulado */}
-                <div
-                  className="p-3 flex items-center justify-between transition-colors"
-                  style={{ backgroundColor: editingTenant.theme.primary, color: primaryTextColor }}
-                >
-                  <div className="flex items-center gap-2">
-                    <div className="h-6 px-1.5 py-0.5 rounded bg-white/95 flex items-center justify-center shadow-2xs">
-                      <img
-                        src={editingTenant.logoUrl || '/mediswift-logo.png'}
-                        alt="Logo"
-                        className="h-full w-auto max-h-full object-contain"
-                      />
-                    </div>
-                    <span
-                      className="text-xs font-extrabold truncate max-w-[140px]"
-                      style={{ color: primaryTextColor }}
-                    >
-                      {editingTenant.shortName}
-                    </span>
-                  </div>
+              {previewMode === 'app' ? (
+                /* Maqueta Simulada de Interfaz */
+                <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs bg-slate-50 dark:bg-slate-950">
+                  {/* Header Simulado */}
                   <div
-                    className="px-2 py-0.5 rounded text-[10px] font-bold transition-colors shadow-2xs"
-                    style={{ backgroundColor: editingTenant.theme.accent, color: accentTextColor }}
+                    className="p-3 flex items-center justify-between transition-colors"
+                    style={{ backgroundColor: editingTenant.theme.primary, color: primaryTextColor }}
                   >
-                    Activo
-                  </div>
-                </div>
-
-                {/* Cuerpo Simulado */}
-                <div className="p-4 space-y-3 text-xs">
-                  <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-800 dark:text-slate-200">
-                        Expediente de Urgencias
+                    <div className="flex items-center gap-2">
+                      <div className="h-6 px-1.5 py-0.5 rounded bg-white/95 flex items-center justify-center shadow-2xs">
+                        <img
+                          src={editingTenant.logoUrl || '/mediswift-logo.png'}
+                          alt="Logo"
+                          className="h-full w-auto max-h-full object-contain"
+                        />
+                      </div>
+                      <span
+                        className="text-xs font-extrabold truncate max-w-[140px]"
+                        style={{ color: primaryTextColor }}
+                      >
+                        {editingTenant.shortName}
                       </span>
-                      <span className="text-[10px] text-slate-400 font-mono">FOLIO #0412</span>
                     </div>
-                    <p className="text-[11px] text-slate-500 line-clamp-2">
-                      {editingTenant.name} · {editingTenant.location}. Módulos configurados y listos.
-                    </p>
-                    <div className="pt-2 flex items-center gap-2">
-                      <button
-                        type="button"
-                        className="px-3 py-1.5 rounded-md font-bold text-[11px] transition-colors shadow-2xs cursor-pointer"
-                        style={{ backgroundColor: editingTenant.theme.primary, color: primaryTextColor }}
-                      >
-                        Abrir Nota
-                      </button>
-                      <button
-                        type="button"
-                        className="px-3 py-1.5 rounded-md font-bold text-[11px] transition-colors shadow-2xs cursor-pointer"
-                        style={{ backgroundColor: editingTenant.theme.accent, color: accentTextColor }}
-                      >
-                        Acción Principal
-                      </button>
+                    <div
+                      className="px-2 py-0.5 rounded text-[10px] font-bold transition-colors shadow-2xs"
+                      style={{ backgroundColor: editingTenant.theme.accent, color: accentTextColor }}
+                    >
+                      Activo
                     </div>
                   </div>
 
-                  {/* Hoja Clínica Garantizada */}
-                  <div className="p-3 bg-white border border-slate-300 rounded-lg shadow-2xs text-[11px] text-slate-800">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
-                      Hoja Clínica Oficial (NOM-004)
-                    </span>
-                    <p className="italic text-slate-600">
-                      "La hoja médica permanece siempre blanca pura, garantizando la validez legal y de impresión en todos los hospitales."
-                    </p>
+                  {/* Cuerpo Simulado */}
+                  <div className="p-4 space-y-3 text-xs">
+                    <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          Expediente de Urgencias
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono">FOLIO #0412</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 line-clamp-2">
+                        {editingTenant.name} · {editingTenant.location}. Módulos configurados y listos.
+                      </p>
+                      <div className="pt-2 flex items-center gap-2">
+                        <button
+                          type="button"
+                          className="px-3 py-1.5 rounded-md font-bold text-[11px] transition-colors shadow-2xs cursor-pointer"
+                          style={{ backgroundColor: editingTenant.theme.primary, color: primaryTextColor }}
+                        >
+                          Abrir Nota
+                        </button>
+                        <button
+                          type="button"
+                          className="px-3 py-1.5 rounded-md font-bold text-[11px] transition-colors shadow-2xs cursor-pointer"
+                          style={{ backgroundColor: editingTenant.theme.accent, color: accentTextColor }}
+                        >
+                          Acción Principal
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Hoja Clínica Garantizada */}
+                    <div className="p-3 bg-white border border-slate-300 rounded-lg shadow-2xs text-[11px] text-slate-800">
+                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
+                        Hoja Clínica Oficial (NOM-004)
+                      </span>
+                      <p className="italic text-slate-600">
+                        "La hoja médica permanece siempre blanca pura, garantizando la validez legal y de impresión en todos los hospitales."
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                /* Maqueta de Hoja Impresa Oficial Membretada (NOM-004 & NOM-024) */
+                <div className="mt-4 rounded-xl border border-slate-300 bg-white p-4 shadow-sm text-slate-900 space-y-3 font-sans select-none text-[11px]">
+                  {/* Membrete Oficial del Hospital */}
+                  <div className="flex items-start justify-between gap-3 border-b pb-3 border-slate-200">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-10 w-auto max-w-[80px] p-1 rounded bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+                        <img
+                          src={editingTenant.logoUrl || '/mediswift-logo.png'}
+                          alt="Logo Impreso"
+                          className="h-full w-auto object-contain"
+                        />
+                      </div>
+                      <div>
+                        <h4 className="font-extrabold text-xs text-slate-900 tracking-tight leading-tight">
+                          {editingTenant.name.toUpperCase()}
+                        </h4>
+                        <p className="text-[10px] text-slate-500 italic">
+                          {editingTenant.tagline}
+                        </p>
+                        <p className="text-[9px] text-slate-500 mt-0.5">
+                          {editingTenant.address} · Tel. {editingTenant.phone}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right text-[9px] text-slate-400 shrink-0 font-mono">
+                      <p>CLUES: {editingTenant.clues || 'BCMS00042'}</p>
+                      <p>OID: {editingTenant.oid || '2.16.840.1.113883.3.215.1'}</p>
+                    </div>
+                  </div>
+
+                  {/* Franja de Acento Institucional */}
+                  <div
+                    className="h-1 w-full rounded-full"
+                    style={{ backgroundColor: editingTenant.theme.primary }}
+                  />
+
+                  {/* Encabezado del Formato */}
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-700 bg-slate-50 p-2 rounded border border-slate-200">
+                    <span>Receta Médica y Plan de Indicaciones</span>
+                    <span className="font-mono text-slate-500">Folio: URG-2026-0042</span>
+                  </div>
+
+                  {/* Metadatos del Paciente */}
+                  <div className="grid grid-cols-2 gap-2 text-[10px] bg-slate-50/50 p-2 rounded border border-slate-100">
+                    <p><strong className="text-slate-600">Paciente:</strong> GARCÍA LÓPEZ, JUAN CARLOS</p>
+                    <p><strong className="text-slate-600">Edad / Sexo:</strong> 42 AÑOS · MASCULINO</p>
+                    <p><strong className="text-slate-600">Fecha / Hora:</strong> 11/10/2026 · 13:30 HRS</p>
+                    <p><strong className="text-slate-600">Servicio:</strong> OBSERVACIÓN URGENCIAS</p>
+                  </div>
+
+                  {/* Contenido Clínico */}
+                  <div className="space-y-1.5 py-1">
+                    <p className="font-bold text-[10px] text-slate-700 uppercase">Indicaciones Farmacológicas:</p>
+                    <div className="pl-2 border-l-2 border-slate-300 space-y-1 text-[10px] text-slate-800">
+                      <p>1. Omeprazol 40 mg Frasco Ámpula IV cada 24 horas.</p>
+                      <p>2. Solución Fisiológica 0.9% 1,000 ml para 8 horas IV.</p>
+                      <p>3. Ketorolaco 30 mg IV dosis única en caso de dolor moderado a severo.</p>
+                    </div>
+                  </div>
+
+                  {/* Bloque de Firma y Validación Legal */}
+                  <div className="pt-4 border-t border-slate-200 flex items-end justify-between text-[9px] text-slate-500">
+                    <div className="space-y-0.5">
+                      <p className="font-mono">Firma electrónica avanzada (NOM-024-SSA3-2012)</p>
+                      <p className="font-mono text-[8px] text-slate-400 truncate max-w-[180px]">
+                        HASH: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+                      </p>
+                    </div>
+                    <div className="text-center shrink-0">
+                      <div className="w-32 border-b border-slate-400 mb-1" />
+                      <p className="font-bold text-slate-800">DR. MÉDICO TRATANTE</p>
+                      <p className="text-[8px]">CÉDULA PROF: 7482910 · SSA BC</p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

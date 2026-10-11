@@ -59,3 +59,33 @@ export function getContrastRatio(hex1: string, hex2: string): number {
   const darker = Math.min(lum1, lum2);
   return (lighter + 0.05) / (darker + 0.05);
 }
+
+/**
+ * Genera un tono de superficie oscuro suavizado (Night Shift / Turno Nocturno)
+ * para reducir fatiga visual en guardias hospitalarias, manteniendo el matiz institucional.
+ */
+export function getNightShiftTint(primaryHex: string): string {
+  if (!primaryHex || !primaryHex.startsWith('#')) return '#091322';
+  const clean = primaryHex.replace('#', '').trim();
+  if (clean.length !== 6 && clean.length !== 3) return '#091322';
+
+  const fullHex =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+
+  const r = parseInt(fullHex.substring(0, 2), 16);
+  const g = parseInt(fullHex.substring(2, 4), 16);
+  const b = parseInt(fullHex.substring(4, 6), 16);
+
+  // Mezclar un 15% del color primario con un 85% de fondo clínico ultra oscuro (#070e19)
+  const nr = Math.min(255, Math.round(7 * 0.85 + r * 0.15));
+  const ng = Math.min(255, Math.round(14 * 0.85 + g * 0.15));
+  const nb = Math.min(255, Math.round(25 * 0.85 + b * 0.15));
+
+  return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
+}
+
