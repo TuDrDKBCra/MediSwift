@@ -41,9 +41,11 @@ Un agente por labor. El chat principal rutea; no lances dos a la vez.
 | revisar | `mediswift-revisar` |
 | publicar | `mediswift-publicar` |
 
-## Invariantes
-
 - Hosting: Firebase `mediswift-hospital`, sitio https://mediswift-hospital.web.app. Solo hosting, salvo que pida reglas u otro servicio.
+- Marca MediSwift por defecto: El nombre y branding en ejemplos, consolas y demos es siempre **MediSwift**. No usar por defecto Médica de la Ciudad salvo petición explícita.
+- Integración de logos sin cajas (Zero-Box Policy): Prohibido poner fondos blancos o píldoras artificiales a los logotipos. La adaptación de contraste se hace en los trazos o con degradados ambientales de fondo en la app.
+- Aprobación visual previa: En decisiones estéticas o de marca, presentar primero un laboratorio visual interactivo a José antes de tocar código final o desplegar.
+- Coherencia sobre literalidad: Actuar con criterio de diseño profesional y sentido común de negocio; no aplicar parches hiper-literales que rompan la armonía.
 - Un control por acción. Dos botones juntos no pueden hacer cosas distintas con el mismo aspecto.
 - Copia de producto y errores de farmacia en español.
 - La hoja clínica es documento blanco. El marco de la app sí usa el tema del hospital.

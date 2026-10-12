@@ -2,9 +2,12 @@
 
 Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwift. Al trabajar en este repositorio, DEBES seguir estas reglas rigurosamente.
 
-## 1. Diseño de Interfaz (UI) y AcheSwift
+## 1. Diseño de Interfaz (UI), Branding y AcheSwift
+- **Marca Oficial por Defecto**: La marca y producto maestro es **MediSwift** / **MediSwift Clinical Platform**. Nunca usar por defecto el nombre "Hospital Médica de la Ciudad" en ejemplos, consolas o maquetas a menos que José lo pida explícitamente.
+- **Integración de Logotipos (Zero-Box Policy)**: PROHIBIDO poner cajas, tarjetas o píldoras blancas artificiales a los logotipos. Deben ser 100% transparentes, adaptando el color de sus letras o mediante degradados sutiles en el fondo de la barra de la app (ambient glow).
+- **Validación Visual Previa**: En decisiones estéticas o de marca, presentar primero un laboratorio interactivo antes de publicar cambios finales.
 - **Documentos Médicos**: Todo componente que represente un documento oficial (Nota de evolución, Historia Clínica, Recetas) DEBE renderizarse simulando una hoja blanca de impresión. Usa SIEMPRE el contenedor LetterSheetCanvas y aplica fielmente las clases CSS nativas de AcheSwift: .as-doc, .as-header, .as-sec, .as-grid, .as-field, .as-val.
-- **Interfaz General**: Para menús, barras laterales, paneles administrativos y modales, utiliza Tailwind CSS apoyándote estrictamente en las variables del tema de la aplicación (ej. 	heme.panel, 	heme.text, 	heme.muted, 	heme.border). No uses las clases de AcheSwift fuera del área del expediente.
+- **Interfaz General**: Para menús, barras laterales, paneles administrativos y modales, utiliza Tailwind CSS apoyándote estrictamente en las variables del tema de la aplicación (ej. theme.panel, theme.text, theme.muted, theme.border). No uses las clases de AcheSwift fuera del área del expediente.
 
 ## 2. Flujo de Admisión y Hospitalización
 - Por defecto, todos los pacientes y expedientes heredados son de tipo **Ambulatorio** (sAmbulatorio: true, stado: 'Ambulatorio').

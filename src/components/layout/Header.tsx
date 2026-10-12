@@ -193,7 +193,7 @@ export function Header({
             aria-label={`${institutionName}: ir a Inicio`}
             title={`${institutionName} · Ir a Inicio`}
           >
-            <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(28vw,7.5rem)] lg:max-w-[9rem] shrink-0" alt="" onDark contrastPill />
+            <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(28vw,7.5rem)] lg:max-w-[9rem] shrink-0" alt="" onDark />
           </button>
 
           {/* Botón selector con chevron */}

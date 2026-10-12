@@ -1,29 +1,67 @@
+import React, { useState, useRef, useEffect } from 'react';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { tenantService } from '../services/tenantService';
+import { isBackgroundDark, parseCssColorToRgb } from '../utils/contrastEngine';
 
 interface Props {
   className?: string;
   alt?: string;
-  /** En fondos oscuros aplica un contraste de texto blanco o halo */
+  /** En fondos oscuros aplica versión clara/blanca. Si no se pasa, se detecta automáticamente */
   onDark?: boolean;
-  /** Envuelve en píldora de contraste blanca para logos con letras oscuras */
+  /** Color de fondo explícito (hex o rgb) para cálculo matemático de luminancia */
+  bg?: string;
+  /** @deprecated Zero-Box Policy: Prohibido envolver en cajas o píldoras artificiales */
   contrastPill?: boolean;
   /** Sin sombra ni halo */
   plain?: boolean;
   /** Mostrar solo el isotipo compacto (la primera letra / pico) */
   iconOnly?: boolean;
+  /** Estilos en línea opcionales */
+  style?: React.CSSProperties;
 }
 
 export function BrandLogo({
   className = 'h-10',
   alt,
-  onDark = false,
-  contrastPill = false,
+  onDark,
+  bg,
   plain = false,
   iconOnly = false,
+  style,
 }: Props) {
   const { config } = useAppConfig();
   const activeTenant = tenantService.getActiveTenant();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [domIsDark, setDomIsDark] = useState<boolean | null>(null);
+
+  // Auto-detección dinámica de fondo en tiempo de ejecución (DOM tree search)
+  useEffect(() => {
+    if (typeof onDark === 'boolean' || bg) return;
+    if (!containerRef.current) return;
+
+    let el: HTMLElement | null = containerRef.current.parentElement;
+    while (el && el !== document.body) {
+      const computed = window.getComputedStyle(el);
+      const bgCol = computed.backgroundColor;
+      const parsed = parseCssColorToRgb(bgCol);
+      // Validar que no sea completamente transparente
+      if (parsed && !bgCol.includes('rgba(0, 0, 0, 0)') && !bgCol.includes('transparent')) {
+        setDomIsDark(isBackgroundDark(bgCol));
+        break;
+      }
+      el = el.parentElement;
+    }
+  }, [onDark, bg]);
+
+  // Resolución de fondo efectivo
+  const isEffectiveDark =
+    typeof onDark === 'boolean'
+      ? onDark
+      : bg
+        ? isBackgroundDark(bg)
+        : domIsDark !== null
+          ? domIsDark
+          : true; // Default seguro a fondo oscuro en el shell de MediSwift
 
   const shadow = plain ? '' : 'drop-shadow-xs';
 
@@ -33,55 +71,59 @@ export function BrandLogo({
       <img
         src="/icons/icon-192.png"
         alt="MediSwift Icon"
+        style={style}
         className={`w-auto object-contain bg-transparent ${shadow} ${className}`}
       />
     );
   }
 
-  // 1. Logotipo personalizado del hospital o inquilino
-  const logoToRender = config.hospitalLogoUrl || activeTenant.logoUrl;
-  const isCustomLogo = Boolean(logoToRender && logoToRender !== '/logo-mediswift.png');
-  const logoSrc = isCustomLogo ? logoToRender : '/mediswift-logo.png';
-  const logoAlt = alt || (isCustomLogo ? (config.hospitalDisplayName || activeTenant.name) : 'MediSwift Clinical Platform');
+  // 1. Logotipo personalizado de la franquicia/hospital si existe
+  const customLogoUrl = config.hospitalLogoUrl || activeTenant.logoUrl;
+  const isCustomLogo = Boolean(
+    customLogoUrl &&
+      customLogoUrl !== '/logo-mediswift.png' &&
+      customLogoUrl !== '/mediswift-logo.png' &&
+      !customLogoUrl.includes('mediswift-logo')
+  );
 
-  // Si se solicita píldora de contraste para fondos oscuros
-  if (contrastPill || (onDark && !plain)) {
+  if (isCustomLogo) {
+    const logoAlt = alt || config.hospitalDisplayName || activeTenant.name;
     return (
       <div
-        className={`inline-flex items-center justify-center bg-white/95 px-2 py-0.5 rounded-lg shadow-xs ring-1 ring-white/20 shrink-0 ${className}`}
+        ref={containerRef}
+        style={style}
+        className={`inline-flex items-center shrink-0 ${shadow} ${className}`}
       >
         <img
-          src={logoSrc}
+          src={customLogoUrl}
           alt={logoAlt}
-          className="h-full w-auto max-h-full object-contain"
+          className={`h-full w-auto max-h-full object-contain bg-transparent ${
+            isEffectiveDark ? 'brightness-105 drop-shadow-[0_2px_8px_rgba(255,255,255,0.12)]' : ''
+          }`}
         />
       </div>
     );
   }
 
-  if (isCustomLogo) {
-    return (
-      <img
-        src={logoSrc}
-        alt={logoAlt}
-        className={`w-auto object-contain bg-transparent ${shadow} ${
-          onDark ? 'brightness-110 drop-shadow-[0_2px_8px_rgba(255,255,255,0.15)]' : ''
-        } ${className}`}
-      />
-    );
-  }
+  // 2. Marca Maestra Oficial MediSwift (Idea 4 Elegida: Dúo Borgoña Vital / Deep Wine & Ruby Flame)
+  // En fondos oscuros: letras blancas puras, chevron rubí vibrante (#E11D48), 100% transparente sin cajas.
+  // En fondos claros: letras borgoña profundo (#541220), chevron rubí vibrante (#E11D48).
+  const officialLogoSrc = isEffectiveDark
+    ? '/mediswift-logo-burgundy-ruby-dark.png'
+    : '/mediswift-logo-burgundy-ruby-light.png';
 
-  // 2. Marca Neutra Oficial MediSwift (Flagship de la plataforma)
+  const logoAlt = alt || 'MediSwift Clinical Platform';
+
   return (
-    <div className={`inline-flex items-center gap-2 shrink-0 ${shadow} ${className}`}>
+    <div
+      ref={containerRef}
+      style={style}
+      className={`inline-flex items-center gap-2 shrink-0 bg-transparent ${shadow} ${className}`}
+    >
       <img
-        src="/mediswift-logo.png"
+        src={officialLogoSrc}
         alt={logoAlt}
-        className={`h-full w-auto object-contain ${
-          onDark
-            ? 'brightness-125 filter drop-shadow-[0_0_12px_rgba(45,212,191,0.35)]'
-            : ''
-        }`}
+        className="h-full w-auto max-h-full object-contain select-none transition-opacity duration-200"
       />
     </div>
   );
