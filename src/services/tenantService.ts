@@ -183,10 +183,13 @@ class TenantService {
       }
     } catch {}
 
-    // Por defecto: Neutro oficial MediSwift
-    this.activeTenant = FLAGSHIP_TENANT;
-    this.applyThemeToDOM(FLAGSHIP_TENANT);
-    return FLAGSHIP_TENANT;
+    // Fallback del entorno operativo de este hospital (Fase 0):
+    // Preserva las colecciones históricas ('patients') para que la lista de pacientes
+    // cargue sin errores de permisos ni pantallas vacías cuando no hay tenant previo.
+    const defaultTenant = MEDICA_CIUDAD_TENANT;
+    this.activeTenant = defaultTenant;
+    this.applyThemeToDOM(defaultTenant);
+    return defaultTenant;
   }
 
   public setActiveTenant(tenantId: string): TenantProfile {

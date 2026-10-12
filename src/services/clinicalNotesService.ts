@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { stripUndefined } from '../utils/firestore';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import type {
   ClinicalAddendum,
   ClinicalNoteKind,
@@ -18,11 +19,13 @@ import type {
 } from '../types/clinicalNote';
 
 function notesCol(patientId: string) {
-  return collection(db, 'patients', patientId, 'clinicalNotes');
+  const col = tenantDatabaseBridge.getCollectionNamespace('patients');
+  return collection(db, col, patientId, 'clinicalNotes');
 }
 
 function consentsCol(patientId: string) {
-  return collection(db, 'patients', patientId, 'consentimientos');
+  const col = tenantDatabaseBridge.getCollectionNamespace('patients');
+  return collection(db, col, patientId, 'consentimientos');
 }
 
 export function subscribeClinicalNotes(

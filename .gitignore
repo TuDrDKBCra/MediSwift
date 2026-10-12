@@ -43,6 +43,17 @@ modifyApp.js
 patch.cjs
 restore_app_tsx.cjs
 update_*.mjs
+*.cjs
+fix*.py
+patch_*.py
+scratch/
+scratch_*.json
+base64.txt
+temp_*.txt
+update-*.mjs
+fix-*.mjs
+add-*.cjs
+
 
 # Editor directories and files
 .vscode/*

@@ -88,6 +88,47 @@ service cloud.firestore {
       }
     }
 
+    // Aislamiento Multi-Tenant (Opción B): Soporte nativo para espacio matriz MediSwift
+    match /mediswift_patients/{patientId} {
+      allow read: if isActiveUser();
+      allow create: if clinicalWriter();
+      allow update: if clinicalWriter();
+      allow delete: if false;
+
+      match /clinicalNotes/{noteId} {
+        allow read: if isActiveUser();
+        allow create: if clinicalWriter()
+          && request.resource.data.status in ['borrador', 'cerrada'];
+        allow update: if clinicalWriter() && (
+          (resource.data.status == 'borrador'
+            && request.resource.data.status in ['borrador', 'cerrada'])
+          || (
+            resource.data.createdAtServer is timestamp
+            && request.time < resource.data.createdAtServer + duration.value(30, 'm')
+          )
+          || isAdmin()
+          || (
+            resource.data.status == 'cerrada'
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['addenda', 'updatedAt'])
+            && request.resource.data.addenda.size() == resource.data.addenda.size() + 1
+          )
+        );
+        allow delete: if isAdministradora()
+          || (clinicalWriter()
+            && resource.data.createdAtServer is timestamp
+            && request.time < resource.data.createdAtServer + duration.value(30, 'm'));
+      }
+
+      match /consentimientos/{consentId} {
+        allow read: if isActiveUser();
+        allow create: if clinicalWriter()
+          && request.resource.data.status in ['borrador', 'cerrada'];
+        allow update: if clinicalWriter() && resource.data.status == 'borrador';
+        allow delete: if false;
+      }
+    }
+
     match /beds/{id} {
       allow read: if isActiveUser();
       allow write: if clinicalWriter();

@@ -35,7 +35,10 @@ export function firestoreErrorMessage(err: unknown, fallback = 'Error al guardar
   const message = 'message' in err ? String((err as { message?: string }).message ?? '') : '';
 
   if (code === 'permission-denied' || /permission/i.test(message)) {
-    return 'Sin permiso para guardar. Verifique su rol o que las reglas de Firestore estén publicadas.';
+    if (/leer|consultar|cargar|obtener/i.test(fallback)) {
+      return 'Acceso denegado en Firestore: su usuario no cuenta con rol activo autorizado para consultar estos registros clínicos.';
+    }
+    return 'Sin permiso para guardar: verifique que su rol cuente con privilegios clínicos o administrativos activos.';
   }
   if (code === 'unavailable' || /offline|network|Failed to get document/i.test(message)) {
     return 'Sin conexión con Firebase. Revise internet e intente de nuevo.';
