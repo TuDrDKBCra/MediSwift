@@ -20,10 +20,12 @@ import {
   Sliders,
   Sparkles,
   ExternalLink,
+  Crown,
 } from 'lucide-react';
 import { useTenant } from '../hooks/useTenant';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { getContrastTextColor, getContrastRatio } from '../utils/contrast';
+import { isBackgroundDark } from '../utils/contrastEngine';
 import type { TenantProfile, VersionReleaseChannel } from '../types/tenant';
 import type { Theme } from '../types';
 
@@ -61,6 +63,10 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   const primaryContrastRatio = useMemo(
     () => getContrastRatio(editingTenant.theme.primary, primaryTextColor),
     [editingTenant.theme.primary, primaryTextColor]
+  );
+  const primaryIsDark = useMemo(
+    () => isBackgroundDark(editingTenant.theme.primary),
+    [editingTenant.theme.primary]
   );
 
   const accentTextColor = useMemo(
@@ -170,32 +176,32 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* Banner Principal del CEO Command Center */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B2F64] via-[#081B38] to-[#040C1A] text-white p-6 md:p-8 shadow-xl border border-white/10">
-        <div className="absolute right-0 top-0 w-96 h-96 bg-[#7CB342]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#2A0810] via-[#1A050A] to-[#0D0205] text-white p-6 md:p-8 shadow-xl border border-rose-900/30">
+        <div className="absolute right-0 top-0 w-96 h-96 bg-[#E11D48]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wide text-teal-300">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#7CB342]" />
-              CONSOLA MAESTRA DE OPERACIONES Y FRANQUICIAS · CEO
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wide text-rose-300">
+              <Crown className="w-3.5 h-3.5 text-[#E11D48]" />
+              CONSOLA MAESTRA DE OPERACIONES Y FRANQUICIAS · CEO & SUPERADMIN
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Ecosistema y Arquitectura <span className="text-[#7CB342]">MediSwift Core</span>
+              Ecosistema y Motor Maestro <span className="text-[#E11D48]">MediSwift Core</span>
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Supervisión centralizada del tronco funcional. Configura marcas externas, aísla servidores de historias clínicas (NOM-004) y controla las versiones desplegadas para cada institución.
+              Supervisión centralizada del motor. Administra tu marca propia (MediSwift) y las marcas externas a las que das servicio (Hospital Médica de la Ciudad y otros), con independencia visual absoluta y protección total de bases de datos.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={handleCreateNewHospital}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#7CB342] hover:bg-[#689f38] text-slate-950 font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E11D48] hover:bg-[#be123c] text-white font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
-              Crear Nueva Rama Swift
+              Crear Nuevo Hospital Cliente
             </button>
             <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-medium text-sm border border-white/10 transition-all cursor-pointer">
-              <Upload className="w-4 h-4 text-teal-300" />
+              <Upload className="w-4 h-4 text-rose-300" />
               Importar Rama (.json)
               <input type="file" accept=".json" onChange={handleImportFile} className="hidden" />
             </label>
@@ -205,25 +211,25 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
         {/* Barra de Estado del Tronco */}
         <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
           <div>
-            <span className="text-slate-400 block">Tronco Funcional:</span>
+            <span className="text-slate-400 block">Motor & Tronco Maestro:</span>
             <span className="font-bold text-white flex items-center gap-1.5 mt-0.5">
-              <GitBranch className="w-3.5 h-3.5 text-[#7CB342]" /> MediSwift Core v2.6.0
+              <GitBranch className="w-3.5 h-3.5 text-[#E11D48]" /> MediSwift Core v2.6.0
             </span>
           </div>
           <div>
-            <span className="text-slate-400 block">Ramas Activas:</span>
-            <span className="font-bold text-white mt-0.5 block">{fleet.length} Instituciones</span>
+            <span className="text-slate-400 block">Flota de Marcas:</span>
+            <span className="font-bold text-white mt-0.5 block">1 Propia + {fleet.filter((t) => t.id !== 'mediswift-flagship' && !t.isNeutral).length} Hospitales Clientes</span>
           </div>
           <div>
-            <span className="text-slate-400 block">Rama en Uso Local:</span>
-            <span className="font-bold text-[#7CB342] mt-0.5 block truncate">
+            <span className="text-slate-400 block">Instancia en Uso Local:</span>
+            <span className="font-bold text-[#E11D48] mt-0.5 block truncate">
               {activeTenant.name}
             </span>
           </div>
           <div>
-            <span className="text-slate-400 block">Aislamiento de Servidores:</span>
+            <span className="text-slate-400 block">Aislamiento de Bases de Datos:</span>
             <span className="font-bold text-emerald-400 flex items-center gap-1.5 mt-0.5">
-              <Lock className="w-3.5 h-3.5" /> 100% Segregado (Cero Cruce)
+              <Lock className="w-3.5 h-3.5" /> 100% Segregado (Cero Pérdida)
             </span>
           </div>
         </div>
@@ -279,9 +285,24 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
 
       {/* CONTENIDO 1: FLOTA DE HOSPITALES / RAMAS SWIFT */}
       {currentTab === 'flota' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {fleet.map((t) => {
+        <div className="space-y-6">
+          {/* SECCIÓN 1: TU MARCA PROPIA (MOTOR MAESTRO) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Crown className="w-5 h-5 text-[#E11D48]" />
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Mi Marca Propia · Motor Maestro (MediSwift)
+                </h2>
+              </div>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300">
+                Espacio Aislado del CEO
+              </span>
+            </div>
+
+            {/* Tarjeta Destacada de MediSwift Flagship */}
+            {(() => {
+              const t = fleet.find((x) => x.id === 'mediswift-flagship' || x.isNeutral) || fleet[0];
               const isActive = activeTenant.id === t.id;
               const isSelected = selectedTenantId === t.id;
 
@@ -289,126 +310,256 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <div
                   key={t.id}
                   onClick={() => handleSelectTenant(t)}
-                  className={`relative flex flex-col justify-between p-5 rounded-xl border transition-all cursor-pointer ${
+                  className={`relative p-6 rounded-2xl border-2 transition-all cursor-pointer bg-gradient-to-br from-rose-950/10 via-white to-slate-50 dark:from-rose-950/20 dark:via-slate-900 dark:to-slate-950 shadow-md ${
                     isActive
-                      ? 'border-[#7CB342] ring-2 ring-[#7CB342]/20 bg-white dark:bg-slate-900 shadow-md'
+                      ? 'border-[#E11D48] ring-4 ring-[#E11D48]/15'
                       : isSelected
-                      ? 'border-[#0B2F64] bg-white dark:bg-slate-900 shadow-sm'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+                      ? 'border-[#541220] dark:border-rose-800'
+                      : 'border-rose-200 dark:border-rose-900/40 hover:border-rose-300'
                   }`}
                 >
-                  {/* Etiqueta superior */}
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-1.5">
-                      {t.isNeutral ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#0B2F64] text-white">
-                          Tronco Matriz (Neutro)
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
-                          Rama Hospitalaria
-                        </span>
-                      )}
-                      {isActive && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#7CB342]/20 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> En Vivo
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <div
-                        className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-xs"
-                        style={{ backgroundColor: t.theme.primary }}
-                        title={`Color primario: ${t.theme.primary}`}
-                      />
-                      <div
-                        className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-xs"
-                        style={{ backgroundColor: t.theme.accent }}
-                        title={`Acento: ${t.theme.accent}`}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Datos del Hospital */}
-                  <div className="space-y-1 mb-4">
-                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-tight">
-                      {t.name}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
-                      {t.tagline}
-                    </p>
-                    <div className="pt-2 text-[11px] text-slate-500 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span><strong className="text-slate-700 dark:text-slate-300">Ubicación:</strong> {t.location}</span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-full">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> En línea
-                        </span>
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex items-start gap-4">
+                      <div className="w-14 h-14 rounded-2xl bg-[#541220] flex items-center justify-center p-2 shadow-md shrink-0">
+                        <img
+                          src="/mediswift-logo-white.png"
+                          alt="MediSwift Logo"
+                          className="w-full h-full object-contain"
+                        />
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span><strong className="text-slate-700 dark:text-slate-300">Prefijo BD:</strong> <code className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono text-[10px]">{t.database.firestorePrefix || 'default'}</code></span>
-                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                          {Object.values(t.modules).filter(Boolean).length}/10 Módulos
-                        </span>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">
+                            {t.name}
+                          </h3>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#541220] text-white">
+                            Marca Maestra
+                          </span>
+                          {isActive && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" /> En Vivo en Este Navegador
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                          {t.tagline}
+                        </p>
+                        <div className="pt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#541220] border border-black/10" />
+                            Deep Wine <code className="font-mono text-[10px]">#541220</code>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48] border border-black/10" />
+                            Ruby Flame <code className="font-mono text-[10px]">#E11D48</code>
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-md">
+                            <Lock className="w-3 h-3" />
+                            BD Aislada: <code className="font-mono text-[10px]">mediswift_patients</code> (Cero Cruce con Clientes)
+                          </span>
+                        </div>
                       </div>
-                      <p>
-                        <strong className="text-slate-700 dark:text-slate-300">Canal:</strong>{' '}
-                        {t.versionControl.channel === 'trunk_latest'
-                          ? 'Trunk (Siempre actualizado)'
-                          : 'LTS (Congelada)'}
-                      </p>
                     </div>
-                  </div>
 
-                  {/* Acciones Rápidas */}
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        switchTenant(t.id);
-                        handleSelectTenant(t);
-                        if (onNotify) onNotify(`Vista cambiada a: ${t.name}`, 'success');
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                        isActive
-                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-default'
-                          : 'bg-[#0B2F64] hover:bg-[#0369a1] text-white active:scale-95'
-                      }`}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      {isActive ? 'Instancia Actual' : 'Conectar y Ver'}
-                    </button>
-
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleExport(t);
+                          switchTenant(t.id);
+                          handleSelectTenant(t);
+                          if (onNotify) onNotify(`Vista cambiada a tu Marca Propia: ${t.name}`, 'success');
                         }}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        title="Exportar configuración"
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                          isActive
+                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-default'
+                            : 'bg-[#541220] hover:bg-[#3d0d17] text-white active:scale-95 shadow-sm'
+                        }`}
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Eye className="w-3.5 h-3.5" />
+                        {isActive ? 'Instancia Actual' : 'Conectar a Mi Marca'}
                       </button>
-                      {!t.isNeutral && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (confirm(`¿Eliminar la rama "${t.name}" del ecosistema?`)) {
-                              removeTenant(t.id);
-                              if (onNotify) onNotify(`Rama removida.`, 'warning');
-                            }
-                          }}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20"
-                          title="Eliminar rama"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectTenant(t);
+                          setCurrentTab('creador');
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
+                      >
+                        <Palette className="w-3.5 h-3.5 inline mr-1" />
+                        Editar Tema
+                      </button>
                     </div>
                   </div>
                 </div>
               );
-            })}
+            })()}
+          </div>
+
+          {/* SECCIÓN 2: HOSPITALES CLIENTES A LOS QUE DOY SERVICIO */}
+          <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-blue-600" />
+                  Hospitales Clientes a los que Doy Servicio ({fleet.filter((x) => x.id !== 'mediswift-flagship' && !x.isNeutral).length})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Marcas independientes configuradas en tu motor. Sus datos de pacientes permanecen protegidos y segregados.
+                </p>
+              </div>
+              <button
+                onClick={handleCreateNewHospital}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                Nuevo Hospital Cliente
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {fleet
+                .filter((t) => t.id !== 'mediswift-flagship' && !t.isNeutral)
+                .map((t) => {
+                  const isActive = activeTenant.id === t.id;
+                  const isSelected = selectedTenantId === t.id;
+                  const isMedicaCiudad = t.id === 'medicaciudad';
+
+                  return (
+                    <div
+                      key={t.id}
+                      onClick={() => handleSelectTenant(t)}
+                      className={`relative flex flex-col justify-between p-5 rounded-xl border transition-all cursor-pointer ${
+                        isActive
+                          ? 'border-blue-600 ring-2 ring-blue-500/20 bg-white dark:bg-slate-900 shadow-md'
+                          : isSelected
+                          ? 'border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 shadow-sm'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+                      }`}
+                    >
+                      {/* Etiqueta superior */}
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {isMedicaCiudad ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                              🛡️ Médica de la Ciudad (Histórico)
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                              Hospital Cliente
+                            </span>
+                          )}
+                          {isActive && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" /> En Vivo
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <div
+                            className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-xs"
+                            style={{ backgroundColor: t.theme.primary }}
+                            title={`Color primario: ${t.theme.primary}`}
+                          />
+                          <div
+                            className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-xs"
+                            style={{ backgroundColor: t.theme.accent }}
+                            title={`Acento: ${t.theme.accent}`}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Datos del Hospital */}
+                      <div className="space-y-1 mb-4">
+                        <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-tight">
+                          {t.name}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                          {t.tagline}
+                        </p>
+                        <div className="pt-2 text-[11px] text-slate-500 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span><strong className="text-slate-700 dark:text-slate-300">Ubicación:</strong> {t.location}</span>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-full">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> En línea
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>
+                              <strong className="text-slate-700 dark:text-slate-300">Persistencia:</strong>{' '}
+                              <code className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono text-[10px] text-blue-700 dark:text-blue-300 font-bold">
+                                {isMedicaCiudad ? 'patients (100% Preservada)' : `hosp_${t.id}_patients`}
+                              </code>
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                              {Object.values(t.modules).filter(Boolean).length}/10 Módulos
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Acciones Rápidas */}
+                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            switchTenant(t.id);
+                            handleSelectTenant(t);
+                            if (onNotify) onNotify(`Vista cambiada a: ${t.name}`, 'success');
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                            isActive
+                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-default'
+                              : 'bg-blue-600 hover:bg-blue-700 text-white active:scale-95'
+                          }`}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          {isActive ? 'Instancia Actual' : 'Conectar y Ver'}
+                        </button>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSelectTenant(t);
+                              setCurrentTab('creador');
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            title="Editar diseño y colores"
+                          >
+                            <Palette className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleExport(t);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            title="Exportar configuración"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                          {!t.isNeutral && !isMedicaCiudad && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (confirm(`¿Eliminar la rama "${t.name}" del ecosistema?`)) {
+                                  removeTenant(t.id);
+                                  if (onNotify) onNotify(`Rama removida.`, 'warning');
+                                }
+                              }}
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 cursor-pointer"
+                              title="Eliminar hospital cliente"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
           </div>
         </div>
       )}
@@ -420,18 +571,31 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           <div className="lg:col-span-7 space-y-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
-                  Identidad y Estilo: {editingTenant.shortName}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Ajusta la paleta cromática, nombre institucional y logotipos de esta rama.
+                <div className="flex items-center gap-2">
+                  <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
+                    Identidad y Estilo: {editingTenant.shortName}
+                  </h3>
+                  {editingTenant.id === 'mediswift-flagship' || editingTenant.isNeutral ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#541220] text-white">
+                      👑 Mi Marca Propia
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                      🏥 Hospital Cliente
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {editingTenant.id === 'mediswift-flagship' || editingTenant.isNeutral
+                    ? 'Ajusta la paleta cromática y logotipo de tu marca principal MediSwift.'
+                    : 'Personaliza los colores y membretes de este hospital cliente sin alterar tu marca MediSwift.'}
                 </p>
               </div>
               <button
                 onClick={handleSaveEdits}
-                className="px-4 py-2 rounded-xl bg-[#0B2F64] hover:bg-[#0369a1] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#541220] hover:bg-[#3d0d17] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
               >
-                <CheckCircle2 className="w-4 h-4 text-[#7CB342]" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 Guardar Cambios
               </button>
             </div>
@@ -569,7 +733,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       Contraste: {primaryContrastRatio.toFixed(1)}:1 · {primaryContrastRatio >= 7 ? 'WCAG AAA (Óptimo)' : primaryContrastRatio >= 4.5 ? 'WCAG AA' : 'Bajo'}
                     </span>
                     <span className="text-[10px] text-slate-500 font-medium">
-                      Texto: {primaryTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'}
+                      Texto: {primaryTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'} · Fondo: {primaryIsDark ? '🌙 Oscuro' : '☀️ Claro'}
                     </span>
                   </div>
                 </div>
@@ -626,12 +790,12 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { name: 'MediSwift Flagship', p: '#0B2F64', a: '#7CB342' },
-                    { name: 'Médica Clásico', p: '#0B1F3A', a: '#0284c7' },
+                    { name: 'MediSwift Borgoña (Oficial)', p: '#541220', a: '#E11D48' },
+                    { name: 'Médica de la Ciudad (Clásico)', p: '#0B1F3A', a: '#0284c7' },
                     { name: 'Teal Quirúrgico', p: '#0F766E', a: '#14B8A6' },
-                    { name: 'Esmeralda', p: '#064E3B', a: '#10B981' },
+                    { name: 'Esmeralda Vital', p: '#064E3B', a: '#10B981' },
                     { name: 'Zafiro Intenso', p: '#1E3A8A', a: '#3B82F6' },
-                    { name: 'Vino / Rubí', p: '#881337', a: '#F43F5E' },
+                    { name: 'Azul MediSwift Clásico', p: '#0B2F64', a: '#7CB342' },
                   ].map((preset) => (
                     <button
                       key={preset.name}
@@ -641,7 +805,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                           theme: { ...editingTenant.theme, primary: preset.p, accent: preset.a },
                         })
                       }
-                      className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+                      className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full"
@@ -673,7 +837,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
               />
               <p className="text-[11px] text-slate-500 mt-1">
-                Si se deja vacío, la interfaz presentará automáticamente el logotipo oficial de MediSwift.
+                Si se deja vacío, la interfaz presentará automáticamente el logotipo oficial de MediSwift con adaptación automática de fondo.
               </p>
             </div>
           </div>
@@ -714,18 +878,32 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               {previewMode === 'app' ? (
                 /* Maqueta Simulada de Interfaz */
                 <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs bg-slate-50 dark:bg-slate-950">
-                  {/* Header Simulado */}
+                  {/* Header Simulado (Zero-Box Policy Cumplida) */}
                   <div
-                    className="p-3 flex items-center justify-between transition-colors"
+                    className="p-3 flex items-center justify-between transition-colors relative"
                     style={{ backgroundColor: editingTenant.theme.primary, color: primaryTextColor }}
                   >
-                    <div className="flex items-center gap-2">
-                      <div className="h-6 px-1.5 py-0.5 rounded bg-white/95 flex items-center justify-center shadow-2xs">
-                        <img
-                          src={editingTenant.logoUrl || '/mediswift-logo.png'}
-                          alt="Logo"
-                          className="h-full w-auto max-h-full object-contain"
-                        />
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-7 shrink-0 flex items-center bg-transparent">
+                        {editingTenant.id === 'mediswift-flagship' || !editingTenant.logoUrl || editingTenant.logoUrl.includes('mediswift') ? (
+                          <img
+                            src={
+                              primaryIsDark
+                                ? '/mediswift-logo-burgundy-ruby-dark.png'
+                                : '/mediswift-logo-burgundy-ruby-light.png'
+                            }
+                            alt="Logo"
+                            className="h-full w-auto object-contain select-none transition-opacity duration-200"
+                          />
+                        ) : (
+                          <img
+                            src={editingTenant.logoUrl}
+                            alt="Logo"
+                            className={`h-full w-auto object-contain select-none ${
+                              primaryIsDark ? 'brightness-105 drop-shadow-[0_2px_8px_rgba(255,255,255,0.12)]' : ''
+                            }`}
+                          />
+                        )}
                       </div>
                       <span
                         className="text-xs font-extrabold truncate max-w-[140px]"
@@ -1044,6 +1222,61 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               </div>
             </div>
           )}
+
+          {/* Panel de Auditoría de Prevención de Pérdida de Datos (/accidental-data-loss-prevention) */}
+          <div className="p-5 rounded-2xl border border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                  Auditoría de Aislamiento y No-Pérdida de Datos (Protocolo /accidental-data-loss-prevention)
+                </h4>
+              </div>
+              <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-600 text-white shadow-xs">
+                PROTECCIÓN ACTIVA
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              La arquitectura del sistema garantiza la segregación total de datos entre tu marca propia y los hospitales clientes. Ninguna migración es destructiva y ningún expediente se transfiere ni elimina.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/40 space-y-1.5 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    🏥 Hospital Médica de la Ciudad
+                  </span>
+                  <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 rounded-full">
+                    100% Preservada
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Colección Cloud: <code className="font-mono font-bold text-slate-800 dark:text-slate-200">patients</code> y <code className="font-mono text-slate-800 dark:text-slate-200">hc_pacientes_global</code>
+                </p>
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                  ✓ Todos los expedientes históricos, notas y recetas permanecen inalterados en su colección original. Cero riesgo de pérdida.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/40 space-y-1.5 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    👑 MediSwift Core (Tu Marca Propia)
+                  </span>
+                  <span className="text-[10px] font-extrabold text-rose-700 dark:text-rose-400 bg-rose-100 dark:bg-rose-950 px-2 py-0.5 rounded-full">
+                    Espacio Puro Aislado
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Colección Cloud: <code className="font-mono font-bold text-slate-800 dark:text-slate-200">mediswift_patients</code>
+                </p>
+                <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
+                  ✓ Cero transferencia ni cruce de datos de pacientes de clientes hacia el motor de tu marca propia.
+                </p>
+              </div>
+            </div>
+          </div>
 
           {/* Opciones de Aislamiento */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

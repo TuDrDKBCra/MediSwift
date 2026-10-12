@@ -67,16 +67,38 @@ class TenantDatabaseBridge {
   }
 
   /**
-   * Obtiene el prefijo o colección raíz para aislamiento de datos.
-   * Si dos hospitales compartieran el mismo cluster físico por fallback,
-   * sus colecciones quedan automáticamente segregadas por namespace.
+   * Obtiene el namespace o colección raíz para aislamiento estricto de datos.
+   * Regla de protección de datos (/accidental-data-loss-prevention):
+   * 1. 'medicaciudad': Mantiene intactas las colecciones históricas ('patients', etc.) sin tocar ni perder nada.
+   * 2. 'mediswift-flagship' (marca pura): Aislado en 'mediswift_patients' (cero cruce ni transferencia).
+   * 3. Hospitales clientes adicionales: Aislados en 'hosp_{id}_{collection}'.
    */
   public getCollectionNamespace(baseCollection: string, tenant?: TenantProfile): string {
     const target = tenant || tenantService.getActiveTenant();
-    if (target.isNeutral || !target.database?.firestorePrefix) {
+    
+    // Caso 1: Hospital Médica de la Ciudad (preserva íntegramente la base de datos histórica)
+    if (target.id === 'medicaciudad') {
       return baseCollection;
     }
-    return `${target.database.firestorePrefix}_${baseCollection}`;
+
+    // Caso 2: Tronco Matriz / Marca Pura MediSwift de José (espacio independiente)
+    if (target.id === 'mediswift-flagship' || target.isNeutral) {
+      return `mediswift_${baseCollection}`;
+    }
+
+    // Caso 3: Hospitales clientes adicionales de la flota
+    const prefix = target.database?.firestorePrefix || `hosp_${target.id}`;
+    return `${prefix}_${baseCollection}`;
+  }
+
+  public isMedicaCiudad(tenant?: TenantProfile): boolean {
+    const target = tenant || tenantService.getActiveTenant();
+    return target.id === 'medicaciudad';
+  }
+
+  public isFlagship(tenant?: TenantProfile): boolean {
+    const target = tenant || tenantService.getActiveTenant();
+    return target.id === 'mediswift-flagship' || target.isNeutral;
   }
 
   /**

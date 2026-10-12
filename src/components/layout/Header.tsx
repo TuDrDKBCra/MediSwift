@@ -217,66 +217,120 @@ export function Header({
           </button>
 
           {/* Menú Desplegable flotante */}
+          {/* Menú Desplegable flotante del Administrador del Motor */}
           {tenantMenuOpen && (
-            <div className="absolute top-full left-0 mt-1.5 w-72 sm:w-80 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-slate-700/80 shadow-2xl z-50 text-slate-100 p-2 space-y-1 animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-[#7CB342]" /> Hospitales & Marcas
+            <div className="absolute top-full left-0 mt-1.5 w-80 sm:w-88 rounded-2xl bg-slate-900/98 backdrop-blur-xl border border-slate-700/80 shadow-2xl z-50 text-slate-100 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-150">
+              <div className="px-3 py-2 border-b border-slate-800/80 flex items-center justify-between">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <Building2 className="w-4 h-4 text-rose-400" /> Marcas & Entornos Médicos
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-teal-300">
-                  {fleet.length} Disponibles
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                  Modo Administrador
                 </span>
               </div>
 
-              <div className="max-h-64 overflow-y-auto space-y-1 py-1">
-                {fleet.map((t) => {
-                  const isCurrent = activeTenant.id === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        switchTenant(t.id);
-                        setTenantMenuOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition text-xs cursor-pointer ${
-                        isCurrent
-                          ? 'bg-blue-600/30 text-white font-bold border border-blue-500/40'
-                          : 'hover:bg-white/10 text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className="w-3 h-3 rounded-full shrink-0 border border-black/20"
-                          style={{ backgroundColor: t.theme.primary }}
-                        />
-                        <div className="truncate">
-                          <p className="font-bold truncate text-slate-100">{t.name}</p>
-                          <p className="text-[10px] text-slate-400 truncate">
-                            {t.location} · {t.isNeutral ? 'Tronco Matriz' : 'Rama Hospitalaria'}
-                          </p>
+              {/* Sección 1: Tu Marca Propia / Motor Maestro */}
+              <div className="space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-400/90 px-2 block">
+                  👑 Tu Marca Propia (Motor Maestro)
+                </span>
+                {fleet
+                  .filter((t) => t.isNeutral || t.id === 'mediswift-flagship')
+                  .map((t) => {
+                    const isCurrent = activeTenant.id === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          switchTenant(t.id);
+                          setTenantMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition text-xs cursor-pointer ${
+                          isCurrent
+                            ? 'bg-rose-950/60 text-white font-bold border border-rose-500/50 shadow-inner'
+                            : 'hover:bg-white/10 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className="w-3.5 h-3.5 rounded-full shrink-0 border border-rose-400/60 shadow-xs"
+                            style={{ backgroundColor: t.theme.primary }}
+                          />
+                          <div className="truncate">
+                            <p className="font-extrabold truncate text-white flex items-center gap-1.5">
+                              {t.name}
+                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-bold">
+                                Puro
+                              </span>
+                            </p>
+                            <p className="text-[10px] text-slate-400 truncate">
+                              Plataforma Independiente · Cero cruce de datos
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      {isCurrent && (
-                        <Check className="w-4 h-4 text-[#7CB342] shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
+                        {isCurrent && <Check className="w-4 h-4 text-rose-400 shrink-0" />}
+                      </button>
+                    );
+                  })}
               </div>
 
+              {/* Sección 2: Hospitales Clientes a los que das servicio */}
+              <div className="pt-1.5 border-t border-slate-800/80 space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400/90 px-2 block">
+                  🏥 Hospitales Clientes a los que das servicio ({fleet.filter((t) => !t.isNeutral && t.id !== 'mediswift-flagship').length})
+                </span>
+                <div className="max-h-52 overflow-y-auto space-y-1 pr-1">
+                  {fleet
+                    .filter((t) => !t.isNeutral && t.id !== 'mediswift-flagship')
+                    .map((t) => {
+                      const isCurrent = activeTenant.id === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            switchTenant(t.id);
+                            setTenantMenuOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition text-xs cursor-pointer ${
+                            isCurrent
+                              ? 'bg-sky-950/60 text-white font-bold border border-sky-500/50 shadow-inner'
+                              : 'hover:bg-white/10 text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/20"
+                              style={{ backgroundColor: t.theme.primary }}
+                            />
+                            <div className="truncate">
+                              <p className="font-bold truncate text-slate-100">{t.name}</p>
+                              <p className="text-[10px] text-slate-400 truncate">
+                                {t.location} · Base de datos segregada
+                              </p>
+                            </div>
+                          </div>
+                          {isCurrent && <Check className="w-4 h-4 text-sky-400 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+
+              {/* Sección 3: Acciones de Gestión de Marca y Motor */}
               {(allowedSections.includes('ceo_console') || isAdminAccount) && (
-                <div className="pt-1.5 border-t border-slate-800">
+                <div className="pt-2 border-t border-slate-800/80">
                   <button
                     type="button"
                     onClick={() => {
                       onSectionChange('ceo_console');
                       setTenantMenuOpen(false);
                     }}
-                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-white/15 transition cursor-pointer"
+                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-white/15 border border-white/10 transition cursor-pointer"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#7CB342]" />
-                    Administrar Ecosistema en Consola CEO
+                    <ShieldCheck className="w-4 h-4 text-rose-400" />
+                    Consola Maestra CEO (Configurar Marcas & Colores)
                   </button>
                 </div>
               )}

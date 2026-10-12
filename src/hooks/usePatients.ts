@@ -10,6 +10,8 @@ import { AcheSwiftSyncService } from '../services/acheSwiftSyncService';
 import { acheSwiftToMediSwiftPatient, mediSwiftToAcheSwiftFormData, type AcheSwiftFormData } from '../utils/acheSwiftAdapter';
 import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import type { AuditAction } from '../types';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { tenantService } from '../services/tenantService';
 
 const PRIORITY_ORDER = { Rojo: 1, Naranja: 2, Amarillo: 3, Verde: 4, Azul: 5 } as const;
 
@@ -79,8 +81,16 @@ export function usePatients(user: User | null) {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
   const patientMapRef = useRef<Map<string, Patient>>(new Map());
   const didReconcileRef = useRef(false);
+
+  // Escuchar cambios de hospital/marca seleccionada en el sistema
+  useEffect(() => {
+    return tenantService.subscribe((t) => {
+      setActiveTenantId(t.id);
+    });
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -91,10 +101,23 @@ export function usePatients(user: User | null) {
     }
 
     setLoading(true);
+    patientMapRef.current.clear();
+    setPatients([]);
 
-    // 0. Cargar y combinar inicialmente cualquier paciente guardado en localStorage de Ache-Swift
+    const tenant = tenantService.getActiveTenant();
+    const isMedicaCiudad = tenant.id === 'medicaciudad';
+    const isFlagship = tenant.id === 'mediswift-flagship' || tenant.isNeutral;
+    const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+
+    // 0. Cargar y combinar inicialmente datos locales correspondientes al tenant activo
     try {
-      ['hc_historial', 'hc_historial_v1', 'mediswift_patients', 'cola_recepcion'].forEach((k) => {
+      const localKeys = isMedicaCiudad
+        ? ['hc_historial', 'hc_historial_v1', 'cola_recepcion']
+        : isFlagship
+          ? ['mediswift_patients', 'mediswift_cola_recepcion']
+          : [`${targetCollection}_cache`];
+
+      localKeys.forEach((k) => {
         const stored = localStorage.getItem(k);
         if (stored) {
           try {
@@ -119,9 +142,9 @@ export function usePatients(user: User | null) {
       setPatients(sortPatients(Array.from(patientMapRef.current.values())));
     } catch (e) {}
 
-    // 1. Escuchar la colección principal /patients
+    // 1. Escuchar la colección correspondiente al hospital/marca activo
     const unsubPatients = onSnapshot(
-      collection(db, 'patients'),
+      collection(db, targetCollection),
       (snapshot) => {
         snapshot.forEach((d) => {
           patientMapRef.current.set(d.id, { id: d.id, ...d.data() } as Patient);
@@ -129,7 +152,7 @@ export function usePatients(user: User | null) {
         setPatients(sortPatients(Array.from(patientMapRef.current.values())));
         setSyncError(null);
         setLoading(false);
-        if (!didReconcileRef.current) {
+        if (!didReconcileRef.current && isMedicaCiudad) {
           didReconcileRef.current = true;
           const snapshotPatients = Array.from(patientMapRef.current.values());
           AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, snapshotPatients).catch((err) => {
@@ -138,7 +161,7 @@ export function usePatients(user: User | null) {
         }
       },
       (err) => {
-        console.error('Firestore patients:', err);
+        console.error(`Firestore ${targetCollection}:`, err);
         setSyncError(
           firestoreErrorMessage(
             err,
@@ -149,70 +172,76 @@ export function usePatients(user: User | null) {
       },
     );
 
-    // 2. Espejo hc_pacientes_global de MediSwift: alta y actualización por rev.
-    const applyCloudPatient = (patient: Patient) => {
-      patientMapRef.current.set(patient.id, patient);
-      setPatients(sortPatients(Array.from(patientMapRef.current.values())));
-    };
-    const unsubHcGlobal = onSnapshot(
-      collection(db, 'hc_pacientes_global'),
-      (snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-          if (change.type === 'removed') return;
-          const patientId = change.doc.id;
-          const raw = change.doc.data() as Record<string, unknown>;
-          const existing = patientMapRef.current.get(patientId);
-          void AcheSwiftSyncService.ingestAcheSwiftCloudPayload(db, patientId, raw, existing || null).then((converted) => {
-            if (converted) applyCloudPatient(converted);
-          }).catch((err) => {
-            console.warn('Persistir HC AcheSwift en /patients:', err);
+    // 2. Espejo hc_pacientes_global y cola (exclusivo para Hospital Médica de la Ciudad)
+    let unsubHcGlobal = () => {};
+    let unsubAcheCloud = () => {};
+    let unsubCola = () => {};
+
+    if (isMedicaCiudad) {
+      const applyCloudPatient = (patient: Patient) => {
+        patientMapRef.current.set(patient.id, patient);
+        setPatients(sortPatients(Array.from(patientMapRef.current.values())));
+      };
+      unsubHcGlobal = onSnapshot(
+        collection(db, 'hc_pacientes_global'),
+        (snapshot) => {
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === 'removed') return;
+            const patientId = change.doc.id;
+            const raw = change.doc.data() as Record<string, unknown>;
+            const existing = patientMapRef.current.get(patientId);
+            void AcheSwiftSyncService.ingestAcheSwiftCloudPayload(db, patientId, raw, existing || null).then((converted) => {
+              if (converted) applyCloudPatient(converted);
+            }).catch((err) => {
+              console.warn('Persistir HC AcheSwift en /patients:', err);
+            });
           });
-        });
-      },
-      (err) => {
-        console.warn('Firestore hc_pacientes_global listener:', err);
-      },
-    );
+        },
+        (err) => {
+          console.warn('Firestore hc_pacientes_global listener:', err);
+        },
+      );
 
-    // 2b. Nube nativa de AcheSwift (proyecto ache-swift): el alta allá llega acá.
-    const unsubAcheCloud = AcheSwiftSyncService.startAcheSwiftCloudListener(
-      db,
-      (id) => patientMapRef.current.get(id),
-      applyCloudPatient,
-    );
+      unsubAcheCloud = AcheSwiftSyncService.startAcheSwiftCloudListener(
+        db,
+        (id) => patientMapRef.current.get(id),
+        applyCloudPatient,
+      );
 
-    // 3. Escuchar en tiempo real la colección /cola_recepcion
-    const unsubCola = onSnapshot(
-      collection(db, 'cola_recepcion'),
-      (snapshot) => {
-        let changed = false;
-        snapshot.forEach((d) => {
-          const raw = d.data() as Record<string, unknown>;
-          const asData = { ...raw, ...((raw.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
-          const patientId = d.id;
-          asData.id = patientId;
-          if (raw.paciente && !asData.nombre) asData.nombre = String(raw.paciente);
-          const existing = patientMapRef.current.get(patientId);
-          if (!existing) {
-            const converted = acheSwiftToMediSwiftPatient(asData, existing);
-            converted.id = patientId;
-            patientMapRef.current.set(patientId, converted);
-            changed = true;
+      unsubCola = onSnapshot(
+        collection(db, 'cola_recepcion'),
+        (snapshot) => {
+          let changed = false;
+          snapshot.forEach((d) => {
+            const raw = d.data() as Record<string, unknown>;
+            const asData = { ...raw, ...((raw.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
+            const patientId = d.id;
+            asData.id = patientId;
+            if (raw.paciente && !asData.nombre) asData.nombre = String(raw.paciente);
+            const existing = patientMapRef.current.get(patientId);
+            if (!existing) {
+              const converted = acheSwiftToMediSwiftPatient(asData, existing);
+              converted.id = patientId;
+              patientMapRef.current.set(patientId, converted);
+              changed = true;
+            }
+          });
+          if (changed) {
+            setPatients(sortPatients(Array.from(patientMapRef.current.values())));
           }
-        });
-        if (changed) {
-          setPatients(sortPatients(Array.from(patientMapRef.current.values())));
-        }
-      },
-      (err) => {
-        console.warn('Firestore cola_recepcion listener:', err);
-      },
-    );
+        },
+        (err) => {
+          console.warn('Firestore cola_recepcion listener:', err);
+        },
+      );
+    }
 
-    // 4. Iniciar el listener global de BroadcastChannel para Ache-Swift
+    // 4. Iniciar el listener global de BroadcastChannel para Ache-Swift (solo si es Médica de la Ciudad)
     const unsubGlobalSync = AcheSwiftSyncService.startGlobalSyncListener(db, (updatedPatient) => {
-      patientMapRef.current.set(updatedPatient.id, updatedPatient);
-      setPatients(sortPatients(Array.from(patientMapRef.current.values())));
+      if (isMedicaCiudad) {
+        patientMapRef.current.set(updatedPatient.id, updatedPatient);
+        setPatients(sortPatients(Array.from(patientMapRef.current.values())));
+      }
     });
 
     return () => {
@@ -222,7 +251,7 @@ export function usePatients(user: User | null) {
       unsubCola();
       unsubGlobalSync();
     };
-  }, [user]);
+  }, [user, activeTenantId]);
 
   const savePatient = useCallback(
     async (
@@ -271,22 +300,28 @@ export function usePatients(user: User | null) {
         updatedAt: serverTimestamp(),
       } as Record<string, unknown>);
 
+      const tenant = tenantService.getActiveTenant();
+      const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+      const isMedicaCiudad = tenant.id === 'medicaciudad';
+
       try {
-        await setDoc(doc(db, 'patients', updatedPatient.id), payload, { merge: true });
+        await setDoc(doc(db, targetCollection, updatedPatient.id), payload, { merge: true });
         
-        // Sincronización continua de base de datos con Ache-Swift (hc_pacientes_global y localStorage)
-        const fullMerged = {
-          ...patientMapRef.current.get(updatedPatient.id),
-          ...updatedPatient,
-          ...auditFields,
-          ...(bitacora ? { bitacora } : {}),
-          rev,
-        } as Patient;
-        AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev);
-        if (!AcheSwiftSyncService.isEmbedPatient(updatedPatient.id)) {
-          AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev);
+        // Sincronización continua con Ache-Swift solo para Hospital Médica de la Ciudad
+        if (isMedicaCiudad) {
+          const fullMerged = {
+            ...patientMapRef.current.get(updatedPatient.id),
+            ...updatedPatient,
+            ...auditFields,
+            ...(bitacora ? { bitacora } : {}),
+            rev,
+          } as Patient;
+          AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev);
+          if (!AcheSwiftSyncService.isEmbedPatient(updatedPatient.id)) {
+            AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev);
+          }
+          syncPatientToLocalStorageHistorial(fullMerged, rev);
         }
-        syncPatientToLocalStorageHistorial(fullMerged, rev);
       } catch (err) {
         console.error('savePatient failed:', err);
         throw new Error(firestoreErrorMessage(err));
@@ -333,8 +368,11 @@ export function usePatients(user: User | null) {
         anuladoMotivo: meta?.motivo || 'Anulado por el usuario',
         bitacora,
       };
+      const tenant = tenantService.getActiveTenant();
+      const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+
       try {
-        await setDoc(doc(db, 'patients', id), stripUndefined({ ...patch, rev: Date.now() }), { merge: true });
+        await setDoc(doc(db, targetCollection, id), stripUndefined({ ...patch, rev: Date.now() }), { merge: true });
         const merged = { ...existing, ...patch } as Patient;
         patientMapRef.current.set(id, merged);
         setPatients((prev) => prev.map((p) => (p.id === id ? merged : p)));
@@ -365,8 +403,12 @@ export function usePatients(user: User | null) {
         anuladoMotivo: undefined,
         bitacora,
       };
+
+      const tenant = tenantService.getActiveTenant();
+      const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+
       await setDoc(
-        doc(db, 'patients', id),
+        doc(db, targetCollection, id),
         {
           anulado: false,
           anuladoAt: deleteField(),
@@ -392,6 +434,9 @@ export function usePatients(user: User | null) {
       if (!user) throw new Error('Sin sesión activa. Vuelva a iniciar sesión.');
       if (!ids || ids.length === 0) return;
 
+      const tenant = tenantService.getActiveTenant();
+      const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+
       // Firestore limita los batches a 500 operaciones
       const BATCH_SIZE = 250;
       for (let i = 0; i < ids.length; i += BATCH_SIZE) {
@@ -407,7 +452,7 @@ export function usePatients(user: User | null) {
             detalle: 'Anulación masiva (el registro se conserva)',
           });
           batch.set(
-            doc(db, 'patients', id),
+            doc(db, targetCollection, id),
             stripUndefined({
               anulado: true,
               anuladoAt: at,

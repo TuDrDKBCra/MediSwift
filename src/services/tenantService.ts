@@ -14,11 +14,11 @@ export const FLAGSHIP_TENANT: TenantProfile = {
   logoUrl: '/mediswift-logo.png',
   isNeutral: true,
   theme: {
-    primary: '#0B2F64',   // Deep Navy oficial MediSwift
-    accent: '#7CB342',    // Electric Lime oficial MediSwift
-    navy: '#071527',
-    bgLight: '#F8FAFC',
-    bgDark: '#081325',
+    primary: '#541220',   // Dúo Borgoña Vital: Deep Wine oficial MediSwift
+    accent: '#E11D48',    // Carmesí Rubí oficial MediSwift
+    navy: '#1E0810',      // Vino Oscuro de Cabecera
+    bgLight: '#FDF8F9',
+    bgDark: '#0C0305',
     fontFamily: 'plus-jakarta',
     mode: 'system',
     contrast: 'standard',
@@ -119,7 +119,25 @@ class TenantService {
       } catch (err) {
         console.warn('[TenantService] No se pudo guardar registro inicial:', err);
       }
+    } else {
+      // Auto-sincronizar el flagship tenant a la paleta Borgoña-Rubí oficial elegida
+      const flagshipIdx = registry.findIndex((t) => t.id === 'mediswift-flagship');
+      if (flagshipIdx >= 0) {
+        const flagship = registry[flagshipIdx];
+        if (flagship.theme.primary !== FLAGSHIP_TENANT.theme.primary) {
+          flagship.theme = { ...FLAGSHIP_TENANT.theme };
+          registry[flagshipIdx] = flagship;
+          try {
+            localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(registry));
+          } catch {}
+        }
+      }
     }
+  }
+
+  public isFlagship(tenantId?: string): boolean {
+    const id = tenantId || this.getActiveTenant().id;
+    return id === 'mediswift-flagship';
   }
 
   public getRegistry(): TenantProfile[] {
