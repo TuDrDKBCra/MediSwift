@@ -21,7 +21,15 @@ import {
   Sparkles,
   ExternalLink,
   Crown,
+  Clipboard,
+  RotateCcw,
+  Link as LinkIcon,
 } from 'lucide-react';
+import {
+  cleanImageSource,
+  extractFromClipboardEvent,
+  pasteImageOrUrlFromClipboard,
+} from '../utils/imageInputHelper';
 import { useTenant } from '../hooks/useTenant';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { getContrastTextColor, getContrastRatio } from '../utils/contrast';
@@ -823,21 +831,114 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
             </div>
 
             {/* Logotipo */}
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-              <label className="font-bold text-slate-700 dark:text-slate-300 text-xs block mb-1">
-                URL o Path del Logotipo Institucional
-              </label>
-              <input
-                type="text"
-                value={editingTenant.logoUrl || ''}
-                placeholder="Ej. /mediswift-logo.png o https://..."
-                onChange={(e) =>
-                  setEditingTenant({ ...editingTenant, logoUrl: e.target.value })
-                }
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
-              />
-              <p className="text-[11px] text-slate-500 mt-1">
-                Si se deja vacío, la interfaz presentará automáticamente el logotipo oficial de MediSwift con adaptación automática de fondo.
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="font-bold text-slate-700 dark:text-slate-300 text-xs block">
+                  URL o Path del Logotipo Institucional
+                </label>
+                {editingTenant.logoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTenant({ ...editingTenant, logoUrl: '' });
+                      if (onNotify) onNotify('Logotipo restablecido al oficial de MediSwift.', 'warning');
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500 hover:text-rose-600 transition"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Restablecer a Oficial
+                  </button>
+                )}
+              </div>
+
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
+                  <LinkIcon className="w-3.5 h-3.5" />
+                </div>
+                <input
+                  type="text"
+                  value={editingTenant.logoUrl?.startsWith('data:') ? 'Imagen cargada en memoria (Base64)' : (editingTenant.logoUrl || '')}
+                  placeholder="Pega aquí la URL o path (ej. https://... o /logos/hospital.png)"
+                  onChange={(e) => {
+                    const cleaned = cleanImageSource(e.target.value);
+                    setEditingTenant({ ...editingTenant, logoUrl: cleaned });
+                  }}
+                  onPaste={async (e) => {
+                    const extracted = await extractFromClipboardEvent(e);
+                    if (extracted && extracted.value) {
+                      e.preventDefault();
+                      setEditingTenant({ ...editingTenant, logoUrl: extracted.value });
+                      if (onNotify) {
+                        onNotify(
+                          extracted.type === 'image'
+                            ? '¡Imagen pegada directamente desde el portapapeles!'
+                            : 'Logotipo actualizado desde el enlace o path pegado.',
+                          'success'
+                        );
+                      }
+                    }
+                  }}
+                  className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
+                  title="Pega aquí la URL, ruta local o presiona Ctrl+V con una imagen copiada"
+                />
+              </div>
+
+              {/* Botones de acción rápida: Pegar Portapapeles y Subir Archivo */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await pasteImageOrUrlFromClipboard();
+                    if (res && res.value) {
+                      setEditingTenant({ ...editingTenant, logoUrl: res.value });
+                      if (onNotify) {
+                        onNotify(
+                          res.type === 'image'
+                            ? '¡Imagen pegada desde el portapapeles con éxito!'
+                            : `Enlace/path asignado: ${res.value.slice(0, 45)}...`,
+                          'success'
+                        );
+                      }
+                    } else {
+                      if (onNotify) onNotify('No se detectó ninguna imagen o enlace en el portapapeles.', 'warning');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-bold transition shadow-2xs cursor-pointer"
+                  title="Pega una imagen o URL directamente del portapapeles"
+                >
+                  <Clipboard className="w-3.5 h-3.5 text-[#E11D48]" />
+                  <span>Pegar Enlace / Imagen</span>
+                </button>
+
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300 text-[11px] font-semibold transition cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Subir archivo...</span>
+                  <input
+                    type="file"
+                    accept="image/svg+xml,image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 2.5 * 1024 * 1024) {
+                        if (onNotify) onNotify('El archivo supera 2.5 MB.', 'error');
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = (event) => {
+                        const result = event.target?.result as string;
+                        if (result) {
+                          setEditingTenant({ ...editingTenant, logoUrl: result });
+                          if (onNotify) onNotify('Logotipo cargado en memoria.', 'success');
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              </div>
+
+              <p className="text-[11px] text-slate-500">
+                Puedes pegar una URL web (<code className="text-[10px]">https://...</code>), una ruta (<code className="text-[10px]">/logo.png</code>) o presionar <kbd className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border text-[10px]">Ctrl+V</kbd> con cualquier imagen copiada.
               </p>
             </div>
           </div>

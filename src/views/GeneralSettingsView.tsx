@@ -39,6 +39,12 @@ import {
   RotateCcw,
   FileText,
 } from '../constants/icons';
+import { Clipboard, Link as LinkIcon } from 'lucide-react';
+import {
+  cleanImageSource,
+  extractFromClipboardEvent,
+  pasteImageOrUrlFromClipboard,
+} from '../utils/imageInputHelper';
 import { AseguradorasAdminView } from './AseguradorasAdminView';
 import { EspecialidadesAdminPanel } from '../components/admin/EspecialidadesAdminPanel';
 import { RoleAccessMatrix } from '../components/admin/RoleAccessMatrix';
@@ -725,11 +731,11 @@ export function GeneralSettingsView({
                     </div>
                   </div>
 
-                  {/* Herramientas de Carga y URL */}
+                  {/* Herramientas de Carga, Pegado Directo y URL */}
                   <div className="flex flex-wrap items-center gap-2.5 pt-1">
                     <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-mdc-teal hover:bg-teal-600 text-white text-xs font-bold cursor-pointer transition shadow-xs">
                       <Upload className="w-3.5 h-3.5" />
-                      <span>Subir Logotipo (SVG / PNG / JPG)</span>
+                      <span>Subir Imagen (SVG / PNG / JPG)</span>
                       <input
                         type="file"
                         accept="image/svg+xml,image/png,image/jpeg,image/webp"
@@ -754,6 +760,30 @@ export function GeneralSettingsView({
                       />
                     </label>
 
+                    {/* Botón Pegar Directo desde Portapapeles (Ctrl+V con 1 clic) */}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await pasteImageOrUrlFromClipboard();
+                        if (res && res.value) {
+                          patch({ hospitalLogoUrl: res.value });
+                          onNotify(
+                            res.type === 'image'
+                              ? '¡Imagen pegada desde el portapapeles con éxito!'
+                              : `Enlace/path asignado: ${res.value.slice(0, 45)}...`,
+                            'success'
+                          );
+                        } else {
+                          onNotify('No se detectó ninguna imagen o enlace en el portapapeles.', 'warning');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 text-xs font-bold transition shadow-2xs"
+                      title="Pega directamente una imagen copiada o enlace URL/path desde tu portapapeles"
+                    >
+                      <Clipboard className="w-3.5 h-3.5 text-mdc-teal" />
+                      <span>Pegar Enlace / Imagen</span>
+                    </button>
+
                     {local.hospitalLogoUrl && (
                       <button
                         type="button"
@@ -768,13 +798,33 @@ export function GeneralSettingsView({
                       </button>
                     )}
 
-                    <div className="flex-1 min-w-[200px]">
+                    <div className="flex-1 min-w-[240px] relative">
+                      <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
+                        <LinkIcon className="w-3.5 h-3.5" />
+                      </div>
                       <input
-                        type="url"
-                        value={local.hospitalLogoUrl.startsWith('data:') ? '' : local.hospitalLogoUrl}
-                        onChange={(e) => patch({ hospitalLogoUrl: e.target.value })}
-                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
-                        placeholder="O ingresa URL directa de imagen: https://..."
+                        type="text"
+                        value={local.hospitalLogoUrl.startsWith('data:') ? 'Imagen cargada en memoria (Base64)' : local.hospitalLogoUrl}
+                        onChange={(e) => {
+                          const cleaned = cleanImageSource(e.target.value);
+                          patch({ hospitalLogoUrl: cleaned });
+                        }}
+                        onPaste={async (e) => {
+                          const extracted = await extractFromClipboardEvent(e);
+                          if (extracted && extracted.value) {
+                            e.preventDefault();
+                            patch({ hospitalLogoUrl: extracted.value });
+                            onNotify(
+                              extracted.type === 'image'
+                                ? '¡Imagen pegada directamente desde el portapapeles!'
+                                : 'Logotipo actualizado desde el enlace o path pegado.',
+                              'success'
+                            );
+                          }
+                        }}
+                        className={`w-full pl-8 pr-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                        placeholder="Pega aquí la URL o path de la imagen (ej. https://... o /logos/hospital.png)"
+                        title="Puedes presionar Ctrl+V aquí para pegar una imagen directa o URL"
                       />
                     </div>
                   </div>
