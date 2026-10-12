@@ -75,7 +75,7 @@ export const CONFIGURABLE_SECTIONS: AppSection[] = [
   'reportes',
 ];
 
-const LOCKED_SECTIONS: AppSection[] = ['apariencia', 'configuracion', 'usuarios'];
+const LOCKED_SECTIONS: AppSection[] = ['apariencia', 'configuracion', 'usuarios', 'ceo_console'];
 const CLINICAL_FOR_HOME: AppSection[] = [
   'agenda',
   'urgencias',
@@ -292,6 +292,9 @@ export function getAllowedTabs(role: UserRole): ClinicalTabId[] {
 }
 
 export function canAccessSection(role: UserRole, section: AppSection): boolean {
+  if (section === 'ceo_console') {
+    return role === 'administradora' || role === 'director';
+  }
   return resolveSections(role).includes(section);
 }
 
