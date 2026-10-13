@@ -18,6 +18,7 @@ import {
   mergePatientSignos,
 } from './hydrateAcheSwiftSheet';
 import { openHtmlInPrintWindow } from './printWindowHelper';
+import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 
 /**
  * Estilos CSS clonados fielmente de Ache-Swift (doc_hc)
@@ -529,6 +530,11 @@ export function printAcheSwiftHistoriaClinica(
   }
 
   const isMasculino = genero.toLowerCase().startsWith('m');
+  const activeInst = clinicalInstitutionService.getActiveInstitution();
+  const instName = firstNonEmpty(acheData.med_estab, activeInst.name, HOSPITAL_NAME);
+  const instAddress = firstNonEmpty(acheData.med_dom, activeInst.address, HOSPITAL_ADDRESS);
+  const instPhone = activeInst.phone ?? HOSPITAL_PHONE;
+  const instLogo = firstNonEmpty(acheData.institucion_logo, activeInst.logoUrl, HOSPITAL_LOGO_BASE64);
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -560,11 +566,11 @@ export function printAcheSwiftHistoriaClinica(
     <!-- Encabezado Membretado Oficial Ache-Swift -->
     <div class="header">
       <div class="logo-box">
-        <img src="${HOSPITAL_LOGO_BASE64}" alt="${escapeHtml(HOSPITAL_NAME)}">
+        <img src="${instLogo}" alt="${escapeHtml(instName)}">
       </div>
       <div>
         <h2>HISTORIA CLÍNICA</h2>
-        <p>${escapeHtml(HOSPITAL_NAME)} — Expediente Clínico NOM-004-SSA3-2012</p>
+        <p>${escapeHtml(instName)} — Expediente Clínico NOM-004-SSA3-2012</p>
       </div>
     </div>
 
@@ -841,11 +847,11 @@ export function printAcheSwiftHistoriaClinica(
         </div>
         <div class="firma-field">
           <label>Establecimiento</label>
-          <div class="val">${escapeHtml(HOSPITAL_NAME)}</div>
+          <div class="val">${escapeHtml(instName)}</div>
         </div>
         <div class="firma-field">
           <label>Domicilio del establecimiento</label>
-          <div class="val">${escapeHtml(HOSPITAL_ADDRESS)}</div>
+          <div class="val">${escapeHtml(instAddress)}</div>
         </div>
         <div class="firma-field" style="margin-top:12px;">
           <label>Sello institucional</label>
@@ -856,8 +862,8 @@ export function printAcheSwiftHistoriaClinica(
 
     <!-- Pie Oficial -->
     <div class="doc-footer-static">
-      <div style="font-weight:700;margin-bottom:2px;">${escapeHtml(HOSPITAL_NAME)}</div>
-      <div>Dirección: ${escapeHtml(HOSPITAL_ADDRESS)} · Teléfono: ${escapeHtml(HOSPITAL_PHONE)}</div>
+      <div style="font-weight:700;margin-bottom:2px;">${escapeHtml(instName)}</div>
+      <div>${instAddress ? `Dirección: ${escapeHtml(instAddress)}` : ''}${instAddress && instPhone ? ' · ' : ''}${instPhone ? `Teléfono: ${escapeHtml(instPhone)}` : ''}</div>
       <div style="margin-top:4px;font-size:9px;color:#64748b;">Confidencialidad amparada bajo la NOM-004-SSA3-2012 del Expediente Clínico</div>
     </div>
   </div>

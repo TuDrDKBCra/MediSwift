@@ -1,10 +1,15 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { BaseSectionProps } from './types';
 import {
   HOSPITAL_NAME,
   HOSPITAL_ADDRESS,
   HOSPITAL_PHONE,
 } from '../../../constants/hospitalBranding';
+import {
+  clinicalInstitutionService,
+  INSTITUTION_CHANGED_EVENT,
+  type ClinicalInstitution,
+} from '../../../services/clinicalInstitutionService';
 
 export const Section14Firma: React.FC<BaseSectionProps> = ({
   data,
@@ -12,6 +17,23 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
   readOnly,
   printPreviewMode,
 }) => {
+  const [inst, setInst] = useState<ClinicalInstitution>(() =>
+    clinicalInstitutionService.getActiveInstitution(),
+  );
+
+  useEffect(() => {
+    const onUpdate = () => {
+      const next = clinicalInstitutionService.getActiveInstitution();
+      setInst(next);
+    };
+    window.addEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
+    return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
+  }, []);
+
+  const estabName = data.med_estab || inst.name || HOSPITAL_NAME;
+  const estabAddress = data.med_dom || inst.address || HOSPITAL_ADDRESS;
+  const estabPhone = inst.phone ?? HOSPITAL_PHONE;
+
   return (
     <div className="as-section-group" id="sec-firma">
       <div className="as-sec">14. MÉDICO TRATANTE</div>
@@ -111,12 +133,12 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
 
           <label>Establecimiento / Consultorio</label>
           {printPreviewMode ? (
-            <div className="as-val">{data.med_estab || HOSPITAL_NAME}</div>
+            <div className="as-val">{estabName}</div>
           ) : (
             <input
               type="text"
               name="med_estab"
-              value={data.med_estab || HOSPITAL_NAME}
+              value={estabName}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_estab', e.target.value)}
             />
@@ -124,12 +146,12 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
 
           <label>Domicilio del establecimiento</label>
           {printPreviewMode ? (
-            <div className="as-val text-[11px]">{data.med_dom || HOSPITAL_ADDRESS}</div>
+            <div className="as-val text-[11px]">{estabAddress}</div>
           ) : (
             <input
               type="text"
               name="med_dom"
-              value={data.med_dom || HOSPITAL_ADDRESS}
+              value={estabAddress}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_dom', e.target.value)}
             />
@@ -144,9 +166,11 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
 
       {/* Pie de página institucional */}
       <div className="as-footer">
-        <div className="font-bold">{HOSPITAL_NAME}</div>
+        <div className="font-bold">{estabName}</div>
         <div>
-          Dirección: {HOSPITAL_ADDRESS} · {HOSPITAL_PHONE}
+          {estabAddress ? `Dirección: ${estabAddress}` : ''}
+          {estabAddress && estabPhone ? ' · ' : ''}
+          {estabPhone}
         </div>
         <div className="text-[9px] text-slate-500 mt-1">
           Documento Médico Confidencial sujeto a NOM-004-SSA3-2012 y NOM-024-SSA3-2012

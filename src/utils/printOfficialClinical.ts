@@ -37,6 +37,7 @@ import {
   HOSPITAL_PHONE,
   HOSPITAL_TAGLINE,
 } from '../constants/hospitalBranding';
+import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 import { ALL_CLINICAL_TEMPLATES } from '../constants/clinicalTemplates';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
@@ -196,10 +197,18 @@ function asBlock(label: string, value?: string): string {
   return `<div class="as-block-label">${escapeHtml(label)}</div><div class="as-block-body">${escapeHtml(value || '')}</div>`;
 }
 function asHeader(title: string): string {
-  return `<div class="as-header"><img src="${HOSPITAL_LOGO_BASE64}" alt="${escapeHtml(HOSPITAL_NAME)}"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(HOSPITAL_NAME)} — ${escapeHtml(HOSPITAL_TAGLINE.split('—')[0].trim())}</p></div>`;
+  const inst = clinicalInstitutionService.getActiveInstitution();
+  const logo = inst.logoUrl || HOSPITAL_LOGO_BASE64;
+  const name = inst.name || HOSPITAL_NAME;
+  const tagline = inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
+  return `<div class="as-header"><img src="${logo}" alt="${escapeHtml(name)}"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(name)}${tagline ? ` — ${escapeHtml(tagline)}` : ''}</p></div>`;
 }
 function asFooter(): string {
-  return `<div class="as-footer"><div style="font-weight:700">${escapeHtml(HOSPITAL_NAME)}</div><div>${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div><div style="font-size:9px;color:#555">Confidencial · ${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div></div>`;
+  const inst = clinicalInstitutionService.getActiveInstitution();
+  const name = inst.name || HOSPITAL_NAME;
+  const address = inst.address ?? HOSPITAL_ADDRESS;
+  const phone = inst.phone ?? HOSPITAL_PHONE;
+  return `<div class="as-footer"><div style="font-weight:700">${escapeHtml(name)}</div><div>${escapeHtml(address)}${address && phone ? ' · ' : ''}${escapeHtml(phone)}</div><div style="font-size:9px;color:#555">Confidencial · ${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div></div>`;
 }
 function asPatientId(patient: Patient): string {
   const sexo = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—';

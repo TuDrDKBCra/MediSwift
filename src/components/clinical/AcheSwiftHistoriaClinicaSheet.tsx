@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Patient } from '../../types';
 import type { NotaMedicaNom004 } from '../../types/nom004';
 import type { UserProfile } from '../../types/auth';
@@ -7,6 +7,11 @@ import {
   HOSPITAL_NAME,
   HOSPITAL_TAGLINE,
 } from '../../constants/hospitalBranding';
+import {
+  clinicalInstitutionService,
+  INSTITUTION_CHANGED_EVENT,
+  type ClinicalInstitution,
+} from '../../services/clinicalInstitutionService';
 import { LetterSheetCanvas } from './LetterSheetCanvas';
 import {
   useHistoriaClinicaState,
@@ -38,6 +43,7 @@ export interface AcheSwiftHistoriaClinicaSheetProps {
   onAutorellenarNeg?: () => void;
   printPreviewMode?: boolean;
   wrapWithCanvas?: boolean;
+  institution?: ClinicalInstitution;
 }
 
 export function AcheSwiftHistoriaClinicaSheet({
@@ -52,7 +58,22 @@ export function AcheSwiftHistoriaClinicaSheet({
   onAutorellenarNeg: _onAutorellenarNeg,
   printPreviewMode = false,
   wrapWithCanvas = true,
+  institution,
 }: AcheSwiftHistoriaClinicaSheetProps) {
+  const [localInst, setLocalInst] = useState<ClinicalInstitution>(() =>
+    institution || clinicalInstitutionService.getActiveInstitution(),
+  );
+
+  useEffect(() => {
+    if (institution) {
+      setLocalInst(institution);
+      return;
+    }
+    const onUpdate = () => setLocalInst(clinicalInstitutionService.getActiveInstitution());
+    window.addEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
+    return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
+  }, [institution]);
+
   const {
     data,
     isMale,
@@ -67,6 +88,10 @@ export function AcheSwiftHistoriaClinicaSheet({
     profile,
   );
 
+  const activeLogo = localInst?.logoUrl || logoMedicaCiudadUrl;
+  const activeName = localInst?.name || HOSPITAL_NAME;
+  const activeTagline = localInst?.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
+
   const documentContent = (
     <div
       className={`as-doc hc-sheet w-full ${
@@ -77,14 +102,14 @@ export function AcheSwiftHistoriaClinicaSheet({
       <div className="as-header">
         <div className="flex justify-center mb-1">
           <img
-            src={logoMedicaCiudadUrl}
-            alt={HOSPITAL_NAME}
-            style={{ maxHeight: '72px', width: 'auto' }}
+            src={activeLogo}
+            alt={activeName}
+            style={{ maxHeight: '72px', width: 'auto', objectFit: 'contain' }}
           />
         </div>
         <h2>HISTORIA CLÍNICA</h2>
         <p>
-          {HOSPITAL_NAME} — {HOSPITAL_TAGLINE.split('—')[0].trim()}
+          {activeName}{activeTagline ? ` — ${activeTagline}` : ''}
         </p>
       </div>
 

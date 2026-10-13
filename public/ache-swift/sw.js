@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20261003-hotfix-sin-respaldo';
+const CACHE = 'ache-swift-v20261012-instituciones';
 const PRECACHE = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const PRECACHE = [
   './hc-ped-rn.js',
   './medicos-catalog.js',
   './expediente-hub.js',
+  './instituciones-manager.js',
   './quality-suite.js',
   './boot-idle.js',
   './mobile-portrait.css',

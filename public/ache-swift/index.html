@@ -115,6 +115,7 @@
 <script src="./hc-ped-rn.js"></script>
 <script src="./medicos-catalog.js"></script>
 <script src="./expediente-hub.js"></script>
+<script src="./instituciones-manager.js"></script>
 <script src="./quality-suite.js" defer></script>
 <script src="./boot-idle.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -5069,7 +5070,8 @@ service cloud.firestore {
         <h3>📚 Catálogos</h3>
         <p>Aseguradoras, plantillas PDF de entrega e impresión.</p>
         <div class="config-actions">
-          <button type="button" class="config-primary" onclick="abrirGestorAseguradoras()">Aseguradoras y plantillas</button>
+          <button type="button" class="config-primary" onclick="abrirGestorInstituciones()">🏥 Instituciones y hospitales</button>
+          <button type="button" onclick="abrirGestorAseguradoras()">Aseguradoras y plantillas</button>
           <button type="button" onclick="cargarPlantillas()">Cargar plantillas PDF</button>
         </div>
       </article>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { SmartTextarea } from './SmartTextarea';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
@@ -10,10 +11,27 @@ import {
   HOSPITAL_PHONE,
   HOSPITAL_LEGAL_NOTE,
 } from '../../constants/hospitalBranding';
+import {
+  clinicalInstitutionService,
+  INSTITUTION_CHANGED_EVENT,
+  type ClinicalInstitution,
+} from '../../services/clinicalInstitutionService';
 import { ageLabel } from '../../utils/patientAge';
 import { displayFolio } from '../../utils/patientFolio';
 import { formatReceptionDateTime } from '../../utils/datetime';
 import { parseNotaFromPatient } from '../../types/nom004';
+
+function useActiveInstitution(): ClinicalInstitution {
+  const [inst, setInst] = useState<ClinicalInstitution>(() =>
+    clinicalInstitutionService.getActiveInstitution(),
+  );
+  useEffect(() => {
+    const sync = () => setInst(clinicalInstitutionService.getActiveInstitution());
+    window.addEventListener(INSTITUTION_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, sync);
+  }, []);
+  return inst;
+}
 
 interface Props {
   template: ClinicalTemplateDef;
@@ -88,12 +106,16 @@ function Field({
 }
 
 function Letterhead({ title, sub }: { title: string; sub?: string }) {
+  const inst = useActiveInstitution();
+  const logo = inst.logoUrl || logoMedicaCiudadUrl;
+  const name = inst.name || HOSPITAL_NAME;
+  const tagline = inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
   return (
     <div className="as-header">
-      <img src={logoMedicaCiudadUrl} alt={HOSPITAL_NAME} />
+      <img src={logo} alt={name} style={{ maxHeight: '72px', width: 'auto', objectFit: 'contain' }} />
       <h2>{title}</h2>
       <p>
-        {HOSPITAL_NAME} — {HOSPITAL_TAGLINE.split('—')[0].trim()}
+        {name}{tagline ? ` — ${tagline}` : ''}
       </p>
       {sub ? <p>{sub}</p> : null}
     </div>
@@ -206,11 +228,17 @@ function Signs({
 }
 
 function Footer() {
+  const inst = useActiveInstitution();
+  const name = inst.name || HOSPITAL_NAME;
+  const address = inst.address ?? HOSPITAL_ADDRESS;
+  const phone = inst.phone ?? HOSPITAL_PHONE;
   return (
     <div className="as-footer">
-      <div className="font-bold text-slate-800">{HOSPITAL_NAME}</div>
+      <div className="font-bold text-slate-800">{name}</div>
       <div>
-        {HOSPITAL_ADDRESS} · {HOSPITAL_PHONE}
+        {address}
+        {address && phone ? ' · ' : ''}
+        {phone}
       </div>
       <div className="text-[9px] text-slate-500">Confidencial</div>
     </div>
@@ -218,16 +246,24 @@ function Footer() {
 }
 
 function NomHeader({ title, subtitle, folio }: { title: string; subtitle: string; folio: string }) {
+  const inst = useActiveInstitution();
+  const logo = inst.logoUrl || logoMedicaCiudadUrl;
+  const name = inst.name || HOSPITAL_NAME;
+  const tagline = inst.tagline || HOSPITAL_TAGLINE;
+  const address = inst.address ?? HOSPITAL_ADDRESS;
+  const phone = inst.phone ?? HOSPITAL_PHONE;
   const fecha = new Date().toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
   return (
     <div className="nom-header">
       <div className="nom-header-left">
-        <img src={logoMedicaCiudadUrl} alt={HOSPITAL_NAME} />
+        <img src={logo} alt={name} style={{ maxHeight: '64px', width: 'auto', objectFit: 'contain' }} />
         <div>
-          <h1>{HOSPITAL_NAME}</h1>
-          <p>{HOSPITAL_TAGLINE}</p>
+          <h1>{name}</h1>
+          <p>{tagline}</p>
           <p>
-            {HOSPITAL_ADDRESS} · {HOSPITAL_PHONE}
+            {address}
+            {address && phone ? ' · ' : ''}
+            {phone}
           </p>
         </div>
       </div>
@@ -348,10 +384,13 @@ function NomSigns({
 }
 
 function NomFooter() {
+  const inst = useActiveInstitution();
+  const name = inst.name || HOSPITAL_NAME;
+  const tagline = inst.tagline || HOSPITAL_TAGLINE;
   return (
     <div className="nom-footer">
       <div>
-        <strong>{HOSPITAL_NAME}</strong> · {HOSPITAL_TAGLINE}
+        <strong>{name}</strong> · {tagline}
       </div>
       <div className="text-[9px] text-slate-400 uppercase mt-0.5">{HOSPITAL_LEGAL_NOTE}</div>
     </div>

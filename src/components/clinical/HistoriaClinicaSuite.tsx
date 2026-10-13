@@ -62,6 +62,11 @@ import { ClinicalErrorBoundary } from '../layout/ClinicalErrorBoundary';
 import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
 import { AcheSwiftHistoriaClinicaSheet } from './AcheSwiftHistoriaClinicaSheet';
+import { ClinicalInstitutionBar } from './ClinicalInstitutionBar';
+import {
+  clinicalInstitutionService,
+  type ClinicalInstitution,
+} from '../../services/clinicalInstitutionService';
 import { autorellenarNegadosAcheSwift } from './historia-clinica/useHistoriaClinicaState';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
@@ -151,6 +156,37 @@ export function HistoriaClinicaSuite(props: Props) {
     return 'hc';
   });
   const [isSplitInsuranceOpen, setIsSplitInsuranceOpen] = useState(false);
+  const [activeInstitution, setActiveInstitution] = useState<ClinicalInstitution>(() =>
+    clinicalInstitutionService.getActiveInstitution(),
+  );
+
+  const handleInstitutionChange = useCallback(
+    (inst: ClinicalInstitution, applyTemplate = false) => {
+      setActiveInstitution(inst);
+      setNota((prev) => ({
+        ...prev,
+        acheSwiftData: {
+          ...(prev.acheSwiftData || {}),
+          institucion_id: inst.id,
+          institucion_logo: inst.logoUrl,
+          institucion_plantilla_id: inst.templateId || 'hc',
+          med_estab: inst.name,
+          med_dom: inst.address || (prev.acheSwiftData?.med_dom as string) || '',
+        },
+      }));
+      if (applyTemplate && inst.templateId) {
+        const tpl = inst.templateId.trim();
+        if (tpl === 'hc' || tpl === 'nota_hc') {
+          setActiveDocumentId('hc');
+        } else if (ALL_CLINICAL_TEMPLATES.some((t) => t.id === tpl)) {
+          setActiveDocumentId(tpl);
+        } else if (tpl.toLowerCase().includes('qualitas') || tpl.toLowerCase().includes('chubb')) {
+          setIsSplitInsuranceOpen(true);
+        }
+      }
+    },
+    [],
+  );
   const [customFormatValues, setCustomFormatValues] = useState<Record<string, Record<string, string>>>(() => {
     const initial: Record<string, Record<string, string>> = {};
     ALL_CLINICAL_TEMPLATES.forEach((t) => {
@@ -1935,6 +1971,11 @@ export function HistoriaClinicaSuite(props: Props) {
 
             <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'lg:grid-cols-2 gap-4' : 'gap-3'} items-start`}>
               <div className="min-w-0 w-full space-y-3">
+                <ClinicalInstitutionBar
+                  activeInstitution={activeInstitution}
+                  onInstitutionChange={handleInstitutionChange}
+                  readOnly={fieldsLocked}
+                />
                 {activeTemplateDef ? (
                   <LetterSheetCanvas id="print-area">
                     <div className="space-y-3">
@@ -1962,6 +2003,7 @@ export function HistoriaClinicaSuite(props: Props) {
                     readOnly={fieldsLocked}
                     onAutorellenarNeg={handleAutorellenarNeg}
                     printPreviewMode={false}
+                    institution={activeInstitution}
                   />
                 )}
               </div>
