@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Theme, Patient } from '../../types';
 import { CheckCircle, ShieldCheck, Check } from '../../constants/icons';
+import { PanelLeftClose } from 'lucide-react';
 import { allergyAlertText } from '../../utils/patientAllergies';
 
 export interface SectionNavItem {
@@ -25,6 +26,7 @@ export interface ClinicalSectionNavRailProps {
   extraControls?: ReactNode;
   theme?: Theme;
   className?: string;
+  onCollapse?: () => void;
 }
 
 /**
@@ -45,6 +47,7 @@ export function ClinicalSectionNavRail({
   extraControls,
   theme,
   className = '',
+  onCollapse,
 }: ClinicalSectionNavRailProps) {
   const visibleSections = sections.filter((s) => s.isVisible);
   const total = totalCount || visibleSections.length || 1;
@@ -109,9 +112,22 @@ export function ClinicalSectionNavRail({
             <ShieldCheck className="w-4 h-4 text-[#1F4E79] dark:text-blue-400" />
             <span className="uppercase tracking-wider text-[11px]">Progreso HC</span>
           </span>
-          <span className="font-mono text-[11px] font-black">
-            {completedCount}/{total} ({completionPercentage}%)
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-[11px] font-black">
+              {completedCount}/{total} ({completionPercentage}%)
+            </span>
+            {onCollapse && (
+              <button
+                type="button"
+                onClick={onCollapse}
+                className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition"
+                title="Colapsar panel lateral de secciones"
+                aria-label="Colapsar panel lateral de secciones"
+              >
+                <PanelLeftClose className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Barra de Progreso */}

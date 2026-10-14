@@ -68,6 +68,7 @@ import {
   type ClinicalInstitution,
 } from '../../services/clinicalInstitutionService';
 import { autorellenarNegadosAcheSwift } from './historia-clinica/useHistoriaClinicaState';
+import { PanelLeftOpen } from 'lucide-react';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica, printNativeAcheSwiftSheet } from '../../utils/clinicalPrint';
@@ -288,6 +289,24 @@ export function HistoriaClinicaSuite(props: Props) {
     clearForceNewNote(patient.id);
     setConfirmNew(true);
   }, [patient.id]);
+  const [isSectionRailCollapsed, setIsSectionRailCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mediswift_hc_rail_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSectionRail = () => {
+    setIsSectionRailCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('mediswift_hc_rail_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
   const [toolbarDock, setToolbarDock] = useState<'bottom' | 'top'>(() => {
     try {
       return (localStorage.getItem('mediswift_toolbar_dock') as 'bottom' | 'top') || 'top';
@@ -1894,7 +1913,7 @@ export function HistoriaClinicaSuite(props: Props) {
         <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1680px]' : 'max-w-[1360px]'} mx-auto min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start`}>
 
           {/* COLUMNA IZQUIERDA: PANEL LATERAL DE NAVEGACIÓN (ClinicalSectionNavRail) */}
-          {!isSplitInsuranceOpen && (<aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
+          {!isSplitInsuranceOpen && !isSectionRailCollapsed && (<aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
             <ClinicalSectionNavRail
               sections={sectionNavList}
               activeSectionId={activeSectionId}
@@ -1905,6 +1924,7 @@ export function HistoriaClinicaSuite(props: Props) {
               patient={patient}
               theme={theme}
               extraControls={null}
+              onCollapse={toggleSectionRail}
             />
 
             {/* Accesibilidad y metadatos de auditoría estricta */}
@@ -1946,7 +1966,7 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
 
           {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
-          <div className={`${!isSplitInsuranceOpen ? "lg:col-span-8 xl:col-span-9" : "lg:col-span-12"} min-w-0 w-full space-y-3`}>
+          <div className={`${!isSplitInsuranceOpen && !isSectionRailCollapsed ? "lg:col-span-8 xl:col-span-9" : "lg:col-span-12"} min-w-0 w-full space-y-3`}>
             {/* Barra de Herramientas de Edición Médica Contextual Sticky (R2) */}
             {toolbarDock === 'top' && Boolean(activeTemplateDef) && (
               <ClinicalEditorToolbar
@@ -1967,6 +1987,20 @@ export function HistoriaClinicaSuite(props: Props) {
                 onToggleDock={handleToggleToolbarDock}
                 theme={theme}
               />
+            )}
+
+            {isSectionRailCollapsed && !isSplitInsuranceOpen && (
+              <div className="hidden lg:flex items-center pb-0.5">
+                <button
+                  type="button"
+                  onClick={toggleSectionRail}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#1F4E79] dark:text-sky-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold shadow-xs cursor-pointer transition"
+                  title="Mostrar panel lateral de secciones clínicas"
+                >
+                  <PanelLeftOpen className="w-3.5 h-3.5" />
+                  <span>Mostrar secciones clínicas ({completedCount}/{activeNavItems.length})</span>
+                </button>
+              </div>
             )}
 
             <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'lg:grid-cols-2 gap-4' : 'gap-3'} items-start`}>

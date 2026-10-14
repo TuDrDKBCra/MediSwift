@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppSection } from '../../constants/navigation';
 import { 
-  Menu, 
+  PanelLeftClose,
+  PanelLeftOpen,
   ChevronRight,
   ChevronDown,
   Calendar,
@@ -53,7 +54,7 @@ export function AppSidebar({
   onSectionChange,
   isDark = true,
 }: Props) {
-  const [isPinned, setIsPinned] = useState<boolean>(() => {
+  const [isExpanded, setIsExpanded] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved !== null) return saved === 'false';
@@ -63,22 +64,21 @@ export function AppSidebar({
     }
   });
 
-  const [isHovered, setIsHovered] = useState(false);
-  const isExpanded = isPinned || isHovered;
-
-  const togglePin = () => {
-    setIsPinned((v) => {
+  const toggleSidebar = () => {
+    setIsExpanded((v) => {
       const next = !v;
-      localStorage.setItem(STORAGE_KEY, String(!next));
+      try {
+        localStorage.setItem(STORAGE_KEY, String(!next));
+      } catch {}
       return next;
     });
   };
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, String(!isPinned));
+      localStorage.setItem(STORAGE_KEY, String(!isExpanded));
     } catch {}
-  }, [isPinned]);
+  }, [isExpanded]);
 
   // Estado de apertura de grupos secundarios
   const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>(() => ({
@@ -304,22 +304,20 @@ export function AppSidebar({
 
   return (
     <aside
-      className={`hidden md:block shrink-0 transition-[width] duration-200 relative z-40 min-h-0 self-stretch ${
-        isPinned ? 'w-52 lg:w-56' : 'w-16'
+      className={`hidden md:block shrink-0 transition-[width] duration-200 relative z-20 min-h-0 self-stretch ${
+        isExpanded ? 'w-52 lg:w-56' : 'w-16'
       }`}
       aria-label="Contenedor de barra lateral"
     >
       <div 
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        className={`absolute top-0 left-0 bottom-0 flex flex-col transition-[width] duration-200 select-none border-r z-50 min-h-0 overflow-hidden ${
+        className={`h-full flex flex-col transition-[width] duration-200 select-none border-r min-h-0 overflow-hidden ${
           isDark
             ? 'bg-[#091728] border-slate-800 text-slate-200'
             : 'bg-[#0e2138] border-slate-700 text-slate-100 shadow-md'
-        } ${isExpanded ? 'w-52 lg:w-56 shadow-2xl' : 'w-16'}`}
+        } ${isExpanded ? 'w-52 lg:w-56' : 'w-16'}`}
         aria-label="Navegación principal de módulos"
       >
-        {/* Cabecera con título del HIS y control de fijado */}
+        {/* Cabecera con título del HIS y control de colapsar/expandir */}
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-white/10 min-h-[44px]">
           {isExpanded && (
             <span className="text-[10px] font-black uppercase tracking-widest text-teal-300 truncate">
@@ -328,15 +326,15 @@ export function AppSidebar({
           )}
           <button
             type="button"
-            onClick={togglePin}
-            className={`p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[44px] min-w-[44px] flex items-center justify-center ${
+            onClick={toggleSidebar}
+            className={`p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer ${
               !isExpanded ? 'mx-auto' : ''
             }`}
-            title={isPinned ? 'Desfijar barra lateral' : 'Fijar barra lateral (mantener expandida)'}
-            aria-label={isPinned ? 'Desfijar barra lateral' : 'Fijar barra lateral'}
+            title={isExpanded ? 'Colapsar barra lateral' : 'Expandir barra lateral'}
+            aria-label={isExpanded ? 'Colapsar barra lateral' : 'Expandir barra lateral'}
             aria-expanded={isExpanded}
           >
-            <Menu className="w-4 h-4" />
+            {isExpanded ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
           </button>
         </div>
 

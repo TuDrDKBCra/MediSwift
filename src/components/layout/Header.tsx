@@ -16,6 +16,7 @@ import type { RolePreviewState } from '../AdminRolePreviewModal';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
+import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 import { Search } from '../../constants/icons';
 import { ThemeToggle } from '../ThemeToggle';
 import { ShieldCheck, ChevronDown, Check, Building2 } from 'lucide-react';
@@ -168,7 +169,7 @@ export function Header({
 
   return (
     <header
-      className="h-app-header min-h-12 sm:min-h-14 bg-mdc-navy text-white flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-3 lg:px-4 shrink-0 border-b border-slate-700/80 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[30]"
+      className="h-app-header min-h-12 sm:min-h-14 bg-mdc-navy text-white flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-3 lg:px-4 shrink-0 border-b border-slate-700/80 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[100]"
       role="banner"
     >
       <h1 className="sr-only">{institutionName}</h1>
@@ -216,10 +217,15 @@ export function Header({
             <ChevronDown className={`w-3.5 h-3.5 text-slate-300 transition-transform duration-200 shrink-0 ${tenantMenuOpen ? 'rotate-180' : ''}`} />
           </button>
 
-          {/* Menú Desplegable flotante */}
           {/* Menú Desplegable flotante del Administrador del Motor */}
           {tenantMenuOpen && (
-            <div className="absolute top-full left-0 mt-1.5 w-80 sm:w-88 rounded-2xl bg-slate-900/98 backdrop-blur-xl border border-slate-700/80 shadow-2xl z-50 text-slate-100 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-150">
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setTenantMenuOpen(false)}
+                aria-hidden="true"
+              />
+              <div className="absolute top-full left-0 mt-1.5 w-80 sm:w-88 rounded-2xl bg-slate-900/98 backdrop-blur-xl border border-slate-700/80 shadow-2xl z-[110] text-slate-100 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-3 py-2 border-b border-slate-800/80 flex items-center justify-between">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                   <Building2 className="w-4 h-4 text-rose-400" /> Marcas & Entornos Médicos
@@ -244,6 +250,9 @@ export function Header({
                         type="button"
                         onClick={() => {
                           switchTenant(t.id);
+                          clinicalInstitutionService.setActiveInstitution(
+                            t.id === 'mediswift-flagship' ? 'mediswift' : t.id,
+                          );
                           setTenantMenuOpen(false);
                         }}
                         className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition text-xs cursor-pointer ${
@@ -291,6 +300,7 @@ export function Header({
                           type="button"
                           onClick={() => {
                             switchTenant(t.id);
+                            clinicalInstitutionService.setActiveInstitution(t.id);
                             setTenantMenuOpen(false);
                           }}
                           className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition text-xs cursor-pointer ${
@@ -334,7 +344,8 @@ export function Header({
                   </button>
                 </div>
               )}
-            </div>
+              </div>
+            </>
           )}
         </div>
       </div>
