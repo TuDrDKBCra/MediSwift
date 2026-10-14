@@ -8,5 +8,3 @@ Esta carpeta es el **clon de integración** con MediSwift.
 - Para refrescar desde el original (borra mejoras locales del clon):
 
       node scripts/snapshot-ache-swift-his.mjs
-
-No desplegar esta carpeta al proyecto Firebase \`ache-swift\`. Esa URL es el original.

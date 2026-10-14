@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20261012-instituciones';
+const CACHE = 'ache-swift-v20261014-ipas';
 const PRECACHE = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const PRECACHE = [
   './medicos-catalog.js',
   './expediente-hub.js',
   './instituciones-manager.js',
+  './ipas-engine.js',
   './quality-suite.js',
   './boot-idle.js',
   './mobile-portrait.css',

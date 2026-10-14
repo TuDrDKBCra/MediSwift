@@ -1,0 +1,18 @@
+{
+  "name": "ache-swift",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Historia Clínica Ache-Swift — scripts de calidad (Oferta E)",
+  "scripts": {
+    "smoke:checklist": "node -e \"const fs=require('fs');const p='tests/SMOKE_CHECKLIST.md';console.log(fs.existsSync(p)?fs.readFileSync(p,'utf8'):'Falta tests/SMOKE_CHECKLIST.md');\"",
+    "smoke": "playwright test tests/smoke.spec.js --reporter=list",
+    "smoke:headed": "playwright test tests/smoke.spec.js --headed --reporter=list",
+    "smoke:install": "npx playwright install chromium",
+    "deploy": "npx firebase-tools deploy --only hosting",
+    "icons": "node scripts/generate-icons.js",
+    "quality:hint": "node -e \"console.log('En la app: Configuración → Calidad → Ejecutar todo (AcheQuality.runFull)');\""
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

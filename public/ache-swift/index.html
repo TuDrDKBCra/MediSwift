@@ -2487,11 +2487,25 @@
     width: auto !important;
     margin: 0 !important;
     background: transparent !important;
-  }
-  .row-sys { display: grid; grid-template-columns: 160px 1fr; border: 1px solid var(--blue); border-top: none; }
+  /* Interrogatorio por Aparatos y Sistemas (IPAS) */
+  .sec-ipas-container { transition: all 0.2s ease-in-out; }
+  .row-sys { display: grid; grid-template-columns: 160px 1fr; border: 1px solid var(--blue); border-top: none; transition: background 0.2s ease, box-shadow 0.2s ease; }
+  .row-sys.subfocus-active { background: #edf5fb !important; box-shadow: inset 3px 0 0 var(--blue); }
+  .row-sys.subfocus-active .lab { font-weight: 800; color: var(--blue); }
   .row-sys .lab { background: var(--light); font-weight: 700; font-size: 10px; padding: 4px 6px; display: flex; align-items: center; border-right: 1px solid #bcd; }
+  .sys-badge-pos { display: inline-block; background: #e11d48; color: #fff; font-size: 9px; font-weight: 700; border-radius: 3px; padding: 1px 4px; margin-left: 4px; vertical-align: middle; }
   .row-sys .cont { background: var(--yellow); padding: 3px 6px; }
+  .sys-positives-panel { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid #fecdd3; border-radius: 4px; padding: 6px; margin: 4px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .sys-pos-item { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 6px; align-items: center; background: #fff1f2; padding: 4px 6px; border-radius: 3px; border: 1px solid #ffe4e6; font-size: 11px; }
+  .sys-pos-item .sys-pos-lbl { font-weight: 700; color: #9f1239; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sys-pos-item input { width: 100%; padding: 3px 6px; font-size: 11px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; outline: none; }
+  .sys-pos-item input:focus { border-color: #e11d48; box-shadow: 0 0 0 1px #e11d48; }
   .row-sys .cont textarea { width: 100%; border: none; background: transparent; font-size: 12px; min-height: 22px; font-family: inherit; overflow-y: hidden; resize: none; }
+  @media print {
+    .sys-positives-panel { display: none !important; }
+    .sys-badge-pos { display: none !important; }
+    #ipas-focus-indicator { display: none !important; }
+  }
   .firma-box {
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px;
     border: 1px solid var(--blue); padding: 8px 12px; background: #EDF3F9;
@@ -5630,136 +5644,152 @@ service cloud.firestore {
   </div><!-- /sec_go_block -->
 
   <!-- 8. INTERROGATORIO -->
-  <div class="sec">8. INTERROGATORIO POR APARATOS Y SISTEMAS</div>
-  <div class="sub">Marque lo positivo. Si todo negativo escriba NEGADO y detalle lo positivo.</div>
+  <div id="sec-ipas" class="sec-ipas-container">
+    <div class="sec" style="display:flex; justify-content:space-between; align-items:center;">
+      <span>8. INTERROGATORIO POR APARATOS Y SISTEMAS</span>
+      <span id="ipas-focus-indicator" style="display:none; font-size:10px; font-weight:normal; background:#e0f2fe; color:#0369a1; padding:2px 6px; border-radius:3px;"></span>
+    </div>
+    <div class="sub">Marque lo positivo para detallar tiempo de evolución y características. Los síntomas no marcados se registrarán en negativo en bloque.</div>
 
-  <div class="row-sys">
-    <div class="lab">DIGESTIVO</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="dig_dolor"> Dolor</label>
-        <label><input type="checkbox" name="dig_naus"> Náuseas</label>
-        <label><input type="checkbox" name="dig_vom"> Vómito</label>
-        <label><input type="checkbox" name="dig_diar"> Diarrea</label>
-        <label><input type="checkbox" name="dig_estr"> Estreñimiento</label>
-        <label><input type="checkbox" name="dig_agr"> Agruras</label>
-        <label><input type="checkbox" name="dig_dist"> Distensión</label>
-        <label><input type="checkbox" name="dig_mel"> Melena</label>
-        <label><input type="checkbox" name="dig_hem"> Hematemesis</label>
+    <div id="ipas-rows-container">
+      <div class="row-sys" data-sys-id="dig">
+        <div class="lab">DIGESTIVO <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="dig_dolor"> Dolor</label>
+            <label><input type="checkbox" name="dig_naus"> Náuseas</label>
+            <label><input type="checkbox" name="dig_vom"> Vómito</label>
+            <label><input type="checkbox" name="dig_diar"> Diarrea</label>
+            <label><input type="checkbox" name="dig_estr"> Estreñimiento</label>
+            <label><input type="checkbox" name="dig_agr"> Agruras</label>
+            <label><input type="checkbox" name="dig_dist"> Distensión</label>
+            <label><input type="checkbox" name="dig_mel"> Melena</label>
+            <label><input type="checkbox" name="dig_hem"> Hematemesis</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="dig_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="dig_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
-  <div class="row-sys">
-    <div class="lab">RESPIRATORIO</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="resp_tos"> Tos</label>
-        <label><input type="checkbox" name="resp_disn"> Disnea</label>
-        <label><input type="checkbox" name="resp_dolor"> Dolor torácico</label>
-        <label><input type="checkbox" name="resp_exp"> Expectoración</label>
-        <label><input type="checkbox" name="resp_hem"> Hemoptisis</label>
-        <label><input type="checkbox" name="resp_sib"> Sibilancias</label>
+      <div class="row-sys" data-sys-id="resp">
+        <div class="lab">RESPIRATORIO <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="resp_tos"> Tos</label>
+            <label><input type="checkbox" name="resp_disn"> Disnea</label>
+            <label><input type="checkbox" name="resp_dolor"> Dolor torácico</label>
+            <label><input type="checkbox" name="resp_exp"> Expectoración</label>
+            <label><input type="checkbox" name="resp_hem"> Hemoptisis</label>
+            <label><input type="checkbox" name="resp_sib"> Sibilancias</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="resp_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="resp_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
-  <div class="row-sys">
-    <div class="lab">CARDIOVASCULAR</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="cv_palp"> Palpitaciones</label>
-        <label><input type="checkbox" name="cv_dolor"> Dolor precordial</label>
-        <label><input type="checkbox" name="cv_disn"> Disnea esfuerzo</label>
-        <label><input type="checkbox" name="cv_edema"> Edema</label>
-        <label><input type="checkbox" name="cv_sinc"> Síncope</label>
-        <label><input type="checkbox" name="cv_clau"> Claudicación</label>
+      <div class="row-sys" data-sys-id="cv">
+        <div class="lab">CARDIOVASCULAR <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="cv_palp"> Palpitaciones</label>
+            <label><input type="checkbox" name="cv_dolor"> Dolor precordial</label>
+            <label><input type="checkbox" name="cv_disn"> Disnea esfuerzo</label>
+            <label><input type="checkbox" name="cv_edema"> Edema</label>
+            <label><input type="checkbox" name="cv_sinc"> Síncope</label>
+            <label><input type="checkbox" name="cv_clau"> Claudicación</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="cv_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="cv_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
-  <div class="row-sys">
-    <div class="lab">GENITOURINARIO</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="gu_disu"> Disuria</label>
-        <label><input type="checkbox" name="gu_pola"> Polaquiuria</label>
-        <label><input type="checkbox" name="gu_hem"> Hematúria</label>
-        <label><input type="checkbox" name="gu_sec"> Secreción</label>
-        <label><input type="checkbox" name="gu_inc"> Incontinencia</label>
-        <label><input type="checkbox" name="gu_lumb"> Dolor lumbar</label>
-        <label><input type="checkbox" name="gu_disp"> Dispareunia</label>
+      <div class="row-sys" data-sys-id="gu">
+        <div class="lab">GENITOURINARIO <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="gu_disu"> Disuria</label>
+            <label><input type="checkbox" name="gu_pola"> Polaquiuria</label>
+            <label><input type="checkbox" name="gu_hem"> Hematúria</label>
+            <label><input type="checkbox" name="gu_sec"> Secreción</label>
+            <label><input type="checkbox" name="gu_inc"> Incontinencia</label>
+            <label><input type="checkbox" name="gu_lumb"> Dolor lumbar</label>
+            <label><input type="checkbox" name="gu_disp"> Dispareunia</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="gu_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="gu_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
-  <div class="row-sys">
-    <div class="lab">SISTEMA NERVIOSO</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="sn_cef"> Cefalea</label>
-        <label><input type="checkbox" name="sn_mar"> Mareo</label>
-        <label><input type="checkbox" name="sn_ver"> Vértigo</label>
-        <label><input type="checkbox" name="sn_conv"> Convulsiones</label>
-        <label><input type="checkbox" name="sn_par"> Parestesias</label>
-        <label><input type="checkbox" name="sn_deb"> Debilidad</label>
-        <label><input type="checkbox" name="sn_vis"> Alt. visión/audición/olfato</label>
+      <div class="row-sys" data-sys-id="sn">
+        <div class="lab">SISTEMA NERVIOSO <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="sn_cef"> Cefalea</label>
+            <label><input type="checkbox" name="sn_mar"> Mareo</label>
+            <label><input type="checkbox" name="sn_ver"> Vértigo</label>
+            <label><input type="checkbox" name="sn_conv"> Convulsiones</label>
+            <label><input type="checkbox" name="sn_par"> Parestesias</label>
+            <label><input type="checkbox" name="sn_deb"> Debilidad</label>
+            <label><input type="checkbox" name="sn_vis"> Alt. visión/audición/olfato</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="sn_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="sn_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
-  <div class="row-sys">
-    <div class="lab">MÚSCULO-ESQUELÉTICO</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="me_mia"> Mialgias</label>
-        <label><input type="checkbox" name="me_art"> Artralgias</label>
-        <label><input type="checkbox" name="me_rig"> Rigidez</label>
-        <label><input type="checkbox" name="me_lim"> Limitación mov</label>
-        <label><input type="checkbox" name="me_con"> Contractura</label>
-        <label><input type="checkbox" name="me_dol"> Dolor cervical/dorsal/lumbar</label>
+      <div class="row-sys" data-sys-id="me">
+        <div class="lab">MÚSCULO-ESQUELÉTICO <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="me_mia"> Mialgias</label>
+            <label><input type="checkbox" name="me_art"> Artralgias</label>
+            <label><input type="checkbox" name="me_rig"> Rigidez</label>
+            <label><input type="checkbox" name="me_lim"> Limitación mov</label>
+            <label><input type="checkbox" name="me_con"> Contractura</label>
+            <label><input type="checkbox" name="me_dol"> Dolor cervical/dorsal/lumbar</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="me_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="me_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
-  <div class="row-sys">
-    <div class="lab">ENDÓCRINO / METAB.</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="en_poliu"> Poliuria</label>
-        <label><input type="checkbox" name="en_polid"> Polidipsia</label>
-        <label><input type="checkbox" name="en_polif"> Polifagia</label>
-        <label><input type="checkbox" name="en_peso"> Pérdida/ganancia peso</label>
-        <label><input type="checkbox" name="en_temp"> Intol. calor/frío</label>
+      <div class="row-sys" data-sys-id="en">
+        <div class="lab">ENDÓCRINO / METAB. <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="en_poliu"> Poliuria</label>
+            <label><input type="checkbox" name="en_polid"> Polidipsia</label>
+            <label><input type="checkbox" name="en_polif"> Polifagia</label>
+            <label><input type="checkbox" name="en_peso"> Pérdida/ganancia peso</label>
+            <label><input type="checkbox" name="en_temp"> Intol. calor/frío</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="en_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="en_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
-  <div class="row-sys">
-    <div class="lab">PIEL Y ANEXOS</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="piel_pru"> Prurito</label>
-        <label><input type="checkbox" name="piel_eru"> Erupciones</label>
-        <label><input type="checkbox" name="piel_ulc"> Úlceras</label>
-        <label><input type="checkbox" name="piel_col"> Cambio coloración</label>
-        <label><input type="checkbox" name="piel_cab"> Caída cabello</label>
+      <div class="row-sys" data-sys-id="piel">
+        <div class="lab">PIEL Y ANEXOS <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="piel_pru"> Prurito</label>
+            <label><input type="checkbox" name="piel_eru"> Erupciones</label>
+            <label><input type="checkbox" name="piel_ulc"> Úlceras</label>
+            <label><input type="checkbox" name="piel_col"> Cambio coloración</label>
+            <label><input type="checkbox" name="piel_cab"> Caída cabello</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="piel_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="piel_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
-  <div class="row-sys">
-    <div class="lab">HEMATOLÓGICO</div>
-    <div class="cont">
-      <div class="checks">
-        <label><input type="checkbox" name="hem_sang"> Sangrado fácil</label>
-        <label><input type="checkbox" name="hem_equ"> Equimosis</label>
-        <label><input type="checkbox" name="hem_pet"> Petequias</label>
-        <label><input type="checkbox" name="hem_ade"> Adenopatías</label>
+      <div class="row-sys" data-sys-id="hem">
+        <div class="lab">HEMATOLÓGICO <span class="sys-badge-pos" style="display:none;"></span></div>
+        <div class="cont">
+          <div class="checks">
+            <label><input type="checkbox" name="hem_sang"> Sangrado fácil</label>
+            <label><input type="checkbox" name="hem_equ"> Equimosis</label>
+            <label><input type="checkbox" name="hem_pet"> Petequias</label>
+            <label><input type="checkbox" name="hem_ade"> Adenopatías</label>
+          </div>
+          <div class="sys-positives-panel" style="display:none;"></div>
+          <textarea name="hem_det" placeholder="Detalle / NEGADO"></textarea>
+        </div>
       </div>
-      <textarea name="hem_det" placeholder="Detalle / NEGADO"></textarea>
-    </div>
-  </div>
+    </div><!-- /ipas-rows-container -->
+  </div><!-- /sec-ipas -->
 
   <!-- 9. EF -->
   <div class="sec" id="as_sec_ef" style="display:flex;justify-content:space-between;align-items:center;">
@@ -18769,5 +18799,6 @@ window.restoreToolsPanelState = restoreToolsPanelState;
   };
 })();
 </script>
+<script src="./ipas-engine.js"></script>
 </body>
 </html>
