@@ -306,10 +306,21 @@ export function LaboratorioCaptureModal({
         textSummary += `\nInterpretación: ${notes.trim()}\n`;
       }
 
-      const payload: Partial<AuxiliaryRequest> = {
+      const cleanedItems = items.map((it) => ({
+        id: it.id,
+        parametro: it.parametro || '',
+        resultado: it.resultado || '',
+        unidades: it.unidades || '',
+        referencia: it.referencia || '',
+        esFueraDeRango: Boolean(it.esFueraDeRango),
+        esAutomatico: Boolean(it.esAutomatico),
+        bloqueado: Boolean(it.bloqueado),
+      }));
+
+      const payload: Record<string, any> = {
         id: reqId,
         patientId: patient.id,
-        patientNombre: patient.nombre,
+        patientNombre: patient.nombre || '',
         type: 'laboratorio',
         studies: [studyTitle],
         status: 'completado',
@@ -318,32 +329,37 @@ export function LaboratorioCaptureModal({
         completedBy: actorName,
         completedAt: new Date().toISOString(),
         resultsText: textSummary,
-        resultAttachments: attachments,
-        notes,
-        parametricData: items,
-        isExternal,
-        externalInstitution: isExternal ? externalLabName : undefined,
-        sampleType,
+        resultAttachments: attachments || [],
+        notes: notes || '',
+        parametricData: cleanedItems,
+        isExternal: Boolean(isExternal),
+        externalInstitution: isExternal ? (externalLabName.trim() || 'Laboratorio Clínico Externo') : '',
+        sampleType: sampleType || '',
         validatedBy: actorName,
       };
 
+      // Limpieza exhaustiva de cualquier propiedad undefined para prevenir errores en Firestore setDoc
+      const sanitizedPayload = Object.fromEntries(
+        Object.entries(payload).filter(([_, v]) => v !== undefined)
+      );
+
       await setDoc(doc(db, 'auxiliary_requests', reqId), {
-        ...payload,
+        ...sanitizedPayload,
         updatedAt: serverTimestamp(),
       });
 
       if (andPrint) {
         printLaboratorioResult({
           patient,
-          request: payload as AuxiliaryRequest,
-          items,
+          request: sanitizedPayload as AuxiliaryRequest,
+          items: cleanedItems,
           studyName: studyTitle,
-          notes,
+          notes: notes || '',
           chemicalSigner: actorName,
           physicianName: existingRequest?.requestedBy || 'Médico Tratante',
-          sampleType,
-          isExternal,
-          externalLabName,
+          sampleType: sampleType || '',
+          isExternal: Boolean(isExternal),
+          externalLabName: isExternal ? (externalLabName.trim() || 'Laboratorio Clínico Externo') : '',
         });
       }
 
