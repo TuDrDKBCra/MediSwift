@@ -11,6 +11,21 @@ declare global {
   }
 }
 
+function setPdfWorker(lib: any, url: string) {
+  try {
+    if (lib) {
+      if (!lib.GlobalWorkerOptions) {
+        try { lib.GlobalWorkerOptions = {}; } catch { /* ignore getter-only error */ }
+      }
+      if (lib.GlobalWorkerOptions) {
+        lib.GlobalWorkerOptions.workerSrc = url;
+      }
+    }
+  } catch (e) {
+    console.warn('[PDF.js] Error setting workerSrc:', e);
+  }
+}
+
 export async function loadPdfJs(): Promise<any> {
   if (typeof window === 'undefined') return null;
 
@@ -18,8 +33,7 @@ export async function loadPdfJs(): Promise<any> {
   const existingLib = getLib();
   if (existingLib) {
     if (!existingLib.GlobalWorkerOptions?.workerSrc) {
-      existingLib.GlobalWorkerOptions = existingLib.GlobalWorkerOptions || {};
-      existingLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+      setPdfWorker(existingLib, '/vendor/pdfjs/pdf.worker.min.js');
     }
     return existingLib;
   }
@@ -32,8 +46,7 @@ export async function loadPdfJs(): Promise<any> {
       const lib = getLib();
       if (lib) {
         clearInterval(pollTimer);
-        lib.GlobalWorkerOptions = lib.GlobalWorkerOptions || {};
-        lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+        setPdfWorker(lib, '/vendor/pdfjs/pdf.worker.min.js');
         resolve(lib);
         return;
       }
@@ -51,8 +64,7 @@ export async function loadPdfJs(): Promise<any> {
       script.onload = () => {
         const lib = getLib();
         if (lib) {
-          lib.GlobalWorkerOptions = lib.GlobalWorkerOptions || {};
-          lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+          setPdfWorker(lib, '/vendor/pdfjs/pdf.worker.min.js');
           resolve(lib);
         } else {
           fallbackCdn();
@@ -68,8 +80,7 @@ export async function loadPdfJs(): Promise<any> {
       cdn.onload = () => {
         const lib = getLib();
         if (lib) {
-          lib.GlobalWorkerOptions = lib.GlobalWorkerOptions || {};
-          lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          setPdfWorker(lib, 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');
           resolve(lib);
         } else {
           reject(new Error('No se pudo inicializar pdfjsLib'));
@@ -111,16 +122,14 @@ export async function renderPdfToContainer(
   } catch (primaryErr) {
     console.warn('[PDF.js] Falló carga con worker local, reintentando con worker CDN:', primaryErr);
     try {
-      pdfjs.GlobalWorkerOptions = pdfjs.GlobalWorkerOptions || {};
-      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      setPdfWorker(pdfjs, 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');
       const retryTask = pdfjs.getDocument(
         typeof sourceData === 'string' ? sourceData : { data: sourceData }
       );
       pdf = await retryTask.promise;
     } catch (retryErr) {
       console.warn('[PDF.js] Falló con CDN worker, ejecutando en hilo principal:', retryErr);
-      pdfjs.GlobalWorkerOptions = pdfjs.GlobalWorkerOptions || {};
-      pdfjs.GlobalWorkerOptions.workerSrc = '';
+      setPdfWorker(pdfjs, '');
       const fallbackTask = pdfjs.getDocument(
         typeof sourceData === 'string' ? sourceData : { data: sourceData }
       );
