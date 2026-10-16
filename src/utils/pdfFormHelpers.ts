@@ -4,6 +4,7 @@ import type { NotaMedicaNom004 } from '../types/nom004';
 import type { UserProfile } from '../types/auth';
 import { physicianFromProfile } from './print.ts';
 import { calendarDateParts } from './datetime.ts';
+import { sanitizeClinicalText, sanitizeForPdf } from './sanitizer.ts';
 
 import type { StructuredName } from '../types';
 export type { StructuredName };
@@ -375,6 +376,7 @@ export function sanitizeWinAnsi(text: string): string {
 export function setPdfTextField(form: PDFForm, name: string, value: string | undefined | null): void {
   let text = (value ?? '').toString();
   if (!text.trim()) return;
+  text = sanitizeForPdf(sanitizeClinicalText(text));
   text = sanitizeWinAnsi(text);
   try {
     form.getTextField(name).setText(text);

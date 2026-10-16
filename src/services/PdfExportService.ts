@@ -4,6 +4,7 @@ import { QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
 import { fillBuiltinInsurerPdf } from '../insurance/fillInsurerPdf';
 import { detectInsurerTemplate } from '../utils/pdfFormHelpers';
 import { openFilePreview } from '../utils/filePreview';
+import { logClinicalEvent } from './clinicalAuditService';
 
 export type PdfTemplateType = 'hospital' | 'qualitas' | 'chubb';
 
@@ -52,6 +53,14 @@ export class PdfExportService {
           : template === 'chubb'
             ? 'Informe_CHUBB'
             : 'Historia_clinica';
+      void logClinicalEvent(
+        'export_pdf',
+        'aseguradoras',
+        patient.id,
+        { template, paciente: patient.nombre },
+        profile,
+      );
+
       openFilePreview({
         blob,
         filename: `${patient.nombre} - ${label}.pdf`,

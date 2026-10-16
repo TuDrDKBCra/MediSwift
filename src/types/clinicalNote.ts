@@ -17,6 +17,11 @@ export interface ClinicalAddendum {
   autorNombre: string;
   autorCedula?: string;
   autorUid?: string;
+  authorId?: string;
+  authorRole?: string;
+  cedulaProfesional?: string;
+  sha256Hash?: string;
+  serverTimestamp?: any;
   texto: string;
 }
 
@@ -43,6 +48,8 @@ export interface ClinicalNoteRecord {
   autorUid?: string;
   addenda: ClinicalAddendum[];
   revisions?: ClinicalNoteRevision[];
+  hashIntegridad?: string;
+  isLocked?: boolean;
   deleted?: boolean;
   deletedAt?: string;
   deletedBy?: string;

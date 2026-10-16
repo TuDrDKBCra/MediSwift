@@ -70,6 +70,7 @@ import {
 import { autorellenarNegadosAcheSwift } from './historia-clinica/useHistoriaClinicaState';
 import { PanelLeftOpen } from 'lucide-react';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
+import { Nom004AuditBadge } from './Nom004AuditBadge';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica, printNativeAcheSwiftSheet } from '../../utils/clinicalPrint';
 import { makeClinicalEvent, appendClinicalEvent } from '../../utils/clinicalEvents';
@@ -1798,6 +1799,7 @@ export function HistoriaClinicaSuite(props: Props) {
 
           {/* Bloque Derecho: Estado de Guardado + Bloqueo/Edición */}
           <div className="flex items-center gap-2">
+            <Nom004AuditBadge patient={patient} nota={nota} modalidad={modalidad} />
             {/* Indicador de Autoguardado Continuo */}
             <div
               className="text-xs font-medium"

@@ -9,6 +9,7 @@ interface InputProps {
   theme: Theme;
   required?: boolean;
   type?: string;
+  inputMode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url';
   placeholder?: string;
   readOnly?: boolean;
 }
@@ -21,6 +22,7 @@ export const Input = ({
   theme,
   required,
   type = 'text',
+  inputMode,
   placeholder,
   readOnly,
 }: InputProps) => (
@@ -32,6 +34,7 @@ export const Input = ({
     <input
       id={name}
       type={type}
+      inputMode={inputMode}
       name={name}
       value={value ?? ''}
       onChange={onChange}

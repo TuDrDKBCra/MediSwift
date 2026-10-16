@@ -194,6 +194,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             <Input
               label="T/A (mmHg)"
               name="ta"
+              inputMode="text"
               value={signos.ta || ''}
               onChange={handleChange}
               theme={theme}
@@ -211,6 +212,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             <Input
               label="FC (lpm)"
               name="fc"
+              inputMode="numeric"
               value={signos.fc || ''}
               onChange={handleChange}
               theme={theme}
@@ -232,6 +234,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
           <Input
             label="FR (rpm)"
             name="fr"
+            inputMode="numeric"
             value={signos.fr || ''}
             onChange={handleChange}
             theme={theme}
@@ -243,6 +246,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             <Input
               label="Temp (°C)"
               name="temp"
+              inputMode="decimal"
               value={signos.temp || ''}
               onChange={handleChange}
               theme={theme}
@@ -260,6 +264,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             <Input
               label="Sat O₂ (%)"
               name="satO2"
+              inputMode="numeric"
               value={signos.satO2 || ''}
               onChange={handleChange}
               theme={theme}
@@ -277,6 +282,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             <Input
               label="Glucemia (mg/dL)"
               name="glucosa"
+              inputMode="numeric"
               value={signos.glucosa || ''}
               onChange={handleChange}
               theme={theme}

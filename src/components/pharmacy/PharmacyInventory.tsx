@@ -18,11 +18,22 @@ function codeOf(med: Med): string {
 
 export function PharmacyInventory({ medStock, loading, theme, onSelect, selectedMedId }: Props) {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filter, setFilter] = useState<'todos' | 'disponible' | 'bajo' | 'agotado'>('todos');
 
+  // Debounce de 150ms para búsqueda instantánea sin lag
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    const trimmed = val.trim();
+    const timer = setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, 150);
+    return () => clearTimeout(timer);
+  };
+
   const filtered = useMemo(() => {
+    const q = (debouncedSearch || search).toLowerCase().trim();
     return medStock.filter((m) => {
-      const q = search.toLowerCase().trim();
       const code = codeOf(m).toLowerCase();
       const match =
         !q ||
@@ -38,7 +49,17 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect, selected
       if (filter === 'agotado') return level === 'agotado';
       return true;
     });
-  }, [medStock, search, filter]);
+  }, [medStock, debouncedSearch, search, filter]);
+
+  // Selección directa si el lector de código de barras envía 'Enter' y hay coincidencia exacta
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filtered.length === 1 && filtered[0].stock > 0) {
+        onSelect(filtered[0]);
+      }
+    }
+  };
 
   if (loading) {
     return <p className={`text-sm ${theme.muted} py-4`}>Cargando inventario de farmacia…</p>;
@@ -52,9 +73,11 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect, selected
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Código ATC/internacional, nombre…"
-            className={`w-full pl-10 pr-3 py-2 text-sm border rounded-lg ${theme.input}`}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Código ATC/internacional, lector de barras, nombre…"
+            className={`w-full pl-10 pr-3 py-2 text-sm border rounded-lg ${theme.input} min-h-[44px]`}
+            autoComplete="off"
           />
         </div>
         <div className="flex gap-1 flex-wrap">
@@ -70,7 +93,7 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect, selected
               key={key}
               type="button"
               onClick={() => setFilter(key)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded border ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded border min-h-[38px] ${
                 filter === key ? 'bg-mdc-blue text-white border-mdc-blue' : `${theme.input} hover:opacity-80`
               }`}
             >
@@ -82,11 +105,11 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect, selected
 
       <div className={`overflow-x-auto max-h-[420px] overflow-y-auto rounded-lg border ${theme.border}`}>
         <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10">
+          <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10 hidden sm:table-header-group">
             <tr className={`text-left text-[10px] uppercase ${theme.muted}`}>
               <th className="py-2 px-3">Código</th>
               <th className="py-2 px-3">Medicamento</th>
-              <th className="py-2 px-3">Stock</th>
+              <th className="py-2 px-3 text-right">Stock</th>
             </tr>
           </thead>
           <tbody>
@@ -100,7 +123,7 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect, selected
                       type="button"
                       disabled={disabled}
                       onClick={() => onSelect(med)}
-                      className={`w-full grid grid-cols-[7rem_1fr_auto] gap-2 items-center text-left px-3 py-2.5 border-b transition ${
+                      className={`w-full flex flex-col sm:grid sm:grid-cols-[7rem_1fr_auto] gap-1 sm:gap-2 items-start sm:items-center text-left px-3 py-2.5 min-h-[48px] border-b transition ${
                         disabled
                           ? 'opacity-50 cursor-not-allowed'
                           : selectedMedId === med.id
@@ -108,12 +131,17 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect, selected
                             : `hover:bg-slate-50 dark:hover:bg-slate-700/40 ${theme.border}`
                       }`}
                     >
-                      <span className="font-mono text-xs font-bold text-mdc-blue">{codeOf(med)}</span>
-                      <span className="min-w-0">
+                      <div className="flex items-center justify-between w-full sm:w-auto">
+                        <span className="font-mono text-xs font-bold text-mdc-blue">{codeOf(med)}</span>
+                        <span className={`sm:hidden text-xs font-black px-2 py-0.5 rounded border shrink-0 ${stock.badge}`}>
+                          {med.stock} {med.unidad ?? 'uds'}
+                        </span>
+                      </div>
+                      <span className="min-w-0 w-full">
                         <span className={`block font-semibold text-sm truncate ${theme.text}`}>{med.nombre}</span>
                         <span className={`block text-[11px] truncate ${theme.muted}`}>{med.presentacion}</span>
                       </span>
-                      <span className={`text-xs font-black px-2 py-0.5 rounded border shrink-0 ${stock.badge}`}>
+                      <span className={`hidden sm:inline-block text-xs font-black px-2 py-0.5 rounded border shrink-0 ${stock.badge}`}>
                         {med.stock} {med.unidad ?? 'uds'}
                       </span>
                     </button>

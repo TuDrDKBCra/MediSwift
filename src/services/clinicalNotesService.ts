@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -10,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { stripUndefined } from '../utils/firestore';
+import { generateClinicalSeal, computeSha256 } from '../utils/cryptoHash';
 import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import type {
   ClinicalAddendum,
@@ -97,18 +99,32 @@ export async function closeClinicalNote(input: {
   autorNombre: string;
   autorCedula?: string;
   autorUid?: string;
+  authorRole?: string;
 }): Promise<void> {
   const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId);
   const now = new Date().toISOString();
+  
+  // Genera sello de integridad SHA-256 para el cierre definitivo
+  const hashIntegridad = await generateClinicalSeal({
+    recordId: input.noteId,
+    patientId: input.patientId,
+    timestamp: now,
+    authorId: input.autorUid,
+    authorName: input.autorNombre,
+    body: input.body || '',
+  });
+
   await updateDoc(
     ref,
     stripUndefined({
       status: 'cerrada',
+      isLocked: true,
       closedAt: now,
       updatedAt: now,
       autorNombre: input.autorNombre,
       autorCedula: input.autorCedula,
       autorUid: input.autorUid,
+      hashIntegridad,
       ...(input.body != null ? { body: input.body } : {}),
     }),
   );
@@ -122,9 +138,21 @@ export async function createClosedNote(input: {
   autorNombre: string;
   autorCedula?: string;
   autorUid?: string;
+  authorRole?: string;
 }): Promise<string> {
   const id = `nt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const now = new Date().toISOString();
+
+  // Genera sello de integridad SHA-256
+  const hashIntegridad = await generateClinicalSeal({
+    recordId: id,
+    patientId: input.patientId,
+    timestamp: now,
+    authorId: input.autorUid,
+    authorName: input.autorNombre,
+    body: input.body,
+  });
+
   await setDoc(
     doc(db, 'patients', input.patientId, 'clinicalNotes', id),
     stripUndefined({
@@ -132,6 +160,7 @@ export async function createClosedNote(input: {
       patientId: input.patientId,
       kind: input.kind,
       status: 'cerrada',
+      isLocked: true,
       title: input.title,
       body: input.body,
       createdAt: now,
@@ -140,6 +169,7 @@ export async function createClosedNote(input: {
       autorNombre: input.autorNombre,
       autorCedula: input.autorCedula,
       autorUid: input.autorUid,
+      hashIntegridad,
       addenda: [],
       createdAtServer: serverTimestamp(),
     }),
@@ -156,9 +186,18 @@ export async function updateNoteInGrace(input: {
   autorCedula?: string;
   autorUid?: string;
 }): Promise<void> {
+  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    const data = snap.data();
+    if (data?.status === 'cerrada' || data?.isLocked) {
+      throw new Error('INMUTABILIDAD_NOM004: La nota clínica está cerrada y sellada. No se permite edición directa; agregue una Adenda.');
+    }
+  }
+
   const now = new Date().toISOString();
   await updateDoc(
-    doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId),
+    ref,
     stripUndefined({
       body: input.body,
       ...(input.title ? { title: input.title } : {}),
@@ -180,9 +219,18 @@ export async function softDeleteNoteInGrace(input: {
   autorNombre: string;
   autorUid?: string;
 }): Promise<void> {
+  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    const data = snap.data();
+    if (data?.status === 'cerrada' || data?.isLocked) {
+      throw new Error('INMUTABILIDAD_NOM004: La nota clínica está cerrada y sellada. No se permite anulación directa; registre una Adenda explicativa.');
+    }
+  }
+
   const now = new Date().toISOString();
   await updateDoc(
-    doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId),
+    ref,
     stripUndefined({
       deleted: true,
       deletedAt: now,
@@ -199,7 +247,15 @@ export async function softDeleteNoteInGrace(input: {
 }
 
 export async function hardDeleteNote(patientId: string, noteId: string): Promise<void> {
-  await deleteDoc(doc(db, 'patients', patientId, 'clinicalNotes', noteId));
+  const ref = doc(db, 'patients', patientId, 'clinicalNotes', noteId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    const data = snap.data();
+    if (data?.status === 'cerrada' || data?.isLocked) {
+      throw new Error('INMUTABILIDAD_NOM004: Imposible eliminar una nota clínica cerrada y sellada de forma permanente.');
+    }
+  }
+  await deleteDoc(ref);
 }
 
 export async function appendNoteAddendum(input: {
@@ -208,20 +264,36 @@ export async function appendNoteAddendum(input: {
   autorNombre: string;
   autorCedula?: string;
   autorUid?: string;
+  authorRole?: string;
   texto: string;
-}): Promise<void> {
+}): Promise<ClinicalAddendum> {
+  const id = `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const at = new Date().toISOString();
+
+  // Genera hash de integridad SHA-256 para la adenda NOM-004
+  const payloadForHash = `ADDENDA:${id}:${input.noteId}:${at}:${input.autorUid || ''}:${input.texto}`;
+  const sha256Hash = await computeSha256(payloadForHash);
+
   const entry: ClinicalAddendum = {
-    id: `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    at: new Date().toISOString(),
+    id,
+    at,
     autorNombre: input.autorNombre,
     autorCedula: input.autorCedula,
     autorUid: input.autorUid,
+    authorId: input.autorUid,
+    authorRole: input.authorRole,
+    cedulaProfesional: input.autorCedula,
+    sha256Hash,
+    serverTimestamp: serverTimestamp(),
     texto: input.texto,
   };
+
   await updateDoc(doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId), {
-    addenda: arrayUnion(entry),
+    addenda: arrayUnion(stripUndefined(entry)),
     updatedAt: entry.at,
   });
+
+  return entry;
 }
 
 export async function saveConsentimiento(docu: ConsentimientoInformado): Promise<void> {

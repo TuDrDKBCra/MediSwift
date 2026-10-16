@@ -34,6 +34,7 @@ import { useTenant } from '../hooks/useTenant';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { getContrastTextColor, getContrastRatio } from '../utils/contrast';
 import { isBackgroundDark } from '../utils/contrastEngine';
+import { logClinicalEvent } from '../services/clinicalAuditService';
 import type { TenantProfile, VersionReleaseChannel } from '../types/tenant';
 import type { Theme } from '../types';
 
@@ -116,6 +117,15 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   // Guardar cambios del formulario de edición
   const handleSaveEdits = () => {
     updateTenant(editingTenant);
+    void logClinicalEvent('ceo_config_change', 'admin', editingTenant.id, {
+      tenantName: editingTenant.name,
+      theme: editingTenant.theme,
+    });
+    // Disparar sincronización global instantánea sin recarga manual
+    try {
+      window.dispatchEvent(new CustomEvent('mediswift_tenant_changed', { detail: editingTenant }));
+      window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: editingTenant }));
+    } catch {}
     if (onNotify) {
       onNotify(`Rama "${editingTenant.name}" actualizada en el ecosistema MediSwift.`, 'success');
     }

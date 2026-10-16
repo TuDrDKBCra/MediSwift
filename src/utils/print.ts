@@ -22,9 +22,12 @@ export interface PrintPhysician {
   especialidad?: string;
 }
 
+import { sanitizeClinicalText } from './sanitizer.ts';
+
 export function escapeHtml(value: string): string {
   if (!value) return '';
-  return String(value)
+  const clean = sanitizeClinicalText(value);
+  return String(clean)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

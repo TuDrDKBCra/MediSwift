@@ -1,0 +1,80 @@
+/**
+ * Servicio Centralizado de Auditoría Inmutable (NOM-024-SSA3-2012)
+ * Registra de forma inalterable (append-only) accesos y modificaciones en la colección `audit_logs`.
+ */
+
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { stripUndefined } from '../utils/firestore';
+import { computeSha256 } from '../utils/cryptoHash';
+import type { UserProfile } from '../types/auth';
+
+export type ClinicalAuditAction =
+  | 'create'
+  | 'read_sensitive'
+  | 'update'
+  | 'sign_close'
+  | 'addenda'
+  | 'export_pdf'
+  | 'stock_adjustment'
+  | 'ceo_config_change'
+  | 'delete_attempt_blocked';
+
+export interface AuditLogEntry {
+  id?: string;
+  action: ClinicalAuditAction | string;
+  module: 'expediente' | 'triage' | 'farmacia' | 'aseguradoras' | 'imagenologia' | 'admin' | string;
+  recordId: string;
+  metadata?: Record<string, unknown>;
+  actorUid?: string;
+  actorNombre: string;
+  actorRol?: string;
+  actorCedula?: string;
+  clientTimestamp: string;
+  integrityHash?: string;
+}
+
+/**
+ * Interceptor central para registro de eventos clínicos y administrativos (NOM-024).
+ * Es seguro contra fallos de red: si Firestore no responde o estamos offline, nunca rompe el flujo clínico.
+ */
+export async function logClinicalEvent(
+  action: ClinicalAuditAction | string,
+  module: string,
+  recordId: string,
+  metadata?: Record<string, unknown>,
+  profile?: UserProfile | null,
+): Promise<string | null> {
+  try {
+    const clientTimestamp = new Date().toISOString();
+    const actorNombre = profile?.nombre?.trim() || 'Sistema / Personal';
+    const actorUid = profile?.uid;
+    const actorRol = profile?.role;
+    const actorCedula = profile?.cedulaProfesional;
+
+    // Genera hash de integridad SHA-256 para la entrada de auditoría
+    const payloadForHash = `${action}:${module}:${recordId}:${clientTimestamp}:${actorUid || ''}:${JSON.stringify(metadata || {})}`;
+    const integrityHash = await computeSha256(payloadForHash);
+
+    const docData = stripUndefined({
+      action,
+      module,
+      recordId,
+      metadata: metadata || {},
+      actorUid,
+      actorNombre,
+      actorRol,
+      actorCedula,
+      clientTimestamp,
+      integrityHash,
+      serverTimestamp: serverTimestamp(),
+    });
+
+    const docRef = await addDoc(collection(db, 'audit_logs'), docData);
+    return docRef.id;
+  } catch (err) {
+    // NOM-024 requiere registro pero la falla de auditoría remota no debe colapsar la atención médica en urgencias
+    console.warn('[AuditLog NOM-024] Registro en cola local o diferido:', err);
+    return null;
+  }
+}

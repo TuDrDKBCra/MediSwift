@@ -360,6 +360,69 @@ export function DicomViewer({ url, title, onClose }: DicomViewerProps) {
     setScale((prev) => Math.max(0.1, Math.min(10, prev * factor)));
   };
 
+  // Gestos táctiles para tablets y móviles (Pinch-to-zoom, Pan y Ventana W/L)
+  const touchStartDistRef = useRef<number | null>(null);
+  const touchStartScaleRef = useRef<number>(1);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (loading || error) return;
+    if (e.touches.length === 2) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      touchStartDistRef.current = dist;
+      touchStartScaleRef.current = scale;
+      isDraggingRef.current = false;
+    } else if (e.touches.length === 1) {
+      touchStartDistRef.current = null;
+      isDraggingRef.current = true;
+      dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      dragInitialValuesRef.current = {
+        scale,
+        pan: { ...pan },
+        ww: windowWidth,
+        wc: windowCenter,
+      };
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (loading || error) return;
+    if (e.touches.length === 2 && touchStartDistRef.current != null) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const currentDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const factor = currentDist / touchStartDistRef.current;
+      const nextScale = Math.max(0.1, Math.min(10, touchStartScaleRef.current * factor));
+      setScale(nextScale);
+    } else if (e.touches.length === 1 && isDraggingRef.current) {
+      const t = e.touches[0];
+      const dx = t.clientX - dragStartRef.current.x;
+      const dy = t.clientY - dragStartRef.current.y;
+      const init = dragInitialValuesRef.current;
+
+      if (activeTool === 'Pan') {
+        setPan({ x: init.pan.x + dx, y: init.pan.y + dy });
+      } else if (activeTool === 'Zoom') {
+        const factor = 1 - dy * 0.01;
+        setScale(Math.max(0.1, Math.min(10, init.scale * factor)));
+      } else if (activeTool === 'Wwwc') {
+        const nextWw = Math.max(1, Math.round(init.ww + dx * 2));
+        const nextWc = Math.round(init.wc - dy * 2);
+        setWindowWidth(nextWw);
+        setWindowCenter(nextWc);
+        if (rawDataRef.current) {
+          renderDicomPixels(nextWw, nextWc, isInverted);
+        }
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    isDraggingRef.current = false;
+    touchStartDistRef.current = null;
+  };
+
   // Alternar inversión
   const handleToggleInvert = () => {
     const next = !isInverted;
@@ -534,12 +597,16 @@ export function DicomViewer({ url, title, onClose }: DicomViewerProps) {
       {/* Área Principal del Visor */}
       <div
         ref={containerRef}
-        className="flex-1 relative overflow-hidden bg-black flex items-center justify-center cursor-crosshair"
+        className="flex-1 relative overflow-hidden bg-black flex items-center justify-center cursor-crosshair touch-none select-none"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
         onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* Loading Spinner */}
@@ -632,6 +699,13 @@ export function DicomViewer({ url, title, onClose }: DicomViewerProps) {
             <p>WC: <span className="text-teal-300 font-bold">{windowCenter}</span> (Nivel)</p>
           </div>
         )}
+
+        {/* Leyenda de Referencia Intrahospitalaria */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center hidden sm:block">
+          <span className="text-[10px] tracking-wider uppercase font-mono px-3 py-1 rounded-full bg-black/60 border border-white/10 text-slate-400 backdrop-blur-xs">
+            Visor Clínico de Referencia Intrahospitalaria · No Diagnóstico Primario
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import type {
 } from '../types/pharmacy';
 import { validateMedicationDispatch } from '../services/pharmacy/inventoryAlertEngine.ts';
 import type { MedicationDispatchOptions } from '../types/pharmacyLots.ts';
+import { logClinicalEvent } from '../services/clinicalAuditService';
 
 export interface UsePharmacyWorkflowsOptions {
   user: User | null;
@@ -172,6 +173,12 @@ export function usePharmacyWorkflows({
           patientNombre: request.patientNombre,
           requestedBy: request.requestedBy,
           dispatchedBy: senderName,
+        });
+        void logClinicalEvent('stock_adjustment', 'farmacia', item.medId, {
+          cantidad: item.cantidad,
+          medicamento: item.medicamento,
+          patientId: request.patientId,
+          requestId: request.id,
         });
       }
       await markDispatched(request.id, senderName);

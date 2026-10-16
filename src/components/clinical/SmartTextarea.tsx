@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import type { TextareaHTMLAttributes } from 'react';
+import { Mic, MicOff } from 'lucide-react';
 
 const MEDICAL_TERMS: Record<string, string> = {
   'dolor de cabeza': 'cefalea',
@@ -17,11 +18,71 @@ const MEDICAL_TERMS: Record<string, string> = {
 interface Props extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   value: string;
   onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  enableVoice?: boolean;
 }
 
-export function SmartTextarea({ value, onChange, className, ...props }: Props) {
+export function SmartTextarea({ value, onChange, className, enableVoice = true, ...props }: Props) {
   const [suggestion, setSuggestion] = useState<{ match: string; replacement: string; index: number } | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const recognitionRef = useRef<any>(null);
+
+  // Comprobar soporte de Web Speech API en el navegador
+  useEffect(() => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      setSpeechSupported(true);
+      const recognizer = new SpeechRecognition();
+      recognizer.continuous = true;
+      recognizer.interimResults = true;
+      recognizer.lang = 'es-MX';
+
+      recognizer.onresult = (event: any) => {
+        let finalTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          }
+        }
+        if (finalTranscript) {
+          const currentVal = textareaRef.current?.value || '';
+          const space = currentVal.length > 0 && !currentVal.endsWith(' ') && !currentVal.endsWith('\n') ? ' ' : '';
+          const updated = currentVal + space + finalTranscript.trim();
+          const fakeEvent = {
+            target: { value: updated },
+          } as React.ChangeEvent<HTMLTextAreaElement>;
+          onChange(fakeEvent);
+        }
+      };
+
+      recognizer.onerror = () => {
+        setIsListening(false);
+      };
+
+      recognizer.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognizer;
+    }
+  }, [onChange]);
+
+  const toggleListening = useCallback(() => {
+    if (!recognitionRef.current) return;
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      try {
+        recognitionRef.current.start();
+        setIsListening(true);
+      } catch {
+        setIsListening(false);
+      }
+    }
+  }, [isListening]);
 
   // Simple scan on typing
   useEffect(() => {
@@ -61,7 +122,7 @@ export function SmartTextarea({ value, onChange, className, ...props }: Props) {
   };
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full group">
       <textarea
         ref={textareaRef}
         value={value}
@@ -75,6 +136,23 @@ export function SmartTextarea({ value, onChange, className, ...props }: Props) {
         className={`w-full ${className}`}
         {...props}
       />
+
+      {/* Botón de Dictado por Voz (Web Speech API) */}
+      {enableVoice && speechSupported && !props.readOnly && !props.disabled && (
+        <button
+          type="button"
+          onClick={toggleListening}
+          className={`absolute right-2 top-2 p-1.5 rounded-md transition-all shadow-xs z-10 ${
+            isListening
+              ? 'bg-red-500 text-white animate-pulse shadow-red-500/50'
+              : 'bg-slate-200/70 hover:bg-slate-300 dark:bg-slate-800/70 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 opacity-60 group-hover:opacity-100'
+          }`}
+          title={isListening ? 'Detener dictado por voz' : 'Dictar por voz (Español)'}
+          aria-label={isListening ? 'Detener dictado' : 'Iniciar dictado'}
+        >
+          {isListening ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+        </button>
+      )}
       
       {/* Floating Suggestion Pill */}
       {suggestion && (

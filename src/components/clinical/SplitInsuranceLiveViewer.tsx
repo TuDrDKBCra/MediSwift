@@ -25,6 +25,8 @@ import { openFilePreview } from '../../utils/filePreview';
 import { useInsuranceTemplates } from '../../hooks/useInsuranceTemplates';
 import { InsuranceSheetDocument } from '../insurance/InsuranceSheetDocument';
 import { printMappedInsuranceSheet } from '../../utils/printInsuranceSheet';
+import { PenTool } from 'lucide-react';
+import { DigitalSignatureModal } from '../insurance/DigitalSignatureModal';
 
 interface Props {
   patient: Patient;
@@ -77,6 +79,8 @@ export function SplitInsuranceLiveViewer({
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
+  const [showSignatureModal, setShowSignatureModal] = useState(false);
+  const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pdfObjectUrlRef = useRef<string | null>(null);
 
@@ -253,6 +257,21 @@ export function SplitInsuranceLiveViewer({
               )}
           </select>
 
+
+          {/* Botón de firma digital táctil */}
+          <button
+            type="button"
+            onClick={() => setShowSignatureModal(true)}
+            className={`px-2.5 py-1 rounded font-bold text-xs flex items-center gap-1 transition shadow-xs ${
+              capturedSignature
+                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+            }`}
+            title="Firmar digitalmente con lápiz o dedo táctil"
+          >
+            <PenTool className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{capturedSignature ? 'Firmado ✓' : 'Firmar'}</span>
+          </button>
 
           {/* Botón de exportación o descarga oficial */}
           <button
@@ -542,8 +561,12 @@ export function SplitInsuranceLiveViewer({
                   <div>LUGAR: {BRAND_LOCATION}</div>
                   <div>FECHA: {new Date().toLocaleDateString('es-MX')}</div>
                 </div>
-                <div className="w-48 text-center border-t border-slate-400 pt-0.5">
-                  <div className="h-6" />
+                <div className="w-48 text-center border-t border-slate-400 pt-0.5 flex flex-col items-center">
+                  {capturedSignature ? (
+                    <img src={capturedSignature} alt="Firma Médico" className="h-9 max-w-[140px] object-contain mb-0.5" />
+                  ) : (
+                    <div className="h-6" />
+                  )}
                   <span className="text-[8px] text-slate-500 uppercase font-bold block">
                     NOMBRE Y FIRMA DEL MÉDICO
                   </span>
@@ -663,8 +686,12 @@ export function SplitInsuranceLiveViewer({
                     <div>Hospital: {BRAND_NAME}</div>
                     <div>Lugar y Fecha: {BRAND_LOCATION}, {new Date().toLocaleDateString('es-MX')}</div>
                   </div>
-                  <div className="w-48 text-center border-t border-slate-400 pt-1">
-                    <div className="h-6" />
+                  <div className="w-48 text-center border-t border-slate-400 pt-1 flex flex-col items-center">
+                    {capturedSignature ? (
+                      <img src={capturedSignature} alt="Firma Médico" className="h-9 max-w-[140px] object-contain mb-0.5" />
+                    ) : (
+                      <div className="h-6" />
+                    )}
                     <span className="text-[8px] text-slate-500 uppercase font-bold block">Firma del médico tratante</span>
                   </div>
                 </div>
@@ -673,6 +700,15 @@ export function SplitInsuranceLiveViewer({
           </div>
         )}
       </div>
+
+      {/* Modal de Firma Digital Táctil */}
+      <DigitalSignatureModal
+        isOpen={showSignatureModal}
+        onClose={() => setShowSignatureModal(false)}
+        onConfirmSignature={(sig) => setCapturedSignature(sig)}
+        title="Firma Digital del Médico Tratante"
+        roleHint={`${medico.nombre || 'Médico Tratante'} · ${medico.especialidad || 'Médico General'}`}
+      />
     </div>
   );
 }

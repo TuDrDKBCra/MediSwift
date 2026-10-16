@@ -11,6 +11,7 @@ import {
   sanitizeWinAnsi,
   todayDateParts,
 } from './pdfFormHelpers.ts';
+import { sanitizeClinicalText, sanitizeForPdf } from './sanitizer.ts';
 import { calendarDateParts } from './datetime.ts';
 import { displayFolio } from './patientFolio.ts';
 import { buildInformeExportFromHc, generateSoapSummaryFromHc } from './informeAcheSwiftParity';
@@ -41,6 +42,7 @@ import { buildInformeExportFromHc, generateSoapSummaryFromHc } from './informeAc
 function setField(form: PDFForm, name: string, value: string | undefined | null, force = false): void {
   let text = (value ?? '').toString();
   if (!force && !text.trim()) return;
+  text = sanitizeForPdf(sanitizeClinicalText(text));
   text = sanitizeWinAnsi(text);
   try {
     const field = form.getTextField(name);
