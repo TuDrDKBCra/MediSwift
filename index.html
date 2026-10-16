@@ -41,6 +41,10 @@
             if (splash) {
               splash.style.background = resolved === 'dark' ? '#0f1f33' : '#f8fafc';
               splash.style.color = resolved === 'dark' ? '#f8fafc' : '#0B1F3A';
+              var logoImg = splash.querySelector('.boot-mark img');
+              if (logoImg) {
+                logoImg.src = resolved === 'dark' ? '/mediswift-logo-white.png' : '/mediswift-logo.png';
+              }
             }
           }
           apply(mode);
@@ -108,7 +112,7 @@
           display: flex; align-items: center; justify-content: center;
           animation: splash-breathe 1.5s ease-in-out 1 both;
         }
-        #boot-splash .boot-mark img { height: 96px; width: auto; max-width: min(86vw, 22rem); background: transparent; }
+        #boot-splash .boot-mark img { height: 84px; width: auto; max-width: min(86vw, 22rem); background: transparent; object-fit: contain; }
         #boot-splash h1 { font-size: 1.5rem; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
         #boot-splash p { margin: 8px 0 0; color: #0369a1; font-weight: 500; }
         #boot-splash .boot-bar-track {
@@ -164,7 +168,7 @@
       </style>
       <div class="boot-inner">
         <div class="boot-mark">
-          <img src="/mediswift-logo.png" alt="MediSwift" width="352" height="96" />
+          <img src="/mediswift-logo.png" alt="MediSwift" style="height: 84px; width: auto; max-width: min(86vw, 22rem); object-fit: contain;" />
         </div>
         <h1>MediSwift</h1>
         <p>Iniciando plataforma clínica…</p>

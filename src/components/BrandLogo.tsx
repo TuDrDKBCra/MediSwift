@@ -105,12 +105,12 @@ export function BrandLogo({
     );
   }
 
-  // 2. Marca Maestra Oficial MediSwift (Idea 4 Elegida: Dúo Borgoña Vital / Deep Wine & Ruby Flame)
-  // En fondos oscuros: letras blancas puras, chevron rubí vibrante (#E11D48), 100% transparente sin cajas.
-  // En fondos claros: letras borgoña profundo (#541220), chevron rubí vibrante (#E11D48).
+  // 2. Marca Maestra Oficial MediSwift
+  // En fondos oscuros: letras blancas puras, isotipo puntiagudo azul/verde lima, 100% transparente sin cajas.
+  // En fondos claros: letras azul marino (#0B2F64), isotipo puntiagudo azul/verde lima.
   const officialLogoSrc = isEffectiveDark
-    ? '/mediswift-logo-burgundy-ruby-dark.png'
-    : '/mediswift-logo-burgundy-ruby-light.png';
+    ? '/mediswift-logo-white.png'
+    : '/mediswift-logo.png';
 
   const logoAlt = alt || 'MediSwift Clinical Platform';
 

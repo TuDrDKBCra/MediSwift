@@ -1,9 +1,9 @@
-
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <g transform="translate(64, 48) scale(1.3)">
-    <!-- Pieza 1 (Pico / Compás Navy) -->
-    <path d="M130 412 L282 161 L338 258 L308 276 L282 230 L186 390 Z" fill="#0B2F64" transform="translate(-80, -140)"/>
-    <!-- Pieza 2 (S Puntiaguda Verde Lima) -->
-    <path d="M 198 296 L 242 228 L 262 268 L 282 308 L 345 258 L 434 412 L 384 412 L 322 305 L 282 367 L 224 314 Z" fill="#7CB342" transform="translate(-80, -140)"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+    <!-- Centro en viewBox original [100 130 360 300] mapeado a [76 76 360 360] -->
+    <g transform="translate(68, 86) scale(1.05)">
+      <!-- PIEZA 1: Pico Superior / Compas -->
+      <path d="M130 412 L282 161 L338 258 L308 276 L282 230 L186 390 Z" fill="#0B2F64" transform="translate(-100, -140)" />
+      <!-- PIEZA 2: Verde Lima con Vertice Puntiagudo Superior -->
+      <path d="M 198 296 L 242 228 L 262 268 L 282 308 L 345 258 L 434 412 L 384 412 L 322 305 L 282 367 L 224 314 Z" fill="#7CB342" transform="translate(-100, -140)" />
+    </g>
+  </svg>

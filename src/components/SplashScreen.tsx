@@ -28,9 +28,9 @@ export function SplashScreen() {
             Tecnología desarrollada por
           </span>
           <img
-            src="/mediswift-logo.png"
+            src="/mediswift-logo-white.png"
             alt="MediSwift"
-            className="h-7 w-auto object-contain brightness-125 filter drop-shadow-[0_0_8px_rgba(45,212,191,0.3)]"
+            className="h-7 w-auto object-contain filter drop-shadow-[0_0_8px_rgba(45,212,191,0.3)]"
           />
         </div>
       </div>
