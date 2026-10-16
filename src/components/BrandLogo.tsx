@@ -65,15 +65,23 @@ export function BrandLogo({
 
   const shadow = plain ? '' : 'drop-shadow-xs';
 
-  // Si se solicita solo el icono compacto (monograma)
+  // Si se solicita solo el icono compacto (monograma 2B: primera letra M)
   if (iconOnly) {
+    const iconSrc = isEffectiveDark
+      ? '/mediswift-app-icon-dark.png'
+      : '/mediswift-app-icon.png';
     return (
-      <img
-        src="/icons/icon-192.png"
-        alt="MediSwift Icon"
+      <div
+        ref={containerRef}
         style={style}
-        className={`w-auto object-contain bg-transparent ${shadow} ${className}`}
-      />
+        className={`inline-flex items-center justify-center shrink-0 bg-transparent ${shadow} ${className}`}
+      >
+        <img
+          src={iconSrc}
+          alt={alt || 'MediSwift'}
+          className="h-full w-auto max-h-full object-contain bg-transparent select-none"
+        />
+      </div>
     );
   }
 
@@ -105,9 +113,7 @@ export function BrandLogo({
     );
   }
 
-  // 2. Marca Maestra Oficial MediSwift
-  // En fondos oscuros: letras blancas puras, isotipo puntiagudo azul/verde lima, 100% transparente sin cajas.
-  // En fondos claros: letras azul marino (#0B2F64), isotipo puntiagudo azul/verde lima.
+  // 2. Marca Maestra Oficial MediSwift (1B: Geometría Original Navy/Blanco + Verde Lima #8AC30E, 100% transparente)
   const officialLogoSrc = isEffectiveDark
     ? '/mediswift-logo-white.png'
     : '/mediswift-logo.png';

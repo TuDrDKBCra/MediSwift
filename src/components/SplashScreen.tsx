@@ -23,14 +23,14 @@ export function SplashScreen() {
         </div>
 
         {/* Logo MediSwift oficial en pantalla de carga */}
-        <div className="mt-8 flex flex-col items-center justify-center gap-1 opacity-85">
+        <div className="mt-8 flex flex-col items-center justify-center gap-1 opacity-90">
           <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-widest">
             Tecnología desarrollada por
           </span>
           <img
             src="/mediswift-logo-white.png"
             alt="MediSwift"
-            className="h-7 w-auto object-contain filter drop-shadow-[0_0_8px_rgba(45,212,191,0.3)]"
+            className="h-7 w-auto object-contain bg-transparent"
           />
         </div>
       </div>

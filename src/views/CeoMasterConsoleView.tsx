@@ -338,10 +338,10 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 >
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-start gap-4">
-                      <div className="w-14 h-14 rounded-2xl bg-[#541220] flex items-center justify-center p-2 shadow-md shrink-0">
+                      <div className="w-14 h-14 rounded-2xl bg-[#0B1F3A] flex items-center justify-center p-2 shadow-md shrink-0">
                         <img
-                          src="/mediswift-logo-white.png"
-                          alt="MediSwift Logo"
+                          src="/mediswift-app-icon-dark.png"
+                          alt="MediSwift Icon"
                           className="w-full h-full object-contain"
                         />
                       </div>
@@ -350,7 +350,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                           <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">
                             {t.name}
                           </h3>
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#541220] text-white">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-[#0B1F3A] text-white">
                             Marca Maestra
                           </span>
                           {isActive && (
@@ -1000,8 +1000,8 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                           <img
                             src={
                               primaryIsDark
-                                ? '/mediswift-logo-burgundy-ruby-dark.png'
-                                : '/mediswift-logo-burgundy-ruby-light.png'
+                                ? '/mediswift-logo-white.png'
+                                : '/mediswift-logo.png'
                             }
                             alt="Logo"
                             className="h-full w-auto object-contain select-none transition-opacity duration-200"

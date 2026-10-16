@@ -14,11 +14,11 @@ export const FLAGSHIP_TENANT: TenantProfile = {
   logoUrl: '/mediswift-logo.png',
   isNeutral: true,
   theme: {
-    primary: '#541220',   // Dúo Borgoña Vital: Deep Wine oficial MediSwift
-    accent: '#E11D48',    // Carmesí Rubí oficial MediSwift
-    navy: '#1E0810',      // Vino Oscuro de Cabecera
-    bgLight: '#FDF8F9',
-    bgDark: '#0C0305',
+    primary: '#0B1F3A',   // Navy corporativo MediSwift (#122645 / #0B1F3A)
+    accent: '#8AC30E',    // Verde Lima oficial MediSwift (#8AC30E)
+    navy: '#071527',      // Azul profundo de cabecera
+    bgLight: '#F8FAFC',
+    bgDark: '#060e18',
     fontFamily: 'plus-jakarta',
     mode: 'system',
     contrast: 'standard',
