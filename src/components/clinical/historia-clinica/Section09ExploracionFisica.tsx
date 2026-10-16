@@ -18,6 +18,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Peso (kg)"
           name="peso"
+          inputMode="decimal"
           value={data.peso}
           onChange={(v) => onChangeField('peso', v)}
           placeholder="70"
@@ -28,6 +29,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Talla (cm)"
           name="talla"
+          inputMode="decimal"
           value={data.talla}
           onChange={(v) => onChangeField('talla', v)}
           placeholder="170"
@@ -50,6 +52,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="PA (mmHg)"
           name="pa"
+          inputMode="text"
           value={data.pa}
           onChange={(v) => onChangeField('pa', v)}
           placeholder="120/80"
@@ -60,6 +63,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="FC (lpm)"
           name="fc"
+          inputMode="numeric"
           value={data.fc}
           onChange={(v) => onChangeField('fc', v)}
           placeholder="80"
@@ -70,6 +74,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="FR (rpm)"
           name="fr"
+          inputMode="numeric"
           value={data.fr}
           onChange={(v) => onChangeField('fr', v)}
           placeholder="16"
@@ -80,6 +85,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Temp (°C)"
           name="temp"
+          inputMode="decimal"
           value={data.temp}
           onChange={(v) => onChangeField('temp', v)}
           placeholder="36.5"
@@ -90,6 +96,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="SatO₂ (%)"
           name="sato2"
+          inputMode="numeric"
           value={data.sato2}
           onChange={(v) => onChangeField('sato2', v)}
           placeholder="98"

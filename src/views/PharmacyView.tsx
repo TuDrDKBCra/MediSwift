@@ -2,8 +2,8 @@ import { useRef, useState, useMemo, useCallback, useEffect } from 'react';
 import type { Med, Theme } from '../types';
 import { HisPanel } from '../components/ui/HisPanel';
 import { getStockLevel } from '../utils/stockLevel';
-import { parsePharmacyExcel } from '../utils/pharmacyImport';
-import { Upload, Search, AlertTriangle, Package, Printer } from '../constants/icons';
+import { parsePharmacyExcelWithReport, type PharmacyImportReport } from '../utils/pharmacyImport';
+import { Upload, Search, AlertTriangle, Package, Printer, X } from '../constants/icons';
 import { ShoppingCart } from 'lucide-react';
 import { PharmacyRequestsPanel } from '../components/pharmacy/PharmacyRequestsPanel';
 import type { PharmacyRequest } from '../types/pharmacy';
@@ -19,6 +19,7 @@ import {
 } from '../constants/hospitalBranding';
 import { openUrlPreview } from '../utils/filePreview';
 import { escapeHtml, buildPrintToolbar } from '../utils/clinicalPrint';
+import { logClinicalEvent } from '../services/clinicalAuditService';
 
 interface Props {
   theme: Theme;
@@ -104,11 +105,20 @@ export function PharmacyView({
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [importing, setImporting] = useState(false);
+  const [importReport, setImportReport] = useState<PharmacyImportReport | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editStock, setEditStock] = useState('');
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
-  
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   // Umbral configurable por usuario de farmacia (almacenado en localStorage)
   const [alertDaysThreshold, setAlertDaysThreshold] = useState<number>(() => {
     const saved = localStorage.getItem('mediswift_pharmacy_alert_days');
@@ -175,7 +185,7 @@ export function PharmacyView({
       list = list.filter((m) => m.esControlado);
     }
 
-    const q = search.toLowerCase().trim();
+    const q = debouncedSearch.toLowerCase().trim();
     if (!q) return list;
     return list.filter((m) => {
       const code = medInternationalCode(m).toLowerCase();
@@ -183,19 +193,31 @@ export function PharmacyView({
         m.nombre.toLowerCase().includes(q) ||
         code.includes(q) ||
         m.codigo.toLowerCase().includes(q) ||
+        (m.lote ?? '').toLowerCase().includes(q) ||
         (m.categoria ?? '').toLowerCase().includes(q) ||
         (m.presentacion ?? '').toLowerCase().includes(q)
       );
     });
-  }, [medStock, search, activeFilter, alerts]);
+  }, [medStock, debouncedSearch, activeFilter, alerts]);
 
   const handleImport = async (file: File) => {
     setImporting(true);
+    setImportReport(null);
     try {
       const buffer = await file.arrayBuffer();
-      const parsed = await parsePharmacyExcel(buffer);
-      await onImportMeds(parsed);
-      onNotify?.(`Importados ${parsed.length} medicamentos. Sincronización en tiempo real activa.`, 'success');
+      const report = await parsePharmacyExcelWithReport(buffer);
+      setImportReport(report);
+      await onImportMeds(report.meds);
+      void logClinicalEvent('pharmacy_stock_adjust', 'farmacia', 'excel_import', {
+        fileName: file.name,
+        totalImported: report.meds.length,
+        warningsCount: report.warnings.length,
+        detectedHeaders: report.detectedHeaders,
+      });
+      onNotify?.(
+        `Importados ${report.meds.length} medicamentos (${report.detectedHeaders.length} columnas validadas). Sincronización en tiempo real activa.`,
+        report.warnings.length > 0 ? 'warning' : 'success',
+      );
     } catch (e) {
       onNotify?.(e instanceof Error ? e.message : 'Error al importar Excel', 'error');
     } finally {
@@ -213,6 +235,12 @@ export function PharmacyView({
       setSavingStockId(med.id);
       try {
         await onUpdateMed({ ...med, stock: n });
+        void logClinicalEvent('pharmacy_stock_adjust', 'farmacia', med.id, {
+          medicamento: med.nombre,
+          codigo: med.codigo,
+          stockAnterior: med.stock,
+          stockNuevo: n,
+        });
         setEditingId(null);
         onNotify?.(`Stock actualizado: ${med.nombre} → ${n} ${med.unidad}`);
       } catch (e) {
@@ -578,17 +606,62 @@ export function PharmacyView({
             </div>
           </div>
 
+          {importReport && (
+            <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${importReport.warnings.length > 0 ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-200' : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold">
+                  ✓ Validación de Excel completada: {importReport.meds.length} medicamentos procesados · Encabezados detectados: [{importReport.detectedHeaders.join(', ')}]
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setImportReport(null)}
+                  className="p-1 rounded hover:bg-black/10"
+                  title="Cerrar aviso"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              {importReport.warnings.length > 0 && (
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                  {importReport.warnings.slice(0, 5).map((w, idx) => (
+                    <li key={idx}>{w}</li>
+                  ))}
+                  {importReport.warnings.length > 5 && (
+                    <li>…y {importReport.warnings.length - 5} avisos adicionales.</li>
+                  )}
+                </ul>
+              )}
+            </div>
+          )}
+
           <div className="relative">
             <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.muted}`} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por código ATC/internacional, nombre, presentación o categoría…"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && search.trim()) {
+                  setDebouncedSearch(search);
+                  const q = search.toLowerCase().trim();
+                  const exact = medStock.find(
+                    (m) =>
+                      m.codigo.toLowerCase() === q ||
+                      medInternationalCode(m).toLowerCase() === q ||
+                      (m.lote ?? '').toLowerCase() === q,
+                  );
+                  if (exact && !readOnly) {
+                    setEditingId(exact.id);
+                    setEditStock(String(exact.stock));
+                    onNotify?.(`Lector de barras: ${exact.nombre} (${exact.stock} ${exact.unidad})`, 'success');
+                  }
+                }
+              }}
+              placeholder="Buscar o escanear código de barras USB/cámara (ATC, lote, nombre, presentación)…"
               className={`w-full pl-10 pr-4 py-2.5 text-sm border rounded-lg ${theme.input}`}
             />
             <p className={`text-[11px] mt-1.5 ${theme.muted}`}>
-              {filtered.length} de {medStock.length} medicamentos
-              {search.trim() ? ` · filtro: “${search.trim()}”` : ''}
+              {filtered.length} de {medStock.length} medicamentos · Listo para lector de código de barras USB / cámara
+              {debouncedSearch.trim() ? ` · filtro: “${debouncedSearch.trim()}”` : ''}
               {activeFilter !== 'all' ? ` · vista filtrada` : ''}
             </p>
           </div>
@@ -597,116 +670,221 @@ export function PharmacyView({
         {loading ? (
           <p className={theme.muted}>Cargando inventario…</p>
         ) : (
-          <div className="his-table-wrap">
-            <table className="w-full text-sm min-w-[640px]">
-              <thead>
-                <tr className={`text-left text-[10px] uppercase tracking-wide ${theme.muted} border-b ${theme.border}`}>
-                  <th className="py-2 pr-3">Código ATC / int.</th>
-                  <th className="py-2 pr-3">Medicamento</th>
-                  <th className="py-2 pr-3">Presentación</th>
-                  <th className="py-2 pr-3">Lote / Caducidad</th>
-                  <th className="py-2 pr-3 text-center">Estado Caducidad</th>
-                  <th className="py-2 pr-3 text-center">Existencia</th>
-                  <th className="py-2 pr-3">Ubicación</th>
-                  {!readOnly && <th className="py-2">Acción</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((med) => {
-                  const stock = getStockLevel(med.stock);
-                  const code = medInternationalCode(med);
-                  const expBadge = getExpirationBadge(med.fechaCaducidad);
+          <>
+            {/* Vista Móvil: Tarjetas Compactas sin scroll horizontal roto (< md) */}
+            <div className="grid grid-cols-1 gap-2.5 md:hidden">
+              {filtered.map((med) => {
+                const stock = getStockLevel(med.stock);
+                const code = medInternationalCode(med);
+                const expBadge = getExpirationBadge(med.fechaCaducidad);
+                return (
+                  <div
+                    key={med.id}
+                    className={`p-3 rounded-xl border ${theme.border} ${theme.panelAlt} space-y-2 shadow-2xs`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-mdc-blue/10 text-mdc-blue">
+                            {code}
+                          </span>
+                          {med.esControlado && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600">
+                              💊 Controlado
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-bold text-sm mt-1 leading-snug">{med.nombre}</div>
+                        <div className={`text-xs ${theme.muted}`}>
+                          {med.presentacion} · {med.categoria || 'General'}
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 inline-flex flex-col items-end px-2.5 py-1 rounded-lg border text-xs font-bold ${stock.badge}`}
+                      >
+                        <span>
+                          {med.stock} {med.unidad}
+                        </span>
+                        <span className="text-[10px] font-normal">{stock.label}</span>
+                      </span>
+                    </div>
 
-                  return (
-                    <tr key={med.id} className={`border-b ${theme.border} hover:bg-slate-50/80 dark:hover:bg-slate-800/40`}>
-                      <td className="py-2.5 pr-3">
-                        <span className="font-mono text-xs font-bold text-mdc-blue">{code}</span>
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <div className="font-semibold">{med.nombre}</div>
-                        <div className={`text-[10px] ${theme.muted}`}>{med.categoria || '—'}</div>
-                        {med.esControlado && (
-                          <span className="text-[10px] font-bold text-purple-600">Controlado</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-3 text-xs">{med.presentacion}</td>
-                      <td className="py-2.5 pr-3 text-xs">
-                        {med.lote && <div>Lote: <span className="font-mono font-bold">{med.lote}</span></div>}
-                        {med.fechaCaducidad && <div>Cad: {med.fechaCaducidad}</div>}
-                      </td>
-                      <td className="py-2.5 pr-3 text-center">
-                        {expBadge ? (
-                          <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${expBadge.badge}`}>
-                            {expBadge.label}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/60 dark:border-slate-800 text-xs">
+                      <div className="space-x-2">
+                        {med.lote && (
+                          <span>
+                            Lote: <strong className="font-mono">{med.lote}</strong>
                           </span>
-                        ) : (
-                          <span className={`text-[10px] ${theme.muted}`}>—</span>
                         )}
-                      </td>
-                      <td className="py-2.5 pr-3 text-center">
+                        {med.ubicacion && <span className={theme.muted}>📍 {med.ubicacion}</span>}
+                      </div>
+                      {expBadge && (
+                        <span className={`px-2 py-0.5 rounded text-[10px] ${expBadge.badge}`}>{expBadge.label}</span>
+                      )}
+                    </div>
+
+                    {!readOnly && (
+                      <div className="pt-1 flex items-center justify-end gap-2">
                         {editingId === med.id ? (
-                          <input
-                            type="number"
-                            value={editStock}
-                            onChange={(e) => setEditStock(e.target.value)}
-                            className={`w-20 px-2 py-1 border rounded text-center ${theme.input}`}
-                            autoFocus
-                          />
-                        ) : (
-                          <span
-                            className={`inline-flex flex-col items-center px-2 py-1 rounded border text-xs font-bold ${stock.badge}`}
-                          >
-                            {med.stock} {med.unidad}
-                            <span className="text-[10px] font-normal">{stock.label}</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-3 text-xs">{med.ubicacion ?? '—'}</td>
-                      {!readOnly && (
-                        <td className="py-2.5">
-                          {editingId === med.id ? (
-                            <div className="flex gap-1">
-                              <button
-                                type="button"
-                                onClick={() => saveStock(med)}
-                                disabled={savingStockId === med.id}
-                                className="his-btn-primary text-xs px-2 py-1 min-h-0 disabled:opacity-50"
-                              >
-                                {savingStockId === med.id ? '…' : 'OK'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                                className="his-btn-secondary text-xs px-2 py-1 min-h-0"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          ) : (
+                          <div className="flex items-center gap-1.5 w-full">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              value={editStock}
+                              onChange={(e) => setEditStock(e.target.value)}
+                              className={`flex-1 px-2.5 py-1.5 border rounded-lg text-sm ${theme.input}`}
+                            />
                             <button
                               type="button"
-                              onClick={() => {
-                                setEditingId(med.id);
-                                setEditStock(String(med.stock));
-                              }}
-                              className="his-btn-secondary text-xs px-2 py-1 min-h-0"
+                              onClick={() => saveStock(med)}
+                              disabled={savingStockId === med.id}
+                              className="his-btn-primary text-xs px-3 py-1.5 min-h-[40px]"
                             >
-                              Ajustar
+                              {savingStockId === med.id ? '…' : 'Guardar'}
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                              className="his-btn-secondary text-xs px-2.5 py-1.5 min-h-[40px]"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(med.id);
+                              setEditStock(String(med.stock));
+                            }}
+                            className="his-btn-secondary text-xs px-3 py-1.5 min-h-[40px]"
+                          >
+                            Ajustar existencia
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {filtered.length === 0 && (
+                <p className={`text-center py-6 text-sm ${theme.muted}`}>Sin coincidencias en el inventario.</p>
+              )}
+            </div>
+
+            {/* Vista Tablet/Escritorio: Tabla Completa (≥ md) */}
+            <div className="hidden md:block his-table-wrap">
+              <table className="w-full text-sm min-w-[640px]">
+                <thead>
+                  <tr className={`text-left text-[10px] uppercase tracking-wide ${theme.muted} border-b ${theme.border}`}>
+                    <th className="py-2 pr-3">Código ATC / int.</th>
+                    <th className="py-2 pr-3">Medicamento</th>
+                    <th className="py-2 pr-3">Presentación</th>
+                    <th className="py-2 pr-3">Lote / Caducidad</th>
+                    <th className="py-2 pr-3 text-center">Estado Caducidad</th>
+                    <th className="py-2 pr-3 text-center">Existencia</th>
+                    <th className="py-2 pr-3">Ubicación</th>
+                    {!readOnly && <th className="py-2">Acción</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((med) => {
+                    const stock = getStockLevel(med.stock);
+                    const code = medInternationalCode(med);
+                    const expBadge = getExpirationBadge(med.fechaCaducidad);
+
+                    return (
+                      <tr key={med.id} className={`border-b ${theme.border} hover:bg-slate-50/80 dark:hover:bg-slate-800/40`}>
+                        <td className="py-2.5 pr-3">
+                          <span className="font-mono text-xs font-bold text-mdc-blue">{code}</span>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <div className="font-semibold">{med.nombre}</div>
+                          <div className={`text-[10px] ${theme.muted}`}>{med.categoria || '—'}</div>
+                          {med.esControlado && (
+                            <span className="text-[10px] font-bold text-purple-600">Controlado</span>
                           )}
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {filtered.length === 0 && (
-              <p className={`text-center py-8 text-sm ${theme.muted}`}>Sin coincidencias en el inventario.</p>
-            )}
-          </div>
+                        <td className="py-2.5 pr-3 text-xs">{med.presentacion}</td>
+                        <td className="py-2.5 pr-3 text-xs">
+                          {med.lote && <div>Lote: <span className="font-mono font-bold">{med.lote}</span></div>}
+                          {med.fechaCaducidad && <div>Cad: {med.fechaCaducidad}</div>}
+                        </td>
+                        <td className="py-2.5 pr-3 text-center">
+                          {expBadge ? (
+                            <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${expBadge.badge}`}>
+                              {expBadge.label}
+                            </span>
+                          ) : (
+                            <span className={`text-[10px] ${theme.muted}`}>—</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 text-center">
+                          {editingId === med.id ? (
+                            <input
+                              type="number"
+                              value={editStock}
+                              onChange={(e) => setEditStock(e.target.value)}
+                              className={`w-20 px-2 py-1 border rounded text-center ${theme.input}`}
+                              autoFocus
+                            />
+                          ) : (
+                            <span
+                              className={`inline-flex flex-col items-center px-2 py-1 rounded border text-xs font-bold ${stock.badge}`}
+                            >
+                              {med.stock} {med.unidad}
+                              <span className="text-[10px] font-normal">{stock.label}</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs">{med.ubicacion ?? '—'}</td>
+                        {!readOnly && (
+                          <td className="py-2.5">
+                            {editingId === med.id ? (
+                              <div className="flex gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => saveStock(med)}
+                                  disabled={savingStockId === med.id}
+                                  className="his-btn-primary text-xs px-2 py-1 min-h-0 disabled:opacity-50"
+                                >
+                                  {savingStockId === med.id ? '…' : 'OK'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingId(null)}
+                                  className="his-btn-secondary text-xs px-2 py-1 min-h-0"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingId(med.id);
+                                  setEditStock(String(med.stock));
+                                }}
+                                className="his-btn-secondary text-xs px-2 py-1 min-h-0"
+                              >
+                                Ajustar
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {filtered.length === 0 && (
+                <p className={`text-center py-8 text-sm ${theme.muted}`}>Sin coincidencias en el inventario.</p>
+              )}
+            </div>
+          </>
         )}
       </HisPanel>
     </div>
   );
 }
+

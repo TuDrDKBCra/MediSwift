@@ -5,6 +5,7 @@ import { setRoleModuleOverlay, type RoleModuleMap } from '../constants/permissio
 import type { AppSection } from '../constants/navigation';
 import type { UserRole } from '../types/auth';
 import { ACCESSIBILITY_FONT_OPTIONS } from '../types/accessibility';
+import { getContrastTextColor } from '../utils/contrast';
 
 export type ThemePreset =
   | 'classic'
@@ -314,6 +315,16 @@ export function applyAppConfigToDom(config: AppConfig): void {
   paint('--md-sys-color-primary', config.shellPrimary);
   paint('--mdc-navy', config.shellNavy);
   paint('--mdc-teal', config.shellAccent);
+  if (config.shellPrimary) {
+    root.style.setProperty('--mdc-primary-fg', getContrastTextColor(config.shellPrimary));
+  } else {
+    root.style.removeProperty('--mdc-primary-fg');
+  }
+  if (config.shellAccent) {
+    root.style.setProperty('--mdc-accent-fg', getContrastTextColor(config.shellAccent));
+  } else {
+    root.style.removeProperty('--mdc-accent-fg');
+  }
   if (config.hospitalContrast === 'high' && !config.shellPrimary) {
     root.style.setProperty('--mdc-blue', '#0B2F64');
     root.style.setProperty('--md-sys-color-primary', '#0B2F64');
@@ -373,6 +384,37 @@ export function useAppConfig() {
       },
     );
     return () => unsubscribe();
+  }, []);
+
+  // Sincronización reactiva instantánea cuando el Admin/CEO guarda cambios en el panel sin recarga manual
+  useEffect(() => {
+    const handleTenantOrBrandingUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<any>).detail;
+      if (!detail) return;
+      setConfig((prev) => {
+        const next = normalizeAppConfig({
+          ...prev,
+          hospitalDisplayName: detail.name || detail.hospitalDisplayName || prev.hospitalDisplayName,
+          hospitalTagline: detail.tagline || detail.hospitalTagline || prev.hospitalTagline,
+          hospitalAddress: detail.address || detail.hospitalAddress || prev.hospitalAddress,
+          hospitalPhone: detail.phone || detail.hospitalPhone || prev.hospitalPhone,
+          hospitalLogoUrl: detail.logoUrl || detail.hospitalLogoUrl || prev.hospitalLogoUrl,
+          shellPrimary: detail.theme?.primary ?? detail.shellPrimary ?? prev.shellPrimary,
+          shellNavy: detail.theme?.navy ?? detail.shellNavy ?? prev.shellNavy,
+          shellAccent: detail.theme?.accent ?? detail.shellAccent ?? prev.shellAccent,
+          hospitalContrast: detail.theme?.contrast ?? detail.hospitalContrast ?? prev.hospitalContrast,
+        });
+        applyAppConfigToDom(next);
+        return next;
+      });
+    };
+
+    window.addEventListener('mediswift_tenant_changed', handleTenantOrBrandingUpdate);
+    window.addEventListener('mediswift_branding_updated', handleTenantOrBrandingUpdate);
+    return () => {
+      window.removeEventListener('mediswift_tenant_changed', handleTenantOrBrandingUpdate);
+      window.removeEventListener('mediswift_branding_updated', handleTenantOrBrandingUpdate);
+    };
   }, []);
 
   useEffect(() => {

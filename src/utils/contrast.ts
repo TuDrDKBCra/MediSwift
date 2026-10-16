@@ -43,6 +43,21 @@ export function getContrastTextColor(bgHex: string): '#ffffff' | '#0f172a' {
 }
 
 /**
+ * Devuelve la clase de utilidad de Tailwind ('text-slate-900' vs 'text-white')
+ * calculada matemáticamente mediante luminancia relativa WCAG 2.1.
+ */
+export function getContrastTextClass(bgHex: string): 'text-slate-900' | 'text-white' {
+  return getContrastTextColor(bgHex) === '#0f172a' ? 'text-slate-900' : 'text-white';
+}
+
+/**
+ * Devuelve la clase de borde adaptativa según la luminancia del color institucional.
+ */
+export function getContrastBorderClass(bgHex: string): 'border-slate-900/20' | 'border-white/20' {
+  return getContrastTextColor(bgHex) === '#0f172a' ? 'border-slate-900/20' : 'border-white/20';
+}
+
+/**
  * Devuelve true si el color de fondo es oscuro (luminancia <= 0.38)
  */
 export function isDarkBackground(bgHex: string): boolean {

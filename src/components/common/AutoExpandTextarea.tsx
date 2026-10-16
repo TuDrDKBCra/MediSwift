@@ -153,8 +153,72 @@ export const AutoExpandTextarea = forwardRef<HTMLTextAreaElement, AutoExpandText
       }
     };
 
+    const [isListening, setIsListening] = useState(false);
+    const recognitionRef = useRef<any>(null);
+    const valueRef = useRef(value);
+    valueRef.current = value;
+
+    const hasSpeechSupport =
+      typeof window !== 'undefined' &&
+      Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+
+    useEffect(() => {
+      return () => {
+        if (recognitionRef.current) {
+          try {
+            recognitionRef.current.stop();
+          } catch {}
+        }
+      };
+    }, []);
+
+    const toggleDictation = () => {
+      if (props.readOnly || props.disabled) return;
+      if (isListening && recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+        setIsListening(false);
+        return;
+      }
+
+      const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (!SpeechRec) return;
+
+      try {
+        const rec = new SpeechRec();
+        rec.lang = 'es-MX';
+        rec.continuous = true;
+        rec.interimResults = false;
+
+        rec.onresult = (event: any) => {
+          let transcript = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) {
+              transcript += event.results[i][0].transcript;
+            }
+          }
+          if (transcript.trim()) {
+            const current = valueRef.current || '';
+            const sep = current.trim().length > 0 && !current.endsWith(' ') ? ' ' : '';
+            const nextVal = `${current}${sep}${transcript.trim()}`;
+            onChange({ target: { value: nextVal } } as React.ChangeEvent<HTMLTextAreaElement>);
+          }
+        };
+
+        rec.onerror = () => setIsListening(false);
+        rec.onend = () => setIsListening(false);
+
+        recognitionRef.current = rec;
+        rec.start();
+        setIsListening(true);
+      } catch {
+        setIsListening(false);
+      }
+    };
+
     return (
-      <div className="relative w-full">
+      <div className="relative w-full group/dictation">
         <textarea
           ref={innerRef}
           value={value}
@@ -176,9 +240,30 @@ export const AutoExpandTextarea = forwardRef<HTMLTextAreaElement, AutoExpandText
             fieldSizing: 'content' as any,
             ...style,
           }}
-          className={`w-full ${className}`}
+          className={`w-full ${hasSpeechSupport && !props.readOnly ? 'pr-7' : ''} ${className}`}
           {...props}
         />
+
+        {/* Botón opcional de dictado por voz (Web Speech API) */}
+        {hasSpeechSupport && !props.readOnly && !props.disabled && (
+          <button
+            type="button"
+            onClick={toggleDictation}
+            title={isListening ? 'Detener dictado por voz' : 'Dictar por voz (es-MX)'}
+            aria-label={isListening ? 'Detener dictado por voz' : 'Dictar por voz'}
+            className={`print:hidden absolute right-1 top-1 p-1 rounded transition z-10 ${
+              isListening
+                ? 'bg-red-600 text-white animate-pulse shadow-xs'
+                : 'text-slate-400 hover:text-blue-700 hover:bg-slate-100 opacity-70 group-hover/dictation:opacity-100 focus:opacity-100'
+            }`}
+          >
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
+          </button>
+        )}
 
         {/* Píldora de sugerencia médica con Tab */}
         {suggestion && (

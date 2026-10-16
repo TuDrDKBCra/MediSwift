@@ -203,11 +203,11 @@ export function SplitInsuranceLiveViewer({
     const key = `${activeTemplate?.insurerKey || ''} ${activeTemplate?.pdfUrl || ''} ${activeAseg}`.toLowerCase();
     const pWithHc: Patient = { ...patient, historiaClinicaNom004: nota };
     if (key.includes('chubb')) {
-      await PdfExportService.generateAndOpenPdf(pWithHc, 'chubb', profile);
+      await PdfExportService.generateAndOpenPdf(pWithHc, 'chubb', profile, capturedSignature);
       return;
     }
     if (key.includes('qualitas') || key.includes('quálitas')) {
-      await PdfExportService.generateAndOpenPdf(pWithHc, 'qualitas', profile);
+      await PdfExportService.generateAndOpenPdf(pWithHc, 'qualitas', profile, capturedSignature);
       return;
     }
     const { previewOrDownloadInformeAseguradora } = await import('../../utils/informeAcheSwiftParity');

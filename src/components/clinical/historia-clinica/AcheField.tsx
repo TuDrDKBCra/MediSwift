@@ -7,6 +7,7 @@ export interface AcheFieldProps {
   value: string | number | undefined | null;
   onChange?: (val: string) => void;
   type?: 'text' | 'date' | 'tel' | 'email' | 'select' | 'textarea' | 'datetime-local' | 'search';
+  inputMode?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search';
   options?: Array<{ label: string; value: string }>;
   placeholder?: string;
   rows?: number;
@@ -32,6 +33,7 @@ export const AcheField: React.FC<AcheFieldProps> = ({
   value,
   onChange,
   type = 'text',
+  inputMode,
   options,
   placeholder,
   rows = 1,
@@ -127,6 +129,7 @@ export const AcheField: React.FC<AcheFieldProps> = ({
         <div className="as-sv-wrap">
           <input
             type={type}
+            inputMode={inputMode}
             name={name}
             value={displayVal}
             onChange={(e) => onChange?.(e.target.value)}
@@ -141,6 +144,7 @@ export const AcheField: React.FC<AcheFieldProps> = ({
       ) : (
         <input
           type={type}
+          inputMode={inputMode}
           name={name}
           value={displayVal}
           onChange={(e) => onChange?.(e.target.value)}

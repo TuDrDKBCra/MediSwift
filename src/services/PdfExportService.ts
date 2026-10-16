@@ -17,6 +17,7 @@ export class PdfExportService {
     patient: Patient,
     template: PdfTemplateType,
     profile?: UserProfile | null,
+    signatureDataUrl?: string | null,
   ): Promise<void> {
     const url =
       template === 'hospital'
@@ -46,6 +47,28 @@ export class PdfExportService {
         pdfBytesFilled = await pdfDoc.save();
       }
 
+      if (signatureDataUrl && signatureDataUrl.startsWith('data:image/')) {
+        try {
+          const { PDFDocument } = await import('pdf-lib');
+          const sigDoc = await PDFDocument.load(pdfBytesFilled, { ignoreEncryption: true });
+          const pngImage = await sigDoc.embedPng(signatureDataUrl);
+          const pages = sigDoc.getPages();
+          const lastPage = pages[pages.length - 1];
+          if (lastPage) {
+            const { width } = lastPage.getSize();
+            lastPage.drawImage(pngImage, {
+              x: width - 190,
+              y: 42,
+              width: 130,
+              height: 45,
+            });
+            pdfBytesFilled = await sigDoc.save();
+          }
+        } catch (sigErr) {
+          console.warn('No se pudo estampar la firma táctil en el PDF:', sigErr);
+        }
+      }
+
       const blob = new Blob([pdfBytesFilled as BlobPart], { type: 'application/pdf' });
       const label =
         template === 'qualitas'
@@ -57,7 +80,7 @@ export class PdfExportService {
         'export_pdf',
         'aseguradoras',
         patient.id,
-        { template, paciente: patient.nombre },
+        { template, paciente: patient.nombre, firmadaTactil: Boolean(signatureDataUrl) },
         profile,
       );
 

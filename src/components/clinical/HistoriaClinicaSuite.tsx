@@ -99,12 +99,15 @@ import {
 } from '../../lib/forceNewNote';
 import type { ClinicalNoteRecord } from '../../types/clinicalNote';
 import {
+  appendNoteAddendum,
   closeClinicalNote,
   createClosedNote,
   kindFromDocTipo,
   subscribeClinicalNotes,
   upsertDraftNote,
 } from '../../services/clinicalNotesService';
+import { useAutoSaveDraft } from '../../hooks/useAutoSaveDraft';
+import { logClinicalEvent } from '../../services/clinicalAuditService';
 
 function highlightNativeSection(el: HTMLElement) {
   const prevTransition = el.style.transition;
@@ -364,6 +367,48 @@ export function HistoriaClinicaSuite(props: Props) {
 
   useEffect(() => subscribeClinicalNotes(patient.id, setNotes), [patient.id]);
 
+  // NOM-024: Bitácora de auditoría al consultar expediente clínico sensible
+  useEffect(() => {
+    if (!patient.id) return;
+    void logClinicalEvent(
+      'read_sensitive_record',
+      'historia_clinica',
+      patient.id,
+      { folio: displayFolio(patient), paciente: patient.nombre },
+      profile,
+    );
+  }, [patient.id, patient.nombre, profile]);
+
+  // Respaldo dual localStorage + IndexedDB (useAutoSaveDraft) con resincronización al recuperar red
+  useAutoSaveDraft<NotaMedicaNom004>({
+    key: `idb_hc_${patient.id}`,
+    data: nota,
+    enabled: !readOnly && !lock.isLocked,
+    debounceMs: 1400,
+    onSyncOnline: async (draftData) => {
+      if (readOnly || lock.isLocked) return;
+      const compiled = compileNotaMedicaText(draftData);
+      if (!compiled.trim()) return;
+      const savedAt = Date.now();
+      const asData = mergeAcheSwiftForSave(patient, draftData);
+      await setDoc(
+        doc(db, 'patients', patient.id),
+        stripUndefined({
+          historiaClinicaNom004: draftData,
+          notaMedica: compiled,
+          hcAutosavedAt: savedAt,
+          acheSwift: {
+            data: asData,
+            rev: savedAt,
+            savedAt: new Date(savedAt).toISOString(),
+            source: patient.acheSwift?.source || 'medi-swift',
+          },
+        }),
+        { merge: true },
+      );
+    },
+  });
+
   // Hub «+ NUEVA NOTA»: in-memory event + sessionStorage fallback (idempotent).
   useEffect(() => {
     if (peekForceNewNote(patient.id)) {
@@ -387,6 +432,42 @@ export function HistoriaClinicaSuite(props: Props) {
 
   const noteKind = kindFromDocTipo('hc');
   const draftNote = notes.find((n) => n.status === 'borrador' && n.kind === noteKind);
+  const closedNotes = useMemo(() => notes.filter((n) => n.status === 'cerrada'), [notes]);
+  const [addendumNoteId, setAddendumNoteId] = useState<string>('');
+  const [addendumText, setAddendumText] = useState<string>('');
+  const [isSavingAddendum, setIsSavingAddendum] = useState<boolean>(false);
+
+  const handleAppendAddendum = async () => {
+    const targetId = addendumNoteId || closedNotes[0]?.id;
+    if (!targetId || !addendumText.trim() || isSavingAddendum) return;
+    setIsSavingAddendum(true);
+    try {
+      const actor = actorFromProfile(profile);
+      await appendNoteAddendum({
+        patientId: patient.id,
+        noteId: targetId,
+        texto: addendumText.trim(),
+        autorUid: actor.actorUid || profile?.uid || 'anon',
+        autorNombre: actor.actorNombre,
+        authorRole: profile?.role || 'medico',
+        autorCedula: actor.actorCedula,
+      });
+      setAddendumText('');
+      triggerNotification({
+        type: 'success',
+        title: 'Adenda NOM-004 Registrada',
+        message: 'La adenda ha sido sellada con hash SHA-256 e incorporada a la nota cerrada.',
+      });
+    } catch (err) {
+      triggerNotification({
+        type: 'error',
+        title: 'Error al registrar adenda',
+        message: err instanceof Error ? err.message : 'No se pudo anexar la adenda.',
+      });
+    } finally {
+      setIsSavingAddendum(false);
+    }
+  };
 
   // Determina la modalidad clínica inicial según edad del paciente
   const autoModalidad = useMemo(() => {
@@ -1904,6 +1985,78 @@ export function HistoriaClinicaSuite(props: Props) {
             <Check className="w-3.5 h-3.5" />
             <span>Antecedentes negativos aplicados correctamente en todas las secciones</span>
           </div>
+        )}
+
+        {/* NOM-004: Notas Cerradas (Inmutables con SHA-256) y Sistema de Adendas (addenda) */}
+        {closedNotes.length > 0 && (
+          <details className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/90 px-2.5 py-1 text-xs">
+            <summary className="cursor-pointer font-bold text-[#1F4E79] dark:text-sky-300 flex items-center justify-between gap-2 list-none [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Notas Cerradas Inmutables ({closedNotes.length}) · Sistema de Adendas NOM-004</span>
+              </span>
+              <span className="text-[10px] font-mono text-slate-500">
+                SHA-256: {(closedNotes[0]?.hashIntegridad || '').slice(0, 12)}… · Desplegar
+              </span>
+            </summary>
+            <div className="pt-2 pb-1 space-y-2 border-t border-slate-200 dark:border-slate-800 mt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Nota cerrada:</label>
+                <select
+                  value={addendumNoteId || closedNotes[0]?.id || ''}
+                  onChange={(e) => setAddendumNoteId(e.target.value)}
+                  className="text-xs px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                >
+                  {closedNotes.map((cn) => (
+                    <option key={cn.id} value={cn.id}>
+                      {cn.title} · Cerrada ({cn.autorNombre}) · SHA-256: {(cn.hashIntegridad || 'sellada').slice(0, 10)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {(() => {
+                const selectedClosed = closedNotes.find((c) => c.id === (addendumNoteId || closedNotes[0]?.id)) || closedNotes[0];
+                return selectedClosed ? (
+                  <div className="space-y-1.5">
+                    {Array.isArray(selectedClosed.addenda) && selectedClosed.addenda.length > 0 && (
+                      <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                        {selectedClosed.addenda.map((ad) => (
+                          <div key={ad.id} className="p-1.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px]">
+                            <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono">
+                              <span>
+                                <strong>{ad.autorNombre}</strong> ({ad.authorRole || 'medico'}) · Céd. {ad.cedulaProfesional || ad.autorCedula || 'S/C'}
+                              </span>
+                              <span>SHA-256: {(ad.sha256Hash || '').slice(0, 12)}…</span>
+                            </div>
+                            <p className="text-slate-800 dark:text-slate-200 mt-0.5 whitespace-pre-wrap">{ad.texto}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {!readOnly && (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={addendumText}
+                          onChange={(e) => setAddendumText(e.target.value)}
+                          placeholder="Escribir adenda normativa NOM-004 (no modifica el texto original cerrado)…"
+                          className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAppendAddendum}
+                          disabled={!addendumText.trim() || isSavingAddendum}
+                          className="px-3 py-1.5 rounded bg-[#0B2F64] hover:bg-[#1F4E79] text-white font-bold text-xs disabled:opacity-50 shrink-0"
+                        >
+                          {isSavingAddendum ? 'Sellando…' : '+ Anexar Adenda'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : null;
+              })()}
+            </div>
+          </details>
         )}
       </header>
 

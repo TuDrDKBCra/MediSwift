@@ -59,11 +59,16 @@ function mapColumns(headerRow: unknown[]): Record<string, number> {
   return map;
 }
 
+export interface PharmacyImportReport {
+  meds: Omit<Med, 'id'>[];
+  warnings: string[];
+  detectedHeaders: string[];
+}
+
 /**
- * Importa inventario desde Excel.
- * Acepta plantilla MediSwift (hoja Inventario_Stock) o la primera hoja con encabezado Código.
+ * Importa inventario desde Excel y devuelve reporte detallado de encabezados y advertencias por fila.
  */
-export async function parsePharmacyExcel(buffer: ArrayBuffer): Promise<Omit<Med, 'id'>[]> {
+export async function parsePharmacyExcelWithReport(buffer: ArrayBuffer): Promise<PharmacyImportReport> {
   const XLSX = await import('xlsx');
   const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
   const sheetName =
@@ -84,14 +89,25 @@ export async function parsePharmacyExcel(buffer: ArrayBuffer): Promise<Omit<Med,
   }
 
   const col = mapColumns(rows[headerIdx]);
-  // Plantilla clásica MediSwift: B=código, C=nombre si no se detectaron nombres
-  if (col.codigo == null) col.codigo = 1;
-  if (col.nombre == null) col.nombre = 2;
+  const detectedHeaders = Object.keys(col);
+  const warnings: string[] = [];
+
+  if (col.codigo == null) {
+    warnings.push('No se detectó columna "Código" explícita; usando columna B por defecto.');
+    col.codigo = 1;
+  }
+  if (col.nombre == null) {
+    warnings.push('No se detectó columna "Nombre / Medicamento" explícita; usando columna C por defecto.');
+    col.nombre = 2;
+  }
+  if (col.stock == null) {
+    warnings.push('No se detectó columna "Stock / Existencia" explícita; usando columna H por defecto.');
+    col.stock = 7;
+  }
   if (col.categoria == null) col.categoria = 3;
   if (col.presentacion == null) col.presentacion = 4;
   if (col.lote == null) col.lote = 5;
   if (col.fechaCaducidad == null) col.fechaCaducidad = 6;
-  if (col.stock == null) col.stock = 7;
   if (col.unidad == null) col.unidad = 8;
   if (col.diasRestantes == null) col.diasRestantes = 11;
   if (col.estadoSemaforo == null) col.estadoSemaforo = 12;
@@ -102,7 +118,6 @@ export async function parsePharmacyExcel(buffer: ArrayBuffer): Promise<Omit<Med,
   if (col.observaciones == null) col.observaciones = 20;
 
   const meds: Omit<Med, 'id'>[] = [];
-  const errors: string[] = [];
 
   for (let i = headerIdx + 1; i < rows.length; i++) {
     const r = rows[i];
@@ -112,14 +127,14 @@ export async function parsePharmacyExcel(buffer: ArrayBuffer): Promise<Omit<Med,
     const nombre = cell(r, col.nombre);
     if (!codigo && !nombre) continue;
     if (!codigo || !nombre) {
-      errors.push(`Fila ${i + 1}: falta código o nombre (omitida).`);
+      warnings.push(`Fila ${i + 1}: falta código o nombre (omitida).`);
       continue;
     }
 
     const stockRaw = r[col.stock];
     const stock = Number(stockRaw);
     if (stockRaw !== '' && stockRaw != null && !Number.isFinite(stock)) {
-      errors.push(`Fila ${i + 1} (${codigo}): stock no numérico, se usó 0.`);
+      warnings.push(`Fila ${i + 1} (${codigo}): stock no numérico, se usó 0.`);
     }
 
     const controlado = cell(r, col.esControlado).toLowerCase();
@@ -147,13 +162,23 @@ export async function parsePharmacyExcel(buffer: ArrayBuffer): Promise<Omit<Med,
   if (!meds.length) {
     throw new Error(
       'No se importó ningún medicamento. Verifique la plantilla (hoja Inventario_Stock, columnas Código y Nombre).' +
-        (errors.length ? ` Detalles: ${errors.slice(0, 3).join(' ')}` : ''),
+        (warnings.length ? ` Detalles: ${warnings.slice(0, 3).join(' ')}` : ''),
     );
   }
 
-  if (errors.length) {
-    console.warn('Avisos importación farmacia:', errors);
+  if (warnings.length) {
+    console.warn('Avisos importación farmacia:', warnings);
   }
 
-  return meds;
+  return { meds, warnings, detectedHeaders };
 }
+
+/**
+ * Importa inventario desde Excel.
+ * Acepta plantilla MediSwift (hoja Inventario_Stock) o la primera hoja con encabezado Código.
+ */
+export async function parsePharmacyExcel(buffer: ArrayBuffer): Promise<Omit<Med, 'id'>[]> {
+  const report = await parsePharmacyExcelWithReport(buffer);
+  return report.meds;
+}
+

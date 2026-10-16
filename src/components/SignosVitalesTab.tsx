@@ -96,6 +96,26 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
       }
     }
 
+    // FC (Bradicarida <50 / Taquicardia >120)
+    const fcVal = Number(signos.fc);
+    let fcStatus: { label: string; color: string } | null = null;
+    if (!isNaN(fcVal) && fcVal > 0) {
+      if (fcVal < 50) fcStatus = { label: 'Bradicardia crítica (<50 lpm)', color: 'text-red-600 bg-red-500/10 font-bold' };
+      else if (fcVal <= 100) fcStatus = { label: 'Normocardia (50-100)', color: 'text-emerald-500 bg-emerald-500/10' };
+      else if (fcVal <= 120) fcStatus = { label: 'Taquicardia leve (101-120)', color: 'text-amber-700 bg-amber-500/10' };
+      else fcStatus = { label: 'Taquicardia crítica (>120 lpm)', color: 'text-red-600 bg-red-500/10 font-bold' };
+    }
+
+    // FR (Bradipnea <10 / Taquipnea >24)
+    const frVal = Number(signos.fr);
+    let frStatus: { label: string; color: string } | null = null;
+    if (!isNaN(frVal) && frVal > 0) {
+      if (frVal < 10) frStatus = { label: 'Bradipnea crítica (<10 rpm)', color: 'text-red-600 bg-red-500/10 font-bold' };
+      else if (frVal <= 20) frStatus = { label: 'Eupnea (10-20)', color: 'text-emerald-500 bg-emerald-500/10' };
+      else if (frVal <= 24) frStatus = { label: 'Taquipnea leve (21-24)', color: 'text-amber-700 bg-amber-500/10' };
+      else frStatus = { label: 'Taquipnea crítica (>24 rpm)', color: 'text-red-600 bg-red-500/10 font-bold' };
+    }
+
     // SatO2
     const sat = Number(signos.satO2);
     let satStatus: { label: string; color: string } | null = null;
@@ -148,8 +168,35 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
       }
     }
 
-    return { pam, pas, pad, shockIndex, satStatus, tempStatus, glucStatus, imcValue, imcStatus };
+    return { pam, pas, pad, shockIndex, fcStatus, frStatus, satStatus, tempStatus, glucStatus, imcValue, imcStatus };
   }, [signos]);
+
+  // Cronómetro visual de atención Triage Manchester
+  const [elapsedMinutes, setElapsedMinutes] = useState<number>(0);
+  const triageColorLabel = String(patient.triage || 'Verde');
+  const triageMeta = useMemo(() => {
+    const map: Record<string, { targetMin: number; badge: string; label: string }> = {
+      Rojo: { targetMin: 0, badge: 'bg-red-600 text-white', label: 'Rojo · Atención Inmediata (0 min)' },
+      Naranja: { targetMin: 10, badge: 'bg-orange-500 text-white', label: 'Naranja · Muy Urgente (≤10 min)' },
+      Amarillo: { targetMin: 60, badge: 'bg-amber-400 text-slate-950', label: 'Amarillo · Urgente (≤60 min)' },
+      Verde: { targetMin: 120, badge: 'bg-emerald-600 text-white', label: 'Verde · Estándar (≤120 min)' },
+      Azul: { targetMin: 240, badge: 'bg-blue-600 text-white', label: 'Azul · No Urgente (≤240 min)' },
+    };
+    return map[triageColorLabel] || map.Verde;
+  }, [triageColorLabel]);
+
+  useEffect(() => {
+    const computeElapsed = () => {
+      const rawDate = patient.fechaIngreso;
+      if (!rawDate) return 0;
+      const parsed = new Date(rawDate).getTime();
+      if (Number.isNaN(parsed)) return 0;
+      return Math.max(0, Math.floor((Date.now() - parsed) / 60000));
+    };
+    setElapsedMinutes(computeElapsed());
+    const interval = window.setInterval(() => setElapsedMinutes(computeElapsed()), 30000);
+    return () => window.clearInterval(interval);
+  }, [patient.fechaIngreso]);
 
   // Glasgow total
   const gcsTotal = gcsEye + gcsVerbal + gcsMotor;
@@ -175,10 +222,28 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
     });
   };
 
+  const isTriageOverdue = elapsedMinutes > triageMeta.targetMin && patient.estado !== 'Alta';
+
   return (
     <div className="space-y-4 max-w-5xl mx-auto w-full">
       {/* Persistent Telemetry Glance Bar */}
       <TelemetryGlanceBar patient={patient} theme={theme} />
+
+      {/* Cronómetro Visual Triage Manchester */}
+      <div className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl border text-xs ${isTriageOverdue ? 'border-red-500/60 bg-red-500/10' : `${theme.border} ${theme.panelAlt}`}`}>
+        <div className="flex items-center gap-2">
+          <span className={`px-2.5 py-0.5 rounded-full font-black uppercase text-[10px] ${triageMeta.badge}`}>
+            Triage {triageColorLabel}
+          </span>
+          <span className={`font-semibold ${theme.text}`}>{triageMeta.label}</span>
+        </div>
+        <div className="flex items-center gap-2 font-mono text-[11px]">
+          <span className={theme.muted}>Tiempo desde ingreso:</span>
+          <span className={`font-black px-2 py-0.5 rounded ${isTriageOverdue ? 'bg-red-600 text-white animate-pulse' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}`}>
+            {elapsedMinutes} min / meta ≤{triageMeta.targetMin} min
+          </span>
+        </div>
+      </div>
 
       <HisPanel
         title="Signos vitales y triage de urgencias"
@@ -219,6 +284,11 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
               placeholder=""
               readOnly={fieldsLocked}
             />
+            {clinicalCalculations.fcStatus && (
+              <span className={`inline-block text-[10px] px-2 py-0.5 rounded mt-1 mr-1 ${clinicalCalculations.fcStatus.color}`}>
+                {clinicalCalculations.fcStatus.label}
+              </span>
+            )}
             {clinicalCalculations.shockIndex && (
               <p
                 className={`text-[11px] font-bold mt-1 ${
@@ -231,16 +301,23 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             )}
           </div>
 
-          <Input
-            label="FR (rpm)"
-            name="fr"
-            inputMode="numeric"
-            value={signos.fr || ''}
-            onChange={handleChange}
-            theme={theme}
-            placeholder=""
-            readOnly={fieldsLocked}
-          />
+          <div>
+            <Input
+              label="FR (rpm)"
+              name="fr"
+              inputMode="numeric"
+              value={signos.fr || ''}
+              onChange={handleChange}
+              theme={theme}
+              placeholder=""
+              readOnly={fieldsLocked}
+            />
+            {clinicalCalculations.frStatus && (
+              <span className={`inline-block text-[10px] px-2 py-0.5 rounded mt-1 ${clinicalCalculations.frStatus.color}`}>
+                {clinicalCalculations.frStatus.label}
+              </span>
+            )}
+          </div>
 
           <div>
             <Input
@@ -300,6 +377,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             <Input
               label="Peso (kg)"
               name="peso"
+              inputMode="decimal"
               value={signos.peso || ''}
               onChange={handleChange}
               theme={theme}
@@ -312,6 +390,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             <Input
               label="Talla (cm)"
               name="talla"
+              inputMode="decimal"
               value={signos.talla || ''}
               onChange={handleChange}
               theme={theme}
