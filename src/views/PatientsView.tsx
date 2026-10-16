@@ -22,6 +22,7 @@ import {
   type PatientFilterState,
 } from '../utils/patientSearch';
 import { displayFolio } from '../utils/patientFolio';
+import { useAuth } from '../hooks/useAuth';
 
 const EN_CURSO = new Set([
   'Registrado',
@@ -85,7 +86,8 @@ export function PatientsView({
     };
   }, []);
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
-  const [soloHoy, setSoloHoy] = useState(true);
+  const { profile } = useAuth();
+  const [filterScope, setFilterScope] = useState<'hoy' | 'mis_pacientes' | 'todos'>('hoy');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeMenuPatientId, setActiveMenuPatientId] = useState<string | null>(null);
   const [menuCoords, setMenuCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -133,9 +135,19 @@ export function PatientsView({
       );
     }
     const list = applyPatientFilters(patients, filters);
-    if (!soloHoy) return list;
-    return list.filter((p) => EN_CURSO.has(p.estado) && esDeHoy(p));
-  }, [patients, filters, viewMode, soloHoy]);
+    if (filterScope === 'hoy') {
+      return list.filter((p) => EN_CURSO.has(p.estado) && esDeHoy(p));
+    }
+    if (filterScope === 'mis_pacientes') {
+      const myName = (profile?.nombre || '').toLowerCase().trim();
+      return list.filter((p) => {
+        const docName = (p.medicoAtencion || '').toLowerCase();
+        const enfName = (p.enfermeraAtencion || '').toLowerCase();
+        return (myName && (docName.includes(myName) || enfName.includes(myName))) || (!p.medicoAtencion && EN_CURSO.has(p.estado));
+      });
+    }
+    return list;
+  }, [patients, filters, viewMode, filterScope, profile]);
 
   // Manejo de multiselección
   const allFilteredSelected =
@@ -292,12 +304,52 @@ export function PatientsView({
       ) : (
         <HisPanel
           title="Directorio e Historial de Pacientes"
-          subtitle={soloHoy ? `${filteredPatients.length} pacientes de hoy, todavía en atención` : `${filteredPatients.length} registros`}
-          actions={viewMode === 'directorio' ? (
-            <button type="button" className="text-xs font-bold text-mdc-teal" onClick={() => setSoloHoy((v) => !v)}>
-              {soloHoy ? 'Ver historial completo' : 'Solo los de hoy'}
-            </button>
-          ) : undefined}
+          subtitle={
+            filterScope === 'hoy'
+              ? `${filteredPatients.length} pacientes de hoy, todavía en atención`
+              : filterScope === 'mis_pacientes'
+              ? `${filteredPatients.length} pacientes de tu guardia`
+              : `${filteredPatients.length} registros en total`
+          }
+          actions={
+            viewMode === 'directorio' ? (
+              <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-0.5 border border-slate-300 dark:border-slate-700 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setFilterScope('hoy')}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                    filterScope === 'hoy'
+                      ? 'bg-white dark:bg-slate-900 text-mdc-blue dark:text-cyan-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Hoy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterScope('mis_pacientes')}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                    filterScope === 'mis_pacientes'
+                      ? 'bg-white dark:bg-slate-900 text-mdc-blue dark:text-cyan-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Mis Pacientes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterScope('todos')}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                    filterScope === 'todos'
+                      ? 'bg-white dark:bg-slate-900 text-mdc-blue dark:text-cyan-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Todos
+                </button>
+              </div>
+            ) : undefined
+          }
         >
           <div className="mb-4 space-y-3">
             <PatientSearchFilters theme={theme} filters={filters} insurers={insurers} onChange={setFilters} />

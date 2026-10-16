@@ -10,7 +10,6 @@ import { hasSignosData } from '../utils/sectionData';
 import { printTriageSheet, physicianFromProfile } from '../utils/clinicalPrint';
 import { logoUrl } from '../assets/brand';
 import { Printer, Activity, Heart, Sparkles } from '../constants/icons';
-import { TelemetryGlanceBar } from './clinical/TelemetryGlanceBar';
 import {
   mergePatientSignos,
   acheSwiftVitalsFromSignos,
@@ -226,9 +225,6 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
 
   return (
     <div className="space-y-4 max-w-5xl mx-auto w-full">
-      {/* Persistent Telemetry Glance Bar */}
-      <TelemetryGlanceBar patient={patient} theme={theme} />
-
       {/* Cronómetro Visual Triage Manchester */}
       <div className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl border text-xs ${isTriageOverdue ? 'border-red-500/60 bg-red-500/10' : `${theme.border} ${theme.panelAlt}`}`}>
         <div className="flex items-center gap-2">

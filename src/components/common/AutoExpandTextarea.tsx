@@ -135,6 +135,13 @@ export const AutoExpandTextarea = forwardRef<HTMLTextAreaElement, AutoExpandText
     }, [value, enableMedicalSuggestions]);
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      // Atajo Alt + D para iniciar/detener dictado por voz
+      if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+        e.preventDefault();
+        toggleDictation();
+        return;
+      }
+
       if (enableMedicalSuggestions && e.key === 'Tab' && suggestion) {
         e.preventDefault();
         const before = value.substring(0, suggestion.index);
@@ -249,8 +256,8 @@ export const AutoExpandTextarea = forwardRef<HTMLTextAreaElement, AutoExpandText
           <button
             type="button"
             onClick={toggleDictation}
-            title={isListening ? 'Detener dictado por voz' : 'Dictar por voz (es-MX)'}
-            aria-label={isListening ? 'Detener dictado por voz' : 'Dictar por voz'}
+            title={isListening ? 'Detener dictado por voz (Alt + D)' : 'Dictar por voz (Alt + D)'}
+            aria-label={isListening ? 'Detener dictado por voz (Alt + D)' : 'Dictar por voz (Alt + D)'}
             className={`print:hidden absolute right-1 top-1 p-1 rounded transition z-10 ${
               isListening
                 ? 'bg-red-600 text-white animate-pulse shadow-xs'

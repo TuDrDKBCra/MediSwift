@@ -1444,6 +1444,20 @@ export function HistoriaClinicaSuite(props: Props) {
     void handleSave();
   };
 
+  const handlePrimarySaveRef = useRef(handlePrimarySave);
+  handlePrimarySaveRef.current = handlePrimarySave;
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handlePrimarySaveRef.current();
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
+
   const isFemenino = patient.sexo === 'F';
   const isPedOrRn = modalidad === 'pediatrico' || modalidad === 'rn';
 
@@ -1774,10 +1788,10 @@ export function HistoriaClinicaSuite(props: Props) {
               type="button"
               onClick={handlePrintCurrentDocument}
               className="py-1 px-3 rounded-md text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 min-h-[36px]"
-              title="Imprimir la hoja clínica abierta"
+              title="Imprimir la hoja clínica abierta o generar PDF"
             >
               <Printer className="w-3.5 h-3.5 text-[#1F4E79] dark:text-blue-400" />
-              <span>Imprimir</span>
+              <span>Imprimir / PDF</span>
             </button>
 
             <button
@@ -1851,18 +1865,6 @@ export function HistoriaClinicaSuite(props: Props) {
                     >
                       Resumen SOAP
                     </button>
-                    {!activeTemplateDef && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConsultMenuOpen(false);
-                          void ClinicalEngine.pdf.exportAndPreviewPdf(patient, nota, profile);
-                        }}
-                        className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                      >
-                        PDF expediente
-                      </button>
-                    )}
                   </div>
                 </>
               )}

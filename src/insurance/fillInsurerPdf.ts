@@ -24,10 +24,11 @@ export async function fillBuiltinInsurerPdf(
   pdfBytes: ArrayBuffer | Uint8Array,
   patient: Patient,
   profile?: UserProfile | null,
+  nota?: NotaMedicaNom004 | null,
 ): Promise<Uint8Array> {
   const tpl = getBuiltinTemplate(insurerId);
   if (!tpl) throw new Error(`Sin plantilla de fábrica para ${insurerId}`);
-  const { bytes } = await fillFieldsForPatient(pdfBytes, tpl.fields, patient, profile);
+  const { bytes } = await fillFieldsForPatient(pdfBytes, tpl.fields, patient, profile, nota || patient.historiaClinicaNom004);
   return bytes;
 }
 

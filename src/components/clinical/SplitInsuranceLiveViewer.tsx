@@ -76,9 +76,13 @@ export function SplitInsuranceLiveViewer({
   const [activeAseg, setActiveAseg] = useState<string>(selectedAseguradora || 'qualitas');
   const { templates } = useInsuranceTemplates(true);
   const [templateId, setTemplateId] = useState<string>('');
+  const [viewMode, setViewMode] = useState<'form' | 'pdf'>('pdf');
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
+  const [pdfPageCount, setPdfPageCount] = useState<number>(0);
+  const [pdfZoom, setPdfZoom] = useState<number>(1.15);
+  const pdfCanvasContainerRef = useRef<HTMLDivElement | null>(null);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -195,6 +199,87 @@ export function SplitInsuranceLiveViewer({
     'Reposo relativo, vigilancia y seguimiento médico.';
 
 
+  // Generación reactiva del PDF oficial para modo vista previa en vivo
+  useEffect(() => {
+    if (viewMode !== 'pdf' || useDynamicSheet) return;
+
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+
+    debounceTimerRef.current = setTimeout(async () => {
+      try {
+        setIsPdfGenerating(true);
+        const pWithHc: Patient = {
+          ...patient,
+          historiaClinicaNom004: nota,
+        };
+
+        const templateType = isChubb ? 'chubb' : 'qualitas';
+        const templateUrl = templateType === 'chubb' ? '/pdfs/chubb_informe.pdf' : '/pdfs/qualitas_informe.pdf';
+
+        const res = await fetch(templateUrl);
+        if (!res.ok) {
+          throw new Error(`No se pudo cargar la plantilla oficial ${templateUrl}`);
+        }
+        const pdfBytes = await res.arrayBuffer();
+
+        let filledBytes: Uint8Array;
+        const { fillBuiltinInsurerPdf } = await import('../../insurance/fillInsurerPdf');
+        filledBytes = await fillBuiltinInsurerPdf(templateType === 'chubb' ? 'chubb' : 'qualitas', pdfBytes, pWithHc, profile, nota);
+
+        // Estampar firma digital si se ha capturado
+        if (capturedSignature && capturedSignature.startsWith('data:image/')) {
+          try {
+            const { PDFDocument } = await import('pdf-lib');
+            const sigDoc = await PDFDocument.load(filledBytes, { ignoreEncryption: true });
+            const pngImage = await sigDoc.embedPng(capturedSignature);
+            const pages = sigDoc.getPages();
+            const lastPage = pages[pages.length - 1];
+            if (lastPage) {
+              const { width } = lastPage.getSize();
+              lastPage.drawImage(pngImage, {
+                x: width - 190,
+                y: 42,
+                width: 130,
+                height: 45,
+              });
+              filledBytes = await sigDoc.save();
+            }
+          } catch (sigErr) {
+            console.warn('Error estampando firma en visor en vivo:', sigErr);
+          }
+        }
+
+        const blob = new Blob([filledBytes as BlobPart], { type: 'application/pdf' });
+        revokePdfUrl();
+        const objectUrl = URL.createObjectURL(blob);
+        pdfObjectUrlRef.current = objectUrl;
+        setPdfBlob(blob);
+        setPdfBlobUrl(objectUrl);
+
+        if (pdfCanvasContainerRef.current) {
+          const { renderPdfToContainer } = await import('../../utils/pdfViewerHelper');
+          await renderPdfToContainer(filledBytes, pdfCanvasContainerRef.current, {
+            scale: pdfZoom,
+            onPageCount: (cnt) => setPdfPageCount(cnt),
+          });
+        }
+      } catch (e) {
+        console.warn('Error generando visor de informe original en vivo:', e);
+        revokePdfUrl();
+        setPdfBlob(null);
+        setPdfBlobUrl(null);
+      } finally {
+        setIsPdfGenerating(false);
+      }
+    }, 350);
+
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, [viewMode, useDynamicSheet, activeAseg, patient, nota, profile, isChubb, isQualitas, capturedSignature, pdfZoom]);
+
+  useEffect(() => () => revokePdfUrl(), []);
+
   const handleExportPdf = async () => {
     if (activeTemplate?.kind === 'sheet') {
       printMappedInsuranceSheet(activeTemplate, patient, profile, nota);
@@ -257,6 +342,37 @@ export function SplitInsuranceLiveViewer({
               )}
           </select>
 
+          {/* Toggle entre Formato Réplica y Visor de PDF Original Rellenado */}
+          {!useDynamicSheet && (
+            <div className="inline-flex rounded-md shadow-xs bg-blue-950/80 p-0.5 border border-cyan-700/50">
+              <button
+                type="button"
+                onClick={() => setViewMode('form')}
+                className={`px-2 py-0.5 text-[11px] font-bold rounded flex items-center gap-1 transition ${
+                  viewMode === 'form'
+                    ? 'bg-cyan-500 text-slate-950 shadow-xs'
+                    : 'text-cyan-200 hover:text-white'
+                }`}
+                title="Ver réplica interactiva del formulario"
+              >
+                <FileText className="w-3 h-3" />
+                <span>Réplica</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('pdf')}
+                className={`px-2 py-0.5 text-[11px] font-bold rounded flex items-center gap-1 transition ${
+                  viewMode === 'pdf'
+                    ? 'bg-cyan-500 text-slate-950 shadow-xs'
+                    : 'text-cyan-200 hover:text-white'
+                }`}
+                title="Ver informe oficial original rellenado en tiempo real"
+              >
+                <Eye className="w-3 h-3" />
+                <span>PDF Original</span>
+              </button>
+            </div>
+          )}
 
           {/* Botón de firma digital táctil */}
           <button
@@ -320,6 +436,84 @@ export function SplitInsuranceLiveViewer({
       <div className="flex-1 overflow-y-auto p-2 sm:p-4 bg-slate-200/90 dark:bg-slate-950/80">
         {useDynamicSheet && activeTemplate ? (
           <InsuranceSheetDocument template={activeTemplate} patient={patient} profile={profile} nota={nota} />
+        ) : viewMode === 'pdf' ? (
+          /* MODO VISOR PDF ORIGINAL RELLENADO EN TIEMPO REAL */
+          <div className="h-full flex flex-col min-h-[520px] bg-slate-900 rounded-lg border border-slate-700 shadow-inner overflow-hidden">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-800 border-b border-slate-700 text-xs">
+              <div className="flex items-center gap-2 text-slate-300">
+                <span className="font-bold text-cyan-400">
+                  {isChubb ? 'CHUBB Formato Oficial Rellenado' : 'Quálitas Formato Oficial Rellenado'}
+                </span>
+                {pdfPageCount > 0 && (
+                  <span className="text-[11px] text-slate-400">
+                    ({pdfPageCount} {pdfPageCount === 1 ? 'pág.' : 'págs.'})
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPdfZoom((z) => Math.max(0.65, +(z - 0.15).toFixed(2)))}
+                  className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold"
+                  title="Reducir zoom"
+                >
+                  －
+                </button>
+                <span className="text-[11px] font-mono font-bold text-slate-300 min-w-[36px] text-center">
+                  {Math.round(pdfZoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPdfZoom((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}
+                  className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold"
+                  title="Aumentar zoom"
+                >
+                  ＋
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPdfZoom(1.15)}
+                  className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold ml-1"
+                  title="Ajustar tamaño por defecto"
+                >
+                  100%
+                </button>
+
+                {pdfBlob && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openFilePreview({
+                        blob: pdfBlob,
+                        filename: `${patient.nombre || 'Paciente'} - ${isChubb ? 'Informe_CHUBB' : 'Informe_Qualitas'}.pdf`,
+                        title: `Informe Oficial ${isChubb ? 'CHUBB' : 'Quálitas'} — ${patient.nombre || 'Paciente'}`,
+                      })
+                    }
+                    className="ml-2 px-2.5 py-0.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center gap-1 shadow-xs"
+                    title="Abrir en pestaña completa para imprimir o ampliar"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Pestaña</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 flex flex-col items-center">
+              {isPdfGenerating && !pdfBlob ? (
+                <div className="text-center text-cyan-300 space-y-3 my-auto py-16">
+                  <div className="w-9 h-9 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs font-bold">Rellenando documento oficial con la historia clínica en vivo...</p>
+                </div>
+              ) : (
+                <div
+                  ref={pdfCanvasContainerRef}
+                  className="w-full flex flex-col items-center gap-4 transition-all"
+                />
+              )}
+            </div>
+          </div>
         ) : isQualitas ? (
           /* ========================================================================= */
           /* RÉPLICA 1:1 DEL FORMATO OFICIAL DE QUÁLITAS COMPAÑÍA DE SEGUROS (Text113-154) */

@@ -18,8 +18,8 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 import { Search } from '../../constants/icons';
+import { ShieldCheck, ChevronDown, Check, Building2, Cloud, HardDrive } from 'lucide-react';
 import { ThemeToggle } from '../ThemeToggle';
-import { ShieldCheck, ChevronDown, Check, Building2 } from 'lucide-react';
 
 interface Props {
   connectionStatus: ConnectionStatus;
@@ -414,23 +414,28 @@ export function Header({
         ) : null}
 
         <div
-          className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-200 px-1.5 py-1 rounded-lg"
-          title={connectionError ?? statusLabel}
+          className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-200 px-2 py-1 rounded-lg bg-white/5 border border-white/10 shadow-xs"
+          title={connectionError ?? (connectionStatus === 'connected' ? 'Sincronización activa con Firestore y respaldo IndexedDB local' : 'Modo fuera de línea: datos resguardados en IndexedDB')}
           role="status"
           aria-live="polite"
         >
+          {connectionStatus === 'connected' ? (
+            <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          ) : (
+            <HardDrive className="w-3.5 h-3.5 text-amber-400 shrink-0 animate-pulse" />
+          )}
           <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
+            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
               connectionStatus === 'connected'
-                ? 'bg-emerald-400'
+                ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]'
                 : connectionStatus === 'connecting'
                   ? 'bg-amber-400'
                   : 'bg-red-400'
             }`}
             aria-hidden
           />
-          <span className="whitespace-nowrap hidden lg:inline font-medium">
-            {statusLabel}
+          <span className="whitespace-nowrap hidden lg:inline font-medium text-[10.5px]">
+            {connectionStatus === 'connected' ? 'Nube en línea' : 'Local (IDB)'}
             {showPatientCount ? ` · ${patientCount} pac.` : ''}
           </span>
         </div>
@@ -501,7 +506,7 @@ export function Header({
 
         <ThemeToggle
           mode={themeMode}
-          onChange={(m) => (onSetThemeMode ? onSetThemeMode(m) : onToggleTheme())}
+          onChange={(m: ThemeMode) => (onSetThemeMode ? onSetThemeMode(m) : onToggleTheme())}
           compact
         />
 
