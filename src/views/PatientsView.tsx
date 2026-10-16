@@ -232,7 +232,7 @@ export function PatientsView({
             Pacientes
           </h1>
           <p className={`text-xs ${theme.muted}`}>
-            {viewMode === 'directorio' && soloHoy
+            {viewMode === 'directorio' && filterScope === 'hoy'
               ? `${filteredPatients.length} en curso hoy`
               : `${patients.filter((p) => !p.anulado).length} expedientes`}
           </p>
