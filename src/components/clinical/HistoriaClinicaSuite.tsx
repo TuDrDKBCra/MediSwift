@@ -2066,8 +2066,8 @@ export function HistoriaClinicaSuite(props: Props) {
           ESCRITORIO CLÍNICO Y LIENZO CONTINUO DE EXPEDIENTE (Ache-Swift White Paper)
           Escritorio: #f1f5f9 con layout dual (Rail vertical izquierdo + Hoja blanca continua)
           ========================================================================= */}
-      <main ref={mainScrollRef} className="flex-1 min-h-0 overflow-y-auto w-full p-1 sm:p-2 md:p-3 pb-24 md:pb-6 hc-desk bg-slate-100 dark:bg-slate-950">
-        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1680px]' : 'max-w-[1360px]'} mx-auto min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start`}>
+      <main ref={mainScrollRef} className={`flex-1 min-h-0 ${isSplitInsuranceOpen ? 'overflow-y-auto lg:overflow-hidden flex flex-col p-1 sm:p-2' : 'overflow-y-auto p-1 sm:p-2 md:p-3 pb-24 md:pb-6'} w-full hc-desk bg-slate-100 dark:bg-slate-950`}>
+        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1920px] flex-1 min-h-0 lg:h-full flex flex-col' : 'max-w-[1360px] grid grid-cols-1 lg:grid-cols-12 gap-3 items-start'} mx-auto min-w-0`}>
 
           {/* COLUMNA IZQUIERDA: PANEL LATERAL DE NAVEGACIÓN (ClinicalSectionNavRail) */}
           {!isSplitInsuranceOpen && !isSectionRailCollapsed && (<aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
@@ -2123,7 +2123,7 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
 
           {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
-          <div className={`${!isSplitInsuranceOpen && !isSectionRailCollapsed ? "lg:col-span-8 xl:col-span-9" : "lg:col-span-12"} min-w-0 w-full space-y-3`}>
+          <div className={`${!isSplitInsuranceOpen && !isSectionRailCollapsed ? "lg:col-span-8 xl:col-span-9 space-y-3" : isSplitInsuranceOpen ? "flex-1 min-h-0 lg:h-full flex flex-col space-y-2" : "lg:col-span-12 space-y-3"} min-w-0 w-full`}>
             {/* Barra de Herramientas de Edición Médica Contextual Sticky (R2) */}
             {toolbarDock === 'top' && Boolean(activeTemplateDef) && (
               <ClinicalEditorToolbar
@@ -2160,8 +2160,8 @@ export function HistoriaClinicaSuite(props: Props) {
               </div>
             )}
 
-            <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'lg:grid-cols-2 gap-4' : 'gap-3'} items-start`}>
-              <div className="min-w-0 w-full space-y-3">
+            <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'lg:grid-cols-2 gap-3.5 flex-1 min-h-0 lg:h-full items-stretch' : 'gap-3 items-start'}`}>
+              <div className={`min-w-0 w-full space-y-3 ${isSplitInsuranceOpen ? 'lg:h-full lg:overflow-y-auto lg:pr-2 overscroll-contain' : ''}`}>
                 <ClinicalInstitutionBar
                   activeInstitution={activeInstitution}
                   onInstitutionChange={handleInstitutionChange}
@@ -2201,7 +2201,7 @@ export function HistoriaClinicaSuite(props: Props) {
 
                 {/* COLUMNA DERECHA SPLIT SCREEN (50% en pantallas grandes): Visor oficial de aseguradora en tiempo real */}
               {isSplitInsuranceOpen && (
-                <div className="min-w-0 w-full sticky top-1 bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-slate-300 dark:border-slate-700 p-2 overflow-hidden">
+                <div className="min-w-0 w-full bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-slate-300 dark:border-slate-700 flex flex-col overflow-hidden lg:h-full">
                   <ClinicalErrorBoundary fallbackTitle="No se pudo cargar el formato de aseguradora">
                     <SplitInsuranceLiveViewer
                       patient={patient}

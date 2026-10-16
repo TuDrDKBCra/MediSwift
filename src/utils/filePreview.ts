@@ -281,9 +281,16 @@ export function openFilePreview(opts: OpenFilePreviewOptions): Window | null {
           lib.getDocument(fileUrl).promise.then(function (doc) {
             pdfDoc = doc;
             if (numPagesEl) numPagesEl.textContent = doc.numPages;
-            if (loader) loader.style.display = 'none';
-            renderPages();
-          }).catch(showFallback);
+          }).catch(function (cdnErr) {
+            console.warn("Error cargando PDF con worker CDN, intentando en hilo principal:", cdnErr);
+            lib.GlobalWorkerOptions.workerSrc = '';
+            lib.getDocument(fileUrl).promise.then(function (doc) {
+              pdfDoc = doc;
+              if (numPagesEl) numPagesEl.textContent = doc.numPages;
+              if (loader) loader.style.display = 'none';
+              renderPages();
+            }).catch(showFallback);
+          });
         });
       }
 

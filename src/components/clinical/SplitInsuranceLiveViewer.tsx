@@ -82,6 +82,9 @@ export function SplitInsuranceLiveViewer({
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
   const [pdfPageCount, setPdfPageCount] = useState<number>(0);
   const [pdfZoom, setPdfZoom] = useState<number>(1.15);
+  const [filledPdfBytes, setFilledPdfBytes] = useState<Uint8Array | null>(null);
+  const [isRenderingCanvas, setIsRenderingCanvas] = useState<boolean>(false);
+  const [canvasRenderError, setCanvasRenderError] = useState<string | null>(null);
   const pdfCanvasContainerRef = useRef<HTMLDivElement | null>(null);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
@@ -249,25 +252,19 @@ export function SplitInsuranceLiveViewer({
           }
         }
 
+        setFilledPdfBytes(filledBytes);
         const blob = new Blob([filledBytes as BlobPart], { type: 'application/pdf' });
         revokePdfUrl();
         const objectUrl = URL.createObjectURL(blob);
         pdfObjectUrlRef.current = objectUrl;
         setPdfBlob(blob);
         setPdfBlobUrl(objectUrl);
-
-        if (pdfCanvasContainerRef.current) {
-          const { renderPdfToContainer } = await import('../../utils/pdfViewerHelper');
-          await renderPdfToContainer(filledBytes, pdfCanvasContainerRef.current, {
-            scale: pdfZoom,
-            onPageCount: (cnt) => setPdfPageCount(cnt),
-          });
-        }
       } catch (e) {
         console.warn('Error generando visor de informe original en vivo:', e);
         revokePdfUrl();
         setPdfBlob(null);
         setPdfBlobUrl(null);
+        setFilledPdfBytes(null);
       } finally {
         setIsPdfGenerating(false);
       }
@@ -276,7 +273,39 @@ export function SplitInsuranceLiveViewer({
     return () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
-  }, [viewMode, useDynamicSheet, activeAseg, patient, nota, profile, isChubb, isQualitas, capturedSignature, pdfZoom]);
+  }, [viewMode, useDynamicSheet, activeAseg, patient, nota, profile, isChubb, isQualitas, capturedSignature]);
+
+  // Renderizado reactivo a canvas vía PDF.js sobre el contenedor siempre montado
+  useEffect(() => {
+    if (!filledPdfBytes || viewMode !== 'pdf' || !pdfCanvasContainerRef.current) return;
+    let active = true;
+
+    const doRender = async () => {
+      try {
+        setIsRenderingCanvas(true);
+        setCanvasRenderError(null);
+        const { renderPdfToContainer } = await import('../../utils/pdfViewerHelper');
+        if (!active || !pdfCanvasContainerRef.current) return;
+        await renderPdfToContainer(filledPdfBytes, pdfCanvasContainerRef.current, {
+          scale: pdfZoom,
+          onPageCount: (cnt) => {
+            if (active) setPdfPageCount(cnt);
+          },
+        });
+      } catch (err) {
+        console.warn('[SplitInsuranceLiveViewer] Falló renderizado a canvas:', err);
+        if (active) setCanvasRenderError('No se pudo dibujar el lienzo en este dispositivo.');
+      } finally {
+        if (active) setIsRenderingCanvas(false);
+      }
+    };
+
+    void doRender();
+
+    return () => {
+      active = false;
+    };
+  }, [filledPdfBytes, pdfZoom, viewMode]);
 
   useEffect(() => () => revokePdfUrl(), []);
 
@@ -500,18 +529,29 @@ export function SplitInsuranceLiveViewer({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 flex flex-col items-center">
-              {isPdfGenerating && !pdfBlob ? (
+            <div className="flex-1 overflow-y-auto p-3 flex flex-col items-center relative">
+              {/* Spinner inicial si se está generando el PDF y aún no hay documento */}
+              {(isPdfGenerating || isRenderingCanvas) && !pdfBlob && (
                 <div className="text-center text-cyan-300 space-y-3 my-auto py-16">
                   <div className="w-9 h-9 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
                   <p className="text-xs font-bold">Rellenando documento oficial con la historia clínica en vivo...</p>
                 </div>
-              ) : (
-                <div
-                  ref={pdfCanvasContainerRef}
-                  className="w-full flex flex-col items-center gap-4 transition-all"
-                />
               )}
+              {isRenderingCanvas && pdfBlob && (
+                <div className="absolute top-2 right-2 z-20 bg-cyan-950/90 text-cyan-300 text-[10px] font-bold px-2 py-1 rounded border border-cyan-500/40 flex items-center gap-1.5 shadow-md">
+                  <div className="w-3 h-3 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                  <span>Actualizando lienzo...</span>
+                </div>
+              )}
+              {canvasRenderError && (
+                <div className="p-3 my-2 bg-amber-950/60 border border-amber-600/50 rounded text-amber-200 text-xs text-center max-w-sm">
+                  {canvasRenderError}
+                </div>
+              )}
+              <div
+                ref={pdfCanvasContainerRef}
+                className="w-full flex flex-col items-center gap-4 transition-all"
+              />
             </div>
           </div>
         ) : isQualitas ? (

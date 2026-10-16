@@ -13,7 +13,9 @@ declare global {
 
 export async function loadPdfJs(): Promise<any> {
   if (typeof window === 'undefined') return null;
-  const existingLib = window.pdfjsLib || window['pdfjs-dist/build/pdf'];
+
+  const getLib = () => window.pdfjsLib || window['pdfjs-dist/build/pdf'];
+  const existingLib = getLib();
   if (existingLib) {
     if (!existingLib.GlobalWorkerOptions?.workerSrc) {
       existingLib.GlobalWorkerOptions = existingLib.GlobalWorkerOptions || {};
@@ -23,42 +25,48 @@ export async function loadPdfJs(): Promise<any> {
   }
 
   return new Promise((resolve, reject) => {
-    const existingScript = document.querySelector('script[data-pdfjs="true"]');
-    if (existingScript) {
-      existingScript.addEventListener('load', () => {
-        const lib = window.pdfjsLib || window['pdfjs-dist/build/pdf'];
+    // Polling si el script ya fue agregado a index.html o document
+    let attempts = 0;
+    const pollTimer = setInterval(() => {
+      attempts++;
+      const lib = getLib();
+      if (lib) {
+        clearInterval(pollTimer);
+        lib.GlobalWorkerOptions = lib.GlobalWorkerOptions || {};
+        lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+        resolve(lib);
+        return;
+      }
+      if (attempts >= 15) {
+        clearInterval(pollTimer);
+        // Si no apareció por polling, inyectar dinámicamente
+        injectScript();
+      }
+    }, 100);
+
+    function injectScript() {
+      const script = document.createElement('script');
+      script.src = '/vendor/pdfjs/pdf.min.js';
+      script.setAttribute('data-pdfjs', 'true');
+      script.onload = () => {
+        const lib = getLib();
         if (lib) {
           lib.GlobalWorkerOptions = lib.GlobalWorkerOptions || {};
           lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
           resolve(lib);
         } else {
-          reject(new Error('pdfjsLib no disponible tras carga'));
+          fallbackCdn();
         }
-      });
-      existingScript.addEventListener('error', (e) => reject(e));
-      return;
+      };
+      script.onerror = () => fallbackCdn();
+      document.head.appendChild(script);
     }
-
-    const script = document.createElement('script');
-    script.src = '/vendor/pdfjs/pdf.min.js';
-    script.setAttribute('data-pdfjs', 'true');
-    script.onload = () => {
-      const lib = window.pdfjsLib || window['pdfjs-dist/build/pdf'];
-      if (lib) {
-        lib.GlobalWorkerOptions = lib.GlobalWorkerOptions || {};
-        lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
-        resolve(lib);
-      } else {
-        fallbackCdn();
-      }
-    };
-    script.onerror = () => fallbackCdn();
 
     function fallbackCdn() {
       const cdn = document.createElement('script');
       cdn.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
       cdn.onload = () => {
-        const lib = window.pdfjsLib || window['pdfjs-dist/build/pdf'];
+        const lib = getLib();
         if (lib) {
           lib.GlobalWorkerOptions = lib.GlobalWorkerOptions || {};
           lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -70,8 +78,6 @@ export async function loadPdfJs(): Promise<any> {
       cdn.onerror = (err) => reject(err);
       document.head.appendChild(cdn);
     }
-
-    document.head.appendChild(script);
   });
 }
 
@@ -89,16 +95,45 @@ export async function renderPdfToContainer(
   const pdfjs = await loadPdfJs();
   if (!pdfjs) throw new Error('PDF.js no está disponible');
 
-  const loadingTask = pdfjs.getDocument(
-    typeof source === 'string' ? source : { data: source }
-  );
-  const pdf = await loadingTask.promise;
+  const sourceData =
+    source instanceof Uint8Array
+      ? source
+      : typeof source === 'string'
+        ? source
+        : new Uint8Array(source);
+
+  let pdf: any;
+  try {
+    const loadingTask = pdfjs.getDocument(
+      typeof sourceData === 'string' ? sourceData : { data: sourceData }
+    );
+    pdf = await loadingTask.promise;
+  } catch (primaryErr) {
+    console.warn('[PDF.js] Falló carga con worker local, reintentando con worker CDN:', primaryErr);
+    try {
+      pdfjs.GlobalWorkerOptions = pdfjs.GlobalWorkerOptions || {};
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const retryTask = pdfjs.getDocument(
+        typeof sourceData === 'string' ? sourceData : { data: sourceData }
+      );
+      pdf = await retryTask.promise;
+    } catch (retryErr) {
+      console.warn('[PDF.js] Falló con CDN worker, ejecutando en hilo principal:', retryErr);
+      pdfjs.GlobalWorkerOptions = pdfjs.GlobalWorkerOptions || {};
+      pdfjs.GlobalWorkerOptions.workerSrc = '';
+      const fallbackTask = pdfjs.getDocument(
+        typeof sourceData === 'string' ? sourceData : { data: sourceData }
+      );
+      pdf = await fallbackTask.promise;
+    }
+  }
+
   const total = pdf.numPages;
   options?.onPageCount?.(total);
 
   container.innerHTML = '';
-  const scale = options?.scale ?? 1.25;
-  const dpr = window.devicePixelRatio || 1;
+  const scale = options?.scale ?? 1.15;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   for (let pageNum = 1; pageNum <= total; pageNum++) {
     const page = await pdf.getPage(pageNum);
@@ -108,7 +143,7 @@ export async function renderPdfToContainer(
     card.className = 'pdf-page-card';
     card.setAttribute('data-page-num', String(pageNum));
     card.style.cssText =
-      'margin:0 auto 16px;box-shadow:0 6px 20px rgba(0,0,0,0.35);border-radius:4px;overflow:hidden;background:#fff;max-width:100%;display:flex;justify-content:center;';
+      'margin:0 auto 16px;box-shadow:0 8px 24px rgba(0,0,0,0.45);border-radius:6px;overflow:hidden;background:#fff;max-width:100%;display:flex;justify-content:center;border:1px solid #475569;';
 
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
