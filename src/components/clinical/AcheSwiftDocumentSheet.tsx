@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SmartTextarea } from './SmartTextarea';
+import { DiagnosticOrderConfigurator } from './DiagnosticOrderConfigurator';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { ClinicalTemplateDef } from '../../constants/clinicalTemplates';
@@ -414,83 +415,91 @@ function LabImagenSheet({
 }) {
   const isLab = id === 'sol_lab';
   return (
-    <div className="nom-sheet hc-sheet w-full max-w-[1020px] mx-auto p-4 sm:p-6">
-      <NomHeader
-        title={
-          isLab ? 'Solicitud de Laboratorio Clínico' : 'Solicitud de Imagenología y Radiología'
-        }
-        subtitle={
-          isLab
-            ? 'Estudios de laboratorio y análisis clínicos'
-            : 'Estudios de gabinete, rayos X y ultrasonido'
-        }
-        folio={displayFolio(patient)}
-      />
-      <NomPatientBar patient={patient} />
-      <div className="nom-section-title">Estudios Solicitados</div>
-      <NomFilled
-        label=""
-        field="estudios"
+    <div className="w-full max-w-[1020px] mx-auto">
+      <DiagnosticOrderConfigurator
+        mode={id}
         values={values}
         onChange={onChange}
         readOnly={readOnly}
-        rows={6}
       />
-      <div className="nom-grid-2">
-        {isLab ? (
-          <>
-            <NomFilled
-              label="Diagnóstico presuntivo / justificación"
-              field="diagnostico"
-              values={values}
-              onChange={onChange}
-              readOnly={readOnly}
-              rows={3}
-            />
-            <NomFilled
-              label="Prioridad"
-              field="prioridad"
-              values={values}
-              onChange={onChange}
-              readOnly={readOnly}
-              rows={2}
-            />
-          </>
-        ) : (
-          <>
-            <NomFilled
-              label="Región anatómica"
-              field="regionAnatomica"
-              values={values}
-              onChange={onChange}
-              readOnly={readOnly}
-              rows={2}
-            />
-            <NomFilled
-              label="Diagnóstico presuntivo"
-              field="diagnosticoPresuntivo"
-              values={values}
-              onChange={onChange}
-              readOnly={readOnly}
-              rows={3}
-            />
-          </>
-        )}
+      <div className="nom-sheet hc-sheet w-full p-4 sm:p-6">
+        <NomHeader
+          title={
+            isLab ? 'Solicitud de Laboratorio Clínico' : 'Solicitud de Imagenología y Radiología'
+          }
+          subtitle={
+            isLab
+              ? 'Estudios de laboratorio y análisis clínicos'
+              : 'Estudios de gabinete, rayos X y ultrasonido'
+          }
+          folio={displayFolio(patient)}
+        />
+        <NomPatientBar patient={patient} />
+        <div className="nom-section-title">Estudios Solicitados (Vista Previa de Impresión)</div>
+        <NomFilled
+          label=""
+          field="estudios"
+          values={values}
+          onChange={onChange}
+          readOnly={readOnly}
+          rows={6}
+        />
+        <div className="nom-grid-2">
+          {isLab ? (
+            <>
+              <NomFilled
+                label="Diagnóstico presuntivo / justificación"
+                field="diagnostico"
+                values={values}
+                onChange={onChange}
+                readOnly={readOnly}
+                rows={3}
+              />
+              <NomFilled
+                label="Prioridad"
+                field="prioridad"
+                values={values}
+                onChange={onChange}
+                readOnly={readOnly}
+                rows={2}
+              />
+            </>
+          ) : (
+            <>
+              <NomFilled
+                label="Región anatómica"
+                field="regionAnatomica"
+                values={values}
+                onChange={onChange}
+                readOnly={readOnly}
+                rows={2}
+              />
+              <NomFilled
+                label="Diagnóstico presuntivo"
+                field="diagnosticoPresuntivo"
+                values={values}
+                onChange={onChange}
+                readOnly={readOnly}
+                rows={3}
+              />
+            </>
+          )}
+        </div>
+        <NomFilled
+          label={isLab ? 'Indicaciones para toma de muestra' : 'Preparación del paciente'}
+          field={isLab ? 'indicacionesMuestra' : 'indicacionesPreparacion'}
+          values={values}
+          onChange={onChange}
+          readOnly={readOnly}
+          rows={3}
+        />
+        <NomSigns
+          profile={profile}
+          left="Nombre, firma y cédula del médico"
+          right={isLab ? 'Recibido laboratorio' : 'Recibido imagenología'}
+        />
+        <NomFooter />
       </div>
-      <NomFilled
-        label={isLab ? 'Indicaciones para toma de muestra' : 'Preparación del paciente'}
-        field={isLab ? 'indicacionesMuestra' : 'indicacionesPreparacion'}
-        values={values}
-        onChange={onChange}
-        readOnly={readOnly}
-        rows={3}
-      />
-      <NomSigns
-        profile={profile}
-        left="Nombre, firma y cédula del médico"
-        right={isLab ? 'Recibido laboratorio' : 'Recibido imagenología'}
-      />
-      <NomFooter />
     </div>
   );
 }

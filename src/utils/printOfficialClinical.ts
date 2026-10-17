@@ -63,6 +63,51 @@ function recetaText(patient: Patient, notaPlan?: string): string {
   return notaPlan || '';
 }
 
+function tryParseJsonVals(raw: string): Record<string, string> | null {
+  if (!raw || !raw.trim().startsWith('{')) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, string>;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function inferTemplateIdFromEvent(
+  type: ClinicalEventType,
+  title?: string,
+  parsedVals?: Record<string, string> | null,
+): string | null {
+  if (parsedVals?.__templateId) return parsedVals.__templateId;
+  if (type === 'solicitud_laboratorio') return 'sol_lab';
+  if (type === 'solicitud_radiologia') return 'sol_imagen';
+  if (type === 'nota_evolucion') return 'nota_evolucion';
+  if (type === 'nota_ingreso_urgencias' || type === 'nota_ingreso_hospitalizacion') return 'nota_ingreso';
+  if (type === 'nota_alta') return 'nota_egreso';
+  if (type === 'consentimiento') return 'sol_consentimiento';
+  if (type === 'receta') return 'nota_receta';
+  if (title) {
+    const t = title.toLowerCase();
+    if (t.includes('laboratorio')) return 'sol_lab';
+    if (t.includes('imagenolog') || t.includes('radiolog') || t.includes('gabinete')) return 'sol_imagen';
+    if (t.includes('interconsulta')) return 'sol_interconsulta';
+    if (t.includes('indicaciones')) return 'sol_indicaciones';
+    if (t.includes('consentimiento')) return 'sol_consentimiento';
+    if (t.includes('enfermer')) return 'sol_enfermeria';
+    if (t.includes('evoluci')) return 'nota_evolucion';
+    if (t.includes('egreso') || t.includes('alta')) return 'nota_egreso';
+    if (t.includes('ingreso') || t.includes('valoraci')) return 'nota_ingreso';
+    if (t.includes('receta')) return 'nota_receta';
+    if (t.includes('quirúrgica') || t.includes('quirurgica')) return 'nota_quirurgica';
+    if (t.includes('triage')) return 'nota_triage';
+    if (t.includes('resumen') || t.includes('constancia')) return 'nota_resumen';
+  }
+  return null;
+}
+
 /**
  * Abre el formato oficial de impresión según el tipo de evento del expediente.
  * Si el tipo no tiene hoja membretada, usa la vista genérica del documento.
@@ -78,7 +123,24 @@ export function printOfficialByEventType(
 ): void {
   const physician = physicianFromProfile(opts?.profile);
   const nota = notaFromPatient(patient);
-  const body = (opts?.body || opts?.event?.body || '').trim();
+  const rawBody = (opts?.body || opts?.event?.body || '').trim();
+  const parsedVals = tryParseJsonVals(rawBody);
+  const inferredTpl = inferTemplateIdFromEvent(type, opts?.event?.title, parsedVals);
+
+  if (parsedVals && inferredTpl) {
+    const handled = printOfficialByTemplateId(patient, inferredTpl, parsedVals, {
+      profile: opts?.profile,
+      nota,
+    });
+    if (handled) return;
+  }
+
+  const body = parsedVals
+    ? Object.entries(parsedVals)
+        .filter(([k, v]) => !k.startsWith('__') && Boolean((v || '').trim()))
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('\n')
+    : rawBody;
 
   switch (type) {
     case 'historia_clinica':
@@ -88,11 +150,13 @@ export function printOfficialByEventType(
       printSolicitudLaboratorio(
         patient,
         {
-          estudios: body || patient.solicitudes?.lab,
-          diagnostico: dx(patient),
+          estudios: parsedVals?.estudios || body || patient.solicitudes?.lab,
+          diagnostico: parsedVals?.diagnostico || dx(patient),
           notas: patient.solicitudes?.labNotas,
-          prioridad: 'Rutina / Urgente según estado clínico',
-          indicacionesMuestra: 'Ayuno mínimo de 8 horas. Muestra matutina requerida.',
+          prioridad: parsedVals?.prioridad || 'Rutina / Urgente según estado clínico',
+          indicacionesMuestra:
+            parsedVals?.indicacionesMuestra ||
+            'Ayuno mínimo de 8 horas. Muestra matutina requerida.',
         },
         undefined,
         physician,
@@ -102,18 +166,20 @@ export function printOfficialByEventType(
       printSolicitudImagenologia(
         patient,
         {
-          estudios: body || patient.solicitudes?.imaging,
-          diagnosticoPresuntivo: dx(patient),
+          estudios: parsedVals?.estudios || body || patient.solicitudes?.imaging,
+          diagnosticoPresuntivo: parsedVals?.diagnosticoPresuntivo || dx(patient),
           notas: patient.solicitudes?.imagingNotas,
-          regionAnatomica: 'Según indicación clínica',
-          indicacionesPreparacion: 'Ayuno de 6 a 8 horas si requiere medio de contraste.',
+          regionAnatomica: parsedVals?.regionAnatomica || 'Según indicación clínica',
+          indicacionesPreparacion:
+            parsedVals?.indicacionesPreparacion ||
+            'Ayuno de 6 a 8 horas si requiere medio de contraste.',
         },
         undefined,
         physician,
       );
       return;
     case 'nota_evolucion':
-      printAcheSwiftNotaEvolucion(patient, nota, opts?.profile, body);
+      printAcheSwiftNotaEvolucion(patient, nota, opts?.profile, parsedVals?.subjetivo || body);
       return;
     case 'nota_ingreso_urgencias':
       printNotaIngresoUrgencias(patient, nota, undefined, physician);
@@ -125,11 +191,11 @@ export function printOfficialByEventType(
       printNotaEgreso(
         patient,
         {
-          diagnosticoEgreso: dx(patient),
-          condicionEgreso: body || 'Mejoría',
-          resumenEvolucion: nota.padecimientoActual,
-          medicamentosAlta: recetaText(patient, nota.tratamientoPlan),
-          indicacionesAlta: nota.tratamientoPlan,
+          diagnosticoEgreso: parsedVals?.diagnosticoFinal || dx(patient),
+          condicionEgreso: parsedVals?.motivoEgreso || body || 'Mejoría',
+          resumenEvolucion: parsedVals?.resumenEstancia || nota.padecimientoActual,
+          medicamentosAlta: parsedVals?.medicamentosAlta || recetaText(patient, nota.tratamientoPlan),
+          indicacionesAlta: parsedVals?.recomendacionesGenerales || nota.tratamientoPlan,
         },
         undefined,
         physician,
@@ -139,7 +205,10 @@ export function printOfficialByEventType(
       printConsentimientoInformado(
         patient,
         {
-          procedimiento: body || 'Atención médica hospitalaria, procedimientos diagnósticos y terapéuticos',
+          procedimiento:
+            parsedVals?.procedimiento ||
+            body ||
+            'Atención médica hospitalaria, procedimientos diagnósticos y terapéuticos',
           nombreResponsable: patient.nombre,
         },
         undefined,
@@ -150,7 +219,12 @@ export function printOfficialByEventType(
       printTriageSheet(patient, undefined, physician);
       return;
     case 'receta':
-      printRecetaMedica(patient, recetaText(patient, nota.tratamientoPlan) || body, undefined, physician);
+      printRecetaMedica(
+        patient,
+        parsedVals?.prescripcion || recetaText(patient, nota.tratamientoPlan) || body,
+        undefined,
+        physician,
+      );
       return;
     default:
       openPrintableClinicalPopup(patient, {
@@ -160,7 +234,9 @@ export function printOfficialByEventType(
         createdAt: opts?.event?.createdAt,
         author: opts?.event?.createdBy || opts?.profile?.nombre,
         revisions: opts?.event?.revisions,
-        lockedLabel: opts?.event?.deleted ? 'Documento marcado como eliminado (huella conservada).' : undefined,
+        lockedLabel: opts?.event?.deleted
+          ? 'Documento marcado como eliminado (huella conservada).'
+          : undefined,
       });
   }
 }

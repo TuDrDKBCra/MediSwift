@@ -173,3 +173,140 @@ export function currentVisitEvents(patient: Patient): ClinicalEvent[] {
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
+
+export function mapTemplateIdToEventType(templateId: string): ClinicalEventType {
+  switch (templateId) {
+    case 'sol_lab':
+      return 'solicitud_laboratorio';
+    case 'sol_imagen':
+      return 'solicitud_radiologia';
+    case 'nota_evolucion':
+      return 'nota_evolucion';
+    case 'nota_ingreso':
+      return 'nota_ingreso_urgencias';
+    case 'nota_egreso':
+      return 'nota_alta';
+    case 'sol_consentimiento':
+      return 'consentimiento';
+    case 'nota_receta':
+      return 'receta';
+    case 'nota_triage':
+      return 'signos';
+    case 'nota_hc':
+    case 'nota_hc_ped':
+    case 'nota_hc_rn':
+    case 'hc':
+      return 'historia_clinica';
+    default:
+      return 'otro';
+  }
+}
+
+export function extractEventTemplateValues(
+  event: ClinicalEvent,
+): Record<string, string> | null {
+  const raw = (event.body || '').trim();
+  if (!raw.startsWith('{')) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, string>;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function mapEventToTemplateId(event: ClinicalEvent): string | null {
+  const parsed = extractEventTemplateValues(event);
+  if (parsed?.__templateId) return parsed.__templateId;
+  if (event.type === 'solicitud_laboratorio') return 'sol_lab';
+  if (event.type === 'solicitud_radiologia') return 'sol_imagen';
+  if (event.type === 'nota_evolucion') return 'nota_evolucion';
+  if (event.type === 'nota_ingreso_urgencias' || event.type === 'nota_ingreso_hospitalizacion')
+    return 'nota_ingreso';
+  if (event.type === 'nota_alta') return 'nota_egreso';
+  if (event.type === 'consentimiento') return 'sol_consentimiento';
+  if (event.type === 'receta') return 'nota_receta';
+  if (event.type === 'historia_clinica') return 'hc';
+  const t = (event.title || '').toLowerCase();
+  if (t.includes('laboratorio')) return 'sol_lab';
+  if (t.includes('imagenolog') || t.includes('radiolog')) return 'sol_imagen';
+  if (t.includes('interconsulta')) return 'sol_interconsulta';
+  if (t.includes('indicaciones')) return 'sol_indicaciones';
+  if (t.includes('consentimiento')) return 'sol_consentimiento';
+  if (t.includes('enfermer')) return 'sol_enfermeria';
+  if (t.includes('evoluci')) return 'nota_evolucion';
+  if (t.includes('egreso') || t.includes('alta')) return 'nota_egreso';
+  if (t.includes('ingreso') || t.includes('valoraci')) return 'nota_ingreso';
+  if (t.includes('receta')) return 'nota_receta';
+  if (t.includes('quirúrgica') || t.includes('quirurgica')) return 'nota_quirurgica';
+  if (t.includes('triage')) return 'nota_triage';
+  if (t.includes('resumen') || t.includes('constancia')) return 'nota_resumen';
+  return null;
+}
+
+export function parseCleanStudiesArray(rawEstudios?: string): string[] {
+  if (!rawEstudios) return [];
+  return rawEstudios
+    .split('\n')
+    .map((line) => line.replace(/^[•\-\d.)\s]+/, '').trim())
+    .filter((line) => Boolean(line) && !line.startsWith('📦 Paquete:'));
+}
+
+export function summarizeClinicalEventBody(event: ClinicalEvent): string {
+  const parsed = extractEventTemplateValues(event);
+  if (parsed) {
+    if (parsed.estudios) {
+      const lines = parsed.estudios
+        .split('\n')
+        .map((l) => l.replace(/^[•\-\s]+/, '').trim())
+        .filter(Boolean);
+      const region = parsed.regionAnatomica ? ` · Región: ${parsed.regionAnatomica}` : '';
+      const dx =
+        parsed.diagnostico || parsed.diagnosticoPresuntivo
+          ? ` · Dx: ${parsed.diagnostico || parsed.diagnosticoPresuntivo}`
+          : '';
+      return `${lines.join(' | ')}${region}${dx}`;
+    }
+    if (parsed.subjetivo || parsed.analisis || parsed.plan) {
+      return [
+        parsed.subjetivo ? `Evolución: ${parsed.subjetivo}` : '',
+        parsed.analisis ? `Dx: ${parsed.analisis}` : '',
+        parsed.plan ? `Plan: ${parsed.plan}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    if (parsed.prescripcion) {
+      return parsed.prescripcion.replace(/\n+/g, ' · ');
+    }
+    if (parsed.servicioConsultado || parsed.resumenClinico) {
+      return [
+        parsed.servicioConsultado ? `Servicio: ${parsed.servicioConsultado}` : '',
+        parsed.resumenClinico || '',
+      ]
+        .filter(Boolean)
+        .join(' — ');
+    }
+    if (parsed.diagnosticoFinal || parsed.motivoEgreso) {
+      return [
+        parsed.motivoEgreso ? `Motivo: ${parsed.motivoEgreso}` : '',
+        parsed.diagnosticoFinal ? `Dx final: ${parsed.diagnosticoFinal}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    if (parsed.procedimiento) {
+      return `Procedimiento: ${parsed.procedimiento}`;
+    }
+    const entries = Object.entries(parsed)
+      .filter(([k, v]) => !k.startsWith('__') && Boolean((v || '').trim()))
+      .slice(0, 3)
+      .map(([, v]) => v.trim().replace(/\n+/g, ' '));
+    return entries.join(' · ');
+  }
+  return (event.body || '').replace(/\n+/g, ' · ').trim();
+}
+

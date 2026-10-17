@@ -4,9 +4,17 @@ import { SectionLockActions } from '../SectionLockActions';
 import { useSectionLock } from '../../hooks/useSectionLock';
 import { TextArea } from '../forms';
 import { HisPanel } from '../ui/HisPanel';
-import { ESTUDIOS_IMAGEN } from '../../constants/catalogs';
 import type { UserProfile } from '../../types/auth';
 import { FormatoEditorModal } from './FormatoEditorModal';
+import { DiagnosticOrderConfigurator } from './DiagnosticOrderConfigurator';
+import {
+  makeClinicalEvent,
+  appendClinicalEvent,
+  parseCleanStudiesArray,
+} from '../../utils/clinicalEvents';
+import { appendAudit, actorFromProfile } from '../../utils/auditLog';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
 
 interface Props {
   patient: Patient;
@@ -16,59 +24,110 @@ interface Props {
   profile?: UserProfile | null;
 }
 
-function parseStudies(text?: string): string[] {
-  if (!text) return [];
-  return text
-    .split('\n')
-    .map((l) => l.replace(/^[•\-\d.)\s]+/, '').trim())
-    .filter(Boolean);
-}
-
-function studiesToText(list: string[]): string {
-  if (list.length === 0) return '';
-  return list.map((l) => `• ${l}`).join('\n');
-}
-
 export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: Props) {
-  const lock = useSectionLock(
-    !!patient.solicitudes?.imaging,
-    readOnly,
-    patient.id
-  );
+  const lock = useSectionLock(!!patient.solicitudes?.imaging, readOnly, patient.id);
   const fieldsLocked = lock.isLocked || (!lock.editing && lock.canEdit);
 
   const [solicitudes, setSolicitudes] = useState<Solicitudes>(patient.solicitudes || {});
-  const [imgSelected, setImgSelected] = useState<string[]>(parseStudies(solicitudes.imaging));
-  
+  const [regionAnatomica, setRegionAnatomica] = useState<string>('');
+  const [indicacionesPreparacion, setIndicacionesPreparacion] = useState<string>('');
   const [showFormatEditor, setShowFormatEditor] = useState(false);
 
   useEffect(() => {
     setSolicitudes(patient.solicitudes || {});
-    setImgSelected(parseStudies(patient.solicitudes?.imaging));
   }, [patient]);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
     setSolicitudes((prev) => ({ ...prev, [name]: value }));
   };
 
-  const toggleStudy = (study: string) => {
-    setImgSelected((prev) => {
-      if (prev.includes(study)) return prev.filter((s) => s !== study);
-      return [...prev, study];
-    });
+  const handleConfiguratorChange = (key: string, value: string) => {
+    if (key === 'estudios') {
+      setSolicitudes((prev) => ({ ...prev, imaging: value }));
+    } else if (key === 'regionAnatomica') {
+      setRegionAnatomica(value);
+    } else if (key === 'indicacionesPreparacion') {
+      setIndicacionesPreparacion(value);
+      setSolicitudes((prev) => ({
+        ...prev,
+        imagingNotas: prev.imagingNotas || value,
+      }));
+    }
   };
 
   const handleSave = () => {
-    const updated = {
+    const updatedSolicitudes: Solicitudes = {
       ...solicitudes,
-      imaging: studiesToText(imgSelected),
+      imaging: solicitudes.imaging || '',
+      imagingNotas:
+        solicitudes.imagingNotas ||
+        [regionAnatomica ? `Región: ${regionAnatomica}` : '', indicacionesPreparacion]
+          .filter(Boolean)
+          .join(' · '),
     };
+
+    const actor = actorFromProfile(profile);
+    const bodyPayload = {
+      __templateId: 'sol_imagen',
+      estudios: updatedSolicitudes.imaging || '',
+      regionAnatomica: regionAnatomica || 'Según indicación clínica',
+      diagnosticoPresuntivo: patient.diagnostico || '',
+      indicacionesPreparacion:
+        updatedSolicitudes.imagingNotas ||
+        indicacionesPreparacion ||
+        'Retirar objetos metálicos.',
+    };
+
+    const event = makeClinicalEvent({
+      type: 'solicitud_radiologia',
+      title: 'Solicitud de Imagenología y Radiología',
+      body: JSON.stringify(bodyPayload),
+      createdBy: actor.actorNombre,
+    });
+
+    const updatedEvents = appendClinicalEvent(patient, event);
+    const updatedBitacora = appendAudit(patient, {
+      ...actor,
+      action: 'edicion',
+      detalle: 'Registró Solicitud de Imagenología y Radiología',
+    });
+
+    const cleanStudies = parseCleanStudiesArray(updatedSolicitudes.imaging);
+    if (cleanStudies.length > 0) {
+      const reqId = crypto.randomUUID();
+      setDoc(doc(db, 'auxiliary_requests', reqId), {
+        patientId: patient.id,
+        patientNombre: patient.nombreCompleto || patient.nombre,
+        type: 'imagenologia',
+        studies: cleanStudies,
+        priority: 'rutina',
+        status: 'pendiente',
+        requestedBy: actor.actorNombre,
+        requestedAt: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+        notes: updatedSolicitudes.imagingNotas || regionAnatomica || '',
+      }).catch((err) => console.error('Error creating digital imaging order:', err));
+    }
+
+    try {
+      localStorage.setItem(
+        `mediswift_draft_formato_${patient.id}_sol_imagen`,
+        JSON.stringify(bodyPayload),
+      );
+      localStorage.setItem(
+        `mediswift_patient_formato_${patient.id}_sol_imagen`,
+        JSON.stringify(bodyPayload),
+      );
+    } catch {}
+
     onSave({
       id: patient.id,
-      solicitudes: updated,
+      solicitudes: updatedSolicitudes,
+      eventosClinicos: updatedEvents,
+      bitacora: updatedBitacora,
     });
     lock.lock();
   };
@@ -91,56 +150,44 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
           <button
             type="button"
             onClick={handleGuardarImprimir}
-            className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3 py-2 rounded-lg font-bold transition flex items-center gap-2"
+            className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3 py-2 rounded-lg font-bold transition flex items-center gap-2 cursor-pointer"
           >
-            Guardar e Imprimir
+            Guardar e Imprimir Formato Oficial
           </button>
         }
       />
 
       <HisPanel title="Solicitud de Imagenología">
         <div className="p-4 space-y-4">
-          <fieldset className="m-0 p-0 border-0">
-            <legend className={`text-xs font-semibold uppercase ${theme.muted} mb-2`}>
-              Catálogo de estudios
-            </legend>
-            <div className="his-study-grid" role="group" aria-label="Estudios de imagen">
-              {ESTUDIOS_IMAGEN.map((study) => (
-                <label
-                  key={study}
-                  className="his-study-item min-h-[44px] flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 cursor-pointer transition"
-                >
-                  <input
-                    type="checkbox"
-                    checked={imgSelected.includes(study)}
-                    onChange={() => toggleStudy(study)}
-                    disabled={fieldsLocked}
-                    className="rounded border-slate-300 text-mdc-blue focus:ring-mdc-blue"
-                  />
-                  <span>{study}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <DiagnosticOrderConfigurator
+            mode="sol_imagen"
+            values={{
+              estudios: solicitudes.imaging || '',
+              regionAnatomica,
+              indicacionesPreparacion,
+            }}
+            onChange={handleConfiguratorChange}
+            readOnly={fieldsLocked}
+          />
 
           <TextArea
-            label="Notas / Proyecciones / Contraste"
+            label="Notas adicionales / Proyecciones / Contraste"
             name="imagingNotas"
             value={solicitudes.imagingNotas || ''}
             onChange={handleChange}
             theme={theme}
             rows={3}
-            placeholder="Proyecciones, portátil, con contraste…"
+            placeholder="Proyecciones especiales, portátil, medio de contraste o datos clínicos adicionales…"
             readOnly={fieldsLocked}
           />
 
-          {imgSelected.length > 0 && (
-            <div className="text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3 mt-4">
+          {solicitudes.imaging && (
+            <div className="text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3">
               <span className={`font-bold ${theme.text}`}>
-                {imgSelected.length} estudio(s) seleccionado(s)
+                Vista previa de lo que se imprimirá en el formato:
               </span>
               <pre className={`mt-1 whitespace-pre-wrap font-sans ${theme.muted}`}>
-                {studiesToText(imgSelected)}
+                {solicitudes.imaging}
               </pre>
             </div>
           )}

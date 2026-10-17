@@ -7,6 +7,7 @@ import { formatBirthDate } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { PatientScanLinks } from './PatientScanLinks';
 import { ResumenClinicoModal } from './ResumenClinicoModal';
+import { PatientDocumentedRecordsPanel } from './clinical/PatientDocumentedRecordsPanel';
 import { ExternalLink } from '../constants/icons';
 import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
 
@@ -135,6 +136,13 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
 
   return (
     <div className="space-y-5">
+      <PatientDocumentedRecordsPanel
+        patient={patient}
+        profile={profile}
+        theme={theme}
+        defaultExpanded={true}
+      />
+
       <HisPanel
         title="Expediente / historia clínica hospitalaria"
         subtitle="Documentos clínicos del hospital (no es informe de aseguradora ni cobranza)"

@@ -74,7 +74,9 @@ export interface Patient {
   procedimientosCie9?: Array<{ codigo: string; descripcion: string; categoria?: string }>;
   signosVitales?: SignosVitales;
   solicitudes?: Solicitudes;
+  diagnostico?: string;
   notaMedica?: string;
+  notaMedicaUpdatedAt?: string;
   historiaClinicaNom004?: NotaMedicaNom004;
   /** Marca del último autoguardado de la hoja nativa. El borrador local más nuevo gana. */
   hcAutosavedAt?: number;
@@ -261,4 +263,6 @@ export interface Solicitudes {
   labNotas?: string;
   imagingNotas?: string;
   motivoInterconsulta?: string;
+  procedimientoConsentimiento?: string;
+  riesgosConsentimiento?: string;
 }

@@ -73,7 +73,13 @@ import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { Nom004AuditBadge } from './Nom004AuditBadge';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica, printNativeAcheSwiftSheet } from '../../utils/clinicalPrint';
-import { makeClinicalEvent, appendClinicalEvent } from '../../utils/clinicalEvents';
+import {
+  makeClinicalEvent,
+  appendClinicalEvent,
+  mapTemplateIdToEventType,
+  parseCleanStudiesArray,
+} from '../../utils/clinicalEvents';
+import { PatientDocumentedRecordsPanel } from './PatientDocumentedRecordsPanel';
 import { requiresAltaNote } from '../../constants/clinicalWorkflow';
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import type {
@@ -192,22 +198,48 @@ export function HistoriaClinicaSuite(props: Props) {
     },
     [],
   );
-  const [customFormatValues, setCustomFormatValues] = useState<Record<string, Record<string, string>>>(() => {
-    const initial: Record<string, Record<string, string>> = {};
-    ALL_CLINICAL_TEMPLATES.forEach((t) => {
-      try {
-        const stored = localStorage.getItem(`mediswift_formato_custom_${t.id}`);
-        if (stored) {
-          initial[t.id] = JSON.parse(stored);
-        } else {
-          initial[t.id] = { ...t.defaultFields };
+  const buildInitialPatientFormats = useCallback(
+    (pt: Patient): Record<string, Record<string, string>> => {
+      const initial: Record<string, Record<string, string>> = {};
+      ALL_CLINICAL_TEMPLATES.forEach((t) => {
+        let base: Record<string, string> = { ...t.defaultFields };
+        if (t.id === 'sol_lab') {
+          base = {
+            ...base,
+            estudios: (pt.solicitudes?.lab || '').trim(),
+            diagnostico: pt.diagnostico || base.diagnostico || '',
+            indicacionesMuestra: pt.solicitudes?.labNotas || base.indicacionesMuestra || '',
+          };
+        } else if (t.id === 'sol_imagen') {
+          base = {
+            ...base,
+            estudios: (pt.solicitudes?.imaging || '').trim(),
+            diagnosticoPresuntivo: pt.diagnostico || base.diagnosticoPresuntivo || '',
+            regionAnatomica: pt.solicitudes?.imagingNotas || base.regionAnatomica || '',
+          };
         }
-      } catch {
-        initial[t.id] = { ...t.defaultFields };
-      }
-    });
-    return initial;
-  });
+        try {
+          const savedForPatient =
+            localStorage.getItem(`mediswift_draft_formato_${pt.id}_${t.id}`) ||
+            localStorage.getItem(`mediswift_patient_formato_${pt.id}_${t.id}`);
+          if (savedForPatient) {
+            base = { ...base, ...JSON.parse(savedForPatient) };
+          }
+        } catch {}
+        initial[t.id] = base;
+      });
+      return initial;
+    },
+    [],
+  );
+
+  const [customFormatValues, setCustomFormatValues] = useState<
+    Record<string, Record<string, string>>
+  >(() => buildInitialPatientFormats(patient));
+
+  useEffect(() => {
+    setCustomFormatValues(buildInitialPatientFormats(patient));
+  }, [patient.id, buildInitialPatientFormats]);
 
   const activeTemplateDef = useMemo(() => {
     if (activeDocumentId === 'hc') return null;
@@ -218,21 +250,28 @@ export function HistoriaClinicaSuite(props: Props) {
     if (activeDocumentId === 'hc') return;
     setCustomFormatValues((prev) => {
       const currentDoc = prev[activeDocumentId] || {};
+      const updatedDoc = {
+        ...currentDoc,
+        [fieldId]: val,
+      };
       const updated = {
         ...prev,
-        [activeDocumentId]: {
-          ...currentDoc,
-          [fieldId]: val,
-        },
+        [activeDocumentId]: updatedDoc,
       };
       try {
-        localStorage.setItem(`mediswift_formato_custom_${activeDocumentId}`, JSON.stringify(updated[activeDocumentId]));
+        localStorage.setItem(
+          `mediswift_draft_formato_${patient.id}_${activeDocumentId}`,
+          JSON.stringify(updatedDoc),
+        );
       } catch {}
       return updated;
     });
   };
 
-  const handleSelectFormatInCanvas = (formatId: string) => {
+  const handleSelectFormatInCanvas = (
+    formatId: string,
+    initialVals?: Record<string, string>,
+  ) => {
     // 1. Guardar copia local de seguridad de la HC inmediatamente
     try {
       localStorage.setItem(
@@ -241,15 +280,31 @@ export function HistoriaClinicaSuite(props: Props) {
       );
     } catch {}
 
+    if (initialVals && formatId !== 'hc') {
+      setCustomFormatValues((prev) => ({
+        ...prev,
+        [formatId]: {
+          ...(prev[formatId] || {}),
+          ...initialVals,
+        },
+      }));
+    }
+
     // 2. Conmutar el documento activo en el lienzo
     setActiveDocumentId(formatId);
   };
 
   useEffect(() => {
     const onOpenFormat = (event: Event) => {
-      const detail = (event as CustomEvent<{ patientId?: string; formatId?: string }>).detail;
+      const detail = (
+        event as CustomEvent<{
+          patientId?: string;
+          formatId?: string;
+          initialValues?: Record<string, string>;
+        }>
+      ).detail;
       if (!detail?.formatId || detail.patientId !== patient.id) return;
-      handleSelectFormatInCanvas(detail.formatId);
+      handleSelectFormatInCanvas(detail.formatId, detail.initialValues);
     };
     window.addEventListener('mediswift:open-format', onOpenFormat);
     return () => window.removeEventListener('mediswift:open-format', onOpenFormat);
@@ -1285,15 +1340,64 @@ export function HistoriaClinicaSuite(props: Props) {
       const savedAt = Date.now();
       const asData = mergeAcheSwiftForSave(patient, payload);
       const signosVitales = mergePatientSignos(
-        { ...patient, acheSwift: { data: asData, rev: savedAt, savedAt: new Date(savedAt).toISOString(), source: patient.acheSwift?.source || 'medi-swift' } },
+        {
+          ...patient,
+          acheSwift: {
+            data: asData,
+            rev: savedAt,
+            savedAt: new Date(savedAt).toISOString(),
+            source: patient.acheSwift?.source || 'medi-swift',
+          },
+        },
         payload,
       );
-      const updatedPatient = {
+
+      const actor = actorFromProfile(profile);
+      const hcSummary = [
+        payload.motivoConsulta ? `Motivo: ${payload.motivoConsulta}` : '',
+        payload.diagnostico ? `Dx: ${payload.diagnostico}` : '',
+        payload.tratamientoPlan ? `Plan: ${payload.tratamientoPlan}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      const existingEvents = [...(patient.eventosClinicos ?? [])];
+      const existingHcIdx = existingEvents.findIndex(
+        (e) => e.type === 'historia_clinica' && !e.deleted,
+      );
+      let updatedEvents = existingEvents;
+      if (existingHcIdx >= 0) {
+        updatedEvents[existingHcIdx] = {
+          ...updatedEvents[existingHcIdx],
+          body: hcSummary || compiled.slice(0, 300),
+          createdAt: new Date(savedAt).toISOString(),
+          createdBy: actor.actorNombre,
+        };
+      } else {
+        const hcEvent = makeClinicalEvent({
+          type: 'historia_clinica',
+          title: 'Historia Clínica / Nota Médica Inicial',
+          body: hcSummary || compiled.slice(0, 300),
+          createdBy: actor.actorNombre,
+        });
+        updatedEvents = appendClinicalEvent(patient, hcEvent);
+      }
+
+      const updatedBitacora = appendAudit(patient, {
+        ...actor,
+        action: 'edicion',
+        detalle: 'Guardó Historia Clínica Oficial (NOM-004)',
+      });
+
+      const updatedPatient: Partial<Patient> & { id: string } = {
         id: patient.id,
         historiaClinicaNom004: payload,
         notaMedica: compiled,
+        notaMedicaUpdatedAt: new Date(savedAt).toISOString(),
         historiaClinicaCompleta: complete,
         signosVitales,
+        eventosClinicos: updatedEvents,
+        bitacora: updatedBitacora,
         acheSwift: stripUndefined({
           data: asData,
           rev: savedAt,
@@ -1319,7 +1423,7 @@ export function HistoriaClinicaSuite(props: Props) {
       triggerNotification({
         type: 'success',
         title: 'Expediente Guardado',
-        message: 'Historia clínica guardada y sincronizada correctamente en la nube.',
+        message: 'Historia clínica guardada y registrada en el expediente.',
       });
     } catch (err: unknown) {
       console.error('Error al guardar expediente:', err);
@@ -1375,28 +1479,73 @@ export function HistoriaClinicaSuite(props: Props) {
       const actor = actorFromProfile(profile);
       const isEgreso = activeDocumentId === 'nota_egreso';
       const altaHospitalaria = isEgreso && requiresAltaNote(patient);
+      const eventType = mapTemplateIdToEventType(activeDocumentId);
+      const bodyPayload = {
+        ...currentVals,
+        __templateId: activeDocumentId,
+      };
       const event = makeClinicalEvent({
-        type: isEgreso ? 'nota_alta' : 'otro',
+        type: eventType,
         title: activeTemplateDef.title || activeTemplateDef.headerTitle,
-        body: JSON.stringify(currentVals),
+        body: JSON.stringify(bodyPayload),
         createdBy: actor.actorNombre,
       });
-      
+
+      const nextSolicitudes = { ...(patient.solicitudes || {}) };
+      if (activeDocumentId === 'sol_lab') {
+        nextSolicitudes.lab = currentVals.estudios || '';
+        if (currentVals.indicacionesMuestra) {
+          nextSolicitudes.labNotas = currentVals.indicacionesMuestra;
+        }
+      } else if (activeDocumentId === 'sol_imagen') {
+        nextSolicitudes.imaging = currentVals.estudios || '';
+        const imgNotes = [
+          currentVals.regionAnatomica ? `Región: ${currentVals.regionAnatomica}` : '',
+          currentVals.indicacionesPreparacion || '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        if (imgNotes) nextSolicitudes.imagingNotas = imgNotes;
+      } else if (activeDocumentId === 'sol_interconsulta') {
+        if (currentVals.servicioConsultado) {
+          nextSolicitudes.especialidad = currentVals.servicioConsultado;
+        }
+        if (currentVals.resumenClinico) {
+          nextSolicitudes.motivoInterconsulta = currentVals.resumenClinico;
+        }
+      } else if (activeDocumentId === 'sol_consentimiento') {
+        if (currentVals.procedimiento) {
+          nextSolicitudes.procedimientoConsentimiento = currentVals.procedimiento;
+        }
+        if (currentVals.riesgos) {
+          nextSolicitudes.riesgosConsentimiento = currentVals.riesgos;
+        }
+      }
+
       // === MediSwift Digital Orders Integration ===
-      if (activeDocumentId === 'sol_lab' || activeDocumentId === 'sol_img') {
+      if (activeDocumentId === 'sol_lab' || activeDocumentId === 'sol_imagen') {
+        const cleanList = parseCleanStudiesArray(currentVals.estudios);
         const reqId = crypto.randomUUID();
         setDoc(doc(db, 'auxiliary_requests', reqId), {
           patientId: patient.id,
           patientNombre: patient.nombreCompleto || patient.nombre,
           type: activeDocumentId === 'sol_lab' ? 'laboratorio' : 'imagenologia',
-          studies: [currentVals.estudios || 'Estudios según solicitud'],
+          studies:
+            cleanList.length > 0
+              ? cleanList
+              : [currentVals.estudios || 'Estudios según solicitud'],
           priority: currentVals.prioridad?.toLowerCase().includes('urgent') ? 'urgente' : 'rutina',
           status: 'pendiente',
           requestedBy: actor.actorNombre,
           requestedAt: new Date().toISOString(),
           updatedAt: serverTimestamp(),
-          notes: currentVals.diagnostico || currentVals.indicacionesMuestra || '',
-        }).catch(e => console.error('Error creating digital order:', e));
+          notes:
+            currentVals.diagnostico ||
+            currentVals.diagnosticoPresuntivo ||
+            currentVals.regionAnatomica ||
+            currentVals.indicacionesMuestra ||
+            '',
+        }).catch((e) => console.error('Error creating digital order:', e));
       }
 
       const updatedEvents = appendClinicalEvent(patient, event);
@@ -1412,10 +1561,24 @@ export function HistoriaClinicaSuite(props: Props) {
         id: patient.id,
         eventosClinicos: updatedEvents,
         bitacora: updatedBitacora,
+        solicitudes: nextSolicitudes,
       };
+      if (activeDocumentId === 'nota_receta' && currentVals.prescripcion) {
+        payload.receta = currentVals.prescripcion;
+      }
       if (altaHospitalaria) {
         payload.estado = 'Alta';
       }
+
+      try {
+        localStorage.setItem(
+          `mediswift_patient_formato_${patient.id}_${activeDocumentId}`,
+          JSON.stringify(currentVals),
+        );
+        localStorage.removeItem(
+          `mediswift_draft_formato_${patient.id}_${activeDocumentId}`,
+        );
+      } catch {}
 
       onSave(payload);
 
@@ -2124,6 +2287,20 @@ export function HistoriaClinicaSuite(props: Props) {
 
           {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
           <div className={`${!isSplitInsuranceOpen && !isSectionRailCollapsed ? "lg:col-span-8 xl:col-span-9 space-y-3" : isSplitInsuranceOpen ? "flex-1 min-h-0 lg:h-full flex flex-col space-y-2" : "lg:col-span-12 space-y-3"} min-w-0 w-full`}>
+            {!isSplitInsuranceOpen && (
+              <PatientDocumentedRecordsPanel
+                patient={patient}
+                profile={profile}
+                theme={theme}
+                onSavePatient={onSave}
+                onOpenFormat={(fmtId, initialVals) => {
+                  handleSelectFormatInCanvas(fmtId, initialVals);
+                  lock.startEdit();
+                }}
+                defaultExpanded={true}
+              />
+            )}
+
             {/* Barra de Herramientas de Edición Médica Contextual Sticky (R2) */}
             {toolbarDock === 'top' && Boolean(activeTemplateDef) && (
               <ClinicalEditorToolbar

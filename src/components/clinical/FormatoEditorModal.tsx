@@ -23,8 +23,15 @@ import {
   ALL_CLINICAL_TEMPLATES,
   type ClinicalTemplateDef,
 } from '../../constants/clinicalTemplates';
-import { makeClinicalEvent, appendClinicalEvent } from '../../utils/clinicalEvents';
+import {
+  makeClinicalEvent,
+  appendClinicalEvent,
+  mapTemplateIdToEventType,
+  parseCleanStudiesArray,
+} from '../../utils/clinicalEvents';
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
 
 export const FORMATOS_CATALOG: ClinicalTemplateDef[] = ALL_CLINICAL_TEMPLATES;
 
@@ -157,13 +164,21 @@ export function FormatoEditorModal({
     };
     loadedData.sol_lab = {
       ...loadedData.sol_lab,
-      estudios: pick(patient.solicitudes?.lab, loadedData.sol_lab?.estudios),
+      estudios: (patient.solicitudes?.lab || '').trim(),
       diagnostico: pick(hc.diagnostico, loadedData.sol_lab?.diagnostico),
+      indicacionesMuestra: pick(
+        patient.solicitudes?.labNotas,
+        loadedData.sol_lab?.indicacionesMuestra,
+      ),
     };
     loadedData.sol_imagen = {
       ...loadedData.sol_imagen,
-      estudios: pick(patient.solicitudes?.imaging, loadedData.sol_imagen?.estudios),
-      diagnostico: pick(hc.diagnostico, loadedData.sol_imagen?.diagnostico),
+      estudios: (patient.solicitudes?.imaging || '').trim(),
+      diagnosticoPresuntivo: pick(hc.diagnostico, loadedData.sol_imagen?.diagnosticoPresuntivo),
+      regionAnatomica: pick(
+        patient.solicitudes?.imagingNotas,
+        loadedData.sol_imagen?.regionAnatomica,
+      ),
     };
     loadedData.sol_interconsulta = {
       ...loadedData.sol_interconsulta,
@@ -244,10 +259,15 @@ export function FormatoEditorModal({
     if (!onSavePatient) return;
     try {
       const actor = actorFromProfile(profile);
+      const eventType = mapTemplateIdToEventType(currentDef.id);
+      const bodyPayload = {
+        ...currentValues,
+        __templateId: currentDef.id,
+      };
       const event = makeClinicalEvent({
-        type: 'otro',
+        type: eventType,
         title: currentDef.title || currentDef.headerTitle,
-        body: JSON.stringify(currentValues),
+        body: JSON.stringify(bodyPayload),
         createdBy: actor.actorNombre,
       });
       const updatedEvents = appendClinicalEvent(patient, event);
@@ -257,15 +277,80 @@ export function FormatoEditorModal({
         detalle: `Registró documento clínico oficial: ${currentDef.title}`,
       });
 
-      // 1. Guardar definitivamente en el expediente del paciente
-      onSavePatient({
+      const nextSolicitudes = { ...(patient.solicitudes || {}) };
+      if (currentDef.id === 'sol_lab') {
+        nextSolicitudes.lab = currentValues.estudios || '';
+        if (currentValues.indicacionesMuestra) {
+          nextSolicitudes.labNotas = currentValues.indicacionesMuestra;
+        }
+      } else if (currentDef.id === 'sol_imagen') {
+        nextSolicitudes.imaging = currentValues.estudios || '';
+        const imgNotes = [
+          currentValues.regionAnatomica ? `Región: ${currentValues.regionAnatomica}` : '',
+          currentValues.indicacionesPreparacion || '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        if (imgNotes) nextSolicitudes.imagingNotas = imgNotes;
+      } else if (currentDef.id === 'sol_interconsulta') {
+        if (currentValues.servicioConsultado) {
+          nextSolicitudes.especialidad = currentValues.servicioConsultado;
+        }
+        if (currentValues.resumenClinico) {
+          nextSolicitudes.motivoInterconsulta = currentValues.resumenClinico;
+        }
+      } else if (currentDef.id === 'sol_consentimiento') {
+        if (currentValues.procedimiento) {
+          nextSolicitudes.procedimientoConsentimiento = currentValues.procedimiento;
+        }
+        if (currentValues.riesgos) {
+          nextSolicitudes.riesgosConsentimiento = currentValues.riesgos;
+        }
+      }
+
+      // Crear orden digital en auxiliary_requests cuando es Laboratorio o Imagenología
+      if (currentDef.id === 'sol_lab' || currentDef.id === 'sol_imagen') {
+        const cleanList = parseCleanStudiesArray(currentValues.estudios);
+        const reqId = crypto.randomUUID();
+        setDoc(doc(db, 'auxiliary_requests', reqId), {
+          patientId: patient.id,
+          patientNombre: patient.nombreCompleto || patient.nombre,
+          type: currentDef.id === 'sol_lab' ? 'laboratorio' : 'imagenologia',
+          studies: cleanList.length > 0 ? cleanList : [currentValues.estudios || 'Estudios según solicitud'],
+          priority: currentValues.prioridad?.toLowerCase().includes('urgent') ? 'urgente' : 'rutina',
+          status: 'pendiente',
+          requestedBy: actor.actorNombre,
+          requestedAt: new Date().toISOString(),
+          updatedAt: serverTimestamp(),
+          notes:
+            currentValues.diagnostico ||
+            currentValues.diagnosticoPresuntivo ||
+            currentValues.regionAnatomica ||
+            currentValues.indicacionesMuestra ||
+            '',
+        }).catch((err) => console.error('Error creating digital order:', err));
+      }
+
+      const patch: Partial<Patient> & { id: string } = {
         id: patient.id,
         eventosClinicos: updatedEvents,
         bitacora: updatedBitacora,
-      });
+        solicitudes: nextSolicitudes,
+      };
 
-      // 2. Limpiar borrador temporal al asentar definitivamente
+      if (currentDef.id === 'nota_receta' && currentValues.prescripcion) {
+        patch.receta = currentValues.prescripcion;
+      }
+
+      // 1. Guardar definitivamente en el expediente del paciente
+      onSavePatient(patch);
+
+      // 2. Guardar copia por paciente y limpiar borrador temporal
       try {
+        localStorage.setItem(
+          `mediswift_patient_formato_${patient.id}_${currentDef.id}`,
+          JSON.stringify(currentValues),
+        );
         localStorage.removeItem(`mediswift_draft_formato_${patient.id}_${currentDef.id}`);
       } catch {}
 
@@ -279,7 +364,6 @@ export function FormatoEditorModal({
       }, 300);
     } catch (e) {
       console.error('Error al guardar documento en el expediente:', e);
-      console.error('Ocurrió un problema al guardar en el expediente.');
     }
   };
 

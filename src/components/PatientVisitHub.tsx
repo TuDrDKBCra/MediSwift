@@ -2,6 +2,7 @@ import { hasHistoriaClinicaInicial } from '../utils/clinicalEvents';
 import { allergyAlertText } from '../utils/patientAllergies';
 import { ClipboardList, FileText, AlertTriangle, Activity, Clock } from '../constants/icons';
 import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
+import { PatientDocumentedRecordsPanel } from './clinical/PatientDocumentedRecordsPanel';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
 
@@ -20,6 +21,8 @@ export function PatientVisitHub({
   patient,
   theme,
   onOpenTab,
+  onSave,
+  profile,
 }: Props) {
   const missingHc = !hasHistoriaClinicaInicial(patient);
 
@@ -56,6 +59,25 @@ export function PatientVisitHub({
           Acceda a la hoja de evolución para registrar notas, indicar medicamentos o dar de alta al paciente.
         </p>
       </div>
+
+      {/* Apartado abierto con lo que se ha documentado del paciente */}
+      <PatientDocumentedRecordsPanel
+        patient={patient}
+        profile={profile}
+        theme={theme}
+        onSavePatient={onSave}
+        onOpenFormat={(fmtId) => {
+          onOpenTab('nota');
+          setTimeout(() => {
+            window.dispatchEvent(
+              new CustomEvent('mediswift:open-format', {
+                detail: { patientId: patient.id, formatId: fmtId },
+              }),
+            );
+          }, 80);
+        }}
+        defaultExpanded={true}
+      />
 
       <hr className={`border-t-2 ${theme.border} opacity-50`} />
 
