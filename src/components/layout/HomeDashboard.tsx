@@ -3,7 +3,6 @@ import type { LucideIcon } from 'lucide-react';
 import type { Patient, Theme, Med } from '../../types';
 import type { PharmacyRequest } from '../../types/pharmacy';
 import type { AppSection } from '../../constants/navigation';
-import { BRAND_NAME } from '../../constants/brandMeta';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { patientOperationalCensus, CENSUS_LABELS, nextWaitingPatient } from '../../utils/operationalCensus';
 import { useBedContext } from '../../contexts/BedContext';
@@ -12,7 +11,6 @@ import { Users, ArrowRight, Clock, Heart, Stethoscope, Bed, Activity } from '../
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
 import { localDateISO } from '../../utils/datetime';
-import { useAppConfig } from '../../hooks/useAppConfig';
 
 const AgendaCalendar = lazy(() =>
   import('../agenda/AgendaCalendar').then((m) => ({ default: m.AgendaCalendar })),
@@ -47,9 +45,6 @@ export function HomeDashboard({
   onSelectPatient,
   onStartTurn,
 }: Props) {
-  const { config: appConfig } = useAppConfig();
-  const hospitalName = appConfig.hospitalDisplayName || BRAND_NAME;
-
   const { censusStats } = useBedContext();
   const census = useMemo(() => patientOperationalCensus(patients), [patients]);
   const waitingTriage = census.waiting;
@@ -115,7 +110,6 @@ export function HomeDashboard({
     <div className="h-full min-h-0 max-w-[96rem] mx-auto w-full px-3 sm:px-4 lg:px-6 py-3 flex flex-col gap-3 overflow-y-auto">
       <header className="flex flex-wrap items-center justify-between gap-3 shrink-0" aria-label="Bienvenida">
         <div className="min-w-0">
-          <h1 className={`text-base sm:text-lg font-black leading-tight ${theme.text}`}>{hospitalName}</h1>
           <p className={`text-xs ${theme.muted}`}>
             <span className="font-semibold text-mdc-teal">{displayName}</span>
             {' · '}

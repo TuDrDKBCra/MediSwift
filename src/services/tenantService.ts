@@ -17,10 +17,12 @@ export const FLAGSHIP_TENANT: TenantProfile = {
     primary: '#0B1F3A',   // Navy corporativo MediSwift (#122645 / #0B1F3A)
     accent: '#8AC30E',    // Verde Lima oficial MediSwift (#8AC30E)
     navy: '#071527',      // Azul profundo de cabecera
-    bgLight: '#F8FAFC',
+    bgLight: '#F1F5F9',
     bgDark: '#060e18',
+    surfaceLight: '#FFFFFF',
+    surfaceDark: '#0B1F3A',
     fontFamily: 'plus-jakarta',
-    mode: 'system',
+    mode: 'light',
     contrast: 'standard',
   },
   database: {
@@ -66,10 +68,12 @@ export const MEDICA_CIUDAD_TENANT: TenantProfile = {
     primary: '#0B1F3A',
     accent: '#0284c7',
     navy: '#071527',
-    bgLight: '#F8FAFC',
+    bgLight: '#F1F5F9',
     bgDark: '#060e18',
+    surfaceLight: '#FFFFFF',
+    surfaceDark: '#0B1F3A',
     fontFamily: 'plus-jakarta',
-    mode: 'system',
+    mode: 'light',
     contrast: 'standard',
   },
   database: {
@@ -118,19 +122,6 @@ class TenantService {
         localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(initial));
       } catch (err) {
         console.warn('[TenantService] No se pudo guardar registro inicial:', err);
-      }
-    } else {
-      // Auto-sincronizar el flagship tenant a la paleta Borgoña-Rubí oficial elegida
-      const flagshipIdx = registry.findIndex((t) => t.id === 'mediswift-flagship');
-      if (flagshipIdx >= 0) {
-        const flagship = registry[flagshipIdx];
-        if (flagship.theme.primary !== FLAGSHIP_TENANT.theme.primary) {
-          flagship.theme = { ...FLAGSHIP_TENANT.theme };
-          registry[flagshipIdx] = flagship;
-          try {
-            localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(registry));
-          } catch {}
-        }
       }
     }
   }
@@ -201,6 +192,11 @@ class TenantService {
     } catch {}
     this.applyThemeToDOM(found);
     this.notify(found);
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('mediswift_tenant_changed', { detail: found }));
+      } catch {}
+    }
     return found;
   }
 
@@ -267,8 +263,12 @@ class TenantService {
         primary: '#0B2F64',
         accent: '#7CB342',
         navy: '#071527',
+        bgLight: '#F1F5F9',
+        bgDark: '#060e18',
+        surfaceLight: '#FFFFFF',
+        surfaceDark: '#0B1F3A',
         fontFamily: 'plus-jakarta',
-        mode: 'system',
+        mode: 'light',
         contrast: 'standard',
       },
       database: draft.database || {
@@ -323,18 +323,31 @@ class TenantService {
     const onPrimary = getContrastTextColor(tenant.theme.primary);
     const onAccent = getContrastTextColor(tenant.theme.accent);
     const nightSurface = getNightShiftTint(tenant.theme.primary);
+    const navyColor = tenant.theme.navy || tenant.theme.primary;
 
     root.style.setProperty('--swift-primary', tenant.theme.primary);
     root.style.setProperty('--swift-accent', tenant.theme.accent);
-    root.style.setProperty('--swift-navy', tenant.theme.navy);
+    root.style.setProperty('--swift-navy', navyColor);
     root.style.setProperty('--swift-on-primary', onPrimary);
     root.style.setProperty('--swift-on-accent', onAccent);
     root.style.setProperty('--swift-night-surface', nightSurface);
     root.style.setProperty('--mdc-blue', tenant.theme.primary);
-    root.style.setProperty('--mdc-navy', tenant.theme.primary);
+    root.style.setProperty('--mdc-navy', navyColor);
     root.style.setProperty('--mdc-teal', tenant.theme.accent);
+    root.style.setProperty('--mdc-primary-fg', onPrimary);
+    root.style.setProperty('--mdc-accent-fg', onAccent);
     root.style.setProperty('--md-sys-color-primary', tenant.theme.primary);
     root.style.setProperty('--md-sys-color-on-primary-container', tenant.theme.primary);
+
+    if (tenant.theme.bgLight) root.style.setProperty('--app-bg-light', tenant.theme.bgLight);
+    else root.style.removeProperty('--app-bg-light');
+    if (tenant.theme.bgDark) root.style.setProperty('--app-bg-dark', tenant.theme.bgDark);
+    else root.style.removeProperty('--app-bg-dark');
+    if (tenant.theme.surfaceLight) root.style.setProperty('--app-surface-light', tenant.theme.surfaceLight);
+    else root.style.removeProperty('--app-surface-light');
+    if (tenant.theme.surfaceDark) root.style.setProperty('--app-surface-dark', tenant.theme.surfaceDark);
+    else root.style.removeProperty('--app-surface-dark');
+
     root.setAttribute('data-tenant', tenant.id);
     root.setAttribute('data-neutral', tenant.isNeutral ? 'true' : 'false');
 

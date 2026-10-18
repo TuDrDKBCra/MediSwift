@@ -6,6 +6,7 @@ import type { AppSection } from '../constants/navigation';
 import type { UserRole } from '../types/auth';
 import { ACCESSIBILITY_FONT_OPTIONS } from '../types/accessibility';
 import { getContrastTextColor } from '../utils/contrast';
+import { tenantService } from '../services/tenantService';
 
 export type ThemePreset =
   | 'classic'
@@ -62,14 +63,140 @@ export interface AppConfig {
   soundNotifications: boolean;
   autoLockReminders: boolean;
   enableVisualInspector: boolean;
-  /** Hex del chrome. Vacío = el preset manda. La hoja clínica no usa estos colores. */
+  /** Hex del chrome. Vacío = el preset o el hospital activo manda. La hoja clínica no usa estos colores. */
   shellPrimary: string;
   shellNavy: string;
   shellAccent: string;
+  shellBgLight: string;
+  shellBgDark: string;
+  shellSurfaceLight: string;
+  shellSurfaceDark: string;
   hospitalContrast: 'standard' | 'high';
   /** Si viene vacío, cada rol usa el menú de fábrica. */
   roleModules: RoleModuleMap;
 }
+
+export const THEME_PRESET_PALETTES: Record<
+  ThemePreset,
+  {
+    primary: string;
+    navy: string;
+    accent: string;
+    bgLight: string;
+    bgDark: string;
+    surfaceLight: string;
+    surfaceDark: string;
+  }
+> = {
+  classic: {
+    primary: '#0B1F3A',
+    navy: '#071527',
+    accent: '#0369a1',
+    bgLight: '#f1f5f9',
+    bgDark: '#060e18',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#0B1F3A',
+  },
+  clinical: {
+    primary: '#0B1F3A',
+    navy: '#071527',
+    accent: '#0284c7',
+    bgLight: '#f1f5f9',
+    bgDark: '#060e18',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#0B1F3A',
+  },
+  pediatric: {
+    primary: '#0B2F64',
+    navy: '#071527',
+    accent: '#8AC30E',
+    bgLight: '#f1f5f9',
+    bgDark: '#060e18',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#0B1F3A',
+  },
+  ocean: {
+    primary: '#0f4c81',
+    navy: '#082f49',
+    accent: '#0ea5e9',
+    bgLight: '#f0f9ff',
+    bgDark: '#041322',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#082540',
+  },
+  midnight: {
+    primary: '#1e293b',
+    navy: '#0f172a',
+    accent: '#38bdf8',
+    bgLight: '#f1f5f9',
+    bgDark: '#020617',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#0f172a',
+  },
+  rose: {
+    primary: '#541220',
+    navy: '#310a12',
+    accent: '#E11D48',
+    bgLight: '#fdf2f8',
+    bgDark: '#160509',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#260911',
+  },
+  forest: {
+    primary: '#064e3b',
+    navy: '#022c22',
+    accent: '#10b981',
+    bgLight: '#f0fdf4',
+    bgDark: '#031813',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#062c22',
+  },
+  graphite: {
+    primary: '#27272a',
+    navy: '#18181b',
+    accent: '#6366f1',
+    bgLight: '#f4f4f5',
+    bgDark: '#09090b',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#18181b',
+  },
+  amber: {
+    primary: '#78350f',
+    navy: '#451a03',
+    accent: '#d97706',
+    bgLight: '#fffbeb',
+    bgDark: '#1c0f04',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#2d1807',
+  },
+  cyan: {
+    primary: '#155e75',
+    navy: '#083344',
+    accent: '#06b6d4',
+    bgLight: '#ecfeff',
+    bgDark: '#041b24',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#082f3e',
+  },
+  lavender: {
+    primary: '#4c1d95',
+    navy: '#2e1065',
+    accent: '#8b5cf6',
+    bgLight: '#f5f3ff',
+    bgDark: '#130726',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#210d41',
+  },
+  coral: {
+    primary: '#7c2d12',
+    navy: '#431407',
+    accent: '#f97316',
+    bgLight: '#fff7ed',
+    bgDark: '#1c0a04',
+    surfaceLight: '#ffffff',
+    surfaceDark: '#2e1208',
+  },
+};
 
 export const DEFAULT_CONFIG: AppConfig = {
   themePreset: 'clinical',
@@ -95,9 +222,44 @@ export const DEFAULT_CONFIG: AppConfig = {
   shellPrimary: '',
   shellNavy: '',
   shellAccent: '',
+  shellBgLight: '',
+  shellBgDark: '',
+  shellSurfaceLight: '',
+  shellSurfaceDark: '',
   hospitalContrast: 'standard',
   roleModules: {},
 };
+
+export function getDefaultConfigForTenant(tenantId?: string): AppConfig {
+  const activeTenant = tenantService.getActiveTenant();
+  const targetId = tenantId || activeTenant.id;
+  const tenant =
+    tenantService.getRegistry().find((t) => t.id === targetId) || activeTenant;
+
+  return {
+    ...DEFAULT_CONFIG,
+    fontFamily: (tenant.theme.fontFamily as FontFamily) || DEFAULT_CONFIG.fontFamily,
+    hospitalDisplayName: tenant.name || DEFAULT_CONFIG.hospitalDisplayName,
+    hospitalTagline: tenant.tagline || DEFAULT_CONFIG.hospitalTagline,
+    hospitalAddress: tenant.address || DEFAULT_CONFIG.hospitalAddress,
+    hospitalPhone: tenant.phone || DEFAULT_CONFIG.hospitalPhone,
+    hospitalLocation: tenant.location || DEFAULT_CONFIG.hospitalLocation,
+    hospitalLogoUrl:
+      tenant.logoUrl && tenant.logoUrl !== '/logo-mediswift.png' && tenant.logoUrl !== '/mediswift-logo.png'
+        ? tenant.logoUrl
+        : '',
+    hospitalClues: tenant.clues || DEFAULT_CONFIG.hospitalClues,
+    hospitalOid: tenant.oid || DEFAULT_CONFIG.hospitalOid,
+    shellPrimary: tenant.theme.primary || '',
+    shellNavy: tenant.theme.navy || '',
+    shellAccent: tenant.theme.accent || '',
+    shellBgLight: tenant.theme.bgLight || '',
+    shellBgDark: tenant.theme.bgDark || '',
+    shellSurfaceLight: tenant.theme.surfaceLight || '',
+    shellSurfaceDark: tenant.theme.surfaceDark || '',
+    hospitalContrast: tenant.theme.contrast || 'standard',
+  };
+}
 
 const PRESETS: ThemePreset[] = [
   'classic',
@@ -175,48 +337,60 @@ function normalizeRoleModules(raw: unknown): RoleModuleMap {
   return out;
 }
 
-export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): AppConfig {
+export function normalizeAppConfig(
+  raw: Partial<AppConfig> | undefined | null,
+  tenantId?: string,
+): AppConfig {
+  const baseDefaults = getDefaultConfigForTenant(tenantId);
   const themePreset = PRESETS.includes(raw?.themePreset as ThemePreset)
     ? (raw!.themePreset as ThemePreset)
-    : DEFAULT_CONFIG.themePreset;
+    : baseDefaults.themePreset;
   const fontFamily = FONTS.includes(raw?.fontFamily as FontFamily)
     ? (raw!.fontFamily as FontFamily)
-    : DEFAULT_CONFIG.fontFamily;
+    : baseDefaults.fontFamily;
   const iconWeight = WEIGHTS.includes(raw?.iconWeight as IconWeight)
     ? (raw!.iconWeight as IconWeight)
-    : DEFAULT_CONFIG.iconWeight;
+    : baseDefaults.iconWeight;
   const iconStyle = STYLES.includes(raw?.iconStyle as IconStyle)
     ? (raw!.iconStyle as IconStyle)
-    : DEFAULT_CONFIG.iconStyle;
+    : baseDefaults.iconStyle;
   const uiScale =
     typeof raw?.uiScale === 'number' && raw.uiScale >= 0.8 && raw.uiScale <= 1.5
       ? raw.uiScale
-      : DEFAULT_CONFIG.uiScale;
+      : baseDefaults.uiScale;
   const defaultLanding = LANDINGS.includes(raw?.defaultLanding as DefaultLanding)
     ? (raw!.defaultLanding as DefaultLanding)
-    : DEFAULT_CONFIG.defaultLanding;
+    : baseDefaults.defaultLanding;
   const hospitalDisplayName =
     typeof raw?.hospitalDisplayName === 'string' && raw.hospitalDisplayName.trim()
       ? raw.hospitalDisplayName.trim()
-      : DEFAULT_CONFIG.hospitalDisplayName;
+      : baseDefaults.hospitalDisplayName;
   const hospitalTagline =
     typeof raw?.hospitalTagline === 'string' && raw.hospitalTagline.trim()
       ? raw.hospitalTagline.trim()
-      : DEFAULT_CONFIG.hospitalTagline;
+      : baseDefaults.hospitalTagline;
   const hospitalAddress =
     typeof raw?.hospitalAddress === 'string' && raw.hospitalAddress.trim()
       ? raw.hospitalAddress.trim()
-      : DEFAULT_CONFIG.hospitalAddress;
+      : baseDefaults.hospitalAddress;
   const hospitalPhone =
     typeof raw?.hospitalPhone === 'string' && raw.hospitalPhone.trim()
       ? raw.hospitalPhone.trim()
-      : DEFAULT_CONFIG.hospitalPhone;
+      : baseDefaults.hospitalPhone;
   const hospitalLocation =
     typeof raw?.hospitalLocation === 'string' && raw.hospitalLocation.trim()
       ? raw.hospitalLocation.trim()
-      : DEFAULT_CONFIG.hospitalLocation;
+      : baseDefaults.hospitalLocation;
   const hospitalLogoUrl =
-    typeof raw?.hospitalLogoUrl === 'string' ? raw.hospitalLogoUrl.trim() : DEFAULT_CONFIG.hospitalLogoUrl;
+    typeof raw?.hospitalLogoUrl === 'string' ? raw.hospitalLogoUrl.trim() : baseDefaults.hospitalLogoUrl;
+  const hospitalClues =
+    typeof raw?.hospitalClues === 'string' && raw.hospitalClues.trim()
+      ? raw.hospitalClues.trim()
+      : baseDefaults.hospitalClues;
+  const hospitalOid =
+    typeof raw?.hospitalOid === 'string' && raw.hospitalOid.trim()
+      ? raw.hospitalOid.trim()
+      : baseDefaults.hospitalOid;
 
   return {
     themePreset,
@@ -231,16 +405,22 @@ export function normalizeAppConfig(raw: Partial<AppConfig> | undefined | null): 
     hospitalPhone,
     hospitalLocation,
     hospitalLogoUrl,
+    hospitalClues,
+    hospitalOid,
     defaultLanding,
     showPatientCounter: raw?.showPatientCounter !== false,
     compactHeader: raw?.compactHeader === true,
     soundNotifications: raw?.soundNotifications === true,
     autoLockReminders: raw?.autoLockReminders !== false,
     enableVisualInspector: raw?.enableVisualInspector === true,
-    shellPrimary: normalizeHex(raw?.shellPrimary),
-    shellNavy: normalizeHex(raw?.shellNavy),
-    shellAccent: normalizeHex(raw?.shellAccent),
-    hospitalContrast: raw?.hospitalContrast === 'high' ? 'high' : 'standard',
+    shellPrimary: normalizeHex(raw?.shellPrimary) || baseDefaults.shellPrimary,
+    shellNavy: normalizeHex(raw?.shellNavy) || baseDefaults.shellNavy,
+    shellAccent: normalizeHex(raw?.shellAccent) || baseDefaults.shellAccent,
+    shellBgLight: normalizeHex(raw?.shellBgLight) || baseDefaults.shellBgLight,
+    shellBgDark: normalizeHex(raw?.shellBgDark) || baseDefaults.shellBgDark,
+    shellSurfaceLight: normalizeHex(raw?.shellSurfaceLight) || baseDefaults.shellSurfaceLight,
+    shellSurfaceDark: normalizeHex(raw?.shellSurfaceDark) || baseDefaults.shellSurfaceDark,
+    hospitalContrast: raw?.hospitalContrast === 'high' ? 'high' : baseDefaults.hospitalContrast,
     roleModules: normalizeRoleModules(raw?.roleModules),
   };
 }
@@ -307,21 +487,47 @@ export function applyAppConfigToDom(config: AppConfig): void {
   if (config.compactHeader) root.classList.add('compact-header');
   else root.classList.remove('compact-header');
 
+  const activeTenant = tenantService.getActiveTenant();
+  const presetPalette = THEME_PRESET_PALETTES[config.themePreset] || THEME_PRESET_PALETTES.clinical;
+
+  const effectivePrimary =
+    config.shellPrimary || activeTenant.theme.primary || presetPalette.primary;
+  const effectiveNavy =
+    config.shellNavy || activeTenant.theme.navy || effectivePrimary || presetPalette.navy;
+  const effectiveAccent =
+    config.shellAccent || activeTenant.theme.accent || presetPalette.accent;
+  const effectiveBgLight =
+    config.shellBgLight || activeTenant.theme.bgLight || presetPalette.bgLight;
+  const effectiveBgDark =
+    config.shellBgDark || activeTenant.theme.bgDark || presetPalette.bgDark;
+  const effectiveSurfaceLight =
+    config.shellSurfaceLight || activeTenant.theme.surfaceLight || presetPalette.surfaceLight;
+  const effectiveSurfaceDark =
+    config.shellSurfaceDark || activeTenant.theme.surfaceDark || presetPalette.surfaceDark;
+
   const paint = (name: string, value: string) => {
     if (value) root.style.setProperty(name, value);
     else root.style.removeProperty(name);
   };
-  paint('--mdc-blue', config.shellPrimary);
-  paint('--md-sys-color-primary', config.shellPrimary);
-  paint('--mdc-navy', config.shellNavy);
-  paint('--mdc-teal', config.shellAccent);
-  if (config.shellPrimary) {
-    root.style.setProperty('--mdc-primary-fg', getContrastTextColor(config.shellPrimary));
+  paint('--mdc-blue', effectivePrimary);
+  paint('--md-sys-color-primary', effectivePrimary);
+  paint('--swift-primary', effectivePrimary);
+  paint('--mdc-navy', effectiveNavy);
+  paint('--swift-navy', effectiveNavy);
+  paint('--mdc-teal', effectiveAccent);
+  paint('--swift-accent', effectiveAccent);
+  paint('--app-bg-light', effectiveBgLight);
+  paint('--app-bg-dark', effectiveBgDark);
+  paint('--app-surface-light', effectiveSurfaceLight);
+  paint('--app-surface-dark', effectiveSurfaceDark);
+
+  if (effectivePrimary) {
+    root.style.setProperty('--mdc-primary-fg', getContrastTextColor(effectivePrimary));
   } else {
     root.style.removeProperty('--mdc-primary-fg');
   }
-  if (config.shellAccent) {
-    root.style.setProperty('--mdc-accent-fg', getContrastTextColor(config.shellAccent));
+  if (effectiveAccent) {
+    root.style.setProperty('--mdc-accent-fg', getContrastTextColor(effectiveAccent));
   } else {
     root.style.removeProperty('--mdc-accent-fg');
   }
@@ -337,15 +543,32 @@ export function applyAppConfigToDom(config: AppConfig): void {
 
 export const UI_PREFERENCES_KEY = 'mediswift_user_ui_preferences';
 
-export function loadCachedConfig(): AppConfig {
-  if (typeof window === 'undefined') return DEFAULT_CONFIG;
+export function getTenantPreferencesKey(tenantId?: string): string {
+  const id = tenantId || tenantService.getActiveTenant().id;
+  return `${UI_PREFERENCES_KEY}:${id}`;
+}
+
+export function getTenantFirestoreDocId(tenantId?: string): string {
+  const id = tenantId || tenantService.getActiveTenant().id;
+  return id === 'medicaciudad' ? 'hospital' : `hospital_${id}`;
+}
+
+export function loadCachedConfig(tenantId?: string): AppConfig {
+  const id = tenantId || tenantService.getActiveTenant().id;
+  if (typeof window === 'undefined') return getDefaultConfigForTenant(id);
   try {
-    const cached = localStorage.getItem(UI_PREFERENCES_KEY);
-    if (cached) {
-      return normalizeAppConfig(JSON.parse(cached));
+    const scoped = localStorage.getItem(getTenantPreferencesKey(id));
+    if (scoped) {
+      return normalizeAppConfig(JSON.parse(scoped), id);
+    }
+    if (id === 'medicaciudad') {
+      const legacy = localStorage.getItem(UI_PREFERENCES_KEY);
+      if (legacy) {
+        return normalizeAppConfig(JSON.parse(legacy), id);
+      }
     }
   } catch {}
-  return DEFAULT_CONFIG;
+  return getDefaultConfigForTenant(id);
 }
 
 if (typeof window !== 'undefined') {
@@ -356,23 +579,44 @@ if (typeof window !== 'undefined') {
 }
 
 export function useAppConfig() {
-  const [config, setConfig] = useState<AppConfig>(loadCachedConfig);
+  const [tenantId, setTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
+  const [config, setConfig] = useState<AppConfig>(() => loadCachedConfig(tenantId));
   setRoleModuleOverlay(config.roleModules);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Escuchar cambios de hospital activo para cargar inmediatamente su configuración independiente
   useEffect(() => {
-    const docRef = doc(db, 'settings', 'hospital');
+    const syncTenant = () => {
+      const active = tenantService.getActiveTenant();
+      setTenantId(active.id);
+      const cached = loadCachedConfig(active.id);
+      setConfig(cached);
+      applyAppConfigToDom(cached);
+    };
+    const unsub = tenantService.subscribe(syncTenant);
+    window.addEventListener('mediswift_tenant_changed', syncTenant);
+    return () => {
+      unsub();
+      window.removeEventListener('mediswift_tenant_changed', syncTenant);
+    };
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    const docId = getTenantFirestoreDocId(tenantId);
+    const docRef = doc(db, 'settings', docId);
     const unsubscribe = onSnapshot(
       docRef,
       (snap) => {
         if (snap.exists()) {
-          const remote = normalizeAppConfig(snap.data() as Partial<AppConfig>);
+          const remote = normalizeAppConfig(snap.data() as Partial<AppConfig>, tenantId);
           setConfig(remote);
           applyAppConfigToDom(remote);
         } else {
-          const cached = loadCachedConfig();
+          const cached = loadCachedConfig(tenantId);
           setConfig(cached);
+          applyAppConfigToDom(cached);
         }
         setError(null);
         setLoading(false);
@@ -384,45 +628,56 @@ export function useAppConfig() {
       },
     );
     return () => unsubscribe();
-  }, []);
+  }, [tenantId]);
 
   // Sincronización reactiva instantánea cuando el Admin/CEO guarda cambios en el panel sin recarga manual
   useEffect(() => {
-    const handleTenantOrBrandingUpdate = (e: Event) => {
+    const handleBrandingUpdate = (e: Event) => {
       const detail = (e as CustomEvent<any>).detail;
       if (!detail) return;
+      const activeId = detail.id || tenantService.getActiveTenant().id;
+      setTenantId(activeId);
       setConfig((prev) => {
-        const next = normalizeAppConfig({
-          ...prev,
-          hospitalDisplayName: detail.name || detail.hospitalDisplayName || prev.hospitalDisplayName,
-          hospitalTagline: detail.tagline || detail.hospitalTagline || prev.hospitalTagline,
-          hospitalAddress: detail.address || detail.hospitalAddress || prev.hospitalAddress,
-          hospitalPhone: detail.phone || detail.hospitalPhone || prev.hospitalPhone,
-          hospitalLogoUrl: detail.logoUrl || detail.hospitalLogoUrl || prev.hospitalLogoUrl,
-          shellPrimary: detail.theme?.primary ?? detail.shellPrimary ?? prev.shellPrimary,
-          shellNavy: detail.theme?.navy ?? detail.shellNavy ?? prev.shellNavy,
-          shellAccent: detail.theme?.accent ?? detail.shellAccent ?? prev.shellAccent,
-          hospitalContrast: detail.theme?.contrast ?? detail.hospitalContrast ?? prev.hospitalContrast,
-        });
+        const next = normalizeAppConfig(
+          {
+            ...prev,
+            hospitalDisplayName: detail.name || detail.hospitalDisplayName || prev.hospitalDisplayName,
+            hospitalTagline: detail.tagline || detail.hospitalTagline || prev.hospitalTagline,
+            hospitalAddress: detail.address || detail.hospitalAddress || prev.hospitalAddress,
+            hospitalPhone: detail.phone || detail.hospitalPhone || prev.hospitalPhone,
+            hospitalLocation: detail.location || detail.hospitalLocation || prev.hospitalLocation,
+            hospitalLogoUrl: detail.logoUrl ?? detail.hospitalLogoUrl ?? prev.hospitalLogoUrl,
+            shellPrimary: detail.theme?.primary ?? detail.shellPrimary ?? prev.shellPrimary,
+            shellNavy: detail.theme?.navy ?? detail.shellNavy ?? prev.shellNavy,
+            shellAccent: detail.theme?.accent ?? detail.shellAccent ?? prev.shellAccent,
+            shellBgLight: detail.theme?.bgLight ?? detail.shellBgLight ?? prev.shellBgLight,
+            shellBgDark: detail.theme?.bgDark ?? detail.shellBgDark ?? prev.shellBgDark,
+            shellSurfaceLight: detail.theme?.surfaceLight ?? detail.shellSurfaceLight ?? prev.shellSurfaceLight,
+            shellSurfaceDark: detail.theme?.surfaceDark ?? detail.shellSurfaceDark ?? prev.shellSurfaceDark,
+            hospitalContrast: detail.theme?.contrast ?? detail.hospitalContrast ?? prev.hospitalContrast,
+          },
+          activeId,
+        );
         applyAppConfigToDom(next);
         return next;
       });
     };
 
-    window.addEventListener('mediswift_tenant_changed', handleTenantOrBrandingUpdate);
-    window.addEventListener('mediswift_branding_updated', handleTenantOrBrandingUpdate);
+    window.addEventListener('mediswift_branding_updated', handleBrandingUpdate);
     return () => {
-      window.removeEventListener('mediswift_tenant_changed', handleTenantOrBrandingUpdate);
-      window.removeEventListener('mediswift_branding_updated', handleTenantOrBrandingUpdate);
+      window.removeEventListener('mediswift_branding_updated', handleBrandingUpdate);
     };
   }, []);
 
   useEffect(() => {
     applyAppConfigToDom(config);
     try {
-      localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(config));
+      localStorage.setItem(getTenantPreferencesKey(tenantId), JSON.stringify(config));
+      if (tenantId === 'medicaciudad') {
+        localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(config));
+      }
     } catch {}
-  }, [config]);
+  }, [config, tenantId]);
 
   return { config, loading, error };
 }

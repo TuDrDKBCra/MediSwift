@@ -5,10 +5,16 @@ import {
   DEFAULT_CONFIG,
   applyAppConfigToDom,
   UI_PREFERENCES_KEY,
+  getTenantPreferencesKey,
+  getTenantFirestoreDocId,
+  getDefaultConfigForTenant,
+  THEME_PRESET_PALETTES,
   type AppConfig,
   type DefaultLanding,
   type ThemePreset,
 } from '../hooks/useAppConfig';
+import { tenantService } from '../services/tenantService';
+import { useTheme } from '../contexts/ThemeContext';
 import { APP_SECTIONS, type AppSection } from '../constants/navigation';
 import { CONFIGURABLE_SECTIONS, ROLE_LABELS, defaultConfigurableSections } from '../constants/permissions';
 import type { UserRole } from '../types/auth';
@@ -39,7 +45,7 @@ import {
   RotateCcw,
   FileText,
 } from '../constants/icons';
-import { Clipboard, Link as LinkIcon } from 'lucide-react';
+import { Clipboard, Link as LinkIcon, Sun, Moon, Monitor } from 'lucide-react';
 import {
   cleanImageSource,
   extractFromClipboardEvent,
@@ -54,7 +60,15 @@ import { HOSPITAL_NAME, HOSPITAL_ADDRESS } from '../constants/hospitalBranding';
 import { BrandLogo } from '../components/BrandLogo';
 
 const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: string[] }[] = [
-  { id: 'classic', name: 'Enterprise HIS Clásico', desc: 'Estándar único institucional de alta densidad', swatch: ['#0B1F3A', '#0369a1', '#f59e0b'] },
+  { id: 'classic', name: 'Enterprise HIS Clásico', desc: 'Estándar institucional de alta densidad', swatch: ['#0B1F3A', '#0369a1', '#f1f5f9'] },
+  { id: 'clinical', name: 'Clínico Zafiro', desc: 'Azul profundo con acento cian clínico', swatch: ['#0B1F3A', '#0284c7', '#f1f5f9'] },
+  { id: 'pediatric', name: 'MediSwift Lima', desc: 'Navy corporativo con acento verde lima', swatch: ['#0B2F64', '#8AC30E', '#f1f5f9'] },
+  { id: 'ocean', name: 'Océano Quirúrgico', desc: 'Tonos marinos limpios y relajantes', swatch: ['#0f4c81', '#0ea5e9', '#f0f9ff'] },
+  { id: 'rose', name: 'Borgoña Ejecutivo', desc: 'Vino profundo con acento rubí institucional', swatch: ['#541220', '#E11D48', '#fdf2f8'] },
+  { id: 'forest', name: 'Esmeralda Vital', desc: 'Verde hospitalario de alto contraste', swatch: ['#064e3b', '#10b981', '#f0fdf4'] },
+  { id: 'graphite', name: 'Grafito Moderno', desc: 'Gris neutro con acento índigo', swatch: ['#27272a', '#6366f1', '#f4f4f5'] },
+  { id: 'midnight', name: 'Pizarra Nocturna', desc: 'Azul pizarra sobrio con acento celeste', swatch: ['#1e293b', '#38bdf8', '#f1f5f9'] },
+  { id: 'lavender', name: 'Lavanda Especialidades', desc: 'Violeta clínico con acento amatista', swatch: ['#4c1d95', '#8b5cf6', '#f5f3ff'] },
 ];
 
 export interface MedicoPrefill {
@@ -97,9 +111,28 @@ const SUGGESTED_NOM004_PREFILL: MedicoPrefill = {
   estudios: 'Ninguno por el momento',
 };
 
-const loadNom004Defaults = (): MedicoPrefill => {
+const getNom004Key = (tenantId?: string) => {
+  const id = tenantId || tenantService.getActiveTenant().id;
+  return `hc_nom004_defaults:${id}`;
+};
+
+const getMedicosCatalogKey = (tenantId?: string) => {
+  const id = tenantId || tenantService.getActiveTenant().id;
+  return `hc_medicos_catalog_v1:${id}`;
+};
+
+const getMedicosFirestoreDocId = (tenantId?: string) => {
+  const id = tenantId || tenantService.getActiveTenant().id;
+  return id === 'medicaciudad' ? 'hc_medicos_catalog' : `hc_medicos_catalog_${id}`;
+};
+
+const loadNom004Defaults = (tenantId?: string): MedicoPrefill => {
+  const activeTenant = tenantService.getActiveTenant();
+  const id = tenantId || activeTenant.id;
   try {
-    const raw = localStorage.getItem('hc_nom004_defaults');
+    const raw =
+      localStorage.getItem(getNom004Key(id)) ||
+      (id === 'medicaciudad' ? localStorage.getItem('hc_nom004_defaults') : null);
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -108,8 +141,8 @@ const loadNom004Defaults = (): MedicoPrefill => {
         med_universidad: parsed.med_universidad || '',
         med_caracter: parsed.med_caracter || 'Médico General',
         med_sello: parsed.med_sello || '',
-        med_estab: parsed.med_estab || HOSPITAL_NAME,
-        med_dom: parsed.med_dom || HOSPITAL_ADDRESS,
+        med_estab: parsed.med_estab || activeTenant.name || HOSPITAL_NAME,
+        med_dom: parsed.med_dom || activeTenant.address || HOSPITAL_ADDRESS,
         habitus: parsed.habitus || SUGGESTED_NOM004_PREFILL.habitus,
         plan: parsed.plan || SUGGESTED_NOM004_PREFILL.plan,
         pronostico: parsed.pronostico || SUGGESTED_NOM004_PREFILL.pronostico,
@@ -118,12 +151,19 @@ const loadNom004Defaults = (): MedicoPrefill => {
       };
     }
   } catch {}
-  return { ...SUGGESTED_NOM004_PREFILL };
+  return {
+    ...SUGGESTED_NOM004_PREFILL,
+    med_estab: activeTenant.name || HOSPITAL_NAME,
+    med_dom: activeTenant.address || HOSPITAL_ADDRESS,
+  };
 };
 
-const loadMedicosCatalog = (): MedicoCatalogItem[] => {
+const loadMedicosCatalog = (tenantId?: string): MedicoCatalogItem[] => {
+  const id = tenantId || tenantService.getActiveTenant().id;
   try {
-    const raw = localStorage.getItem('hc_medicos_catalog_v1');
+    const raw =
+      localStorage.getItem(getMedicosCatalogKey(id)) ||
+      (id === 'medicaciudad' ? localStorage.getItem('hc_medicos_catalog_v1') : null);
     if (raw) {
       const list = JSON.parse(raw);
       if (Array.isArray(list)) return list;
@@ -150,6 +190,8 @@ export function GeneralSettingsView({
   onOpenUsers,
 }: Props) {
   const { config: globalConfig, loading, error } = useAppConfig();
+  const { mode: themeMode, setThemeMode } = useTheme();
+  const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
   const [local, setLocal] = useState<AppConfig>(globalConfig);
   const [saving, setSaving] = useState(false);
 
@@ -159,8 +201,8 @@ export function GeneralSettingsView({
   const [currentTab, setCurrentTab] = useState<SettingsTab>(safeTab);
 
   // Estados de médico y prefill clínico (AcheSwift NOM-004)
-  const [medicoDefaults, setMedicoDefaults] = useState<MedicoPrefill>(loadNom004Defaults);
-  const [medicosCatalog, setMedicosCatalog] = useState<MedicoCatalogItem[]>(loadMedicosCatalog);
+  const [medicoDefaults, setMedicoDefaults] = useState<MedicoPrefill>(() => loadNom004Defaults(activeTenantId));
+  const [medicosCatalog, setMedicosCatalog] = useState<MedicoCatalogItem[]>(() => loadMedicosCatalog(activeTenantId));
   const [showAddDoctorForm, setShowAddDoctorForm] = useState(false);
   const [newDoctor, setNewDoctor] = useState({
     nombre: '',
@@ -196,18 +238,37 @@ export function GeneralSettingsView({
     if (!loading) setLocal(globalConfig);
   }, [globalConfig, loading]);
 
-  // Cargar catálogo de médicos desde Firestore si existe
+  useEffect(() => {
+    const syncTenant = () => {
+      const current = tenantService.getActiveTenant();
+      setActiveTenantId(current.id);
+      setMedicoDefaults(loadNom004Defaults(current.id));
+      setMedicosCatalog(loadMedicosCatalog(current.id));
+    };
+    const unsub = tenantService.subscribe(syncTenant);
+    window.addEventListener('mediswift_tenant_changed', syncTenant);
+    return () => {
+      unsub();
+      window.removeEventListener('mediswift_tenant_changed', syncTenant);
+    };
+  }, []);
+
+  // Cargar catálogo de médicos desde Firestore si existe (aislado por hospital)
   useEffect(() => {
     const fetchFirestoreMedicos = async () => {
       try {
+        const targetDocId = getMedicosFirestoreDocId(activeTenantId);
         const snap = await getDocs(collection(db, 'settings'));
-        const docMed = snap.docs.find((d) => d.id === 'hc_medicos_catalog');
+        const docMed = snap.docs.find((d) => d.id === targetDocId);
         if (docMed?.exists()) {
           const data = docMed.data();
           if (Array.isArray(data.list) && data.list.length > 0) {
             setMedicosCatalog(data.list);
             try {
-              localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(data.list));
+              localStorage.setItem(getMedicosCatalogKey(activeTenantId), JSON.stringify(data.list));
+              if (activeTenantId === 'medicaciudad') {
+                localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(data.list));
+              }
             } catch {}
           }
         }
@@ -216,7 +277,7 @@ export function GeneralSettingsView({
       }
     };
     fetchFirestoreMedicos();
-  }, []);
+  }, [activeTenantId]);
 
   // Vista previa en vivo cuando se cambia apariencia
   useEffect(() => {
@@ -241,31 +302,82 @@ export function GeneralSettingsView({
     patch({ roleModules: { ...local.roleModules, [role]: next } });
   };
 
-  // Guardado centralizado
+  // Guardado centralizado (aislado independientemente por cada hospital registrado)
   const handleSave = async () => {
     setSaving(true);
+    const currentTenant = tenantService.getActiveTenant();
+    const targetTenantId = currentTenant.id;
     try {
       try {
-        localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(local));
+        localStorage.setItem(getTenantPreferencesKey(targetTenantId), JSON.stringify(local));
+        if (targetTenantId === 'medicaciudad') {
+          localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(local));
+        }
       } catch {}
-      applyAppConfigToDom(local);
-      await setDoc(doc(db, 'settings', 'hospital'), local, { merge: true });
 
-      // Guardar defaults médicos en localStorage y sincronizar evento
+      const presetPalette = THEME_PRESET_PALETTES[local.themePreset] || THEME_PRESET_PALETTES.clinical;
+      const updatedTenant = {
+        ...currentTenant,
+        name: local.hospitalDisplayName || currentTenant.name,
+        shortName:
+          local.hospitalDisplayName && local.hospitalDisplayName !== currentTenant.name
+            ? local.hospitalDisplayName.replace(/^Hospital\s+/i, '').trim() || local.hospitalDisplayName
+            : currentTenant.shortName,
+        tagline: local.hospitalTagline || currentTenant.tagline,
+        address: local.hospitalAddress || currentTenant.address,
+        phone: local.hospitalPhone || currentTenant.phone,
+        location: local.hospitalLocation || currentTenant.location,
+        clues: local.hospitalClues || currentTenant.clues,
+        oid: local.hospitalOid || currentTenant.oid,
+        logoUrl: local.hospitalLogoUrl || currentTenant.logoUrl,
+        theme: {
+          ...currentTenant.theme,
+          primary: local.shellPrimary || currentTenant.theme.primary || presetPalette.primary,
+          navy: local.shellNavy || currentTenant.theme.navy || presetPalette.navy,
+          accent: local.shellAccent || currentTenant.theme.accent || presetPalette.accent,
+          bgLight: local.shellBgLight || currentTenant.theme.bgLight || presetPalette.bgLight,
+          bgDark: local.shellBgDark || currentTenant.theme.bgDark || presetPalette.bgDark,
+          surfaceLight: local.shellSurfaceLight || currentTenant.theme.surfaceLight || presetPalette.surfaceLight,
+          surfaceDark: local.shellSurfaceDark || currentTenant.theme.surfaceDark || presetPalette.surfaceDark,
+          fontFamily: local.fontFamily || currentTenant.theme.fontFamily,
+          mode: themeMode,
+          contrast: local.hospitalContrast,
+        },
+      };
+      tenantService.saveTenant(updatedTenant);
+      applyAppConfigToDom(local);
+
       try {
-        localStorage.setItem('hc_nom004_defaults', JSON.stringify(medicoDefaults));
+        window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: updatedTenant }));
+      } catch {}
+
+      await setDoc(doc(db, 'settings', getTenantFirestoreDocId(targetTenantId)), local, { merge: true });
+
+      // Guardar defaults médicos en localStorage por hospital y sincronizar evento
+      try {
+        const nextDefaults = {
+          ...medicoDefaults,
+          med_estab: local.hospitalDisplayName || medicoDefaults.med_estab,
+          med_dom: local.hospitalAddress || medicoDefaults.med_dom,
+        };
+        setMedicoDefaults(nextDefaults);
+        localStorage.setItem(getNom004Key(targetTenantId), JSON.stringify(nextDefaults));
+        localStorage.setItem('hc_nom004_defaults', JSON.stringify(nextDefaults));
         window.dispatchEvent(
           new StorageEvent('storage', {
             key: 'hc_nom004_defaults',
-            newValue: JSON.stringify(medicoDefaults),
+            newValue: JSON.stringify(nextDefaults),
           }),
         );
       } catch {}
 
-      onNotify('Configuración institucional y perfil médico guardados exitosamente.', 'success');
+      onNotify(
+        `Configuración de "${local.hospitalDisplayName}" guardada de forma independiente.`,
+        'success',
+      );
     } catch (e) {
       console.warn('Firestore save failed, local preferences saved:', e);
-      onNotify('Preferencias guardadas en este dispositivo.', 'success');
+      onNotify(`Preferencias de "${local.hospitalDisplayName}" guardadas en este dispositivo.`, 'success');
     } finally {
       setSaving(false);
     }
@@ -290,8 +402,11 @@ export function GeneralSettingsView({
     const nextList = [...medicosCatalog, item];
     setMedicosCatalog(nextList);
     try {
-      localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
-      await setDoc(doc(db, 'settings', 'hc_medicos_catalog'), { list: nextList }, { merge: true });
+      localStorage.setItem(getMedicosCatalogKey(activeTenantId), JSON.stringify(nextList));
+      if (activeTenantId === 'medicaciudad') {
+        localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
+      }
+      await setDoc(doc(db, 'settings', getMedicosFirestoreDocId(activeTenantId)), { list: nextList }, { merge: true });
     } catch {}
     setNewDoctor({ nombre: '', cedula: '', universidad: '', caracter: 'Médico General' });
     setShowAddDoctorForm(false);
@@ -309,6 +424,7 @@ export function GeneralSettingsView({
     };
     setMedicoDefaults(updated);
     try {
+      localStorage.setItem(getNom004Key(activeTenantId), JSON.stringify(updated));
       localStorage.setItem('hc_nom004_defaults', JSON.stringify(updated));
     } catch {}
     onNotify(`Médico activo actualizado: ${docItem.nombre} (${docItem.cedula}).`, 'success');
@@ -320,8 +436,11 @@ export function GeneralSettingsView({
     const nextList = medicosCatalog.filter((m) => m.id !== id);
     setMedicosCatalog(nextList);
     try {
-      localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
-      await setDoc(doc(db, 'settings', 'hc_medicos_catalog'), { list: nextList }, { merge: true });
+      localStorage.setItem(getMedicosCatalogKey(activeTenantId), JSON.stringify(nextList));
+      if (activeTenantId === 'medicaciudad') {
+        localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
+      }
+      await setDoc(doc(db, 'settings', getMedicosFirestoreDocId(activeTenantId)), { list: nextList }, { merge: true });
     } catch {}
     onNotify(`Dr(a). ${nombre} removido del catálogo.`, 'success');
   };
@@ -1698,25 +1817,108 @@ export function GeneralSettingsView({
           <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/20 text-xs text-blue-900 dark:text-blue-300 leading-relaxed flex items-start gap-2.5">
             <span className="text-base shrink-0">📄</span>
             <span>
-              <strong>Invariante Institucional NOM-004:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong> para garantizar validez médico-legal. Los temas y colores personalizan únicamente el marco, la barra superior y los menús.
+              <strong>Invariante Institucional NOM-004:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong> para garantizar validez médico-legal. Los temas y colores personalizan únicamente el marco, fondo de la app, barra superior y controles de <strong>{local.hospitalDisplayName}</strong>.
             </span>
           </div>
 
-          {/* Temas Hospitalarios */}
+          {/* Modo de Visualización Independiente por Hospital (Claro / Oscuro / Sistema) */}
+          <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
+            <header className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${theme.border}`}>
+              <div className="flex items-center gap-2">
+                <Sun className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
+                  Modo de Visualización de {local.hospitalDisplayName}
+                </h3>
+              </div>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-mdc-teal/15 text-mdc-teal">
+                Independiente por Hospital
+              </span>
+            </header>
+            <div className="p-4 space-y-3">
+              <p className={`text-xs ${theme.muted}`}>
+                Elige si esta institución se observa en modo claro, oscuro o automático. Esta preferencia queda guardada de forma independiente para <strong>{local.hospitalDisplayName}</strong> sin afectar a otros hospitales registrados.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(
+                  [
+                    {
+                      id: 'light' as const,
+                      label: 'Modo Claro',
+                      desc: 'Iluminación diurna de alto contraste para consultorios y oficinas.',
+                      icon: Sun,
+                    },
+                    {
+                      id: 'dark' as const,
+                      label: 'Modo Oscuro',
+                      desc: 'Descanso visual para guardias nocturnas, áreas de choque y monitoreo.',
+                      icon: Moon,
+                    },
+                    {
+                      id: 'system' as const,
+                      label: 'Automático (Sistema)',
+                      desc: 'Se adapta automáticamente al horario o configuración del equipo.',
+                      icon: Monitor,
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const Icon = opt.icon;
+                  const active = themeMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setThemeMode(opt.id)}
+                      className={`p-3.5 rounded-xl border text-left transition flex items-start gap-3 cursor-pointer ${
+                        active
+                          ? 'border-mdc-blue ring-2 ring-mdc-blue/30 bg-mdc-blue/10'
+                          : `${theme.border} hover:border-mdc-teal`
+                      }`}
+                    >
+                      <div
+                        className={`p-2 rounded-lg shrink-0 ${
+                          active ? 'bg-mdc-blue text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className={`block font-bold text-xs ${theme.text}`}>{opt.label}</span>
+                        <span className={`block text-[11px] mt-0.5 ${theme.muted}`}>{opt.desc}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* Temas Hospitalarios Predefinidos */}
           <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
             <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
               <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Paleta y Tema Institucional del Marco</h3>
+              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Paletas Institucionales Predefinidas</h3>
             </header>
             <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {THEME_OPTIONS.map((t) => {
                 const selected = local.themePreset === t.id;
+                const presetColors = THEME_PRESET_PALETTES[t.id];
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => patch({ themePreset: t.id })}
-                    className={`w-full flex items-start gap-3 p-3 border rounded-xl text-left transition ${
+                    onClick={() =>
+                      patch({
+                        themePreset: t.id,
+                        shellPrimary: presetColors.primary,
+                        shellNavy: presetColors.navy,
+                        shellAccent: presetColors.accent,
+                        shellBgLight: presetColors.bgLight,
+                        shellBgDark: presetColors.bgDark,
+                        shellSurfaceLight: presetColors.surfaceLight,
+                        shellSurfaceDark: presetColors.surfaceDark,
+                      })
+                    }
+                    className={`w-full flex items-start gap-3 p-3 border rounded-xl text-left transition cursor-pointer ${
                       selected
                         ? 'border-mdc-blue ring-2 ring-mdc-blue/30 bg-mdc-blue/5'
                         : `${theme.border} hover:border-mdc-teal`
@@ -1724,7 +1926,7 @@ export function GeneralSettingsView({
                   >
                     <span className="flex gap-1 mt-1 shrink-0">
                       {t.swatch.map((c) => (
-                        <span key={c} className="w-3.5 h-3.5 rounded-full border border-black/10" style={{ background: c }} />
+                        <span key={c} className="w-3.5 h-3.5 rounded-full border border-black/15" style={{ background: c }} />
                       ))}
                     </span>
                     <div>
@@ -1737,55 +1939,150 @@ export function GeneralSettingsView({
             </div>
           </section>
 
-          {/* Colores corporativos para administradores */}
-          {isAdmin && (
-            <section className={`rounded-xl border p-5 space-y-4 ${theme.panel} ${theme.border}`}>
+          {/* Personalización Completa de Colores del Tema (Primarios, Secundarios, Cabecera y Fondo de la App) */}
+          <section className={`rounded-xl border p-5 space-y-5 ${theme.panel} ${theme.border}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3 border-slate-200 dark:border-slate-800">
               <div>
-                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Personalización Avanzada de Color (Administrador)</h3>
+                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
+                  Personalización de Colores del Tema (Elementos Primarios, Secundarios y Fondo de la App)
+                </h3>
                 <p className={`text-xs mt-1 ${theme.muted}`}>
-                  Ajuste fino de colores corporativos del hospital. La hoja de impresión clínica permanece en blanco.
+                  Configura los colores exclusivos de <strong>{local.hospitalDisplayName}</strong>. La hoja clínica NOM-004 permanece blanca para impresión oficial.
                 </p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {([
-                  ['shellPrimary', 'Color Primario', '#1F4E79'],
-                  ['shellNavy', 'Color Barra', '#0e2138'],
-                  ['shellAccent', 'Color Acento', '#0f766e'],
-                ] as const).map(([key, label, fallback]) => (
-                  <label key={key} className={`text-xs font-bold ${theme.text}`}>
-                    {label}
-                    <input
-                      type="color"
-                      aria-label={label}
-                      className="mt-1 block h-10 w-full cursor-pointer rounded-lg border bg-white"
-                      value={local[key] || fallback}
-                      onChange={(event) => patch({ [key]: event.target.value })}
-                    />
-                  </label>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                <label className="flex items-center gap-2 text-xs font-semibold">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-[var(--mdc-teal)]"
-                    checked={local.hospitalContrast === 'high'}
-                    onChange={(event) => patch({ hospitalContrast: event.target.checked ? 'high' : 'standard' })}
-                  />
-                  Modo Alto Contraste en el marco exterior
-                </label>
-                <button
-                  type="button"
-                  className="text-xs font-bold text-mdc-blue underline"
-                  onClick={() =>
-                    patch({ shellPrimary: '', shellNavy: '', shellAccent: '', hospitalContrast: 'standard' })
-                  }
-                >
-                  Restablecer a colores del preset
-                </button>
-              </div>
-            </section>
-          )}
+              <button
+                type="button"
+                className="text-xs font-bold text-mdc-blue hover:underline flex items-center gap-1 cursor-pointer"
+                onClick={() => {
+                  const defaults = getDefaultConfigForTenant(activeTenantId);
+                  const preset = THEME_PRESET_PALETTES[local.themePreset] || THEME_PRESET_PALETTES.clinical;
+                  patch({
+                    shellPrimary: defaults.shellPrimary || preset.primary,
+                    shellNavy: defaults.shellNavy || preset.navy,
+                    shellAccent: defaults.shellAccent || preset.accent,
+                    shellBgLight: preset.bgLight,
+                    shellBgDark: preset.bgDark,
+                    shellSurfaceLight: preset.surfaceLight,
+                    shellSurfaceDark: preset.surfaceDark,
+                    hospitalContrast: 'standard',
+                  });
+                }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restablecer paleta original</span>
+              </button>
+            </div>
+
+            {/* Fila 1: Elementos Primarios, Secundarios y Barra Superior */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {(
+                [
+                  [
+                    'shellPrimary',
+                    'Color Primario (Botones y Elementos Principales)',
+                    THEME_PRESET_PALETTES[local.themePreset]?.primary || '#0B1F3A',
+                  ],
+                  [
+                    'shellAccent',
+                    'Color Secundario / Acento (Énfasis e Indicadores)',
+                    THEME_PRESET_PALETTES[local.themePreset]?.accent || '#0284c7',
+                  ],
+                  [
+                    'shellNavy',
+                    'Color de Barra Superior (Cabecera Institucional)',
+                    THEME_PRESET_PALETTES[local.themePreset]?.navy || '#071527',
+                  ],
+                ] as const
+              ).map(([key, label, fallback]) => {
+                const currentHex = local[key] || fallback;
+                return (
+                  <div key={key} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                    <label className={`block text-xs font-bold ${theme.text}`}>{label}</label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label={label}
+                        className="h-9 w-11 cursor-pointer rounded-lg border border-slate-300 dark:border-slate-700 bg-white p-0.5 shrink-0"
+                        value={currentHex}
+                        onChange={(event) => patch({ [key]: event.target.value })}
+                      />
+                      <input
+                        type="text"
+                        value={currentHex}
+                        onChange={(event) => patch({ [key]: event.target.value })}
+                        className={`w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono ${theme.input}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Fila 2: Fondo de la App y Superficie de Paneles (Modo Claro y Modo Oscuro) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+              {(
+                [
+                  [
+                    'shellBgLight',
+                    'Fondo de la App (Modo Claro)',
+                    THEME_PRESET_PALETTES[local.themePreset]?.bgLight || '#f1f5f9',
+                  ],
+                  [
+                    'shellSurfaceLight',
+                    'Fondo de Paneles / Tarjetas (Claro)',
+                    THEME_PRESET_PALETTES[local.themePreset]?.surfaceLight || '#ffffff',
+                  ],
+                  [
+                    'shellBgDark',
+                    'Fondo de la App (Modo Oscuro)',
+                    THEME_PRESET_PALETTES[local.themePreset]?.bgDark || '#060e18',
+                  ],
+                  [
+                    'shellSurfaceDark',
+                    'Fondo de Paneles / Tarjetas (Oscuro)',
+                    THEME_PRESET_PALETTES[local.themePreset]?.surfaceDark || '#0B1F3A',
+                  ],
+                ] as const
+              ).map(([key, label, fallback]) => {
+                const currentHex = local[key] || fallback;
+                return (
+                  <div key={key} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                    <label className={`block text-xs font-bold ${theme.text}`}>{label}</label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label={label}
+                        className="h-9 w-11 cursor-pointer rounded-lg border border-slate-300 dark:border-slate-700 bg-white p-0.5 shrink-0"
+                        value={currentHex}
+                        onChange={(event) => patch({ [key]: event.target.value })}
+                      />
+                      <input
+                        type="text"
+                        value={currentHex}
+                        onChange={(event) => patch({ [key]: event.target.value })}
+                        className={`w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono ${theme.input}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[var(--mdc-teal)]"
+                  checked={local.hospitalContrast === 'high'}
+                  onChange={(event) => patch({ hospitalContrast: event.target.checked ? 'high' : 'standard' })}
+                />
+                Modo Alto Contraste en el marco exterior
+              </label>
+              <span className={`text-[11px] ${theme.muted}`}>
+                Los cambios se previsualizan en tiempo real. Pulsa &ldquo;Guardar Configuración&rdquo; para fijarlos en este hospital.
+              </span>
+            </div>
+          </section>
 
           {/* Ergonomía y Accesibilidad */}
           <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
@@ -1835,13 +2132,20 @@ export function GeneralSettingsView({
             <h4 className="text-xs font-bold uppercase tracking-wide text-mdc-blue mb-2.5">Vista previa de controles</h4>
             <div className="flex flex-wrap gap-2.5 items-center">
               <button type="button" className="his-btn-primary text-xs px-3 py-1.5">
-                Botón Primario
+                Elemento Primario
+              </button>
+              <button
+                type="button"
+                className="text-xs font-bold px-3 py-1.5 rounded-lg text-white shadow-xs transition"
+                style={{ backgroundColor: 'var(--mdc-teal)' }}
+              >
+                Elemento Secundario / Acento
               </button>
               <button type="button" className="his-btn-secondary text-xs px-3 py-1.5">
-                Botón Secundario
+                 Superficie Secundaria
               </button>
               <span className="px-2.5 py-1 rounded-lg bg-mdc-teal/15 text-mdc-teal text-xs font-semibold">
-                Acento Clínico
+                Insignia de Acento Clínico
               </span>
               <Activity className="w-5 h-5 text-mdc-teal" />
             </div>
@@ -1856,19 +2160,27 @@ export function GeneralSettingsView({
           className="his-btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5"
           disabled={saving}
           onClick={() => {
+            const tenantDefaults = getDefaultConfigForTenant(activeTenantId);
             setLocal({
               ...local,
-              hospitalDisplayName: DEFAULT_CONFIG.hospitalDisplayName,
-              hospitalTagline: DEFAULT_CONFIG.hospitalTagline,
-              defaultLanding: DEFAULT_CONFIG.defaultLanding,
-              showPatientCounter: DEFAULT_CONFIG.showPatientCounter,
-              compactHeader: DEFAULT_CONFIG.compactHeader,
-              soundNotifications: DEFAULT_CONFIG.soundNotifications,
-              autoLockReminders: DEFAULT_CONFIG.autoLockReminders,
-              uiScale: DEFAULT_CONFIG.uiScale,
-              animationsEnabled: DEFAULT_CONFIG.animationsEnabled,
+              hospitalDisplayName: tenantDefaults.hospitalDisplayName,
+              hospitalTagline: tenantDefaults.hospitalTagline,
+              defaultLanding: tenantDefaults.defaultLanding,
+              showPatientCounter: tenantDefaults.showPatientCounter,
+              compactHeader: tenantDefaults.compactHeader,
+              soundNotifications: tenantDefaults.soundNotifications,
+              autoLockReminders: tenantDefaults.autoLockReminders,
+              uiScale: tenantDefaults.uiScale,
+              animationsEnabled: tenantDefaults.animationsEnabled,
+              shellPrimary: tenantDefaults.shellPrimary,
+              shellNavy: tenantDefaults.shellNavy,
+              shellAccent: tenantDefaults.shellAccent,
+              shellBgLight: tenantDefaults.shellBgLight,
+              shellBgDark: tenantDefaults.shellBgDark,
+              shellSurfaceLight: tenantDefaults.shellSurfaceLight,
+              shellSurfaceDark: tenantDefaults.shellSurfaceDark,
             });
-            onNotify('Valores por defecto restablecidos en el formulario.', 'warning');
+            onNotify('Valores por defecto del hospital restablecidos en el formulario.', 'warning');
           }}
         >
           <Undo className="w-3.5 h-3.5" strokeWidth={1.75} />

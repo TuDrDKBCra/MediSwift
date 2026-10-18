@@ -268,7 +268,7 @@ export function HospitalReceiptPanel({
           <div>
             <div className="border-t border-slate-400 dark:border-slate-600 w-32 mx-auto mb-1"></div>
             <span className="font-bold block text-slate-800 dark:text-slate-200">Caja / Cobranza</span>
-            <span className="text-[9px]">Hospital Médica de la Ciudad</span>
+            <span className="text-[9px]">{hospitalName}</span>
           </div>
           <div>
             <div className="border-t border-slate-400 dark:border-slate-600 w-32 mx-auto mb-1"></div>

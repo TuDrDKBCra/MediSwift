@@ -20,15 +20,6 @@ export const INSTITUTION_CHANGED_EVENT = 'ache_swift:institution_changed';
 
 export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
   {
-    id: 'medicaciudad',
-    name: HOSPITAL_NAME,
-    logoUrl: HOSPITAL_LOGO_BASE64,
-    templateId: 'hc',
-    address: HOSPITAL_ADDRESS,
-    phone: HOSPITAL_PHONE,
-    tagline: HOSPITAL_TAGLINE.split('—')[0].trim(),
-  },
-  {
     id: 'mediswift-general',
     name: 'MediSwift Clinical Platform · Consultorio Privado',
     logoUrl: '/mediswift-logo.png',
@@ -36,6 +27,15 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
     address: 'Consultorio Médico Especializado',
     phone: '',
     tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+  },
+  {
+    id: 'medicaciudad',
+    name: HOSPITAL_NAME,
+    logoUrl: HOSPITAL_LOGO_BASE64,
+    templateId: 'hc',
+    address: HOSPITAL_ADDRESS,
+    phone: HOSPITAL_PHONE,
+    tagline: HOSPITAL_TAGLINE.split('—')[0].trim(),
   },
 ];
 
@@ -135,22 +135,24 @@ class ClinicalInstitutionService {
 
   public getActiveInstitution(): ClinicalInstitution {
     const list = this.getInstitutions();
+    const activeTenant = tenantService.getActiveTenant();
+    const tenantId = activeTenant?.id || 'mediswift-flagship';
+
     try {
-      const activeId = localStorage.getItem(ACTIVE_INSTITUTION_STORAGE_KEY);
-      if (activeId) {
-        const found = list.find((i) => i.id === activeId);
+      const scopedActiveId = localStorage.getItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`);
+      if (scopedActiveId) {
+        const found = list.find((i) => i.id === scopedActiveId);
         if (found) return found;
       }
     } catch {}
 
-    // Fallback al tenant activo de MediSwift si coincide
-    try {
-      const activeTenant = tenantService.getActiveTenant();
-      if (activeTenant) {
-        const match = list.find((i) => i.id === activeTenant.id);
-        if (match) return match;
-      }
-    } catch {}
+    if (tenantId === 'mediswift-flagship') {
+      const general = list.find((i) => i.id === 'mediswift-general');
+      if (general) return general;
+    } else {
+      const match = list.find((i) => i.id === tenantId);
+      if (match) return match;
+    }
 
     return list[0] || DEFAULT_CLINICAL_INSTITUTIONS[0];
   }
@@ -159,7 +161,8 @@ class ClinicalInstitutionService {
     const list = this.getInstitutions();
     const found = list.find((i) => i.id === id) || list[0] || DEFAULT_CLINICAL_INSTITUTIONS[0];
     try {
-      localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, found.id);
+      const tenantId = tenantService.getActiveTenant()?.id || 'mediswift-flagship';
+      localStorage.setItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`, found.id);
     } catch {}
     this.broadcast(list, found.id);
     return found;

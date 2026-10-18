@@ -170,6 +170,10 @@ export function Nom024PrintModal({
       d.description.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
+  const activeHospitalName = typeof window !== 'undefined'
+    ? (localStorage.getItem('mediswift_active_tenant_id') === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'MediSwift Clinical Platform')
+    : 'MediSwift Clinical Platform';
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">
       <div className={`relative w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden ${theme.panel} ${theme.border}`} role="dialog" aria-modal="true" aria-labelledby="formatos-clinicos-modal-title">
@@ -181,7 +185,7 @@ export function Nom024PrintModal({
                 Documentos Clínicos y Formatos Médicos
               </h2>
               <p className="text-xs text-blue-100/90 font-medium">
-                Hospital Médica de la Ciudad · Expediente de {patient.nombre} (Folio: {patient.id})
+                {activeHospitalName} · Expediente de {patient.nombre} (Folio: {patient.id})
               </p>
             </div>
           </div>
@@ -226,7 +230,7 @@ export function Nom024PrintModal({
         </div>
 
         <div className="px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <span>Membrete institucional oficial de Hospital Médica de la Ciudad</span>
+          <span>Membrete institucional oficial de {activeHospitalName}</span>
           <button type="button" onClick={onClose} className="px-4 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-300 dark:hover:bg-slate-700 transition">Cerrar</button>
         </div>
       </div>

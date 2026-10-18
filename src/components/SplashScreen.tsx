@@ -1,18 +1,12 @@
 import { BrandLogo } from './BrandLogo';
-import { tenantService } from '../services/tenantService';
 
 export function SplashScreen() {
-  const activeTenant = tenantService.getActiveTenant();
-
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#0f1f33] text-slate-50">
       <div className="flex flex-col items-center splash-enter">
-        <div className="mb-7 splash-breathe">
+        <div className="mb-5 splash-breathe">
           <BrandLogo className="h-24 sm:h-32 max-w-[min(86vw,22rem)]" plain onDark />
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-white">
-          {activeTenant.isNeutral ? 'MediSwift Clinical Platform' : activeTenant.name}
-        </h1>
         <p className="text-[#2dd4bf] mt-2 font-medium">Iniciando sistema…</p>
         <div
           className="mt-6 h-1 w-40 overflow-hidden rounded-full bg-white/10"

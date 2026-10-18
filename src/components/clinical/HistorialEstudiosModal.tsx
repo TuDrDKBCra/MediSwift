@@ -71,7 +71,7 @@ export function HistorialEstudiosModal({
             </style>
           </head>
           <body>
-            <h2>Médica de la Ciudad · ${req.type === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología'}</h2>
+            <h2>${localStorage.getItem('mediswift_active_tenant_id') === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'MediSwift Clinical Platform'} · ${req.type === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología'}</h2>
             <p><strong>Paciente:</strong> ${patient.nombre} · <strong>Fecha:</strong> ${new Date(req.completedAt || req.requestedAt).toLocaleDateString()}</p>
             <p><strong>Estudio(s):</strong> ${req.studies?.join(', ')}</p>
             <div class="box">${req.resultsText || 'Sin resultados escritos.'}</div>

@@ -117,6 +117,29 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   // Guardar cambios del formulario de edición
   const handleSaveEdits = () => {
     updateTenant(editingTenant);
+    try {
+      localStorage.setItem(`mediswift-theme:${editingTenant.id}`, editingTenant.theme.mode || 'light');
+      const prefKey = `mediswift_user_ui_preferences:${editingTenant.id}`;
+      const rawPref = localStorage.getItem(prefKey);
+      const existingPref = rawPref ? JSON.parse(rawPref) : {};
+      const mergedPref = {
+        ...existingPref,
+        hospitalDisplayName: editingTenant.name,
+        hospitalLocation: editingTenant.location,
+        hospitalAddress: editingTenant.address,
+        hospitalClues: editingTenant.clues,
+        hospitalLogoUrl: editingTenant.logoUrl || '',
+        shellPrimary: editingTenant.theme.primary,
+        shellAccent: editingTenant.theme.accent,
+        shellNavy: editingTenant.theme.navy || '#071527',
+        shellBgLight: editingTenant.theme.bgLight || '#F8FAFC',
+        shellBgDark: editingTenant.theme.bgDark || '#0A101D',
+        shellSurfaceLight: editingTenant.theme.surfaceLight || '#FFFFFF',
+        shellSurfaceDark: editingTenant.theme.surfaceDark || '#0F172A',
+        fontFamily: editingTenant.theme.fontFamily,
+      };
+      localStorage.setItem(prefKey, JSON.stringify(mergedPref));
+    } catch {}
     void logClinicalEvent('ceo_config_change', 'admin', editingTenant.id, {
       tenantName: editingTenant.name,
       theme: editingTenant.theme,
@@ -125,6 +148,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
     try {
       window.dispatchEvent(new CustomEvent('mediswift_tenant_changed', { detail: editingTenant }));
       window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: editingTenant }));
+      window.dispatchEvent(new Event('mediswift_ui_prefs_changed'));
     } catch {}
     if (onNotify) {
       onNotify(`Rama "${editingTenant.name}" actualizada en el ecosistema MediSwift.`, 'success');
@@ -141,8 +165,12 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
         primary: '#0B2F64',
         accent: '#7CB342',
         navy: '#071527',
+        bgLight: '#F8FAFC',
+        bgDark: '#0A101D',
+        surfaceLight: '#FFFFFF',
+        surfaceDark: '#0F172A',
         fontFamily: 'plus-jakarta',
-        mode: 'system',
+        mode: 'light',
         contrast: 'standard',
       },
     });
@@ -705,16 +733,43 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               </div>
             </div>
 
-            {/* Paleta Cromática */}
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-              <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider">
-                Paleta de Color de la Rama
-              </h4>
+            {/* Paleta Cromática y Modo Visual */}
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider">
+                  Modo Visual y Paleta de Color del Hospital
+                </h4>
+                <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+                  {([
+                    { id: 'light', label: '☀️ Claro' },
+                    { id: 'dark', label: '🌙 Oscuro' },
+                    { id: 'system', label: '💻 Sistema' },
+                  ] as const).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, mode: m.id },
+                        })
+                      }
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                        (editingTenant.theme.mode || 'light') === m.id
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                          : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Color Primario (Estructura / Header)
+                    Color Primario (Elementos Primarios)
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -748,17 +803,17 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                         color: primaryContrastRatio >= 4.5 ? (primaryContrastRatio >= 7 ? '#059669' : '#10b981') : '#ef4444',
                       }}
                     >
-                      Contraste: {primaryContrastRatio.toFixed(1)}:1 · {primaryContrastRatio >= 7 ? 'WCAG AAA (Óptimo)' : primaryContrastRatio >= 4.5 ? 'WCAG AA' : 'Bajo'}
+                      Contraste: {primaryContrastRatio.toFixed(1)}:1 · {primaryContrastRatio >= 7 ? 'WCAG AAA' : primaryContrastRatio >= 4.5 ? 'WCAG AA' : 'Bajo'}
                     </span>
                     <span className="text-[10px] text-slate-500 font-medium">
-                      Texto: {primaryTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'} · Fondo: {primaryIsDark ? '🌙 Oscuro' : '☀️ Claro'}
+                      Texto: {primaryTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'} · {primaryIsDark ? '🌙 Oscuro' : '☀️ Claro'}
                     </span>
                   </div>
                 </div>
 
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Color de Acento (Botones / Énfasis)
+                    Color Secundario / Acento (Énfasis)
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -792,11 +847,164 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                         color: accentContrastRatio >= 4.5 ? (accentContrastRatio >= 7 ? '#059669' : '#10b981') : '#ef4444',
                       }}
                     >
-                      Contraste: {accentContrastRatio.toFixed(1)}:1 · {accentContrastRatio >= 7 ? 'WCAG AAA (Óptimo)' : accentContrastRatio >= 4.5 ? 'WCAG AA' : 'Bajo'}
+                      Contraste: {accentContrastRatio.toFixed(1)}:1 · {accentContrastRatio >= 7 ? 'WCAG AAA' : accentContrastRatio >= 4.5 ? 'WCAG AA' : 'Bajo'}
                     </span>
                     <span className="text-[10px] text-slate-500 font-medium">
                       Texto: {accentTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'}
                     </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Color de Barra Superior (Header)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTenant.theme.navy || '#071527'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, navy: e.target.value },
+                        })
+                      }
+                      className="w-9 h-9 rounded-lg border border-slate-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTenant.theme.navy || '#071527'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, navy: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Fondos y Superficies de la App */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-2">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Fondo App (Modo Claro)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTenant.theme.bgLight || '#F8FAFC'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, bgLight: e.target.value },
+                        })
+                      }
+                      className="w-8 h-8 rounded-lg border border-slate-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTenant.theme.bgLight || '#F8FAFC'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, bgLight: e.target.value },
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-[11px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Superficie Paneles (Claro)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTenant.theme.surfaceLight || '#FFFFFF'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, surfaceLight: e.target.value },
+                        })
+                      }
+                      className="w-8 h-8 rounded-lg border border-slate-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTenant.theme.surfaceLight || '#FFFFFF'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, surfaceLight: e.target.value },
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-[11px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Fondo App (Modo Oscuro)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTenant.theme.bgDark || '#0A101D'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, bgDark: e.target.value },
+                        })
+                      }
+                      className="w-8 h-8 rounded-lg border border-slate-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTenant.theme.bgDark || '#0A101D'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, bgDark: e.target.value },
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-[11px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Superficie Paneles (Oscuro)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTenant.theme.surfaceDark || '#0F172A'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, surfaceDark: e.target.value },
+                        })
+                      }
+                      className="w-8 h-8 rounded-lg border border-slate-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTenant.theme.surfaceDark || '#0F172A'}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          theme: { ...editingTenant.theme, surfaceDark: e.target.value },
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-[11px]"
+                    />
                   </div>
                 </div>
               </div>
@@ -808,19 +1016,28 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { name: 'MediSwift Borgoña (Oficial)', p: '#541220', a: '#E11D48' },
-                    { name: 'Médica de la Ciudad (Clásico)', p: '#0B1F3A', a: '#0284c7' },
-                    { name: 'Teal Quirúrgico', p: '#0F766E', a: '#14B8A6' },
-                    { name: 'Esmeralda Vital', p: '#064E3B', a: '#10B981' },
-                    { name: 'Zafiro Intenso', p: '#1E3A8A', a: '#3B82F6' },
-                    { name: 'Azul MediSwift Clásico', p: '#0B2F64', a: '#7CB342' },
+                    { name: 'MediSwift Borgoña (Oficial)', p: '#541220', a: '#E11D48', n: '#310B13', bgL: '#F8FAFC', bgD: '#0A0D14', sfL: '#FFFFFF', sfD: '#111827' },
+                    { name: 'Médica de la Ciudad (Clásico)', p: '#0B1F3A', a: '#0284c7', n: '#071527', bgL: '#F8FAFC', bgD: '#060E18', sfL: '#FFFFFF', sfD: '#0F1E33' },
+                    { name: 'Teal Quirúrgico', p: '#0F766E', a: '#14B8A6', n: '#134E4A', bgL: '#F0FDFA', bgD: '#042F2E', sfL: '#FFFFFF', sfD: '#0D3B38' },
+                    { name: 'Esmeralda Vital', p: '#064E3B', a: '#10B981', n: '#022C22', bgL: '#ECFDF5', bgD: '#022C22', sfL: '#FFFFFF', sfD: '#064E3B' },
+                    { name: 'Zafiro Intenso', p: '#1E3A8A', a: '#3B82F6', n: '#172554', bgL: '#EFF6FF', bgD: '#090D16', sfL: '#FFFFFF', sfD: '#111827' },
+                    { name: 'Azul MediSwift Clásico', p: '#0B2F64', a: '#7CB342', n: '#071527', bgL: '#F8FAFC', bgD: '#0A101D', sfL: '#FFFFFF', sfD: '#0F172A' },
                   ].map((preset) => (
                     <button
                       key={preset.name}
                       onClick={() =>
                         setEditingTenant({
                           ...editingTenant,
-                          theme: { ...editingTenant.theme, primary: preset.p, accent: preset.a },
+                          theme: {
+                            ...editingTenant.theme,
+                            primary: preset.p,
+                            accent: preset.a,
+                            navy: preset.n,
+                            bgLight: preset.bgL,
+                            bgDark: preset.bgD,
+                            surfaceLight: preset.sfL,
+                            surfaceDark: preset.sfD,
+                          },
                         })
                       }
                       className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"

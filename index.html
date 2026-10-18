@@ -25,11 +25,13 @@
     <title>MediSwift HIS</title>
     <script src="/vendor/pdfjs/pdf.min.js"></script>
     <script>
-      /* Primera visita: claro. Oscuro solo si el equipo ya lo eligió. */
+      /* Primera visita: claro. Oscuro solo si el hospital activo ya lo eligió. */
       (function () {
         try {
-          var KEY = 'mediswift-theme';
-          var LEGACY = 'medicaciudad-theme';
+          var params = new URLSearchParams(window.location.search);
+          var activeTenantId = params.get('tenant') || params.get('hospital') || localStorage.getItem('mediswift_active_tenant_id') || 'mediswift-flagship';
+          var KEY = 'mediswift-theme:' + activeTenantId;
+          var LEGACY = 'mediswift-theme';
           var stored = localStorage.getItem(KEY) || localStorage.getItem(LEGACY);
           var mode = stored === 'dark' ? 'dark' : 'light';
           function apply(resolved) {
@@ -103,7 +105,7 @@
           animation: splash-enter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         #boot-splash .boot-mark {
-          margin-bottom: 28px;
+          margin-bottom: 20px;
           background: transparent;
           display: flex; align-items: center; justify-content: center;
           animation: splash-breathe 1.5s ease-in-out 1 both;
@@ -166,7 +168,6 @@
         <div class="boot-mark">
           <img id="boot-splash-logo" src="/mediswift-logo.png" alt="MediSwift" />
         </div>
-        <h1>MediSwift</h1>
         <p>Iniciando plataforma clínica…</p>
         <div class="boot-bar-track" role="progressbar" aria-label="Cargando">
           <div class="boot-bar"></div>
@@ -183,10 +184,8 @@
           var isPortal = path.startsWith('/portal') || hash.includes('/portal') || search.includes('modulo=portal');
           
           if (isPortal) {
-            var h1 = document.querySelector('#boot-splash h1');
             var p = document.querySelector('#boot-splash p');
-            if (h1) h1.textContent = 'Portal de Resultados para Pacientes';
-            if (p) p.textContent = 'Abriendo portal…';
+            if (p) p.textContent = 'Abriendo Portal de Resultados…';
           } else {
             try {
               var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -198,15 +197,6 @@
               }
               if (splashLogo) {
                 splashLogo.src = isDark ? '/mediswift-logo-white.png' : '/mediswift-logo.png';
-              }
-              var params = new URLSearchParams(window.location.search);
-              var tenantParam = params.get('tenant') || params.get('hospital');
-              var savedTenant = tenantParam || localStorage.getItem('mediswift_active_tenant_id');
-              var title = document.querySelector('#boot-splash h1');
-              if (savedTenant === 'mediswift-flagship') {
-                if (title) title.textContent = 'MediSwift Clinical Platform';
-              } else if (savedTenant === 'medicaciudad') {
-                if (title) title.textContent = 'Hospital Médica de la Ciudad';
               }
             } catch (_) {}
           }

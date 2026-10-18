@@ -15,6 +15,9 @@ export default {
         'mdc-blue': 'var(--mdc-blue)',
         'mdc-blue-dark': 'var(--mdc-blue-dark)',
         'mdc-light': 'var(--mdc-light)',
+        'his-content': 'var(--his-content)',
+        'his-surface': 'var(--his-surface)',
+        'his-panel-header': 'var(--his-panel-header)',
       },
       fontFamily: {
         sans: ['var(--app-font)', '"Segoe UI"', 'system-ui', 'Roboto', 'sans-serif'],

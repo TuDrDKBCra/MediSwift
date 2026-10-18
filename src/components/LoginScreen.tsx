@@ -15,9 +15,7 @@ import {
   Share2,
 } from '../constants/icons';
 import { getDemoLoginConfig } from '../constants/demo';
-import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta';
 import { usePwaInstall } from '../hooks/usePwaInstall';
-import { useAppConfig } from '../hooks/useAppConfig';
 
 interface Props {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -27,9 +25,6 @@ interface Props {
 }
 
 export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
-  const { config } = useAppConfig();
-  const hospitalName = config.hospitalDisplayName || BRAND_NAME;
-  const hospitalLocation = config.hospitalLocation || BRAND_LOCATION;
   const demo = getDemoLoginConfig();
   const [username, setUsername] = useState(() => {
     try {
@@ -89,11 +84,9 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-[#0a1829] via-[#0f2847] to-[#081524] flex flex-col justify-between items-center p-4 sm:p-6 text-slate-100 selection:bg-blue-600 selection:text-white">
-      {/* Top Banner / Hospital Header */}
+      {/* Top Banner / Brand Header */}
       <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
-        <BrandLogo className="h-32 sm:h-40 lg:h-48 mx-auto mb-3 drop-shadow-md" onDark />
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">{hospitalName}</h1>
-        <p className="text-xs sm:text-sm text-slate-300 mt-0.5">{hospitalLocation}</p>
+        <BrandLogo className="h-32 sm:h-40 lg:h-48 mx-auto mb-1 drop-shadow-md" onDark />
       </header>
 
       {/* Main Login Card */}
@@ -285,7 +278,6 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
           <Shield className="w-3.5 h-3.5 text-blue-400" />
           Sistema seguro para Urgencias y Hospitalización · Expediente Clínico Oficial
         </p>
-        <p className="text-slate-500">{hospitalLocation}</p>
       </footer>
     </div>
   );

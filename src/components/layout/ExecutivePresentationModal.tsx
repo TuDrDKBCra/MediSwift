@@ -147,7 +147,7 @@ export function ExecutivePresentationModal({ isOpen, theme, onClose, initialTab 
             Material institucional compatible con Microsoft PowerPoint, Google Slides, tablets y navegadores modernos.
           </span>
           <span className="font-bold text-slate-700 dark:text-slate-300">
-            MediSwift HIS & Ache-Swift · Médica de la Ciudad
+            MediSwift HIS & Ache-Swift · Plataforma Clínica
           </span>
         </div>
       </div>

@@ -688,7 +688,11 @@ export function SplitInsuranceLiveViewer({
             <div className="grid grid-cols-2 gap-1.5">
               <div className="border border-slate-400 p-1">
                 <span className="text-[8px] text-slate-500 uppercase block font-bold">LUGAR DE ATENCIÓN</span>
-                <span className="font-bold text-slate-900 uppercase text-[10px] truncate block">{BRAND_NAME}</span>
+                <span className="font-bold text-slate-900 uppercase text-[10px] truncate block">
+                  {typeof window !== 'undefined' && localStorage.getItem('mediswift_active_tenant_id') === 'medicaciudad'
+                    ? BRAND_NAME
+                    : 'MediSwift Clinical Platform'}
+                </span>
               </div>
               <div className="border border-slate-400 p-1">
                 <span className="text-[8px] text-slate-500 uppercase block font-bold">LUGAR DE RESIDENCIA</span>

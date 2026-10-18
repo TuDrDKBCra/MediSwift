@@ -28,8 +28,10 @@ export interface TenantThemeTokens {
   primary: string;         // e.g. '#0B2F64' (Navy MediSwift)
   accent: string;          // e.g. '#7CB342' (Lima MediSwift)
   navy: string;            // e.g. '#071527'
-  bgLight?: string;        // e.g. '#F8FAFC'
-  bgDark?: string;         // e.g. '#081325'
+  bgLight?: string;        // e.g. '#F1F5F9'
+  bgDark?: string;         // e.g. '#060E18'
+  surfaceLight?: string;   // e.g. '#FFFFFF'
+  surfaceDark?: string;    // e.g. '#0B1F3A'
   fontFamily: string;      // e.g. 'plus-jakarta'
   mode: 'system' | 'light' | 'dark';
   contrast: 'standard' | 'high';
