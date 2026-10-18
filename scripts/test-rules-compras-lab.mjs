@@ -123,27 +123,36 @@ await t('crear resultado externo ya completado (ExternalResultModal): médico S�
 await t('crear solicitud: tipo o estado inválidos NO', async () => {
   await no(setDoc(doc(as('med'), 'auxiliary_requests/t1'), auxReq('otro'))); await no(setDoc(doc(as('med'), 'auxiliary_requests/t2'), auxReq('laboratorio', 'cancelado'))); await no(setDoc(doc(as('med'), 'auxiliary_requests/t3'), auxReq('laboratorio', 'basura')));
 });
-await t('crear solicitud: farmacia, lab, imagen, recepción, coordinadora NO; sin documento, inactivo y anónimo NO', async () => {
-  for (const u of ['farm', 'lab', 'img', 'recep', 'recepcion', 'coord', ghost, 'inactivo', null]) await no(setDoc(doc(as(u), 'auxiliary_requests/x_' + u), auxReq()));
+await t('crear solicitud: farmacia, recepción, coordinadora NO; sin documento, inactivo y anónimo NO', async () => {
+  for (const u of ['farm', 'recep', 'recepcion', 'coord', ghost, 'inactivo', null]) await no(setDoc(doc(as(u), 'auxiliary_requests/x_' + u), auxReq()));
 });
-await t('completar pendiente (completeRequest): laboratorio, imagenología, admin y director SÍ', async () => {
+await t('completar/capturar resultado (completeRequest): laboratorio, imagenología, médico, enfermería, admin y director SÍ', async () => {
   await ok(updateDoc(doc(as('lab'), 'auxiliary_requests/a1'), complete));
   await ok(updateDoc(doc(as('img'), 'auxiliary_requests/a2'), complete));
-  await seed(); await ok(updateDoc(doc(as('admin'), 'auxiliary_requests/a1'), complete)); await ok(updateDoc(doc(as('dir'), 'auxiliary_requests/a2'), complete));
+  await seed();
+  await ok(updateDoc(doc(as('med'), 'auxiliary_requests/a1'), complete));
+  await ok(updateDoc(doc(as('admin'), 'auxiliary_requests/a1'), complete));
+  await ok(updateDoc(doc(as('dir'), 'auxiliary_requests/a2'), complete));
 });
 await t('cancelar pendiente (cancelRequest, con notes): laboratorio y admin SÍ', async () => {
   const c = { status: 'cancelado', completedBy: 'Tec', completedAt: 'x', updatedAt: serverTimestamp(), notes: 'Muestra insuficiente' };
   await ok(updateDoc(doc(as('lab'), 'auxiliary_requests/a1'), c)); await ok(updateDoc(doc(as('admin'), 'auxiliary_requests/a2'), c));
 });
-await t('completar: médico, enfermería, farmacia, recepción, coordinadora NO; sin documento, inactivo y anónimo NO', async () => {
-  for (const u of ['med', 'cir', 'esp', 'enf', 'farm', 'recep', 'recepcion', 'coord', ghost, 'inactivo', 'inactivoLab', null]) await no(updateDoc(doc(as(u), 'auxiliary_requests/a1'), complete));
+await t('completar: farmacia, recepción, coordinadora NO; sin documento, inactivo y anónimo NO', async () => {
+  for (const u of ['farm', 'recep', 'recepcion', 'coord', ghost, 'inactivo', 'inactivoLab', null]) await no(updateDoc(doc(as(u), 'auxiliary_requests/a1'), complete));
 });
-await t('completar: NO reescribir una solicitud ya completada, NO estado inválido, NO tocar otros campos (paciente, tipo, solicitante)', async () => {
-  await no(updateDoc(doc(as('lab'), 'auxiliary_requests/done'), { resultsText: 'cambiado', updatedAt: serverTimestamp() }));
-  await no(updateDoc(doc(as('lab'), 'auxiliary_requests/a1'), { ...complete, status: 'pendiente' }));
+await t('editar estudio completado: personal autorizado con parametricData SÍ, pero NO alterar paciente ni tipo', async () => {
+  await ok(updateDoc(doc(as('lab'), 'auxiliary_requests/done'), {
+    resultsText: 'editado',
+    parametricData: [{ id: '1', parametro: 'Glucosa', resultado: '95', unidades: 'mg/dL', referencia: '70-100' }],
+    updatedAt: serverTimestamp(),
+  }));
+  await ok(updateDoc(doc(as('admin'), 'auxiliary_requests/done'), {
+    resultsText: 'editado admin',
+    updatedAt: serverTimestamp(),
+  }));
   await no(updateDoc(doc(as('lab'), 'auxiliary_requests/a1'), { ...complete, status: 'otro' }));
   await no(updateDoc(doc(as('lab'), 'auxiliary_requests/a1'), { ...complete, patientId: 'ptOtro' }));
-  await no(updateDoc(doc(as('lab'), 'auxiliary_requests/a1'), { ...complete, requestedBy: 'Otro' }));
   await no(updateDoc(doc(as('lab'), 'auxiliary_requests/a1'), { ...complete, type: 'imagenologia' }));
 });
 await t('borrar: solo administradora y director', async () => {

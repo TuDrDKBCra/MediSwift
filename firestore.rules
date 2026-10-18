@@ -231,6 +231,9 @@ service cloud.firestore {
     function auxProcessor() {
       return isActiveUser() && userData().role in ['laboratorio', 'imagenologia', 'administradora', 'director'];
     }
+    function auxStaff() {
+      return auxRequester() || auxProcessor();
+    }
 
     match /suppliers/{id} {
       allow read: if isActiveUser();
@@ -250,16 +253,16 @@ service cloud.firestore {
 
     match /auxiliary_requests/{id} {
       allow read: if isActiveUser();
-      // Las solicitudes las crea quien indica estudios (HC / Solicitudes); también el resultado externo capturado.
-      allow create: if auxRequester()
+      // Las solicitudes las crea el personal clínico o de laboratorio/imagenología (incluyendo externos o directos).
+      allow create: if auxStaff()
         && request.resource.data.type in ['laboratorio', 'imagenologia']
         && request.resource.data.status in ['pendiente', 'completado'];
-      // Laboratorio/imagenología (y admin) solo completan o cancelan una solicitud pendiente, sin tocar el resto de campos.
-      allow update: if auxProcessor()
-        && resource.data.status == 'pendiente'
-        && request.resource.data.status in ['completado', 'cancelado']
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'completedBy', 'completedAt', 'resultsText', 'resultAttachments', 'updatedAt', 'notes']);
+      // Actualizar/completar/editar resultado (incluyendo parametricData): personal clínico, laboratorio/imagenología o admin.
+      // Se garantiza la inmutabilidad de patientId y type, y la validez del estado.
+      allow update: if (auxStaff() || isAdmin())
+        && request.resource.data.status in ['pendiente', 'completado', 'cancelado']
+        && request.resource.data.patientId == resource.data.patientId
+        && request.resource.data.type == resource.data.type;
       allow delete: if isAdmin();
     }
 
