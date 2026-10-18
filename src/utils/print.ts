@@ -84,17 +84,85 @@ export function buildPhysicianFooterHtml(physician?: PrintPhysician): string {
   return buildClinicalSignFooter(physician);
 }
 
-export function buildPrintToolbar(title: string): string {
+export interface PrintToolbarOptions {
+  patientId?: string;
+  patientNombre?: string;
+  docType?: 'solicitud_laboratorio' | 'solicitud_imagenologia' | 'receta' | 'historia_clinica' | 'general' | string;
+  createdAt?: string | number;
+  enableInlineEdit?: boolean;
+  allowAddStudies?: boolean;
+}
+
+export function buildPrintToolbar(title: string, options?: PrintToolbarOptions): string {
+  const patientId = options?.patientId ? escapeHtml(options.patientId) : '';
+  const docType = options?.docType ? escapeHtml(options.docType) : 'general';
+  const createdAtMs = typeof options?.createdAt === 'number'
+    ? options.createdAt
+    : (options?.createdAt ? new Date(options.createdAt).getTime() : Date.now());
+  const enableEdit = options?.enableInlineEdit !== false;
+
   return `
-  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:8px;margin-bottom:16px;box-shadow:0 4px 12px rgba(0,0,0,0.2);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
-    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+  <style>
+    .editing-active .editable-clinical-data {
+      outline: 1.5px dashed #0284c7 !important;
+      background-color: rgba(2, 132, 199, 0.06) !important;
+      border-radius: 3px !important;
+      cursor: text !important;
+      min-height: 14px;
+      padding: 1px 4px !important;
+      transition: background 0.15s ease, outline 0.15s ease;
+    }
+    .editing-active .editable-clinical-data:focus {
+      outline: 2px solid #0284c7 !important;
+      background-color: rgba(2, 132, 199, 0.12) !important;
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18) !important;
+    }
+    .btn-del-study {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 1px 4px;
+      line-height: 1;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn-del-study:hover {
+      background: #ef4444;
+      color: #fff;
+    }
+    @media print {
+      .editing-active .editable-clinical-data {
+        outline: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+      .row-action-col, .add-study-container, .btn-del-study, .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+
+  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:8px;margin-bottom:14px;box-shadow:0 4px 12px rgba(0,0,0,0.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
       <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">Documento Clínico</span>
       <span style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(title)}</span>
     </div>
+
     <div style="display:flex;align-items:center;gap:8px;shrink:0;">
-      <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;">
-        ✏️ Editar Texto
-      </button>
+      <div id="nom004TimerContainer" style="display:flex;align-items:center;gap:6px;background:#1e293b;border:1px solid #334155;padding:4px 10px;border-radius:6px;font-size:11px;font-family:ui-monospace,monospace;white-space:nowrap;">
+        <span style="color:#94a3b8;">Edición (NOM-004):</span>
+        <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">15:00</span>
+      </div>
+
+      ${enableEdit ? `
+      <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.15s ease;">
+        ✏️ Desbloquear y Editar
+      </button>` : ''}
+
       <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;">
         🖨️ Imprimir
       </button>
@@ -103,20 +171,251 @@ export function buildPrintToolbar(title: string): string {
       </button>
     </div>
   </div>
-  <div id="editAlert" class="no-print" style="display:none;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:8px 12px;border-radius:6px;font-size:11px;font-weight:600;margin-bottom:12px;font-family:-apple-system,sans-serif;">
-    💡 <strong>Modo de Edición Activo:</strong> Haga clic en cualquier texto, párrafo, tabla o diagnóstico para modificarlo o redactar su información personalizada antes de imprimir.
+
+  <div id="editAlert" class="no-print" style="display:none;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:9px 14px;border-radius:6px;font-size:11px;font-weight:600;margin-bottom:12px;font-family:-apple-system,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+    💡 <strong>Modo de Edición Activo:</strong> Solo los campos capturados para la solicitud (estudios, diagnóstico, indicaciones y notas) son editables (resaltados en azul punteado). Encabezados institucionales, logotipos y firmas permanecen protegidos. Utilice <strong>➕ Agregar Estudio</strong> para añadir renglones. Al terminar, pulse <strong>"💾 Guardar y Finalizar"</strong> para guardar permanentemente en el expediente.
   </div>
+
+  <div id="saveSuccessAlert" class="no-print" style="display:none;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:9px 14px;border-radius:6px;font-size:11px;font-weight:700;margin-bottom:12px;font-family:-apple-system,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+    ✅ <strong>¡Cambios Guardados Permanentemente!</strong> La solicitud se ha sincronizado en todo el sistema y en el expediente digital del paciente.
+  </div>
+
+  <div id="lockExpiredAlert" class="no-print" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:9px 14px;border-radius:6px;font-size:11px;font-weight:700;margin-bottom:12px;font-family:-apple-system,sans-serif;">
+    🔒 <strong>Edición Bloqueada:</strong> Han concluido los 15 minutos legales desde la emisión de la solicitud. Conforme a las normas NOM-004 y NOM-024, el expediente es inmutable y no puede modificarse ni eliminarse.
+  </div>
+
   <script>
-    function toggleDocumentEditing() {
-      var isEditable = document.body.contentEditable === 'true';
-      document.body.contentEditable = isEditable ? 'false' : 'true';
-      var alertBox = document.getElementById('editAlert');
-      var btn = document.getElementById('toggleEditBtn');
-      if (alertBox) alertBox.style.display = isEditable ? 'none' : 'block';
-      if (btn) {
-        btn.innerHTML = isEditable ? '✏️ Editar Texto' : '💾 Finalizar Edición';
-        btn.style.background = isEditable ? '#1e293b' : '#059669';
-        btn.style.color = '#fff';
+    var isEditing = false;
+    var docTimestamp = ${createdAtMs};
+    var GRACE_PERIOD_MS = 15 * 60 * 1000;
+    var patientId = '${patientId}';
+    var docType = '${docType}';
+
+    function updateGraceTimer() {
+      var now = Date.now();
+      var elapsed = now - docTimestamp;
+      var remaining = GRACE_PERIOD_MS - elapsed;
+      var timerEl = document.getElementById('countdownTimer');
+      var timerContainer = document.getElementById('nom004TimerContainer');
+      var editBtn = document.getElementById('toggleEditBtn');
+
+      if (remaining <= 0) {
+        if (timerEl) timerEl.innerText = '00:00 (Expirado)';
+        if (timerContainer) {
+          timerContainer.style.background = '#450a0a';
+          timerContainer.style.borderColor = '#ef4444';
+          timerContainer.innerHTML = '🔒 <span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min NOM-004)</span>';
+        }
+        if (editBtn) {
+          editBtn.disabled = true;
+          editBtn.style.opacity = '0.5';
+          editBtn.style.cursor = 'not-allowed';
+          editBtn.innerHTML = '🔒 Bloqueado (>15m)';
+          editBtn.title = 'El tiempo reglamentario de 15 minutos para editar ha concluido según NOM-004.';
+        }
+        if (isEditing) {
+          toggleDocumentEditing(true);
+        }
+        return false;
+      }
+
+      var mins = Math.floor(remaining / 60000);
+      var secs = Math.floor((remaining % 60000) / 1000);
+      var formatted = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+      if (timerEl) {
+        timerEl.innerText = formatted;
+        if (mins < 3) {
+          timerEl.style.color = '#f87171';
+        }
+      }
+      return true;
+    }
+
+    setInterval(updateGraceTimer, 1000);
+    setTimeout(updateGraceTimer, 10);
+
+    function toggleDocumentEditing(forceLock) {
+      var canEdit = updateGraceTimer();
+      var editAlert = document.getElementById('editAlert');
+      var editBtn = document.getElementById('toggleEditBtn');
+
+      if (forceLock || isEditing) {
+        isEditing = false;
+        document.body.classList.remove('editing-active');
+
+        var editables = document.querySelectorAll('.editable-clinical-data');
+        editables.forEach(function(el) {
+          el.contentEditable = 'false';
+        });
+
+        document.querySelectorAll('.add-study-container').forEach(function(el) { el.style.display = 'none'; });
+        document.querySelectorAll('.row-action-col').forEach(function(el) { el.style.display = 'none'; });
+
+        if (editAlert) editAlert.style.display = 'none';
+        if (editBtn) {
+          editBtn.innerHTML = '✏️ Desbloquear y Editar';
+          editBtn.style.background = '#1e293b';
+          editBtn.style.borderColor = '#38bdf8';
+          editBtn.style.color = '#38bdf8';
+        }
+
+        if (!forceLock) {
+          saveDocumentChanges();
+        }
+      } else {
+        if (!canEdit) {
+          var lockAlert = document.getElementById('lockExpiredAlert');
+          if (lockAlert) lockAlert.style.display = 'block';
+          return;
+        }
+
+        isEditing = true;
+        document.body.classList.add('editing-active');
+
+        var editables = document.querySelectorAll('.editable-clinical-data');
+        if (editables.length === 0) {
+          var fallbackNodes = document.querySelectorAll('.clinical-content, .doc-body, .note-body');
+          fallbackNodes.forEach(function(el) { el.contentEditable = 'true'; });
+        } else {
+          editables.forEach(function(el) {
+            el.contentEditable = 'true';
+          });
+        }
+
+        document.querySelectorAll('.add-study-container').forEach(function(el) { el.style.display = 'block'; });
+        document.querySelectorAll('.row-action-col').forEach(function(el) { el.style.display = 'table-cell'; });
+
+        if (editAlert) editAlert.style.display = 'block';
+        if (editBtn) {
+          editBtn.innerHTML = '💾 Guardar y Finalizar';
+          editBtn.style.background = '#059669';
+          editBtn.style.borderColor = '#10b981';
+          editBtn.style.color = '#ffffff';
+        }
+      }
+    }
+
+    function addNewStudyRow(kind) {
+      var tbody = document.getElementById('studiesTableBody');
+      if (!tbody) return;
+      var tr = document.createElement('tr');
+      tr.className = 'study-row';
+
+      var isImaging = kind === 'imagenologia' || kind === 'solicitud_imagenologia';
+      var sampleText = isImaging ? 'Proyecciones Estándar' : 'Tubo Estándar';
+
+      tr.innerHTML =
+        '<td class="chk">[✓]</td>' +
+        '<td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="true" style="outline: 1.5px dashed #0284c7 !important; background-color: rgba(2, 132, 199, 0.08) !important; border-radius: 3px !important; min-height: 14px; padding: 2px 4px !important;"><strong>Nuevo estudio a solicitar...</strong></td>' +
+        '<td>' + sampleText + '</td>' +
+        '<td style="text-align:right;font-weight:800;">URGENTE</td>' +
+        '<td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>';
+
+      tbody.appendChild(tr);
+
+      var newCell = tr.querySelector('[data-field-key="estudio_item"]');
+      if (newCell) {
+        newCell.focus();
+        try {
+          var range = document.createRange();
+          range.selectNodeContents(newCell);
+          var sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } catch(e) {}
+      }
+    }
+
+    function removeStudyRow(btn) {
+      var row = btn.closest('tr');
+      if (row) {
+        row.remove();
+      }
+    }
+
+    function saveDocumentChanges() {
+      var studyNodes = document.querySelectorAll('[data-field-key="estudio_item"]');
+      var studyList = [];
+      studyNodes.forEach(function(node) {
+        var txt = (node.innerText || node.textContent || '').trim();
+        if (txt && txt !== 'Nuevo estudio a solicitar...' && txt !== '[ ]') {
+          studyList.push(txt);
+        }
+      });
+      var estudiosStr = studyList.join('\\n');
+
+      var dxNode = document.querySelector('[data-field-key="diagnostico"]');
+      var diagnosticoStr = dxNode ? (dxNode.innerText || dxNode.textContent || '').trim() : '';
+
+      var indNode = document.querySelector('[data-field-key="indicaciones"]');
+      var indicacionesStr = indNode ? (indNode.innerText || indNode.textContent || '').trim() : '';
+
+      var notasNode = document.querySelector('[data-field-key="notas"]');
+      var notasStr = notasNode ? (notasNode.innerText || notasNode.textContent || '').trim() : '';
+      if (notasStr === 'Sin notas adicionales.' || notasStr === 'Haga clic para agregar notas clínicas adicionales...') {
+        notasStr = '';
+      }
+
+      var nowIso = new Date().toISOString();
+      var payload = {
+        estudios: estudiosStr,
+        diagnostico: diagnosticoStr,
+        indicaciones: indicacionesStr,
+        notas: notasStr,
+        editedAt: nowIso
+      };
+
+      if (patientId) {
+        if (window.opener && !window.opener.closed) {
+          try {
+            window.opener.postMessage({
+              type: 'MEDISWIFT_UPDATE_SOLICITUD',
+              patientId: patientId,
+              docType: docType,
+              payload: payload
+            }, '*');
+          } catch(e) {
+            console.warn('postMessage to opener failed:', e);
+          }
+        }
+
+        try {
+          localStorage.setItem('mediswift_print_edit_sync', JSON.stringify({
+            patientId: patientId,
+            docType: docType,
+            payload: payload,
+            timestamp: Date.now()
+          }));
+
+          var tplId = (docType === 'solicitud_imagenologia' || docType === 'sol_imagen') ? 'sol_imagen' : 'sol_lab';
+          var k1 = 'mediswift_patient_formato_' + patientId + '_' + tplId;
+          var k2 = 'mediswift_draft_formato_' + patientId + '_' + tplId;
+          var cur = {};
+          try { cur = JSON.parse(localStorage.getItem(k1) || '{}'); } catch(e){}
+          cur.estudios = estudiosStr;
+          if (diagnosticoStr) {
+            cur.diagnostico = diagnosticoStr;
+            cur.diagnosticoPresuntivo = diagnosticoStr;
+          }
+          if (indicacionesStr) {
+            cur.indicacionesMuestra = indicacionesStr;
+            cur.indicacionesPreparacion = indicacionesStr;
+          }
+          if (notasStr) cur.notas = notasStr;
+          cur.editedAt = nowIso;
+          localStorage.setItem(k1, JSON.stringify(cur));
+          localStorage.setItem(k2, JSON.stringify(cur));
+        } catch(e) {
+          console.warn('localStorage sync failed:', e);
+        }
+      }
+
+      var okAlert = document.getElementById('saveSuccessAlert');
+      if (okAlert) {
+        okAlert.style.display = 'block';
+        setTimeout(function() {
+          okAlert.style.display = 'none';
+        }, 4500);
       }
     }
   </script>`;
@@ -539,7 +838,7 @@ function buildRecetaSlipHtml(
       </div>
       <div class="rx-body">
         <div class="rx-body-title">Prescripción e Indicaciones</div>
-        <div class="rx-prescription">${recetaHtml || '<em>Sin medicamentos indicados</em>'}</div>
+        <div class="rx-prescription editable-clinical-data" data-field-key="prescripcion" contenteditable="false">${recetaHtml || '<em>Sin medicamentos indicados</em>'}</div>
       </div>
       ${physicianBlock}
       <footer class="rx-footer">
@@ -740,7 +1039,13 @@ export function printRecetaMedica(
   </style>
 </head>
 <body>
-  ${buildPrintToolbar('Receta Médica Oficial — ' + patient.nombre)}
+  ${buildPrintToolbar('Receta Médica Oficial — ' + patient.nombre, {
+    patientId: patient.id,
+    patientNombre: (patient as any).nombreCompleto || patient.nombre,
+    docType: 'receta',
+    createdAt: Date.now(),
+    enableInlineEdit: true,
+  })}
 
   <div class="rx-sheet">
     ${slipPatient}
@@ -2351,6 +2656,8 @@ function printMediaCartaHorizontalDocument(
   rightContentHtml: string,
   logoUrl?: string,
   physician?: PrintPhysician,
+  docType: 'solicitud_laboratorio' | 'solicitud_imagenologia' = 'solicitud_laboratorio',
+  createdAt?: string | number,
 ): void {
   const logoSrc = logoUrl || HOSPITAL_LOGO_BASE64;
   const fecha = new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
@@ -2389,7 +2696,8 @@ function printMediaCartaHorizontalDocument(
     }
     .sheet {
       width: 790px;
-      height: 485px;
+      min-height: 485px;
+      height: auto;
       margin: 0 auto;
       background: #ffffff;
       border: 1.5px solid #222;
@@ -2527,6 +2835,12 @@ function printMediaCartaHorizontalDocument(
       font-weight: 900;
       font-family: monospace;
     }
+    .row-action-col {
+      display: none;
+    }
+    .add-study-container {
+      display: none;
+    }
     .col-right {
       display: flex;
       flex-direction: column;
@@ -2583,7 +2897,14 @@ function printMediaCartaHorizontalDocument(
   </style>
 </head>
 <body>
-  ${buildPrintToolbar(title + ' — ' + patient.nombre)}
+  ${buildPrintToolbar(title + ' — ' + patient.nombre, {
+    patientId: patient.id,
+    patientNombre: (patient as any).nombreCompleto || patient.nombre,
+    docType,
+    createdAt: createdAt || Date.now(),
+    enableInlineEdit: true,
+    allowAddStudies: true,
+  })}
   <div class="sheet">
     <!-- Encabezado -->
     <div class="header-row">
@@ -2647,6 +2968,7 @@ export function printSolicitudLaboratorio(
     indicacionesMuestra?: string;
     prioridad?: string;
     notas?: string;
+    createdAt?: string | number;
   },
   logoUrl?: string,
   physician?: PrintPhysician,
@@ -2670,54 +2992,60 @@ export function printSolicitudLaboratorio(
 
   const rows = lines.length > 0
     ? lines.map((s) => `
-      <tr>
+      <tr class="study-row">
         <td class="chk">[✓]</td>
-        <td><strong>${escapeHtml(s)}</strong></td>
+        <td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="false"><strong>${escapeHtml(s)}</strong></td>
         <td>${escapeHtml(getSampleType(s))}</td>
         <td style="text-align:right;font-weight:800;">${escapeHtml(o.prioridad || 'URGENTE')}</td>
+        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>
       </tr>`).join('')
-    : `<tr>
+    : `
+      <tr class="study-row">
         <td class="chk">[✓]</td>
-        <td><strong>Estudios de Laboratorio de Rutina</strong></td>
+        <td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="false"><strong>Estudios de Laboratorio de Rutina</strong></td>
         <td>Tubo Estándar</td>
         <td style="text-align:right;font-weight:800;">ORDINARIO</td>
-      </tr>
-      <tr><td class="chk">[ ]</td><td style="border-bottom:1px solid #ccc;">&nbsp;</td><td></td><td></td></tr>
-      <tr><td class="chk">[ ]</td><td style="border-bottom:1px solid #ccc;">&nbsp;</td><td></td><td></td></tr>`;
+        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>
+      </tr>`;
 
   const leftHtml = `
     <div class="sec-head">
       <span>Exámenes Solicitados</span>
       <span style="font-size:5.5pt; font-weight:normal; color:#555;">Control clínico</span>
     </div>
-    <table class="data-table">
+    <table class="data-table" id="studiesTable">
       <thead>
         <tr>
           <th style="width:20px; text-align:center;">Sel.</th>
           <th>Estudio de Laboratorio</th>
           <th style="width:115px;">Muestra Requerida</th>
           <th style="width:55px; text-align:right;">Prioridad</th>
+          <th class="no-print row-action-col" style="width:24px;text-align:center;"></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="studiesTableBody">
         ${rows}
       </tbody>
-    </table>`;
+    </table>
+    <div class="no-print add-study-container" style="margin-top:6px;">
+      <button type="button" onclick="addNewStudyRow('laboratorio')" class="btn-add-study" style="background:#0284c7;color:#fff;border:none;padding:4px 9px;border-radius:4px;font-size:7pt;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+        ➕ Agregar Estudio
+      </button>
+    </div>`;
 
   const rightHtml = `
     <div class="note-box" style="border-left-color: #000;">
       <strong>Condiciones del Paciente / Muestra:</strong><br>
-      ${escapeHtml(o.indicacionesMuestra || 'Ayuno mínimo de 8 hrs. Toma venosa periférica estéril. Reportar valores críticos de inmediato.')}
+      <div class="editable-clinical-data" data-field-key="indicaciones" contenteditable="false">${escapeHtml(o.indicacionesMuestra || 'Ayuno mínimo de 8 hrs. Toma venosa periférica estéril. Reportar valores críticos de inmediato.')}</div>
     </div>
     <div class="note-box">
       <strong>Diagnóstico Presuntivo / Justificación:</strong><br>
-      ${escapeHtml(o.diagnostico || 'Evaluación integral diagnóstica hospitalaria')}
+      <div class="editable-clinical-data" data-field-key="diagnostico" contenteditable="false">${escapeHtml(o.diagnostico || 'Evaluación integral diagnóstica hospitalaria')}</div>
     </div>
-    ${o.notas ? `
     <div class="note-box">
       <strong>Notas Clínicas Adicionales:</strong><br>
-      ${escapeHtml(o.notas)}
-    </div>` : ''}
+      <div class="editable-clinical-data" data-field-key="notas" contenteditable="false">${escapeHtml(o.notas || 'Sin notas adicionales.')}</div>
+    </div>
     <div style="font-size:5.5pt; color:#666; line-height:1.3; border-top:1px dashed #ccc; padding-top:4px; margin-top:auto;">
       * Documento emitido electrónicamente con firma autógrafa digitalizada y sello de seguridad hospitalario.
     </div>`;
@@ -2731,6 +3059,8 @@ export function printSolicitudLaboratorio(
     rightHtml,
     logoUrl,
     physician,
+    'solicitud_laboratorio',
+    o.createdAt,
   );
 }
 
@@ -2743,6 +3073,7 @@ export function printSolicitudImagenologia(
     diagnosticoPresuntivo?: string;
     indicacionesPreparacion?: string;
     notas?: string;
+    createdAt?: string | number;
   },
   logoUrl?: string,
   physician?: PrintPhysician,
@@ -2766,54 +3097,60 @@ export function printSolicitudImagenologia(
 
   const rows = lines.length > 0
     ? lines.map((s) => `
-      <tr>
+      <tr class="study-row">
         <td class="chk">[✓]</td>
-        <td><strong>${escapeHtml(s)}</strong></td>
+        <td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="false"><strong>${escapeHtml(s)}</strong></td>
         <td>${escapeHtml(getProjection(s))}</td>
         <td style="text-align:right;font-weight:800;">URGENTE</td>
+        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>
       </tr>`).join('')
-    : `<tr>
+    : `
+      <tr class="study-row">
         <td class="chk">[✓]</td>
-        <td><strong>Estudios de Imagenología Solicitados</strong></td>
+        <td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="false"><strong>Estudios de Imagenología Solicitados</strong></td>
         <td>Proyecciones Estándar</td>
         <td style="text-align:right;font-weight:800;">URGENTE</td>
-      </tr>
-      <tr><td class="chk">[ ]</td><td style="border-bottom:1px solid #ccc;">&nbsp;</td><td></td><td></td></tr>
-      <tr><td class="chk">[ ]</td><td style="border-bottom:1px solid #ccc;">&nbsp;</td><td></td><td></td></tr>`;
+        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>
+      </tr>`;
 
   const leftHtml = `
     <div class="sec-head">
       <span>Estudios Radiológicos Solicitados</span>
       <span style="font-size:5.5pt; font-weight:normal; color:#555;">Control clínico</span>
     </div>
-    <table class="data-table">
+    <table class="data-table" id="studiesTable">
       <thead>
         <tr>
           <th style="width:20px; text-align:center;">Sel.</th>
           <th>Estudio de Imagenología</th>
           <th style="width:130px;">Proyección / Técnica</th>
           <th style="width:55px; text-align:right;">Carácter</th>
+          <th class="no-print row-action-col" style="width:24px;text-align:center;"></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="studiesTableBody">
         ${rows}
       </tbody>
-    </table>`;
+    </table>
+    <div class="no-print add-study-container" style="margin-top:6px;">
+      <button type="button" onclick="addNewStudyRow('imagenologia')" class="btn-add-study" style="background:#0284c7;color:#fff;border:none;padding:4px 9px;border-radius:4px;font-size:7pt;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+        ➕ Agregar Estudio
+      </button>
+    </div>`;
 
   const rightHtml = `
     <div class="note-box" style="border-left-color: #000;">
       <strong>Diagnóstico Presuntivo / Región:</strong><br>
-      ${escapeHtml(o.diagnosticoPresuntivo || o.regionAnatomica || 'Evaluación diagnóstica y correlación clínica')}
+      <div class="editable-clinical-data" data-field-key="diagnostico" contenteditable="false">${escapeHtml(o.diagnosticoPresuntivo || o.regionAnatomica || 'Evaluación diagnóstica y correlación clínica')}</div>
     </div>
     <div class="note-box">
       <strong>Preparación del Paciente / Indicaciones:</strong><br>
-      ${escapeHtml(o.indicacionesPreparacion || 'Retirar objetos metálicos. Posicionamiento asistido en camilla/sala.')}
+      <div class="editable-clinical-data" data-field-key="indicaciones" contenteditable="false">${escapeHtml(o.indicacionesPreparacion || 'Retirar objetos metálicos. Posicionamiento asistido en camilla/sala.')}</div>
     </div>
-    ${o.notas ? `
     <div class="note-box">
       <strong>Notas Clínicas:</strong><br>
-      ${escapeHtml(o.notas)}
-    </div>` : ''}
+      <div class="editable-clinical-data" data-field-key="notas" contenteditable="false">${escapeHtml(o.notas || 'Sin notas adicionales.')}</div>
+    </div>
     <div style="font-size:5.5pt; color:#666; line-height:1.3; border-top:1px dashed #ccc; padding-top:4px; margin-top:auto;">
       * Documento emitido electrónicamente con firma autógrafa digitalizada y sello de seguridad hospitalario.
     </div>`;
@@ -2827,5 +3164,7 @@ export function printSolicitudImagenologia(
     rightHtml,
     logoUrl,
     physician,
+    'solicitud_imagenologia',
+    o.createdAt,
   );
 }

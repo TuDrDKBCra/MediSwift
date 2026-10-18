@@ -157,6 +157,7 @@ export function printOfficialByEventType(
           indicacionesMuestra:
             parsedVals?.indicacionesMuestra ||
             'Ayuno mínimo de 8 horas. Muestra matutina requerida.',
+          createdAt: opts?.event?.createdAt,
         },
         undefined,
         physician,
@@ -173,6 +174,7 @@ export function printOfficialByEventType(
           indicacionesPreparacion:
             parsedVals?.indicacionesPreparacion ||
             'Ayuno de 6 a 8 horas si requiere medio de contraste.',
+          createdAt: opts?.event?.createdAt,
         },
         undefined,
         physician,
@@ -561,6 +563,7 @@ export function printOfficialByTemplateId(
           diagnostico: vals.diagnostico,
           indicacionesMuestra: vals.indicacionesMuestra,
           prioridad: vals.prioridad,
+          createdAt: vals.editedAt || (opts?.nota as any)?.fecha,
         },
         undefined,
         physician,
@@ -574,6 +577,7 @@ export function printOfficialByTemplateId(
           regionAnatomica: vals.regionAnatomica,
           diagnosticoPresuntivo: vals.diagnosticoPresuntivo,
           indicacionesPreparacion: vals.indicacionesPreparacion,
+          createdAt: vals.editedAt || (opts?.nota as any)?.fecha,
         },
         undefined,
         physician,

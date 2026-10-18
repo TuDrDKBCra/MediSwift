@@ -60,6 +60,7 @@ import { PublicKioskView } from './views/PublicKioskView';
 import { PublicPortalView } from './views/PublicPortalView';
 import { VisualInspectorTool } from './components/ui/VisualInspectorTool';
 import { restoreSegurosSubTab } from './engine/insurance/access';
+import { useSolicitudPrintSync } from './hooks/useSolicitudPrintSync';
 
 const IDENTITY_KEY = 'mediswift_session_identity';
 
@@ -235,6 +236,9 @@ export default function App() {
     setNotification({ text, type });
     setTimeout(() => setNotification(null), 3500);
   }, []);
+
+  // Sincronización bidireccional en tiempo real de ediciones realizadas desde ventanas de impresión
+  useSolicitudPrintSync(patients, savePatient, profile, triggerNotification);
 
   const handleLogout = useCallback(async () => {
     sessionStorage.removeItem(IDENTITY_KEY);
