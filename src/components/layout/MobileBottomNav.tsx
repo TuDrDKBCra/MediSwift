@@ -120,7 +120,7 @@ export function MobileBottomNav({
           <div
             ref={morePanelRef}
             tabIndex={-1}
-            className="md:hidden fixed inset-x-0 z-[45] bg-[#0B2F64] border-t border-slate-700 rounded-t-3xl p-4 shadow-[0_-12px_32px_rgba(0,0,0,0.4)] animate-in slide-in-from-bottom duration-200 max-h-[min(70vh,calc(100dvh-5rem))] flex flex-col min-h-0"
+            className="md:hidden fixed inset-x-0 z-[45] bg-mdc-navy border-t border-slate-700 rounded-t-3xl p-4 shadow-[0_-12px_32px_rgba(0,0,0,0.4)] animate-in slide-in-from-bottom duration-200 max-h-[min(70vh,calc(100dvh-5rem))] flex flex-col min-h-0"
             style={{ bottom: 'calc(3.75rem + env(safe-area-inset-bottom, 0px))' }}
             role="dialog"
             aria-modal="true"
@@ -128,7 +128,7 @@ export function MobileBottomNav({
           >
             <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
               <div>
-                <p id="mobile-more-title" className="text-xs font-black uppercase tracking-widest text-cyan-300">
+                <p id="mobile-more-title" className="text-xs font-black uppercase tracking-widest text-mdc-teal">
                   Más · módulos del hospital
                 </p>
                 <p className="text-[11px] text-slate-300">Seguros, chat, reportes y ajustes (lo que no cabe abajo)</p>
@@ -164,7 +164,7 @@ export function MobileBottomNav({
                           onClick={() => go(s.id)}
                           className={`relative flex items-center gap-2.5 p-3 min-h-[44px] rounded-xl text-left transition ${FOCUS_RING} ${
                             active
-                              ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                              ? 'bg-mdc-blue text-white font-bold shadow-sm ring-1 ring-white/30'
                               : 'bg-white/5 hover:bg-white/10 text-white'
                           }`}
                         >
@@ -216,7 +216,7 @@ export function MobileBottomNav({
                           aria-current={active ? 'page' : undefined}
                           className={`relative flex items-center gap-2.5 p-3 min-h-[44px] rounded-xl text-left transition ${FOCUS_RING} ${
                             active
-                              ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                              ? 'bg-mdc-blue text-white font-bold shadow-sm ring-1 ring-white/30'
                               : 'bg-white/5 hover:bg-white/10 text-white'
                           }`}
                         >
@@ -250,7 +250,7 @@ export function MobileBottomNav({
                           onClick={() => go(s.id)}
                           className={`relative flex items-center gap-2.5 p-3 min-h-[44px] rounded-xl text-left transition ${FOCUS_RING} ${
                             active
-                              ? 'bg-blue-600 text-white font-bold shadow-sm ring-1 ring-white/30'
+                              ? 'bg-mdc-blue text-white font-bold shadow-sm ring-1 ring-white/30'
                               : 'bg-white/5 hover:bg-white/10 text-white'
                           }`}
                         >
@@ -282,7 +282,7 @@ export function MobileBottomNav({
       </OverlayPortal>
 
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B2F64] border-t border-slate-700 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.3)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-mdc-navy border-t border-slate-700 safe-area-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.3)]"
         aria-label="Navegación principal móvil"
       >
         <div className="flex items-stretch px-1">

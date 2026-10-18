@@ -689,20 +689,22 @@ export default function App() {
           />
 
           <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-            {/* Global Wayfinding Breadcrumbs */}
-            <Breadcrumbs
-              activeSection={activeSection}
-              patient={activePatient}
-              clinicalTab={activeSection === 'urgencias' ? nav.activeTab : null}
-              theme={theme}
-              onNavigateSection={(section) => {
-                if (activePatient && section !== 'urgencias') {
-                  selectPatient('');
-                }
-                setActiveSection(section);
-              }}
-              onClearPatient={() => selectPatient('')}
-            />
+            {/* Global Wayfinding Breadcrumbs (oculto cuando ya está abierto el PatientBanner en Urgencias para ahorrar altura) */}
+            {!(activeSection === 'urgencias' && activePatient) && (
+              <Breadcrumbs
+                activeSection={activeSection}
+                patient={activePatient}
+                clinicalTab={activeSection === 'urgencias' ? nav.activeTab : null}
+                theme={theme}
+                onNavigateSection={(section) => {
+                  if (activePatient && section !== 'urgencias') {
+                    selectPatient('');
+                  }
+                  setActiveSection(section);
+                }}
+                onClearPatient={() => selectPatient('')}
+              />
+            )}
 
             {activeSection === 'urgencias' && allowedSections.includes('urgencias') && !activePatient && (
               <HisDashboard patients={patients} isDark={isDark} />

@@ -7,10 +7,12 @@ import { ROLE_LABELS } from '../../constants/permissions';
 import { patientOperationalCensus, CENSUS_LABELS, nextWaitingPatient } from '../../utils/operationalCensus';
 import { useBedContext } from '../../contexts/BedContext';
 import type { UserRole } from '../../types/auth';
-import { Users, ArrowRight, Clock, Heart, Stethoscope, Bed, Activity } from '../../constants/icons';
+import { Users, ArrowRight, Clock, Heart, Stethoscope, Activity, NAV_ICONS } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
 import { localDateISO } from '../../utils/datetime';
+import { useDeviceProfile } from '../../hooks/useDeviceProfile';
+import { useAppConfig } from '../../hooks/useAppConfig';
 
 const AgendaCalendar = lazy(() =>
   import('../agenda/AgendaCalendar').then((m) => ({ default: m.AgendaCalendar })),
@@ -39,13 +41,14 @@ export function HomeDashboard({
   displayName,
   patients,
   allowedSections,
-  pharmacyRequests,
-  medStock,
+  pharmacyPending = 0,
   onNavigate,
   onSelectPatient,
   onStartTurn,
 }: Props) {
   const { censusStats } = useBedContext();
+  const deviceProfile = useDeviceProfile();
+  const { config: settings } = useAppConfig();
   const census = useMemo(() => patientOperationalCensus(patients), [patients]);
   const waitingTriage = census.waiting;
   const inConsult = census.inConsult;
@@ -106,18 +109,136 @@ export function HomeDashboard({
     return live.slice(0, 4);
   }, [patients, live]);
 
+  const quickActions = useMemo(() => {
+    const items: {
+      id: AppSection;
+      title: string;
+      subtitle: string;
+      badge?: string | number;
+      icon: LucideIcon;
+      primary?: boolean;
+    }[] = [
+      {
+        id: 'urgencias',
+        title: 'Admisión y Triage',
+        subtitle: waitingTriage > 0 ? `${waitingTriage} en espera` : 'Registrar ingreso / consulta',
+        badge: waitingTriage > 0 ? waitingTriage : undefined,
+        icon: NAV_ICONS.urgencias,
+        primary: true,
+      },
+      {
+        id: 'pacientes',
+        title: 'Expedientes y Camas',
+        subtitle: `${totalActive} activos · ${censusStats.occupiedBeds} camas`,
+        icon: NAV_ICONS.pacientes,
+      },
+      {
+        id: 'aseguradoras',
+        title: 'Seguros e Informes',
+        subtitle: 'Formatos, pólizas y tarifario',
+        icon: NAV_ICONS.aseguradoras,
+      },
+      {
+        id: 'farmacia',
+        title: 'Farmacia y Stock',
+        subtitle: pharmacyPending > 0 ? `${pharmacyPending} por surtir` : 'Despacho e inventario',
+        badge: pharmacyPending > 0 ? pharmacyPending : undefined,
+        icon: NAV_ICONS.farmacia,
+      },
+      {
+        id: 'agenda',
+        title: 'Agenda Quirúrgica',
+        subtitle: 'Quirófanos y programación',
+        icon: NAV_ICONS.agenda,
+      },
+    ];
+    return items.filter((item) => allowedSections.includes(item.id));
+  }, [allowedSections, waitingTriage, totalActive, censusStats.occupiedBeds, pharmacyPending]);
+
   return (
     <div className="h-full min-h-0 max-w-[96rem] mx-auto w-full px-3 sm:px-4 lg:px-6 py-3 flex flex-col gap-3 overflow-y-auto">
-      <header className="flex flex-wrap items-center justify-between gap-3 shrink-0" aria-label="Bienvenida">
-        <div className="min-w-0">
-          <p className={`text-xs ${theme.muted}`}>
-            <span className="font-semibold text-mdc-teal">{displayName}</span>
+      <header className="flex flex-wrap items-center justify-between gap-2 shrink-0" aria-label="Bienvenida">
+        <div className="min-w-0 flex items-center gap-2 flex-wrap">
+          <p className={`text-xs sm:text-sm ${theme.muted}`}>
+            <span className="font-bold text-mdc-teal">{displayName}</span>
             {' · '}
-            {ROLE_LABELS[role]}
+            <span className="font-medium">{ROLE_LABELS[role]}</span>
+            {settings?.hospitalDisplayName ? (
+              <span className="hidden sm:inline text-[11px] opacity-80">
+                {' · '}
+                {settings.hospitalDisplayName}
+              </span>
+            ) : null}
           </p>
         </div>
-
+        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span>Modo {deviceProfile.label}</span>
+        </div>
       </header>
+
+      {/* Tarjetas de Acción Rápida SaaS */}
+      {quickActions.length > 0 && (
+        <section
+          aria-label="Accesos rápidos operativos"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 shrink-0"
+        >
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+            return (
+              <button
+                key={action.id}
+                type="button"
+                onClick={() => onNavigate(action.id)}
+                className={`group relative flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all shadow-2xs hover:shadow-md ${
+                  action.primary
+                    ? 'bg-mdc-navy text-white border-transparent hover:opacity-95'
+                    : `${theme.panel} ${theme.border} hover:border-mdc-blue`
+                }`}
+              >
+                <div
+                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                    action.primary
+                      ? 'bg-white/15 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-mdc-teal'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <p
+                      className={`text-xs font-extrabold truncate ${
+                        action.primary ? 'text-white' : theme.text
+                      }`}
+                    >
+                      {action.title}
+                    </p>
+                    {action.badge !== undefined && (
+                      <span
+                        className={`px-1.5 py-0.5 text-[10px] font-black rounded-full leading-none ${
+                          action.primary
+                            ? 'bg-red-500 text-white'
+                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                        }`}
+                      >
+                        {action.badge}
+                      </span>
+                    )}
+                  </div>
+                  <p
+                    className={`text-[10px] truncate mt-0.5 ${
+                      action.primary ? 'text-white/80' : theme.muted
+                    }`}
+                  >
+                    {action.subtitle}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </section>
+      )}
 
       <div className="flex-1 min-h-0 lg:min-h-[52rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* LADO IZQUIERDO: EL RESTO */}

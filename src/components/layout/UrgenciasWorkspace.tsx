@@ -23,6 +23,7 @@ import { ResultadosTab } from '../clinical/ResultadosTab';
 import { Nom004Tab } from '../Nom004Tab';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { TriageDashboard } from './TriageDashboard';
+import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 
 import { ChevronRight } from '../../constants/icons';
 
@@ -107,6 +108,7 @@ export function UrgenciasWorkspace({
   onViewClinicalTab,
 }: UrgenciasWorkspaceProps) {
   const hcFocus = activeTab === 'nota';
+  const device = useDeviceProfile();
 
   const [isRailCollapsed, setIsRailCollapsed] = useState(() => {
     try {
@@ -129,11 +131,11 @@ export function UrgenciasWorkspace({
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'nota') {
+    if (activeTab === 'nota' || ((device.isMobile || device.isTablet) && selectedPatientId)) {
       setIsSidebarOpen(false);
       setIsRailCollapsed(true);
     }
-  }, [activeTab, setIsSidebarOpen]);
+  }, [activeTab, selectedPatientId, device.isMobile, device.isTablet, setIsSidebarOpen]);
 
   const [showSaveToast, setShowSaveToast] = useState(false);
 

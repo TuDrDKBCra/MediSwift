@@ -70,7 +70,7 @@ export function HisModuleNav({
 
   return (
     <nav
-      className="shrink-0 bg-[#0B2F64] border-b border-slate-700/80 select-none shadow-xs"
+      className="shrink-0 bg-mdc-navy border-b border-slate-700/80 select-none shadow-xs"
       role="tablist"
       aria-label="Expediente clínico: signos, historia, solicitudes y notas"
       onTouchStart={handleTouchStart}
@@ -112,9 +112,9 @@ export function HisModuleNav({
                 aria-controls={`panel-${mod.id}`}
                 tabIndex={active ? 0 : -1}
                 onClick={() => onTabChange(mod.id)}
-                className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs whitespace-nowrap transition-all font-bold min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all font-bold min-h-[40px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
                   active
-                    ? 'bg-blue-600 text-white shadow-md ring-1 ring-white/30 border-b-2 border-cyan-300'
+                    ? 'bg-mdc-blue text-white shadow-md ring-1 ring-white/30 border-b-2 border-mdc-teal'
                     : warn
                       ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30'
                       : 'text-slate-200 hover:text-white hover:bg-white/10'

@@ -167,6 +167,7 @@ export function HistoriaClinicaSuite(props: Props) {
     return 'hc';
   });
   const [isSplitInsuranceOpen, setIsSplitInsuranceOpen] = useState(false);
+  const [mobileSplitPane, setMobileSplitPane] = useState<'hc' | 'insurance'>('insurance');
   const [activeInstitution, setActiveInstitution] = useState<ClinicalInstitution>(() =>
     clinicalInstitutionService.getActiveInstitution(),
   );
@@ -2337,8 +2338,37 @@ export function HistoriaClinicaSuite(props: Props) {
               </div>
             )}
 
+            {isSplitInsuranceOpen && (
+              <div className="flex lg:hidden items-center justify-between gap-2 p-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs">
+                <div className="grid grid-cols-2 gap-1.5 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setMobileSplitPane('hc')}
+                    className={`py-2 px-3 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                      mobileSplitPane === 'hc'
+                        ? 'bg-mdc-blue text-white shadow-sm'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
+                    }`}
+                  >
+                    <span>📝 Historia Clínica</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileSplitPane('insurance')}
+                    className={`py-2 px-3 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                      mobileSplitPane === 'insurance'
+                        ? 'bg-mdc-blue text-white shadow-sm'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
+                    }`}
+                  >
+                    <span>📄 Informe Aseguradora</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'lg:grid-cols-2 gap-3.5 flex-1 min-h-0 lg:h-full items-stretch' : 'gap-3 items-start'}`}>
-              <div className={`min-w-0 w-full space-y-3 ${isSplitInsuranceOpen ? 'lg:h-full lg:overflow-y-auto lg:pr-2 overscroll-contain' : ''}`}>
+              <div className={`min-w-0 w-full space-y-3 ${isSplitInsuranceOpen ? `${mobileSplitPane === 'hc' ? 'block' : 'hidden lg:block'} lg:h-full lg:overflow-y-auto lg:pr-2 overscroll-contain` : ''}`}>
                 <ClinicalInstitutionBar
                   activeInstitution={activeInstitution}
                   onInstitutionChange={handleInstitutionChange}
@@ -2376,9 +2406,9 @@ export function HistoriaClinicaSuite(props: Props) {
                 )}
               </div>
 
-                {/* COLUMNA DERECHA SPLIT SCREEN (50% en pantallas grandes): Visor oficial de aseguradora en tiempo real */}
+                {/* COLUMNA DERECHA SPLIT SCREEN (50% en pantallas grandes, pestaña completa en móvil/tablet vertical): Visor oficial de aseguradora en tiempo real */}
               {isSplitInsuranceOpen && (
-                <div className="min-w-0 w-full bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-slate-300 dark:border-slate-700 flex flex-col overflow-hidden lg:h-full">
+                <div className={`min-w-0 w-full bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-slate-300 dark:border-slate-700 flex-col overflow-hidden lg:h-full ${mobileSplitPane === 'insurance' ? 'flex' : 'hidden lg:flex'}`}>
                   <ClinicalErrorBoundary fallbackTitle="No se pudo cargar el formato de aseguradora">
                     <SplitInsuranceLiveViewer
                       patient={patient}

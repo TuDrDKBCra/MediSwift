@@ -18,8 +18,9 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 import { Search } from '../../constants/icons';
-import { ShieldCheck, ChevronDown, Check, Building2, Cloud, HardDrive } from 'lucide-react';
+import { ShieldCheck, ChevronDown, Check, Building2, Cloud, HardDrive, Smartphone, Tablet, Monitor } from 'lucide-react';
 import { ThemeToggle } from '../ThemeToggle';
+import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 
 interface Props {
   connectionStatus: ConnectionStatus;
@@ -122,6 +123,7 @@ export function Header({
 }: Props) {
   const { config: appConfig } = useAppConfig();
   const { activeTenant, fleet, switchTenant } = useTenant();
+  const device = useDeviceProfile();
   const [tenantMenuOpen, setTenantMenuOpen] = useState(false);
   const tenantMenuRef = useRef<HTMLDivElement>(null);
 
@@ -197,16 +199,16 @@ export function Header({
             <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(28vw,7.5rem)] lg:max-w-[9rem] shrink-0" alt="" onDark />
           </button>
 
-          {/* Botón selector con chevron */}
+          {/* Botón selector con chevron (accesible también en móvil y tablet) */}
           <button
             type="button"
             onClick={() => setTenantMenuOpen(!tenantMenuOpen)}
-            className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-r-xl hover:bg-white/10 border-l border-white/20 transition cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
+            className="flex items-center gap-1.5 px-1.5 sm:px-2 py-1 rounded-r-xl hover:bg-white/10 border-l border-white/20 transition cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
             title="Cambiar de Hospital o Marca (Conmutador Rápido)"
             aria-label="Selector de Hospital"
             aria-expanded={tenantMenuOpen}
           >
-            <div className="flex flex-col justify-center leading-tight min-w-0">
+            <div className="hidden sm:flex flex-col justify-center leading-tight min-w-0">
               <span className="text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[8rem] md:max-w-[12rem] xl:max-w-[15rem]">
                 {institutionShort}
               </span>
@@ -412,6 +414,20 @@ export function Header({
             Demo
           </span>
         ) : null}
+
+        <div
+          className="hidden md:flex items-center gap-1 text-[10.5px] text-slate-300 px-2 py-1 rounded-lg bg-white/5 border border-white/10 shrink-0"
+          title={`Interfaz adaptada automáticamente a: ${device.label} (${device.viewportWidth}×${device.viewportHeight}px)`}
+        >
+          {device.isMobile ? (
+            <Smartphone className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+          ) : device.isTablet ? (
+            <Tablet className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+          ) : (
+            <Monitor className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+          )}
+          <span className="font-semibold hidden xl:inline">{device.label}</span>
+        </div>
 
         <div
           className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-200 px-2 py-1 rounded-lg bg-white/5 border border-white/10 shadow-xs"

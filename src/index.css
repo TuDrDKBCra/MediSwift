@@ -1739,3 +1739,51 @@ html.dark .ms-chrome-panel,
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mdc-teal focus-visible:ring-offset-1 dark:focus-visible:ring-offset-slate-900;
   }
 }
+
+/* ==========================================================================
+   ADAPTACIÓN AUTOMÁTICA MÓVIL Y TABLET (Solo en pantalla, Impresión intacta)
+   ========================================================================== */
+@media screen {
+  /* En modo táctil móvil: convertir cuadrículas densas de la hoja clínica en bloques cómodos para el pulgar */
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-g2,
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-g3,
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-g4 {
+    grid-template-columns: 1fr !important;
+  }
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-g6,
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-sv {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-header {
+    grid-template-columns: 1fr !important;
+    text-align: center;
+    gap: 8px;
+  }
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-header > div {
+    justify-content: center;
+  }
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-field input,
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-field select,
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-field textarea,
+  html[data-device="mobile"] .hc-touch-adaptive .ache-swift-theme input[type="text"],
+  html[data-device="mobile"] .hc-touch-adaptive .ache-swift-theme input[type="number"],
+  html[data-device="mobile"] .hc-touch-adaptive .ache-swift-theme select,
+  html[data-device="mobile"] .hc-touch-adaptive .ache-swift-theme textarea {
+    font-size: 15px !important;
+    min-height: 40px;
+    padding: 6px 8px !important;
+  }
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-field label {
+    font-size: 10.5px !important;
+    padding: 4px 6px !important;
+  }
+
+  /* En Tablet vertical: reducir 4 y 6 columnas a 2 y 3 columnas legibles sin desbordar */
+  html[data-device="tablet"][data-orientation="portrait"] .hc-touch-adaptive .as-doc .as-g4 {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  html[data-device="tablet"][data-orientation="portrait"] .hc-touch-adaptive .as-doc .as-g6 {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}
+
