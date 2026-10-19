@@ -112,17 +112,40 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                 <div className="text-[11px] text-red-300/80 leading-normal">
                   Verifique que el teclado no haya puesto la primera letra en mayúscula ni agregado un espacio al final.
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!username.trim() || !password.trim() || loading) return;
-                    void onLogin(username.trim(), password);
-                  }}
-                  disabled={loading || !username.trim() || !password.trim()}
-                  className="inline-flex items-center justify-center min-h-[44px] px-3 py-2 rounded-lg bg-red-800/80 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50"
-                >
-                  Reintentar
-                </button>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!username.trim() || !password.trim() || loading) return;
+                      void onLogin(username.trim(), password);
+                    }}
+                    disabled={loading || !username.trim() || !password.trim()}
+                    className="inline-flex items-center justify-center min-h-[40px] px-3 py-1.5 rounded-lg bg-red-800/80 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    Reintentar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        if ('serviceWorker' in navigator) {
+                          const regs = await navigator.serviceWorker.getRegistrations();
+                          for (const r of regs) await r.unregister();
+                        }
+                        if ('caches' in window) {
+                          const keys = await caches.keys();
+                          for (const k of keys) await caches.delete(k);
+                        }
+                        localStorage.clear();
+                        sessionStorage.clear();
+                      } catch {}
+                      window.location.reload();
+                    }}
+                    className="inline-flex items-center justify-center min-h-[40px] px-3 py-1.5 rounded-lg border border-red-500/50 hover:bg-red-900/40 text-red-200 text-xs font-semibold cursor-pointer"
+                  >
+                    Limpiar caché
+                  </button>
+                </div>
               </div>
             </div>
           )}

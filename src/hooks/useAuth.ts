@@ -8,6 +8,7 @@ import {
   reauthenticateWithCredential,
   setPersistence,
   browserLocalPersistence,
+  inMemoryPersistence,
   EmailAuthProvider,
   type User,
 } from 'firebase/auth';
@@ -291,7 +292,15 @@ export function useAuth() {
     const isBootstrap = cleanId === 'admin' || targetEmail === BOOTSTRAP_EMAIL || targetEmail.startsWith('admin@');
 
     try {
-      await setPersistence(auth, browserLocalPersistence);
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch (persistErr) {
+        console.warn('[useAuth] browserLocalPersistence no disponible, usando inMemoryPersistence:', persistErr);
+        try {
+          await setPersistence(auth, inMemoryPersistence);
+        } catch {}
+      }
+
       let userCred;
       try {
         userCred = await signInWithEmailAndPassword(auth, targetEmail, password);
@@ -319,7 +328,13 @@ export function useAuth() {
         }
       }
 
-      const loaded = await loadOrCreateProfile(userCred.user);
+      let loaded: UserProfile | null = null;
+      try {
+        loaded = await loadOrCreateProfile(userCred.user);
+      } catch (profileErr) {
+        console.warn('[useAuth] loadOrCreateProfile durante login falló, onAuthStateChanged reintentará:', profileErr);
+      }
+
       setUser(userCred.user);
       if (loaded) {
         setProfile(loaded);
@@ -328,9 +343,19 @@ export function useAuth() {
       }
       return loaded;
     } catch (err: unknown) {
+      console.error('[useAuth] Error al iniciar sesión:', err);
       const code = (err as { code?: string }).code;
+      const rawMsg = (err as { message?: string }).message || '';
+      const isNetworkOrFetch =
+        code === 'auth/network-request-failed' ||
+        rawMsg.toLowerCase().includes('network') ||
+        rawMsg.toLowerCase().includes('fetch') ||
+        rawMsg.toLowerCase().includes('failed to fetch');
+
       let message = 'Error al iniciar sesión';
-      if (
+      if (isNetworkOrFetch) {
+        message = 'Error de conexión con Firebase. Verifique su conexión de red o desactive temporalmente VPN / bloqueador de anuncios.';
+      } else if (
         code === 'auth/invalid-credential' ||
         code === 'auth/wrong-password' ||
         code === 'auth/user-not-found' ||
@@ -341,13 +366,11 @@ export function useAuth() {
         message = 'Demasiados intentos fallidos. Espere unos minutos e intente de nuevo.';
       } else if (code === 'auth/operation-not-allowed') {
         message = 'El acceso por usuario/contraseña no está habilitado. Contacte a sistemas.';
-      } else if (code === 'auth/network-request-failed') {
-        message = 'Sin conexión. Verifique su red e intente de nuevo.';
       } else if (code === 'auth/user-disabled') {
         message = 'Esta cuenta está deshabilitada. Contacte a administración.';
       } else {
-        // Never surface raw Firebase / SDK strings to clinicians
-        message = 'No se pudo iniciar sesión. Verifique sus datos e intente de nuevo.';
+        const detail = code ? ` [${code}]` : rawMsg ? ` [${rawMsg.slice(0, 50)}]` : '';
+        message = `No se pudo iniciar sesión${detail}. Verifique sus datos e intente de nuevo.`;
       }
       setError(message);
       throw new Error(message);
