@@ -593,8 +593,8 @@ export function DiagnosticOrderConfigurator({
                 onChange={(e) => setNewStudyName(e.target.value)}
                 placeholder={
                   isLab
-                    ? 'Ej. Perfil Reumático, Cortisol Sérico…'
-                    : 'Ej. Rx Hombro Axial, AngioTAC…'
+                    ? 'Nombre del panel o estudio de laboratorio'
+                    : 'Nombre del estudio de imagenología'
                 }
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
@@ -637,7 +637,7 @@ export function DiagnosticOrderConfigurator({
                   type="text"
                   value={newStudyRegionOrInd}
                   onChange={(e) => setNewStudyRegionOrInd(e.target.value)}
-                  placeholder={isLab ? 'Ej. Ayuno 8h' : 'Ej. Hombro / Tórax'}
+                  placeholder={isLab ? 'Preparación o ayuno requerido' : 'Región anatómica y proyección'}
                   className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
@@ -685,7 +685,7 @@ export function DiagnosticOrderConfigurator({
                 type="text"
                 value={pkgName}
                 onChange={(e) => setPkgName(e.target.value)}
-                placeholder="Ej. Paquete Preoperatorio, Perfil Diabético, Check-up Básico…"
+                placeholder="Nombre del panel, perfil o paquete de estudios"
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
               />
             </div>
@@ -697,7 +697,7 @@ export function DiagnosticOrderConfigurator({
                 type="text"
                 value={pkgDesc}
                 onChange={(e) => setPkgDesc(e.target.value)}
-                placeholder="Ej. Valoración integral prequirúrgica o de urgencias"
+                placeholder="Indicación clínica o justificación diagnóstica"
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>

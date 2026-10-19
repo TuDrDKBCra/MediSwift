@@ -2672,7 +2672,7 @@ function printMediaCartaHorizontalDocument(
   const physicianName = physician?.nombre || 'Médico Tratante';
   const physicianMeta = physician?.cedulaProfesional
     ? `Cédula: ${escapeHtml(physician.cedulaProfesional)}${physician.especialidad ? ' · ' + escapeHtml(physician.especialidad) : ''}`
-    : (physician?.especialidad ? escapeHtml(physician.especialidad) : 'Hospital Médica de la Ciudad');
+    : (physician?.especialidad ? escapeHtml(physician.especialidad) : escapeHtml(HOSPITAL_NAME));
 
   const html = `<!DOCTYPE html>
 <html lang="es">

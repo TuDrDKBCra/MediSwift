@@ -213,7 +213,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej. Hospital Médica de la Ciudad, Clínica Santa María, Consultorio..."
+                  placeholder="Nombre oficial o razón social de la institución"
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   required
                 />
@@ -268,7 +268,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         );
                       }
                     }}
-                    placeholder="Pega aquí https://..., /ruta/logo.png, C:\ruta\logo.png o Ctrl+V imagen"
+                    placeholder="URL web o ruta local del archivo de imagen"
                     className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
@@ -296,7 +296,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                     list="ache-swift-template-ids"
                     value={templateId}
                     onChange={(e) => setTemplateId(e.target.value)}
-                    placeholder="Ej. hc, nota_evolucion, qualitas..."
+                    placeholder="Identificador de plantilla clínica"
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                   <datalist id="ache-swift-template-ids">
@@ -320,7 +320,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Ej. Tel. (686) 552-5220"
+                    placeholder="Número telefónico de contacto o urgencias"
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
@@ -335,7 +335,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Calle, número, colonia, ciudad..."
+                    placeholder="Calle, número, colonia, ciudad y código postal"
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
@@ -348,7 +348,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                     type="text"
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
-                    placeholder="Ej. Expediente Clínico NOM-004"
+                    placeholder="Lema institucional o subtítulo de membrete"
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>

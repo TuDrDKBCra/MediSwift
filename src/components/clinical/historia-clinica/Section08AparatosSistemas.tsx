@@ -495,7 +495,7 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
                               <div className="sm:col-span-4">
                                 <input
                                   type="text"
-                                  placeholder="Tiempo (ej. 3 días, 2 sem)"
+                                  placeholder="Tiempo de evolución"
                                   value={evolVal}
                                   disabled={readOnly}
                                   onChange={(e) => handleEvolChange(sys, chk, e.target.value)}
@@ -505,7 +505,7 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
                               <div className="sm:col-span-5">
                                 <input
                                   type="text"
-                                  placeholder="Detalle (ej. punzante, matutino)"
+                                  placeholder="Características y semiología"
                                   value={detVal}
                                   disabled={readOnly}
                                   onChange={(e) => handleDetailChange(sys, chk, e.target.value)}

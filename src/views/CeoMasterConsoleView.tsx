@@ -1084,7 +1084,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <input
                   type="text"
                   value={editingTenant.logoUrl?.startsWith('data:') ? 'Imagen cargada en memoria (Base64)' : (editingTenant.logoUrl || '')}
-                  placeholder="Pega aquí la URL o path (ej. https://... o /logos/hospital.png)"
+                  placeholder="URL web o ruta local del archivo de imagen"
                   onChange={(e) => {
                     const cleaned = cleanImageSource(e.target.value);
                     setEditingTenant({ ...editingTenant, logoUrl: cleaned });
@@ -1646,7 +1646,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </label>
                 <input
                   type="text"
-                  placeholder="ej. hospital-privado-prod"
+                  placeholder="Identificador del proyecto en Google Cloud / Firebase"
                   value={editingTenant.database.customConfig?.projectId || ''}
                   onChange={(e) =>
                     setEditingTenant({

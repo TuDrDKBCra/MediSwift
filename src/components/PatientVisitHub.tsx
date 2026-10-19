@@ -670,7 +670,7 @@ export function PatientVisitHub({
                 <label className={`block font-bold mb-1 ${theme.text}`}>T/A (Tensión Arterial)</label>
                 <input
                   type="text"
-                  placeholder="ej. 120/80"
+                  placeholder="Sistólica / Diastólica"
                   value={vitalsDraft.ta || ''}
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, ta: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
@@ -681,7 +681,7 @@ export function PatientVisitHub({
                 <label className={`block font-bold mb-1 ${theme.text}`}>FC (Frecuencia Cardíaca)</label>
                 <input
                   type="text"
-                  placeholder="ej. 75 bpm"
+                  placeholder="Latidos por minuto"
                   value={vitalsDraft.fc || ''}
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, fc: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
@@ -692,7 +692,7 @@ export function PatientVisitHub({
                 <label className={`block font-bold mb-1 ${theme.text}`}>FR (Frecuencia Respiratoria)</label>
                 <input
                   type="text"
-                  placeholder="ej. 18 rpm"
+                  placeholder="Respiraciones por minuto"
                   value={vitalsDraft.fr || ''}
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, fr: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
@@ -703,7 +703,7 @@ export function PatientVisitHub({
                 <label className={`block font-bold mb-1 ${theme.text}`}>Temperatura (°C)</label>
                 <input
                   type="text"
-                  placeholder="ej. 36.5"
+                  placeholder="Grados Celsius"
                   value={vitalsDraft.temp || ''}
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, temp: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
@@ -714,7 +714,7 @@ export function PatientVisitHub({
                 <label className={`block font-bold mb-1 ${theme.text}`}>SpO2 (Sat. Oxígeno %)</label>
                 <input
                   type="text"
-                  placeholder="ej. 98"
+                  placeholder="Porcentaje de saturación"
                   value={vitalsDraft.satO2 || ''}
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, satO2: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
@@ -725,7 +725,7 @@ export function PatientVisitHub({
                 <label className={`block font-bold mb-1 ${theme.text}`}>Glucosa Capilar (mg/dL)</label>
                 <input
                   type="text"
-                  placeholder="ej. 95"
+                  placeholder="Miligramos por decilitro"
                   value={vitalsDraft.glucosa || ''}
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, glucosa: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
@@ -736,7 +736,7 @@ export function PatientVisitHub({
                 <label className={`block font-bold mb-1 ${theme.text}`}>Peso (kg)</label>
                 <input
                   type="text"
-                  placeholder="ej. 70"
+                  placeholder="Kilogramos"
                   value={vitalsDraft.peso || ''}
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, peso: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
@@ -747,7 +747,7 @@ export function PatientVisitHub({
                 <label className={`block font-bold mb-1 ${theme.text}`}>Talla (cm)</label>
                 <input
                   type="text"
-                  placeholder="ej. 172"
+                  placeholder="Centímetros"
                   value={vitalsDraft.talla || ''}
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, talla: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"

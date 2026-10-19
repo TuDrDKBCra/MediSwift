@@ -165,7 +165,7 @@ export function Cie10ContextModal({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Buscar por código (ej. J06.9, I10) o texto (ej. neumonía, diabetes)..."
+              placeholder="Buscar por código CIE-10 o descripción diagnóstica..."
               className="w-full pl-10 pr-10 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1F4E79] min-h-[44px]"
               autoComplete="off"
             />

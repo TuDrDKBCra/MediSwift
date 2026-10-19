@@ -772,7 +772,7 @@ export function GeneralSettingsView({
                     value={local.hospitalDisplayName}
                     onChange={(e) => patch({ hospitalDisplayName: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Hospital Médica de la Ciudad"
+                    placeholder="Nombre oficial o razón social de la institución"
                   />
                 </label>
                 <label className="block">
@@ -782,7 +782,7 @@ export function GeneralSettingsView({
                     value={local.hospitalTagline}
                     onChange={(e) => patch({ hospitalTagline: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Cuidamos la vida — Urgencias 24 hrs"
+                    placeholder="Lema o eslogan institucional"
                   />
                 </label>
               </div>
@@ -795,7 +795,7 @@ export function GeneralSettingsView({
                     value={local.hospitalAddress}
                     onChange={(e) => patch({ hospitalAddress: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Av. Fco. I. Madero #714, Col. Primera, C.P. 21100"
+                    placeholder="Calle, número, colonia y código postal"
                   />
                 </label>
                 <label className="block">
@@ -805,7 +805,7 @@ export function GeneralSettingsView({
                     value={local.hospitalLocation}
                     onChange={(e) => patch({ hospitalLocation: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Mexicali, B.C."
+                    placeholder="Ciudad, Entidad Federativa"
                   />
                 </label>
               </div>
@@ -818,7 +818,7 @@ export function GeneralSettingsView({
                     value={local.hospitalPhone}
                     onChange={(e) => patch({ hospitalPhone: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Tel. (686) 552-5220"
+                    placeholder="Número telefónico a 10 dígitos"
                   />
                 </label>
                 <div className="md:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-3">
@@ -964,7 +964,7 @@ export function GeneralSettingsView({
                           }
                         }}
                         className={`w-full pl-8 pr-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
-                        placeholder="Pega aquí la URL o path de la imagen (ej. https://... o /logos/hospital.png)"
+                        placeholder="URL web o ruta local del archivo de imagen"
                         title="Puedes presionar Ctrl+V aquí para pegar una imagen directa o URL"
                       />
                     </div>
@@ -983,7 +983,7 @@ export function GeneralSettingsView({
                     value={local.hospitalClues || ''}
                     onChange={(e) => patch({ hospitalClues: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
-                    placeholder="BCMS00042"
+                    placeholder="Clave alfanumérica CLUES oficial"
                   />
                 </label>
                 <label className="block">
@@ -995,7 +995,7 @@ export function GeneralSettingsView({
                     value={local.hospitalOid || ''}
                     onChange={(e) => patch({ hospitalOid: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
-                    placeholder="2.16.840.1.113883.3.215.1"
+                    placeholder="Identificador numérico OID con puntos"
                   />
                 </label>
               </div>
@@ -1128,7 +1128,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_nombre}
                     onChange={(e) => patchMedico({ med_nombre: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Dr. José Luis Beltrán Hernández"
+                    placeholder="Título y nombre completo del médico tratante"
                   />
                 </label>
 
@@ -1139,7 +1139,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_cedula}
                     onChange={(e) => patchMedico({ med_cedula: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm font-mono ${theme.input}`}
-                    placeholder="12851652"
+                    placeholder="Número oficial de cédula profesional"
                   />
                 </label>
 
@@ -1150,7 +1150,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_universidad}
                     onChange={(e) => patchMedico({ med_universidad: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Ej. UABC, UNAM..."
+                    placeholder="Institución educativa de egreso"
                   />
                 </label>
 
@@ -1161,7 +1161,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_caracter}
                     onChange={(e) => patchMedico({ med_caracter: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Médico General"
+                    placeholder="Especialidad o carácter profesional"
                   />
                 </label>
 
@@ -1172,7 +1172,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_sello}
                     onChange={(e) => patchMedico({ med_sello: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Médico Adscrito al Servicio de Urgencias"
+                    placeholder="Leyenda institucional para pie de firma"
                   />
                 </label>
               </div>
@@ -1300,7 +1300,7 @@ export function GeneralSettingsView({
                     <input
                       type="text"
                       required
-                      placeholder="Nombre (ej. Dr. Juan Pérez)"
+                      placeholder="Título y nombre completo"
                       value={newDoctor.nombre}
                       onChange={(e) => setNewDoctor({ ...newDoctor, nombre: e.target.value })}
                       className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"

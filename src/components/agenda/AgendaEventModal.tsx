@@ -172,7 +172,7 @@ export function AgendaEventModal({
                   className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
                   value={draft.interventionName || draft.title}
                   onChange={(e) => patch({ interventionName: e.target.value, title: e.target.value || draft.title })}
-                  placeholder="Ej. Apendicectomía abierta"
+                  placeholder="Nombre del procedimiento o técnica quirúrgica"
                 />
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

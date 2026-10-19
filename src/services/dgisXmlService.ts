@@ -23,11 +23,11 @@ export interface DgisHospitalMeta {
 }
 
 export const DEFAULT_DGIS_META: DgisHospitalMeta = {
-  clues: 'BCMS00042',
-  nombreEstablecimiento: 'Hospital Médica de la Ciudad',
+  clues: '',
+  nombreEstablecimiento: 'MediSwift Clinical Platform',
   institucion: 'PRIVADA',
-  entidad: '02', // Baja California
-  municipio: '002', // Mexicali
+  entidad: '',
+  municipio: '',
 };
 
 export class DgisXmlService {

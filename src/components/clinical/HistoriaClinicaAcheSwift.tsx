@@ -128,7 +128,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     </div>
     <div className="field">
       <label>Alergias (lista)</label>
-      <input name="alergias_lista" type="text" placeholder="Ej. Penicilina; AINES" title="Separar con punto y coma"  value={localData.alergias_lista || ''} onChange={e => handleLocalChange('alergias_lista', e.target.value)} />
+      <input name="alergias_lista" type="text" placeholder="Sustancias o fármacos separados por punto y coma" title="Separar con punto y coma"  value={localData.alergias_lista || ''} onChange={e => handleLocalChange('alergias_lista', e.target.value)} />
     </div>
   </div>
   
@@ -178,7 +178,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
             </select>
           </div>
           <div className="field"><label>Referido por otro médico</label><input name="referido" type="text" value={localData.referido || ''} onChange={e => handleLocalChange('referido', e.target.value)} /></div>
-          <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="Ej. M54.2" value={localData.cie10 || ''} onChange={e => handleLocalChange('cie10', e.target.value)} /></div>
+          <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="Código CIE-10" value={localData.cie10 || ''} onChange={e => handleLocalChange('cie10', e.target.value)} /></div>
           <div className="field"><label>Relacionado con otro padecimiento</label>
             <select name="relacionado_otro" value={localData.relacionado_otro || ''} onChange={e => handleLocalChange('relacionado_otro', e.target.value)}><option value="No">No</option><option value="si">Sí</option></select>
           </div>
@@ -516,7 +516,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         </label>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div style={{ flex: '1', minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <input type="search" id="cie_search" placeholder="Buscar en español: código o diagnóstico (ej. M54.5, lumbalgia, diabetes)…" style={{ width: '100%', background: '#fff', border: '1px solid #cbd5e1', padding: '8px 10px', borderRadius: '6px', fontSize: '12px', boxSizing: 'border-box' }} />
+            <input type="search" id="cie_search" placeholder="Escriba código CIE o descripción diagnóstica…" style={{ width: '100%', background: '#fff', border: '1px solid #cbd5e1', padding: '8px 10px', borderRadius: '6px', fontSize: '12px', boxSizing: 'border-box' }} />
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
               <button type="button" style={{ padding: '6px 12px', background: '#1F4E79', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '700', fontSize: '12px' }}>＋ Agregar seleccionado</button>
               <button type="button" style={{ padding: '6px 10px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '11px' }} title="Recargar catálogo completo CIE-10 en español">🇪🇸 Actualizar catálogo ES</button>
@@ -568,11 +568,11 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
       </select>
       <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '8px', lineHeight: '1.35' }}>Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Nombre completo</label>
-      <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)"  value={localData.med_nombre || ''} onChange={e => handleLocalChange('med_nombre', e.target.value)} />
+      <input name="med_nombre" type="text" placeholder="Título y nombre completo"  value={localData.med_nombre || ''} onChange={e => handleLocalChange('med_nombre', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Cédula profesional</label>
       <input name="med_cedula" type="text" placeholder="Cédula del firmante"  value={localData.med_cedula || ''} onChange={e => handleLocalChange('med_cedula', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Universidad de egreso (opcional)</label>
-      <input name="med_universidad" type="text" placeholder="Ej. UABC, UNAM…"  value={localData.med_universidad || ''} onChange={e => handleLocalChange('med_universidad', e.target.value)} />
+      <input name="med_universidad" type="text" placeholder="Institución educativa de egreso"  value={localData.med_universidad || ''} onChange={e => handleLocalChange('med_universidad', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Carácter</label>
       <input name="med_caracter" type="text"   value={localData.med_caracter || ''} onChange={e => handleLocalChange('med_caracter', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Firma</label>

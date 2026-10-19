@@ -210,11 +210,11 @@ export function DicomViewer({ url, title, onClose }: DicomViewerProps) {
 
     const meta: DicomMetadata = {
       patientName: dataSet.string('x00100010') || 'PACIENTE REGISTRADO',
-      patientId: dataSet.string('x00100020') || 'MDC-DICOM',
+      patientId: dataSet.string('x00100020') || 'ID-DICOM',
       modality: dataSet.string('x00080060') || 'CR',
       studyDescription: dataSet.string('x00081030') || 'Estudio Radiológico',
       studyDate: dataSet.string('x00080020') || '',
-      institutionName: dataSet.string('x00080080') || 'MÉDICA DE LA CIUDAD',
+      institutionName: dataSet.string('x00080080') || 'MEDISWIFT',
       rows,
       columns: cols,
       bitsAllocated,
@@ -678,7 +678,7 @@ export function DicomViewer({ url, title, onClose }: DicomViewerProps) {
         {/* Overlay Clínico Esquina Superior Derecha */}
         {metadata && !loading && !error && (
           <div className="absolute top-4 right-4 z-10 pointer-events-none text-right text-xs text-teal-300 font-mono leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] bg-black/40 p-2.5 rounded-lg border border-teal-500/20 backdrop-blur-sm space-y-0.5">
-            <p className="font-bold text-white">{metadata.institutionName || 'MÉDICA DE LA CIUDAD'}</p>
+            <p className="font-bold text-white">{metadata.institutionName || 'MEDISWIFT'}</p>
             <p className="text-[11px] text-slate-300">HIS Urgencias · PACS Integrado</p>
             <p className="text-[11px] text-teal-400">{metadata.columns || 0} × {metadata.rows || 0} px</p>
           </div>

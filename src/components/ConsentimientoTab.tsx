@@ -304,7 +304,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             theme={theme}
             readOnly={readOnly}
             required
-            placeholder="Ej. Intervención quirúrgica, endoscopia, anestesia, transfusión…"
+            placeholder="Procedimiento clínico o quirúrgico a autorizar"
           />
         </div>
 
@@ -381,7 +381,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             onChange={(e) => patch({ parentesco: e.target.value })}
             theme={theme}
             readOnly={readOnly}
-            placeholder="Madre, cónyuge, tutor legal..."
+            placeholder="Vínculo o parentesco legal"
           />
         </div>
 

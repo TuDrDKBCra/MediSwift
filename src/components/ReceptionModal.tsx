@@ -640,7 +640,7 @@ export const ReceptionModal: FC<Props> = ({
               maxLength={18}
               value={curp}
               onChange={(e) => handleCurpChange(e.target.value)}
-              placeholder="18 caracteres alfanuméricos (ej. ABCD900101HBCXYZ01)"
+              placeholder="18 caracteres alfanuméricos en mayúsculas"
               autoComplete="off"
               spellCheck={false}
               className={`mt-1 font-mono uppercase tracking-wider block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
@@ -837,7 +837,7 @@ export const ReceptionModal: FC<Props> = ({
             value={mecanismo}
             onChange={(e) => setMecanismo(e.target.value)}
             theme={theme}
-            placeholder="Ej. Colisión frontal, caída…"
+            placeholder="Mecanismo o causa de la lesión…"
           />
 
           <label className="flex items-start gap-3 cursor-pointer" aria-label="Paciente hospitalizado">

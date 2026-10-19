@@ -207,14 +207,14 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                   <input
                     value={newInsurerName}
                     onChange={(e) => setNewInsurerName(e.target.value)}
-                    placeholder="Nombre oficial (ej. Seguros Atlas, PEMEX)"
+                    placeholder="Razón social o denominación oficial"
                     className={`px-3 py-2 rounded-lg border text-sm ${theme.input}`}
                     aria-label="Nombre de la nueva aseguradora"
                   />
                   <input
                     value={newInsurerFormat}
                     onChange={(e) => setNewInsurerFormat(e.target.value)}
-                    placeholder="Formato inicial (ej. Informe médico)"
+                    placeholder="Denominación del formato clínico inicial"
                     className={`px-3 py-2 rounded-lg border text-sm ${theme.input}`}
                     aria-label="Nombre del formato inicial"
                   />

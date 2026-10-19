@@ -102,7 +102,7 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
     contingencias:
       'En situaciones de urgencia médica donde el paciente no se encuentre en condiciones de consentir, los datos clínicos serán tratados prioritariamente para salvaguardar su vida conforme a la legislación aplicable.',
     declaracion:
-      'Conozco el Aviso de Privacidad de Hospital Médica de la Ciudad y autorizo el tratamiento y resguardo de mis datos clínicos sensibles exclusivamente para mi atención integral de salud.',
+      'Conozco el Aviso de Privacidad de la institución médica y autorizo el tratamiento y resguardo de mis datos clínicos sensibles exclusivamente para mi atención integral de salud.',
   },
   {
     id: 'consent_transfusion',

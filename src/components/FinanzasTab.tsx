@@ -746,7 +746,7 @@ export const FinanzasTab = ({
                     numeroAutorizacion: e.target.value,
                   })
                 }
-                placeholder="Ej. AUT-89421"
+                placeholder="Número o clave de autorización"
                 disabled={fieldsLocked}
                 className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
               />
@@ -820,7 +820,7 @@ export const FinanzasTab = ({
                         descuentoMonto: 0,
                       })
                     }
-                    placeholder="Ej. 10%"
+                    placeholder="Porcentaje de descuento"
                     disabled={fieldsLocked}
                     className={`w-full p-2 rounded-lg border text-xs font-bold ${theme.input}`}
                   />
@@ -839,7 +839,7 @@ export const FinanzasTab = ({
                         descuentoPorcentaje: 0,
                       })
                     }
-                    placeholder="Ej. 500.00"
+                    placeholder="Monto en moneda nacional"
                     disabled={fieldsLocked}
                     className={`w-full p-2 rounded-lg border text-xs font-bold ${theme.input}`}
                   />
@@ -1252,7 +1252,7 @@ export const FinanzasTab = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="text"
-                        placeholder="Referencia (Ej. Terminal 1, Aut. 3921, SPEI)..."
+                        placeholder="Referencia o clave de rastreo bancario..."
                         value={newPayment.concepto}
                         onChange={(e) => setNewPayment({ ...newPayment, concepto: e.target.value })}
                         className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
@@ -1391,7 +1391,7 @@ export const FinanzasTab = ({
                   onChange={(e) =>
                     handleUpdateParameter({ coaseguroPorcentaje: parseFloat(e.target.value) || 0 })
                   }
-                  placeholder="Ej. 10%"
+                  placeholder="Porcentaje de coaseguro"
                   disabled={fieldsLocked}
                   className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
                 />
@@ -1408,7 +1408,7 @@ export const FinanzasTab = ({
                   onChange={(e) =>
                     handleUpdateParameter({ topeCoaseguro: parseFloat(e.target.value) || 0 })
                   }
-                  placeholder="Ej. 35000.00"
+                  placeholder="Monto tope en moneda nacional"
                   disabled={fieldsLocked}
                   className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
                 />

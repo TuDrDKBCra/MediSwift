@@ -322,7 +322,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
                     type="number"
                     value={pedDoseMgKg}
                     onChange={(e) => setPedDoseMgKg(e.target.value)}
-                    placeholder="ej. 50"
+                    placeholder="Dosis mg/kg/día"
                     className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                   />
                 </div>
@@ -332,7 +332,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
                     type="number"
                     value={pedConcentrationMg}
                     onChange={(e) => setPedConcentrationMg(e.target.value)}
-                    placeholder="250"
+                    placeholder="Miligramos"
                     className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                   />
                 </div>
@@ -342,7 +342,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
                     type="number"
                     value={pedConcentrationMl}
                     onChange={(e) => setPedConcentrationMl(e.target.value)}
-                    placeholder="5"
+                    placeholder="Mililitros"
                     className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                   />
                 </div>

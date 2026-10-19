@@ -641,7 +641,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={cedulaProfesional}
                         onChange={(e) => setCedulaProfesional(e.target.value)}
-                        placeholder="Ej. 12851652"
+                        placeholder="Número oficial de cédula profesional"
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -654,7 +654,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={especialidad}
                         onChange={(e) => setEspecialidad(e.target.value)}
-                        placeholder="Ej. Medicina de Urgencias"
+                        placeholder="Especialidad médica o área clínica"
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -669,7 +669,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={telefono}
                         onChange={(e) => setTelefono(e.target.value)}
-                        placeholder="(686) 552-2026"
+                        placeholder="Número telefónico a 10 dígitos"
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -682,7 +682,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={area}
                         onChange={(e) => setArea(e.target.value)}
-                        placeholder="Urgencias Generales"
+                        placeholder="Servicio o área hospitalaria asignada"
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>

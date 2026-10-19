@@ -167,7 +167,7 @@ export function StaffEditModal({
                 type="text"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
-                placeholder="Ej. Dra. Betzabé Gómez Morales"
+                placeholder="Título y nombre completo"
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${theme.input}`}
                 required
               />
@@ -214,7 +214,7 @@ export function StaffEditModal({
                 type="text"
                 value={cedulaProfesional}
                 onChange={(e) => setCedulaProfesional(e.target.value)}
-                placeholder="Ej. 12851652"
+                placeholder="Número oficial de cédula profesional"
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${theme.input}`}
               />
             </div>
@@ -227,7 +227,7 @@ export function StaffEditModal({
                 type="text"
                 value={especialidad}
                 onChange={(e) => setEspecialidad(e.target.value)}
-                placeholder="Ej. Medicina de Urgencias / Cuidados Críticos"
+                placeholder="Especialidad médica o área clínica"
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${theme.input}`}
               />
             </div>
@@ -260,7 +260,7 @@ export function StaffEditModal({
                 type="text"
                 value={telefono}
                 onChange={(e) => setTelefono(e.target.value)}
-                placeholder="(686) 552-2026 Ext. 101"
+                placeholder="Número telefónico y extensión"
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${theme.input}`}
               />
             </div>
@@ -275,7 +275,7 @@ export function StaffEditModal({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nombre.apellido@medicaciudad.mx"
+              placeholder="correo.institucional@dominio.com"
               className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${theme.input}`}
             />
           </div>

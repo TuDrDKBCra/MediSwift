@@ -112,12 +112,12 @@ export function numeroALetras(monto: number): string {
  * Hospital Emitter Fiscal Master Metadata
  */
 export const HOSPITAL_CFDI_EMISOR = {
-  rfc: 'HMC160301ABC',
-  nombre: 'HOSPITAL MÉDICA DE LA CIUDAD S.A. DE C.V.',
+  rfc: 'MSW160301ABC',
+  nombre: 'MEDISWIFT CLINICAL PLATFORM S.A. DE C.V.',
   regimenFiscal: '601', // General de Ley Personas Morales
   codigoPostal: '21100',
-  direccion: 'Av. Fco. I. Madero #714, Col. Primera, C.P. 21100, Mexicali, B.C.',
-  telefono: '(686) 552-2026',
+  direccion: '',
+  telefono: '',
   noCertificado: '00001000000508932451',
   certificadoMock: 'MIIF5zCCA8+gAwIBAgIUMDAwMDEwMDAwMDA1MDg5MzI0NTEwDQYJKoZIhvcNAQELBQAwgg...',
 };
@@ -317,7 +317,7 @@ ${conceptosXml}  </cfdi:Conceptos>
       borderWidth: 1,
     });
 
-    page.drawText(sanitizeWinAnsi('HOSPITAL MÉDICA DE LA CIUDAD S.A. DE C.V.'), {
+    page.drawText(sanitizeWinAnsi(HOSPITAL_CFDI_EMISOR.nombre), {
       x: 46,
       y: y - 18,
       size: 12,
@@ -333,13 +333,16 @@ ${conceptosXml}  </cfdi:Conceptos>
       color: darkSlate,
     });
 
-    page.drawText(sanitizeWinAnsi(`${HOSPITAL_CFDI_EMISOR.direccion}  ·  Tel: ${HOSPITAL_CFDI_EMISOR.telefono}`), {
-      x: 46,
-      y: y - 44,
-      size: 7,
-      font: fontRegular,
-      color: mutedSlate,
-    });
+    const emisorContact = [HOSPITAL_CFDI_EMISOR.direccion, HOSPITAL_CFDI_EMISOR.telefono ? `Tel: ${HOSPITAL_CFDI_EMISOR.telefono}` : ''].filter(Boolean).join('  ·  ');
+    if (emisorContact) {
+      page.drawText(sanitizeWinAnsi(emisorContact), {
+        x: 46,
+        y: y - 44,
+        size: 7,
+        font: fontRegular,
+        color: mutedSlate,
+      });
+    }
 
     // Draw institutional logo if available
     try {

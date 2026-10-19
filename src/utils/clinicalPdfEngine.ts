@@ -6,6 +6,8 @@ import type { SessionIdentity } from '../types/comms';
 import { SomatometryEngine } from '../services/clinicalEngine/somatometry.ts';
 import { openFilePreview } from './filePreview.ts';
 import { sanitizeWinAnsi } from './pdfFormHelpers.ts';
+import { displayFolio } from './patientFolio.ts';
+import { HOSPITAL_NAME, HOSPITAL_ADDRESS, HOSPITAL_PHONE } from '../constants/hospitalBranding.ts';
 
 export interface PhysicianSignatureData {
   nombre: string;
@@ -86,7 +88,7 @@ export class ClinicalPdfEngine {
       borderWidth: 1,
     });
 
-    page.drawText('HOSPITAL MÉDICA DE LA CIUDAD', {
+    page.drawText(sanitizeWinAnsi((HOSPITAL_NAME || 'MEDISWIFT CLINICAL PLATFORM').toUpperCase()), {
       x: 48,
       y: y - 20,
       size: 13,
@@ -102,13 +104,16 @@ export class ClinicalPdfEngine {
       color: mutedSlate,
     });
 
-    page.drawText('Av. Madero #714, Mexicali, B.C. · Tel. (686) 552-2026', {
-      x: 48,
-      y: y - 46,
-      size: 7.5,
-      font: fontRegular,
-      color: mutedSlate,
-    });
+    const contactLine = [HOSPITAL_ADDRESS, HOSPITAL_PHONE ? `Tel. ${HOSPITAL_PHONE}` : ''].filter(Boolean).join(' · ');
+    if (contactLine) {
+      page.drawText(sanitizeWinAnsi(contactLine), {
+        x: 48,
+        y: y - 46,
+        size: 7.5,
+        font: fontRegular,
+        color: mutedSlate,
+      });
+    }
 
     const fechaDoc = new Date().toLocaleDateString('es-MX', {
       year: 'numeric',
@@ -123,7 +128,8 @@ export class ClinicalPdfEngine {
       color: darkSlate,
     });
 
-    page.drawText(`Folio: MDC-${patient.id.slice(-6).toUpperCase()}`, {
+    const folioText = displayFolio(patient);
+    page.drawText(`Folio: ${folioText}`, {
       x: width - 210,
       y: y - 34,
       size: 8,

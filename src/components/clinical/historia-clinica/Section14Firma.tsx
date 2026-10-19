@@ -84,7 +84,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
             <input
               type="text"
               name="med_universidad"
-              placeholder="Ej. UABC, UNAM…"
+              placeholder="Institución educativa de egreso"
               value={data.med_universidad || ''}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_universidad', e.target.value)}

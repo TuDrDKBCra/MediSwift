@@ -78,7 +78,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
                   <input
                     type="search"
                     id="cie_search"
-                    placeholder="Buscar en español: código o diagnóstico (ej. M54.5, lumbalgia, diabetes)…"
+                    placeholder="Escriba código CIE o descripción diagnóstica…"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-800 outline-none"

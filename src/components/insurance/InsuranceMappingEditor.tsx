@@ -118,7 +118,7 @@ export function InsuranceMappingEditor({ theme, template, onChange }: Props) {
           <input
             value={draftLabel}
             onChange={(e) => setDraftLabel(e.target.value)}
-            placeholder="Ej. Antecedentes patológicos"
+            placeholder="Nombre del nuevo campo clínico o administrativo"
             className={`flex-1 px-3 py-2 rounded-lg border text-sm ${theme.input}`}
             aria-label="Nombre del nuevo campo"
             onKeyDown={(e) => {

@@ -210,7 +210,7 @@ export function InterpretacionImagenModal({
                 type="text"
                 value={estudio}
                 onChange={(e) => setEstudio(e.target.value)}
-                placeholder="ej. Radiografía de Tórax PA, TAC Simple de Cráneo..."
+                placeholder="Nombre del estudio radiológico realizado..."
                 className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-xs"
               />
             </div>
@@ -224,7 +224,7 @@ export function InterpretacionImagenModal({
                 type="text"
                 value={tecnica}
                 onChange={(e) => setTecnica(e.target.value)}
-                placeholder="ej. Posteroanterior en bipedestación, cortes axiales a 3mm..."
+                placeholder="Proyección, técnica y protocolo de adquisición..."
                 className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium text-xs"
               />
             </div>
@@ -255,7 +255,7 @@ export function InterpretacionImagenModal({
               rows={3}
               value={conclusion}
               onChange={(e) => setConclusion(e.target.value)}
-              placeholder="Juicio radiológico concluyente. ej. Estudio de tórax dentro de límites normales sin evidencia de neumopatía aguda."
+              placeholder="Juicio radiológico concluyente e impresión diagnóstica formal."
               className="w-full p-3 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/50 dark:bg-blue-950/20 font-bold text-xs text-blue-950 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
@@ -273,7 +273,7 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoNombre}
                   onChange={(e) => setRadiologoNombre(e.target.value)}
-                  placeholder="ej. Dr. Roberto Gómez"
+                  placeholder="Título y nombre completo del médico radiólogo"
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                 />
               </div>
@@ -283,7 +283,7 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoCedula}
                   onChange={(e) => setRadiologoCedula(e.target.value)}
-                  placeholder="ej. 7849302"
+                  placeholder="Número oficial de cédula profesional"
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                 />
               </div>
@@ -293,7 +293,7 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoEspecialidad}
                   onChange={(e) => setRadiologoEspecialidad(e.target.value)}
-                  placeholder="ej. Radiología e Imagen · Céd. Esp. 49302"
+                  placeholder="Especialidad médica y cédula de especialidad"
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium"
                 />
               </div>

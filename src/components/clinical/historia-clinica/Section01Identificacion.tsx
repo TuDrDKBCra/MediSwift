@@ -206,7 +206,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                     type="text"
                     value={newInsurerName}
                     onChange={(e) => setNewInsurerName(e.target.value)}
-                    placeholder="Ej. Plan Seguro, Allianz, MetLife, Convenio X..."
+                    placeholder="Razón social o denominación de la aseguradora o convenio"
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500"
                     autoFocus
                   />
@@ -296,7 +296,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="alergias_lista"
           value={data.alergias_lista}
           onChange={(v) => onChangeField('alergias_lista', v)}
-          placeholder="Ej. Penicilina; AINES"
+          placeholder="Sustancias o fármacos separados por punto y coma"
           title="Separar con punto y coma"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -436,7 +436,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                 name="cie10"
                 value={data.cie10}
                 onChange={(v) => onChangeField('cie10', v)}
-                placeholder="Ej. M54.2"
+                placeholder="Código CIE-10 oficial"
                 readOnly={readOnly}
                 printPreviewMode={printPreviewMode}
               />

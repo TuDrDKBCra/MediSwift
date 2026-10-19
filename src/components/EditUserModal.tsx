@@ -147,7 +147,7 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
 
           {needsEspecialidad && (
             <input
-              placeholder="Especialidad (ej. Traumatología)"
+              placeholder="Especialidad médica"
               value={form.especialidad}
               onChange={(e) => setForm((f) => ({ ...f, especialidad: e.target.value }))}
               className={`px-3 py-2 border rounded min-h-[44px] sm:col-span-2 ${theme.input}`}

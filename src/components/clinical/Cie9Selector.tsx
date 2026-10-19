@@ -76,7 +76,7 @@ export const Cie9Selector: FC<Props> = ({
                 setIsOpen(true);
               }}
               onFocus={() => setIsOpen(true)}
-              placeholder="Buscar procedimiento por código o descripción (ej. 86.59 sutura, 89.52 ECG)..."
+              placeholder="Buscar procedimiento por código CIE-9 o descripción..."
               className={`w-full text-xs rounded-xl border pl-9 pr-4 py-2 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50 ${theme?.input || 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'}`}
             />
           </div>

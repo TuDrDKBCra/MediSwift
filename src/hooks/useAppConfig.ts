@@ -205,14 +205,14 @@ export const DEFAULT_CONFIG: AppConfig = {
   iconStyle: 'outline',
   animationsEnabled: true,
   uiScale: 1.0,
-  hospitalDisplayName: 'Hospital Médica de la Ciudad',
-  hospitalTagline: 'Cuidamos la vida — Urgencias 24 hrs',
-  hospitalAddress: 'Av. Fco. I. Madero #714, Col. Primera, C.P. 21100, Mexicali, B.C.',
-  hospitalPhone: 'Tel. (686) 552-5220',
-  hospitalLocation: 'Mexicali, B.C.',
+  hospitalDisplayName: '',
+  hospitalTagline: '',
+  hospitalAddress: '',
+  hospitalPhone: '',
+  hospitalLocation: '',
   hospitalLogoUrl: '',
-  hospitalClues: 'BCMS00042',
-  hospitalOid: '2.16.840.1.113883.3.215.1',
+  hospitalClues: '',
+  hospitalOid: '',
   defaultLanding: 'inicio',
   showPatientCounter: true,
   compactHeader: false,
@@ -236,20 +236,38 @@ export function getDefaultConfigForTenant(tenantId?: string): AppConfig {
   const tenant =
     tenantService.getRegistry().find((t) => t.id === targetId) || activeTenant;
 
+  const sanitizeLegacy = (str: string | undefined): string => {
+    if (!str) return '';
+    const s = str.trim();
+    if (
+      s === 'Hospital Médica de la Ciudad' ||
+      s === 'Médica de la Ciudad' ||
+      s.includes('Cuidamos la vida') ||
+      s.includes('Av. Fco. I. Madero') ||
+      s.includes('552-5220') ||
+      s === 'Mexicali, B.C.' ||
+      s === 'BCMS00042' ||
+      s === '2.16.840.1.113883.3.215.1'
+    ) {
+      return '';
+    }
+    return s;
+  };
+
   return {
     ...DEFAULT_CONFIG,
     fontFamily: (tenant.theme.fontFamily as FontFamily) || DEFAULT_CONFIG.fontFamily,
-    hospitalDisplayName: tenant.name || DEFAULT_CONFIG.hospitalDisplayName,
-    hospitalTagline: tenant.tagline || DEFAULT_CONFIG.hospitalTagline,
-    hospitalAddress: tenant.address || DEFAULT_CONFIG.hospitalAddress,
-    hospitalPhone: tenant.phone || DEFAULT_CONFIG.hospitalPhone,
-    hospitalLocation: tenant.location || DEFAULT_CONFIG.hospitalLocation,
+    hospitalDisplayName: sanitizeLegacy(tenant.name),
+    hospitalTagline: sanitizeLegacy(tenant.tagline),
+    hospitalAddress: sanitizeLegacy(tenant.address),
+    hospitalPhone: sanitizeLegacy(tenant.phone),
+    hospitalLocation: sanitizeLegacy(tenant.location),
     hospitalLogoUrl:
       tenant.logoUrl && tenant.logoUrl !== '/logo-mediswift.png' && tenant.logoUrl !== '/mediswift-logo.png'
         ? tenant.logoUrl
         : '',
-    hospitalClues: tenant.clues || DEFAULT_CONFIG.hospitalClues,
-    hospitalOid: tenant.oid || DEFAULT_CONFIG.hospitalOid,
+    hospitalClues: sanitizeLegacy(tenant.clues),
+    hospitalOid: sanitizeLegacy(tenant.oid),
     shellPrimary: tenant.theme.primary || '',
     shellNavy: tenant.theme.navy || '',
     shellAccent: tenant.theme.accent || '',
@@ -361,36 +379,33 @@ export function normalizeAppConfig(
   const defaultLanding = LANDINGS.includes(raw?.defaultLanding as DefaultLanding)
     ? (raw!.defaultLanding as DefaultLanding)
     : baseDefaults.defaultLanding;
-  const hospitalDisplayName =
-    typeof raw?.hospitalDisplayName === 'string' && raw.hospitalDisplayName.trim()
-      ? raw.hospitalDisplayName.trim()
-      : baseDefaults.hospitalDisplayName;
-  const hospitalTagline =
-    typeof raw?.hospitalTagline === 'string' && raw.hospitalTagline.trim()
-      ? raw.hospitalTagline.trim()
-      : baseDefaults.hospitalTagline;
-  const hospitalAddress =
-    typeof raw?.hospitalAddress === 'string' && raw.hospitalAddress.trim()
-      ? raw.hospitalAddress.trim()
-      : baseDefaults.hospitalAddress;
-  const hospitalPhone =
-    typeof raw?.hospitalPhone === 'string' && raw.hospitalPhone.trim()
-      ? raw.hospitalPhone.trim()
-      : baseDefaults.hospitalPhone;
-  const hospitalLocation =
-    typeof raw?.hospitalLocation === 'string' && raw.hospitalLocation.trim()
-      ? raw.hospitalLocation.trim()
-      : baseDefaults.hospitalLocation;
+  const sanitizeVal = (val: unknown): string => {
+    if (typeof val !== 'string') return '';
+    const s = val.trim();
+    if (
+      s === 'Hospital Médica de la Ciudad' ||
+      s === 'Médica de la Ciudad' ||
+      s.includes('Cuidamos la vida') ||
+      s.includes('Av. Fco. I. Madero') ||
+      s.includes('552-5220') ||
+      s === 'Mexicali, B.C.' ||
+      s === 'BCMS00042' ||
+      s === '2.16.840.1.113883.3.215.1'
+    ) {
+      return '';
+    }
+    return s;
+  };
+
+  const hospitalDisplayName = sanitizeVal(raw?.hospitalDisplayName) || baseDefaults.hospitalDisplayName;
+  const hospitalTagline = sanitizeVal(raw?.hospitalTagline) || baseDefaults.hospitalTagline;
+  const hospitalAddress = sanitizeVal(raw?.hospitalAddress) || baseDefaults.hospitalAddress;
+  const hospitalPhone = sanitizeVal(raw?.hospitalPhone) || baseDefaults.hospitalPhone;
+  const hospitalLocation = sanitizeVal(raw?.hospitalLocation) || baseDefaults.hospitalLocation;
   const hospitalLogoUrl =
     typeof raw?.hospitalLogoUrl === 'string' ? raw.hospitalLogoUrl.trim() : baseDefaults.hospitalLogoUrl;
-  const hospitalClues =
-    typeof raw?.hospitalClues === 'string' && raw.hospitalClues.trim()
-      ? raw.hospitalClues.trim()
-      : baseDefaults.hospitalClues;
-  const hospitalOid =
-    typeof raw?.hospitalOid === 'string' && raw.hospitalOid.trim()
-      ? raw.hospitalOid.trim()
-      : baseDefaults.hospitalOid;
+  const hospitalClues = sanitizeVal(raw?.hospitalClues) || baseDefaults.hospitalClues;
+  const hospitalOid = sanitizeVal(raw?.hospitalOid) || baseDefaults.hospitalOid;
 
   return {
     themePreset,

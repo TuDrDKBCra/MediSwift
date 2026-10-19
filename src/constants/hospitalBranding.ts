@@ -3,12 +3,12 @@
  * Basado en las plantillas y formatos clínicos de AcheSwift y expediente clínico hospitalario.
  */
 
-export const HOSPITAL_NAME = 'Hospital Médica de la Ciudad';
-export const HOSPITAL_NAME_SHORT = 'Médica de la Ciudad';
-export const HOSPITAL_TAGLINE = 'Cuidamos la vida — Urgencias 24 hrs';
-export const HOSPITAL_LOCATION = 'Mexicali, B.C.';
-export const HOSPITAL_ADDRESS = 'Av. Fco. I. Madero #714, Col. Primera, C.P. 21100, Mexicali, B.C.';
-export const HOSPITAL_PHONE = 'Tel. (686) 552-5220';
+export const HOSPITAL_NAME = 'MediSwift Clinical Platform';
+export const HOSPITAL_NAME_SHORT = 'MediSwift';
+export const HOSPITAL_TAGLINE = '';
+export const HOSPITAL_LOCATION = '';
+export const HOSPITAL_ADDRESS = '';
+export const HOSPITAL_PHONE = '';
 export const HOSPITAL_EMERGENCY = 'Urgencias 24 Horas';
 export const HOSPITAL_LEGAL_NOTE = 'Documento Clínico Confidencial · Expediente Clínico Hospitalario Oficial';
 
