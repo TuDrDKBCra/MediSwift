@@ -124,8 +124,8 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
 <body>
   <div class="chrome">
     <div class="t">Vista oficial · ${escapeHtml(doc.title)}</div>
-    <button type="button" class="btn btn-print" onclick="window.print()">🖨️ Imprimir (Ctrl+P)</button>
-    <button type="button" class="btn btn-close" onclick="window.close()">✕ Cerrar</button>
+    <button type="button" class="btn btn-print" onclick="window.print()">Imprimir (Ctrl+P)</button>
+    <button type="button" class="btn btn-close" onclick="window.close()">Cerrar</button>
   </div>
   <article class="sheet">
     <header class="hosp">

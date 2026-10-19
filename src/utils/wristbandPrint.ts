@@ -109,8 +109,8 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
   <div class="toolbar no-print">
     <div><strong>Brazalete y Carátula del Paciente</strong></div>
     <div>
-      <button class="btn" onclick="window.print()">🖨️ Imprimir</button>
-      <button class="btn" style="background:#475569; margin-left:8px;" onclick="window.close()">✕ Cerrar</button>
+      <button class="btn" onclick="window.print()">Imprimir</button>
+      <button class="btn" style="background:#475569; margin-left:8px;" onclick="window.close()">Cerrar</button>
     </div>
   </div>
   <div class="wristband-strip">

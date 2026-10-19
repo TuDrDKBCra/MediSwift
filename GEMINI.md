@@ -7,6 +7,7 @@ Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwi
 - **Integración de Logotipos (Zero-Box Policy)**: PROHIBIDO poner cajas, tarjetas o píldoras blancas artificiales a los logotipos. Deben ser 100% transparentes, adaptando el color de sus letras o mediante degradados sutiles en el fondo de la barra de la app (ambient glow).
 - **Validación Visual Previa**: En decisiones estéticas o de marca, presentar primero un laboratorio interactivo antes de publicar cambios finales.
 - **Documentos Médicos**: Todo componente que represente un documento oficial (Nota de evolución, Historia Clínica, Recetas) DEBE renderizarse simulando una hoja blanca de impresión. Usa SIEMPRE el contenedor LetterSheetCanvas y aplica fielmente las clases CSS nativas de AcheSwift: .as-doc, .as-header, .as-sec, .as-grid, .as-field, .as-val.
+- **Prohibición de Emojis en Botones (Zero-Emoji Button Policy)**: PROHIBIDO poner emojis (Unicode) dentro de botones o controles de acción. Usar exclusivamente iconos vectoriales (Lucide React / SVG). Los emojis solo se permiten si José lo pide explícitamente.
 - **Interfaz General**: Para menús, barras laterales, paneles administrativos y modales, utiliza Tailwind CSS apoyándote estrictamente en las variables del tema de la aplicación (ej. theme.panel, theme.text, theme.muted, theme.border). No uses las clases de AcheSwift fuera del área del expediente.
 
 ## 2. Flujo de Admisión y Hospitalización

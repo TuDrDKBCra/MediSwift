@@ -518,9 +518,9 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
           <div style={{ flex: '1', minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <input type="search" id="cie_search" placeholder="Escriba código CIE o descripción diagnóstica…" style={{ width: '100%', background: '#fff', border: '1px solid #cbd5e1', padding: '8px 10px', borderRadius: '6px', fontSize: '12px', boxSizing: 'border-box' }} />
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button type="button" style={{ padding: '6px 12px', background: '#1F4E79', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '700', fontSize: '12px' }}>＋ Agregar seleccionado</button>
-              <button type="button" style={{ padding: '6px 10px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '11px' }} title="Recargar catálogo completo CIE-10 en español">🇪🇸 Actualizar catálogo ES</button>
-              <button type="button" id="btn_cie11_oms" style={{ padding: '6px 10px', background: '#1565c0', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '11px', display: 'none' }}>🌐 Buscar CIE-11 (OMS, español)</button>
+              <button type="button" style={{ padding: '6px 12px', background: '#1F4E79', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '700', fontSize: '12px' }}>Agregar seleccionado</button>
+              <button type="button" style={{ padding: '6px 10px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '11px' }} title="Recargar catálogo completo CIE-10 en español">Actualizar catálogo ES</button>
+              <button type="button" id="btn_cie11_oms" style={{ padding: '6px 10px', background: '#1565c0', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '11px', display: 'none' }}>Buscar CIE-11 (OMS, español)</button>
             </div>
             <div style={{ fontSize: '10px', color: '#64748b' }}>
               💡 <i>Catálogo en <b>español</b>. Se ordena por sus diagnósticos más usados y el contexto clínico. CIE-11: pestaña OMS en español.</i>

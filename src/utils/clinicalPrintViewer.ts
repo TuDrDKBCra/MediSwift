@@ -844,10 +844,10 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
     </div>
     <div class="btn-group">
       <button type="button" class="btn btn-print" onclick="window.print()">
-        🖨️ Imprimir Formato (Ctrl+P)
+        Imprimir Formato (Ctrl+P)
       </button>
       <button type="button" class="btn btn-close" onclick="window.close()">
-        ✕ Cerrar
+        Cerrar
       </button>
     </div>
   </div>

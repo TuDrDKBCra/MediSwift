@@ -554,10 +554,10 @@ export function printAcheSwiftHistoriaClinica(
     </div>
     <div style="display:flex;gap:8px;shrink-0;">
       <button type="button" onclick="window.print()" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-        🖨️ Imprimir / Guardar PDF
+        Imprimir / Guardar PDF
       </button>
       <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
-        ✕ Cerrar
+        Cerrar
       </button>
     </div>
   </div>

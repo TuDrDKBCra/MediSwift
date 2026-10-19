@@ -10,7 +10,8 @@ import {
   Sparkles,
   FileText,
 } from '../../constants/icons';
-import { UserCheck } from 'lucide-react';
+import { UserCheck, Layers } from 'lucide-react';
+import { DicomViewer } from '../dicom/DicomViewer';
 import { printInterpretacionImagenologia } from '../../utils/printInterpretacionImagenologia';
 
 interface Props {
@@ -75,6 +76,7 @@ export function InterpretacionImagenModal({
   const [radiologoCedula, setRadiologoCedula] = useState('');
   const [radiologoEspecialidad, setRadiologoEspecialidad] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isPacsOpen, setIsPacsOpen] = useState(false);
 
   useEffect(() => {
     if (request?.interpretacion) {
@@ -180,12 +182,23 @@ export function InterpretacionImagenModal({
 
         {/* Contenido con Scroll */}
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
-          {/* Plantillas Rápidas */}
-          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-            <span className="text-[11px] font-black uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              Plantillas Radiológicas Rápidas
-            </span>
+          {/* Plantillas Rápidas y Visor PACS */}
+          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-black uppercase text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                Plantillas Radiológicas Rápidas
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsPacsOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-[#0B2F64] hover:bg-blue-900 text-cyan-300 border border-cyan-800 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5"
+                title="Abrir estación diagnóstica PACS con cotejo comparativo de atlas e IA"
+              >
+                <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Visor PACS Comparativo con Atlas</span>
+              </button>
+            </div>
             <div className="flex flex-wrap gap-2">
               {QUICK_TEMPLATES.map((tpl) => (
                 <button
@@ -335,6 +348,23 @@ export function InterpretacionImagenModal({
           </div>
         </div>
       </div>
+
+      {isPacsOpen && (
+        <DicomViewer
+          url={request?.resultAttachments?.[0]?.url}
+          title={estudio}
+          patient={patient}
+          onClose={() => setIsPacsOpen(false)}
+          onTransferReport={({ hallazgos: h, conclusion: c }) => {
+            if (h) {
+              setHallazgos((prev) => (prev.trim() ? `${prev.trim()}\n\n${h}` : h));
+            }
+            if (c) {
+              setConclusion(c);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

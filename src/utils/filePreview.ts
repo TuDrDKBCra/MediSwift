@@ -204,7 +204,7 @@ export function openFilePreview(opts: OpenFilePreviewOptions): Window | null {
   <div class="bar">
     <div class="title">Vista previa — ${escapeHtml(displayTitle)}</div>
     <span class="meta">${escapeHtml(filename)}</span>
-    ${kind === 'pdf' ? '<button type="button" class="btn btn-ghost" id="printBtn">🖨 Imprimir</button>' : ''}
+    ${kind === 'pdf' ? '<button type="button" class="btn btn-ghost" id="printBtn">Imprimir</button>' : ''}
     <a class="btn btn-primary" id="dl" href="${fileUrl}" download="${escapeHtml(dlName)}">Descargar al equipo</a>
     <button type="button" class="btn btn-ghost" id="close">Cerrar</button>
   </div>

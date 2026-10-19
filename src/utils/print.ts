@@ -160,14 +160,14 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
 
       ${enableEdit ? `
       <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.15s ease;">
-        ✏️ Desbloquear y Editar
+        Desbloquear y Editar
       </button>` : ''}
 
       <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;">
-        🖨️ Imprimir
+        Imprimir
       </button>
       <button type="button" onclick="window.close()" style="background:#334155;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
-        ✖️ Cerrar
+        Cerrar
       </button>
     </div>
   </div>
@@ -3029,7 +3029,7 @@ export function printSolicitudLaboratorio(
     </table>
     <div class="no-print add-study-container" style="margin-top:6px;">
       <button type="button" onclick="addNewStudyRow('laboratorio')" class="btn-add-study" style="background:#0284c7;color:#fff;border:none;padding:4px 9px;border-radius:4px;font-size:7pt;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
-        ➕ Agregar Estudio
+        Agregar Estudio
       </button>
     </div>`;
 
@@ -3134,7 +3134,7 @@ export function printSolicitudImagenologia(
     </table>
     <div class="no-print add-study-container" style="margin-top:6px;">
       <button type="button" onclick="addNewStudyRow('imagenologia')" class="btn-add-study" style="background:#0284c7;color:#fff;border:none;padding:4px 9px;border-radius:4px;font-size:7pt;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
-        ➕ Agregar Estudio
+        Agregar Estudio
       </button>
     </div>`;
 

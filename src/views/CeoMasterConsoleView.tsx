@@ -24,6 +24,10 @@ import {
   Clipboard,
   RotateCcw,
   Link as LinkIcon,
+  Sun,
+  Moon,
+  Monitor,
+  FileText,
 } from 'lucide-react';
 import {
   cleanImageSource,
@@ -741,9 +745,9 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </h4>
                 <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
                   {([
-                    { id: 'light', label: '☀️ Claro' },
-                    { id: 'dark', label: '🌙 Oscuro' },
-                    { id: 'system', label: '💻 Sistema' },
+                    { id: 'light', label: 'Claro', icon: Sun },
+                    { id: 'dark', label: 'Oscuro', icon: Moon },
+                    { id: 'system', label: 'Sistema', icon: Monitor },
                   ] as const).map((m) => (
                     <button
                       key={m.id}
@@ -754,13 +758,14 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                           theme: { ...editingTenant.theme, mode: m.id },
                         })
                       }
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
                         (editingTenant.theme.mode || 'light') === m.id
                           ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
                           : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                       }`}
                     >
-                      {m.label}
+                      <m.icon className="w-3.5 h-3.5" />
+                      <span>{m.label}</span>
                     </button>
                   ))}
                 </div>
@@ -806,7 +811,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       Contraste: {primaryContrastRatio.toFixed(1)}:1 · {primaryContrastRatio >= 7 ? 'WCAG AAA' : primaryContrastRatio >= 4.5 ? 'WCAG AA' : 'Bajo'}
                     </span>
                     <span className="text-[10px] text-slate-500 font-medium">
-                      Texto: {primaryTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'} · {primaryIsDark ? '🌙 Oscuro' : '☀️ Claro'}
+                      Texto: {primaryTextColor === '#ffffff' ? 'Blanco' : 'Oscuro'} · {primaryIsDark ? 'Tema Oscuro' : 'Tema Claro'}
                     </span>
                   </div>
                 </div>
@@ -1178,24 +1183,26 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   <button
                     type="button"
                     onClick={() => setPreviewMode('app')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                       previewMode === 'app'
                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
                     }`}
                   >
-                    🖥 Pantalla App
+                    <Monitor className="w-3.5 h-3.5" />
+                    <span>Pantalla App</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreviewMode('print')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                       previewMode === 'print'
                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
                     }`}
                   >
-                    📄 Membrete Impreso (NOM-004)
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Membrete Impreso (NOM-004)</span>
                   </button>
                 </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">

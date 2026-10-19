@@ -319,10 +319,10 @@ function openAsDocWin(title: string, body: string): void {
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
       <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:7px 15px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(14,165,233,0.4);">
-        🖨️ Imprimir (Ctrl+P)
+        Imprimir (Ctrl+P)
       </button>
       <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
-        ✕ Cerrar
+        Cerrar
       </button>
     </div>
   </div>
