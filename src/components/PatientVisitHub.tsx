@@ -303,47 +303,39 @@ export function PatientVisitHub({
         </div>
       )}
 
-      {/* Encabezado Principal / Banner de Portada */}
-      <div className={`p-5 md:p-6 rounded-3xl border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 ${theme.panel}`}>
-        <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className={`text-xl md:text-2xl font-black ${theme.text} tracking-tight truncate`}>
-              Portada de {patient.nombre || 'Paciente'}
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-blue-200 text-xs font-black uppercase border border-blue-300 dark:border-blue-800">
-              {patient.estado || 'Ambulatorio'}
+      {/* Encabezado del Paciente */}
+      <div className={`p-4 md:p-5 rounded-3xl border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3 ${theme.panel}`}>
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          <h1 className={`text-xl md:text-2xl font-black ${theme.text} tracking-tight truncate`}>
+            {patient.nombre || 'Paciente'}
+          </h1>
+          <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-blue-200 text-xs font-black uppercase border border-blue-300 dark:border-blue-800">
+            {patient.estado || 'Ambulatorio'}
+          </span>
+          {patient.id && (
+            <span className={`text-xs font-mono font-bold ${theme.muted}`}>
+              Folio: {patient.id.slice(0, 8).toUpperCase()}
             </span>
-            {patient.id && (
-              <span className={`text-xs font-mono font-bold ${theme.muted}`}>
-                Folio: {patient.id.slice(0, 8).toUpperCase()}
-              </span>
-            )}
-          </div>
-          <p className={`text-xs md:text-sm font-medium ${theme.muted}`}>
-            Panel de control ejecutivo del paciente: emita solicitudes, consulte notas y acceda a todo su historial sin cambiar de pestaña.
-          </p>
+          )}
         </div>
 
-        {/* Botón Destacado para abrir el Expediente Completo */}
+        {/* Botón para abrir el Expediente Completo */}
         <button
           type="button"
           onClick={() => onOpenTab('nota')}
-          className="px-5 py-3 rounded-2xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white font-black text-sm shadow-md transition-all hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+          className="px-4 py-2.5 rounded-2xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white font-black text-xs shadow-md transition flex items-center justify-center gap-2 shrink-0 cursor-pointer"
         >
           <FileText className="w-4 h-4 text-cyan-300" />
-          <span>Abrir Expediente Completo</span>
+          <span>Expediente Completo</span>
         </button>
       </div>
 
-      {/* Menú de Acciones Rápidas (Solicitar y Llenar Formatos) */}
+      {/* Menú de Solicitudes y Formatos */}
       <div className={`p-4 md:p-5 rounded-3xl border shadow-sm ${theme.panelAlt}`}>
-        <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="mb-3">
           <span className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
             <Plus className="w-4 h-4" />
-            Acciones Rápidas del Paciente
-          </span>
-          <span className={`text-[11px] font-semibold ${theme.muted}`}>
-            Haga clic para generar una orden o formato oficial
+            Nueva Solicitud
           </span>
         </div>
 
@@ -354,7 +346,7 @@ export function PatientVisitHub({
             className="p-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
           >
             <FlaskConical className="w-5 h-5 text-emerald-200" />
-            <span className="text-xs font-black">+ Solicitud Lab</span>
+            <span className="text-xs font-black">Laboratorio</span>
           </button>
 
           <button
@@ -363,7 +355,7 @@ export function PatientVisitHub({
             className="p-3 rounded-2xl bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
           >
             <Activity className="w-5 h-5 text-sky-200" />
-            <span className="text-xs font-black">+ Solicitud Imagen</span>
+            <span className="text-xs font-black">Imagenología</span>
           </button>
 
           <button
@@ -372,7 +364,7 @@ export function PatientVisitHub({
             className="p-3 rounded-2xl bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
           >
             <Pill className="w-5 h-5 text-purple-200" />
-            <span className="text-xs font-black">+ Receta Médica</span>
+            <span className="text-xs font-black">Receta Médica</span>
           </button>
 
           <button
@@ -381,7 +373,7 @@ export function PatientVisitHub({
             className="p-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
           >
             <FileText className="w-5 h-5 text-blue-200" />
-            <span className="text-xs font-black">+ Nota Evolución</span>
+            <span className="text-xs font-black">Nota Evolución</span>
           </button>
 
           <button
@@ -390,7 +382,7 @@ export function PatientVisitHub({
             className="p-3 rounded-2xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
           >
             <Folder className="w-5 h-5 text-slate-300" />
-            <span className="text-xs font-black">+ Otros Formatos</span>
+            <span className="text-xs font-black">Otros Formatos</span>
           </button>
 
           <button
@@ -411,7 +403,7 @@ export function PatientVisitHub({
             className="p-3 rounded-2xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
           >
             <Heart className="w-5 h-5 text-teal-200" />
-            <span className="text-xs font-black">+ Signos Vitales</span>
+            <span className="text-xs font-black">Signos Vitales</span>
           </button>
         </div>
       </div>
@@ -518,33 +510,22 @@ export function PatientVisitHub({
         </div>
       </div>
 
-      {/* Tabla Cronológica de Solicitudes y Notas */}
+      {/* Tabla de Solicitudes y Notas */}
       <div className={`rounded-3xl border shadow-sm overflow-hidden ${theme.panel}`}>
         <div className="p-4 sm:px-6 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className={`text-base font-black ${theme.text} flex items-center gap-2`}>
-              <Clock className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400" />
-              Historial Cronológico de Solicitudes y Notas
-            </h2>
-            <p className={`text-xs ${theme.muted}`}>
-              Resumen ordenado por fecha de emisión para control directo y expedito de órdenes clínicas.
-            </p>
-          </div>
+          <h2 className={`text-sm font-black ${theme.text} flex items-center gap-2`}>
+            <Clock className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400" />
+            Solicitudes y Notas
+          </h2>
           <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#0B2F64]/10 dark:bg-white/10 text-[#0B2F64] dark:text-cyan-300">
-            {unifiedDocuments.length} documento{unifiedDocuments.length === 1 ? '' : 's'} emitido{unifiedDocuments.length === 1 ? '' : 's'}
+            {unifiedDocuments.length} documento{unifiedDocuments.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {unifiedDocuments.length === 0 ? (
-          <div className="p-10 text-center space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-              <FileText className="w-6 h-6" />
-            </div>
-            <p className={`text-sm font-bold ${theme.text}`}>
-              No se han emitido solicitudes o notas para este paciente todavía.
-            </p>
-            <p className={`text-xs ${theme.muted} max-w-md mx-auto`}>
-              Utilice los botones de acción rápida de arriba para generar una Solicitud de Laboratorio, Imagenología, Receta Médica o Nota de Evolución.
+          <div className="p-8 text-center space-y-2">
+            <p className={`text-sm font-bold ${theme.muted}`}>
+              Sin solicitudes o notas registradas.
             </p>
           </div>
         ) : (
@@ -556,10 +537,10 @@ export function PatientVisitHub({
                     Fecha y Hora
                   </th>
                   <th scope="col" className="py-3 px-4 w-[210px]">
-                    Tipo de Documento
+                    Documento
                   </th>
                   <th scope="col" className="py-3 px-4">
-                    Resumen de Contenido
+                    Detalle
                   </th>
                   <th scope="col" className="py-3 px-4 w-[190px] text-right">
                     Acciones
@@ -625,7 +606,7 @@ export function PatientVisitHub({
                             type="button"
                             onClick={() => handlePrintDocument(row)}
                             className="px-2.5 py-1.5 rounded-xl bg-[#0B2F64] hover:bg-blue-900 text-white font-bold text-xs flex items-center gap-1 shadow-xs transition active:scale-95 cursor-pointer"
-                            title="Ver e imprimir formato con opción a edición selectiva de datos"
+                            title="Imprimir formato"
                           >
                             <Printer className="w-3.5 h-3.5 text-cyan-300" />
                             <span>Ver / Imprimir</span>
@@ -673,7 +654,7 @@ export function PatientVisitHub({
             <div className="flex items-center justify-between border-b pb-3 border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Heart className="w-5 h-5 text-teal-600" />
-                <h3 className={`font-black text-base ${theme.text}`}>Registrar Signos Vitales</h3>
+                <h3 className={`font-black text-base ${theme.text}`}>Signos Vitales</h3>
               </div>
               <button
                 type="button"
@@ -788,7 +769,7 @@ export function PatientVisitHub({
                 className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>Guardar Signos Vitales</span>
+                <span>Guardar</span>
               </button>
             </div>
           </div>

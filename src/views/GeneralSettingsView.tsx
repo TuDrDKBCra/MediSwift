@@ -58,6 +58,8 @@ import { useBedContext } from '../contexts/BedContext';
 import { BedFormModal } from '../components/census/BedModals';
 import { HOSPITAL_NAME, HOSPITAL_ADDRESS } from '../constants/hospitalBranding';
 import { BrandLogo } from '../components/BrandLogo';
+import { HospitalPrintFormatDesigner } from '../components/admin/HospitalPrintFormatDesigner';
+import { Printer } from 'lucide-react';
 
 const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: string[] }[] = [
   { id: 'classic', name: 'Enterprise HIS Clásico', desc: 'Estándar institucional de alta densidad', swatch: ['#0B1F3A', '#0369a1', '#f1f5f9'] },
@@ -172,7 +174,7 @@ const loadMedicosCatalog = (tenantId?: string): MedicoCatalogItem[] => {
   return [];
 };
 
-type SettingsTab = 'identidad' | 'medico' | 'catalogos' | 'nube' | 'apariencia';
+type SettingsTab = 'apariencia' | 'formatos' | 'identidad' | 'medico' | 'catalogos' | 'nube';
 
 interface Props {
   theme: Theme;
@@ -663,76 +665,96 @@ export function GeneralSettingsView({
         </p>
       )}
 
-      {/* Selector de Pestañas Unificado (5 Pilares de AcheSwift / MediSwift) */}
-      <div className={`flex flex-wrap gap-1.5 p-1.5 rounded-xl border ${theme.panel} ${theme.border}`}>
-        <button
-          type="button"
-          onClick={() => setCurrentTab('identidad')}
-          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-            currentTab === 'identidad'
-              ? 'bg-mdc-teal text-white shadow-sm'
-              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          <span>1. Institución</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setCurrentTab('medico')}
-          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-            currentTab === 'medico'
-              ? 'bg-mdc-teal text-white shadow-sm'
-              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
-          }`}
-        >
-          <Stethoscope className="w-4 h-4" />
-          <span>2. Médico & Prefill</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setCurrentTab('catalogos')}
-          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-            currentTab === 'catalogos'
-              ? 'bg-mdc-teal text-white shadow-sm'
-              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
-          }`}
-        >
-          <Bed className="w-4 h-4" />
-          <span>3. Camas & Servicios</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setCurrentTab('nube')}
-          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
-            currentTab === 'nube'
-              ? 'bg-mdc-teal text-white shadow-sm'
-              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
-          }`}
-        >
-          <RefreshCw className="w-4 h-4" />
-          <span>4. Respaldo & Nube</span>
-        </button>
-
+      {/* Selector de Pestañas de Configuración y Personalización Reorganizado */}
+      <div className={`flex flex-wrap gap-1.5 p-1.5 rounded-2xl border ${theme.panel} ${theme.border}`}>
         <button
           type="button"
           onClick={() => setCurrentTab('apariencia')}
-          className={`flex-1 min-w-[140px] py-2 px-3 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
             currentTab === 'apariencia'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
           }`}
         >
           <Palette className="w-4 h-4" />
-          <span>5. Apariencia</span>
+          <span>1. Tema Visual</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('formatos')}
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            currentTab === 'formatos'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <Printer className="w-4 h-4" />
+          <span>2. Formatos de Impresión</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('identidad')}
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            currentTab === 'identidad'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <Building2 className="w-4 h-4" />
+          <span>3. Institución</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('medico')}
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            currentTab === 'medico'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <Stethoscope className="w-4 h-4" />
+          <span>4. Médicos & Firmas</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('catalogos')}
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            currentTab === 'catalogos'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <Bed className="w-4 h-4" />
+          <span>5. Camas & Censo</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('nube')}
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            currentTab === 'nube'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>6. Nube & Respaldo</span>
         </button>
       </div>
 
       {/* =========================================================================
-          PESTAÑA 1: INSTITUCIÓN, POLÍTICAS Y CERTIFICACIÓN
+          PESTAÑA: FORMATOS DE IMPRESIÓN Y DIGITALIZADOR DE CLIENTES
+         ========================================================================= */}
+      {currentTab === 'formatos' && (
+        <HospitalPrintFormatDesigner theme={theme} onNotify={onNotify} />
+      )}
+
+      {/* =========================================================================
+          PESTAÑA: INSTITUCIÓN, POLÍTICAS Y CERTIFICACIÓN
          ========================================================================= */}
       {currentTab === 'identidad' && (
         <div className="space-y-6">

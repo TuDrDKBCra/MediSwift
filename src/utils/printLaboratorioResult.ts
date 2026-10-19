@@ -1,22 +1,14 @@
 import type { Patient } from '../types';
 import type { LabResultItem, AuxiliaryRequest } from '../types/auxiliary';
-import {
-  HOSPITAL_NAME,
-  HOSPITAL_ADDRESS,
-  HOSPITAL_PHONE,
-  HOSPITAL_LOGO_BASE64,
-  HOSPITAL_LEGAL_NOTE,
-} from '../constants/hospitalBranding';
+import { getHospitalPrintConfig } from '../types/printConfig';
 import { escapeHtml } from './print';
 import { openHtmlInPrintWindow } from './printWindowHelper';
-
-const CLUES_CODE = 'BCSMS000720';
 
 interface PrintLabOptions {
   patient: Patient;
   request: AuxiliaryRequest;
-  items: LabResultItem[];
-  studyName: string;
+  items?: LabResultItem[];
+  studyName?: string;
   notes?: string;
   chemicalSigner?: string;
   physicianName?: string;
@@ -29,16 +21,17 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
   const {
     patient,
     request,
-    items,
-    studyName,
-    notes,
-    chemicalSigner = 'Q.F.B. Responsable de Laboratorio',
+    items = request.parametricData || [],
+    studyName = request.studies?.[0] || 'Laboratorio Clínico',
+    notes = request.notes || '',
+    chemicalSigner = request.validatedBy || request.completedBy || 'Q.F.B. Responsable de Laboratorio',
     physicianName = request.requestedBy || 'Médico Tratante',
     sampleType = request.sampleType || 'Sangre total / Suero',
     isExternal = request.isExternal || false,
     externalLabName = request.externalInstitution || 'Laboratorio Externo',
   } = opts;
 
+  const printConfig = getHospitalPrintConfig();
   const dateStr = request.completedAt
     ? new Date(request.completedAt).toLocaleString('es-MX', {
         dateStyle: 'medium',
@@ -49,25 +42,68 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
         timeStyle: 'short',
       });
 
-  const tableRows = items
-    .map((item) => {
-      const isAlert = item.esFueraDeRango;
-      const resClass = isAlert ? 'color:#b91c1c; font-weight:800;' : 'font-weight:700; color:#0f172a;';
-      const badge = isAlert
-        ? '<span style="background:#fee2e2; color:#991b1b; padding:1px 6px; border-radius:4px; font-size:8pt; font-weight:700;">FUERA DE RANGO</span>'
-        : '<span style="color:#16a34a; font-size:8pt;">Normal</span>';
+  const accentColor = printConfig.accentColor || '#0B2F64';
+  const hospitalName = printConfig.institutionName || 'MediSwift Clinical Platform';
+  const hospitalAddress = printConfig.address || '';
+  const hospitalPhone = printConfig.phone || '';
+  const cluesCode = printConfig.clues || 'BCSMS000720';
+  const logoSrc = printConfig.logoUrl || '';
 
-      return `
-        <tr style="border-bottom:1px solid #e2e8f0;">
-          <td style="padding:6px 8px; font-weight:600; color:#1e293b;">${escapeHtml(item.parametro)}</td>
-          <td style="padding:6px 8px; text-align:right; ${resClass}">${escapeHtml(item.resultado || '—')}</td>
-          <td style="padding:6px 8px; color:#64748b; font-size:9pt;">${escapeHtml(item.unidades || '—')}</td>
-          <td style="padding:6px 8px; color:#475569; font-size:9pt;">${escapeHtml(item.referencia || '—')}</td>
-          <td style="padding:6px 8px; text-align:center;">${badge}</td>
-        </tr>
-      `;
-    })
-    .join('');
+  // Renderizado de tabla paramétrica o cuerpo narrativo
+  let resultsContentHtml = '';
+
+  if (items && items.length > 0) {
+    const tableRows = items
+      .map((item) => {
+        const isAlert = item.esFueraDeRango;
+        const resClass = isAlert ? 'color:#b91c1c; font-weight:800;' : 'font-weight:700; color:#0f172a;';
+        const badge = isAlert
+          ? '<span style="background:#fee2e2; color:#991b1b; padding:1.5px 6px; border-radius:4px; font-size:7.5pt; font-weight:800; border:1px solid #fca5a5;">FUERA DE RANGO</span>'
+          : '<span style="color:#16a34a; font-size:8pt; font-weight:600;">Normal</span>';
+
+        return `
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:6px 8px; font-weight:600; color:#1e293b;">${escapeHtml(item.parametro)}</td>
+            <td style="padding:6px 8px; text-align:right; ${resClass}">${escapeHtml(item.resultado || '—')}</td>
+            <td style="padding:6px 8px; color:#64748b; font-size:9pt;">${escapeHtml(item.unidades || '—')}</td>
+            <td style="padding:6px 8px; color:#475569; font-size:9pt;">${escapeHtml(item.referencia || '—')}</td>
+            <td style="padding:6px 8px; text-align:center;">${badge}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    resultsContentHtml = `
+      <table class="lab-table" style="width:100%; border-collapse:collapse; font-size:9pt; border:1px solid #cbd5e1; border-top:none;">
+        <thead>
+          <tr style="background:#f1f5f9; color:#1e293b; border-bottom:1.5px solid #cbd5e1;">
+            <th style="text-align:left; width:34%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Prueba / Análisis</th>
+            <th style="text-align:right; width:18%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Resultado</th>
+            <th style="text-align:left; width:14%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Unidades</th>
+            <th style="text-align:left; width:20%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Intervalo de Referencia</th>
+            <th style="text-align:center; width:14%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRows}
+        </tbody>
+      </table>
+    `;
+  } else {
+    // Si no hay renglones paramétricos, se muestra el reporte de texto clínico estructurado
+    const textContent = request.resultsText || notes || 'Estudio de laboratorio procesado y validado en el expediente clínico.';
+    resultsContentHtml = `
+      <div style="border:1px solid #cbd5e1; border-top:none; padding:16px; background:#fafafa; font-size:9.5pt; line-height:1.6; white-space:pre-wrap; color:#1e293b; min-height:140px;">
+        ${escapeHtml(textContent)}
+      </div>
+    `;
+  }
+
+  // Encabezado institucional adaptado al hospital
+  const isPreprinted = printConfig.paperMargin === 'preprinted';
+  const topSpacer = isPreprinted && printConfig.topMarginMm > 0
+    ? `<div style="height:${printConfig.topMarginMm}mm;" class="preprinted-spacer"></div>`
+    : '';
 
   const headerHtml = isExternal
     ? `
@@ -85,25 +121,36 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
         </div>
       </div>
     `
-    : `
-      <div style="border-bottom:2.5px solid #1F4E79; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:14px;">
-          <img src="${HOSPITAL_LOGO_BASE64}" alt="${HOSPITAL_NAME}" style="height:55px; width:auto; max-width:180px; object-fit:contain;" />
-          <div>
-            <h1 style="font-size:15pt; font-weight:800; color:#1F4E79; margin:0; line-height:1.1;">${HOSPITAL_NAME}</h1>
-            <p style="font-size:8pt; color:#2E75B6; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
-              Departamento de Laboratorio Clínico y Análisis Biológicos
-            </p>
-            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">${HOSPITAL_ADDRESS} · Tel: ${HOSPITAL_PHONE} · CLUES: ${CLUES_CODE}</p>
+    : isPreprinted
+      ? `
+        <div style="border-bottom:2px solid ${accentColor}; padding-bottom:8px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="font-size:12pt; font-weight:800; color:${accentColor}; margin:0; text-transform:uppercase;">Departamento de Laboratorio Clínico</h2>
+          <span style="font-size:9pt; color:#64748b;">Folio: LAB-${escapeHtml(request.id.slice(0, 8).toUpperCase())} · ${escapeHtml(dateStr)}</span>
+        </div>
+      `
+      : `
+        <div style="border-bottom:2.5px solid ${accentColor}; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:14px;">
+            ${
+              printConfig.showLogo && logoSrc
+                ? `<img src="${logoSrc}" alt="${escapeHtml(hospitalName)}" style="height:55px; width:auto; max-width:180px; object-fit:contain; background:transparent;" />`
+                : ''
+            }
+            <div>
+              <h1 style="font-size:15pt; font-weight:800; color:${accentColor}; margin:0; line-height:1.1;">${escapeHtml(hospitalName)}</h1>
+              <p style="font-size:8pt; color:#2E75B6; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
+                Departamento de Laboratorio Clínico y Análisis Biológicos
+              </p>
+              <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">${escapeHtml(hospitalAddress)}${hospitalPhone ? ` · Tel: ${escapeHtml(hospitalPhone)}` : ''} · CLUES: ${escapeHtml(cluesCode)}</p>
+            </div>
+          </div>
+          <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
+            <p style="margin:0; font-weight:700; color:${accentColor}; font-size:10pt;">REPORTE DE RESULTADOS</p>
+            <p style="margin:2px 0 0;"><strong>Folio Lab:</strong> LAB-${escapeHtml(request.id.slice(0, 6).toUpperCase())}</p>
+            <p style="margin:2px 0 0;"><strong>Emisión:</strong> ${escapeHtml(dateStr)}</p>
           </div>
         </div>
-        <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
-          <p style="margin:0; font-weight:700; color:#1F4E79; font-size:10pt;">REPORTE DE RESULTADOS</p>
-          <p style="margin:2px 0 0;"><strong>Folio Lab:</strong> LAB-${escapeHtml(request.id.slice(0, 6).toUpperCase())}</p>
-          <p style="margin:2px 0 0;"><strong>Emisión:</strong> ${escapeHtml(dateStr)}</p>
-        </div>
-      </div>
-    `;
+      `;
 
   const patientBlockHtml = `
     <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:9pt; line-height:1.4;">
@@ -139,13 +186,13 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
   `;
 
   const studyTitleHtml = `
-    <div style="background:#1F4E79; color:#ffffff; padding:6px 12px; border-radius:4px 4px 0 0; font-size:10pt; font-weight:700; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;">
+    <div style="background:${accentColor}; color:#ffffff; padding:6px 12px; border-radius:4px 4px 0 0; font-size:10pt; font-weight:700; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;">
       <span>${escapeHtml(studyName)}</span>
       <span style="font-size:8pt; font-weight:400; opacity:0.9;">Método: Automatizado y Verificado</span>
     </div>
   `;
 
-  const notesHtml = notes
+  const notesHtml = notes && items.length > 0
     ? `
       <div style="margin-top:14px; background:#fffbeb; border:1px solid #fef3c7; border-left:3px solid #f59e0b; padding:8px 12px; border-radius:4px; font-size:8.5pt;">
         <strong style="color:#92400e;">Observaciones e Interpretación Clínica:</strong>
@@ -164,7 +211,7 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
       <div style="margin-top:35px; display:flex; justify-content:space-around; text-align:center; font-size:8.5pt;">
         <div style="width:240px; border-top:1px solid #334155; padding-top:6px;">
           <p style="margin:0; font-weight:700; color:#0f172a;">${escapeHtml(chemicalSigner)}</p>
-          <p style="margin:2px 0 0; color:#64748b; font-size:8pt;">Analizó y Validó · Cédula Profesional</p>
+          <p style="margin:2px 0 0; color:#64748b; font-size:8pt;">Analizó y Validó · Químico Responsable</p>
         </div>
         <div style="width:240px; border-top:1px solid #334155; padding-top:6px;">
           <p style="margin:0; font-weight:700; color:#0f172a;">${escapeHtml(physicianName)}</p>
@@ -177,7 +224,7 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
     ? ''
     : `
       <div style="margin-top:25px; border-top:1px solid #cbd5e1; padding-top:6px; font-size:7pt; color:#64748b; display:flex; justify-content:space-between;">
-        <span>${HOSPITAL_LEGAL_NOTE}</span>
+        <span>${escapeHtml(printConfig.footerLegalText)}</span>
         <span>NOM-007-SSA3-2011 · Para la organización y funcionamiento de laboratorios clínicos</span>
       </div>
     `;
@@ -239,22 +286,7 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
       margin: 0 auto;
       padding: 16px 20px;
       background: #fff;
-    }
-    table.lab-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 9pt;
-      border: 1px solid #cbd5e1;
-      border-top: none;
-    }
-    table.lab-table th {
-      background: #f1f5f9;
-      color: #1e293b;
-      padding: 6px 8px;
-      font-size: 8pt;
-      font-weight: 700;
-      text-transform: uppercase;
-      border-bottom: 1.5px solid #cbd5e1;
+      position: relative;
     }
     @media print {
       .no-print { display: none !important; }
@@ -272,23 +304,11 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
     </div>
   </div>
   <div class="page-wrap">
+    ${topSpacer}
     ${headerHtml}
     ${patientBlockHtml}
     ${studyTitleHtml}
-    <table class="lab-table">
-      <thead>
-        <tr>
-          <th style="text-align:left; width:34%;">Prueba / Análisis</th>
-          <th style="text-align:right; width:18%;">Resultado</th>
-          <th style="text-align:left; width:14%;">Unidades</th>
-          <th style="text-align:left; width:20%;">Intervalo de Referencia</th>
-          <th style="text-align:center; width:14%;">Estado</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${tableRows}
-      </tbody>
-    </table>
+    ${resultsContentHtml}
     ${notesHtml}
     ${signaturesHtml}
     ${footerHtml}

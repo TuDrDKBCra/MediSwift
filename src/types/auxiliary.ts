@@ -12,6 +12,17 @@ export interface LabResultItem {
   bloqueado?: boolean;      // Bloqueo para evitar sobreescritura accidental
 }
 
+export interface ImagingInterpretation {
+  estudio: string;
+  tecnica?: string;
+  hallazgos: string;
+  conclusion: string;
+  radiologoNombre: string;
+  radiologoCedula?: string;
+  radiologoEspecialidad?: string;
+  fechaInterpretacion?: string;
+}
+
 export interface AuxiliaryRequest {
   id: string;
   patientId: string;
@@ -36,4 +47,9 @@ export interface AuxiliaryRequest {
   sampleType?: string;              // Tipo de muestra biológica
   validatedBy?: string;             // Químico o facultativo que valida el resultado
   priority?: 'rutina' | 'urgente';
+
+  // Interpretación radiológica por estudio
+  interpretacion?: ImagingInterpretation;
+  interpretaciones?: Record<string, ImagingInterpretation>;
 }
+

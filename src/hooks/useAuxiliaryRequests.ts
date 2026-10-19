@@ -116,11 +116,23 @@ export function useAuxiliaryRequests(patientId?: string, type?: AuxiliaryRequest
     []
   );
 
+  const updateRequest = useCallback(
+    async (id: string, patch: Partial<AuxiliaryRequest>) => {
+      const payload: Record<string, unknown> = {
+        ...patch,
+        updatedAt: serverTimestamp(),
+      };
+      await updateDoc(doc(db, 'auxiliary_requests', id), payload);
+    },
+    []
+  );
+
   return {
     requests,
     loading,
     createRequest,
     completeRequest,
     cancelRequest,
+    updateRequest,
   };
 }

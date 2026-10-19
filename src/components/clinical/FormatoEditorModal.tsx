@@ -400,15 +400,9 @@ export function FormatoEditorModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base font-black text-white tracking-tight truncate">
-                  Editor y Visor de Formatos Clínicos Oficiales
+                  {currentDef.title || 'Formato Clínico'}
                 </h2>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-extrabold uppercase border border-cyan-400/30">
-                  {FORMATOS_CATALOG.length} Formatos Oficiales
-                </span>
               </div>
-              <p className="text-xs text-slate-300 truncate">
-                Visualice el diseño oficial de cada documento y personalice los textos, párrafos y cláusulas a su gusto.
-              </p>
             </div>
           </div>
 
