@@ -239,10 +239,10 @@ export const HIS_MODULE_GROUPS: {
 ];
 
 export const MODULOS_HIS = [
-  { id: 'signos', label: 'Signos vitales', iconKey: 'signos', group: 'clinica' as const, shortcut: '1' },
-  { id: 'nota', label: 'Historia clínica', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
-  { id: 'resultados', label: 'Resultados (PACS/LIS)', iconKey: 'actividad', group: 'clinica' as const, shortcut: '3' },
-  { id: 'nom004', label: 'Resumen clínico', iconKey: 'nom004', group: 'clinica' as const, shortcut: '4' },
+  { id: 'hub', label: 'Portada', iconKey: 'hub', group: 'clinica' as const, shortcut: '1' },
+  { id: 'nota', label: 'Expediente clínico', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
+  { id: 'resultados', label: 'Resultados (PACS/LIS)', iconKey: 'resultados', group: 'clinica' as const, shortcut: '3' },
+
 ] as const;
 
 export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario' | 'plantillas';

@@ -44,14 +44,14 @@ export function useAppNavigation({
   const [activeSection, setActiveSectionState] = useState<AppSection>(defaultLanding);
   const [landingApplied, setLandingApplied] = useState(false);
   const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(null);
-  const [activeTab, setActiveTabState] = useState<string>('signos');
+  const [activeTab, setActiveTabState] = useState<string>('hub');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('Todos');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
 
   // Pila de historial de navegación para retroceder y avanzar
   const [historyStack, setHistoryStack] = useState<NavigationHistoryEntry[]>([
-    { section: defaultLanding, tab: 'signos', patientId: null },
+    { section: defaultLanding, tab: 'hub', patientId: null },
   ]);
   const [historyIndex, setHistoryIndex] = useState<number>(0);
   const isNavigatingHistory = useRef<boolean>(false);
@@ -253,7 +253,7 @@ export function useAppNavigation({
       rememberRecentPatient(id);
       if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
         setActiveSectionState('urgencias');
-        const tab = getDefaultTab(effectiveRole) || 'signos';
+        const tab = getDefaultTab(effectiveRole) || 'hub';
         setActiveTabState(tab);
         pushHistory({ section: 'urgencias', tab, patientId: id });
       } else {

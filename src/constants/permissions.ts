@@ -158,6 +158,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   cirujano: {
     sections: ['agenda', 'urgencias', 'pacientes', 'comunicacion'],
     tabs: {
+      hub: 'write',
       signos: 'read',
       nota: 'write',
       laboratorio: 'write',
@@ -172,6 +173,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   especialista: {
     sections: ['agenda', 'urgencias', 'pacientes', 'comunicacion'],
     tabs: {
+      hub: 'write',
       signos: 'read',
       nota: 'write',
       laboratorio: 'write',
@@ -316,6 +318,7 @@ export function getDefaultSection(_role: UserRole): AppSection {
 
 export function getDefaultTab(role: UserRole): ClinicalTabId | null {
   const tabs = getAllowedTabs(role);
+  if (tabs.includes('hub')) return 'hub';
   return tabs[0] ?? null;
 }
 

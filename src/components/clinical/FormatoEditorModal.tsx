@@ -359,8 +359,10 @@ export function FormatoEditorModal({
       setTimeout(() => setSavedSuccess(false), 3000);
 
       // 3. Abrir automáticamente ventana pop-up con la hoja membretada lista para Ctrl+P
+      // y cerrar el modal para regresar de inmediato a la Portada del paciente
       setTimeout(() => {
         handleOpenWindow();
+        onClose();
       }, 300);
     } catch (e) {
       console.error('Error al guardar documento en el expediente:', e);
@@ -515,48 +517,19 @@ export function FormatoEditorModal({
                 </span>
               </div>
 
-              {/* Botones de acción directa para el formato */}
+              {/* Botón de guardado directo del formato */}
               <div className="flex items-center gap-2 flex-wrap">
                 {onSavePatient && (
                   <button
                     type="button"
                     onClick={handleSaveToPatientRecord}
-                    className="py-1.5 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-teal-600 hover:from-blue-700 hover:to-teal-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition active:scale-95 min-h-[36px]"
-                    title="Guardar y asentar este documento en el expediente del paciente"
+                    className="py-1.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-blue-700 hover:from-teal-700 hover:to-blue-800 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition active:scale-95 min-h-[36px] cursor-pointer"
+                    title="Guardar solicitud y asentar en el expediente del paciente"
                   >
-                    <Folder className="w-3.5 h-3.5 text-cyan-200" />
-                    <span>Guardar en Expediente</span>
+                    <Check className="w-4 h-4 text-teal-200" />
+                    <span>Guardar</span>
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  onClick={handleSaveCustomTemplate}
-                  className="py-1.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition active:scale-95 min-h-[36px]"
-                  title="Guardar como texto predeterminado para este formato"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Guardar Plantilla</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleOpenWindow}
-                  className="py-1.5 px-3 rounded-xl bg-[#0B2F64] hover:bg-blue-800 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition active:scale-95 min-h-[36px]"
-                  title="Abrir formato listo para ver, editar en vivo o imprimir"
-                >
-                  <Eye className="w-3.5 h-3.5 text-cyan-300" />
-                  <span>Visualizar en Ventana</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleResetDefault}
-                  className="p-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-bold transition"
-                  title="Restaurar textos predeterminados institucionales"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
               </div>
             </div>
 
@@ -586,31 +559,16 @@ export function FormatoEditorModal({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="py-2 px-4 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
-                >
-                  Cerrar
-                </button>
                 {onSavePatient && (
                   <button
                     type="button"
                     onClick={handleSaveToPatientRecord}
-                    className="py-2 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white text-xs font-black flex items-center gap-2 shadow-md transition active:scale-95"
+                    className="py-2.5 px-6 rounded-xl bg-gradient-to-r from-teal-600 to-blue-700 hover:from-teal-700 hover:to-blue-800 text-white text-sm font-black flex items-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
                   >
-                    <Folder className="w-4 h-4 text-teal-200" />
-                    <span>Guardar en Expediente</span>
+                    <Check className="w-5 h-5 text-teal-200" />
+                    <span>Guardar</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={handleOpenWindow}
-                  className="py-2 px-4 rounded-xl bg-[#0B2F64] hover:bg-blue-800 text-white text-xs font-black flex items-center gap-2 shadow-md transition active:scale-95"
-                >
-                  <Eye className="w-4 h-4 text-cyan-300" />
-                  <span>Visualizar Formato</span>
-                </button>
               </div>
             </div>
 

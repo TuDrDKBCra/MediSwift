@@ -1,10 +1,43 @@
-import { hasHistoriaClinicaInicial } from '../utils/clinicalEvents';
-import { allergyAlertText } from '../utils/patientAllergies';
-import { ClipboardList, FileText, AlertTriangle, Activity, Clock } from '../constants/icons';
-import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
-import { PatientDocumentedRecordsPanel } from './clinical/PatientDocumentedRecordsPanel';
-import type { Patient, Theme } from '../types';
+import { useState, useMemo } from 'react';
+import type { Patient, Theme, SignosVitales } from '../types';
 import type { UserProfile } from '../types/auth';
+import type { ClinicalEvent } from '../types/clinical';
+import {
+  FileText,
+  FlaskConical,
+  Activity,
+  Pill,
+  Printer,
+  Edit3,
+  Plus,
+  Clock,
+  ClipboardList,
+  CheckCircle2,
+  AlertTriangle,
+  Folder,
+  Lock,
+  Heart,
+  X,
+  Check,
+} from '../constants/icons';
+import {
+  hasHistoriaClinicaInicial,
+  summarizeClinicalEventBody,
+  mapEventToTemplateId,
+  extractEventTemplateValues,
+} from '../utils/clinicalEvents';
+import {
+  documentLockState,
+  formatGraceRemaining,
+} from '../utils/documentLock';
+import {
+  printOfficialByEventType,
+  printOfficialByTemplateId,
+  printAcheSwiftHistoriaClinica,
+} from '../utils/clinicalPrint';
+import { parseNotaFromPatient } from '../types/nom004';
+import { allergyAlertText } from '../utils/patientAllergies';
+import { FormatoEditorModal } from './clinical/FormatoEditorModal';
 
 interface Props {
   patient: Patient;
@@ -17,140 +50,750 @@ interface Props {
   profile?: UserProfile | null;
 }
 
+interface UnifiedDocumentRow {
+  id: string;
+  type: string;
+  templateId?: string;
+  title: string;
+  createdAt: string;
+  createdBy?: string;
+  summary: string;
+  colorClass: string;
+  icon: typeof FileText;
+  event?: ClinicalEvent;
+  isInitialHc?: boolean;
+  isDirectSolicitud?: boolean;
+}
+
+function formatDateTimeShort(iso?: string): string {
+  if (!iso) return 'Reciente';
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString('es-MX', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
+
 export function PatientVisitHub({
   patient,
   theme,
+  readOnly: _readOnly = false,
   onOpenTab,
   onSave,
   profile,
 }: Props) {
   const missingHc = !hasHistoriaClinicaInicial(patient);
-
   const { text: alergiasTexto, isAlert: tieneAlergias } = allergyAlertText(patient);
 
-  const { requests: labRequests } = useAuxiliaryRequests(patient.id);
-  const pendingRequests = labRequests.filter(r => r.status === 'pendiente');
+  // Estados para modales de creación/edición de formatos y signos
+  const [isFormatModalOpen, setIsFormatModalOpen] = useState(false);
+  const [selectedFormatId, setSelectedFormatId] = useState<string>('sol_lab');
+  const [showVitalsModal, setShowVitalsModal] = useState(false);
+
+  // Estado local para captura rápida de signos vitales
+  const [vitalsDraft, setVitalsDraft] = useState<SignosVitales>(() => ({
+    ta: patient.signosVitales?.ta || '',
+    fc: patient.signosVitales?.fc || '',
+    fr: patient.signosVitales?.fr || '',
+    temp: patient.signosVitales?.temp || '',
+    satO2: patient.signosVitales?.satO2 || '',
+    glucosa: patient.signosVitales?.glucosa || '',
+    peso: patient.signosVitales?.peso || '',
+    talla: patient.signosVitales?.talla || '',
+  }));
+
+  const handleOpenFormatModal = (formatId: string, initialValues?: Record<string, string>) => {
+    setSelectedFormatId(formatId);
+    if (initialValues) {
+      try {
+        localStorage.setItem(
+          `mediswift_draft_formato_${patient.id}_${formatId}`,
+          JSON.stringify(initialValues),
+        );
+      } catch {}
+    }
+    setIsFormatModalOpen(true);
+  };
+
+  const handleSaveVitals = () => {
+    onSave({
+      id: patient.id,
+      signosVitales: vitalsDraft,
+    });
+    setShowVitalsModal(false);
+  };
+
+  const hcNota = useMemo(
+    () =>
+      parseNotaFromPatient(
+        patient.historiaClinicaNom004,
+        typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
+      ),
+    [patient.historiaClinicaNom004, patient.notaMedica],
+  );
+
+  // Unificación de todos los documentos, solicitudes y notas en orden cronológico descendente
+  const unifiedDocuments = useMemo<UnifiedDocumentRow[]>(() => {
+    const rows: UnifiedDocumentRow[] = [];
+
+    // 1. Eventos clínicos registrados
+    const events = (patient.eventosClinicos || []).filter((e) => !e.deleted);
+    for (const ev of events) {
+      const tplId = mapEventToTemplateId(ev) || '';
+      const summary = summarizeClinicalEventBody(ev);
+      let colorClass = 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700';
+      let icon = FileText;
+
+      if (ev.type === 'solicitud_laboratorio' || tplId === 'sol_lab') {
+        colorClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800';
+        icon = FlaskConical;
+      } else if (ev.type === 'solicitud_radiologia' || tplId === 'sol_imagen') {
+        colorClass = 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border-sky-300 dark:border-sky-800';
+        icon = Activity;
+      } else if (ev.type === 'receta' || tplId === 'nota_receta') {
+        colorClass = 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border-purple-300 dark:border-purple-800';
+        icon = Pill;
+      } else if (ev.type === 'nota_evolucion' || tplId === 'nota_evolucion') {
+        colorClass = 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300 dark:border-blue-800';
+        icon = FileText;
+      } else if (ev.type === 'historia_clinica' || tplId === 'hc' || tplId === 'nota_hc') {
+        colorClass = 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800';
+        icon = ClipboardList;
+      }
+
+      rows.push({
+        id: ev.id,
+        type: ev.type,
+        templateId: tplId,
+        title: ev.title || 'Documento Clínico',
+        createdAt: ev.createdAt,
+        createdBy: ev.createdBy,
+        summary: summary || 'Documento registrado en el expediente clínico.',
+        colorClass,
+        icon,
+        event: ev,
+      });
+    }
+
+    // 2. Historia Clínica inicial (si no está duplicada en los eventos clínicos)
+    const hasHcInEvents = rows.some((r) => r.type === 'historia_clinica' || r.templateId === 'hc' || r.templateId === 'nota_hc');
+    if (!hasHcInEvents && !missingHc) {
+      const summaryHc = [
+        hcNota.motivoConsulta ? `Motivo: ${hcNota.motivoConsulta}` : '',
+        hcNota.diagnostico || patient.diagnostico ? `Dx: ${hcNota.diagnostico || patient.diagnostico}` : '',
+        hcNota.tratamientoPlan ? `Plan: ${hcNota.tratamientoPlan}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      rows.push({
+        id: 'initial-hc',
+        type: 'historia_clinica',
+        templateId: 'nota_hc',
+        title: 'Historia Clínica Oficial (NOM-004)',
+        createdAt: patient.notaMedicaUpdatedAt || patient.fechaIngreso || new Date().toISOString(),
+        summary: summaryHc || 'Historia clínica inicial registrada.',
+        colorClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800',
+        icon: ClipboardList,
+        isInitialHc: true,
+      });
+    }
+
+    // 3. Solicitud directa de Laboratorio (si existe en patient.solicitudes.lab y no está en eventos)
+    const hasLabInEvents = rows.some((r) => r.type === 'solicitud_laboratorio' || r.templateId === 'sol_lab');
+    if (!hasLabInEvents && patient.solicitudes?.lab) {
+      rows.push({
+        id: 'direct-sol-lab',
+        type: 'solicitud_laboratorio',
+        templateId: 'sol_lab',
+        title: 'Solicitud de Laboratorio',
+        createdAt: patient.fechaIngreso || new Date().toISOString(),
+        summary: `Estudios: ${patient.solicitudes.lab}${patient.solicitudes.labNotas ? ` · Indicaciones: ${patient.solicitudes.labNotas}` : ''}`,
+        colorClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800',
+        icon: FlaskConical,
+        isDirectSolicitud: true,
+      });
+    }
+
+    // 4. Solicitud directa de Imagenología (si existe en patient.solicitudes.imaging y no está en eventos)
+    const hasImgInEvents = rows.some((r) => r.type === 'solicitud_radiologia' || r.templateId === 'sol_imagen');
+    if (!hasImgInEvents && patient.solicitudes?.imaging) {
+      rows.push({
+        id: 'direct-sol-imaging',
+        type: 'solicitud_radiologia',
+        templateId: 'sol_imagen',
+        title: 'Solicitud de Imagenología',
+        createdAt: patient.fechaIngreso || new Date().toISOString(),
+        summary: `Estudios: ${patient.solicitudes.imaging}${patient.solicitudes.imagingNotas ? ` · Notas: ${patient.solicitudes.imagingNotas}` : ''}`,
+        colorClass: 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border-sky-300 dark:border-sky-800',
+        icon: Activity,
+        isDirectSolicitud: true,
+      });
+    }
+
+    // Ordenar de forma estrictamente cronológica descendente (lo más nuevo al principio)
+    return rows.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }, [patient, missingHc, hcNota]);
+
+  const handlePrintDocument = (row: UnifiedDocumentRow) => {
+    if (row.isInitialHc) {
+      printAcheSwiftHistoriaClinica(patient, hcNota, profile);
+      return;
+    }
+    if (row.event) {
+      printOfficialByEventType(patient, row.event.type, { profile, event: row.event });
+      return;
+    }
+    if (row.templateId) {
+      const vals: Record<string, string> = {};
+      if (row.templateId === 'sol_lab' && patient.solicitudes?.lab) {
+        vals.estudios = patient.solicitudes.lab;
+        vals.indicacionesMuestra = patient.solicitudes.labNotas || '';
+      } else if (row.templateId === 'sol_imagen' && patient.solicitudes?.imaging) {
+        vals.estudios = patient.solicitudes.imaging;
+        vals.indicacionesPreparacion = patient.solicitudes.imagingNotas || '';
+      }
+      printOfficialByTemplateId(patient, row.templateId, vals, { profile, nota: hcNota });
+    }
+  };
+
+  const handleEditDocument = (row: UnifiedDocumentRow) => {
+    if (row.isInitialHc) {
+      onOpenTab('nota');
+      return;
+    }
+    if (row.event) {
+      const tplId = mapEventToTemplateId(row.event) || 'sol_lab';
+      const vals = extractEventTemplateValues(row.event);
+      handleOpenFormatModal(tplId, vals || undefined);
+      return;
+    }
+    if (row.templateId) {
+      handleOpenFormatModal(row.templateId);
+    }
+  };
 
   return (
-    <div className={`p-6 md:p-8 rounded-2xl border mb-6 flex flex-col gap-6 ${theme.panel}`}>
+    <div className="space-y-5 pb-12">
+      {/* Alerta de Historia Clínica Inicial Faltante */}
       {missingHc && (
         <div
-          className="px-4 py-3 bg-amber-500 text-mdc-navy text-sm font-semibold flex flex-wrap items-center justify-between gap-2 rounded-xl shadow-sm"
+          className="px-4 py-3 bg-amber-500 text-slate-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2 rounded-2xl shadow-sm animate-in fade-in"
           role="alert"
         >
           <span className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={2} />
-            Falta la nota médica inicial (historia clínica). Debe completarse para cumplir con la normatividad.
+            Falta la nota médica inicial (historia clínica). Debe completarse para cumplir con la NOM-004.
           </span>
+          <button
+            type="button"
+            onClick={() => onOpenTab('nota')}
+            className="px-3 py-1.5 rounded-xl bg-slate-950 text-white text-xs font-black hover:bg-slate-800 transition"
+          >
+            Llenar Historia Clínica
+          </button>
         </div>
       )}
 
-      {/* Main Massive Button */}
-      <div className="flex flex-col items-center py-4">
-        <h2 className={`text-2xl md:text-3xl font-black mb-6 ${theme.text}`}>Resumen Clínico Ejecutivo</h2>
-        <button
-          onClick={() => onOpenTab('nota')}
-          className="w-full md:w-3/4 lg:w-2/3 py-5 md:py-6 rounded-2xl bg-mdc-blue hover:bg-blue-700 active:bg-blue-800 text-white font-black text-lg md:text-xl shadow-xl transition-all hover:-translate-y-1 active:translate-y-0 flex items-center justify-center gap-3 border-b-4 border-blue-900"
-        >
-          <FileText className="w-7 h-7 md:w-8 md:h-8" />
-          ABRIR EXPEDIENTE / HOJA CLÍNICA
-        </button>
-        <p className={`mt-4 text-sm md:text-base font-medium ${theme.muted} text-center max-w-xl`}>
-          Acceda a la hoja de evolución para registrar notas, indicar medicamentos o dar de alta al paciente.
-        </p>
-      </div>
-
-      {/* Apartado abierto con lo que se ha documentado del paciente */}
-      <PatientDocumentedRecordsPanel
-        patient={patient}
-        profile={profile}
-        theme={theme}
-        onSavePatient={onSave}
-        onOpenFormat={(fmtId) => {
-          onOpenTab('nota');
-          setTimeout(() => {
-            window.dispatchEvent(
-              new CustomEvent('mediswift:open-format', {
-                detail: { patientId: patient.id, formatId: fmtId },
-              }),
-            );
-          }, 80);
-        }}
-        defaultExpanded={true}
-      />
-
-      <hr className={`border-t-2 ${theme.border} opacity-50`} />
-
-      {/* Vitals, Status, Allergies, Pending */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        {/* Status / Bed */}
-        <div className={`p-5 rounded-2xl border ${theme.panelAlt} flex flex-col gap-3 shadow-sm`}>
-          <div className="flex items-center gap-2 text-mdc-blue dark:text-blue-300 font-black uppercase text-xs tracking-wider">
-            <ClipboardList className="w-4 h-4" />
-            Estado de Atención
-          </div>
-          <div className={`text-xl font-black ${theme.text}`}>
-            {patient.estado}
-          </div>
-          <div className={`text-sm font-semibold ${theme.muted}`}>
-            {patient.camaLabel || patient.areaId ? `Ubicación: ${patient.camaLabel || patient.areaId}` : 'Sin cama asignada'}
-          </div>
-          {patient.id && (
-            <div className={`text-xs font-mono mt-1 ${theme.muted} opacity-70`}>
-              Folio: {patient.id.slice(0, 8).toUpperCase()}
-            </div>
-          )}
-        </div>
-
-        {/* Allergies */}
-        <div className={`p-5 rounded-2xl border ${tieneAlergias ? 'bg-red-50/80 border-red-200 dark:bg-red-900/20 dark:border-red-800/50' : theme.panelAlt} flex flex-col gap-3 shadow-sm transition-colors`}>
-          <div className={`flex items-center gap-2 font-black uppercase text-xs tracking-wider ${tieneAlergias ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
-            <AlertTriangle className="w-4 h-4" />
-            Alergias
-          </div>
-          <div className={`text-xl font-black ${tieneAlergias ? 'text-red-800 dark:text-red-300' : theme.text} break-words`}>
-            {tieneAlergias ? alergiasTexto : 'Sin alergias conocidas'}
-          </div>
-        </div>
-
-        {/* Vitals */}
-        <div className={`p-5 rounded-2xl border ${theme.panelAlt} flex flex-col gap-3 shadow-sm`}>
-          <div className="flex items-center gap-2 text-mdc-teal dark:text-teal-400 font-black uppercase text-xs tracking-wider">
-            <Activity className="w-4 h-4" />
-            Últimos Signos Vitales
-          </div>
-          {patient.signosVitales ? (
-            <div className={`text-sm font-bold ${theme.text} grid grid-cols-2 gap-y-2 gap-x-1`}>
-              <div><span className={`font-medium ${theme.muted}`}>TA:</span> {patient.signosVitales.ta || '--'}</div>
-              <div><span className={`font-medium ${theme.muted}`}>FC:</span> {patient.signosVitales.fc || '--'}</div>
-              <div><span className={`font-medium ${theme.muted}`}>Temp:</span> {patient.signosVitales.temp || '--'}</div>
-              <div><span className={`font-medium ${theme.muted}`}>O2:</span> {patient.signosVitales.satO2 || '--'}</div>
-            </div>
-          ) : (
-            <div className={`text-sm font-semibold ${theme.muted} italic`}>No registrados</div>
-          )}
-        </div>
-
-        {/* Pending Orders */}
-        <div className={`p-5 rounded-2xl border ${theme.panelAlt} flex flex-col gap-3 shadow-sm`}>
-          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-black uppercase text-xs tracking-wider">
-            <Clock className="w-4 h-4" />
-            Pendientes del Turno
-          </div>
-          <div className={`text-sm font-semibold ${theme.text}`}>
-            {pendingRequests.length > 0 ? (
-              <ul className="list-disc pl-4 space-y-1">
-                {pendingRequests.slice(0, 3).map(r => (
-                  <li key={r.id} className="truncate">{r.type === 'laboratorio' ? 'Lab: ' : 'Img: '}{r.studies.join(', ')}</li>
-                ))}
-                {pendingRequests.length > 3 && <li className={`italic ${theme.muted} text-xs mt-2`}>y {pendingRequests.length - 3} más...</li>}
-              </ul>
-            ) : (
-              <span className={`italic ${theme.muted}`}>Sin estudios pendientes.</span>
+      {/* Encabezado Principal / Banner de Portada */}
+      <div className={`p-5 md:p-6 rounded-3xl border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 ${theme.panel}`}>
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className={`text-xl md:text-2xl font-black ${theme.text} tracking-tight truncate`}>
+              Portada de {patient.nombre || 'Paciente'}
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-blue-200 text-xs font-black uppercase border border-blue-300 dark:border-blue-800">
+              {patient.estado || 'Ambulatorio'}
+            </span>
+            {patient.id && (
+              <span className={`text-xs font-mono font-bold ${theme.muted}`}>
+                Folio: {patient.id.slice(0, 8).toUpperCase()}
+              </span>
             )}
           </div>
+          <p className={`text-xs md:text-sm font-medium ${theme.muted}`}>
+            Panel de control ejecutivo del paciente: emita solicitudes, consulte notas y acceda a todo su historial sin cambiar de pestaña.
+          </p>
+        </div>
+
+        {/* Botón Destacado para abrir el Expediente Completo */}
+        <button
+          type="button"
+          onClick={() => onOpenTab('nota')}
+          className="px-5 py-3 rounded-2xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white font-black text-sm shadow-md transition-all hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+        >
+          <FileText className="w-4 h-4 text-cyan-300" />
+          <span>Abrir Expediente Completo</span>
+        </button>
+      </div>
+
+      {/* Menú de Acciones Rápidas (Solicitar y Llenar Formatos) */}
+      <div className={`p-4 md:p-5 rounded-3xl border shadow-sm ${theme.panelAlt}`}>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
+            <Plus className="w-4 h-4" />
+            Acciones Rápidas del Paciente
+          </span>
+          <span className={`text-[11px] font-semibold ${theme.muted}`}>
+            Haga clic para generar una orden o formato oficial
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <button
+            type="button"
+            onClick={() => handleOpenFormatModal('sol_lab')}
+            className="p-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+          >
+            <FlaskConical className="w-5 h-5 text-emerald-200" />
+            <span className="text-xs font-black">+ Solicitud Lab</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenFormatModal('sol_imagen')}
+            className="p-3 rounded-2xl bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+          >
+            <Activity className="w-5 h-5 text-sky-200" />
+            <span className="text-xs font-black">+ Solicitud Imagen</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenFormatModal('nota_receta')}
+            className="p-3 rounded-2xl bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+          >
+            <Pill className="w-5 h-5 text-purple-200" />
+            <span className="text-xs font-black">+ Receta Médica</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenFormatModal('nota_evolucion')}
+            className="p-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+          >
+            <FileText className="w-5 h-5 text-blue-200" />
+            <span className="text-xs font-black">+ Nota Evolución</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenFormatModal('sol_interconsulta')}
+            className="p-3 rounded-2xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+          >
+            <Folder className="w-5 h-5 text-slate-300" />
+            <span className="text-xs font-black">+ Otros Formatos</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setVitalsDraft({
+                ta: patient.signosVitales?.ta || '',
+                fc: patient.signosVitales?.fc || '',
+                fr: patient.signosVitales?.fr || '',
+                temp: patient.signosVitales?.temp || '',
+                satO2: patient.signosVitales?.satO2 || '',
+                glucosa: patient.signosVitales?.glucosa || '',
+                peso: patient.signosVitales?.peso || '',
+                talla: patient.signosVitales?.talla || '',
+              });
+              setShowVitalsModal(true);
+            }}
+            className="p-3 rounded-2xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+          >
+            <Heart className="w-5 h-5 text-teal-200" />
+            <span className="text-xs font-black">+ Signos Vitales</span>
+          </button>
         </div>
       </div>
+
+      {/* Tarjetas Compactas: Signos Vitales, Alergias y Ubicación */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        {/* Tarjeta 1: Signos Vitales */}
+        <div className={`p-4 rounded-2xl border ${theme.panelAlt} flex flex-col justify-between gap-3 shadow-xs`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1.5">
+              <Activity className="w-4 h-4" />
+              Signos Vitales Actuales
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setVitalsDraft({
+                  ta: patient.signosVitales?.ta || '',
+                  fc: patient.signosVitales?.fc || '',
+                  fr: patient.signosVitales?.fr || '',
+                  temp: patient.signosVitales?.temp || '',
+                  satO2: patient.signosVitales?.satO2 || '',
+                  glucosa: patient.signosVitales?.glucosa || '',
+                  peso: patient.signosVitales?.peso || '',
+                  talla: patient.signosVitales?.talla || '',
+                });
+                setShowVitalsModal(true);
+              }}
+              className="text-[11px] font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer flex items-center gap-1"
+            >
+              <Edit3 className="w-3 h-3" /> Registrar
+            </button>
+          </div>
+          {patient.signosVitales ? (
+            <div className={`text-xs font-bold ${theme.text} grid grid-cols-3 gap-2`}>
+              <div className="p-1.5 rounded-lg bg-white/60 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>T/A</span>
+                <span>{patient.signosVitales.ta || '--'}</span>
+              </div>
+              <div className="p-1.5 rounded-lg bg-white/60 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>FC</span>
+                <span>{patient.signosVitales.fc || '--'} bpm</span>
+              </div>
+              <div className="p-1.5 rounded-lg bg-white/60 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>FR</span>
+                <span>{patient.signosVitales.fr || '--'} rpm</span>
+              </div>
+              <div className="p-1.5 rounded-lg bg-white/60 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>Temp</span>
+                <span>{patient.signosVitales.temp ? `${patient.signosVitales.temp} °C` : '--'}</span>
+              </div>
+              <div className="p-1.5 rounded-lg bg-white/60 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>SpO2</span>
+                <span>{patient.signosVitales.satO2 ? `${patient.signosVitales.satO2} %` : '--'}</span>
+              </div>
+              <div className="p-1.5 rounded-lg bg-white/60 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>Glucosa</span>
+                <span>{patient.signosVitales.glucosa ? `${patient.signosVitales.glucosa} mg` : '--'}</span>
+              </div>
+            </div>
+          ) : (
+            <div className={`text-xs italic ${theme.muted}`}>Sin signos vitales registrados aún.</div>
+          )}
+        </div>
+
+        {/* Tarjeta 2: Alergias */}
+        <div className={`p-4 rounded-2xl border ${tieneAlergias ? 'bg-red-50/80 border-red-200 dark:bg-red-950/20 dark:border-red-800/50' : theme.panelAlt} flex flex-col justify-between gap-3 shadow-xs`}>
+          <div className="flex items-center gap-2">
+            <span className={`text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${tieneAlergias ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+              <AlertTriangle className="w-4 h-4" />
+              Alergias y Contraindicaciones
+            </span>
+          </div>
+          <p className={`text-sm font-bold ${tieneAlergias ? 'text-red-800 dark:text-red-200' : theme.text} break-words`}>
+            {tieneAlergias ? alergiasTexto : 'Sin alergias conocidas'}
+          </p>
+          <span className={`text-[11px] ${theme.muted}`}>
+            {tieneAlergias ? 'Precaución extrema al prescribir medicamentos.' : 'Expediente verificado.'}
+          </span>
+        </div>
+
+        {/* Tarjeta 3: Ubicación y Estado */}
+        <div className={`p-4 rounded-2xl border ${theme.panelAlt} flex flex-col justify-between gap-3 shadow-xs`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
+              <ClipboardList className="w-4 h-4" />
+              Ubicación y Estado Clínico
+            </span>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 font-bold">
+              ID: {patient.id.slice(0, 8)}
+            </span>
+          </div>
+          <div className="space-y-1">
+            <div className={`text-base font-black ${theme.text}`}>
+              {patient.camaLabel || patient.areaId ? `Cama: ${patient.camaLabel || patient.areaId}` : 'Sin cama asignada'}
+            </div>
+            <div className={`text-xs font-semibold ${theme.muted}`}>
+              Modalidad: {patient.hospitalizado ? 'Hospitalizado' : 'Ambulatorio'} · Estado: {patient.estado}
+            </div>
+          </div>
+          <div className={`text-[11px] ${theme.muted}`}>
+            Ingreso: {formatDateTimeShort(patient.fechaIngreso)}
+          </div>
+        </div>
+      </div>
+
+      {/* Tabla Cronológica de Solicitudes y Notas */}
+      <div className={`rounded-3xl border shadow-sm overflow-hidden ${theme.panel}`}>
+        <div className="p-4 sm:px-6 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className={`text-base font-black ${theme.text} flex items-center gap-2`}>
+              <Clock className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400" />
+              Historial Cronológico de Solicitudes y Notas
+            </h2>
+            <p className={`text-xs ${theme.muted}`}>
+              Resumen ordenado por fecha de emisión para control directo y expedito de órdenes clínicas.
+            </p>
+          </div>
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#0B2F64]/10 dark:bg-white/10 text-[#0B2F64] dark:text-cyan-300">
+            {unifiedDocuments.length} documento{unifiedDocuments.length === 1 ? '' : 's'} emitido{unifiedDocuments.length === 1 ? '' : 's'}
+          </span>
+        </div>
+
+        {unifiedDocuments.length === 0 ? (
+          <div className="p-10 text-center space-y-3">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+              <FileText className="w-6 h-6" />
+            </div>
+            <p className={`text-sm font-bold ${theme.text}`}>
+              No se han emitido solicitudes o notas para este paciente todavía.
+            </p>
+            <p className={`text-xs ${theme.muted} max-w-md mx-auto`}>
+              Utilice los botones de acción rápida de arriba para generar una Solicitud de Laboratorio, Imagenología, Receta Médica o Nota de Evolución.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-800/50 text-slate-700 dark:text-slate-300 font-black">
+                  <th scope="col" className="py-3 px-4 w-[180px]">
+                    Fecha y Hora
+                  </th>
+                  <th scope="col" className="py-3 px-4 w-[210px]">
+                    Tipo de Documento
+                  </th>
+                  <th scope="col" className="py-3 px-4">
+                    Resumen de Contenido
+                  </th>
+                  <th scope="col" className="py-3 px-4 w-[190px] text-right">
+                    Acciones
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {unifiedDocuments.map((row) => {
+                  const BadgeIcon = row.icon;
+                  const isLocked = row.event ? documentLockState(row.event.createdAt) === 'locked' : false;
+
+                  return (
+                    <tr
+                      key={row.id}
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                    >
+                      {/* 1. Fecha y Hora */}
+                      <td className="py-3 px-4 align-top">
+                        <div className="font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                          {formatDateTimeShort(row.createdAt)}
+                        </div>
+                        {row.event && (
+                          <div className="text-[10px] mt-0.5 font-bold">
+                            {isLocked ? (
+                              <span className="text-slate-400 flex items-center gap-0.5">
+                                <Lock className="w-2.5 h-2.5" /> NOM-004
+                              </span>
+                            ) : (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                {formatGraceRemaining(row.event.createdAt)}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {row.createdBy && (
+                          <div className={`text-[10px] truncate max-w-[150px] ${theme.muted}`}>
+                            {row.createdBy}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* 2. Tipo de Documento */}
+                      <td className="py-3 px-4 align-top">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-black uppercase border ${row.colorClass}`}
+                        >
+                          <BadgeIcon className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{row.title}</span>
+                        </span>
+                      </td>
+
+                      {/* 3. Resumen de Contenido */}
+                      <td className="py-3 px-4 align-top">
+                        <p className={`font-medium line-clamp-3 leading-relaxed ${theme.text}`}>
+                          {row.summary}
+                        </p>
+                      </td>
+
+                      {/* 4. Acciones */}
+                      <td className="py-3 px-4 align-top text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5 justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handlePrintDocument(row)}
+                            className="px-2.5 py-1.5 rounded-xl bg-[#0B2F64] hover:bg-blue-900 text-white font-bold text-xs flex items-center gap-1 shadow-xs transition active:scale-95 cursor-pointer"
+                            title="Ver e imprimir formato con opción a edición selectiva de datos"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-cyan-300" />
+                            <span>Ver / Imprimir</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleEditDocument(row)}
+                            className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-1 shadow-xs transition active:scale-95 cursor-pointer"
+                            title="Abrir formato para editar"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Editar</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal Editor de Formatos Clínicos Oficiales */}
+      <FormatoEditorModal
+        isOpen={isFormatModalOpen}
+        onClose={() => setIsFormatModalOpen(false)}
+        patient={patient}
+        profile={profile}
+        nota={hcNota}
+        theme={theme}
+        initialFormatId={selectedFormatId}
+        onSavePatient={(patch) => {
+          onSave(patch);
+          setIsFormatModalOpen(false);
+        }}
+      />
+
+      {/* Modal Rápido de Captura de Signos Vitales */}
+      {showVitalsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-5">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Heart className="w-5 h-5 text-teal-600" />
+                <h3 className={`font-black text-base ${theme.text}`}>Registrar Signos Vitales</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowVitalsModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className={`block font-bold mb-1 ${theme.text}`}>T/A (Tensión Arterial)</label>
+                <input
+                  type="text"
+                  placeholder="ej. 120/80"
+                  value={vitalsDraft.ta || ''}
+                  onChange={(e) => setVitalsDraft({ ...vitalsDraft, ta: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className={`block font-bold mb-1 ${theme.text}`}>FC (Frecuencia Cardíaca)</label>
+                <input
+                  type="text"
+                  placeholder="ej. 75 bpm"
+                  value={vitalsDraft.fc || ''}
+                  onChange={(e) => setVitalsDraft({ ...vitalsDraft, fc: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className={`block font-bold mb-1 ${theme.text}`}>FR (Frecuencia Respiratoria)</label>
+                <input
+                  type="text"
+                  placeholder="ej. 18 rpm"
+                  value={vitalsDraft.fr || ''}
+                  onChange={(e) => setVitalsDraft({ ...vitalsDraft, fr: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className={`block font-bold mb-1 ${theme.text}`}>Temperatura (°C)</label>
+                <input
+                  type="text"
+                  placeholder="ej. 36.5"
+                  value={vitalsDraft.temp || ''}
+                  onChange={(e) => setVitalsDraft({ ...vitalsDraft, temp: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className={`block font-bold mb-1 ${theme.text}`}>SpO2 (Sat. Oxígeno %)</label>
+                <input
+                  type="text"
+                  placeholder="ej. 98"
+                  value={vitalsDraft.satO2 || ''}
+                  onChange={(e) => setVitalsDraft({ ...vitalsDraft, satO2: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className={`block font-bold mb-1 ${theme.text}`}>Glucosa Capilar (mg/dL)</label>
+                <input
+                  type="text"
+                  placeholder="ej. 95"
+                  value={vitalsDraft.glucosa || ''}
+                  onChange={(e) => setVitalsDraft({ ...vitalsDraft, glucosa: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className={`block font-bold mb-1 ${theme.text}`}>Peso (kg)</label>
+                <input
+                  type="text"
+                  placeholder="ej. 70"
+                  value={vitalsDraft.peso || ''}
+                  onChange={(e) => setVitalsDraft({ ...vitalsDraft, peso: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className={`block font-bold mb-1 ${theme.text}`}>Talla (cm)</label>
+                <input
+                  type="text"
+                  placeholder="ej. 172"
+                  value={vitalsDraft.talla || ''}
+                  onChange={(e) => setVitalsDraft({ ...vitalsDraft, talla: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowVitalsModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveVitals}
+                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md flex items-center gap-1.5"
+              >
+                <Check className="w-4 h-4" />
+                <span>Guardar Signos Vitales</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

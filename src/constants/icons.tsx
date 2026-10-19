@@ -109,6 +109,8 @@ export const MODULE_ICONS: Record<string, LucideIcon> = {
   receta: Pill,
   consentimiento: ShieldCheck,
   nom004: ClipboardList,
+  actividad: Activity,
+  resultados: Activity,
   finanzas: Wallet,
   informe: Shield,
   tarifario: DollarSign,
