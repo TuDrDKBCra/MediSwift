@@ -27,6 +27,12 @@ const USERNAME_ALIASES: Record<string, string> = {
   'drjose': 'drjosefabiansf',
   'dr.jose': 'drjosefabiansf',
   'josefabian': 'drjosefabiansf',
+  'fabiansf': 'drjosefabiansf',
+  'fabiansf32': 'drjosefabiansf',
+  'tudrdkbcra': 'drjosefabiansf',
+  'salcedo': 'drjosefabiansf',
+  'dr.salcedo': 'drjosefabiansf',
+  'drsalcedo': 'drjosefabiansf',
   'dr.beltranh': 'drbeltranh',
   'dr.colosiobr': 'drcolosiobr',
   'drarturoo': 'dr.arturoo',
@@ -41,6 +47,9 @@ const USERNAME_ALIASES: Record<string, string> = {
 export function usernameToInstitutionalEmail(identifier: string): string {
   let clean = identifier.trim().toLowerCase();
   clean = clean.replace(/\s+/g, '');
+  if (clean === 'fabiansf32@gmail.com') {
+    return `drjosefabiansf@${INSTITUTIONAL_EMAIL_DOMAIN}`;
+  }
   if (clean.includes('@')) {
     const [userPart, domainPart] = clean.split('@');
     const resolvedUser = USERNAME_ALIASES[userPart] || userPart;
