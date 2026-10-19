@@ -296,16 +296,26 @@ export function useAuth() {
       try {
         userCred = await signInWithEmailAndPassword(auth, targetEmail, password);
       } catch (signInErr: unknown) {
-        const code = (signInErr as { code?: string }).code;
-        // Si es el usuario bootstrap inicial (admin) y aún no existe en Auth, crearlo en el momento
-        if (isBootstrap && (code === 'auth/user-not-found' || code === 'auth/invalid-credential')) {
+        // En móviles, el teclado o autocompletado suele agregar un espacio al final de la contraseña
+        if (password !== password.trim()) {
           try {
-            userCred = await createUserWithEmailAndPassword(auth, targetEmail, password);
+            userCred = await signInWithEmailAndPassword(auth, targetEmail, password.trim());
           } catch {
+            // Continuar con el flujo de error original
+          }
+        }
+        if (!userCred) {
+          const code = (signInErr as { code?: string }).code;
+          // Si es el usuario bootstrap inicial (admin) y aún no existe en Auth, crearlo en el momento
+          if (isBootstrap && (code === 'auth/user-not-found' || code === 'auth/invalid-credential')) {
+            try {
+              userCred = await createUserWithEmailAndPassword(auth, targetEmail, password.trim());
+            } catch {
+              throw signInErr;
+            }
+          } else {
             throw signInErr;
           }
-        } else {
-          throw signInErr;
         }
       }
 

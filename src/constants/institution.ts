@@ -20,17 +20,38 @@ export function isInstitutionalEmail(email: string): boolean {
   return INSTITUTIONAL_EMAIL_PATTERN.test(normalizeInstitutionalEmail(email));
 }
 
+const USERNAME_ALIASES: Record<string, string> = {
+  'dr.josefabiansf': 'drjosefabiansf',
+  'drjosefabian': 'drjosefabiansf',
+  'dr.josefabian': 'drjosefabiansf',
+  'drjose': 'drjosefabiansf',
+  'dr.jose': 'drjosefabiansf',
+  'josefabian': 'drjosefabiansf',
+  'dr.beltranh': 'drbeltranh',
+  'dr.colosiobr': 'drcolosiobr',
+  'drarturoo': 'dr.arturoo',
+  'administrador': 'admin',
+  'administradora': 'admin',
+};
+
 /**
  * Convierte un nombre de usuario (ej. "dr.sanchez" o "admin") a su correo institucional.
  * Si el usuario ya incluye "@", se respeta el correo institucional.
  */
 export function usernameToInstitutionalEmail(identifier: string): string {
-  const clean = identifier.trim().toLowerCase();
+  let clean = identifier.trim().toLowerCase();
+  clean = clean.replace(/\s+/g, '');
   if (clean.includes('@')) {
+    const [userPart, domainPart] = clean.split('@');
+    const resolvedUser = USERNAME_ALIASES[userPart] || userPart;
+    if (domainPart === INSTITUTIONAL_EMAIL_DOMAIN) {
+      return `${resolvedUser}@${INSTITUTIONAL_EMAIL_DOMAIN}`;
+    }
     return clean;
   }
+  const resolved = USERNAME_ALIASES[clean] || clean;
   // Sanitiza caracteres para formar el correo institucional
-  const safeUsername = clean.replace(/[^a-z0-9._-]/g, '');
+  const safeUsername = resolved.replace(/[^a-z0-9._-]/g, '');
   return `${safeUsername || 'usuario'}@${INSTITUTIONAL_EMAIL_DOMAIN}`;
 }
 

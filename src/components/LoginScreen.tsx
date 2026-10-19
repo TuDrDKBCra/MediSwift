@@ -108,7 +108,10 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                 <AlertTriangle className="w-4 h-4" />
               </div>
               <div className="flex-1 min-w-0 space-y-2">
-                <div className="leading-relaxed">{error}</div>
+                <div className="leading-relaxed font-medium">{error}</div>
+                <div className="text-[11px] text-red-300/80 leading-normal">
+                  Verifique que el teclado no haya puesto la primera letra en mayúscula ni agregado un espacio al final.
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -140,12 +143,13 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   type="text"
                   autoComplete="username"
                   autoCapitalize="none"
+                  autoCorrect="off"
                   spellCheck={false}
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition min-h-[46px]"
-                  placeholder="ej. dr.sanchez, recepcion, admin"
+                  placeholder="ej. admin, recepcion, drjosefabiansf"
                 />
               </div>
             </div>
@@ -171,6 +175,9 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
