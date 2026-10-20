@@ -2,6 +2,11 @@
 
 Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwift. Al trabajar en este repositorio, DEBES seguir estas reglas rigurosamente.
 
+
+## 0. Término Unificado "Swifts" y Prioridad AcheSwift-First
+- **Término "Swifts" / "Los Swifts" / "Swift"**: Hace referencia unificada a **ambos programas (MediSwift y AcheSwift)** para todas las ediciones sobre elementos, lógicas o componentes compartidos.
+- **AcheSwift-First**: AcheSwift es la interfaz principal para el diseño, estructura y funciones de la historia clínica. Todo cambio se prioriza e implementa primero en AcheSwift y después se adapta a MediSwift.
+
 ## 1. Diseño de Interfaz (UI), Branding y AcheSwift
 - **Marca Oficial por Defecto**: La marca y producto maestro es **MediSwift** / **MediSwift Clinical Platform**. Nunca usar por defecto el nombre "Hospital Médica de la Ciudad" en ejemplos, consolas o maquetas a menos que José lo pida explícitamente.
 - **Integración de Logotipos (Zero-Box Policy)**: PROHIBIDO poner cajas, tarjetas o píldoras blancas artificiales a los logotipos. Deben ser 100% transparentes, adaptando el color de sus letras o mediante degradados sutiles en el fondo de la barra de la app (ambient glow).

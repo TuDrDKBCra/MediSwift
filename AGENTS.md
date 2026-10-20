@@ -4,6 +4,12 @@ José escribe en español informal. Responde en español claro, con los pasos qu
 
 Abre Grok desde esta carpeta (`C:\Users\Jose\Desktop\Proyectos\MedicaCiudad`) para que estas reglas carguen.
 
+## Regla Maestra: "Swifts" / "Los Swifts" / "Swift" y Prioridad AcheSwift-First
+- **Término Unificado**: Cuando José mencione "swifts", "los swifts" o "swift", se refiere estrictamente a **ambos programas de manera unificada (MediSwift y AcheSwift)** para cualquier edición en lo que compartan o tengan en común.
+- **Prioridad AcheSwift-First**: Todo cambio en diseño, estructura, plantillas o funciones de la historia clínica se prioriza y ejecuta **inicialmente en AcheSwift** (directorio principal `c:\Users\Jose\OneDrive\Desktop\ache-swift\` y réplica `public/ache-swift/`).
+- **Adaptación a MediSwift**: Una vez validado en AcheSwift, el cambio se adapta e integra fielmente en MediSwift (`src/components/clinical/`, etc.), manteniendo paridad absoluta.
+- **AcheSwift como Interfaz Principal**: AcheSwift es la interfaz maestra para el diseño, estructura, maquetación y funciones del expediente clínico.
+
 ## Cómo leer una orden
 
 Traduce la frase a una labor y no mezcles labores en el mismo cambio.
