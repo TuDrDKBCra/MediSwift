@@ -11,7 +11,7 @@ interface Props {
 
 export const ConfirmationModal: FC<Props> = ({ title, message, onConfirm, onCancel, theme }) => (
   <div
-    className="fixed inset-0 bg-mdc-navy/50 flex items-center justify-center z-50 p-4"
+    className="fixed inset-0 bg-mdc-navy/50 flex items-center justify-center z-[80] p-4"
     role="alertdialog"
     aria-modal="true"
     aria-labelledby="confirm-title"

@@ -113,7 +113,13 @@ function Letterhead({ title, sub }: { title: string; sub?: string }) {
   const tagline = inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
   return (
     <div className="as-header">
-      <img src={logo} alt={name} style={{ maxHeight: '72px', width: 'auto', objectFit: 'contain' }} />
+      <div className="flex justify-center mb-1">
+        <img
+          src={logo}
+          alt={name}
+          style={{ height: '98px', maxHeight: '105px', maxWidth: '380px', width: 'auto', objectFit: 'contain' }}
+        />
+      </div>
       <h2>{title}</h2>
       <p>
         {name}{tagline ? ` — ${tagline}` : ''}

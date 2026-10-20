@@ -68,8 +68,11 @@ const ACHE_SWIFT_EVOL_CSS = `
     margin-bottom: 10px;
   }
   .header .logo-box img {
-    height: 75px;
+    height: 98px;
+    max-height: 105px;
+    max-width: 380px;
     width: auto;
+    object-fit: contain;
     display: inline-block;
   }
   .header h2 {

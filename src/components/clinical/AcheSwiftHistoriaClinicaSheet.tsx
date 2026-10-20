@@ -104,7 +104,7 @@ export function AcheSwiftHistoriaClinicaSheet({
           <img
             src={activeLogo}
             alt={activeName}
-            style={{ maxHeight: '72px', width: 'auto', objectFit: 'contain' }}
+            style={{ height: '98px', maxHeight: '105px', maxWidth: '380px', width: 'auto', objectFit: 'contain' }}
           />
         </div>
         <h2>HISTORIA CLÍNICA</h2>

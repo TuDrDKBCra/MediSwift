@@ -20,22 +20,22 @@ export const INSTITUTION_CHANGED_EVENT = 'ache_swift:institution_changed';
 
 export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
   {
+    id: 'medicaciudad',
+    name: 'Hospital Médica de la Ciudad',
+    logoUrl: '/assets/logo-medicaciudad.png',
+    templateId: 'hc',
+    address: 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
+    phone: 'Tel. 686 552 5220',
+    tagline: 'Urgencias 24 hrs · Mexicali, B.C.',
+  },
+  {
     id: 'mediswift-general',
     name: 'MediSwift Clinical Platform · Consultorio Privado',
-    logoUrl: '/mediswift-logo.png',
+    logoUrl: '/logo-mediswift.png',
     templateId: 'hc',
     address: 'Consultorio Médico Especializado',
     phone: '',
     tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
-  },
-  {
-    id: 'medicaciudad',
-    name: HOSPITAL_NAME,
-    logoUrl: HOSPITAL_LOGO_BASE64,
-    templateId: 'hc',
-    address: HOSPITAL_ADDRESS,
-    phone: HOSPITAL_PHONE,
-    tagline: HOSPITAL_TAGLINE.split('—')[0].trim(),
   },
 ];
 
@@ -140,19 +140,14 @@ class ClinicalInstitutionService {
 
     try {
       const scopedActiveId = localStorage.getItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`);
-      if (scopedActiveId) {
+      if (scopedActiveId && scopedActiveId !== 'mediswift-general') {
         const found = list.find((i) => i.id === scopedActiveId);
         if (found) return found;
       }
     } catch {}
 
-    if (tenantId === 'mediswift-flagship') {
-      const general = list.find((i) => i.id === 'mediswift-general');
-      if (general) return general;
-    } else {
-      const match = list.find((i) => i.id === tenantId);
-      if (match) return match;
-    }
+    const med = list.find((i) => i.id === 'medicaciudad');
+    if (med) return med;
 
     return list[0] || DEFAULT_CLINICAL_INSTITUTIONS[0];
   }
