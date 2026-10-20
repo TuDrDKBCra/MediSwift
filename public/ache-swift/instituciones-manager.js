@@ -66,6 +66,19 @@
   function getDefaults() {
     return [
       {
+        id: 'mediswift-general',
+        name: 'MediSwift Clinical Platform',
+        logoUrl: '/mediswift-logo.png',
+        templateId: 'hc',
+        address: 'Consultorio y Hospital General',
+        phone: '',
+        tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+        clues: 'BCSMS000720',
+        accentColor: '#0B2F64',
+        paperMargin: 'normal',
+        topMarginMm: 0,
+      },
+      {
         id: 'medicaciudad',
         name: 'Hospital Médica de la Ciudad',
         logoUrl: getDefaultLogoSrc(),
@@ -73,15 +86,10 @@
         address: 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
         phone: 'Tel. 686 552 5220',
         tagline: 'Urgencias 24 hrs · Mexicali, B.C.',
-      },
-      {
-        id: 'mediswift-general',
-        name: 'MediSwift Clinical Platform · Consultorio Privado',
-        logoUrl: '/mediswift-logo.png',
-        templateId: 'hc',
-        address: 'Consultorio Médico Especializado',
-        phone: '',
-        tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+        clues: 'BCSMS000720',
+        accentColor: '#1F4E79',
+        paperMargin: 'normal',
+        topMarginMm: 0,
       },
     ];
   }
@@ -232,12 +240,12 @@
       bar.innerHTML =
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
         '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Colapsar o expandir barra lateral izquierda">☰ Panel</button>' +
-        '<span style="font-size:11.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;display:inline-flex;align-items:center;gap:5px;">🏥 Institución / Hospital:</span>' +
+        '<span style="font-size:11.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;display:inline-flex;align-items:center;gap:5px;">Institución / Hospital:</span>' +
         '<select id="ache_inst_select" aria-label="Elegir hospital o institución" style="padding:5px 10px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;cursor:pointer;max-width:300px;position:relative;z-index:141;"></select>' +
         '<span id="ache_inst_tpl_badge" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-family:monospace;"></span>' +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px;">' +
-        '<button type="button" id="ache_btn_edit_inst" style="padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;font-size:11px;font-weight:700;cursor:pointer;">✏️ Configurar actual</button>' +
+        '<button type="button" id="ache_btn_edit_inst" style="padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;font-size:11px;font-weight:700;cursor:pointer;">Configurar actual</button>' +
         '<button type="button" id="ache_btn_new_inst" style="padding:5px 11px;border-radius:6px;border:none;background:#0284c7;color:#ffffff;font-size:11px;font-weight:700;cursor:pointer;">＋ Definir Institución</button>' +
         '</div>';
       printArea.parentNode.insertBefore(bar, printArea);
@@ -303,7 +311,7 @@
       '<div class="publish-modal" style="width:min(620px,96vw);max-height:92vh;display:flex;flex-direction:column;padding:20px;box-sizing:border-box;background:#fff;border-radius:12px;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:12px;">' +
       '<div>' +
-      '<h3 id="ache_inst_modal_title" style="margin:0;color:#1F4E79;font-size:16px;font-weight:800;">🏥 DEFINIR HOSPITAL O INSTITUCIÓN</h3>' +
+      '<h3 id="ache_inst_modal_title" style="margin:0;color:#1F4E79;font-size:16px;font-weight:800;">DEFINIR HOSPITAL O INSTITUCIÓN</h3>' +
       '<div style="font-size:11px;color:#64748b;margin-top:2px;">Define el nombre, URL/path del logo e ID de plantilla predeterminada para los formatos clínicos</div>' +
       '</div>' +
       '<button type="button" id="ache_inst_modal_close" class="btn-ui muted" style="padding:4px 10px;">✕ Cerrar</button>' +
@@ -318,8 +326,8 @@
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:6px;">' +
       '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">URL, Path o Imagen del Logo Predeterminado</label>' +
       '<div style="display:flex;gap:6px;">' +
-      '<button type="button" id="ache_inst_paste_btn" style="padding:3px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">📋 Pegar URL / Imagen</button>' +
-      '<label style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">📁 Archivo<input type="file" id="ache_inst_file_in" accept="image/*" style="display:none;"></label>' +
+      '<button type="button" id="ache_inst_paste_btn" style="padding:3px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">Pegar URL / Imagen</button>' +
+      '<label style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">Archivo<input type="file" id="ache_inst_file_in" accept="image/*" style="display:none;"></label>' +
       '</div>' +
       '</div>' +
       '<input type="text" id="ache_inst_logo" placeholder="Pega https://..., /ruta/logo.png, C:\\ruta\\logo.png o usa Ctrl+V con una imagen" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-family:monospace;">' +
@@ -635,6 +643,7 @@
   window.AcheInstituciones = {
     getInstitutions: getInstitutions,
     getActiveInstitution: getActiveInstitution,
+    getActive: getActiveInstitution,
     setActiveInstitutionById: setActiveInstitutionById,
     openModal: openInstitutionModal,
     refreshUI: refreshUI,

@@ -1,0 +1,701 @@
+/**
+ * Ache-Swift · Clinical Print Suite & Selective Editor
+ * Cumple con NOM-004-SSA3-2012 y NOM-024-SSA3-2012
+ * 
+ * Funcionalidades:
+ * 1. Edición selectiva en vista previa de impresión (solo campos de información capturada, no encabezados ni formato).
+ * 2. Bloqueado por defecto; desbloqueable mediante botón superior "Desbloquear y Editar".
+ * 3. Temporizador de 15 minutos con cuenta regresiva. Al expirar, se bloquea permanentemente por NOM-004.
+ * 4. Guardado permanente de ediciones secundarias hacia el expediente y estado general.
+ * 5. Impresión de Laboratorio Clínico paramétrico y narrativo adaptado a la institución.
+ * 6. Interpretación radiológica para estudios de imagenología (Técnica, Hallazgos, Conclusión, BI-RADS) adaptada al hospital.
+ * 7. Estricta política Zero-Emoji en botones y controles.
+ */
+
+(function (global) {
+  'use strict';
+
+  var FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function getHospitalConfig() {
+    try {
+      if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
+        var inst = global.AcheInstituciones.getActive();
+        if (inst) {
+          return {
+            institutionName: inst.name || 'MediSwift Clinical Platform',
+            logoUrl: inst.logoUrl || './assets/logo-medicaciudad.png',
+            address: inst.address || '',
+            phone: inst.phone || '',
+            tagline: inst.tagline || 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+            clues: inst.clues || 'BCSMS000720',
+            accentColor: inst.accentColor || '#0B2F64',
+            paperMargin: inst.paperMargin || 'normal',
+            topMarginMm: Number(inst.topMarginMm) || 0
+          };
+        }
+      }
+    } catch (e) {}
+
+    return {
+      institutionName: 'MediSwift Clinical Platform',
+      logoUrl: './assets/logo-medicaciudad.png',
+      address: '',
+      phone: '',
+      tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+      clues: 'BCSMS000720',
+      accentColor: '#0B2F64',
+      paperMargin: 'normal',
+      topMarginMm: 0
+    };
+  }
+
+  /**
+   * Genera el Toolbar superior de impresión con temporizador NOM-004 y edición selectiva
+   */
+  function buildPrintToolbarHtml(title, options) {
+    options = options || {};
+    var patientId = options.patientId ? esc(options.patientId) : '';
+    var docType = options.docType ? esc(options.docType) : 'general';
+    var createdAtMs = typeof options.createdAt === 'number'
+      ? options.createdAt
+      : (options.createdAt ? new Date(options.createdAt).getTime() : Date.now());
+    var enableEdit = options.enableInlineEdit !== false;
+
+    return `
+    <style>
+      .print-toolbar-container {
+        position: sticky;
+        top: 0;
+        z-index: 99999;
+        background: #0f172a;
+        color: #f8fafc;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-radius: 8px;
+        margin-bottom: 14px;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      .print-toolbar-badge {
+        background: #0284c7;
+        color: #fff;
+        font-size: 10px;
+        font-weight: 800;
+        padding: 3px 8px;
+        border-radius: 4px;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        white-space: nowrap;
+      }
+      .print-toolbar-title {
+        font-size: 12.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .print-timer-box {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: #1e293b;
+        border: 1px solid #334155;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-family: ui-monospace, monospace;
+        white-space: nowrap;
+      }
+      .print-btn {
+        padding: 6px 14px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: none;
+        transition: all 0.15s ease;
+      }
+      .btn-edit-toggle {
+        background: #1e293b;
+        color: #38bdf8;
+        border: 1px solid #38bdf8;
+      }
+      .btn-edit-toggle:hover {
+        background: #0284c7;
+        color: #fff;
+      }
+      .btn-print-action {
+        background: #0284c7;
+        color: #fff;
+      }
+      .btn-print-action:hover {
+        background: #0369a1;
+      }
+      .btn-close-action {
+        background: #334155;
+        color: #f1f5f9;
+      }
+      .btn-close-action:hover {
+        background: #475569;
+      }
+      .editing-active .editable-clinical-data {
+        outline: 1.5px dashed #0284c7 !important;
+        background-color: rgba(2, 132, 199, 0.07) !important;
+        border-radius: 4px !important;
+        cursor: text !important;
+        min-height: 18px;
+        padding: 2px 6px !important;
+        transition: all 0.15s ease;
+      }
+      .editing-active .editable-clinical-data:focus {
+        outline: 2px solid #0284c7 !important;
+        background-color: rgba(2, 132, 199, 0.14) !important;
+        box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2) !important;
+      }
+      @media print {
+        .print-toolbar-container, .print-alert-box, .no-print {
+          display: none !important;
+        }
+        .editing-active .editable-clinical-data {
+          outline: none !important;
+          background: transparent !important;
+          padding: 0 !important;
+          box-shadow: none !important;
+        }
+      }
+    </style>
+
+    <div class="print-toolbar-container no-print">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <span class="print-toolbar-badge">Documento Oficial</span>
+        <span class="print-toolbar-title">${esc(title)}</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+        <div id="nom004TimerContainer" class="print-timer-box">
+          <span style="color:#94a3b8;">Edición (NOM-004):</span>
+          <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">15:00</span>
+        </div>
+
+        ${enableEdit ? `
+        <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" class="print-btn btn-edit-toggle">
+          Desbloquear y Editar
+        </button>` : ''}
+
+        <button type="button" onclick="window.print()" class="print-btn btn-print-action">
+          Imprimir
+        </button>
+        <button type="button" onclick="window.close()" class="print-btn btn-close-action">
+          Cerrar
+        </button>
+      </div>
+    </div>
+
+    <div id="editAlert" class="print-alert-box no-print" style="display:none;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:600;margin-bottom:12px;box-shadow:0 2px 6px rgba(0,0,0,0.06);font-family:sans-serif;">
+      <strong>Modo de Edición Activo:</strong> Solo los campos capturados para la solicitud (estudios, diagnóstico, indicaciones y observaciones) son editables (resaltados en azul punteado). Los logotipos, firmas y encabezados permanecen protegidos. Al terminar de corregir, pulse <strong>"Guardar y Finalizar"</strong> para guardar permanentemente en el expediente.
+    </div>
+
+    <div id="saveSuccessAlert" class="print-alert-box no-print" style="display:none;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;font-family:sans-serif;">
+      <strong>¡Cambios Guardados Permanentemente!</strong> La corrección se ha registrado en el expediente digital y sincronizado en el sistema.
+    </div>
+
+    <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;font-family:sans-serif;">
+      <strong>Edición Bloqueada:</strong> Han concluido los 15 minutos reglamentarios desde la emisión de la orden. Conforme a las normas NOM-004 y NOM-024, el expediente es inmutable y no puede alterarse.
+    </div>
+
+    <script>
+      var isEditing = false;
+      var docTimestamp = ${createdAtMs};
+      var GRACE_PERIOD_MS = 15 * 60 * 1000;
+      var patientId = '${patientId}';
+      var docType = '${docType}';
+
+      function updateGraceTimer() {
+        var now = Date.now();
+        var elapsed = now - docTimestamp;
+        var remaining = GRACE_PERIOD_MS - elapsed;
+        var timerEl = document.getElementById('countdownTimer');
+        var timerContainer = document.getElementById('nom004TimerContainer');
+        var editBtn = document.getElementById('toggleEditBtn');
+
+        if (remaining <= 0) {
+          if (timerEl) timerEl.innerText = '00:00 (Expirado)';
+          if (timerContainer) {
+            timerContainer.style.background = '#450a0a';
+            timerContainer.style.borderColor = '#ef4444';
+            timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min NOM-004)</span>';
+          }
+          if (editBtn) {
+            editBtn.disabled = true;
+            editBtn.style.opacity = '0.5';
+            editBtn.style.cursor = 'not-allowed';
+            editBtn.innerHTML = 'Bloqueado (>15m)';
+            editBtn.title = 'El tiempo reglamentario de 15 minutos para editar ha concluido según NOM-004.';
+          }
+          if (isEditing) {
+            toggleDocumentEditing(true);
+          }
+          return false;
+        }
+
+        var mins = Math.floor(remaining / 60000);
+        var secs = Math.floor((remaining % 60000) / 1000);
+        var formatted = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+        if (timerEl) {
+          timerEl.innerText = formatted;
+          if (mins < 3) {
+            timerEl.style.color = '#f87171';
+          }
+        }
+        return true;
+      }
+
+      setInterval(updateGraceTimer, 1000);
+      setTimeout(updateGraceTimer, 10);
+
+      function toggleDocumentEditing(forceLock) {
+        var canEdit = updateGraceTimer();
+        var editAlert = document.getElementById('editAlert');
+        var editBtn = document.getElementById('toggleEditBtn');
+
+        if (forceLock || isEditing) {
+          isEditing = false;
+          document.body.classList.remove('editing-active');
+
+          var editables = document.querySelectorAll('.editable-clinical-data');
+          editables.forEach(function(el) {
+            el.contentEditable = 'false';
+          });
+
+          if (editAlert) editAlert.style.display = 'none';
+          if (editBtn) {
+            editBtn.innerHTML = 'Desbloquear y Editar';
+            editBtn.style.background = '#1e293b';
+            editBtn.style.borderColor = '#38bdf8';
+            editBtn.style.color = '#38bdf8';
+          }
+
+          if (!forceLock) {
+            saveEditedContent();
+          }
+        } else {
+          if (!canEdit) {
+            alert('El tiempo legal de 15 minutos para editar la orden médica ha concluido conforme a la norma NOM-004-SSA3-2012.');
+            return;
+          }
+          isEditing = true;
+          document.body.classList.add('editing-active');
+
+          var editables = document.querySelectorAll('.editable-clinical-data');
+          editables.forEach(function(el) {
+            el.contentEditable = 'true';
+          });
+
+          if (editAlert) editAlert.style.display = 'block';
+          if (editBtn) {
+            editBtn.innerHTML = 'Guardar y Finalizar';
+            editBtn.style.background = '#059669';
+            editBtn.style.borderColor = '#10b981';
+            editBtn.style.color = '#ffffff';
+          }
+        }
+      }
+
+      function saveEditedContent() {
+        var collected = {};
+        var editables = document.querySelectorAll('.editable-clinical-data');
+        editables.forEach(function(el) {
+          var key = el.getAttribute('data-field-key') || el.getAttribute('name') || el.id;
+          if (key) {
+            collected[key] = el.innerText || el.textContent || '';
+          }
+        });
+
+        // Sincronizar hacia ventana padre si existe
+        try {
+          if (window.opener && typeof window.opener.recibirEdicionImpresion === 'function') {
+            window.opener.recibirEdicionImpresion({
+              patientId: patientId,
+              docType: docType,
+              payload: collected,
+              editedAt: new Date().toISOString()
+            });
+          }
+        } catch (e) {}
+
+        // Sincronizar vía BroadcastChannel con MediSwift y Ache-Swift
+        try {
+          if ('BroadcastChannel' in window) {
+            var bc = new BroadcastChannel('ache_swift_mediswift_bridge');
+            bc.postMessage({
+              type: 'MEDISWIFT_UPDATE_SOLICITUD',
+              patientId: patientId,
+              docType: docType,
+              payload: collected,
+              timestamp: Date.now()
+            });
+          }
+        } catch (e) {}
+
+        var saveAlert = document.getElementById('saveSuccessAlert');
+        if (saveAlert) {
+          saveAlert.style.display = 'block';
+          setTimeout(function() {
+            saveAlert.style.display = 'none';
+          }, 4500);
+        }
+      }
+    </script>
+    `;
+  }
+
+  /**
+   * Abre la vista de impresión con el Toolbar Selectivo y Temporizador NOM-004
+   */
+  function openHtmlInPrintWindow(htmlContent, title) {
+    var win = window.open('', '_blank');
+    if (!win) {
+      if (typeof global.toast === 'function') {
+        global.toast('Permite ventanas emergentes para la vista previa de impresión.');
+      } else {
+        alert('Permite ventanas emergentes para imprimir.');
+      }
+      return false;
+    }
+    win.document.open();
+    win.document.write(htmlContent);
+    win.document.close();
+    return true;
+  }
+
+  /**
+   * Genera el reporte impreso de Laboratorio Clínico adaptado al hospital
+   */
+  function printLaboratorioResult(opts) {
+    opts = opts || {};
+    var patient = opts.patient || {};
+    var request = opts.request || {};
+    var items = opts.items || request.parametricData || [];
+    var studyName = opts.studyName || request.studies?.[0] || 'Laboratorio Clínico';
+    var notes = opts.notes || request.notes || '';
+    var chemicalSigner = opts.chemicalSigner || request.validatedBy || request.completedBy || 'Q.F.B. Responsable de Laboratorio';
+    var physicianName = opts.physicianName || request.requestedBy || 'Médico Tratante';
+    var sampleType = opts.sampleType || request.sampleType || 'Sangre total / Suero';
+    var isExternal = opts.isExternal || request.isExternal || false;
+    var externalLabName = opts.externalInstitution || 'Laboratorio Externo';
+
+    var cfg = getHospitalConfig();
+    var accentColor = cfg.accentColor || '#0B2F64';
+    var hospitalName = cfg.institutionName;
+    var address = cfg.address;
+    var phone = cfg.phone;
+    var clues = cfg.clues;
+    var logo = cfg.logoUrl;
+
+    var dateStr = request.completedAt
+      ? new Date(request.completedAt).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+      : new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+
+    var resultsHtml = '';
+    if (items && items.length > 0) {
+      var rowsHtml = items.map(function (item) {
+        var isAlert = item.esFueraDeRango;
+        var resStyle = isAlert ? 'color:#b91c1c; font-weight:800;' : 'font-weight:700; color:#0f172a;';
+        var badge = isAlert
+          ? '<span style="background:#fee2e2; color:#991b1b; padding:1.5px 6px; border-radius:4px; font-size:7.5pt; font-weight:800; border:1px solid #fca5a5;">FUERA DE RANGO</span>'
+          : '<span style="color:#16a34a; font-size:8pt; font-weight:600;">Normal</span>';
+
+        return `
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:6px 8px; font-weight:600; color:#1e293b;">${esc(item.parametro)}</td>
+            <td style="padding:6px 8px; text-align:right; ${resStyle}" class="editable-clinical-data" data-field-key="param_${esc(item.parametro)}">${esc(item.resultado || '—')}</td>
+            <td style="padding:6px 8px; color:#64748b; font-size:9pt;">${esc(item.unidades || '—')}</td>
+            <td style="padding:6px 8px; color:#475569; font-size:9pt;">${esc(item.referencia || '—')}</td>
+            <td style="padding:6px 8px; text-align:center;">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+
+      resultsHtml = `
+        <table style="width:100%; border-collapse:collapse; font-size:9pt; border:1px solid #cbd5e1; border-top:none;">
+          <thead>
+            <tr style="background:#f1f5f9; color:#1e293b; border-bottom:1.5px solid #cbd5e1;">
+              <th style="text-align:left; width:34%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Prueba / Análisis</th>
+              <th style="text-align:right; width:18%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Resultado</th>
+              <th style="text-align:left; width:14%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Unidades</th>
+              <th style="text-align:left; width:20%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Intervalo Referencia</th>
+              <th style="text-align:center; width:14%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      `;
+    } else {
+      var textContent = request.resultsText || notes || 'Estudio de laboratorio analizado y validado en el expediente clínico.';
+      resultsHtml = `
+        <div class="editable-clinical-data" data-field-key="lab_results_text" style="border:1px solid #cbd5e1; border-top:none; padding:16px; background:#fafafa; font-size:9.5pt; line-height:1.6; white-space:pre-wrap; color:#1e293b; min-height:140px;">
+          ${esc(textContent)}
+        </div>
+      `;
+    }
+
+    var headerHtml = `
+      <div style="border-bottom:2.5px solid ${accentColor}; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; align-items:center; gap:14px;">
+          ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}" style="height:55px; width:auto; max-width:180px; object-fit:contain;" />` : ''}
+          <div>
+            <h1 style="font-size:15pt; font-weight:800; color:${accentColor}; margin:0; line-height:1.1;">${esc(hospitalName)}</h1>
+            <p style="font-size:8pt; color:#2E75B6; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
+              Departamento de Laboratorio Clínico y Análisis Biológicos
+            </p>
+            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">${esc(address)}${phone ? ` · Tel: ${esc(phone)}` : ''} · CLUES: ${esc(clues)}</p>
+          </div>
+        </div>
+        <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
+          <p style="margin:0; font-weight:700; color:${accentColor}; font-size:10pt;">REPORTE DE RESULTADOS</p>
+          <p style="margin:2px 0 0;"><strong>Folio:</strong> LAB-${esc((request.id || patient.id || 'GEN').slice(0, 6).toUpperCase())}</p>
+          <p style="margin:2px 0 0;"><strong>Emisión:</strong> ${esc(dateStr)}</p>
+        </div>
+      </div>
+    `;
+
+    var patientHtml = `
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:9pt; line-height:1.4;">
+        <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px;">
+          <div>
+            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Paciente:</span><br />
+            <strong style="font-size:10.5pt; color:#0f172a;">${esc(patient.nombre)}</strong>
+          </div>
+          <div>
+            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Edad / Sexo:</span><br />
+            <strong>${esc(String(patient.edad || '—'))}</strong> · <strong>${esc(patient.sexo || patient.genero || '—')}</strong>
+          </div>
+          <div>
+            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Expediente / Folio:</span><br />
+            <strong>${esc(patient.folioNumero || (patient.id || '').slice(0, 8))}</strong>
+          </div>
+        </div>
+      </div>
+    `;
+
+    var studyBar = `
+      <div style="background:${accentColor}; color:#ffffff; padding:7px 12px; border-radius:6px 6px 0 0; font-size:10pt; font-weight:800; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;">
+        <span>ESTUDIO REALIZADO: ${esc(studyName)}</span>
+        <span style="font-size:8.5pt; font-weight:600; opacity:0.9;">Muestra: ${esc(sampleType)}</span>
+      </div>
+    `;
+
+    var signatureHtml = `
+      <div style="display:flex; justify-content:space-between; margin-top:36px; padding-top:12px; font-size:8.5pt; page-break-inside:avoid;">
+        <div style="text-align:center; width:45%;">
+          <div style="border-top:1px solid #0f172a; width:80%; margin:0 auto 4px auto;"></div>
+          <strong style="color:#0f172a; display:block;">${esc(physicianName)}</strong>
+          <span style="color:#64748b; font-size:8pt;">Médico Solicitante / Tratante</span>
+        </div>
+        <div style="text-align:center; width:45%;">
+          <div style="border-top:1px solid #0f172a; width:80%; margin:0 auto 4px auto;"></div>
+          <strong style="color:#0f172a; display:block;">${esc(chemicalSigner)}</strong>
+          <span style="color:#64748b; font-size:8pt;">Responsable de Laboratorio / Cédula Profesional</span>
+        </div>
+      </div>
+    `;
+
+    var fullHtml = `<!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Reporte de Laboratorio · ${esc(patient.nombre)}</title>
+      <style>
+        @page { size: letter portrait; margin: 12mm 14mm 14mm 14mm; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; padding: 12px 20px; color: #0f172a; background: #fff; }
+      </style>
+    </head>
+    <body>
+      ${buildPrintToolbarHtml('Reporte de Laboratorio Clínico', {
+        patientId: patient.id,
+        patientNombre: patient.nombre,
+        docType: 'solicitud_laboratorio',
+        createdAt: request.completedAt || Date.now()
+      })}
+      ${headerHtml}
+      ${patientHtml}
+      ${studyBar}
+      ${resultsHtml}
+      ${signatureHtml}
+    </body>
+    </html>`;
+
+    return openHtmlInPrintWindow(fullHtml, 'Laboratorio');
+  }
+
+  /**
+   * Genera el reporte de Interpretación Radiológica adaptado al hospital
+   */
+  function printInterpretacionImagenologia(opts) {
+    opts = opts || {};
+    var patient = opts.patient || {};
+    var request = opts.request || {};
+    var interpretation = opts.interpretation || {};
+    var studyName = opts.studyName || interpretation.estudio || request.studies?.[0] || 'Estudio de Imagenología';
+    var physicianName = opts.physicianName || request.requestedBy || 'Médico Tratante';
+    var radiologistName = interpretation.medicoRadiologo || 'Médico Radiólogo Certificado';
+    var cedula = interpretation.cedulaRadiologo || 'Cédula en trámite';
+
+    var cfg = getHospitalConfig();
+    var accentColor = cfg.accentColor || '#0B2F64';
+    var hospitalName = cfg.institutionName;
+    var address = cfg.address;
+    var phone = cfg.phone;
+    var clues = cfg.clues;
+    var logo = cfg.logoUrl;
+
+    var dateStr = interpretation.fechaInterpretacion
+      ? new Date(interpretation.fechaInterpretacion).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+      : new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+
+    var headerHtml = `
+      <div style="border-bottom:2.5px solid ${accentColor}; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; align-items:center; gap:14px;">
+          ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}" style="height:55px; width:auto; max-width:180px; object-fit:contain;" />` : ''}
+          <div>
+            <h1 style="font-size:15pt; font-weight:800; color:${accentColor}; margin:0; line-height:1.1;">${esc(hospitalName)}</h1>
+            <p style="font-size:8pt; color:#0284c7; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
+              Departamento de Imagenología y Radiología Diagnóstica
+            </p>
+            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">${esc(address)}${phone ? ` · Tel: ${esc(phone)}` : ''} · CLUES: ${esc(clues)}</p>
+          </div>
+        </div>
+        <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
+          <p style="margin:0; font-weight:700; color:${accentColor}; font-size:10pt;">INTERPRETACIÓN RADIOLÓGICA</p>
+          <p style="margin:2px 0 0;"><strong>Folio:</strong> RAD-${esc((request.id || patient.id || 'RAD').slice(0, 6).toUpperCase())}</p>
+          <p style="margin:2px 0 0;"><strong>Fecha:</strong> ${esc(dateStr)}</p>
+        </div>
+      </div>
+    `;
+
+    var patientHtml = `
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:9pt; line-height:1.4;">
+        <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px;">
+          <div>
+            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Paciente:</span><br />
+            <strong style="font-size:10.5pt; color:#0f172a;">${esc(patient.nombre)}</strong>
+          </div>
+          <div>
+            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Edad / Sexo:</span><br />
+            <strong>${esc(String(patient.edad || '—'))}</strong> · <strong>${esc(patient.sexo || patient.genero || '—')}</strong>
+          </div>
+          <div>
+            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Expediente:</span><br />
+            <strong>${esc(patient.folioNumero || (patient.id || '').slice(0, 8))}</strong>
+          </div>
+        </div>
+      </div>
+    `;
+
+    var studyBar = `
+      <div style="background:${accentColor}; color:#ffffff; padding:8px 14px; border-radius:6px; font-size:11pt; font-weight:800; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <span>ESTUDIO: ${esc(studyName)}</span>
+        <span style="font-size:8.5pt; font-weight:600; opacity:0.9;">Gabinete Radiológico</span>
+      </div>
+    `;
+
+    var tecnicaHtml = `
+      <div style="margin-bottom:14px; background:#f1f5f9; border-left:3px solid ${accentColor}; padding:8px 12px; border-radius:4px; font-size:9pt;">
+        <strong style="color:#1e293b; text-transform:uppercase; font-size:8pt; display:block; margin-bottom:2px;">Técnica Empleada / Proyecciones:</strong>
+        <div class="editable-clinical-data" data-field-key="rad_tecnica" style="margin:0; color:#334155;">${esc(interpretation.tecnica || 'Proyecciones radiológicas convencionales con técnica estándar.')}</div>
+      </div>
+    `;
+
+    var hallazgosHtml = `
+      <div style="margin-bottom:18px;">
+        <h3 style="font-size:9.5pt; font-weight:800; color:${accentColor}; text-transform:uppercase; margin:0 0 6px 0; border-bottom:1px solid #e2e8f0; padding-bottom:3px; letter-spacing:0.5px;">
+          Hallazgos Radiológicos
+        </h3>
+        <div class="editable-clinical-data" data-field-key="rad_hallazgos" style="font-size:9.5pt; line-height:1.6; color:#0f172a; white-space:pre-wrap; text-align:justify; padding:4px 2px; min-height:80px;">
+          ${esc(interpretation.hallazgos || 'Estudio interpretado sin lesiones focales agudas identificables.')}
+        </div>
+      </div>
+    `;
+
+    var conclusionHtml = `
+      <div style="margin-bottom:18px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px;">
+        <h3 style="font-size:9.5pt; font-weight:800; color:#b91c1c; text-transform:uppercase; margin:0 0 4px 0; letter-spacing:0.5px;">
+          Conclusión Diagnóstica
+        </h3>
+        <div class="editable-clinical-data" data-field-key="rad_conclusion" style="font-size:10pt; font-weight:700; color:#0f172a; line-height:1.5;">
+          ${esc(interpretation.conclusion || 'Sin hallazgos patológicos significativos en este estudio.')}
+        </div>
+        ${interpretation.categoriaBirads ? `
+          <div style="margin-top:6px; font-size:9pt; font-weight:800; color:#92400e; background:#fef3c7; border:1px solid #fde68a; padding:3px 8px; border-radius:4px; display:inline-block;">
+            CATEGORÍA: ${esc(interpretation.categoriaBirads)}
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    var signatureHtml = `
+      <div style="display:flex; justify-content:space-between; margin-top:40px; padding-top:12px; font-size:8.5pt; page-break-inside:avoid;">
+        <div style="text-align:center; width:45%;">
+          <div style="border-top:1px solid #0f172a; width:80%; margin:0 auto 4px auto;"></div>
+          <strong style="color:#0f172a; display:block;">${esc(physicianName)}</strong>
+          <span style="color:#64748b; font-size:8pt;">Médico Solicitante / Tratante</span>
+        </div>
+        <div style="text-align:center; width:45%;">
+          <div style="border-top:1px solid #0f172a; width:80%; margin:0 auto 4px auto;"></div>
+          <strong style="color:#0f172a; display:block;">${esc(radiologistName)}</strong>
+          <span style="color:#64748b; font-size:8pt;">Médico Radiólogo · Cédula Prof: ${esc(cedula)}</span>
+        </div>
+      </div>
+    `;
+
+    var fullHtml = `<!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Interpretación Radiológica · ${esc(patient.nombre)}</title>
+      <style>
+        @page { size: letter portrait; margin: 12mm 14mm 14mm 14mm; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; padding: 12px 20px; color: #0f172a; background: #fff; }
+      </style>
+    </head>
+    <body>
+      ${buildPrintToolbarHtml('Interpretación Radiológica', {
+        patientId: patient.id,
+        patientNombre: patient.nombre,
+        docType: 'solicitud_imagenologia',
+        createdAt: interpretation.fechaInterpretacion || Date.now()
+      })}
+      ${headerHtml}
+      ${patientHtml}
+      ${studyBar}
+      ${tecnicaHtml}
+      ${hallazgosHtml}
+      ${conclusionHtml}
+      ${signatureHtml}
+    </body>
+    </html>`;
+
+    return openHtmlInPrintWindow(fullHtml, 'Interpretación');
+  }
+
+  // Exportar al ámbito global
+  global.AchePrintLab = printLaboratorioResult;
+  global.AchePrintImaging = printInterpretacionImagenologia;
+  global.buildPrintToolbarHtml = buildPrintToolbarHtml;
+
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -116,6 +116,7 @@
 <script src="./medicos-catalog.js"></script>
 <script src="./expediente-hub.js"></script>
 <script src="./instituciones-manager.js"></script>
+<script src="./clinical-print-suite.js"></script>
 <script src="./quality-suite.js" defer></script>
 <script src="./boot-idle.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -4562,25 +4563,59 @@
   </div>
 </div>
 
-<!-- Modal Vista Previa de Informe de Aseguradora -->
+<!-- Modal Vista Previa de Informe de Aseguradora (Visor Comparativo Dividido a un lado de la HC) -->
 <div class="cloud-modal-backdrop" id="informe_preview_modal" role="dialog" aria-modal="true" aria-label="Vista previa de informe" hidden>
-  <div class="cloud-modal" style="width:min(960px, 98vw);height:92vh;display:flex;flex-direction:column;padding:14px 16px;background:#fff;">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;border-bottom:2px solid #1e3a8a;padding-bottom:8px;">
-      <div style="flex:1;min-width:200px;">
-        <h3 style="margin:0;color:#1e3a8a;font-size:16px;" id="informe_preview_title">Informe · listo para imprimir</h3>
-        <div style="font-size:11.5px;color:#64748b;margin-top:2px;" id="informe_preview_hint">Campos rellenados · PDF editable (Quálitas/CHUBB conservan formulario rellenable)</div>
+  <div class="cloud-modal" style="width:min(1380px, 98vw);height:94vh;display:flex;flex-direction:column;padding:16px;background:#ffffff;border-radius:14px;box-sizing:border-box;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;border-bottom:2px solid #0B2F64;padding-bottom:10px;flex-wrap:wrap;">
+      <div style="min-width:240px;">
+        <h3 style="margin:0;color:#0B2F64;font-size:16.5px;font-weight:900;" id="informe_preview_title">Cotejo Clínico · Informe de Aseguradora y HC</h3>
+        <div style="font-size:11.5px;color:#64748b;margin-top:2px;" id="informe_preview_hint">Visor comparativo en paralelo: PDF oficial con campos rellenados a un lado e Historia Clínica al otro con sincronización bidireccional.</div>
       </div>
-      <button type="button" class="btn-ui muted" onclick="cerrarPreviewInforme()">✕ Cerrar</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn-ui soft-teal" onclick="imprimirPreviewInforme()" style="font-weight:700;padding:6px 14px;">Imprimir informe</button>
+        <button type="button" class="btn-ui primary" onclick="descargarPreviewInforme()" style="font-weight:700;padding:6px 14px;">Descargar PDF</button>
+        <button type="button" class="btn-ui muted" onclick="cerrarPreviewInforme()" style="padding:6px 12px;">✕ Cerrar</button>
+      </div>
     </div>
-    <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin:0 0 6px;">Padecimiento actual (se copia a la historia clínica)</label>
-    <textarea id="informe_padecimiento_hc" rows="3" style="width:100%;min-height:64px;margin-bottom:8px;border:1px solid #cbd5e1;border-radius:8px;padding:8px;font:inherit;" placeholder="Lo que escriba aquí pasa a la HC al cerrar, imprimir o descargar el informe."></textarea>
-    <div style="flex:1;background:#e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:10px;border:1px solid #cbd5e1;">
-      <iframe id="informe_preview_frame" title="Informe rellenado para impresión" style="width:100%;height:100%;border:none;background:#fff;"></iframe>
-    </div>
-    <div class="actions" style="margin-top:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
-      <button type="button" class="btn-ui muted" onclick="cerrarPreviewInforme()">Volver al documento</button>
-      <button type="button" class="btn-ui soft-teal" onclick="imprimirPreviewInforme()">🖨 Imprimir limpio</button>
-      <button type="button" class="btn-ui primary" onclick="descargarPreviewInforme()">⬇ Descargar PDF rellenado</button>
+
+    <!-- Contenedor dividido en 2 columnas: Lado izquierdo (HC) / Lado derecho (PDF Aseguradora) -->
+    <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0;overflow:hidden;" id="informe_split_container">
+      <!-- Columna 1: Datos de Historia Clínica (HC) -->
+      <div style="display:flex;flex-direction:column;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;overflow-y:auto;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:6px;">
+          <span style="font-size:11px;font-weight:800;color:#0B2F64;text-transform:uppercase;letter-spacing:.4px;">Datos de Historia Clínica (HC)</span>
+          <button type="button" class="btn-ui soft-blue" onclick="aplicarCamposSplitAHc()" style="font-size:11px;padding:3px 10px;font-weight:700;">Sincronizar a HC</button>
+        </div>
+
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:3px;">Padecimiento Actual</label>
+          <textarea id="informe_padecimiento_hc" rows="4" style="width:100%;min-height:75px;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font:inherit;font-size:11.5px;box-sizing:border-box;line-height:1.45;" placeholder="Padecimiento actual del paciente..."></textarea>
+        </div>
+
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:3px;">Impresión Diagnóstica / CIE-10</label>
+          <input type="text" id="informe_dx_hc" style="width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;font:inherit;font-size:11.5px;box-sizing:border-box;" placeholder="Diagnóstico o código CIE-10...">
+        </div>
+
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:3px;">Plan Terapéutico y Manejo</label>
+          <textarea id="informe_plan_hc" rows="3" style="width:100%;min-height:65px;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font:inherit;font-size:11.5px;box-sizing:border-box;line-height:1.45;" placeholder="Plan terapéutico prescrito..."></textarea>
+        </div>
+
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:3px;">Estudios de Laboratorio e Imagen Solicitados</label>
+          <input type="text" id="informe_estudios_hc" style="width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;font:inherit;font-size:11.5px;box-sizing:border-box;" placeholder="Estudios auxiliares...">
+        </div>
+
+        <div style="margin-top:auto;padding-top:8px;font-size:10.5px;color:#64748b;line-height:1.4;">
+          Cualquier cambio guardado en esta columna se traslada directamente al expediente clínico activo sin necesidad de reabrir pestañas.
+        </div>
+      </div>
+
+      <!-- Columna 2: Visor del Formato Original de Aseguradora Rellenado -->
+      <div style="display:flex;flex-direction:column;background:#e2e8f0;border-radius:10px;overflow:hidden;border:1px solid #cbd5e1;">
+        <iframe id="informe_preview_frame" title="Informe rellenado de aseguradora" style="width:100%;height:100%;border:none;background:#ffffff;"></iframe>
+      </div>
     </div>
   </div>
 </div>
@@ -4708,15 +4743,78 @@
           </div>
         </label>
 
-        <!-- Font 3: Plus Jakarta Sans -->
-        <label style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;cursor:pointer;background:#ffffff;">
-          <input type="radio" name="font_choice" value="jakarta" onchange="simularTipografia('jakarta')">
+      <!-- SECCIÓN 3: DISEÑADOR DE FORMATOS DE IMPRESIÓN POR HOSPITAL -->
+      <h4 style="margin:16px 0 10px;font-size:13px;color:#0B2F64;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;font-weight:800;">
+        3. Diseñador de Formatos de Impresión por Hospital
+      </h4>
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:16px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div>
-            <div style="font-family:'Plus Jakarta Sans', sans-serif;font-weight:700;font-size:13px;color:#0f172a;">Plus Jakarta Sans (Todo el sistema)</div>
-            <div style="font-family:'Plus Jakarta Sans', sans-serif;font-size:11px;color:#64748b;margin-top:2px;">Minimalista: Tipografía unificada, moderna y suave para la vista.</div>
+            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Tipo de Margen y Papel</label>
+            <select id="designer_paper_margin" onchange="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
+              <option value="normal">Estándar / Clínico (14mm)</option>
+              <option value="compact">Compacto / Económico (8mm)</option>
+              <option value="preprinted">Papel Membretado Oficial (Reserva superior)</option>
+            </select>
           </div>
-        </label>
+          <div>
+            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Margen Superior Membrete (mm)</label>
+            <input type="number" id="designer_top_margin" value="35" min="0" max="80" oninput="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">
+          </div>
+        </div>
 
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Nombre Institucional</label>
+            <input type="text" id="designer_inst_name" placeholder="Ej. MediSwift Clinical Platform" oninput="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Color de Acento del Hospital</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="color" id="designer_accent_color" value="#0B2F64" onchange="actualizarPreviaFormatoHospital()" style="width:36px;height:32px;border:none;cursor:pointer;background:none;">
+              <input type="text" id="designer_accent_hex" value="#0B2F64" oninput="document.getElementById('designer_accent_color').value=this.value;actualizarPreviaFormatoHospital();" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;">
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Domicilio / Ciudad</label>
+            <input type="text" id="designer_inst_address" placeholder="Av. Principal #100, Mexicali, B.C." oninput="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Código CLUES / Registro SSA</label>
+            <input type="text" id="designer_inst_clues" placeholder="BCSMS000720" oninput="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">
+          </div>
+        </div>
+
+        <div>
+          <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Logotipo Institucional (URL o archivo transparente PNG/SVG)</label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="designer_logo_url" placeholder="./assets/logo-medicaciudad.png" oninput="actualizarPreviaFormatoHospital()" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
+            <input type="file" id="designer_logo_file" accept="image/*" onchange="cargarLogoArchivo(this)" style="display:none;">
+            <button type="button" class="btn-ui muted" onclick="document.getElementById('designer_logo_file').click()" style="padding:4px 8px;font-size:11px;">Subir archivo</button>
+          </div>
+        </div>
+
+        <!-- Vista Previa en Vivo del Encabezado -->
+        <div style="margin-top:4px;">
+          <label style="display:block;font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Vista Previa de Impresión del Hospital</label>
+          <div id="designer_preview_box" style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:12px;min-height:75px;display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img id="designer_pv_logo" src="./assets/logo-medicaciudad.png" style="height:44px;width:auto;max-width:120px;object-fit:contain;" alt="Logo">
+              <div>
+                <div id="designer_pv_name" style="font-weight:800;color:#0B2F64;font-size:13px;">MediSwift Clinical Platform</div>
+                <div id="designer_pv_subtitle" style="font-size:9.5px;color:#2E75B6;font-weight:700;">Expediente Clínico Oficial · NOM-004-SSA3-2012</div>
+                <div id="designer_pv_addr" style="font-size:8.5px;color:#64748b;">Mexicali, B.C. · CLUES: BCSMS000720</div>
+              </div>
+            </div>
+            <div style="text-align:right;font-size:8.5px;color:#64748b;border-left:1px solid #cbd5e1;padding-left:8px;">
+              <div style="font-weight:700;color:#0B2F64;">DOCUMENTO MÉDICO</div>
+              <div>Folio: EXP-XXXXX</div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -4724,7 +4822,7 @@
       <button type="button" class="btn-ui muted" onclick="restablecerTemaPredeterminado()">Restablecer Predeterminado</button>
       <div style="display:flex;gap:8px;">
         <button type="button" class="btn-ui muted" onclick="cerrarCustomizadorTema()">Cancelar</button>
-        <button type="button" class="btn-ui primary" onclick="guardarTemaSeleccionado()">✓ Aplicar a la Interfaz Real</button>
+        <button type="button" class="btn-ui primary" onclick="guardarTemaSeleccionado()">Aplicar a la Interfaz Real</button>
       </div>
     </div>
   </div>
@@ -4886,9 +4984,9 @@
         <b style="display:block;margin-bottom:6px;">Estado y datos del proyecto</b>
         <div id="cloud_api_summary" style="font-family:Consolas,monospace;font-size:11.5px;line-height:1.55;word-break:break-all;"></div>
         <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn-sm" style="background:#fff;color:#1565c0;border:1px solid #90caf9;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="toggleMostrarSecrets()">👁 Mostrar / ocultar secretos</button>
-          <button type="button" class="btn-sm" style="background:#fff;color:#455a64;border:1px solid #b0bec5;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="copiarResumenNube()">📋 Copiar resumen (sin secretos)</button>
-          <button type="button" class="btn-sm" style="background:#fff;color:#c62828;border:1px solid #ef9a9a;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="bloquearCloudAdmin()">🔒 Bloquear panel</button>
+          <button type="button" class="btn-sm" style="background:#fff;color:#1565c0;border:1px solid #90caf9;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="toggleMostrarSecrets()">Mostrar / ocultar secretos</button>
+          <button type="button" class="btn-sm" style="background:#fff;color:#455a64;border:1px solid #b0bec5;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="copiarResumenNube()">Copiar resumen (sin secretos)</button>
+          <button type="button" class="btn-sm" style="background:#fff;color:#c62828;border:1px solid #ef9a9a;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="bloquearCloudAdmin()">Bloquear panel</button>
         </div>
       </div>
 
@@ -5050,7 +5148,7 @@ service cloud.firestore {
         <p>Prefill de sello/datos fijos y catálogo de <b>médicos firmantes</b> (nombre, cédula, universidad opcional).</p>
         <div class="config-actions">
           <button type="button" class="config-primary" onclick="abrirGestorMedicos&&abrirGestorMedicos()">＋ Médicos firmantes</button>
-          <button type="button" onclick="iniciarPrefillDesdeConfig()">📌 Configurar prefill</button>
+          <button type="button" onclick="iniciarPrefillDesdeConfig()">Configurar prefill</button>
           <button type="button" onclick="irADocumentoActivo(); aplicarDefaults();">Aplicar prefill ahora</button>
         </div>
         <p id="cfg_medicos_count" style="font-size:11px;color:#64748b;margin-top:8px;">Cargando catálogo…</p>
@@ -5063,10 +5161,10 @@ service cloud.firestore {
             <select id="c4_user_select" style="display:block;width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;" onchange="AcheSession&&AcheSession.switchUser(this.value)"></select>
           </label>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="config-primary" onclick="AcheSession&&AcheSession.saveMySession();AcheSession.refreshConfigUi();">💾 Guardar mi sesión</button>
-            <button type="button" onclick="if(confirm('¿Publicar configuración por defecto del hospital?\n\nSe copiará lo actual SIN su nombre, cédula, firma ni sello. Los usuarios nuevos partirán de ahí.')){AcheSession&&AcheSession.publishHospitalDefault();AcheSession.refreshConfigUi();}">🏥 Actualizar default del hospital</button>
+            <button type="button" class="config-primary" onclick="AcheSession&&AcheSession.saveMySession();AcheSession.refreshConfigUi();">Guardar mi sesión</button>
+            <button type="button" onclick="if(confirm('¿Publicar configuración por defecto del hospital?\n\nSe copiará lo actual SIN su nombre, cédula, firma ni sello. Los usuarios nuevos partirán de ahí.')){AcheSession&&AcheSession.publishHospitalDefault();AcheSession.refreshConfigUi();}">Actualizar default del hospital</button>
             <button type="button" onclick="AcheSession&&AcheSession.promptCreateUser();">＋ Crear usuario (desde default)</button>
-            <button type="button" onclick="abrirGestorAseguradoras()">🏛️ Aseguradoras vigentes</button>
+            <button type="button" onclick="abrirGestorAseguradoras()">Aseguradoras vigentes</button>
           </div>
         </div>
         <p id="cfg_c4_status" style="font-size:11px;color:#64748b;margin-top:8px;line-height:1.5;"></p>
@@ -5084,7 +5182,7 @@ service cloud.firestore {
         <h3>📚 Catálogos</h3>
         <p>Aseguradoras, plantillas PDF de entrega e impresión.</p>
         <div class="config-actions">
-          <button type="button" class="config-primary" onclick="abrirGestorInstituciones()">🏥 Instituciones y hospitales</button>
+          <button type="button" class="config-primary" onclick="abrirGestorInstituciones()">Instituciones y hospitales</button>
           <button type="button" onclick="abrirGestorAseguradoras()">Aseguradoras y plantillas</button>
           <button type="button" onclick="cargarPlantillas()">Cargar plantillas PDF</button>
         </div>
@@ -5146,7 +5244,7 @@ service cloud.firestore {
 <!-- FAB documento -->
 <!-- FAB solo Guardar cuando el panel derecho está colapsado (evita duplicar Publicar) -->
 <div class="fab-quick no-print" id="fab_quick" aria-label="Guardar rápido">
-  <button type="button" class="fab-save" onclick="guardarLocal()" title="Guardar (Ctrl+S)">💾 Guardar</button>
+  <button type="button" class="fab-save" onclick="guardarLocal()" title="Guardar (Ctrl+S)">Guardar</button>
 </div>
 
 <!-- Paleta de comandos -->
@@ -5291,7 +5389,7 @@ service cloud.firestore {
   <div id="historial_tabla"></div>
 
   <div style="margin-top:14px;padding-top:10px;border-top:1px solid #e2e8f0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-    <button type="button" class="btn-ui primary" onclick="restaurarExpedientesRecuperados()" style="font-size:11px;font-weight:700;background:#059669;color:#fff;">♻️ Restaurar expedientes recuperados</button>
+    <button type="button" class="btn-ui primary" onclick="restaurarExpedientesRecuperados()" style="font-size:11px;font-weight:700;background:#059669;color:#fff;">Restaurar expedientes recuperados</button>
     <button type="button" class="btn-ui muted" onclick="exportarBackup()" style="font-size:11px;">Respaldo JSON</button>
     <button type="button" class="btn-ui muted" onclick="importarBackup()" style="font-size:11px;">Importar Respaldo</button>
     <button type="button" class="btn-ui muted" style="color:#9a3412;margin-left:auto;font-size:11px;" onclick="vaciarHistorialAPapelera()" title="Envía todo a la papelera (30 días)">Vaciar historial → papelera</button>
@@ -5365,7 +5463,7 @@ service cloud.firestore {
   <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_ef')" title="Alt + 5: Exploración Física"><kbd>Alt+5</kbd> Exploración</button>
   <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_dx')" title="Alt + 6: Diagnósticos CIE"><kbd>Alt+6</kbd> Diagnóstico (CIE)</button>
   <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_plan')" title="Alt + 7: Plan / Receta"><kbd>Alt+7</kbd> Plan / Receta</button>
-  <button type="button" class="as-snippets-btn" onclick="mostrarModalSnippets()" title="Ver macros y atajos de texto clínico">⚡ Macros (.efnormal…)</button>
+  <button type="button" class="as-snippets-btn" onclick="mostrarModalSnippets()" title="Ver macros y atajos de texto clínico">Macros (.efnormal…)</button>
 </nav>
 
 <div class="wrap">
@@ -5408,7 +5506,7 @@ service cloud.firestore {
     <div class="field">
       <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
         <span>Expediente / Aseguradora</span>
-        <button type="button" onclick="abrirGestorAseguradoras()" style="font-size:9.5px;padding:1px 6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;border-radius:4px;cursor:pointer;font-weight:700;">🏛️ Gestionar Plantillas</button>
+        <button type="button" onclick="abrirGestorAseguradoras()" style="font-size:9.5px;padding:1px 6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;border-radius:4px;cursor:pointer;font-weight:700;">Gestionar Plantillas</button>
       </label>
       <select name="expediente" id="sel_aseg" onchange="toggleAsegFields()">
         <option value="">— Seleccione tipo de atención —</option>
@@ -5794,7 +5892,7 @@ service cloud.firestore {
   <!-- 9. EF -->
   <div class="sec" id="as_sec_ef" style="display:flex;justify-content:space-between;align-items:center;">
     <span>9. EXPLORACIÓN FÍSICA</span>
-    <button type="button" class="no-print" onclick="prellenarEFNormal()" style="font-size:12px;padding:4px 8px;background:#10b981;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">🪄 Autollenar EF Normal</button>
+    <button type="button" class="no-print" onclick="prellenarEFNormal()" style="font-size:12px;padding:4px 8px;background:#10b981;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">Autollenar EF Normal</button>
   </div>
   <div class="sub" id="as_sec_signos">SIGNOS VITALES Y SOMATOMETRÍA</div>
   <div class="grid g4">
@@ -5845,8 +5943,8 @@ service cloud.firestore {
             <input type="search" id="cie_search" placeholder="Buscar en español: código o diagnóstico (ej. M54.5, lumbalgia, diabetes)…" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <button type="button" onclick="agregarCIESeleccionado()" style="padding:6px 12px;background:#1F4E79;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;">＋ Agregar seleccionado</button>
-              <button type="button" onclick="cargarCatalogoCIE10Espanol(true).then(()=>{depurarCIE10ListaEspanol();filtrarCIE(true);toast('Catálogo CIE-10 en español actualizado');});" style="padding:6px 10px;background:#0f766e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;" title="Recargar catálogo completo CIE-10 en español">🇪🇸 Actualizar catálogo ES</button>
-              <button type="button" id="btn_cie11_oms" onclick="abrirCIE11OMS()" style="padding:6px 10px;background:#1565c0;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;display:none;">🌐 Buscar CIE-11 (OMS, español)</button>
+              <button type="button" onclick="cargarCatalogoCIE10Espanol(true).then(()=>{depurarCIE10ListaEspanol();filtrarCIE(true);toast('Catálogo CIE-10 en español actualizado');});" style="padding:6px 10px;background:#0f766e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;" title="Recargar catálogo completo CIE-10 en español">Actualizar catálogo ES</button>
+              <button type="button" id="btn_cie11_oms" onclick="abrirCIE11OMS()" style="padding:6px 10px;background:#1565c0;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;display:none;">Buscar CIE-11 (OMS, español)</button>
             </div>
             <div style="font-size:10px;color:#64748b;">
               💡 <i>Catálogo en <b>español</b>. Se ordena por sus diagnósticos más usados y el contexto clínico. CIE-11: pestaña OMS en español.</i>
@@ -8700,7 +8798,15 @@ async function guardarLocal() {
     syncNombreCompleto();
     storageSet('hc_nom004_ultimo', JSON.stringify(getFormData()));
     // Siempre: historial local + Firebase hc_pacientes_global
-    await guardarYSincronizarNube({ silent: false });
+    const res = await guardarYSincronizarNube({ silent: false });
+    const pKey = (res && res.entry && (res.entry.patientKey || res.entry.nombre)) ||
+                 (typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '') ||
+                 (typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : '');
+    if (pKey && window.AcheExpediente && typeof window.AcheExpediente.open === 'function') {
+      setTimeout(function () {
+        window.AcheExpediente.open(pKey);
+      }, 400);
+    }
   } catch (e) {
     alert('No se pudo guardar: ' + (e.message || e));
   }
@@ -10935,7 +11041,6 @@ let currentPreviewInformeFilename = '';
 function openInformePreviewModal(bytes, filename) {
   currentPreviewInformeBytes = bytes;
   currentPreviewInformeFilename = filename;
-  // PDF rellenado (form fields vivos en Quálitas/CHUBB) — vista limpia en modal, no pestaña nueva
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const blob = new Blob([u8], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
@@ -10947,26 +11052,67 @@ function openInformePreviewModal(bytes, filename) {
     if (frame.src && frame.src.startsWith('blob:')) {
       try { URL.revokeObjectURL(frame.src); } catch (e) {}
     }
-    // #toolbar=1 permite imprimir desde el visor; campos rellenados ya van en el PDF
     frame.src = url + '#toolbar=1&navpanes=0&view=FitH';
   }
-  if (title) title.textContent = 'Informe rellenado · ' + filename;
+  if (title) title.textContent = 'Cotejo Clínico · ' + filename;
   if (hint) {
     const isFillable = /qualitas|chubb/i.test(filename || '');
     hint.textContent = isFillable
-      ? 'Plantilla oficial con campos rellenados (PDF editable). Imprima o descargue sin abrir otra pestaña.'
-      : 'Informe generado y rellenado. Vista limpia para imprimir desde este panel.';
+      ? 'Plantilla oficial con campos rellenados a un lado e Historia Clínica al otro. Edite y sincronice libremente.'
+      : 'Informe generado y rellenado en paralelo con los datos de atención clínica del paciente.';
   }
 
   setOverlayOpen('informe_preview_modal', true);
   const padBox = document.getElementById('informe_padecimiento_hc');
   if (padBox) padBox.value = leerPadecimientoActual();
+
+  const dxBox = document.getElementById('informe_dx_hc');
+  if (dxBox) {
+    const currDx = document.querySelector('#print-area [name="dx"]')?.value || document.querySelector('#print-area [name="diagnostico"]')?.value || '';
+    dxBox.value = currDx.trim();
+  }
+  const planBox = document.getElementById('informe_plan_hc');
+  if (planBox) {
+    const currPlan = document.querySelector('#print-area [name="plan"]')?.value || document.querySelector('#print-area [name="plan_tratamiento"]')?.value || '';
+    planBox.value = currPlan.trim();
+  }
+  const estBox = document.getElementById('informe_estudios_hc');
+  if (estBox) {
+    const currEst = document.querySelector('#print-area [name="estudios"]')?.value || '';
+    estBox.value = currEst.trim();
+  }
+
   try { if (typeof setAppView === 'function' && currentAppView !== 'documento') setAppView('documento'); } catch (e) {}
 }
 
-function cerrarPreviewInforme() {
+function aplicarCamposSplitAHc() {
   const padBox = document.getElementById('informe_padecimiento_hc');
+  const dxBox = document.getElementById('informe_dx_hc');
+  const planBox = document.getElementById('informe_plan_hc');
+  const estBox = document.getElementById('informe_estudios_hc');
+
   if (padBox && padBox.value.trim()) aplicarPadecimientoAHc(padBox.value);
+  if (dxBox && dxBox.value.trim()) {
+    setFormFieldValue('dx', dxBox.value);
+    setFormFieldValue('diagnostico', dxBox.value);
+  }
+  if (planBox && planBox.value.trim()) {
+    setFormFieldValue('plan', planBox.value);
+    setFormFieldValue('plan_tratamiento', planBox.value);
+  }
+  if (estBox && estBox.value.trim()) {
+    setFormFieldValue('estudios', estBox.value);
+  }
+
+  if (typeof saveToHistorial === 'function') {
+    saveToHistorial();
+  }
+  toast('Datos sincronizados con la Historia Clínica activa.');
+}
+window.aplicarCamposSplitAHc = aplicarCamposSplitAHc;
+
+function cerrarPreviewInforme() {
+  aplicarCamposSplitAHc();
   const frame = document.getElementById('informe_preview_frame');
   if (frame) {
     if (frame.src && frame.src.startsWith('blob:')) {
@@ -10978,8 +11124,7 @@ function cerrarPreviewInforme() {
 }
 
 function imprimirPreviewInforme() {
-  const padBox = document.getElementById('informe_padecimiento_hc');
-  if (padBox && padBox.value.trim()) aplicarPadecimientoAHc(padBox.value);
+  aplicarCamposSplitAHc();
   const frame = document.getElementById('informe_preview_frame');
   if (frame && frame.contentWindow) {
     try {
@@ -10992,8 +11137,7 @@ function imprimirPreviewInforme() {
 }
 
 function descargarPreviewInforme() {
-  const padBox = document.getElementById('informe_padecimiento_hc');
-  if (padBox && padBox.value.trim()) aplicarPadecimientoAHc(padBox.value);
+  aplicarCamposSplitAHc();
   if (currentPreviewInformeBytes && currentPreviewInformeFilename) {
     downloadBytes(currentPreviewInformeBytes, currentPreviewInformeFilename);
     saveToHistorial();
@@ -13570,9 +13714,11 @@ function generarResumenMedico(mode) {
     const src = document.querySelector('#doc_hc .header img, #print-area .header img');
     if (src) logoSrc = src.getAttribute('src') || '';
   } catch (e) {}
+  const instActiva = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function') ? window.AcheInstituciones.getActive() : null;
+  const hospitalNombre = instActiva ? (instActiva.nombre || instActiva.name) : 'MediSwift Clinical Platform';
   const bodyHtml = soapSummaryToHtml(paragraphs);
   const logoBlock = logoSrc
-    ? '<img src="' + logoSrc.replace(/"/g, '') + '" alt="Médica de la Ciudad" style="height:52px;margin-bottom:6px;" />'
+    ? '<img src="' + logoSrc.replace(/"/g, '') + '" alt="' + escapeHtml(hospitalNombre) + '" style="height:52px;margin-bottom:6px;" />'
     : '';
   const signBlock = medNombre
     ? ('<div class="signature-block"><div class="sign-space"></div><div class="sign-rule"></div>' +
@@ -13610,13 +13756,13 @@ function generarResumenMedico(mode) {
 </style></head><body>
 <div class="bar no-print">
   <button type="button" onclick="window.print()" style="background:#fff;color:#1F4E79;font-weight:700;">Imprimir resumen</button>
-  <button type="button" onclick="if(window.opener&&typeof window.opener.sintetizarResumenIa==='function'){window.opener.sintetizarResumenIa();setTimeout(()=>location.reload(),400);}" style="background:#059669;color:#fff;font-weight:700;">🤖 Sintetizar con IA</button>
+  <button type="button" onclick="if(window.opener&&typeof window.opener.sintetizarResumenIa==='function'){window.opener.sintetizarResumenIa();setTimeout(()=>location.reload(),400);}" style="background:#059669;color:#fff;font-weight:700;">Sintetizar con IA</button>
   <button type="button" onclick="window.close()" style="background:rgba(255,255,255,.2);color:#fff">Cerrar</button>
   <span style="margin-left:auto;font-size:13px;opacity:.9">Resumen médico · MediSwift AI</span>
 </div>
 <div class="header">
   ${logoBlock}
-  <div class="hospital">Médica de la Ciudad — Mexicali, B.C.</div>
+  <div class="hospital">${escapeHtml(hospitalNombre)}</div>
   <div class="doc-title">Resumen médico de atención</div>
   <div class="doc-subtitle">A quien corresponda</div>
 </div>
@@ -13627,7 +13773,7 @@ function generarResumenMedico(mode) {
 </div>
 ${bodyHtml}
 ${signBlock}
-<div class="footer-note">Cuidamos la vida — Urgencias 24 hrs · Av. Fco. I. Madero #714, Primera, Mexicali</div>
+<div class="footer-note">${escapeHtml(hospitalNombre)} — Documento clínico confidencial (NOM-004-SSA3-2012)</div>
 
 </body></html>`);
   w.document.close();
@@ -14254,10 +14400,70 @@ let currentThemeConfig = {
 
 function abrirCustomizadorTema() {
   setOverlayOpen('theme_customizer_modal', true);
+  inicializarDisenadorHospital();
 }
 
 function cerrarCustomizadorTema() {
   setOverlayOpen('theme_customizer_modal', false);
+}
+
+function inicializarDisenadorHospital() {
+  try {
+    const inst = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function')
+      ? window.AcheInstituciones.getActive()
+      : null;
+    if (inst) {
+      const nameEl = document.getElementById('designer_inst_name');
+      if (nameEl) nameEl.value = inst.name || '';
+      const addrEl = document.getElementById('designer_inst_address');
+      if (addrEl) addrEl.value = inst.address || '';
+      const cluesEl = document.getElementById('designer_inst_clues');
+      if (cluesEl) cluesEl.value = inst.clues || 'BCSMS000720';
+      const logoEl = document.getElementById('designer_logo_url');
+      if (logoEl) logoEl.value = inst.logoUrl || '';
+      const colorEl = document.getElementById('designer_accent_color');
+      if (colorEl) colorEl.value = inst.accentColor || '#0B2F64';
+      const hexEl = document.getElementById('designer_accent_hex');
+      if (hexEl) hexEl.value = inst.accentColor || '#0B2F64';
+      const marginEl = document.getElementById('designer_paper_margin');
+      if (marginEl) marginEl.value = inst.paperMargin || 'normal';
+      const topEl = document.getElementById('designer_top_margin');
+      if (topEl) topEl.value = inst.topMarginMm || 35;
+      actualizarPreviaFormatoHospital();
+    }
+  } catch (e) {}
+}
+
+function actualizarPreviaFormatoHospital() {
+  const name = document.getElementById('designer_inst_name')?.value || 'MediSwift Clinical Platform';
+  const color = document.getElementById('designer_accent_color')?.value || '#0B2F64';
+  const hex = document.getElementById('designer_accent_hex');
+  if (hex && hex.value !== color) hex.value = color;
+  const addr = document.getElementById('designer_inst_address')?.value || '';
+  const clues = document.getElementById('designer_inst_clues')?.value || 'BCSMS000720';
+  const logo = document.getElementById('designer_logo_url')?.value || './assets/logo-medicaciudad.png';
+
+  const pvName = document.getElementById('designer_pv_name');
+  if (pvName) {
+    pvName.textContent = name;
+    pvName.style.color = color;
+  }
+  const pvLogo = document.getElementById('designer_pv_logo');
+  if (pvLogo && logo) pvLogo.src = logo;
+  const pvAddr = document.getElementById('designer_pv_addr');
+  if (pvAddr) pvAddr.textContent = (addr ? addr + ' · ' : '') + 'CLUES: ' + clues;
+}
+
+function cargarLogoArchivo(input) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      const urlBox = document.getElementById('designer_logo_url');
+      if (urlBox) urlBox.value = e.target.result;
+      actualizarPreviaFormatoHospital();
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
 }
 
 function simularTema(paletteKey) {
@@ -14324,8 +14530,33 @@ function aplicarEstilosTema(paletteKey, fontKey) {
 
 function guardarTemaSeleccionado() {
   localStorage.setItem('hc_theme_config', JSON.stringify(currentThemeConfig));
+
+  // Guardar configuración del diseñador de formatos por hospital
+  try {
+    const instName = document.getElementById('designer_inst_name')?.value;
+    if (instName && window.AcheInstituciones && typeof window.AcheInstituciones.getInstitutions === 'function') {
+      const list = window.AcheInstituciones.getInstitutions();
+      const active = window.AcheInstituciones.getActive();
+      if (active) {
+        active.name = instName;
+        active.address = document.getElementById('designer_inst_address')?.value || active.address;
+        active.clues = document.getElementById('designer_inst_clues')?.value || active.clues;
+        active.logoUrl = document.getElementById('designer_logo_url')?.value || active.logoUrl;
+        active.accentColor = document.getElementById('designer_accent_color')?.value || '#0B2F64';
+        active.paperMargin = document.getElementById('designer_paper_margin')?.value || 'normal';
+        active.topMarginMm = Number(document.getElementById('designer_top_margin')?.value) || 0;
+        localStorage.setItem('ache_swift_institutions_v1', JSON.stringify(list));
+        if (typeof window.AcheInstituciones.refreshUI === 'function') {
+          window.AcheInstituciones.refreshUI(false);
+        }
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+
   cerrarCustomizadorTema();
-  toast('Tema y tipografía guardados');
+  toast('Tema, tipografía y formato de impresión institucional guardados');
 }
 
 function restablecerTemaPredeterminado() {
@@ -16345,14 +16576,35 @@ function vistaPreviaHC(opts) {
       el.style.pointerEvents = 'none';
       el.style.background = 'transparent';
     });
+  } else {
+    clone.querySelectorAll('textarea, input[type="text"]:not([readonly])').forEach(el => {
+      if (!el.closest('.header') && !el.closest('.logo-box') && !el.closest('.firma-box') && !el.closest('.doc-footer-static')) {
+        el.classList.add('editable-clinical-data');
+      }
+    });
   }
   const bgBar = soloLectura ? '#1a4570' : '#1F4E79';
-  const docTitle = docMode === 'evol' ? 'Nota de evolución' : 'Historia Clínica';
+  const docTitle = docMode === 'evol' ? 'Nota de evolución' : (opts.title || 'Historia Clínica');
   // Incluir encabezado/pie de impresión del print-area
   const runH = document.querySelector('#print-area .print-running-header');
   const runF = document.querySelector('#print-area .print-running-footer');
   const headerHtml = runH ? runH.outerHTML : '';
   const footerHtml = runF ? runF.outerHTML : '';
+
+  const toolbarHtml = (typeof buildPrintToolbarHtml === 'function')
+    ? buildPrintToolbarHtml(docTitle, {
+        patientId: (typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '') || (currentDocHistorialId ? String(currentDocHistorialId) : ''),
+        patientNombre: typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : '',
+        docType: docMode || 'historia_clinica',
+        createdAt: opts.createdAt || currentDocHistorialId || Date.now(),
+        enableInlineEdit: !soloLectura
+      })
+    : `<div class="no-print" style="position:sticky;top:0;background:${bgBar};color:#fff;padding:10px 14px;display:flex;gap:8px;align-items:center;z-index:10;flex-wrap:wrap;">
+        <button onclick="window.print()" style="padding:8px 16px;font-weight:700;border:none;border-radius:4px;cursor:pointer;font-size:14px;">Imprimir</button>
+        <button onclick="window.close()" style="padding:8px 14px;font-weight:700;border:none;border-radius:4px;cursor:pointer;">Cerrar</button>
+        <span style="margin-left:auto;font-size:13px;opacity:.9;">${docTitle}</span>
+      </div>`;
+
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${docTitle}</title>
     <style>${styles}
       body { background:#fff; margin:0; }
@@ -16398,15 +16650,39 @@ function vistaPreviaHC(opts) {
         .doc-footer-static { border-top: 1pt solid #1F4E79 !important; text-align: center; font-size: 8pt !important; margin-top: 5mm !important; padding-top: 2mm !important; }
       }
     </style></head><body>
-    <div class="no-print" style="position:sticky;top:0;background:${bgBar};color:#fff;padding:10px 14px;display:flex;gap:8px;align-items:center;z-index:10;flex-wrap:wrap;">
-      <button onclick="window.print()" style="padding:8px 16px;font-weight:700;border:none;border-radius:4px;cursor:pointer;font-size:14px;">Imprimir</button>
-      <button onclick="window.close()" style="padding:8px 14px;font-weight:700;border:none;border-radius:4px;cursor:pointer;">Cerrar</button>
-      <span style="margin-left:auto;font-size:13px;opacity:.9;">${docTitle}</span>
-    </div>
+    ${toolbarHtml}
     <div class="wrap"><div id="print-area">${clone.outerHTML}</div></div>
     </body></html>`);
   w.document.close();
 }
+
+window.recibirEdicionImpresion = function (data) {
+  if (!data || !data.payload) return;
+  const changes = data.payload;
+  Object.keys(changes).forEach(function (key) {
+    const val = changes[key];
+    const el = document.querySelector('#print-area [name="' + key + '"], #print-area #' + key);
+    if (el) {
+      if ('value' in el) el.value = val;
+      else el.textContent = val;
+    }
+  });
+  if (typeof saveToHistorial === 'function') {
+    saveToHistorial();
+  }
+  toast('Edición de impresión guardada permanentemente en el expediente.');
+};
+
+try {
+  if ('BroadcastChannel' in window) {
+    const printBridge = new BroadcastChannel('ache_swift_mediswift_bridge');
+    printBridge.onmessage = function (ev) {
+      if (ev.data && ev.data.type === 'MEDISWIFT_UPDATE_SOLICITUD') {
+        window.recibirEdicionImpresion(ev.data);
+      }
+    };
+  }
+} catch (e) {}
 
 function abrirPublicar() {
   syncNombreCompleto();
