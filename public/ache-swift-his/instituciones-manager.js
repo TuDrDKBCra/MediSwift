@@ -59,35 +59,37 @@
 
   function getDefaultLogoSrc() {
     var img = document.querySelector('#doc_hc .logo-box img');
-    if (img && img.getAttribute('src')) return img.getAttribute('src');
+    if (img && img.getAttribute('src') && img.getAttribute('src').indexOf('medicaciudad') !== -1) {
+      return img.getAttribute('src');
+    }
     return './assets/logo-medicaciudad.png';
   }
 
   function getDefaults() {
     return [
       {
-        id: 'mediswift-general',
-        name: 'MediSwift Clinical Platform',
-        logoUrl: '/mediswift-logo.png',
-        templateId: 'hc',
-        address: 'Consultorio y Hospital General',
-        phone: '',
-        tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
-        clues: 'BCSMS000720',
-        accentColor: '#0B2F64',
-        paperMargin: 'normal',
-        topMarginMm: 0,
-      },
-      {
         id: 'medicaciudad',
         name: 'Hospital Médica de la Ciudad',
-        logoUrl: getDefaultLogoSrc(),
+        logoUrl: './assets/logo-medicaciudad.png',
         templateId: 'hc',
         address: 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
         phone: 'Tel. 686 552 5220',
         tagline: 'Urgencias 24 hrs · Mexicali, B.C.',
         clues: 'BCSMS000720',
         accentColor: '#1F4E79',
+        paperMargin: 'normal',
+        topMarginMm: 0,
+      },
+      {
+        id: 'mediswift-general',
+        name: 'MediSwift Clinical Platform',
+        logoUrl: './assets/logo-mediswift.png',
+        templateId: 'hc',
+        address: 'Consultorio y Hospital General',
+        phone: '',
+        tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+        clues: 'BCSMS000720',
+        accentColor: '#0B2F64',
         paperMargin: 'normal',
         topMarginMm: 0,
       },
@@ -99,7 +101,13 @@
       var raw = localStorage.getItem(STORAGE_KEY_LIST);
       if (raw) {
         var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          var mc = parsed.find(function (x) { return x.id === 'medicaciudad'; });
+          if (mc && (!mc.logoUrl || mc.logoUrl.indexOf('mediswift') !== -1)) {
+            mc.logoUrl = './assets/logo-medicaciudad.png';
+          }
+          return parsed;
+        }
       }
     } catch (e) {}
     var defs = getDefaults();
@@ -113,10 +121,15 @@
     var list = getInstitutions();
     try {
       var activeId = localStorage.getItem(STORAGE_KEY_ACTIVE);
-      if (activeId) {
+      if (activeId && activeId !== 'mediswift-general') {
         for (var i = 0; i < list.length; i++) {
           if (list[i].id === activeId) return list[i];
         }
+      }
+      var medCiu = list.find(function (x) { return x.id === 'medicaciudad'; });
+      if (medCiu) {
+        try { localStorage.setItem(STORAGE_KEY_ACTIVE, 'medicaciudad'); } catch (e) {}
+        return medCiu;
       }
     } catch (e) {}
     return list[0] || getDefaults()[0];
@@ -136,7 +149,13 @@
 
   function applyInstitutionToDOM(inst, applyTemplate) {
     if (!inst) return;
-    var logo = inst.logoUrl || getDefaultLogoSrc();
+    var logo = inst.logoUrl || './assets/logo-medicaciudad.png';
+    if (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1)) {
+      if (!logo || logo.indexOf('mediswift') !== -1) {
+        logo = './assets/logo-medicaciudad.png';
+        inst.logoUrl = logo;
+      }
+    }
     var name = inst.name || 'Hospital Médica de la Ciudad';
     var address = inst.address || '';
     var phone = inst.phone || '';
@@ -236,12 +255,12 @@
       bar.id = 'ache_inst_bar';
       bar.className = 'no-print';
       bar.style.cssText =
-        'max-width:210mm;margin:8px auto 10px;padding:8px 14px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,0.06);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-family:Inter,system-ui,sans-serif;position:relative;z-index:140;';
+        'max-width:210mm;margin:0 auto 12px;padding:8px 14px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,0.06);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-family:Inter,system-ui,sans-serif;position:relative;z-index:20;';
       bar.innerHTML =
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
         '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Colapsar o expandir barra lateral izquierda">☰ Panel</button>' +
         '<span style="font-size:11.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;display:inline-flex;align-items:center;gap:5px;">Institución / Hospital:</span>' +
-        '<select id="ache_inst_select" aria-label="Elegir hospital o institución" style="padding:5px 10px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;cursor:pointer;max-width:300px;position:relative;z-index:141;"></select>' +
+        '<select id="ache_inst_select" aria-label="Elegir hospital o institución" style="padding:5px 10px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;cursor:pointer;max-width:300px;position:relative;z-index:21;"></select>' +
         '<span id="ache_inst_tpl_badge" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-family:monospace;"></span>' +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px;">' +
@@ -306,7 +325,7 @@
     modalBackdrop.id = 'ache_inst_modal_backdrop';
     modalBackdrop.className = 'publish-modal-backdrop no-print';
     modalBackdrop.setAttribute('hidden', '');
-    modalBackdrop.style.cssText = 'z-index:9999;';
+    modalBackdrop.style.cssText = 'z-index:500;';
     modalBackdrop.innerHTML =
       '<div class="publish-modal" style="width:min(620px,96vw);max-height:92vh;display:flex;flex-direction:column;padding:20px;box-sizing:border-box;background:#fff;border-radius:12px;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:12px;">' +

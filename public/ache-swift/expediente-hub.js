@@ -883,8 +883,8 @@
       '.exp-table-header-bar{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;}' +
       '.exp-list-title{margin:0;font-size:13.5px;color:#0B2F64;font-weight:800;}' +
       '.exp-count-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e2e8f0;color:#475569;}' +
-      '.exp-table-wrap{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04);}' +
-      '.exp-table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;}' +
+      '.exp-table-wrap{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;box-shadow:0 1px 3px rgba(0,0,0,.04);}' +
+      '.exp-table{width:100%;min-width:640px;border-collapse:collapse;font-size:12px;text-align:left;}' +
       '.exp-table thead th{background:#f1f5f9;color:#334155;font-weight:800;font-size:11px;padding:9px 12px;border-bottom:1px solid #cbd5e1;text-transform:uppercase;letter-spacing:.3px;}' +
       '.exp-table tbody tr{border-bottom:1px solid #f1f5f9;cursor:pointer;transition:background .1s ease;}' +
       '.exp-table tbody tr:hover{background:#f8fafc;}' +
@@ -897,7 +897,7 @@
       '.exp-doc-kind.kind-nota{background:#dbeafe;color:#1e40af;}' +
       '.exp-doc-kind.kind-solicitud{background:#ccfbf1;color:#0f766e;}' +
       '.exp-consent-tag{font-size:9.5px;font-weight:700;background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:3px;}' +
-      '.exp-summary-text{font-size:11.5px;color:#334155;line-height:1.45;max-height:54px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;}' +
+      '.exp-summary-text{font-size:11.5px;color:#334155;line-height:1.45;max-height:54px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word;overflow-wrap:break-word;}' +
       '.exp-td-actions{text-align:right;white-space:nowrap;}' +
       '.btn-table-act{font-size:11px;padding:4px 8px;margin-left:4px;font-weight:700;border-radius:6px;}' +
       '.exp-empty{padding:24px;text-align:center;color:#64748b;background:#fff;border:1px dashed #cbd5e1;border-radius:12px;}' +
