@@ -15,7 +15,9 @@ import {
 import {
   clinicalInstitutionService,
   INSTITUTION_CHANGED_EVENT,
+  FORMAT_CHANGED_EVENT,
   type ClinicalInstitution,
+  type ClinicalFormatSettings,
 } from '../../services/clinicalInstitutionService';
 import { ageLabel } from '../../utils/patientAge';
 import { displayFolio } from '../../utils/patientFolio';
@@ -32,6 +34,18 @@ function useActiveInstitution(): ClinicalInstitution {
     return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, sync);
   }, []);
   return inst;
+}
+
+function useFormatSettings(): ClinicalFormatSettings {
+  const [fmt, setFmt] = useState<ClinicalFormatSettings>(() =>
+    clinicalInstitutionService.getFormatSettings(),
+  );
+  useEffect(() => {
+    const sync = () => setFmt(clinicalInstitutionService.getFormatSettings());
+    window.addEventListener(FORMAT_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(FORMAT_CHANGED_EVENT, sync);
+  }, []);
+  return fmt;
 }
 
 interface Props {
@@ -108,16 +122,18 @@ function Field({
 
 function Letterhead({ title, sub }: { title: string; sub?: string }) {
   const inst = useActiveInstitution();
+  const fmt = useFormatSettings();
   const logo = inst.logoUrl || logoMedicaCiudadUrl;
   const name = inst.name || HOSPITAL_NAME;
   const tagline = inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
+  const h = fmt.logoHeight || 98;
   return (
     <div className="as-header">
       <div className="flex justify-center mb-1">
         <img
           src={logo}
           alt={name}
-          style={{ height: '98px', maxHeight: '105px', maxWidth: '380px', width: 'auto', objectFit: 'contain' }}
+          style={{ height: `${h}px`, maxHeight: `${h + 12}px`, maxWidth: '380px', width: 'auto', objectFit: 'contain' }}
         />
       </div>
       <h2>{title}</h2>

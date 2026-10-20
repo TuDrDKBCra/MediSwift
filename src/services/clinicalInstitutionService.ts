@@ -14,9 +14,35 @@ export interface ClinicalInstitution {
   updatedAt?: string;
 }
 
+export interface ClinicalFormatSettings {
+  logoHeight: number; // px (50 - 140)
+  fontFamily: 'Inter' | 'Roboto' | 'Outfit' | 'Arial' | 'Times New Roman';
+  secTitleSize: number; // px (10 - 16)
+  lblSize: number; // px (8 - 13)
+  valSize: number; // px (10 - 16)
+  boxDensity: 'compact' | 'standard' | 'spacious';
+  boxPaddingY: number; // px
+  boxPaddingX: number; // px
+  boxMinHeight: number; // px
+}
+
 export const INSTITUTIONS_STORAGE_KEY = 'ache_swift_institutions_v1';
 export const ACTIVE_INSTITUTION_STORAGE_KEY = 'ache_swift_active_institution_id';
+export const FORMAT_SETTINGS_STORAGE_KEY = 'ache_swift_format_settings_v1';
 export const INSTITUTION_CHANGED_EVENT = 'ache_swift:institution_changed';
+export const FORMAT_CHANGED_EVENT = 'ache_swift:format_changed';
+
+export const DEFAULT_CLINICAL_FORMAT_SETTINGS: ClinicalFormatSettings = {
+  logoHeight: 98,
+  fontFamily: 'Inter',
+  secTitleSize: 12,
+  lblSize: 9,
+  valSize: 12.5,
+  boxDensity: 'standard',
+  boxPaddingY: 3.5,
+  boxPaddingX: 6,
+  boxMinHeight: 28,
+};
 
 export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
   {
@@ -73,6 +99,14 @@ class ClinicalInstitutionService {
                 } catch {}
               }
               window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT, { detail: data }));
+            } else if (data.type === 'ACHE_SWIFT_FORMAT_UPDATED') {
+              if (data.formatSettings) {
+                try {
+                  localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(data.formatSettings));
+                } catch {}
+                this.applyFormatToDOM(data.formatSettings);
+                window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT, { detail: data.formatSettings }));
+              }
             }
           };
         }
@@ -81,9 +115,60 @@ class ClinicalInstitutionService {
       window.addEventListener('storage', (ev) => {
         if (ev.key === INSTITUTIONS_STORAGE_KEY || ev.key === ACTIVE_INSTITUTION_STORAGE_KEY) {
           window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT));
+        } else if (ev.key === FORMAT_SETTINGS_STORAGE_KEY) {
+          this.applyFormatToDOM();
+          window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT));
         }
       });
+
+      this.applyFormatToDOM();
     }
+  }
+
+  public getFormatSettings(): ClinicalFormatSettings {
+    try {
+      const raw = localStorage.getItem(FORMAT_SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return { ...DEFAULT_CLINICAL_FORMAT_SETTINGS, ...parsed };
+        }
+      }
+    } catch {}
+    return { ...DEFAULT_CLINICAL_FORMAT_SETTINGS };
+  }
+
+  public saveFormatSettings(input: Partial<ClinicalFormatSettings>): ClinicalFormatSettings {
+    const current = this.getFormatSettings();
+    const updated: ClinicalFormatSettings = { ...current, ...input };
+    try {
+      localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {}
+    this.applyFormatToDOM(updated);
+    try {
+      this.channel?.postMessage({
+        type: 'ACHE_SWIFT_FORMAT_UPDATED',
+        formatSettings: updated,
+        timestamp: Date.now(),
+      });
+    } catch {}
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT, { detail: updated }));
+    }
+    return updated;
+  }
+
+  public applyFormatToDOM(settings?: ClinicalFormatSettings): void {
+    if (typeof document === 'undefined') return;
+    const s = settings || this.getFormatSettings();
+    const root = document.documentElement;
+    root.style.setProperty('--as-logo-height', `${s.logoHeight || 98}px`);
+    root.style.setProperty('--as-sec-title-size', `${s.secTitleSize || 12}px`);
+    root.style.setProperty('--as-lbl-size', `${s.lblSize || 9}px`);
+    root.style.setProperty('--as-val-size', `${s.valSize || 12.5}px`);
+    root.style.setProperty('--as-box-padding-y', `${s.boxPaddingY || 3.5}px`);
+    root.style.setProperty('--as-box-padding-x', `${s.boxPaddingX || 6}px`);
+    root.style.setProperty('--as-box-min-height', `${s.boxMinHeight || 28}px`);
   }
 
   public getInstitutions(): ClinicalInstitution[] {

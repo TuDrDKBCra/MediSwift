@@ -10,7 +10,9 @@ import {
 import {
   clinicalInstitutionService,
   INSTITUTION_CHANGED_EVENT,
+  FORMAT_CHANGED_EVENT,
   type ClinicalInstitution,
+  type ClinicalFormatSettings,
 } from '../../services/clinicalInstitutionService';
 import { LetterSheetCanvas } from './LetterSheetCanvas';
 import {
@@ -74,6 +76,16 @@ export function AcheSwiftHistoriaClinicaSheet({
     return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
   }, [institution]);
 
+  const [formatSettings, setFormatSettings] = useState<ClinicalFormatSettings>(() =>
+    clinicalInstitutionService.getFormatSettings(),
+  );
+
+  useEffect(() => {
+    const onFmtUpdate = () => setFormatSettings(clinicalInstitutionService.getFormatSettings());
+    window.addEventListener(FORMAT_CHANGED_EVENT, onFmtUpdate);
+    return () => window.removeEventListener(FORMAT_CHANGED_EVENT, onFmtUpdate);
+  }, []);
+
   const {
     data,
     isMale,
@@ -91,6 +103,7 @@ export function AcheSwiftHistoriaClinicaSheet({
   const activeLogo = localInst?.logoUrl || logoMedicaCiudadUrl;
   const activeName = localInst?.name || HOSPITAL_NAME;
   const activeTagline = localInst?.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
+  const currentLogoH = formatSettings.logoHeight || 98;
 
   const documentContent = (
     <div
@@ -104,7 +117,13 @@ export function AcheSwiftHistoriaClinicaSheet({
           <img
             src={activeLogo}
             alt={activeName}
-            style={{ height: '98px', maxHeight: '105px', maxWidth: '380px', width: 'auto', objectFit: 'contain' }}
+            style={{
+              height: `${currentLogoH}px`,
+              maxHeight: `${currentLogoH + 12}px`,
+              maxWidth: '380px',
+              width: 'auto',
+              objectFit: 'contain',
+            }}
           />
         </div>
         <h2>HISTORIA CLÍNICA</h2>
