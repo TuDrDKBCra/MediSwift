@@ -129,13 +129,13 @@
     if (typeof global.setFormData === 'function') global.setFormData(restore);
     global.currentDocHistorialId = null;
     global.selectedPatientKey = g.key || patientKey;
-    const modeOk = (tipo === 'evol' || tipo === 'interconsulta' || tipo === 'hc_ped' || tipo === 'hc_rn') ? tipo : 'hc';
+    const modeOk = (tipo === 'evol' || tipo === 'interconsulta' || tipo === 'hc_ped' || tipo === 'hc_rn' || tipo === 'receta') ? tipo : 'hc';
     if (tipo === 'interconsulta' && typeof global.snapshotClinicoParaInterconsulta === 'function') {
       try { global.snapshotClinicoParaInterconsulta(keep); } catch (e) {}
     }
     if (typeof global.setDocMode === 'function') global.setDocMode(modeOk, true);
     if (typeof global.precargarDatosNota === 'function') {
-      global.precargarDatosNota(tipo === 'interconsulta' ? 'interconsulta' : (tipo === 'evol' ? 'evol' : 'hc'), {
+      global.precargarDatosNota(tipo === 'interconsulta' ? 'interconsulta' : (tipo === 'evol' ? 'evol' : (tipo === 'receta' ? 'receta' : 'hc')), {
         forceTime: true,
         forceMed: true,
         forceIcResumen: tipo === 'interconsulta'
@@ -154,7 +154,8 @@
       hc_ped: 'HC pediátrica',
       hc_rn: 'HC recién nacido',
       evol: 'Nota de evolución',
-      interconsulta: 'Interconsulta'
+      interconsulta: 'Interconsulta',
+      receta: 'Receta médica'
     };
     toast('Nueva ' + (labels[tipo] || 'HC') + ' · ' + nombre + ' (ficha precargada)');
   }

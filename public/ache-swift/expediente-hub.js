@@ -409,7 +409,14 @@
     );
   }
 
-  function openHub(patientKey) {
+  var _lastHubDismissedAt = 0;
+
+  function openHub(patientKey, opts) {
+    opts = opts || {};
+    // Proteger contra reapertura involuntaria si el usuario cerró recientemente el hub
+    if (!opts.userInitiated && Date.now() - _lastHubDismissedAt < 3500) {
+      return;
+    }
     const group = resolveGroup(patientKey);
     if (!group || !group.items || !group.items.length) {
       toast('Paciente no encontrado o sin expedientes');
@@ -614,6 +621,7 @@
   }
 
   function closeHub() {
+    _lastHubDismissedAt = Date.now();
     if (typeof global.setOverlayOpen === 'function') {
       global.setOverlayOpen('paciente_expedientes_modal', false);
     }

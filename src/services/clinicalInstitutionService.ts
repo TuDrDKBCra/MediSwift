@@ -84,7 +84,20 @@ export interface ClinicalInstitution {
 
 export interface ClinicalFormatSettings {
   logoHeight: number; // px (50 - 140)
-  fontFamily: 'Inter' | 'Roboto' | 'Outfit' | 'Arial' | 'Times New Roman';
+  fontFamily:
+    | 'Inter'
+    | 'Outfit'
+    | 'Roboto'
+    | 'Montserrat'
+    | 'Open Sans'
+    | 'Lato'
+    | 'Poppins'
+    | 'Arial'
+    | 'Times New Roman'
+    | 'Merriweather'
+    | 'Playfair Display'
+    | 'Courier Prime'
+    | 'Roboto Mono';
   secTitleSize: number; // px (10 - 16)
   lblSize: number; // px (8 - 13)
   valSize: number; // px (10 - 16)
@@ -334,11 +347,44 @@ class ClinicalInstitutionService {
     return updated;
   }
 
+  public getFontFamilyCSS(name?: string): string {
+    switch (name) {
+      case 'Outfit':
+        return "'Outfit', 'Inter', system-ui, sans-serif";
+      case 'Roboto':
+        return "'Roboto', 'Segoe UI', system-ui, sans-serif";
+      case 'Montserrat':
+        return "'Montserrat', sans-serif";
+      case 'Open Sans':
+        return "'Open Sans', sans-serif";
+      case 'Lato':
+        return "'Lato', sans-serif";
+      case 'Poppins':
+        return "'Poppins', sans-serif";
+      case 'Arial':
+        return 'Arial, Helvetica, sans-serif';
+      case 'Times New Roman':
+        return "'Times New Roman', Times, serif";
+      case 'Merriweather':
+        return "'Merriweather', Georgia, serif";
+      case 'Playfair Display':
+        return "'Playfair Display', Georgia, serif";
+      case 'Courier Prime':
+        return "'Courier Prime', Courier, monospace";
+      case 'Roboto Mono':
+        return "'Roboto Mono', monospace";
+      case 'Inter':
+      default:
+        return "'Inter', system-ui, -apple-system, sans-serif";
+    }
+  }
+
   public applyFormatToDOM(settings?: ClinicalFormatSettings): void {
     if (typeof document === 'undefined') return;
     const s = settings || this.getFormatSettings();
     const root = document.documentElement;
     root.style.setProperty('--as-logo-height', `${s.logoHeight || 98}px`);
+    root.style.setProperty('--as-font-family', this.getFontFamilyCSS(s.fontFamily));
     root.style.setProperty('--as-sec-title-size', `${s.secTitleSize || 12}px`);
     root.style.setProperty('--as-lbl-size', `${s.lblSize || 9}px`);
     root.style.setProperty('--as-val-size', `${s.valSize || 12.5}px`);

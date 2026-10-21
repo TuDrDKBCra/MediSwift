@@ -116,6 +116,7 @@
 <script src="./medicos-catalog.js"></script>
 <script src="./expediente-hub.js"></script>
 <script src="./instituciones-manager.js"></script>
+<script src="./farmacia-rx-engine.js"></script>
 <script src="./clinical-print-suite.js"></script>
 <script src="./quality-suite.js" defer></script>
 <script src="./boot-idle.js" defer></script>
@@ -123,7 +124,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link id="ache_google_fonts_bundle" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@400;500;600;700&family=Open+Sans:wght@400;600;700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --blue: #006a6a;
@@ -4368,6 +4369,7 @@
         <option value="hc_rn">HC recién nacido</option>
         <option value="evol">Nota de evolución</option>
         <option value="interconsulta">Interconsulta</option>
+          <option value="receta">Receta médica</option>
       </select>
       <p class="lr-hint-mini">Solo cambia la vista del formulario abierto. Para crear uno nuevo use <b>Nuevo documento</b> y confirme.</p>
     </div>
@@ -6358,6 +6360,110 @@ service cloud.firestore {
   </div>
 </div><!-- /doc_interconsulta -->
 
+
+<!-- ===== RECETA MÉDICA (Formato Oficial Ache-Swift) ===== -->
+<div id="doc_receta" class="doc-panel" hidden>
+  <div class="header" style="text-align:center;border-bottom:2.5px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
+    <div class="logo-box">
+      <img src="./assets/logo-medicaciudad.png" alt="Logo Hospital Médica de la Ciudad" id="rx_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;">
+    </div>
+    <div class="hospital-info" id="rx_hospital_info">
+      <h2 class="h-name" style="margin:4px 0 0;font-size:16pt;font-weight:700;color:#1F4E79;">HOSPITAL MÉDICA DE LA CIUDAD</h2>
+      <p class="h-sub" style="margin:2px 0 0;font-size:9.5pt;color:#555;">Mexicali, B.C. · Tel. 686 552 5220</p>
+    </div>
+    <h2 class="ne-title" style="margin-top:10px;text-align:center;font-size:15pt;font-weight:800;color:#1F4E79;letter-spacing:1px;border-top:1px dashed #cbd5e1;padding-top:8px;">RECETA MÉDICA</h2>
+  </div>
+
+  <div class="sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
+  <div class="grid g3">
+    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder="Paterno"></div>
+    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder="Materno"></div>
+    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder="Nombres"></div>
+  </div>
+  <div class="grid g4">
+    <div class="field"><label>Edad</label><input name="edad" placeholder="Edad"></div>
+    <div class="field"><label>Género</label>
+      <select name="genero">
+        <option value="">— Seleccionar —</option>
+        <option value="M">Masculino</option>
+        <option value="F">Femenino</option>
+      </select>
+    </div>
+    <div class="field"><label>Fecha de emisión</label><input name="rx_fecha" type="date"></div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder="Folio"></div>
+  </div>
+
+  <div class="grid g4" style="margin-top:4px;">
+    <div class="field"><label>Peso (kg)</label><input name="peso" placeholder="kg"></div>
+    <div class="field"><label>Talla (cm)</label><input name="talla" placeholder="cm"></div>
+    <div class="field"><label>Presión arterial</label><input name="pa" placeholder="mmHg"></div>
+    <div class="field"><label>Temperatura (°C)</label><input name="temp" placeholder="°C"></div>
+  </div>
+
+  <div class="field full" style="margin-top:4px;">
+    <label style="color:#b91c1c;font-weight:700;">Alergias conocidas</label>
+    <input name="alergias_lista" placeholder="Negadas / Ninguna conocida" style="border-color:#fca5a5;background:#fff5f5;font-weight:600;">
+  </div>
+
+  <div class="sec" style="margin-top:14px;">2. DIAGNÓSTICO</div>
+  <div class="grid">
+    <div class="field full">
+      <label>Diagnóstico clínico principal (CIE-10)</label>
+      <input name="rx_diagnostico" placeholder="Diagnóstico de atención">
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;">
+    <span>3. PRESCRIPCIÓN MÉDICA</span>
+    <button type="button" class="no-print" onclick="AcheFarmacia.openDrawer('plan')" style="background:#1F4E79;color:#fff;border:none;border-radius:4px;padding:3px 10px;font-size:10px;font-weight:700;cursor:pointer;">
+      + Agregar Fármaco o Insumo
+    </button>
+  </div>
+  
+  <table class="rx-table">
+    <thead>
+      <tr>
+        <th class="rx-cell-num">#</th>
+        <th style="width:34%;">Medicamento e Insumo</th>
+        <th style="width:42%;">Posología y Vía de Administración</th>
+        <th class="rx-cell-cant">Cant.</th>
+        <th class="rx-cell-status">Surtido</th>
+        <th class="rx-cell-actions no-print"></th>
+      </tr>
+    </thead>
+    <tbody id="rx_items_tbody">
+      <!-- Renglones generados dinámicamente -->
+    </tbody>
+  </table>
+  <div id="rx_items_empty" class="rx-empty-alert">
+    No hay medicamentos ni insumos prescritos aún. Agregue medicamentos desde el catálogo o capture su plan en la historia clínica.
+  </div>
+
+  <div class="sec" style="margin-top:16px;">4. INDICACIONES GENERALES, DIETA Y CUIDADOS</div>
+  <div class="grid">
+    <div class="field full">
+      <textarea name="rx_indicaciones_generales" rows="2" class="auto-grow" placeholder="Medidas higiénico-dietéticas, signos de alarma, reposo y cita de control"></textarea>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:16px;">5. MÉDICO TRATANTE</div>
+  <div class="grid g3">
+    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder="Dr(a)."></div>
+    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder="Cédula"></div>
+    <div class="field"><label>Universidad / Institución</label><input name="med_universidad" placeholder="Universidad"></div>
+  </div>
+  <div class="grid g2" style="margin-top:4px;">
+    <div class="field"><label>Especialidad / Cargo</label><input name="med_caracter" placeholder="Médico tratante / Especialista"></div>
+    <div class="field"><label>Firma / Sello digital</label><input name="med_firma" placeholder="Firma"></div>
+  </div>
+
+  <div class="doc-footer-static" style="margin-top:20px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:9.5px;color:#555;">
+    <div style="font-weight:700;">Hospital Médica de la Ciudad — Mexicali, B.C.</div>
+    <div>Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C. · Teléfono: 686 552 5220</div>
+    <div style="font-size:8.5px;color:#777;margin-top:2px;">EXPEDIENTE CLÍNICO OFICIAL · RECETA MÉDICA CONFORME A NOM-004-SSA3-2012 Y ART. 28 COFEPRIS</div>
+  </div>
+</div><!-- /doc_receta -->
+
 </div><!-- /print-area -->
 </div><!-- /wrap -->
 </div><!-- /app-main -->
@@ -7329,7 +7435,7 @@ const DOC_SHARED_FIELDS = [
   'apellido_paterno', 'apellido_materno', 'nombres', 'fnac', 'edad', 'genero',
   'peso', 'talla', 'pa', 'fc', 'fr', 'temp', 'sato2',
   'med_nombre', 'med_cedula', 'med_firma', 'med_caracter', 'med_fecha', 'med_estab', 'med_dom', 'med_sello',
-  'med_universidad', 'med_firmante_id'
+  'med_universidad', 'med_firmante_id', 'expediente', 'alergias_lista'
 ];
 
 function getActiveDocPanel() {
@@ -7361,7 +7467,10 @@ function getFormData() {
   } else if (window.AchePedRN && typeof AchePedRN.docTipoFromMode === 'function') {
     data._doc_tipo = AchePedRN.docTipoFromMode(docMode);
   } else {
-    data._doc_tipo = docMode === 'evol' ? 'nota_evolucion' : (docMode === 'interconsulta' ? 'interconsulta_medica' : 'historia_clinica');
+    data._doc_tipo = docMode === 'receta' ? 'receta_medica' : (docMode === 'evol' ? 'nota_evolucion' : (docMode === 'interconsulta' ? 'interconsulta_medica' : 'historia_clinica'));
+    if (docMode === 'receta' && window.AcheFarmacia && typeof AcheFarmacia.getRecetaItemsFromDom === 'function') {
+      data._rx_items = AcheFarmacia.getRecetaItemsFromDom();
+    }
   }
   try {
     if (window.AcheExpediente && typeof AcheExpediente.patchGetFormDataIfConsent === 'function') {
@@ -7438,7 +7547,8 @@ function setFormData(data) {
       } catch (e) {}
     } else if (window.AchePedRN && typeof AchePedRN.modeFromDocTipo === 'function') {
       mode = AchePedRN.modeFromDocTipo(data._doc_tipo);
-    } else if (data._doc_tipo === 'nota_evolucion') mode = 'evol';
+    } else if (data._doc_tipo === 'receta_medica') mode = 'receta';
+    else if (data._doc_tipo === 'nota_evolucion') mode = 'evol';
     else if (data._doc_tipo === 'interconsulta_medica') mode = 'interconsulta';
     else if (data._doc_tipo === 'historia_clinica_pediatrica') mode = 'hc_ped';
     else if (data._doc_tipo === 'historia_clinica_rn') mode = 'hc_rn';
@@ -7725,7 +7835,7 @@ function precargarDatosNota(tipo, opts) {
   opts = opts || {};
   const forceTime = opts.forceTime !== false;
   const med = getMedicoSesion();
-  let panelId = tipo === 'interconsulta' ? 'doc_interconsulta' : (tipo === 'evol' ? 'doc_evol' : 'doc_hc');
+  let panelId = tipo === 'receta' ? 'doc_receta' : (tipo === 'interconsulta' ? 'doc_interconsulta' : (tipo === 'evol' ? 'doc_evol' : 'doc_hc'));
   // Si el modo activo es ped/RN, precargar en ese panel
   try {
     if (typeof docMode !== 'undefined' && (docMode === 'hc_ped' || docMode === 'hc_rn') &&
@@ -7739,7 +7849,7 @@ function precargarDatosNota(tipo, opts) {
   // Prefer shared data from HC panel (o el panel ped/RN activo)
   const hc = document.getElementById('doc_hc');
   const src = (panel && panel.id && panel.id !== 'doc_evol' && panel.id !== 'doc_interconsulta' ? panel : null) || hc || panel;
-  const copyNames = ['apellido_paterno','apellido_materno','nombres','fnac','edad','genero','expediente','tel','direccion','correo','curp','alergias_lista','nombre'];
+  const copyNames = ['apellido_paterno','apellido_materno','nombres','fnac','edad','genero','expediente','tel','direccion','correo','curp','alergias_lista','nombre','peso','talla','pa','temp'];
   copyNames.forEach(name => {
     const from = src.querySelector('[name="' + name + '"]');
     const to = panel.querySelector('[name="' + name + '"]');
@@ -7776,6 +7886,13 @@ function precargarDatosNota(tipo, opts) {
         prellenarResumenInterconsulta({ force: !!opts.forceIcResumen });
       }
     } catch (e) { console.warn(e); }
+  }
+  if (tipo === 'receta') {
+    const rf = panel.querySelector('[name="rx_fecha"]');
+    if (rf && !rf.value) rf.value = localISODate();
+    const rxd = panel.querySelector('[name="rx_diagnostico"]');
+    const srcDx = document.querySelector('#doc_hc [name="dx_principal"]')?.value || document.querySelector('#doc_evol [name="ne_diagnostico_txt"]')?.value || '';
+    if (rxd && !rxd.value && srcDx) rxd.value = srcDx;
   }
   if (tipo === 'evol') {
     const nf = panel.querySelector('[name="ne_fecha"]');
@@ -8162,13 +8279,14 @@ function setDocMode(mode, silent) {
     if (window.AchePedRN && typeof AchePedRN.ensurePanels === 'function') AchePedRN.ensurePanels();
   } catch (e) {}
 
-  const allowed = { hc: 1, hc_ped: 1, hc_rn: 1, evol: 1, interconsulta: 1, consent: 1 };
+  const allowed = { hc: 1, hc_ped: 1, hc_rn: 1, evol: 1, interconsulta: 1, consent: 1, receta: 1 };
   const next = allowed[mode] ? mode : 'hc';
   const hc = document.getElementById('doc_hc');
   const ev = document.getElementById('doc_evol');
   const ic = document.getElementById('doc_interconsulta');
   const ped = document.getElementById('doc_hc_ped');
   const rn = document.getElementById('doc_hc_rn');
+  const rx = document.getElementById('doc_receta');
   let consent = document.getElementById('doc_consent');
   if (next === 'consent' && !consent && window.AcheExpediente) {
     try { AcheExpediente.ensureConsentPanel(); } catch (e) {}
@@ -8182,7 +8300,8 @@ function setDocMode(mode, silent) {
     hc_rn: rn || hc,
     evol: ev,
     interconsulta: ic,
-    consent: consent || hc
+    consent: consent || hc,
+    receta: rx || hc
   };
   const from = panels[docMode] || hc;
   const to = panels[next] || hc;
@@ -8195,7 +8314,7 @@ function setDocMode(mode, silent) {
   });
 
   docMode = next;
-  [hc, ev, ic, ped, rn, consent].forEach(p => {
+  [hc, ev, ic, ped, rn, consent, rx].forEach(p => {
     if (p) p.setAttribute('hidden', '');
   });
   if (to) to.removeAttribute('hidden');
@@ -8205,6 +8324,7 @@ function setDocMode(mode, silent) {
   document.body.classList.toggle('doc-hc-ped', next === 'hc_ped');
   document.body.classList.toggle('doc-hc-rn', next === 'hc_rn');
   document.body.classList.toggle('doc-consent', next === 'consent');
+  document.body.classList.toggle('doc-receta', next === 'receta');
 
   DOC_SHARED_FIELDS.forEach(n => {
     if (!to) return;
@@ -8220,7 +8340,8 @@ function setDocMode(mode, silent) {
     hc_rn: 'HISTORIA CLÍNICA · RECIÉN NACIDO',
     evol: 'NOTA DE EVOLUCIÓN',
     interconsulta: 'INTERCONSULTA MÉDICA',
-    consent: 'CONSENTIMIENTO INFORMADO'
+    consent: 'CONSENTIMIENTO INFORMADO',
+    receta: 'RECETA MÉDICA'
   };
   const titleMapH1 = {
     hc: 'Historia Clínica',
@@ -8228,7 +8349,8 @@ function setDocMode(mode, silent) {
     hc_rn: 'HC Recién nacido',
     evol: 'Nota de evolución',
     interconsulta: 'Interconsulta Médica',
-    consent: 'Consentimiento informado'
+    consent: 'Consentimiento informado',
+    receta: 'Receta médica'
   };
 
   const title = document.getElementById('print_running_title');
@@ -8243,6 +8365,8 @@ function setDocMode(mode, silent) {
     const icLogo = document.getElementById('ic_logo_img');
     if (srcLogo && srcLogo.getAttribute('src')) {
       if (neLogo) neLogo.src = srcLogo.getAttribute('src');
+      const rxLogo = document.getElementById('rx_logo_img');
+      if (rxLogo) rxLogo.src = srcLogo.getAttribute('src');
       if (icLogo) icLogo.src = srcLogo.getAttribute('src');
       [ped, rn].forEach(p => {
         if (!p) return;
@@ -8252,7 +8376,12 @@ function setDocMode(mode, silent) {
     }
   } catch (e) {}
 
-  if (next === 'evol' || next === 'interconsulta') {
+  if (next === 'receta') {
+    try {
+      precargarDatosNota('receta', { forceTime: true, forceMed: true });
+      if (window.AcheFarmacia && typeof AcheFarmacia.syncTreatmentToReceta === 'function') AcheFarmacia.syncTreatmentToReceta();
+    } catch (e) {}
+  } else if (next === 'evol' || next === 'interconsulta') {
     try { precargarDatosNota(next, { forceTime: true, forceMed: true }); } catch (e) {}
   } else if (next === 'hc' || next === 'hc_ped' || next === 'hc_rn') {
     try { precargarDatosNota('hc', { forceTime: false, forceMed: true }); } catch (e) {}
@@ -8849,19 +8978,24 @@ async function guardarLocal() {
     syncNombreCompleto();
     storageSet('hc_nom004_ultimo', JSON.stringify(getFormData()));
     // Siempre: historial local + Firebase hc_pacientes_global
-    const res = await guardarYSincronizarNube({ silent: false });
-    const pKey = (res && res.entry && (res.entry.patientKey || res.entry.nombre)) ||
-                 (typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '') ||
-                 (typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : '');
-    if (pKey && window.AcheExpediente && typeof window.AcheExpediente.open === 'function') {
-      setTimeout(function () {
-        window.AcheExpediente.open(pKey);
-      }, 400);
-    }
+    await guardarYSincronizarNube({ silent: false });
   } catch (e) {
     alert('No se pudo guardar: ' + (e.message || e));
   }
 }
+
+async function guardarLocalSilencioso() {
+  try {
+    syncNombreCompleto();
+    storageSet('hc_nom004_ultimo', JSON.stringify(getFormData()));
+    if (typeof guardarYSincronizarNube === 'function') {
+      await guardarYSincronizarNube({ silent: true });
+    }
+  } catch (e) {
+    console.warn('[Ache-Swift guardarLocalSilencioso]', e);
+  }
+}
+window.guardarLocalSilencioso = guardarLocalSilencioso;
 
 function cargarLocal() {
   try {
@@ -16635,7 +16769,7 @@ function vistaPreviaHC(opts) {
     });
   }
   const bgBar = soloLectura ? '#1a4570' : '#1F4E79';
-  const docTitle = docMode === 'evol' ? 'Nota de evolución' : (opts.title || 'Historia Clínica');
+  const docTitle = docMode === 'receta' ? 'Receta Médica' : (docMode === 'evol' ? 'Nota de evolución' : (docMode === 'interconsulta' ? 'Interconsulta Médica' : (opts.title || 'Historia Clínica')));
   // Incluir encabezado/pie de impresión del print-area
   const runH = document.querySelector('#print-area .print-running-header');
   const runF = document.querySelector('#print-area .print-running-footer');
@@ -18958,6 +19092,12 @@ window.updateWorkspaceChromeHeight = updateWorkspaceChromeHeight;
 window.toggleToolsPanel = toggleToolsPanel;
 window.setToolsPanelCollapsed = setToolsPanelCollapsed;
 window.restoreToolsPanelState = restoreToolsPanelState;
+window.setAppView = setAppView;
+window.irAMenuPrincipal = irAMenuPrincipal;
+window.abrirConfigNube = abrirConfigNube;
+window.abrirPapelera = abrirPapelera;
+window.verHistorialPacienteActivo = verHistorialPacienteActivo;
+window.abrirCustomizadorTema = abrirCustomizadorTema;
 
 /* ==========================================================================
    ACHE-SWIFT: NAVEGACIÓN RÁPIDA, SNIPPETS MÉDICOS Y AUTOGUARDADO ASÍNCRONO

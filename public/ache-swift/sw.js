@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20261020-brand-layers';
+const CACHE = 'ache-swift-v20261021-farmacia-stock-receta';
 const PRECACHE = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const PRECACHE = [
   './medicos-catalog.js',
   './expediente-hub.js',
   './instituciones-manager.js',
+  './farmacia-rx-engine.js',
   './ipas-engine.js',
   './clinical-print-suite.js',
   './quality-suite.js',
