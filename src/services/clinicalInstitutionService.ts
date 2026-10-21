@@ -1,7 +1,75 @@
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { HOSPITAL_ADDRESS, HOSPITAL_LOGO_BASE64, HOSPITAL_NAME, HOSPITAL_PHONE, HOSPITAL_TAGLINE } from '../constants/hospitalBranding';
+import { db } from '../lib/firebase';
 import { cleanImageSource } from '../utils/imageInputHelper';
 import { ACHE_SWIFT_CHANNEL_NAME } from './acheSwiftSyncService';
 import { tenantService } from './tenantService';
+
+// Motor de Persistencia Multinivel para MediSwift (IndexedDB + Cloud Firestore)
+// Garantiza permanencia absoluta frente a borrados de caché, Hard Refresh (Ctrl+F5) o cambio de equipos
+const IDB_NAME = 'mediswift_persistent_db';
+const IDB_VERSION = 1;
+const IDB_STORE = 'settings';
+let idbPromise: Promise<IDBDatabase | null> | null = null;
+
+function getIDB(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) return Promise.resolve(null);
+  if (idbPromise) return idbPromise;
+  idbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+      req.onupgradeneeded = (ev) => {
+        const d = (ev.target as IDBOpenDBRequest).result;
+        if (!d.objectStoreNames.contains(IDB_STORE)) {
+          d.createObjectStore(IDB_STORE, { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = (ev) => {
+        resolve((ev.target as IDBOpenDBRequest).result);
+      };
+      req.onerror = () => {
+        resolve(null);
+      };
+    } catch {
+      resolve(null);
+    }
+  });
+  return idbPromise;
+}
+
+async function idbSet(key: string, val: unknown): Promise<boolean> {
+  const d = await getIDB();
+  if (!d) return false;
+  return new Promise((res) => {
+    try {
+      const tx = d.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      store.put({ key, val, updatedAt: Date.now() });
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    } catch {
+      res(false);
+    }
+  });
+}
+
+async function idbGet<T>(key: string): Promise<T | null> {
+  const d = await getIDB();
+  if (!d) return null;
+  return new Promise((res) => {
+    try {
+      const tx = d.transaction(IDB_STORE, 'readonly');
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(key);
+      req.onsuccess = () => {
+        res(req.result ? (req.result.val as T) : null);
+      };
+      req.onerror = () => res(null);
+    } catch {
+      res(null);
+    }
+  });
+}
 
 export interface ClinicalInstitution {
   id: string;
@@ -122,6 +190,112 @@ class ClinicalInstitutionService {
       });
 
       this.applyFormatToDOM();
+      this.initPersistence();
+    }
+  }
+
+  private async saveToCloudCustomizations(partial: Record<string, unknown>): Promise<void> {
+    try {
+      const docRef = doc(db, 'settings', 'hospital_customizations');
+      await setDoc(docRef, {
+        ...partial,
+        updatedAt: new Date().toISOString(),
+        clientApp: 'mediswift',
+        version: 2,
+      }, { merge: true });
+    } catch (err) {
+      console.warn('[MediSwift Cloud Customizations]', err);
+    }
+  }
+
+  private initPersistence(): void {
+    if (typeof window === 'undefined') return;
+
+    // 1. Rehidratar desde IndexedDB si se borró la memoria caché o se ejecutó Hard Refresh
+    void Promise.all([
+      idbGet<ClinicalFormatSettings>('format_settings'),
+      idbGet<ClinicalInstitution[]>('institutions'),
+      idbGet<string>('active_institution_id'),
+    ]).then(([idbFormat, idbList, idbActive]) => {
+      const localFormat = localStorage.getItem(FORMAT_SETTINGS_STORAGE_KEY);
+      const localList = localStorage.getItem(INSTITUTIONS_STORAGE_KEY);
+      const localActive = localStorage.getItem(ACTIVE_INSTITUTION_STORAGE_KEY);
+
+      let needsRefresh = false;
+      if (!localFormat && idbFormat) {
+        try { localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(idbFormat)); } catch {}
+        this.applyFormatToDOM(idbFormat);
+        window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT, { detail: idbFormat }));
+        needsRefresh = true;
+      }
+      if (!localList && Array.isArray(idbList) && idbList.length) {
+        try { localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(idbList)); } catch {}
+        needsRefresh = true;
+      }
+      if (!localActive && idbActive) {
+        try { localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, idbActive); } catch {}
+        needsRefresh = true;
+      }
+
+      // Sincronizar hacia IndexedDB si no existía
+      if (localFormat && !idbFormat) {
+        try { void idbSet('format_settings', JSON.parse(localFormat)); } catch {}
+      }
+      if (localList && !idbList) {
+        try { void idbSet('institutions', JSON.parse(localList)); } catch {}
+      }
+      if (localActive && !idbActive) {
+        void idbSet('active_institution_id', localActive);
+      }
+
+      if (needsRefresh) {
+        window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT));
+      }
+    });
+
+    // 2. Suscribir a Firestore Cloud para persistencia entre sesiones y equipos
+    try {
+      const docRef = doc(db, 'settings', 'hospital_customizations');
+      onSnapshot(docRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (!data) return;
+
+        let changed = false;
+        if (data.formatSettings && typeof data.formatSettings === 'object') {
+          const current = this.getFormatSettings();
+          if (JSON.stringify(current) !== JSON.stringify(data.formatSettings)) {
+            try { localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(data.formatSettings)); } catch {}
+            void idbSet('format_settings', data.formatSettings);
+            this.applyFormatToDOM(data.formatSettings as ClinicalFormatSettings);
+            window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT, { detail: data.formatSettings }));
+            changed = true;
+          }
+        }
+        if (Array.isArray(data.institutions) && data.institutions.length) {
+          const currentList = this.getInstitutions();
+          if (JSON.stringify(currentList) !== JSON.stringify(data.institutions)) {
+            try { localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(data.institutions)); } catch {}
+            void idbSet('institutions', data.institutions);
+            changed = true;
+          }
+        }
+        if (data.activeId) {
+          const currentActive = localStorage.getItem(ACTIVE_INSTITUTION_STORAGE_KEY);
+          if (currentActive !== String(data.activeId)) {
+            try { localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, String(data.activeId)); } catch {}
+            void idbSet('active_institution_id', String(data.activeId));
+            changed = true;
+          }
+        }
+        if (changed) {
+          window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT));
+        }
+      }, (err) => {
+        console.warn('[MediSwift Cloud Customizations Listener]', err);
+      });
+    } catch (e) {
+      console.warn('[MediSwift Cloud Customizations Init]', e);
     }
   }
 
@@ -144,6 +318,8 @@ class ClinicalInstitutionService {
     try {
       localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(updated));
     } catch {}
+    void idbSet('format_settings', updated);
+    void this.saveToCloudCustomizations({ formatSettings: updated });
     this.applyFormatToDOM(updated);
     try {
       this.channel?.postMessage({
@@ -244,6 +420,8 @@ class ClinicalInstitutionService {
       const tenantId = tenantService.getActiveTenant()?.id || 'mediswift-flagship';
       localStorage.setItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`, found.id);
     } catch {}
+    void idbSet('active_institution_id', found.id);
+    void this.saveToCloudCustomizations({ activeId: found.id });
     this.broadcast(list, found.id);
     return found;
   }
@@ -281,6 +459,9 @@ class ClinicalInstitutionService {
       localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(nextList));
       localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, record.id);
     } catch {}
+    void idbSet('institutions', nextList);
+    void idbSet('active_institution_id', record.id);
+    void this.saveToCloudCustomizations({ institutions: nextList, activeId: record.id });
 
     this.broadcast(nextList, record.id);
     return record;
@@ -297,6 +478,9 @@ class ClinicalInstitutionService {
       localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(nextList));
       localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, nextActiveId);
     } catch {}
+    void idbSet('institutions', nextList);
+    void idbSet('active_institution_id', nextActiveId);
+    void this.saveToCloudCustomizations({ institutions: nextList, activeId: nextActiveId });
 
     this.broadcast(nextList, nextActiveId);
     return nextList;
