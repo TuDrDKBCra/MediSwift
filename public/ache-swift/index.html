@@ -16735,20 +16735,29 @@ function vistaPreviaHC(opts) {
   const soloLectura = !!opts.soloLectura;
   syncNombreCompleto();
   expandAllTextareasForPrint();
-  const src = getActiveDocPanel() || document.getElementById('print-area');
+
+  // Asegurar que solo se tome el documento clínico activo
+  const activePanel = (typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : null) || document.getElementById('doc_hc');
+  const src = activePanel || document.getElementById('print-area');
   if (!src) return;
+
   const w = window.open('', '_blank');
   if (!w) { toast('Permite ventanas emergentes para la vista previa'); return; }
   const styles = [...document.querySelectorAll('style')].map(s => s.innerHTML).join('\n');
   const clone = src.cloneNode(true);
   clone.removeAttribute('hidden');
+  if (clone.style) clone.style.display = 'block';
+
+  // Si src era print-area, eliminar los otros paneles ocultos para no imprimir documentos duplicados
+  clone.querySelectorAll('.doc-panel[hidden]').forEach(p => p.remove());
+
   clone.querySelectorAll('.prefilled, .prefill-selected').forEach(el => {
     el.classList.remove('prefilled', 'prefill-selected');
     delete el.dataset._hadPrefill;
     delete el.dataset._hadSel;
   });
 
-  // 1. Sincronización y preservación fiel 1:1 de todos los valores de controles (inputs, textareas, selects, checks, radios)
+  // 1. Sincronización y preservación fiel 1:1 de todos los valores de controles ANTES de podar elementos de UI
   const srcControls = src.querySelectorAll('input, select, textarea');
   const cloneControls = clone.querySelectorAll('input, select, textarea');
   const countControls = Math.min(srcControls.length, cloneControls.length);
@@ -16776,9 +16785,14 @@ function vistaPreviaHC(opts) {
       c.value = val;
       c.defaultValue = val;
       c.textContent = val;
-      const h = s.scrollHeight || parseInt(s.getAttribute('data-print-h') || '0', 10) || 40;
-      c.style.height = Math.max(h, 40) + 'px';
-      c.style.minHeight = Math.max(h, 40) + 'px';
+      if (val.trim()) {
+        const h = s.scrollHeight || parseInt(s.getAttribute('data-print-h') || '0', 10) || 28;
+        c.style.height = Math.max(h, 24) + 'px';
+        c.style.minHeight = Math.max(h, 24) + 'px';
+      } else {
+        c.style.height = '24px';
+        c.style.minHeight = '24px';
+      }
       c.style.maxHeight = 'none';
       c.style.overflow = 'visible';
       c.style.whiteSpace = 'pre-wrap';
@@ -16790,6 +16804,39 @@ function vistaPreviaHC(opts) {
       else c.removeAttribute('value');
     }
   }
+
+  // 2. Limpieza estricta de elementos indeseados en la impresión oficial (buscadores de medicamentos, CIE, botones interactivos)
+  const unwantedSelectors = [
+    '.no-print',
+    '.no-print-dx',
+    '.ache-rx-bar-quick',
+    '.arb-search-box',
+    '.arb-quick-input',
+    '.arb-dropdown',
+    '.arb-btn-drawer',
+    '#ache_posology_modal',
+    '#ache_farmacia_drawer',
+    '#cie_search',
+    '#cie_lista',
+    '#cie_status',
+    '#cie_tags',
+    '#btn_cie10',
+    '#btn_cie11',
+    '#btn_cie11_oms',
+    '#btn_ef_normal',
+    '.ne-autofill-btn',
+    '.med-firmante-select',
+    '.med-firmante-wrap',
+    '[name="med_firmante_id"]',
+    '.prefill-banner',
+    '.prefill-hint',
+    '.skip-link',
+    '.doc-context-bar',
+    '.rx-cell-actions',
+    '.rx-row-del',
+    'button:not(.keep-print)'
+  ];
+  clone.querySelectorAll(unwantedSelectors.join(', ')).forEach(el => el.remove());
 
   if (soloLectura) {
     clone.querySelectorAll('input, textarea, select').forEach(el => {
@@ -16834,28 +16881,30 @@ function vistaPreviaHC(opts) {
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${docTitle}</title>
     <style>${styles}
       body { background:#fff; margin:0; }
-      .toolbar, .prefill-banner, .historial-panel, .recepcion-panel, .publish-modal-backdrop, .cloud-modal-backdrop, .toast, .skip-link { display:none !important; }
-      .wrap { box-shadow:none; margin:0 auto; max-width:210mm; padding:8mm 10mm; }
-      .doc-panel[hidden] { display:block !important; }
+      .toolbar, .prefill-banner, .historial-panel, .recepcion-panel, .publish-modal-backdrop, .cloud-modal-backdrop, .toast, .skip-link,
+      .ache-rx-bar-quick, .arb-search-box, .arb-dropdown, #cie_search, #cie_lista, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal, button:not(.keep-print) { display:none !important; }
+      .wrap { box-shadow:none; margin:0 auto; max-width:210mm; padding:6mm 8mm; }
+      .doc-panel[hidden] { display:none !important; }
       .print-running-header, .print-running-footer { display:none !important; }
-      .header { display:block !important; text-align:center; border-bottom:1.5pt solid #1F4E79; padding-bottom:6px; margin-bottom:8px; }
-      .header img, .logo-box img { display:block !important; height:24mm !important; max-height:26mm !important; width:auto !important; max-width:85mm !important; margin:0 auto 2mm !important; object-fit:contain !important; }
+      .header { display:block !important; text-align:center; border-bottom:1.5pt solid #1F4E79; padding-bottom:4px; margin-bottom:6px; }
+      .header img, .logo-box img { display:block !important; height:22mm !important; max-height:24mm !important; width:auto !important; max-width:80mm !important; margin:0 auto 1.5mm !important; object-fit:contain !important; }
       .prefilled, .prefill-selected { outline:none !important; background:transparent !important; box-shadow:none !important; }
       input, textarea, select { color:#111 !important; -webkit-text-fill-color:#111 !important; font-family:inherit; }
       input:disabled, textarea:disabled, select:disabled { opacity:1 !important; color:#111 !important; -webkit-text-fill-color:#111 !important; background:transparent !important; }
-      .sec { break-inside:avoid; page-break-inside:avoid; page-break-after:avoid; }
-      .sec + .grid, .ne-block-label + .ne-block-body { page-break-before:avoid; }
+      .sec { break-after:avoid; page-break-after:avoid; }
       .field, .firma-box, .header { break-inside:avoid; page-break-inside:avoid; }
       textarea {
-        height: auto !important; max-height: none !important; min-height: 40px !important;
+        height: auto !important; max-height: none !important; min-height: 24px !important;
         overflow: visible !important; white-space: pre-wrap !important;
-        line-height: 1.4 !important; font-size: 12px !important;
+        line-height: 1.3 !important; font-size: 11px !important;
       }
       .ne-block-body { overflow: visible !important; height: auto !important; }
       /* preview window: clinical print */
       @media print {
-        .no-print, .bar { display: none !important; }
-        @page { size: letter portrait; margin: 12mm 14mm 14mm 14mm; }
+        .no-print, .bar, .ache-rx-bar-quick, .arb-search-box, .arb-quick-input, .arb-dropdown, .arb-btn-drawer,
+        #cie_search, #cie_lista, #cie_status, #cie_tags, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal,
+        .ne-autofill-btn, .rx-cell-actions, .rx-row-del, button:not(.keep-print) { display: none !important; }
+        @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
         html, body {
           background: #fff !important; margin: 0 !important; padding: 0 !important;
           -webkit-print-color-adjust: exact; print-color-adjust: exact;
@@ -16863,18 +16912,19 @@ function vistaPreviaHC(opts) {
         }
         .wrap { box-shadow: none !important; margin: 0 !important; max-width: 100% !important; padding: 0 !important; border-radius: 0 !important; }
         #print-area, .doc-panel { overflow: visible !important; padding: 0 !important; }
-        .header { text-align: center !important; border-bottom: 1.6pt solid #1F4E79 !important; padding-bottom: 3mm !important; margin-bottom: 4mm !important; }
-        .header img, .logo-box img { display: block !important; height: 24mm !important; max-height: 26mm !important; max-width: 85mm !important; margin: 0 auto 1.5mm !important; object-fit: contain !important; }
-        .header h2, .ne-title { color: #1F4E79 !important; font-size: 12.5pt !important; font-weight: 800 !important; letter-spacing: 1px !important; text-transform: uppercase !important; }
-        .sec { background: #1F4E79 !important; color: #fff !important; font-size: 9pt !important; padding: 1.6mm 2.2mm !important; margin-top: 3mm !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .sub { background: #2E75B6 !important; color: #fff !important; font-size: 8pt !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .field label { background: #E8F0F7 !important; color: #1a3a5c !important; font-size: 7pt !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .field input, .field textarea, .field select { border: none !important; box-shadow: none !important; font-size: 9.5pt !important; background: transparent !important; }
-        textarea { height: auto !important; max-height: none !important; overflow: visible !important; white-space: pre-wrap !important; line-height: 1.4 !important; }
-        .grid, .ne-sv-grid { border: 0.6pt solid #1F4E79 !important; border-top: none !important; }
+        .header { text-align: center !important; border-bottom: 1.4pt solid #1F4E79 !important; padding-bottom: 2mm !important; margin-bottom: 2.5mm !important; }
+        .header img, .logo-box img { display: block !important; height: 20mm !important; max-height: 22mm !important; max-width: 75mm !important; margin: 0 auto 1mm !important; object-fit: contain !important; }
+        .header h2, .ne-title { color: #1F4E79 !important; font-size: 11pt !important; font-weight: 800 !important; letter-spacing: 0.8px !important; text-transform: uppercase !important; margin: 0.8mm 0 !important; }
+        .sec { background: #1F4E79 !important; color: #fff !important; font-size: 8.5pt !important; font-weight: 700 !important; padding: 1.1mm 2mm !important; margin-top: 2mm !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; break-after: avoid; page-break-after: avoid; }
+        .sub { background: #2E75B6 !important; color: #fff !important; font-size: 7.8pt !important; padding: 0.9mm 1.6mm !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .field label { background: #E8F0F7 !important; color: #1a3a5c !important; font-size: 6.8pt !important; padding: 1px 3px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .field input, .field textarea, .field select { border: none !important; box-shadow: none !important; font-size: 9pt !important; background: transparent !important; color: #111 !important; line-height: 1.25 !important; }
+        textarea { height: auto !important; max-height: none !important; overflow: visible !important; white-space: pre-wrap !important; line-height: 1.25 !important; }
+        .grid, .ne-sv-grid { border: 0.5pt solid #1F4E79 !important; border-top: none !important; }
         .his-patient-bar, .doc-sidebar, .toolbar, button:not(.keep-print) { display: none !important; }
         img { max-width: 100% !important; object-fit: contain !important; }
-        .doc-footer-static { border-top: 1pt solid #1F4E79 !important; text-align: center; font-size: 8pt !important; margin-top: 5mm !important; padding-top: 2mm !important; }
+        .firma-box { break-inside: avoid; page-break-inside: avoid; margin-top: 3mm !important; }
+        .doc-footer-static { border-top: 0.8pt solid #1F4E79 !important; text-align: center; font-size: 7.5pt !important; margin-top: 2.5mm !important; padding-top: 1.2mm !important; color: #555; }
       }
     </style></head><body>
     ${toolbarHtml}

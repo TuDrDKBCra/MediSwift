@@ -344,6 +344,39 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
   copyControl(src.querySelectorAll('textarea'), clone.querySelectorAll('textarea'));
   copyControl(src.querySelectorAll('input'), clone.querySelectorAll('input'));
 
+  // Limpieza de elementos interactivos indeseados (buscadores de medicamentos, CIE, botones interactivos)
+  const unwantedSelectors = [
+    '.no-print',
+    '.no-print-dx',
+    '.ache-rx-bar-quick',
+    '.arb-search-box',
+    '.arb-quick-input',
+    '.arb-dropdown',
+    '.arb-btn-drawer',
+    '#ache_posology_modal',
+    '#ache_farmacia_drawer',
+    '#cie_search',
+    '#cie_lista',
+    '#cie_status',
+    '#cie_tags',
+    '#btn_cie10',
+    '#btn_cie11',
+    '#btn_cie11_oms',
+    '#btn_ef_normal',
+    '.ne-autofill-btn',
+    '.med-firmante-select',
+    '.med-firmante-wrap',
+    '[name="med_firmante_id"]',
+    '.prefill-banner',
+    '.prefill-hint',
+    '.skip-link',
+    '.doc-context-bar',
+    '.rx-cell-actions',
+    '.rx-row-del',
+    'button:not(.keep-print)'
+  ];
+  clone.querySelectorAll(unwantedSelectors.join(', ')).forEach((el) => el.remove());
+
   // Reemplazar selects por divs con el texto exacto de la opción seleccionada (sin flecha de dropdown)
   const srcSelects = src.querySelectorAll('select');
   const cloneSelects = clone.querySelectorAll('select');
@@ -395,8 +428,9 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
     .print-val { display:block !important; }
     textarea { height:auto !important; max-height:none !important; overflow:visible !important; white-space:pre-wrap !important; }
     @media print {
-      .no-print, .bar { display:none !important; }
-      @page { size: letter portrait; margin: 12mm 14mm 14mm 14mm; }
+      .no-print, .bar, .ache-rx-bar-quick, .arb-search-box, .arb-quick-input, .arb-dropdown, .arb-btn-drawer,
+      #cie_search, #cie_lista, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal, button:not(.keep-print) { display:none !important; }
+      @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
       html, body { background:#fff !important; margin:0 !important; padding:0 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-sec { background:#1F4E79 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-sub { background:#2E75B6 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }

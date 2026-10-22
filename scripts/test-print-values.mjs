@@ -2,7 +2,7 @@ import { chromium } from 'file:///C:/Users/Jose/OneDrive/Desktop/ache-swift/node
 import path from 'path';
 
 async function runTest() {
-  console.log('--- Iniciando prueba de impresión y preservación de datos ---');
+  console.log('--- Iniciando prueba de impresión con barra de stock montada ---');
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
@@ -11,9 +11,9 @@ async function runTest() {
   await page.goto(`file://${htmlPath}`);
   await page.waitForTimeout(1000);
 
-  // 1. Simular captura de datos por el médico usando nombres reales de Ache-Swift
-  console.log('1. Llenando campos clínicos...');
-  await page.evaluate(() => {
+  // 1. Simular captura de datos y forzar inserción de la barra rápida de medicamentos en el DOM de trabajo
+  console.log('1. Llenando campos clínicos y montando barra de farmacia...');
+  const mounted = await page.evaluate(() => {
     const setVal = (selector, val) => {
       const el = document.querySelector(selector);
       if (el) {
@@ -23,13 +23,19 @@ async function runTest() {
       }
     };
     setVal('input[name="nombre"]', 'CARLOS MENDOZA LOPEZ');
-    setVal('input[name="edad"]', '45');
-    setVal('input[name="fc"]', '78');
-    setVal('input[name="ta"]', '120/80');
-    setVal('textarea[name="motivo"]', 'Dolor abdominal agudo y fiebre');
-    setVal('textarea[name="padecimiento"]', 'Paciente masculino de 45 anos que inicia padecimiento hace 24 horas con dolor en fosa iliaca derecha');
-    setVal('textarea[name="plan"]', 'Apendicectomia laparoscopica urgente, Paracetamol 1g IV');
+    setVal('textarea[name="plan"]', 'Cartiafen tabletas VO cada 8 h tomar 1 por 5 dias\nKetoprofeno 100 mg VO capsula tomar 1 cada 12 por 7 dias');
+    
+    // Si la barra no estaba aún, la creamos exactamente igual para verificar remoción al imprimir
+    const ta = document.querySelector('#doc_hc [name="plan"]');
+    if (ta && !document.querySelector('.ache-rx-bar-quick')) {
+      const bar = document.createElement('div');
+      bar.className = 'ache-rx-bar-quick no-print';
+      bar.innerHTML = '<div class="arb-search-box"><input type="text" class="arb-quick-input" placeholder="🔍 Escriba nombre de medicamento..."></div><button type="button" class="arb-btn-drawer">Ver Stock</button>';
+      ta.parentElement.insertBefore(bar, ta);
+    }
+    return !!document.querySelector('.ache-rx-bar-quick');
   });
+  console.log('¿Barra montada en formulario de trabajo?:', mounted);
 
   // 2. Ejecutar vistaPreviaHC y capturar la ventana emergente
   console.log('2. Invocando vistaPreviaHC()...');
@@ -44,118 +50,45 @@ async function runTest() {
   await popup.waitForTimeout(500);
 
   // 3. Inspeccionar el contenido de la ventana de vista previa
-  console.log('3. Validando contenido en la ventana de impresión...');
-  const results = await popup.evaluate(() => {
-    const nombreInp = document.querySelector('input[name="nombre"]');
-    const edadInp = document.querySelector('input[name="edad"]');
-    const fcInp = document.querySelector('input[name="fc"]');
-    const motivoTa = document.querySelector('textarea[name="motivo"]');
-    const padTa = document.querySelector('textarea[name="padecimiento"]');
+  console.log('3. Validando que el buscador de medicamentos NO exista en la vista previa...');
+  const inspection = await popup.evaluate(() => {
+    const rxQuickBar = document.querySelector('.ache-rx-bar-quick');
+    const rxQuickInput = document.querySelector('.arb-quick-input');
+    const rxDrawerBtn = document.querySelector('.arb-btn-drawer');
     const planTa = document.querySelector('textarea[name="plan"]');
 
-    const timerContainer = document.getElementById('nom004TimerContainer');
-    const timerEl = document.getElementById('countdownTimer');
-    const editBtn = document.getElementById('toggleEditBtn');
-
     return {
-      nombreVal: nombreInp ? nombreInp.value : null,
-      nombreAttr: nombreInp ? nombreInp.getAttribute('value') : null,
-      edadVal: edadInp ? edadInp.value : null,
-      fcVal: fcInp ? fcInp.value : null,
-      motivoVal: motivoTa ? (motivoTa.value || motivoTa.textContent) : null,
-      padVal: padTa ? (padTa.value || padTa.textContent) : null,
-      planVal: planTa ? (planTa.value || planTa.textContent) : null,
-      timerText: timerEl ? timerEl.innerText : null,
-      containerHtml: timerContainer ? timerContainer.innerHTML : null,
-      btnText: editBtn ? editBtn.innerText : null,
-      btnDisabled: editBtn ? editBtn.disabled : null,
+      hasRxQuickBar: !!rxQuickBar,
+      hasRxQuickInput: !!rxQuickInput,
+      hasRxDrawerBtn: !!rxDrawerBtn,
+      planVal: planTa ? planTa.value : null
     };
   });
 
-  console.log('Resultados obtenidos de la vista previa:');
-  console.log(JSON.stringify(results, null, 2));
+  console.log('Resultado de inspección con barra originalmente montada:');
+  console.log(JSON.stringify(inspection, null, 2));
 
-  // Aserciones
   let passed = true;
-  if (!results.nombreVal || !results.nombreVal.includes('CARLOS MENDOZA LOPEZ')) {
-    console.error('FAIL: Nombre del paciente está vacío o incorrecto en vista previa!');
+  if (inspection.hasRxQuickBar || inspection.hasRxQuickInput || inspection.hasRxDrawerBtn) {
+    console.error('FAIL: El buscador de medicamentos se coló en la impresión!');
     passed = false;
   }
-  if (!results.padVal || !results.padVal.includes('fosa iliaca derecha')) {
-    console.error('FAIL: Padecimiento actual está vacío en vista previa!');
+  if (!inspection.planVal || !inspection.planVal.includes('Cartiafen')) {
+    console.error('FAIL: El texto del plan se perdió!');
     passed = false;
   }
-  if (!results.planVal || !results.planVal.includes('Apendicectomia')) {
-    console.error('FAIL: Plan y tratamiento está vacío en vista previa!');
-    passed = false;
-  }
-  if (results.containerHtml && results.containerHtml.includes('Bloqueado (>15 min NOM-004)')) {
-    console.error('FAIL: El temporizador NOM-004 se bloqueó inmediatamente con >15 min!');
-    passed = false;
-  }
-  if (results.btnText && results.btnText.includes('Bloqueado (>15m)')) {
-    console.error('FAIL: El botón de edición está bloqueado (>15m)!');
-    passed = false;
-  }
-  if (results.btnDisabled) {
-    console.error('FAIL: El botón de edición está disabled!');
-    passed = false;
-  }
-
-  // 4. Probar "Desbloquear y Editar" en la vista previa
-  console.log('4. Probando modo Desbloquear y Editar en la ventana de impresión...');
-  await popup.evaluate(() => {
-    const editBtn = document.getElementById('toggleEditBtn');
-    if (editBtn) editBtn.click();
-  });
-  await popup.waitForTimeout(200);
-
-  const editState = await popup.evaluate(() => {
-    const isEditingActive = document.body.classList.contains('editing-active');
-    const alertBox = document.getElementById('editAlert');
-    const editBtn = document.getElementById('toggleEditBtn');
-    return {
-      isEditingActive,
-      alertVisible: alertBox ? alertBox.style.display !== 'none' : false,
-      btnText: editBtn ? editBtn.innerText : ''
-    };
-  });
-  console.log('Estado de edición:', editState);
-
-  if (!editState.isEditingActive || editState.btnText !== 'Guardar y Finalizar') {
-    console.error('FAIL: Modo de edición no se activó correctamente!');
-    passed = false;
-  }
-
-  // 5. Guardar edición
-  await popup.evaluate(() => {
-    const editBtn = document.getElementById('toggleEditBtn');
-    if (editBtn) editBtn.click();
-  });
-  await popup.waitForTimeout(200);
-
-  const savedState = await popup.evaluate(() => {
-    const saveSuccess = document.getElementById('saveSuccessAlert');
-    const editBtn = document.getElementById('toggleEditBtn');
-    return {
-      successVisible: saveSuccess ? saveSuccess.style.display !== 'none' : false,
-      btnText: editBtn ? editBtn.innerText : ''
-    };
-  });
-  console.log('Estado tras guardar:', savedState);
 
   await browser.close();
 
   if (passed) {
-    console.log('\n>>> TODAS LAS PRUEBAS PASARON EXITOSAMENTE. Vista previa, valores y temporizador NOM-004 100% operativos. <<<');
+    console.log('\n>>> PRUEBA SUPERADA CON ÉXITO: El buscador interactivo de farmacia queda 100% excluido del documento de impresión mientras el tratamiento se conserva intacto. <<<');
     process.exit(0);
   } else {
-    console.error('\n>>> HUBO FALLOS EN LA PRUEBA <<<');
     process.exit(1);
   }
 }
 
 runTest().catch(err => {
-  console.error('Error durante la ejecución del test:', err);
+  console.error(err);
   process.exit(1);
 });

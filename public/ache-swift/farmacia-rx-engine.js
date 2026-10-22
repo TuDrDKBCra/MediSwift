@@ -843,7 +843,7 @@
       if (!parent || parent.querySelector('.ache-rx-bar-quick')) return;
 
       var bar = document.createElement('div');
-      bar.className = 'ache-rx-bar-quick';
+      bar.className = 'ache-rx-bar-quick no-print';
       bar.innerHTML =
         '<div class="arb-search-box">' +
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
@@ -1021,7 +1021,8 @@
       '.rx-cell-actions { width: 35px; text-align: center; }' +
       '.rx-row-del { background: none; border: none; color: #ef4444; cursor: pointer; padding: 4px; border-radius: 3px; }' +
       '.rx-row-del:hover { background: #fee2e2; }' +
-      '.rx-empty-alert { padding: 20px; text-align: center; color: #94a3b8; font-style: italic; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; margin-top: 8px; }';
+      '.rx-empty-alert { padding: 20px; text-align: center; color: #94a3b8; font-style: italic; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; margin-top: 8px; }' +
+'@media print { .ache-rx-bar-quick, .arb-search-box, .arb-quick-input, .arb-dropdown, .arb-btn-drawer, .rx-cell-actions, .rx-row-del, .ache-farmacia-drawer, .ache-posology-modal, .no-print { display: none !important; } .rx-cant-input { border: none !important; background: transparent !important; } }';
     document.head.appendChild(style);
   }
 
