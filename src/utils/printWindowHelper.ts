@@ -112,6 +112,16 @@ export function openHtmlInPrintWindow(
       win.document.close();
       try {
         win.document.title = title;
+        if (win.document.documentElement) {
+          win.document.documentElement.style.position = 'static';
+          win.document.documentElement.style.overflow = 'auto';
+          win.document.documentElement.style.height = 'auto';
+        }
+        if (win.document.body) {
+          win.document.body.style.position = 'static';
+          win.document.body.style.overflow = 'auto';
+          win.document.body.style.height = 'auto';
+        }
       } catch {}
       win.focus();
 

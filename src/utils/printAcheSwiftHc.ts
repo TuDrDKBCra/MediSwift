@@ -378,6 +378,7 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
   clone.querySelectorAll(unwantedSelectors.join(', ')).forEach((el) => el.remove());
 
   // Reemplazar selects por divs con el texto exacto de la opción seleccionada (sin flecha de dropdown)
+  // EVITAR DUPLICADOS: Si en el contenedor ya existe .as-select-print, actualizar su valor y remover el select.
   const srcSelects = src.querySelectorAll('select');
   const cloneSelects = clone.querySelectorAll('select');
   srcSelects.forEach((orig, i) => {
@@ -385,11 +386,31 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
     if (!dest) return;
     const selectedOpt = orig.options[orig.selectedIndex];
     const text = (selectedOpt ? selectedOpt.text : orig.value) || '';
-    const replacement = document.createElement('div');
-    replacement.className = dest.className ? `${dest.className} print-val` : 'as-val print-val';
-    replacement.textContent = text || '\u00A0';
-    replacement.style.cssText = 'min-height:18px; padding:2px 4px; font-size:inherit; color:#111; line-height:1.2; word-break:break-word; border:none; background:transparent;';
-    dest.parentNode?.replaceChild(replacement, dest);
+
+    const parent = dest.parentElement;
+    const existingPrint = parent?.querySelector('.as-select-print') as HTMLElement | null;
+    if (existingPrint) {
+      existingPrint.textContent = text || '\u00A0';
+      existingPrint.classList.remove('hidden');
+      existingPrint.style.display = 'block';
+      dest.remove();
+    } else {
+      const replacement = document.createElement('div');
+      replacement.className = dest.className ? `${dest.className} print-val` : 'as-val print-val';
+      replacement.textContent = text || '\u00A0';
+      replacement.style.cssText = 'min-height:18px; padding:2px 4px; font-size:inherit; color:#111; line-height:1.2; word-break:break-word; border:none; background:transparent;';
+      dest.parentNode?.replaceChild(replacement, dest);
+    }
+  });
+
+  // Garantizar que ningún .as-field conserve duplicados accidentales de valor
+  clone.querySelectorAll('.as-field').forEach((field) => {
+    const valNodes = field.querySelectorAll('.as-select-print, .print-val');
+    if (valNodes.length > 1) {
+      for (let i = 1; i < valNodes.length; i++) {
+        valNodes[i].remove();
+      }
+    }
   });
 
   clone.querySelectorAll('input, textarea, select, button').forEach((el) => {
@@ -415,9 +436,36 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
   <title>${escapeHtml(title)}</title>
   ${links}
   <style>${pageStyles}
-    body { background:#fff; margin:0; }
-    .toolbar, .prefill-banner, header, nav, aside, .print\\:hidden, .no-print { display:none !important; }
-    .as-doc, .hc-sheet, #print-area { box-shadow:none !important; margin:0 auto !important; max-width:210mm !important; background:#fff !important; }
+    html, body {
+      position: static !important;
+      overflow: auto !important;
+      overflow-y: auto !important;
+      overflow-x: auto !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #f8fafc !important;
+      -webkit-overflow-scrolling: touch !important;
+    }
+    .print-preview-container {
+      padding: 16px 20px 48px !important;
+      min-height: 100% !important;
+      overflow: visible !important;
+      box-sizing: border-box !important;
+    }
+    .toolbar, .prefill-banner, header, nav, aside, .print\:hidden, .no-print { display:none !important; }
+    .as-doc, .hc-sheet, #print-area, .wrap {
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08) !important;
+      margin: 0 auto !important;
+      max-width: 210mm !important;
+      background: #fff !important;
+      overflow: visible !important;
+      height: auto !important;
+      max-height: none !important;
+      position: static !important;
+    }
     input:disabled, textarea:disabled, select:disabled {
       opacity:1 !important; color:#111 !important; -webkit-text-fill-color:#111;
       background:transparent !important; border:none !important;
@@ -431,7 +479,29 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       .no-print, .bar, .ache-rx-bar-quick, .arb-search-box, .arb-quick-input, .arb-dropdown, .arb-btn-drawer,
       #cie_search, #cie_lista, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal, button:not(.keep-print) { display:none !important; }
       @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
-      html, body { background:#fff !important; margin:0 !important; padding:0 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      html, body {
+        position: static !important;
+        background: #fff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        height: auto !important;
+        min-height: auto !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-preview-container {
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+      .as-doc, .hc-sheet, #print-area, .wrap {
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
       .as-sec { background:#1F4E79 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-sub { background:#2E75B6 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-field label { background:#E8F0F7 !important; color:#1a3a5c !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -443,14 +513,14 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
   </style>
 </head>
 <body>
-  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:system-ui,sans-serif;">
+  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,0.25);">
     <strong style="font-size:13px;">HISTORIA CLÍNICA · Ache-Swift</strong>
     <div style="display:flex;gap:8px;">
       <button type="button" onclick="window.print()" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Imprimir / Guardar PDF</button>
       <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Cerrar</button>
     </div>
   </div>
-  <div style="padding:12px 16px 24px;">${clone.outerHTML}</div>
+  <div class="print-preview-container">${clone.outerHTML}</div>
   <script>
     (function rehydratePreviewDOM() {
       try {
