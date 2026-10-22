@@ -109,6 +109,9 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     setAddress(activeInstitution.address || '');
     setPhone(activeInstitution.phone || '');
     setTagline(activeInstitution.tagline || 'Expediente Clínico Oficial NOM-004-SSA3-2012');
+    if (activeInstitution.fontFamily) setFontFamily(activeInstitution.fontFamily as any);
+    if (activeInstitution.logoHeight) setLogoHeight(activeInstitution.logoHeight);
+    if (activeInstitution.secTitleSize) setSecTitleSize(activeInstitution.secTitleSize);
     setFeedback(null);
     setActiveTab(tab);
     setIsModalOpen(true);
@@ -131,6 +134,9 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     const found = institutions.find((i) => i.id === val);
     if (found) {
       clinicalInstitutionService.setActiveInstitution(found.id);
+      if (found.fontFamily) setFontFamily(found.fontFamily as any);
+      if (found.logoHeight) setLogoHeight(found.logoHeight);
+      if (found.secTitleSize) setSecTitleSize(found.secTitleSize);
       onInstitutionChange(found, true);
     }
   };
@@ -139,7 +145,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     e.preventDefault();
     if (!name.trim()) return;
 
-    // 1. Guardar institución
+    // 1. Guardar institución con su identidad tipográfica y visual propia
     const saved = clinicalInstitutionService.saveInstitution({
       id: editingId || undefined,
       name,
@@ -148,6 +154,9 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
       address,
       phone,
       tagline,
+      fontFamily,
+      logoHeight,
+      secTitleSize,
     });
 
     // 2. Guardar ajustes de formato
@@ -537,7 +546,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                       Familia Tipográfica Institucional
                     </label>
                     <div className="grid grid-cols-3 gap-2">
-                      {(['Inter', 'Outfit', 'Roboto', 'Arial', 'Times New Roman'] as const).map((font) => (
+                      {(['Inter', 'Outfit', 'Roboto', 'Montserrat', 'Poppins', 'Open Sans', 'Lato', 'Playfair Display', 'Merriweather', 'Courier Prime', 'Arial', 'Times New Roman'] as const).map((font) => (
                         <button
                           key={font}
                           type="button"

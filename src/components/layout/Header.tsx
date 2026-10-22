@@ -5,7 +5,7 @@ import type { AppSection } from '../../constants/navigation';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
 import { BrandLogo } from '../BrandLogo';
-import { Plus, Menu, Eye } from '../../constants/icons';
+import { Plus, Eye } from '../../constants/icons';
 import { UserAccountMenu } from '../UserAccountMenu';
 import { BRAND_NAME, BRAND_SHORT, BRAND_LOCATION } from '../../constants/brandMeta';
 import { HomeClock } from './HomeClock';
@@ -176,27 +176,16 @@ export function Header({
     >
       <h1 className="sr-only">{institutionName}</h1>
       <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
-        {showSidebarToggle && (
-          <button
-            type="button"
-            onClick={onToggleSidebar}
-            className="p-2 rounded-lg hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-200 hover:text-white transition"
-            aria-label="Abrir o cerrar lista de pacientes"
-          >
-            <Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden />
-          </button>
-        )}
-
         {/* Identificador institucional con Conmutador Rápido de Hospital (Linear/Vercel style) */}
         <div className="relative flex items-center shrink-0" ref={tenantMenuRef}>
           <button
             type="button"
             onClick={goHome}
-            className="flex items-center gap-2 rounded-l-xl px-1.5 py-1 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] hover:bg-white/5 transition text-left shrink-0 cursor-pointer"
+            className="flex items-center gap-2 rounded-l-xl px-2 py-0.5 sm:py-1 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] hover:bg-white/5 transition text-left shrink-0 cursor-pointer"
             aria-label={`${institutionName}: ir a Inicio`}
             title={`${institutionName} · Ir a Inicio`}
           >
-            <BrandLogo className="h-8 sm:h-9 lg:h-10 max-w-[min(28vw,7.5rem)] lg:max-w-[9rem] shrink-0" alt="" onDark />
+            <BrandLogo className="h-10 sm:h-11 md:h-12 lg:h-13 max-w-[min(45vw,13rem)] lg:max-w-[16rem] shrink-0 object-contain drop-shadow-xs" alt="" onDark />
           </button>
 
           {/* Botón selector con chevron (accesible también en móvil y tablet) */}
@@ -230,16 +219,16 @@ export function Header({
               <div className="absolute top-full left-0 mt-1.5 w-80 sm:w-88 rounded-2xl bg-slate-900/98 backdrop-blur-xl border border-slate-700/80 shadow-2xl z-[110] text-slate-100 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-3 py-2 border-b border-slate-800/80 flex items-center justify-between">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-rose-400" /> Marcas & Entornos Médicos
+                  <Building2 className="w-4 h-4 text-sky-400" /> Marcas & Entornos Médicos
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
                   Modo Administrador
                 </span>
               </div>
 
               {/* Sección 1: Tu Marca Propia / Motor Maestro */}
               <div className="space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-400/90 px-2 block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 px-2 block">
                   👑 Tu Marca Propia (Motor Maestro)
                 </span>
                 {fleet
@@ -259,19 +248,19 @@ export function Header({
                         }}
                         className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition text-xs cursor-pointer ${
                           isCurrent
-                            ? 'bg-rose-950/60 text-white font-bold border border-rose-500/50 shadow-inner'
+                            ? 'bg-sky-950/70 text-white font-bold border border-sky-500/50 shadow-inner'
                             : 'hover:bg-white/10 text-slate-300 hover:text-white'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div
-                            className="w-3.5 h-3.5 rounded-full shrink-0 border border-rose-400/60 shadow-xs"
+                            className="w-3.5 h-3.5 rounded-full shrink-0 border border-sky-400/60 shadow-xs"
                             style={{ backgroundColor: t.theme.primary }}
                           />
                           <div className="truncate">
                             <p className="font-extrabold truncate text-white flex items-center gap-1.5">
                               {t.name}
-                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-bold">
+                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 font-bold">
                                 Puro
                               </span>
                             </p>
@@ -280,7 +269,7 @@ export function Header({
                             </p>
                           </div>
                         </div>
-                        {isCurrent && <Check className="w-4 h-4 text-rose-400 shrink-0" />}
+                        {isCurrent && <Check className="w-4 h-4 text-sky-400 shrink-0" />}
                       </button>
                     );
                   })}
@@ -341,7 +330,7 @@ export function Header({
                     }}
                     className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-white/15 border border-white/10 transition cursor-pointer"
                   >
-                    <ShieldCheck className="w-4 h-4 text-rose-400" />
+                    <ShieldCheck className="w-4 h-4 text-sky-400" />
                     Consola Maestra CEO (Configurar Marcas & Colores)
                   </button>
                 </div>

@@ -79,6 +79,10 @@ export interface ClinicalInstitution {
   address?: string;
   phone?: string;
   tagline?: string;
+  fontFamily?: string;
+  primaryColor?: string;
+  secTitleSize?: number;
+  logoHeight?: number;
   updatedAt?: string;
 }
 
@@ -480,6 +484,10 @@ class ClinicalInstitutionService {
     address?: string;
     phone?: string;
     tagline?: string;
+    fontFamily?: string;
+    primaryColor?: string;
+    secTitleSize?: number;
+    logoHeight?: number;
   }): ClinicalInstitution {
     const list = this.getInstitutions();
     const cleanName = input.name.trim() || 'Institución Médica';
@@ -495,6 +503,10 @@ class ClinicalInstitutionService {
       address: (input.address ?? '').trim(),
       phone: (input.phone ?? '').trim(),
       tagline: (input.tagline ?? 'Expediente Clínico Oficial NOM-004-SSA3-2012').trim(),
+      fontFamily: input.fontFamily,
+      primaryColor: input.primaryColor,
+      secTitleSize: input.secTitleSize,
+      logoHeight: input.logoHeight,
       updatedAt: new Date().toISOString(),
     };
 

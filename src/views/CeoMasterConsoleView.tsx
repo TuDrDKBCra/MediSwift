@@ -226,16 +226,19 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* Banner Principal del CEO Command Center */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#2A0810] via-[#1A050A] to-[#0D0205] text-white p-6 md:p-8 shadow-xl border border-rose-900/30">
-        <div className="absolute right-0 top-0 w-96 h-96 bg-[#E11D48]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-6 md:p-8 shadow-xl border border-slate-800">
+        <div
+          className="absolute right-0 top-0 w-96 h-96 rounded-full blur-3xl pointer-events-none opacity-20"
+          style={{ backgroundColor: editingTenant.theme.accent || '#0284c7' }}
+        />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wide text-rose-300">
-              <Crown className="w-3.5 h-3.5 text-[#E11D48]" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wide text-sky-300">
+              <Crown className="w-3.5 h-3.5 text-sky-400" />
               CONSOLA MAESTRA DE OPERACIONES Y FRANQUICIAS · CEO & SUPERADMIN
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Ecosistema y Motor Maestro <span className="text-[#E11D48]">MediSwift Core</span>
+              Ecosistema y Motor Maestro <span style={{ color: editingTenant.theme.accent || '#38bdf8' }}>MediSwift Core</span>
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
               Supervisión centralizada del motor. Administra tu marca propia (MediSwift) y las marcas externas a las que das servicio (Hospital Médica de la Ciudad y otros), con independencia visual absoluta y protección total de bases de datos.
@@ -245,13 +248,13 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={handleCreateNewHospital}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E11D48] hover:bg-[#be123c] text-white font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-md transition-all active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
               Crear Nuevo Hospital Cliente
             </button>
             <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-medium text-sm border border-white/10 transition-all cursor-pointer">
-              <Upload className="w-4 h-4 text-rose-300" />
+              <Upload className="w-4 h-4 text-sky-300" />
               Importar Rama (.json)
               <input type="file" accept=".json" onChange={handleImportFile} className="hidden" />
             </label>
@@ -263,7 +266,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           <div>
             <span className="text-slate-400 block">Motor & Tronco Maestro:</span>
             <span className="font-bold text-white flex items-center gap-1.5 mt-0.5">
-              <GitBranch className="w-3.5 h-3.5 text-[#E11D48]" /> MediSwift Core v2.6.0
+              <GitBranch className="w-3.5 h-3.5 text-sky-400" /> MediSwift Core v2.6.0
             </span>
           </div>
           <div>
@@ -272,7 +275,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           </div>
           <div>
             <span className="text-slate-400 block">Instancia en Uso Local:</span>
-            <span className="font-bold text-[#E11D48] mt-0.5 block truncate">
+            <span className="font-bold text-sky-400 mt-0.5 block truncate">
               {activeTenant.name}
             </span>
           </div>
@@ -340,12 +343,12 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Crown className="w-5 h-5 text-[#E11D48]" />
+                <Crown className="w-5 h-5 text-amber-400" />
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
                   Mi Marca Propia · Motor Maestro (MediSwift)
                 </h2>
               </div>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300">
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300">
                 Espacio Aislado del CEO
               </span>
             </div>
@@ -360,12 +363,12 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <div
                   key={t.id}
                   onClick={() => handleSelectTenant(t)}
-                  className={`relative p-6 rounded-2xl border-2 transition-all cursor-pointer bg-gradient-to-br from-rose-950/10 via-white to-slate-50 dark:from-rose-950/20 dark:via-slate-900 dark:to-slate-950 shadow-md ${
+                  className={`relative p-6 rounded-2xl border-2 transition-all cursor-pointer bg-white dark:bg-slate-900 shadow-md ${
                     isActive
-                      ? 'border-[#E11D48] ring-4 ring-[#E11D48]/15'
+                      ? 'border-sky-500 ring-4 ring-sky-500/15'
                       : isSelected
-                      ? 'border-[#541220] dark:border-rose-800'
-                      : 'border-rose-200 dark:border-rose-900/40 hover:border-rose-300'
+                      ? 'border-slate-700 dark:border-sky-700'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -396,12 +399,18 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                         </p>
                         <div className="pt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                           <span className="inline-flex items-center gap-1.5 font-medium">
-                            <span className="w-2.5 h-2.5 rounded-full bg-[#541220] border border-black/10" />
-                            Deep Wine <code className="font-mono text-[10px]">#541220</code>
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/10"
+                              style={{ backgroundColor: t.theme.primary }}
+                            />
+                            Color Primario <code className="font-mono text-[10px]">{t.theme.primary}</code>
                           </span>
                           <span className="inline-flex items-center gap-1.5 font-medium">
-                            <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48] border border-black/10" />
-                            Ruby Flame <code className="font-mono text-[10px]">#E11D48</code>
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/10"
+                              style={{ backgroundColor: t.theme.accent }}
+                            />
+                            Acento <code className="font-mono text-[10px]">{t.theme.accent}</code>
                           </span>
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-md">
                             <Lock className="w-3 h-3" />
@@ -422,7 +431,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                         className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                           isActive
                             ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-default'
-                            : 'bg-[#541220] hover:bg-[#3d0d17] text-white active:scale-95 shadow-sm'
+                            : 'bg-sky-600 hover:bg-sky-500 text-white active:scale-95 shadow-sm'
                         }`}
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -626,7 +635,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                     Identidad y Estilo: {editingTenant.shortName}
                   </h3>
                   {editingTenant.id === 'mediswift-flagship' || editingTenant.isNeutral ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#541220] text-white">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0B1F3A] text-white">
                       👑 Mi Marca Propia
                     </span>
                   ) : (
@@ -643,7 +652,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               </div>
               <button
                 onClick={handleSaveEdits}
-                className="px-4 py-2 rounded-xl bg-[#541220] hover:bg-[#3d0d17] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 Guardar Cambios
@@ -1021,7 +1030,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { name: 'MediSwift Borgoña (Oficial)', p: '#541220', a: '#E11D48', n: '#310B13', bgL: '#F8FAFC', bgD: '#0A0D14', sfL: '#FFFFFF', sfD: '#111827' },
+                    { name: 'MediSwift Oficial (Navy & Lima)', p: '#0B1F3A', a: '#8AC30E', n: '#071527', bgL: '#F8FAFC', bgD: '#060E18', sfL: '#FFFFFF', sfD: '#0B1F3A' },
                     { name: 'Médica de la Ciudad (Clásico)', p: '#0B1F3A', a: '#0284c7', n: '#071527', bgL: '#F8FAFC', bgD: '#060E18', sfL: '#FFFFFF', sfD: '#0F1E33' },
                     { name: 'Teal Quirúrgico', p: '#0F766E', a: '#14B8A6', n: '#134E4A', bgL: '#F0FDFA', bgD: '#042F2E', sfL: '#FFFFFF', sfD: '#0D3B38' },
                     { name: 'Esmeralda Vital', p: '#064E3B', a: '#10B981', n: '#022C22', bgL: '#ECFDF5', bgD: '#022C22', sfL: '#FFFFFF', sfD: '#064E3B' },
@@ -1075,7 +1084,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       setEditingTenant({ ...editingTenant, logoUrl: '' });
                       if (onNotify) onNotify('Logotipo restablecido al oficial de MediSwift.', 'warning');
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500 hover:text-rose-600 transition"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400 transition"
                   >
                     <RotateCcw className="w-3 h-3" /> Restablecer a Oficial
                   </button>
@@ -1137,7 +1146,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-bold transition shadow-2xs cursor-pointer"
                   title="Pega una imagen o URL directamente del portapapeles"
                 >
-                  <Clipboard className="w-3.5 h-3.5 text-[#E11D48]" />
+                  <Clipboard className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                   <span>Pegar Enlace / Imagen</span>
                 </button>
 
@@ -1594,19 +1603,19 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/40 space-y-1.5 shadow-2xs">
+              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-900/40 space-y-1.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     👑 MediSwift Core (Tu Marca Propia)
                   </span>
-                  <span className="text-[10px] font-extrabold text-rose-700 dark:text-rose-400 bg-rose-100 dark:bg-rose-950 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-extrabold text-sky-700 dark:text-sky-400 bg-sky-100 dark:bg-sky-950 px-2 py-0.5 rounded-full">
                     Espacio Puro Aislado
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500">
                   Colección Cloud: <code className="font-mono font-bold text-slate-800 dark:text-slate-200">mediswift_patients</code>
                 </p>
-                <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
+                <p className="text-[11px] text-sky-700 dark:text-sky-400 font-medium">
                   ✓ Cero transferencia ni cruce de datos de pacientes de clientes hacia el motor de tu marca propia.
                 </p>
               </div>

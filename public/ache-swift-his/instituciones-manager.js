@@ -1075,6 +1075,9 @@
           templateId: newTpl,
           phone: newPhone,
           address: newAddr,
+          fontFamily: selectedFont,
+          logoHeight: newLogoH,
+          secTitleSize: newSecSize,
           updatedAt: new Date().toISOString(),
         });
         if (foundIdx >= 0) list[foundIdx] = updatedInst;
@@ -1576,6 +1579,13 @@
       localStorage.setItem(STORAGE_KEY_ACTIVE, found.id);
     } catch (e) {}
     idbSet('active_institution_id', found.id);
+    if (found.fontFamily || found.logoHeight || found.secTitleSize) {
+      var currentFmt = getFormatSettings();
+      if (found.fontFamily) currentFmt.fontFamily = found.fontFamily;
+      if (found.logoHeight) currentFmt.logoHeight = found.logoHeight;
+      if (found.secTitleSize) currentFmt.secTitleSize = found.secTitleSize;
+      saveFormatSettings(currentFmt, true);
+    }
     saveToCloudCustomizations({ activeId: found.id });
     broadcastUpdate(list, found.id);
     refreshUI(applyTemplate);
