@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20261021-farmacia-stock-receta';
+const CACHE = 'ache-swift-v20261022-print-fix';
 const PRECACHE = [
   './',
   './index.html',

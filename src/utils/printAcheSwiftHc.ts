@@ -319,6 +319,8 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       if (!dest) return;
       if (orig instanceof HTMLTextAreaElement && dest instanceof HTMLTextAreaElement) {
         dest.value = orig.value;
+        dest.defaultValue = orig.value;
+        dest.textContent = orig.value;
         const h = orig.scrollHeight || 40;
         dest.style.height = `${Math.max(h, 40)}px`;
         dest.style.minHeight = `${Math.max(h, 40)}px`;
@@ -326,8 +328,16 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
         dest.style.overflow = 'visible';
         dest.style.whiteSpace = 'pre-wrap';
       } else if (orig instanceof HTMLInputElement && dest instanceof HTMLInputElement) {
-        if (orig.type === 'checkbox' || orig.type === 'radio') dest.checked = orig.checked;
-        else dest.value = orig.value;
+        if (orig.type === 'checkbox' || orig.type === 'radio') {
+          dest.checked = orig.checked;
+          if (orig.checked) dest.setAttribute('checked', 'checked');
+          else dest.removeAttribute('checked');
+        } else {
+          dest.value = orig.value;
+          dest.defaultValue = orig.value;
+          if (orig.value) dest.setAttribute('value', orig.value);
+          else dest.removeAttribute('value');
+        }
       }
     });
   };
@@ -407,6 +417,21 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
     </div>
   </div>
   <div style="padding:12px 16px 24px;">${clone.outerHTML}</div>
+  <script>
+    (function rehydratePreviewDOM() {
+      try {
+        document.querySelectorAll('input:not([type="checkbox"]):not([type="radio"])').forEach(function(el) {
+          if (el.hasAttribute('value')) el.value = el.getAttribute('value');
+        });
+        document.querySelectorAll('textarea').forEach(function(el) {
+          if (el.textContent) el.value = el.textContent;
+        });
+        document.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(function(el) {
+          el.checked = el.hasAttribute('checked');
+        });
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>`;
 

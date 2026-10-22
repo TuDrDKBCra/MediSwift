@@ -9,6 +9,7 @@ const filesToSync = [
   'instituciones-manager.js',
   'farmacia-rx-engine.js',
   'consulta-flow.js',
+  'clinical-print-suite.js',
   'index.html',
   'sw.js',
   'manifest.webmanifest',

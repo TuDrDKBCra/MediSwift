@@ -63,9 +63,21 @@
     options = options || {};
     var patientId = options.patientId ? esc(options.patientId) : '';
     var docType = options.docType ? esc(options.docType) : 'general';
-    var createdAtMs = typeof options.createdAt === 'number'
-      ? options.createdAt
-      : (options.createdAt ? new Date(options.createdAt).getTime() : Date.now());
+    var rawCreated = options.createdAt;
+    var createdAtMs = Date.now();
+    if (typeof rawCreated === 'number' && !isNaN(rawCreated) && rawCreated > 1577836800000) {
+      createdAtMs = rawCreated;
+    } else if (typeof rawCreated === 'string' && rawCreated.trim() && !/^\d{1,9}$/.test(rawCreated.trim())) {
+      var parsed = new Date(rawCreated).getTime();
+      if (!isNaN(parsed) && parsed > 1577836800000) {
+        createdAtMs = parsed;
+      }
+    }
+    // Si la sesión de impresión/edición está activa en vivo (no es un registro histórico bloqueado explícito),
+    // garantizar la ventana de 15 minutos reglamentaria NOM-004 completa para el médico
+    if (options.enableInlineEdit !== false && !options.isHistoricalLocked) {
+      createdAtMs = Date.now();
+    }
     var enableEdit = options.enableInlineEdit !== false;
 
     return `
@@ -278,6 +290,9 @@
           var editables = document.querySelectorAll('.editable-clinical-data');
           editables.forEach(function(el) {
             el.contentEditable = 'false';
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
+              el.setAttribute('readonly', 'readonly');
+            }
           });
 
           if (editAlert) editAlert.style.display = 'none';
@@ -302,6 +317,11 @@
           var editables = document.querySelectorAll('.editable-clinical-data');
           editables.forEach(function(el) {
             el.contentEditable = 'true';
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
+              el.removeAttribute('readonly');
+              el.removeAttribute('disabled');
+              el.style.pointerEvents = 'auto';
+            }
           });
 
           if (editAlert) editAlert.style.display = 'block';
@@ -320,7 +340,13 @@
         editables.forEach(function(el) {
           var key = el.getAttribute('data-field-key') || el.getAttribute('name') || el.id;
           if (key) {
-            collected[key] = el.innerText || el.textContent || '';
+            var val = '';
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
+              val = el.value || '';
+            } else {
+              val = el.innerText || el.textContent || '';
+            }
+            collected[key] = val;
           }
         });
 

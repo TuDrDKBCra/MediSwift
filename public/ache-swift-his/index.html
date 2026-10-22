@@ -10215,7 +10215,10 @@ function nombreCompletoDesdeForm() {
 function syncNombreCompleto() {
   const full = nombreCompletoDesdeForm();
   const hidden = document.querySelector('[name="nombre"]');
-  if (hidden) hidden.value = full;
+  if (hidden) {
+    if (full) hidden.value = full;
+    else if (hidden.value && !full) return hidden.value.trim();
+  }
   return full;
 }
 
@@ -16742,19 +16745,53 @@ function vistaPreviaHC(opts) {
   clone.removeAttribute('hidden');
   clone.querySelectorAll('.prefilled, .prefill-selected').forEach(el => {
     el.classList.remove('prefilled', 'prefill-selected');
+    delete el.dataset._hadPrefill;
+    delete el.dataset._hadSel;
   });
-  // Expandir textareas en el clon según el original (texto completo visible al imprimir)
-  src.querySelectorAll('textarea').forEach((ta, i) => {
-    const cta = clone.querySelectorAll('textarea')[i];
-    if (!cta) return;
-    const h = ta.scrollHeight || parseInt(ta.getAttribute('data-print-h') || '0', 10) || 40;
-    cta.style.height = Math.max(h, 40) + 'px';
-    cta.style.minHeight = Math.max(h, 40) + 'px';
-    cta.style.maxHeight = 'none';
-    cta.style.overflow = 'visible';
-    cta.style.whiteSpace = 'pre-wrap';
-    cta.value = ta.value;
-  });
+
+  // 1. Sincronización y preservación fiel 1:1 de todos los valores de controles (inputs, textareas, selects, checks, radios)
+  const srcControls = src.querySelectorAll('input, select, textarea');
+  const cloneControls = clone.querySelectorAll('input, select, textarea');
+  const countControls = Math.min(srcControls.length, cloneControls.length);
+  for (let i = 0; i < countControls; i++) {
+    const s = srcControls[i];
+    const c = cloneControls[i];
+    if (s.type === 'radio' || s.type === 'checkbox') {
+      c.checked = s.checked;
+      if (s.checked) {
+        c.setAttribute('checked', 'checked');
+        c.defaultChecked = true;
+      } else {
+        c.removeAttribute('checked');
+        c.defaultChecked = false;
+      }
+    } else if (s.tagName === 'SELECT') {
+      c.value = s.value;
+      Array.from(c.options || []).forEach(opt => {
+        opt.selected = (opt.value === s.value);
+        if (opt.selected) opt.setAttribute('selected', 'selected');
+        else opt.removeAttribute('selected');
+      });
+    } else if (s.tagName === 'TEXTAREA') {
+      const val = s.value || '';
+      c.value = val;
+      c.defaultValue = val;
+      c.textContent = val;
+      const h = s.scrollHeight || parseInt(s.getAttribute('data-print-h') || '0', 10) || 40;
+      c.style.height = Math.max(h, 40) + 'px';
+      c.style.minHeight = Math.max(h, 40) + 'px';
+      c.style.maxHeight = 'none';
+      c.style.overflow = 'visible';
+      c.style.whiteSpace = 'pre-wrap';
+    } else {
+      const val = s.value || '';
+      c.value = val;
+      c.defaultValue = val;
+      if (val) c.setAttribute('value', val);
+      else c.removeAttribute('value');
+    }
+  }
+
   if (soloLectura) {
     clone.querySelectorAll('input, textarea, select').forEach(el => {
       el.setAttribute('readonly', 'readonly');
@@ -16763,7 +16800,7 @@ function vistaPreviaHC(opts) {
       el.style.background = 'transparent';
     });
   } else {
-    clone.querySelectorAll('textarea, input[type="text"]:not([readonly])').forEach(el => {
+    clone.querySelectorAll('textarea, input:not([type="hidden"]):not([readonly]), select').forEach(el => {
       if (!el.closest('.header') && !el.closest('.logo-box') && !el.closest('.firma-box') && !el.closest('.doc-footer-static')) {
         el.classList.add('editable-clinical-data');
       }
@@ -16777,12 +16814,16 @@ function vistaPreviaHC(opts) {
   const headerHtml = runH ? runH.outerHTML : '';
   const footerHtml = runF ? runF.outerHTML : '';
 
+  const isLockHistorical = soloLectura && !!opts.createdAt;
+  const createdAtVal = opts.createdAt || (soloLectura ? (opts.timestamp || Date.now()) : Date.now());
+
   const toolbarHtml = (typeof buildPrintToolbarHtml === 'function')
     ? buildPrintToolbarHtml(docTitle, {
         patientId: (typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '') || (currentDocHistorialId ? String(currentDocHistorialId) : ''),
         patientNombre: typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : '',
         docType: docMode || 'historia_clinica',
-        createdAt: opts.createdAt || currentDocHistorialId || Date.now(),
+        createdAt: createdAtVal,
+        isHistoricalLocked: isLockHistorical,
         enableInlineEdit: !soloLectura
       })
     : `<div class="no-print" style="position:sticky;top:0;background:${bgBar};color:#fff;padding:10px 14px;display:flex;gap:8px;align-items:center;z-index:10;flex-wrap:wrap;">
@@ -16801,7 +16842,8 @@ function vistaPreviaHC(opts) {
       .header { display:block !important; text-align:center; border-bottom:1.5pt solid #1F4E79; padding-bottom:6px; margin-bottom:8px; }
       .header img, .logo-box img { display:block !important; height:24mm !important; max-height:26mm !important; width:auto !important; max-width:85mm !important; margin:0 auto 2mm !important; object-fit:contain !important; }
       .prefilled, .prefill-selected { outline:none !important; background:transparent !important; box-shadow:none !important; }
-      input:disabled, textarea:disabled, select:disabled { opacity:1 !important; color:#222 !important; -webkit-text-fill-color:#222; background:transparent !important; }
+      input, textarea, select { color:#111 !important; -webkit-text-fill-color:#111 !important; font-family:inherit; }
+      input:disabled, textarea:disabled, select:disabled { opacity:1 !important; color:#111 !important; -webkit-text-fill-color:#111 !important; background:transparent !important; }
       .sec { break-inside:avoid; page-break-inside:avoid; page-break-after:avoid; }
       .sec + .grid, .ne-block-label + .ne-block-body { page-break-before:avoid; }
       .field, .firma-box, .header { break-inside:avoid; page-break-inside:avoid; }
@@ -16838,6 +16880,21 @@ function vistaPreviaHC(opts) {
     </style></head><body>
     ${toolbarHtml}
     <div class="wrap"><div id="print-area">${clone.outerHTML}</div></div>
+    ${'<' + 'script>'}
+      (function rehydratePreviewDOM() {
+        try {
+          document.querySelectorAll('input:not([type="checkbox"]):not([type="radio"])').forEach(function(el) {
+            if (el.hasAttribute('value')) el.value = el.getAttribute('value');
+          });
+          document.querySelectorAll('textarea').forEach(function(el) {
+            if (el.textContent) el.value = el.textContent;
+          });
+          document.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(function(el) {
+            el.checked = el.hasAttribute('checked');
+          });
+        } catch (e) {}
+      })();
+    ${'<' + '/script>'}
     </body></html>`);
   w.document.close();
 }
