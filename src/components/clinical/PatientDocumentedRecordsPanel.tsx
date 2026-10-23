@@ -202,7 +202,7 @@ export function PatientDocumentedRecordsPanel({
     if (!onSavePatient) return;
     if (!canDeleteDocument(ev.createdAt, false)) return;
     const motivo = window.prompt(
-      'Motivo para marcar este documento como eliminado (quedará huella en bitácora NOM-004):',
+      'Motivo para marcar este documento como eliminado (quedará huella en bitácora):',
       'Corrección dentro de ventana de 30 minutos',
     );
     if (motivo === null) return;
@@ -417,7 +417,7 @@ export function PatientDocumentedRecordsPanel({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase border bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800 flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" />
-                    Historia Clínica Oficial (NOM-004)
+                    Historia Clínica Oficial
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                     <Clock className="w-3 h-3" />
@@ -505,7 +505,7 @@ export function PatientDocumentedRecordsPanel({
                         >
                           {locked ? (
                             <span className="inline-flex items-center gap-0.5">
-                              <Lock className="w-2.5 h-2.5" /> Inmutable NOM-004
+                              <Lock className="w-2.5 h-2.5" /> Inmutable
                             </span>
                           ) : (
                             formatGraceRemaining(ev.createdAt)
@@ -558,7 +558,7 @@ export function PatientDocumentedRecordsPanel({
                           type="button"
                           onClick={() => handleSoftDeleteEvent(ev)}
                           className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
-                          title="Marcar como eliminado (ventana de 30 min NOM-004)"
+                          title="Marcar como eliminado (ventana de 30 min)"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

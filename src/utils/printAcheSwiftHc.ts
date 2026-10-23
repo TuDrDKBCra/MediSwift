@@ -702,7 +702,7 @@ export function printAcheSwiftHistoriaClinica(
       </div>
       <div>
         <h2>HISTORIA CLÍNICA</h2>
-        <p>${escapeHtml(instName)} — Expediente Clínico NOM-004-SSA3-2012</p>
+        <p>${escapeHtml(instName)} — Expediente Clínico Oficial</p>
       </div>
     </div>
 
@@ -996,7 +996,7 @@ export function printAcheSwiftHistoriaClinica(
     <div class="doc-footer-static">
       <div style="font-weight:700;margin-bottom:2px;">${escapeHtml(instName)}</div>
       <div>${instAddress ? `Dirección: ${escapeHtml(instAddress)}` : ''}${instAddress && instPhone ? ' · ' : ''}${instPhone ? `Teléfono: ${escapeHtml(instPhone)}` : ''}</div>
-      <div style="margin-top:4px;font-size:9px;color:#64748b;">Confidencialidad amparada bajo la NOM-004-SSA3-2012 del Expediente Clínico</div>
+      <div style="margin-top:4px;font-size:9px;color:#64748b;">Documento Confidencial del Expediente Clínico</div>
     </div>
   </div>
 </body>

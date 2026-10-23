@@ -268,7 +268,7 @@ export function ClinicalFormatFormView({
       <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <Clock className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400" />
-          <span>Al presionar <strong>Guardar y Emitir</strong>, el formato se asienta en el expediente y se despliega la vista oficial de impresión con temporizador NOM-004.</span>
+          <span>Al presionar <strong>Guardar y Emitir</strong>, el formato se asienta en el expediente y se despliega la vista oficial de impresión con temporizador de edición.</span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

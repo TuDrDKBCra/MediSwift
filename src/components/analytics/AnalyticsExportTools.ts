@@ -308,7 +308,7 @@ export class AnalyticsExportTools {
       <div class="kpi-sub">Margen: ${metrics.margenPorcentaje}%</div>
     </div>
     <div class="kpi-card" style="border-left: 4px solid #7c3aed;">
-      <div class="kpi-title">Calidad NOM-004</div>
+      <div class="kpi-title">Calidad Clínica</div>
       <div class="kpi-value">${metrics.nom004ScorePromedio}%</div>
       <div class="kpi-sub">${metrics.pacientesAptosFirma} expedientes aptos</div>
     </div>

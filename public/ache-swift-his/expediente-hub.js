@@ -395,7 +395,7 @@
           '</td>' +
           '<td class="exp-td-actions">' +
           '<button type="button" class="btn-ui soft-blue btn-table-act" data-act="open" data-id="' + esc(id) + '" title="Abrir y editar documento">Abrir</button>' +
-          '<button type="button" class="btn-ui soft-teal btn-table-act" data-act="print" data-id="' + esc(id) + '" title="Imprimir formato con temporizador NOM-004">Imprimir</button>' +
+          '<button type="button" class="btn-ui soft-teal btn-table-act" data-act="print" data-id="' + esc(id) + '" title="Imprimir formato oficial">Imprimir</button>' +
           (canVobo() && st !== 'vobo_ok' && st !== 'firmado' && st !== 'publicado'
             ? '<button type="button" class="btn-ui soft-green btn-table-act" data-act="vobo" data-id="' + esc(id) + '" title="Aprobar VoBo de dirección">VoBo</button>'
             : '') +

@@ -30,7 +30,7 @@ export function RoleAccessMatrix({ theme }: Props) {
           <div>
             <h3 className={`font-bold text-base ${theme.text}`}>Matriz de Control de Acceso y Roles (RBAC)</h3>
             <p className={`text-xs ${theme.muted}`}>
-              Políticas institucionales de seguridad, permisos por perfil y requerimiento de Cédula Profesional (NOM-004/NOM-024).
+              Políticas institucionales de seguridad, permisos por perfil y requerimiento de Cédula Profesional institucionales.
             </p>
           </div>
         </div>

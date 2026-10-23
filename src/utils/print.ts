@@ -154,7 +154,7 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
 
     <div style="display:flex;align-items:center;gap:8px;shrink:0;">
       <div id="nom004TimerContainer" style="display:flex;align-items:center;gap:6px;background:#1e293b;border:1px solid #334155;padding:4px 10px;border-radius:6px;font-size:11px;font-family:ui-monospace,monospace;white-space:nowrap;">
-        <span style="color:#94a3b8;">Edición (NOM-004):</span>
+        <span style="color:#94a3b8;">Edición:</span>
         <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">15:00</span>
       </div>
 
@@ -181,7 +181,7 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
   </div>
 
   <div id="lockExpiredAlert" class="no-print" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:9px 14px;border-radius:6px;font-size:11px;font-weight:700;margin-bottom:12px;font-family:-apple-system,sans-serif;">
-    🔒 <strong>Edición Bloqueada:</strong> Han concluido los 15 minutos legales desde la emisión de la solicitud. Conforme a las normas NOM-004 y NOM-024, el expediente es inmutable y no puede modificarse ni eliminarse.
+    🔒 <strong>Edición Bloqueada:</strong> Han concluido los 15 minutos legales desde la emisión de la solicitud. El expediente es inmutable y no puede modificarse ni eliminarse.
   </div>
 
   <script>
@@ -204,14 +204,14 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
         if (timerContainer) {
           timerContainer.style.background = '#450a0a';
           timerContainer.style.borderColor = '#ef4444';
-          timerContainer.innerHTML = '🔒 <span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min NOM-004)</span>';
+          timerContainer.innerHTML = '🔒 <span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min)</span>';
         }
         if (editBtn) {
           editBtn.disabled = true;
           editBtn.style.opacity = '0.5';
           editBtn.style.cursor = 'not-allowed';
           editBtn.innerHTML = '🔒 Bloqueado (>15m)';
-          editBtn.title = 'El tiempo reglamentario de 15 minutos para editar ha concluido según NOM-004.';
+          editBtn.title = 'El tiempo reglamentario de 15 minutos para editar ha concluido.';
         }
         if (isEditing) {
           toggleDocumentEditing(true);

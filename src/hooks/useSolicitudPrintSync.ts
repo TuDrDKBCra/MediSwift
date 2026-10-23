@@ -110,7 +110,7 @@ export function useSolicitudPrintSync(
       const nextBitacora = appendAudit(currentPatient, {
         ...actor,
         action: 'edicion',
-        detalle: `Edición de campos en vista de impresión (${docLabel}) dentro de ventana de 15 min (NOM-004)`,
+        detalle: `Edición de campos en vista de impresión (${docLabel}) dentro de ventana de 15 min`,
       });
 
       // Sincronización en auxiliary_requests (órdenes de servicio en tiempo real)

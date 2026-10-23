@@ -588,7 +588,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
             <div className={`p-5 rounded-3xl border shadow-sm space-y-4 ${theme.panel}`}>
               <h3 className={`text-sm font-black uppercase text-[#0B2F64] dark:text-cyan-400 flex items-center gap-2`}>
                 <Shield className="w-4 h-4" />
-                Pie de Página y Normativa Legal (NOM-004)
+                Pie de Página y Normativa Legal
               </h3>
 
               <div>
@@ -894,7 +894,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                     className="p-1.5 px-2 rounded font-bold text-white uppercase text-[10px]"
                     style={{ backgroundColor: config.accentColor }}
                   >
-                    Evolución Clínica (NOM-004)
+                    Evolución Clínica
                   </div>
                   <p className="text-[10px] text-slate-700 leading-relaxed">
                     Paciente masculino de 45 años en su 2do día de estancia hospitalaria. Refiere mejoría clínica, tolerando vía oral, afebril, signos vitales estables. Se continúa plan establecido.
@@ -919,7 +919,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
             {/* PIE DE PÁGINA LEGAL */}
             <div className="mt-2 pt-1 border-t border-slate-100 text-[8px] text-slate-400 flex justify-between">
               <span className="truncate max-w-[280px]">{config.footerLegalText}</span>
-              <span>NOM-004-SSA3</span>
+              <span>Expediente Oficial</span>
             </div>
           </div>
         </div>

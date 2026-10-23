@@ -195,7 +195,7 @@
         templateId: 'hc',
         address: 'Consultorio y Hospital General',
         phone: '',
-        tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+        tagline: 'Expediente Clínico Oficial',
         clues: 'BCSMS000720',
         accentColor: '#0B2F64',
         paperMargin: 'normal',
@@ -431,7 +431,7 @@
         escapeHtml(name) +
         '</strong><br>' +
         (addrLine ? escapeHtml(addrLine) + '<br>' : '') +
-        'Confidencial · NOM-004-SSA3-2012';
+        'Confidencial · Expediente Clínico';
     }
 
     var estabInputs = document.querySelectorAll('[name="med_estab"]');
@@ -446,7 +446,7 @@
         escapeHtml(name) +
         '</div>' +
         (addrLine ? '<div>' + escapeHtml(addrLine) + '</div>' : '') +
-        '<div style="font-size:9px;color:#64748b;margin-top:2px;">Confidencial · Expediente Clínico NOM-004-SSA3-2012</div>';
+        '<div style="font-size:9px;color:#64748b;margin-top:2px;">Confidencial · Expediente Clínico</div>';
     });
 
     if (applyTemplate && inst.templateId) {
@@ -699,7 +699,7 @@
         '<div id="ache_hub_sample_chars" style="font-size:11px;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:4px;padding:6px 8px;line-height:1.35;">' +
         '<div style="font-weight:600;margin-bottom:2px;">Aa Bb Cc Dd Ee Ff Gg Hh Ii Jj Kk Ll Mm Nn Ññ Oo Pp Qq Rr Ss Tt Uu Vv Ww Xx Yy Zz</div>' +
         '<div>0 1 2 3 4 5 6 7 8 9 · (ÁÉÍÓÚ áéíóú ü ¿ ? ¡ ! @ # $ % & /)</div>' +
-        '<div style="font-style:italic;margin-top:2px;color:#64748b;">"El rápido murciélago hindú comía feliz cardillo y kiwi. NOM-004-SSA3-2012."</div>' +
+        '<div style="font-style:italic;margin-top:2px;color:#64748b;">"El rápido murciélago hindú comía feliz cardillo y kiwi. Expediente Clínico Oficial."</div>' +
         '</div>' +
 
         '</div>' +
@@ -748,7 +748,7 @@
 
         '<div class="density-card active" data-density="standard" onclick="window.AcheFormatManager.setDensityPreset(\'standard\')" style="border:2px solid #0284c7;border-radius:8px;padding:10px;cursor:pointer;background:#e0f2fe;text-align:center;">' +
         '<strong style="font-size:12px;color:#0369a1;display:block;margin-bottom:4px;">Estándar (Recomendado)</strong>' +
-        '<span style="font-size:10.5px;color:#0369a1;">Balance clínico oficial NOM-004. Cómodo para lectura y captura.</span>' +
+        '<span style="font-size:10.5px;color:#0369a1;">Balance clínico oficial. Cómodo para lectura y captura.</span>' +
         '</div>' +
 
         '<div class="density-card" data-density="spacious" onclick="window.AcheFormatManager.setDensityPreset(\'spacious\')" style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;cursor:pointer;background:#fff;text-align:center;">' +
@@ -844,7 +844,7 @@
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🛡️ Suite de Calidad NOM-004</strong><span style="font-size:10.5px;color:#64748b;">Auditoría de campos clínicos obligatorios y bitácora.</span></div>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🛡️ Suite de Calidad Clínica</strong><span style="font-size:10.5px;color:#64748b;">Auditoría de campos clínicos obligatorios y bitácora.</span></div>' +
         '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-quality" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Auditar Documento →</button>' +
         '</div>' +
 

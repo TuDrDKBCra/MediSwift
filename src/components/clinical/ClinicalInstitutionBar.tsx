@@ -108,7 +108,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     setTemplateId(activeInstitution.templateId || 'hc');
     setAddress(activeInstitution.address || '');
     setPhone(activeInstitution.phone || '');
-    setTagline(activeInstitution.tagline || 'Expediente Clínico Oficial NOM-004-SSA3-2012');
+    setTagline(activeInstitution.tagline || 'Expediente Clínico Oficial');
     if (activeInstitution.fontFamily) setFontFamily(activeInstitution.fontFamily as any);
     if (activeInstitution.logoHeight) setLogoHeight(activeInstitution.logoHeight);
     if (activeInstitution.secTitleSize) setSecTitleSize(activeInstitution.secTitleSize);
@@ -126,7 +126,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
       setTemplateId('hc');
       setAddress('');
       setPhone('');
-      setTagline('Expediente Clínico Oficial NOM-004-SSA3-2012');
+      setTagline('Expediente Clínico Oficial');
       setActiveTab('logo');
       setIsModalOpen(true);
       return;
@@ -685,7 +685,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                       >
                         <strong className="block text-sky-700 dark:text-sky-300 mb-1">Estándar (Recomendado)</strong>
                         <span className="text-[11px] text-slate-500">
-                          Equilibrio oficial de lectura y captura según norma NOM-004.
+                          Equilibrio oficial de lectura y captura.
                         </span>
                       </button>
 
@@ -790,7 +790,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                     <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-1">
                       <strong className="text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
                         <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
-                        Auditoría NOM-004
+                        Auditoría Clínica
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Verificación de trazabilidad, cédulas y campos obligatorios.

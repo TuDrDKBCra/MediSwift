@@ -146,7 +146,7 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
     templateId: 'hc',
     address: 'Consultorio Médico Especializado',
     phone: '',
-    tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+    tagline: 'Expediente Clínico Oficial',
   },
 ];
 
@@ -502,7 +502,7 @@ class ClinicalInstitutionService {
       templateId: cleanTemplate,
       address: (input.address ?? '').trim(),
       phone: (input.phone ?? '').trim(),
-      tagline: (input.tagline ?? 'Expediente Clínico Oficial NOM-004-SSA3-2012').trim(),
+      tagline: (input.tagline ?? 'Expediente Clínico Oficial').trim(),
       fontFamily: input.fontFamily,
       primaryColor: input.primaryColor,
       secTitleSize: input.secTitleSize,

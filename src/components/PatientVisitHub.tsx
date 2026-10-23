@@ -223,7 +223,7 @@ export function PatientVisitHub({
         id: 'initial-hc',
         type: 'historia_clinica',
         templateId: 'nota_hc',
-        title: 'Historia Clínica Oficial (NOM-004)',
+        title: 'Historia Clínica Oficial',
         createdAt: patient.notaMedicaUpdatedAt || patient.fechaIngreso || new Date().toISOString(),
         summary: summaryHc || 'Historia clínica inicial registrada.',
         colorClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800',
@@ -316,7 +316,7 @@ export function PatientVisitHub({
         >
           <span className="flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={2} />
-            Falta la nota médica inicial (historia clínica). Debe completarse para cumplir con la NOM-004.
+            Falta la nota médica inicial (historia clínica). Debe completarse para el expediente.
           </span>
           <button
             type="button"
@@ -591,7 +591,7 @@ export function PatientVisitHub({
                           <div className="text-[10px] mt-0.5 font-bold">
                             {isLocked ? (
                               <span className="text-slate-400 flex items-center gap-0.5">
-                                <Lock className="w-2.5 h-2.5" /> NOM-004
+                                <Lock className="w-2.5 h-2.5" /> Inmutable
                               </span>
                             ) : (
                               <span className="text-emerald-600 dark:text-emerald-400">

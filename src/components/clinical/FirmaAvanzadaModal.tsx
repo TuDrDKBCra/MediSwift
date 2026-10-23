@@ -237,7 +237,7 @@ export function FirmaAvanzadaModal({
           {step === 3 && (
             <div className="space-y-4">
               <p className={`text-xs ${theme.muted}`}>
-                Revise el resumen del acto médico a firmar electrónicamente. Una vez firmado, la nota quedará bloqueada contra modificaciones (NOM-004 Numeral 5.10).
+                Revise el resumen del acto médico a firmar electrónicamente. Una vez firmado, la nota quedará bloqueada contra modificaciones (inmutable).
               </p>
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
                 <div className="flex justify-between">

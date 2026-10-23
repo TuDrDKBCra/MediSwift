@@ -828,7 +828,7 @@ export function GeneralSettingsView({
                         Logotipo e Identidad Institucional
                       </span>
                       <p className={`text-[11px] ${theme.muted} mt-0.5`}>
-                        Admite vector SVG de máxima nitidez o imagen PNG/JPG. Se estampa en el login, encabezados y membretes oficiales NOM-004.
+                        Admite vector SVG de máxima nitidez o imagen PNG/JPG. Se estampa en el login, encabezados y membretes oficiales.
                       </p>
                     </div>
                     {local.hospitalLogoUrl ? (
@@ -1001,7 +1001,7 @@ export function GeneralSettingsView({
               </div>
 
               <div className={`p-3 rounded-lg border text-xs leading-relaxed ${theme.border} ${theme.muted}`}>
-                🛡️ Los membretes institucionales, el CLUES y el OID oficial se estampan de forma automatizada en las recetas médicas, historias clínicas, paquetes XML DGIS y reclamaciones a aseguradoras conforme a NOM-004 y NOM-024.
+                🛡️ Los membretes institucionales, el CLUES y el OID oficial se estampan de forma automatizada en las recetas médicas, historias clínicas, paquetes XML DGIS y reclamaciones a aseguradoras de forma estandarizada.
               </div>
             </div>
           </section>
@@ -1097,7 +1097,7 @@ export function GeneralSettingsView({
       )}
 
       {/* =========================================================================
-          PESTAÑA 2: MÉDICO FIRMANTE Y PREFILL CLÍNICO (NOM-004 ACHESWIFT)
+          PESTAÑA 2: MÉDICO FIRMANTE Y PREFILL CLÍNICO (ACHESWIFT)
          ========================================================================= */}
       {currentTab === 'medico' && (
         <div className="space-y-6">
@@ -1111,7 +1111,7 @@ export function GeneralSettingsView({
                 </h3>
               </div>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
-                NOM-004 Autocompletado
+                Autocompletado Clínico
               </span>
             </header>
 
@@ -1199,12 +1199,12 @@ export function GeneralSettingsView({
                     pronostico_fund: SUGGESTED_NOM004_PREFILL.pronostico_fund,
                     estudios: SUGGESTED_NOM004_PREFILL.estudios,
                   }));
-                  onNotify('Plantillas estándar sugeridas NOM-004 cargadas.', 'success');
+                  onNotify('Plantillas estándar sugeridas cargadas.', 'success');
                 }}
                 className="text-xs font-bold text-mdc-blue hover:underline flex items-center gap-1"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Restaurar textos estándar NOM-004</span>
+                <span>Restaurar textos estándar</span>
               </button>
             </header>
 
@@ -1839,7 +1839,7 @@ export function GeneralSettingsView({
           <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/20 text-xs text-blue-900 dark:text-blue-300 leading-relaxed flex items-start gap-2.5">
             <span className="text-base shrink-0">📄</span>
             <span>
-              <strong>Invariante Institucional NOM-004:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong> para garantizar validez médico-legal. Los temas y colores personalizan únicamente el marco, fondo de la app, barra superior y controles de <strong>{local.hospitalDisplayName}</strong>.
+              <strong>Invariante Institucional:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong> para garantizar validez médico-legal. Los temas y colores personalizan únicamente el marco, fondo de la app, barra superior y controles de <strong>{local.hospitalDisplayName}</strong>.
             </span>
           </div>
 
@@ -1969,7 +1969,7 @@ export function GeneralSettingsView({
                   Personalización de Colores del Tema (Elementos Primarios, Secundarios y Fondo de la App)
                 </h3>
                 <p className={`text-xs mt-1 ${theme.muted}`}>
-                  Configura los colores exclusivos de <strong>{local.hospitalDisplayName}</strong>. La hoja clínica NOM-004 permanece blanca para impresión oficial.
+                  Configura los colores exclusivos de <strong>{local.hospitalDisplayName}</strong>. La hoja clínica permanece blanca para impresión oficial.
                 </p>
               </div>
               <button

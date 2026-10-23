@@ -129,7 +129,7 @@ class TenantDatabaseBridge {
         mode: isIsolated ? 'Servidor Dedicado (Aislado 100%)' : 'Sandbox de Demostración',
         projectId,
         message: isIsolated
-          ? `Conexión verificada con el proyecto ${projectId}. Aislamiento total NOM-004 activo.`
+          ? `Conexión verificada con el proyecto ${projectId}. Aislamiento total activo.`
           : `Operando en entorno unificado MediSwift con partición segura [${tenant.database.firestorePrefix}].`,
       };
     } catch (err: any) {

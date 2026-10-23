@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Ache-Swift · Historia Clínica",
   "short_name": "Ache-Swift",
-  "description": "Historia Clínica Interactiva — Hospital Médica de la Ciudad. Expedientes NOM-004, cola de recepción y plantillas.",
+  "description": "Historia Clínica Interactiva — Hospital Médica de la Ciudad. Expediente clínico oficial, cola de recepción y plantillas.",
   "lang": "es-MX",
   "dir": "ltr",
   "start_url": "./index.html?source=pwa",

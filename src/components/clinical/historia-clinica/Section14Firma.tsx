@@ -40,7 +40,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
 
       {!printPreviewMode && (
         <div className="text-[10px] text-slate-500 py-1 px-2 italic print:hidden">
-          Información del médico tratante y datos institucionales conforme a NOM-004-SSA3-2012
+          Información del médico tratante y datos institucionales del expediente clínico
         </div>
       )}
 
@@ -173,7 +173,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
           {estabPhone}
         </div>
         <div className="text-[9px] text-slate-500 mt-1">
-          Documento Médico Confidencial sujeto a NOM-004-SSA3-2012 y NOM-024-SSA3-2012
+          Documento Médico Confidencial y Oficial
         </div>
       </div>
     </div>

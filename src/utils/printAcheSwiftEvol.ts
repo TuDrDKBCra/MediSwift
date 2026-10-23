@@ -298,7 +298,7 @@ export function printAcheSwiftNotaEvolucion(
     <div class="doc-footer-static">
       <div style="font-weight:700;margin-bottom:2px;">${escapeHtml(HOSPITAL_NAME)}</div>
       <div>Dirección: ${escapeHtml(HOSPITAL_ADDRESS)} · Teléfono: ${escapeHtml(HOSPITAL_PHONE)}</div>
-      <div style="margin-top:4px;font-size:9px;color:#64748b;">Confidencialidad amparada bajo la NOM-004-SSA3-2012 del Expediente Clínico</div>
+      <div style="margin-top:4px;font-size:9px;color:#64748b;">Documento Confidencial del Expediente Clínico</div>
     </div>
   </div>
 </body>

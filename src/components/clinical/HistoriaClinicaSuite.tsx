@@ -512,7 +512,7 @@ export function HistoriaClinicaSuite(props: Props) {
       setAddendumText('');
       triggerNotification({
         type: 'success',
-        title: 'Adenda NOM-004 Registrada',
+        title: 'Adenda Clínica Registrada',
         message: 'La adenda ha sido sellada con hash SHA-256 e incorporada a la nota cerrada.',
       });
     } catch (err) {
@@ -1388,7 +1388,7 @@ export function HistoriaClinicaSuite(props: Props) {
       const updatedBitacora = appendAudit(patient, {
         ...actor,
         action: 'edicion',
-        detalle: 'Guardó Historia Clínica Oficial (NOM-004)',
+        detalle: 'Guardó Historia Clínica Oficial',
       });
 
       const updatedPatient: Partial<Patient> & { id: string } = {
@@ -2172,7 +2172,7 @@ export function HistoriaClinicaSuite(props: Props) {
             <summary className="cursor-pointer font-bold text-[#1F4E79] dark:text-sky-300 flex items-center justify-between gap-2 list-none [&::-webkit-details-marker]:hidden">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Notas Cerradas Inmutables ({closedNotes.length}) · Sistema de Adendas NOM-004</span>
+                <span>Notas Cerradas Inmutables ({closedNotes.length}) · Sistema de Adendas</span>
               </span>
               <span className="text-[10px] font-mono text-slate-500">
                 SHA-256: {(closedNotes[0]?.hashIntegridad || '').slice(0, 12)}… · Desplegar
@@ -2218,7 +2218,7 @@ export function HistoriaClinicaSuite(props: Props) {
                           type="text"
                           value={addendumText}
                           onChange={(e) => setAddendumText(e.target.value)}
-                          placeholder="Escribir adenda normativa NOM-004 (no modifica el texto original cerrado)…"
+                          placeholder="Escribir adenda clínica (no modifica el texto original cerrado)…"
                           className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                         />
                         <button

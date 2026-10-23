@@ -482,7 +482,7 @@ export function ClinicalWidgetsPanel({ isOpen, onClose, onSelectShortcut }: Prop
           <div className="space-y-2">
             <p className="text-xs text-slate-400 mb-2">Abre instantáneamente cualquier formato clínico unificado:</p>
             {[
-              { id: 'nota_ingreso', title: 'Nota de Urgencias / Admisión', tag: 'NOM-004' },
+              { id: 'nota_ingreso', title: 'Nota de Urgencias / Admisión', tag: 'Oficial' },
               { id: 'nota_evolucion', title: 'Nota de Evolución Médica', tag: 'Diario' },
               { id: 'nota_receta', title: 'Receta Médica Rápida', tag: 'Farmacia' },
               { id: 'sol_lab', title: 'Solicitud de Laboratorio', tag: 'Clínico' },

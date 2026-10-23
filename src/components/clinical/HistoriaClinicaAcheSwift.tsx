@@ -593,9 +593,9 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
 
 
   <div className="doc-footer-static" style={{ marginTop: '18px', paddingTop: '10px', borderTop: '1.5px solid #1F4E79', textAlign: 'center', fontSize: '11px', color: '#555' }}>
-    <div style={{ fontWeight: '700', marginBottom: '3px' }}>{localData.med_estab || 'Expediente Clínico Oficial NOM-004'}</div>
+    <div style={{ fontWeight: '700', marginBottom: '3px' }}>{localData.med_estab || 'Expediente Clínico Oficial'}</div>
     {localData.med_dom && <div>Dirección: {localData.med_dom}</div>}
-    <div style={{ marginTop: '4px', fontSize: '10px', color: '#777' }}>Confidencial · NOM-004-SSA3-2012</div>
+    <div style={{ marginTop: '4px', fontSize: '10px', color: '#777' }}>Confidencial · Expediente Clínico Oficial</div>
   </div>
 
 </div>

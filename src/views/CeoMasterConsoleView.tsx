@@ -1211,7 +1211,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>Membrete Impreso (NOM-004)</span>
+                    <span>Membrete Impreso</span>
                   </button>
                 </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
@@ -1297,7 +1297,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                     {/* Hoja Clínica Garantizada */}
                     <div className="p-3 bg-white border border-slate-300 rounded-lg shadow-2xs text-[11px] text-slate-800">
                       <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
-                        Hoja Clínica Oficial (NOM-004)
+                        Hoja Clínica Oficial
                       </span>
                       <p className="italic text-slate-600">
                         "La hoja médica permanece siempre blanca pura, garantizando la validez legal y de impresión en todos los hospitales."

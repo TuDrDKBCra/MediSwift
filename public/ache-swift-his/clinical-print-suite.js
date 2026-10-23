@@ -33,7 +33,7 @@
             logoUrl: inst.logoUrl || './assets/logo-medicaciudad.png',
             address: inst.address || '',
             phone: inst.phone || '',
-            tagline: inst.tagline || 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+            tagline: inst.tagline || 'Expediente Clínico Oficial',
             clues: inst.clues || 'BCSMS000720',
             accentColor: inst.accentColor || '#0B2F64',
             paperMargin: inst.paperMargin || 'normal',
@@ -48,7 +48,7 @@
       logoUrl: './assets/logo-medicaciudad.png',
       address: '',
       phone: '',
-      tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
+      tagline: 'Expediente Clínico Oficial',
       clues: 'BCSMS000720',
       accentColor: '#0B2F64',
       paperMargin: 'normal',
@@ -198,7 +198,7 @@
 
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
         <div id="nom004TimerContainer" class="print-timer-box">
-          <span style="color:#94a3b8;">Edición (NOM-004):</span>
+          <span style="color:#94a3b8;">Edición:</span>
           <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">15:00</span>
         </div>
 
@@ -225,7 +225,7 @@
     </div>
 
     <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;font-family:sans-serif;">
-      <strong>Edición Bloqueada:</strong> Han concluido los 15 minutos reglamentarios desde la emisión de la orden. Conforme a las normas NOM-004 y NOM-024, el expediente es inmutable y no puede alterarse.
+      <strong>Edición Bloqueada:</strong> Han concluido los 15 minutos reglamentarios desde la emisión de la orden. El expediente es inmutable y no puede alterarse.
     </div>
 
     <script>
@@ -248,14 +248,14 @@
           if (timerContainer) {
             timerContainer.style.background = '#450a0a';
             timerContainer.style.borderColor = '#ef4444';
-            timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min NOM-004)</span>';
+            timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min)</span>';
           }
           if (editBtn) {
             editBtn.disabled = true;
             editBtn.style.opacity = '0.5';
             editBtn.style.cursor = 'not-allowed';
             editBtn.innerHTML = 'Bloqueado (>15m)';
-            editBtn.title = 'El tiempo reglamentario de 15 minutos para editar ha concluido según NOM-004.';
+            editBtn.title = 'El tiempo reglamentario de 15 minutos para editar ha concluido.';
           }
           if (isEditing) {
             toggleDocumentEditing(true);
@@ -308,7 +308,7 @@
           }
         } else {
           if (!canEdit) {
-            alert('El tiempo legal de 15 minutos para editar la orden médica ha concluido conforme a la norma NOM-004-SSA3-2012.');
+            alert('El tiempo de 15 minutos para editar la orden médica ha concluido.');
             return;
           }
           isEditing = true;
@@ -832,7 +832,7 @@
       </div>
 
       <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:6px; text-align:center; font-size:8pt; color:#94a3b8;">
-        Expediente Clínico Oficial · Conforme a NOM-004-SSA3-2012 y NOM-007-SSA3-2011 para Laboratorios Clínicos
+        Expediente Clínico Oficial · Laboratorio Clínico
       </div>
     </body>
     </html>`;
@@ -957,7 +957,7 @@
       </div>
 
       <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:6px; text-align:center; font-size:8pt; color:#94a3b8;">
-        Expediente Clínico Oficial · Conforme a NOM-004-SSA3-2012 y NOM-229-SSA1-2002 para Imagenología
+        Expediente Clínico Oficial · Imagenología Diagnóstica
       </div>
     </body>
     </html>`;

@@ -188,7 +188,7 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
     : `
       <div style="margin-top:30px; border-top:1px solid #cbd5e1; padding-top:6px; font-size:7pt; color:#64748b; display:flex; justify-content:space-between;">
         <span>${escapeHtml(printConfig.footerLegalText)}</span>
-        <span>NOM-004-SSA3-2012 · Del expediente clínico</span>
+        <span>Expediente Clínico Oficial</span>
       </div>
     `;
 

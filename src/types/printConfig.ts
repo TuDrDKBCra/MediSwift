@@ -87,7 +87,7 @@ export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrint
     sanitaryRegistry: tenant.oid || '2.16.840.1.113883.3.215.1',
     showLogo: true,
     logoUrl: logo,
-    footerLegalText: HOSPITAL_LEGAL_NOTE || 'Documento clínico confidencial expedido conforme a la NOM-004-SSA3-2012 y NOM-024-SSA3-2012.',
+    footerLegalText: HOSPITAL_LEGAL_NOTE || 'Documento clínico confidencial del expediente oficial.',
     showDigitalSeal: true,
     showValidationQr: true,
     showWatermark: false,
