@@ -12,6 +12,7 @@ import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import type { AuditAction } from '../types';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { tenantService } from '../services/tenantService';
+import { releaseBedForDischargedPatient } from '../services/bedService';
 
 const PRIORITY_ORDER = { Rojo: 1, Naranja: 2, Amarillo: 3, Verde: 4, Azul: 5 } as const;
 
@@ -307,6 +308,18 @@ export function usePatients(user: User | null) {
       try {
         await setDoc(doc(db, targetCollection, updatedPatient.id), payload, { merge: true });
         
+        // Si el estado es Alta y el paciente tenía cama asignada o estaba hospitalizado, liberar la cama
+        if (updatedPatient.estado === 'Alta') {
+          const targetBedId = (updatedPatient as any).camaId || existing?.camaId;
+          if (targetBedId || existing?.camaLabel || existing?.hospitalizado) {
+            void releaseBedForDischargedPatient(
+              updatedPatient.id,
+              targetBedId,
+              audit?.identity?.staffNombre || audit?.profile?.nombre,
+            );
+          }
+        }
+        
         // Sincronización continua con Ache-Swift solo para Hospital Médica de la Ciudad
         if (isMedicaCiudad) {
           const fullMerged = {
@@ -373,6 +386,9 @@ export function usePatients(user: User | null) {
 
       try {
         await setDoc(doc(db, targetCollection, id), stripUndefined({ ...patch, rev: Date.now() }), { merge: true });
+        if (existing.camaId || existing.hospitalizado) {
+          void releaseBedForDischargedPatient(id, existing.camaId, actorNombre);
+        }
         const merged = { ...existing, ...patch } as Patient;
         patientMapRef.current.set(id, merged);
         setPatients((prev) => prev.map((p) => (p.id === id ? merged : p)));

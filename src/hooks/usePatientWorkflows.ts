@@ -10,6 +10,7 @@ import {
   appendClinicalEvent,
 } from '../utils/clinicalEvents';
 import { syncPatientFinanzas } from '../services/billingEngine';
+import { releaseBedForDischargedPatient } from '../services/bedService';
 
 export interface UsePatientWorkflowsOptions {
   user: User | null;
@@ -103,12 +104,28 @@ export function usePatientWorkflows({
         payload = { ...payload, esAmbulatorio: true, hospitalizado: false };
       }
       if (payload.estado === 'Alta') {
+        const targetBedId = payload.camaId || current?.camaId;
+        const hadBed = Boolean(targetBedId || current?.camaLabel || current?.hospitalizado);
+
+        if (hadBed) {
+          try {
+            await releaseBedForDischargedPatient(
+              updatedPatient.id,
+              targetBedId,
+              senderName || profile?.nombre,
+            );
+          } catch (bedErr) {
+            console.warn('[usePatientWorkflows] Error al liberar cama del paciente dado de alta:', bedErr);
+          }
+        }
+
         payload = {
           ...payload,
           hospitalizado: false,
           camaId: '',
           camaLabel: '',
           areaId: '',
+          habitacion: '',
           fechaAsignacionCama: '',
         };
       }
@@ -169,6 +186,14 @@ export function usePatientWorkflows({
 
   const handleDeletePatient = useCallback(
     async (patientId: string) => {
+      const patient = patients.find((p) => p.id === patientId);
+      if (patient?.camaId || patient?.hospitalizado) {
+        try {
+          await releaseBedForDischargedPatient(patientId, patient.camaId, profile?.nombre);
+        } catch (bedErr) {
+          console.warn('[usePatientWorkflows] Error al liberar cama al anular paciente:', bedErr);
+        }
+      }
       try {
         await deletePatient(patientId, {
           actorNombre: profile?.nombre,
