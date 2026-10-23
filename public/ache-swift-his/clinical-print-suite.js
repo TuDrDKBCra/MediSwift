@@ -719,9 +719,257 @@
     return openHtmlInPrintWindow(fullHtml, 'Interpretación');
   }
 
+  /**
+   * Genera el formato de impresión oficial para Solicitud de Laboratorio Clínico
+   */
+  function printSolicitudLaboratorioOfficial(opts) {
+    opts = opts || {};
+    var patient = opts.patient || {};
+    var data = opts.data || {};
+    var cfg = getHospitalConfig();
+    var accentColor = cfg.accentColor || '#0B2F64';
+    var hospitalName = cfg.institutionName;
+    var logo = cfg.logoUrl;
+    var address = cfg.address;
+    var phone = cfg.phone;
+    var clues = cfg.clues;
+
+    var dateStr = data.fecha || new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+    var estudios = data.lab_estudios || data.estudios || 'Estudios de Laboratorio Clínico solicitados';
+    var dx = data.lab_dx || data.dx || 'Diagnóstico de atención';
+    var indicaciones = data.lab_indicaciones || data.indicaciones || 'Ayuno mínimo de 8 horas. Muestra matutina requerida.';
+    var prioridad = data.lab_prioridad || data.prioridad || 'Ordinaria / Rutina';
+    var medNombre = data.med_nombre || opts.medicoNombre || 'Médico Tratante';
+    var medCedula = data.med_cedula || opts.medicoCedula || '';
+    var medCargo = data.med_caracter || opts.medicoCargo || 'Médico Tratante';
+
+    var fullHtml = `<!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Solicitud de Laboratorio - ${esc(patient.nombre || 'Paciente')}</title>
+      <style>
+        @page { margin: 12mm 15mm; size: letter; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 10pt; line-height: 1.4; }
+        .as-sec { background: ${accentColor}; color: #fff; font-weight: 700; font-size: 9pt; padding: 4px 8px; margin-top: 10px; border-radius: 4px 4px 0 0; }
+        .as-box { border: 1px solid #cbd5e1; border-top: none; padding: 8px 10px; background: #fff; border-radius: 0 0 4px 4px; }
+        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .as-cell { font-size: 8.5pt; }
+        .as-cell-label { font-size: 7.5pt; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
+        .as-cell-val { font-weight: 700; color: #0f172a; }
+        @media print { body { padding: 0; } .no-print { display: none !important; } }
+      </style>
+    </head>
+    <body>
+      ${buildPrintToolbarHtml('Solicitud de Laboratorio Clínico', {
+        patientId: patient.id,
+        patientNombre: patient.nombre,
+        docType: 'solicitud_laboratorio',
+        createdAt: data.createdAt || Date.now()
+      })}
+      
+      <div style="text-align:center; border-bottom:2px solid ${accentColor}; padding-bottom:8px; margin-bottom:10px;">
+        ${logo ? `<img src="${logo}" alt="Logo" style="height:55px; max-width:260px; object-fit:contain; margin-bottom:4px;">` : ''}
+        <h2 style="margin:0; color:${accentColor}; font-size:14pt; font-weight:900;">${esc(hospitalName)}</h2>
+        <div style="font-size:8.5pt; color:#64748b; margin-top:2px;">
+          ${address ? `${esc(address)} · ` : ''}${phone ? `Tel. ${esc(phone)} · ` : ''}${clues ? `CLUES: ${esc(clues)}` : ''}
+        </div>
+        <div style="font-size:11pt; font-weight:800; color:${accentColor}; margin-top:6px; letter-spacing:0.5px;">
+          SOLICITUD DE LABORATORIO CLÍNICO
+        </div>
+      </div>
+
+      <div class="as-sec">1. FICHA DE IDENTIFICACIÓN DEL PACIENTE</div>
+      <div class="as-box">
+        <div class="as-grid">
+          <div class="as-cell" style="grid-column: span 2;">
+            <div class="as-cell-label">Nombre del Paciente</div>
+            <div class="as-cell-val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Expediente / Folio</div>
+            <div class="as-cell-val">${esc(patient.expediente || patient.id || '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Fecha y Hora de Emisión</div>
+            <div class="as-cell-val">${esc(dateStr)}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Edad</div>
+            <div class="as-cell-val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Género</div>
+            <div class="as-cell-val">${esc(patient.genero || patient.sexo || '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Prioridad de Atención</div>
+            <div class="as-cell-val" style="color:${prioridad.toLowerCase().includes('urg') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${esc(prioridad)}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Aseguradora / Modalidad</div>
+            <div class="as-cell-val">${esc(patient.aseguradora || patient.modalidad || 'Particular')}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="as-sec">2. ESTUDIOS DE LABORATORIO SOLICITADOS</div>
+      <div class="as-box" style="min-height:90px; white-space:pre-wrap; font-size:10pt; font-weight:700; color:#0f172a;">${esc(estudios)}</div>
+
+      <div class="as-sec">3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
+      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(dx)}</div>
+
+      <div class="as-sec">4. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN</div>
+      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(indicaciones)}</div>
+
+      <div style="margin-top:24px; display:flex; justify-content:space-around; text-align:center;">
+        <div style="width:260px; border-top:1.5px solid #0f172a; padding-top:4px;">
+          <div style="font-weight:800; font-size:9.5pt;">${esc(medNombre)}</div>
+          <div style="font-size:8.5pt; color:#475569;">${medCedula ? `Cédula Profesional: ${esc(medCedula)}` : ''}</div>
+          <div style="font-size:8.5pt; color:#64748b;">${esc(medCargo)}</div>
+          <div style="font-size:7.5pt; color:#94a3b8; margin-top:2px;">Firma y Sello del Médico Solicitante</div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:6px; text-align:center; font-size:8pt; color:#94a3b8;">
+        Expediente Clínico Oficial · Conforme a NOM-004-SSA3-2012 y NOM-007-SSA3-2011 para Laboratorios Clínicos
+      </div>
+    </body>
+    </html>`;
+
+    return openHtmlInPrintWindow(fullHtml, 'Solicitud de Laboratorio');
+  }
+
+  /**
+   * Genera el formato de impresión oficial para Solicitud de Imagenología y Gabinete
+   */
+  function printSolicitudImagenologiaOfficial(opts) {
+    opts = opts || {};
+    var patient = opts.patient || {};
+    var data = opts.data || {};
+    var cfg = getHospitalConfig();
+    var accentColor = cfg.accentColor || '#0B2F64';
+    var hospitalName = cfg.institutionName;
+    var logo = cfg.logoUrl;
+    var address = cfg.address;
+    var phone = cfg.phone;
+    var clues = cfg.clues;
+
+    var dateStr = data.fecha || new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+    var estudios = data.img_estudios || data.estudios || 'Estudios de Imagenología / Rayos X solicitados';
+    var region = data.img_region || data.regionAnatomica || 'Región Anatómica según indicación clínica';
+    var dx = data.img_dx || data.diagnosticoPresuntivo || data.dx || 'Diagnóstico de atención';
+    var indicaciones = data.img_indicaciones || data.indicacionesPreparacion || 'Presentarse con preparación correspondiente según estudio.';
+    var prioridad = data.img_prioridad || data.prioridad || 'Ordinaria / Rutina';
+    var medNombre = data.med_nombre || opts.medicoNombre || 'Médico Tratante';
+    var medCedula = data.med_cedula || opts.medicoCedula || '';
+    var medCargo = data.med_caracter || opts.medicoCargo || 'Médico Tratante';
+
+    var fullHtml = `<!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Solicitud de Imagenología - ${esc(patient.nombre || 'Paciente')}</title>
+      <style>
+        @page { margin: 12mm 15mm; size: letter; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 10pt; line-height: 1.4; }
+        .as-sec { background: ${accentColor}; color: #fff; font-weight: 700; font-size: 9pt; padding: 4px 8px; margin-top: 10px; border-radius: 4px 4px 0 0; }
+        .as-box { border: 1px solid #cbd5e1; border-top: none; padding: 8px 10px; background: #fff; border-radius: 0 0 4px 4px; }
+        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .as-cell { font-size: 8.5pt; }
+        .as-cell-label { font-size: 7.5pt; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
+        .as-cell-val { font-weight: 700; color: #0f172a; }
+        @media print { body { padding: 0; } .no-print { display: none !important; } }
+      </style>
+    </head>
+    <body>
+      ${buildPrintToolbarHtml('Solicitud de Imagenología y Gabinete', {
+        patientId: patient.id,
+        patientNombre: patient.nombre,
+        docType: 'solicitud_imagenologia',
+        createdAt: data.createdAt || Date.now()
+      })}
+      
+      <div style="text-align:center; border-bottom:2px solid ${accentColor}; padding-bottom:8px; margin-bottom:10px;">
+        ${logo ? `<img src="${logo}" alt="Logo" style="height:55px; max-width:260px; object-fit:contain; margin-bottom:4px;">` : ''}
+        <h2 style="margin:0; color:${accentColor}; font-size:14pt; font-weight:900;">${esc(hospitalName)}</h2>
+        <div style="font-size:8.5pt; color:#64748b; margin-top:2px;">
+          ${address ? `${esc(address)} · ` : ''}${phone ? `Tel. ${esc(phone)} · ` : ''}${clues ? `CLUES: ${esc(clues)}` : ''}
+        </div>
+        <div style="font-size:11pt; font-weight:800; color:${accentColor}; margin-top:6px; letter-spacing:0.5px;">
+          SOLICITUD DE IMAGENOLOGÍA Y GABINETE
+        </div>
+      </div>
+
+      <div class="as-sec">1. FICHA DE IDENTIFICACIÓN DEL PACIENTE</div>
+      <div class="as-box">
+        <div class="as-grid">
+          <div class="as-cell" style="grid-column: span 2;">
+            <div class="as-cell-label">Nombre del Paciente</div>
+            <div class="as-cell-val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Expediente / Folio</div>
+            <div class="as-cell-val">${esc(patient.expediente || patient.id || '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Fecha y Hora de Emisión</div>
+            <div class="as-cell-val">${esc(dateStr)}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Edad</div>
+            <div class="as-cell-val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Género</div>
+            <div class="as-cell-val">${esc(patient.genero || patient.sexo || '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Prioridad de Atención</div>
+            <div class="as-cell-val" style="color:${prioridad.toLowerCase().includes('urg') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${esc(prioridad)}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Aseguradora / Modalidad</div>
+            <div class="as-cell-val">${esc(patient.aseguradora || patient.modalidad || 'Particular')}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="as-sec">2. ESTUDIOS DE GABINETE SOLICITADOS</div>
+      <div class="as-box" style="min-height:70px; white-space:pre-wrap; font-size:10pt; font-weight:700; color:#0f172a;">${esc(estudios)}</div>
+
+      <div class="as-sec">3. REGIÓN ANATÓMICA DE INTERÉS Y PROYECCIONES</div>
+      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(region)}</div>
+
+      <div class="as-sec">4. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
+      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(dx)}</div>
+
+      <div class="as-sec">5. INDICACIONES Y PREPARACIÓN DEL PACIENTE</div>
+      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(indicaciones)}</div>
+
+      <div style="margin-top:24px; display:flex; justify-content:space-around; text-align:center;">
+        <div style="width:260px; border-top:1.5px solid #0f172a; padding-top:4px;">
+          <div style="font-weight:800; font-size:9.5pt;">${esc(medNombre)}</div>
+          <div style="font-size:8.5pt; color:#475569;">${medCedula ? `Cédula Profesional: ${esc(medCedula)}` : ''}</div>
+          <div style="font-size:8.5pt; color:#64748b;">${esc(medCargo)}</div>
+          <div style="font-size:7.5pt; color:#94a3b8; margin-top:2px;">Firma y Sello del Médico Solicitante</div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:6px; text-align:center; font-size:8pt; color:#94a3b8;">
+        Expediente Clínico Oficial · Conforme a NOM-004-SSA3-2012 y NOM-229-SSA1-2002 para Imagenología
+      </div>
+    </body>
+    </html>`;
+
+    return openHtmlInPrintWindow(fullHtml, 'Solicitud de Imagenología');
+  }
+
   // Exportar al ámbito global
   global.AchePrintLab = printLaboratorioResult;
   global.AchePrintImaging = printInterpretacionImagenologia;
+  global.AchePrintSolicitudLab = printSolicitudLaboratorioOfficial;
+  global.AchePrintSolicitudImagen = printSolicitudImagenologiaOfficial;
   global.buildPrintToolbarHtml = buildPrintToolbarHtml;
 
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4371,6 +4371,8 @@
         <option value="evol">Nota de evolución</option>
         <option value="interconsulta">Interconsulta</option>
           <option value="receta">Receta médica</option>
+        <option value="lab">Solicitud de laboratorio</option>
+        <option value="imagen">Solicitud de imagenología</option>
       </select>
       <p class="lr-hint-mini">Solo cambia la vista del formulario abierto. Para crear uno nuevo use <b>Nuevo documento</b> y confirme.</p>
     </div>
@@ -6465,6 +6467,166 @@ service cloud.firestore {
   </div>
 </div><!-- /doc_receta -->
 
+<!-- ===== SOLICITUD DE LABORATORIO CLÍNICO ===== -->
+<div id="doc_lab" class="doc-panel" hidden>
+  <div class="header" style="text-align:center;border-bottom:2.5px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
+    <h2 style="color:#1F4E79;font-size:18px;letter-spacing:1px;margin:6px 0 2px;font-weight:800;text-transform:uppercase;">SOLICITUD DE LABORATORIO CLÍNICO</h2>
+    <div style="font-size:11px;color:#64748b;font-weight:600;">Estudios diagnósticos y parámetros analíticos · NOM-004 / NOM-007</div>
+  </div>
+
+  <div class="sec">1. FICHA DEL PACIENTE</div>
+  <div class="grid g3">
+    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder="Paterno"></div>
+    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder="Materno"></div>
+    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder="Nombre(s)"></div>
+  </div>
+  <div class="grid g4" style="margin-top:4px;">
+    <div class="field"><label>Edad</label><input name="edad" placeholder="Edad"></div>
+    <div class="field"><label>Género</label>
+      <select name="genero">
+        <option value="">— Seleccionar —</option>
+        <option value="M">Masculino</option>
+        <option value="F">Femenino</option>
+      </select>
+    </div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder="Folio"></div>
+    <div class="field"><label>Prioridad</label>
+      <select name="lab_prioridad">
+        <option value="Ordinaria / Rutina">Ordinaria / Rutina</option>
+        <option value="Urgente">Urgente</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;">
+    <span>2. ESTUDIOS DE LABORATORIO REQUERIDOS</span>
+  </div>
+  <div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:4px;" class="no-print">
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioLabRapido('Biometría Hemática Completa')">+ Biometría hemática</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioLabRapido('Química Sanguínea (6 elementos)')">+ QS 6 elementos</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioLabRapido('Examen General de Orina (EGO)')">+ EGO</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioLabRapido('Tiempos de Coagulación (TP, TTPA, INR)')">+ Tiempos TP/TTPA</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioLabRapido('Electrólitos Séricos (Na, K, Cl)')">+ Electrólitos</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioLabRapido('Pruebas de Función Hepática (PFH)')">+ PFH</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioLabRapido('Grupo Sanguíneo y Factor Rh')">+ Grupo y Rh</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioLabRapido('Glucosa Capilar / Sérica')">+ Glucosa</button>
+  </div>
+  <div class="grid">
+    <div class="field full">
+      <textarea name="lab_estudios" rows="4" class="auto-grow" placeholder="Capture o seleccione los estudios analíticos solicitados (uno por línea o separados por coma)..."></textarea>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;">3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
+  <div class="grid">
+    <div class="field full">
+      <input name="lab_dx" placeholder="Diagnóstico de presunción médica o motivo clínico...">
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;">4. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN</div>
+  <div class="grid">
+    <div class="field full">
+      <textarea name="lab_indicaciones" rows="2" class="auto-grow" placeholder="Ayuno de 8 a 12 horas, muestra matutina en tubo correspondiente, etc.">Ayuno mínimo de 8 horas. Muestra matutina requerida.</textarea>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;">5. MÉDICO SOLICITANTE</div>
+  <div class="grid g3">
+    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder="Dr(a)."></div>
+    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder="Cédula"></div>
+    <div class="field"><label>Especialidad / Servicio</label><input name="med_caracter" placeholder="Urgencias / Medicina Interna"></div>
+  </div>
+
+  <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+    <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
+    <button type="button" class="btn-ui primary" onclick="guardarYEmitirSolicitudLab();" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Solicitud</button>
+  </div>
+</div><!-- /doc_lab -->
+
+<!-- ===== SOLICITUD DE IMAGENOLOGÍA Y GABINETE ===== -->
+<div id="doc_imagen" class="doc-panel" hidden>
+  <div class="header" style="text-align:center;border-bottom:2.5px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
+    <h2 style="color:#1F4E79;font-size:18px;letter-spacing:1px;margin:6px 0 2px;font-weight:800;text-transform:uppercase;">SOLICITUD DE IMAGENOLOGÍA Y GABINETE</h2>
+    <div style="font-size:11px;color:#64748b;font-weight:600;">Rayos X, Ultrasonografía, Tomografía y Resonancia · NOM-004 / NOM-229</div>
+  </div>
+
+  <div class="sec">1. FICHA DEL PACIENTE</div>
+  <div class="grid g3">
+    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder="Paterno"></div>
+    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder="Materno"></div>
+    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder="Nombre(s)"></div>
+  </div>
+  <div class="grid g4" style="margin-top:4px;">
+    <div class="field"><label>Edad</label><input name="edad" placeholder="Edad"></div>
+    <div class="field"><label>Género</label>
+      <select name="genero">
+        <option value="">— Seleccionar —</option>
+        <option value="M">Masculino</option>
+        <option value="F">Femenino</option>
+      </select>
+    </div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder="Folio"></div>
+    <div class="field"><label>Prioridad</label>
+      <select name="img_prioridad">
+        <option value="Ordinaria / Rutina">Ordinaria / Rutina</option>
+        <option value="Urgente">Urgente</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;">
+    <span>2. ESTUDIOS DE GABINETE REQUERIDOS</span>
+  </div>
+  <div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:4px;" class="no-print">
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioImgRapido('Radiografía de Tórax PA y Lateral')">+ Rx Tórax PA/Lat</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioImgRapido('Radiografía de Abdomen simple (de pie y decúbito)')">+ Rx Abdomen</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioImgRapido('Ultrasonido Abdominal Completo')">+ USG Abdominal</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioImgRapido('Ultrasonido Renal y Vías Urinarias')">+ USG Renal</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioImgRapido('Tomografía Axial Computarizada (TAC) de Cráneo simple')">+ TAC Cráneo simple</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioImgRapido('Tomografía Axial Computarizada (TAC) Abdomino-pélvica contrastada')">+ TAC Abdomen contrastada</button>
+    <button type="button" class="btn-ui muted" style="font-size:10.5px;padding:3px 8px;" onclick="agregarEstudioImgRapido('Electrocardiograma (ECG) de 12 derivaciones')">+ Electrocardiograma</button>
+  </div>
+  <div class="grid">
+    <div class="field full">
+      <textarea name="img_estudios" rows="3" class="auto-grow" placeholder="Capture los estudios radiológicos o de gabinete solicitados..."></textarea>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;">3. REGIÓN ANATÓMICA Y PROYECCIONES DE INTERÉS</div>
+  <div class="grid">
+    <div class="field full">
+      <input name="img_region" placeholder="Especifique región anatómica (ej. Tórax, abdomen superior, cráneo, rodilla derecha)...">
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;">4. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
+  <div class="grid">
+    <div class="field full">
+      <input name="img_dx" placeholder="Diagnóstico de presunción médica o sospecha clínica...">
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;">5. INDICACIONES Y PREPARACIÓN DEL PACIENTE</div>
+  <div class="grid">
+    <div class="field full">
+      <textarea name="img_indicaciones" rows="2" class="auto-grow" placeholder="Ayuno de 6 horas, vejiga llena para USG pélvico, creatinina previa si requiere medio de contraste..."></textarea>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px;">6. MÉDICO SOLICITANTE</div>
+  <div class="grid g3">
+    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder="Dr(a)."></div>
+    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder="Cédula"></div>
+    <div class="field"><label>Especialidad / Servicio</label><input name="med_caracter" placeholder="Urgencias / Medicina Interna"></div>
+  </div>
+
+  <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+    <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
+    <button type="button" class="btn-ui primary" onclick="guardarYEmitirSolicitudImagen();" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Solicitud</button>
+  </div>
+</div><!-- /doc_imagen -->
+
 </div><!-- /print-area -->
 </div><!-- /wrap -->
 </div><!-- /app-main -->
@@ -8280,7 +8442,7 @@ function setDocMode(mode, silent) {
     if (window.AchePedRN && typeof AchePedRN.ensurePanels === 'function') AchePedRN.ensurePanels();
   } catch (e) {}
 
-  const allowed = { hc: 1, hc_ped: 1, hc_rn: 1, evol: 1, interconsulta: 1, consent: 1, receta: 1 };
+  const allowed = { hc: 1, hc_ped: 1, hc_rn: 1, evol: 1, interconsulta: 1, consent: 1, receta: 1, lab: 1, imagen: 1 };
   const next = allowed[mode] ? mode : 'hc';
   const hc = document.getElementById('doc_hc');
   const ev = document.getElementById('doc_evol');
@@ -8288,6 +8450,8 @@ function setDocMode(mode, silent) {
   const ped = document.getElementById('doc_hc_ped');
   const rn = document.getElementById('doc_hc_rn');
   const rx = document.getElementById('doc_receta');
+  const dlab = document.getElementById('doc_lab');
+  const dimg = document.getElementById('doc_imagen');
   let consent = document.getElementById('doc_consent');
   if (next === 'consent' && !consent && window.AcheExpediente) {
     try { AcheExpediente.ensureConsentPanel(); } catch (e) {}
@@ -8302,7 +8466,9 @@ function setDocMode(mode, silent) {
     evol: ev,
     interconsulta: ic,
     consent: consent || hc,
-    receta: rx || hc
+    receta: rx || hc,
+    lab: dlab || hc,
+    imagen: dimg || hc
   };
   const from = panels[docMode] || hc;
   const to = panels[next] || hc;
@@ -8315,7 +8481,7 @@ function setDocMode(mode, silent) {
   });
 
   docMode = next;
-  [hc, ev, ic, ped, rn, consent, rx].forEach(p => {
+  [hc, ev, ic, ped, rn, consent, rx, dlab, dimg].forEach(p => {
     if (p) p.setAttribute('hidden', '');
   });
   if (to) to.removeAttribute('hidden');
@@ -8326,6 +8492,8 @@ function setDocMode(mode, silent) {
   document.body.classList.toggle('doc-hc-rn', next === 'hc_rn');
   document.body.classList.toggle('doc-consent', next === 'consent');
   document.body.classList.toggle('doc-receta', next === 'receta');
+  document.body.classList.toggle('doc-lab', next === 'lab');
+  document.body.classList.toggle('doc-imagen', next === 'imagen');
 
   DOC_SHARED_FIELDS.forEach(n => {
     if (!to) return;
@@ -8342,7 +8510,9 @@ function setDocMode(mode, silent) {
     evol: 'NOTA DE EVOLUCIÓN',
     interconsulta: 'INTERCONSULTA MÉDICA',
     consent: 'CONSENTIMIENTO INFORMADO',
-    receta: 'RECETA MÉDICA'
+    receta: 'RECETA MÉDICA',
+    lab: 'SOLICITUD DE LABORATORIO CLÍNICO',
+    imagen: 'SOLICITUD DE IMAGENOLOGÍA Y GABINETE'
   };
   const titleMapH1 = {
     hc: 'Historia Clínica',
@@ -8351,7 +8521,9 @@ function setDocMode(mode, silent) {
     evol: 'Nota de evolución',
     interconsulta: 'Interconsulta Médica',
     consent: 'Consentimiento informado',
-    receta: 'Receta médica'
+    receta: 'Receta médica',
+    lab: 'Solicitud de Laboratorio',
+    imagen: 'Solicitud de Imagenología'
   };
 
   const title = document.getElementById('print_running_title');
@@ -19374,6 +19546,163 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
   };
 })();
 </script>
-<script src="./ipas-engine.js"></script>
+<script src="./ipas-engine.js">
+// Funciones globales para Solicitudes en pantalla (sin formato de impresión rígido hasta guardar)
+function agregarEstudioLabRapido(estudio) {
+  var el = document.querySelector('#doc_lab [name="lab_estudios"]');
+  if (!el) return;
+  var cur = (el.value || '').trim();
+  if (cur.toLowerCase().includes(estudio.toLowerCase())) return;
+  el.value = cur ? cur + '\n' + estudio : estudio;
+}
+
+function agregarEstudioImgRapido(estudio) {
+  var el = document.querySelector('#doc_imagen [name="img_estudios"]');
+  if (!el) return;
+  var cur = (el.value || '').trim();
+  if (cur.toLowerCase().includes(estudio.toLowerCase())) return;
+  el.value = cur ? cur + '\n' + estudio : estudio;
+}
+
+function guardarYEmitirSolicitudLab() {
+  var panel = document.getElementById('doc_lab');
+  if (!panel) return;
+  var estudios = (panel.querySelector('[name="lab_estudios"]')?.value || '').trim();
+  if (!estudios) {
+    if (typeof toast === 'function') toast('Por favor capture al menos un estudio de laboratorio');
+    return;
+  }
+  var dx = (panel.querySelector('[name="lab_dx"]')?.value || '').trim();
+  var indicaciones = (panel.querySelector('[name="lab_indicaciones"]')?.value || '').trim();
+  var prioridad = panel.querySelector('[name="lab_prioridad"]')?.value || 'Ordinaria / Rutina';
+
+  var curData = typeof getFormData === 'function' ? getFormData() : {};
+  var patientNom = [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || curData.nombre || 'Paciente';
+
+  var record = {
+    id: Date.now(),
+    tipo: 'Laboratorio',
+    nombre: patientNom,
+    dx: dx || curData.dx || 'Atención médica',
+    fecha: new Date().toISOString(),
+    data: Object.assign({}, curData, {
+      _doc_tipo: 'solicitud_laboratorio',
+      lab_estudios: estudios,
+      lab: estudios,
+      estudios: estudios,
+      lab_dx: dx,
+      dx: dx || curData.dx || '',
+      lab_indicaciones: indicaciones,
+      indicaciones: indicaciones,
+      lab_prioridad: prioridad,
+      prioridad: prioridad
+    })
+  };
+
+  try {
+    var hist = typeof getHistorial === 'function' ? getHistorial() : [];
+    hist.unshift(record);
+    if (typeof setHistorialActivo === 'function') {
+      setHistorialActivo(hist);
+    } else {
+      localStorage.setItem('hc_historial', JSON.stringify(hist));
+    }
+    if (typeof guardarYSincronizarNube === 'function') {
+      guardarYSincronizarNube({ silent: true });
+    }
+  } catch (e) {
+    console.error(e);
+  }
+
+  if (typeof toast === 'function') toast('Solicitud de laboratorio guardada');
+
+  // Abre inmediatamente el popup con botón de imprimir
+  if (typeof AchePrintSolicitudLab === 'function') {
+    AchePrintSolicitudLab({
+      patient: {
+        nombre: patientNom,
+        edad: curData.edad,
+        genero: curData.genero,
+        expediente: curData.expediente
+      },
+      data: record.data
+    });
+  } else {
+    window.print();
+  }
+}
+
+function guardarYEmitirSolicitudImagen() {
+  var panel = document.getElementById('doc_imagen');
+  if (!panel) return;
+  var estudios = (panel.querySelector('[name="img_estudios"]')?.value || '').trim();
+  if (!estudios) {
+    if (typeof toast === 'function') toast('Por favor capture al menos un estudio de imagenología');
+    return;
+  }
+  var region = (panel.querySelector('[name="img_region"]')?.value || '').trim();
+  var dx = (panel.querySelector('[name="img_dx"]')?.value || '').trim();
+  var indicaciones = (panel.querySelector('[name="img_indicaciones"]')?.value || '').trim();
+  var prioridad = panel.querySelector('[name="img_prioridad"]')?.value || 'Ordinaria / Rutina';
+
+  var curData = typeof getFormData === 'function' ? getFormData() : {};
+  var patientNom = [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || curData.nombre || 'Paciente';
+
+  var record = {
+    id: Date.now(),
+    tipo: 'Imagenología',
+    nombre: patientNom,
+    dx: dx || curData.dx || 'Atención médica',
+    fecha: new Date().toISOString(),
+    data: Object.assign({}, curData, {
+      _doc_tipo: 'solicitud_imagenologia',
+      img_estudios: estudios,
+      imaging: estudios,
+      estudios: estudios,
+      img_region: region,
+      regionAnatomica: region,
+      img_dx: dx,
+      dx: dx || curData.dx || '',
+      img_indicaciones: indicaciones,
+      indicaciones: indicaciones,
+      img_prioridad: prioridad,
+      prioridad: prioridad
+    })
+  };
+
+  try {
+    var hist = typeof getHistorial === 'function' ? getHistorial() : [];
+    hist.unshift(record);
+    if (typeof setHistorialActivo === 'function') {
+      setHistorialActivo(hist);
+    } else {
+      localStorage.setItem('hc_historial', JSON.stringify(hist));
+    }
+    if (typeof guardarYSincronizarNube === 'function') {
+      guardarYSincronizarNube({ silent: true });
+    }
+  } catch (e) {
+    console.error(e);
+  }
+
+  if (typeof toast === 'function') toast('Solicitud de imagenología guardada');
+
+  // Abre inmediatamente el popup con botón de imprimir
+  if (typeof AchePrintSolicitudImagen === 'function') {
+    AchePrintSolicitudImagen({
+      patient: {
+        nombre: patientNom,
+        edad: curData.edad,
+        genero: curData.genero,
+        expediente: curData.expediente
+      },
+      data: record.data
+    });
+  } else {
+    window.print();
+  }
+}
+
+</script>
 </body>
 </html>

@@ -583,6 +583,38 @@
         openConsentEditor(entry);
         return;
       }
+      if (entry && entry.data && entry.data._doc_tipo === 'solicitud_laboratorio') {
+        if (typeof global.setDocMode === 'function') global.setDocMode('lab', true);
+        if (typeof global.setFormData === 'function') global.setFormData(entry.data);
+        const pLab = document.getElementById('doc_lab');
+        if (pLab) {
+          const est = pLab.querySelector('[name="lab_estudios"]');
+          if (est) est.value = entry.data.lab_estudios || entry.data.lab || entry.data.estudios || '';
+          const dx = pLab.querySelector('[name="lab_dx"]');
+          if (dx) dx.value = entry.data.lab_dx || entry.data.dx || '';
+          const ind = pLab.querySelector('[name="lab_indicaciones"]');
+          if (ind) ind.value = entry.data.lab_indicaciones || entry.data.indicaciones || '';
+        }
+        if (typeof global.setAppView === 'function') global.setAppView('documento');
+        return;
+      }
+      if (entry && entry.data && entry.data._doc_tipo === 'solicitud_imagenologia') {
+        if (typeof global.setDocMode === 'function') global.setDocMode('imagen', true);
+        if (typeof global.setFormData === 'function') global.setFormData(entry.data);
+        const pImg = document.getElementById('doc_imagen');
+        if (pImg) {
+          const est = pImg.querySelector('[name="img_estudios"]');
+          if (est) est.value = entry.data.img_estudios || entry.data.imaging || entry.data.estudios || '';
+          const reg = pImg.querySelector('[name="img_region"]');
+          if (reg) reg.value = entry.data.img_region || entry.data.regionAnatomica || '';
+          const dx = pImg.querySelector('[name="img_dx"]');
+          if (dx) dx.value = entry.data.img_dx || entry.data.dx || '';
+          const ind = pImg.querySelector('[name="img_indicaciones"]');
+          if (ind) ind.value = entry.data.img_indicaciones || entry.data.indicaciones || '';
+        }
+        if (typeof global.setAppView === 'function') global.setAppView('documento');
+        return;
+      }
       if (typeof global.abrirDocumentoPaciente === 'function') {
         global.abrirDocumentoPaciente(id, false);
       } else if (typeof global.cargarItemHistorial === 'function') {
@@ -600,6 +632,14 @@
       const entry = hist.find(function (h) { return String(h.id) === String(id); });
       if (!entry) {
         toast('Documento no encontrado para imprimir');
+        return;
+      }
+      if (entry.data && entry.data._doc_tipo === 'solicitud_laboratorio' && typeof global.AchePrintSolicitudLab === 'function') {
+        global.AchePrintSolicitudLab({ patient: entry, data: entry.data });
+        return;
+      }
+      if (entry.data && entry.data._doc_tipo === 'solicitud_imagenologia' && typeof global.AchePrintSolicitudImagen === 'function') {
+        global.AchePrintSolicitudImagen({ patient: entry, data: entry.data });
         return;
       }
       if (typeof global.imprimirDocumentoConEdicion === 'function') {
@@ -648,6 +688,48 @@
     }
     if (isConsentTipo(tipo)) {
       await startConsent(patientKey, tipo);
+      return;
+    }
+    if (tipo === 'lab' || tipo === 'imagen') {
+      const group = resolveGroup(patientKey);
+      if (group && group.items && group.items.length) {
+        const latest = group.items[0];
+        if (typeof global.abrirDocumentoPaciente === 'function') {
+          global.abrirDocumentoPaciente(latest.id, false);
+        }
+      }
+      if (typeof global.setDocMode === 'function') {
+        global.setDocMode(tipo, true);
+      }
+      if (tipo === 'lab') {
+        const pLab = document.getElementById('doc_lab');
+        if (pLab) {
+          const est = pLab.querySelector('[name="lab_estudios"]');
+          if (est) est.value = '';
+          const dx = pLab.querySelector('[name="lab_dx"]');
+          if (dx && !dx.value) {
+            const curData = typeof global.getFormData === 'function' ? global.getFormData() : {};
+            dx.value = curData.dx || '';
+          }
+        }
+      } else if (tipo === 'imagen') {
+        const pImg = document.getElementById('doc_imagen');
+        if (pImg) {
+          const est = pImg.querySelector('[name="img_estudios"]');
+          if (est) est.value = '';
+          const reg = pImg.querySelector('[name="img_region"]');
+          if (reg) reg.value = '';
+          const dx = pImg.querySelector('[name="img_dx"]');
+          if (dx && !dx.value) {
+            const curData = typeof global.getFormData === 'function' ? global.getFormData() : {};
+            dx.value = curData.dx || '';
+          }
+        }
+      }
+      if (typeof global.setAppView === 'function') {
+        global.setAppView('documento');
+      }
+      toast('Nueva solicitud de ' + (tipo === 'lab' ? 'laboratorio' : 'imagenología') + ' · Capture los datos requeridos');
       return;
     }
     if (typeof global.nuevaAtencionMismoPaciente === 'function') {

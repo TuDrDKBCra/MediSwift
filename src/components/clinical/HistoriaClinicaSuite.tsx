@@ -63,6 +63,7 @@ import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
 import { AcheSwiftHistoriaClinicaSheet } from './AcheSwiftHistoriaClinicaSheet';
 import { ClinicalInstitutionBar } from './ClinicalInstitutionBar';
+import { ClinicalFormatFormView } from './ClinicalFormatFormView';
 import {
   clinicalInstitutionService,
   type ClinicalInstitution,
@@ -1583,6 +1584,18 @@ export function HistoriaClinicaSuite(props: Props) {
 
       onSave(payload);
 
+      // Desplegar automáticamente la vista en un popup con botón de imprimir y reglas oficiales
+      setTimeout(() => {
+        try {
+          printOfficialByTemplateId(patient, activeDocumentId, currentVals, {
+            profile,
+            nota,
+          });
+        } catch (errPrint) {
+          console.warn('Error al abrir popup de impresión:', errPrint);
+        }
+      }, 150);
+
       triggerNotification({
         type: 'success',
         title: altaHospitalaria ? 'Alta hospitalaria' : 'Formato Guardado en Expediente',
@@ -2375,19 +2388,17 @@ export function HistoriaClinicaSuite(props: Props) {
                   readOnly={fieldsLocked}
                 />
                 {activeTemplateDef ? (
-                  <LetterSheetCanvas id="print-area">
-                    <div className="space-y-3">
-                      {/* Hoja nativa del formato oficial seleccionado */}
-                      <AcheSwiftDocumentSheet
-                        template={activeTemplateDef}
-                        values={customFormatValues[activeDocumentId] || activeTemplateDef.defaultFields}
-                        patient={patient}
-                        profile={profile}
-                        onChange={handleFormatValueChange}
-                        readOnly={fieldsLocked}
-                      />
-                    </div>
-                  </LetterSheetCanvas>
+                  <ClinicalFormatFormView
+                    template={activeTemplateDef}
+                    values={customFormatValues[activeDocumentId] || activeTemplateDef.defaultFields}
+                    patient={patient}
+                    profile={profile}
+                    onChange={handleFormatValueChange}
+                    onSave={handleSaveActiveFormat}
+                    onCancel={() => setActiveDocumentId('hc')}
+                    readOnly={fieldsLocked}
+                    isSaving={isManualSaving}
+                  />
                 ) : (
                   <AcheSwiftHistoriaClinicaSheet
                     key={patient.id}

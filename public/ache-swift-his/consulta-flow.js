@@ -129,7 +129,7 @@
     if (typeof global.setFormData === 'function') global.setFormData(restore);
     global.currentDocHistorialId = null;
     global.selectedPatientKey = g.key || patientKey;
-    const modeOk = (tipo === 'evol' || tipo === 'interconsulta' || tipo === 'hc_ped' || tipo === 'hc_rn' || tipo === 'receta') ? tipo : 'hc';
+    const modeOk = (tipo === 'evol' || tipo === 'interconsulta' || tipo === 'hc_ped' || tipo === 'hc_rn' || tipo === 'receta' || tipo === 'lab' || tipo === 'imagen') ? tipo : 'hc';
     if (tipo === 'interconsulta' && typeof global.snapshotClinicoParaInterconsulta === 'function') {
       try { global.snapshotClinicoParaInterconsulta(keep); } catch (e) {}
     }

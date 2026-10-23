@@ -36,6 +36,7 @@ import {
   printAcheSwiftHistoriaClinica,
 } from '../utils/clinicalPrint';
 import { parseNotaFromPatient } from '../types/nom004';
+import { ALL_CLINICAL_TEMPLATES } from '../constants/clinicalTemplates';
 import { allergyAlertText } from '../utils/patientAllergies';
 import { FormatoEditorModal } from './clinical/FormatoEditorModal';
 
@@ -110,8 +111,10 @@ export function PatientVisitHub({
     talla: patient.signosVitales?.talla || '',
   }));
 
-  const handleOpenFormatModal = (formatId: string, initialValues?: Record<string, string>) => {
-    setSelectedFormatId(formatId);
+  const [showOtherFormatsPicker, setShowOtherFormatsPicker] = useState(false);
+
+  const handleSelectFormatForScreen = (formatId: string, initialValues?: Record<string, string>) => {
+    setShowOtherFormatsPicker(false);
     if (initialValues) {
       try {
         localStorage.setItem(
@@ -120,7 +123,29 @@ export function PatientVisitHub({
         );
       } catch {}
     }
-    setIsFormatModalOpen(true);
+    try {
+      localStorage.setItem(`mediswift_active_format_${patient.id}`, formatId);
+    } catch {}
+
+    // 1. Navegar a la pantalla del expediente clínico
+    onOpenTab('nota');
+
+    // 2. Notificar a HistoriaClinicaSuite para reemplazar el documento activo de inmediato
+    setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent('mediswift:open-format', {
+          detail: {
+            patientId: patient.id,
+            formatId,
+            initialValues,
+          },
+        }),
+      );
+    }, 50);
+  };
+
+  const handleOpenFormatModal = (formatId: string, initialValues?: Record<string, string>) => {
+    handleSelectFormatForScreen(formatId, initialValues);
   };
 
   const handleSaveVitals = () => {
@@ -273,11 +298,11 @@ export function PatientVisitHub({
     if (row.event) {
       const tplId = mapEventToTemplateId(row.event) || 'sol_lab';
       const vals = extractEventTemplateValues(row.event);
-      handleOpenFormatModal(tplId, vals || undefined);
+      handleSelectFormatForScreen(tplId, vals || undefined);
       return;
     }
     if (row.templateId) {
-      handleOpenFormatModal(row.templateId);
+      handleSelectFormatForScreen(row.templateId);
     }
   };
 
@@ -378,7 +403,7 @@ export function PatientVisitHub({
 
           <button
             type="button"
-            onClick={() => handleOpenFormatModal('sol_interconsulta')}
+            onClick={() => setShowOtherFormatsPicker(true)}
             className="p-3 rounded-2xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
           >
             <Folder className="w-5 h-5 text-slate-300" />
@@ -646,6 +671,77 @@ export function PatientVisitHub({
           setIsFormatModalOpen(false);
         }}
       />
+
+      {/* Modal Selector de Formatos de Solicitud (Picker Limpio) */}
+      {showOtherFormatsPicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Folder className="w-5 h-5 text-[#0B2F64] dark:text-cyan-400" />
+                <h3 className={`font-black text-base ${theme.text}`}>Seleccione el Formato Clínico</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowOtherFormatsPicker(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 block mb-2">
+                  Solicitudes y Órdenes Diagnósticas
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'solicitudes').map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => handleSelectFormatForScreen(tpl.id)}
+                      className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70 hover:bg-blue-50 dark:hover:bg-slate-800 hover:border-blue-300 dark:hover:border-cyan-600 transition text-left cursor-pointer flex flex-col gap-1"
+                    >
+                      <span className="text-xs font-black text-slate-900 dark:text-white">{tpl.title}</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{tpl.subtitle}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 block mb-2">
+                  Notas Clínicas Oficiales
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas').map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => handleSelectFormatForScreen(tpl.id)}
+                      className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70 hover:bg-blue-50 dark:hover:bg-slate-800 hover:border-blue-300 dark:hover:border-cyan-600 transition text-left cursor-pointer flex flex-col gap-1"
+                    >
+                      <span className="text-xs font-black text-slate-900 dark:text-white">{tpl.title}</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{tpl.subtitle}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowOtherFormatsPicker(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Rápido de Captura de Signos Vitales */}
       {showVitalsModal && (
