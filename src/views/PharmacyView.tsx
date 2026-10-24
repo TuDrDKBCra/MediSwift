@@ -557,7 +557,7 @@ export function PharmacyView({
                     : 'bg-red-500/10 text-red-500 hover:bg-red-500/20'
                 }`}
               >
-                🔴 Vencidos ({stats.expired})
+                Vencidos ({stats.expired})
               </button>
               <button
                 type="button"
@@ -568,7 +568,7 @@ export function PharmacyView({
                     : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
                 }`}
               >
-                🟠 Próximo a caducar ({stats.nearExpiration})
+                Próximo a caducar ({stats.nearExpiration})
               </button>
               <button
                 type="button"
@@ -579,7 +579,7 @@ export function PharmacyView({
                     : 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
                 }`}
               >
-                🟡 Por caducar ({stats.expiringSoon})
+                Por caducar ({stats.expiringSoon})
               </button>
               <button
                 type="button"
@@ -590,7 +590,7 @@ export function PharmacyView({
                     : 'bg-orange-500/10 text-orange-500 hover:bg-orange-500/20'
                 }`}
               >
-                ⚠️ Stock bajo ({stats.bajo + stats.agotado})
+                Stock bajo ({stats.bajo + stats.agotado})
               </button>
               <button
                 type="button"
@@ -601,7 +601,7 @@ export function PharmacyView({
                     : 'bg-purple-500/10 text-purple-500 hover:bg-purple-500/20'
                 }`}
               >
-                💊 Controlados ({stats.controlados})
+                Controlados ({stats.controlados})
               </button>
             </div>
           </div>

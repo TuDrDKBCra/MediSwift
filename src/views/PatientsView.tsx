@@ -87,7 +87,7 @@ export function PatientsView({
   }, []);
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
   const { profile } = useAuth();
-  const [filterScope, setFilterScope] = useState<'hoy' | 'mis_pacientes' | 'todos'>('hoy');
+  const [filterScope, setFilterScope] = useState<'hoy' | 'mis_pacientes' | 'todos'>('todos');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeMenuPatientId, setActiveMenuPatientId] = useState<string | null>(null);
   const [menuCoords, setMenuCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });

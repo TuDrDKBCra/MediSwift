@@ -1,6 +1,7 @@
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { HOSPITAL_ADDRESS, HOSPITAL_LOGO_BASE64, HOSPITAL_NAME, HOSPITAL_PHONE, HOSPITAL_TAGLINE } from '../constants/hospitalBranding';
-import { db } from '../lib/firebase';
+import { db, auth } from '../lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 import { cleanImageSource } from '../utils/imageInputHelper';
 import { ACHE_SWIFT_CHANNEL_NAME } from './acheSwiftSyncService';
 import { tenantService } from './tenantService';
@@ -133,7 +134,7 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
   {
     id: 'medicaciudad',
     name: 'Hospital Médica de la Ciudad',
-    logoUrl: '/assets/logo-medicaciudad.png',
+    logoUrl: '/assets/logo-medicaciudad.svg',
     templateId: 'hc',
     address: 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
     phone: 'Tel. 686 552 5220',
@@ -149,6 +150,16 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
     tagline: 'Expediente Clínico Oficial',
   },
 ];
+
+function isLegacyMedicaCiudadLogo(url?: string): boolean {
+  if (!url) return true;
+  const s = String(url).trim();
+  return (
+    s.includes('mediswift') ||
+    s.endsWith('logo-medicaciudad.png') ||
+    s.startsWith('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA')
+  );
+}
 
 function slugifyId(text: string): string {
   return (
@@ -270,10 +281,14 @@ class ClinicalInstitutionService {
       }
     });
 
-    // 2. Suscribir a Firestore Cloud para persistencia entre sesiones y equipos
+    // 2. Suscribir a Firestore Cloud para persistencia entre sesiones y equipos (solo con sesión autenticada)
     try {
-      const docRef = doc(db, 'settings', 'hospital_customizations');
-      onSnapshot(docRef, (snap) => {
+      let unsubCloud: (() => void) | null = null;
+      onAuthStateChanged(auth, (user) => {
+        if (unsubCloud) { unsubCloud(); unsubCloud = null; }
+        if (!user || user.isAnonymous) return;
+        const docRef = doc(db, 'settings', 'hospital_customizations');
+        unsubCloud = onSnapshot(docRef, (snap) => {
         if (!snap.exists()) return;
         const data = snap.data();
         if (!data) return;
@@ -310,6 +325,7 @@ class ClinicalInstitutionService {
         }
       }, (err) => {
         console.warn('[MediSwift Cloud Customizations Listener]', err);
+      });
       });
     } catch (e) {
       console.warn('[MediSwift Cloud Customizations Init]', e);
@@ -426,8 +442,8 @@ class ClinicalInstitutionService {
         if (!existing) {
           stored.push({
             id: t.id,
-            name: t.name,
-            logoUrl: t.logoUrl === '/logo-mediswift.png' && t.id === 'medicaciudad' ? HOSPITAL_LOGO_BASE64 : (t.logoUrl || ''),
+            name: t.name || (t.id === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'Institución Médica'),
+            logoUrl: t.id === 'medicaciudad' ? '/assets/logo-medicaciudad.svg' : (t.logoUrl || ''),
             templateId: 'hc',
             address: t.address,
             phone: t.phone,
@@ -441,6 +457,15 @@ class ClinicalInstitutionService {
       }
     } catch {}
 
+    stored = stored.map((inst) => {
+      if (inst.id === 'medicaciudad' || (inst.name && inst.name.includes('Médica de la Ciudad'))) {
+        if (isLegacyMedicaCiudadLogo(inst.logoUrl)) {
+          return { ...inst, logoUrl: '/assets/logo-medicaciudad.svg' };
+        }
+      }
+      return inst;
+    });
+
     return stored;
   }
 
@@ -450,9 +475,12 @@ class ClinicalInstitutionService {
     const tenantId = activeTenant?.id || 'mediswift-flagship';
 
     try {
-      const scopedActiveId = localStorage.getItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`);
-      if (scopedActiveId && scopedActiveId !== 'mediswift-general') {
-        const found = list.find((i) => i.id === scopedActiveId);
+      const rawId =
+        localStorage.getItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`) ||
+        localStorage.getItem(ACTIVE_INSTITUTION_STORAGE_KEY);
+      if (rawId) {
+        const normalizedId = rawId === 'mediswift' || rawId === 'mediswift-flagship' ? 'mediswift-general' : rawId;
+        const found = list.find((i) => i.id === normalizedId);
         if (found) return found;
       }
     } catch {}
@@ -465,10 +493,12 @@ class ClinicalInstitutionService {
 
   public setActiveInstitution(id: string): ClinicalInstitution {
     const list = this.getInstitutions();
-    const found = list.find((i) => i.id === id) || list[0] || DEFAULT_CLINICAL_INSTITUTIONS[0];
+    const normalizedId = id === 'mediswift' || id === 'mediswift-flagship' ? 'mediswift-general' : id;
+    const found = list.find((i) => i.id === normalizedId) || list[0] || DEFAULT_CLINICAL_INSTITUTIONS[0];
     try {
       const tenantId = tenantService.getActiveTenant()?.id || 'mediswift-flagship';
       localStorage.setItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`, found.id);
+      localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, found.id);
     } catch {}
     void idbSet('active_institution_id', found.id);
     void this.saveToCloudCustomizations({ activeId: found.id });
@@ -514,7 +544,9 @@ class ClinicalInstitutionService {
     const nextList = idx >= 0 ? list.map((item, i) => (i === idx ? record : item)) : [...list, record];
 
     try {
+      const tenantId = tenantService.getActiveTenant()?.id || 'mediswift-flagship';
       localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(nextList));
+      localStorage.setItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`, record.id);
       localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, record.id);
     } catch {}
     void idbSet('institutions', nextList);
@@ -533,7 +565,9 @@ class ClinicalInstitutionService {
     const nextActiveId = activeId === id ? nextList[0].id : activeId;
 
     try {
+      const tenantId = tenantService.getActiveTenant()?.id || 'mediswift-flagship';
       localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(nextList));
+      localStorage.setItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${tenantId}`, nextActiveId);
       localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, nextActiveId);
     } catch {}
     void idbSet('institutions', nextList);

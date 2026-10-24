@@ -294,7 +294,6 @@ export function ClinicalEditorToolbar({
               className="px-2.5 py-1.5 min-h-[36px] rounded-md font-bold text-xs bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition flex items-center gap-1 disabled:opacity-50"
               title="Insertar Signos Vitales y Somatometría"
             >
-              <span>💓</span>
               <span>SV</span>
             </button>
 
@@ -307,7 +306,6 @@ export function ClinicalEditorToolbar({
               className="px-2.5 py-1.5 min-h-[36px] rounded-md font-bold text-xs bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-[#1F4E79] dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition flex items-center gap-1 disabled:opacity-50"
               title="Buscador Contextual CIE-10 (11,000 códigos)"
             >
-              <span>🔍</span>
               <span>CIE-10</span>
             </button>
 
@@ -322,7 +320,6 @@ export function ClinicalEditorToolbar({
                   className="px-2.5 py-1.5 min-h-[36px] rounded-l-md font-bold text-xs bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-800 transition flex items-center gap-1 disabled:opacity-50"
                   title="Insertar Exploración Física Normal (Adulto / Ped / RN)"
                 >
-                  <span>🩺</span>
                   <span>EF Normal</span>
                 </button>
                 <button
@@ -380,7 +377,6 @@ export function ClinicalEditorToolbar({
               className="px-2.5 py-1.5 min-h-[36px] rounded-md font-bold text-xs bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition flex items-center gap-1 disabled:opacity-50"
               title="Insertar Tabla de Receta Médica en el Plan"
             >
-              <span>💊</span>
               <span>Receta</span>
             </button>
 

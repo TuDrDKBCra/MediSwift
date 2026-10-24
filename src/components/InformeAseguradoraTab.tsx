@@ -248,7 +248,7 @@ export function InformeAseguradoraTab({
             className={`min-h-[44px] w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-700 via-sky-600 to-teal-600 hover:from-blue-600 hover:to-teal-500 text-white shadow-md transition active:scale-95 flex items-center justify-center gap-2 text-left disabled:opacity-50 ${FOCUS_RING}`}
           >
             <Zap className="w-4 h-4 text-amber-300 fill-amber-300 shrink-0" />
-            <span>⚡ Sincronizar y Precargar datos desde Historia Clínica (Técnica AcheSwift)</span>
+            <span>Sincronizar y Precargar datos desde Historia Clínica (Técnica AcheSwift)</span>
           </button>
         </div>
 

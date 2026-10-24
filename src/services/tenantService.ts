@@ -352,7 +352,7 @@ class TenantService {
     root.setAttribute('data-neutral', tenant.isNeutral ? 'true' : 'false');
 
     // Título de la pestaña según el inquilino activo
-    if (tenant.isNeutral) {
+    if (tenant.isNeutral || !tenant.shortName) {
       document.title = 'MediSwift HIS — Enterprise Clinical Platform';
     } else {
       document.title = `${tenant.shortName} — MediSwift HIS`;

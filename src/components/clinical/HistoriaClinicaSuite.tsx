@@ -25,6 +25,7 @@ import { Cie10Search } from '../Cie10Search';
 import { ResumenClinicoModal } from '../ResumenClinicoModal';
 import { ClinicalEngine } from '../../services/clinicalEngine';
 import { SomatometryEngine } from '../../services/clinicalEngine/somatometry';
+import { SPECIALTY_TEMPLATES, CLINICAL_SMART_PHRASES_CATALOG } from '../../utils/swiftsClinicalCore';
 import { ageLabel } from '../../utils/patientAge';
 import { displayFolio } from '../../utils/patientFolio';
 import { allergyAlertText } from '../../utils/patientAllergies';
@@ -167,8 +168,26 @@ export function HistoriaClinicaSuite(props: Props) {
     } catch {}
     return 'hc';
   });
-  const [isSplitInsuranceOpen, setIsSplitInsuranceOpen] = useState(false);
+  const [isSplitInsuranceOpen, setIsSplitInsuranceOpen] = useState(() => {
+    try {
+      return localStorage.getItem(`mediswift_split_insurance_${patient.id}`) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [mobileSplitPane, setMobileSplitPane] = useState<'hc' | 'insurance'>('insurance');
+
+  useEffect(() => {
+    const onOpenSplit = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ patientId?: string }>).detail;
+      if (!detail?.patientId || detail.patientId === patient.id) {
+        setIsSplitInsuranceOpen(true);
+        setMobileSplitPane('insurance');
+      }
+    };
+    window.addEventListener('mediswift:open-split-insurance', onOpenSplit);
+    return () => window.removeEventListener('mediswift:open-split-insurance', onOpenSplit);
+  }, [patient.id]);
   const [activeInstitution, setActiveInstitution] = useState<ClinicalInstitution>(() =>
     clinicalInstitutionService.getActiveInstitution(),
   );
@@ -321,7 +340,8 @@ export function HistoriaClinicaSuite(props: Props) {
   const [showCie10ContextModal, setShowCie10ContextModal] = useState(false);
   const [showFirmaAvanzada, setShowFirmaAvanzada] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const showAuditDetails = false;
+  const [showAuditDetails, setShowAuditDetails] = useState(false);
+  const [showMacrosModal, setShowMacrosModal] = useState(false);
   const [showNegFeedback, setShowNegFeedback] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string>('sec-identificacion');
   const [lastFocusedField, setLastFocusedField] = useState<keyof NotaMedicaNom004>('motivoConsulta');
@@ -1940,7 +1960,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 ))}
               </optgroup>
               <optgroup label="Notas">
-                {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas').map((t) => (
+                {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas' && !['hc', 'nota_evolucion', 'nota_egreso'].includes(t.id)).map((t) => (
                   <option key={t.id} value={t.id}>{t.title}</option>
                 ))}
               </optgroup>
@@ -1973,7 +1993,16 @@ export function HistoriaClinicaSuite(props: Props) {
 
             <button
               type="button"
-              onClick={() => setIsSplitInsuranceOpen((open) => !open)}
+              onClick={() => {
+                setIsSplitInsuranceOpen((open) => {
+                  const next = !open;
+                  if (next) setMobileSplitPane('insurance');
+                  try {
+                    localStorage.setItem(`mediswift_split_insurance_${patient.id}`, String(next));
+                  } catch {}
+                  return next;
+                });
+              }}
               aria-pressed={isSplitInsuranceOpen}
               className={`py-1 px-3 rounded-md text-xs font-bold flex items-center gap-1.5 min-h-[36px] ${
                 isSplitInsuranceOpen
@@ -2041,6 +2070,36 @@ export function HistoriaClinicaSuite(props: Props) {
                       className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       Resumen SOAP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        setShowMacrosModal(true);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Macros Clínicas (.efnormal…)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        setShowAuditDetails((v) => !v);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      {showAuditDetails ? 'Ocultar Auditoría NOM-004' : `Auditoría NOM-004 (${audit.score}%)`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultMenuOpen(false);
+                        setShowFirmaAvanzada(true);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Firma Electrónica (e.firma SHA-256)
                     </button>
                   </div>
                 </>
@@ -2244,10 +2303,10 @@ export function HistoriaClinicaSuite(props: Props) {
           Escritorio: #f1f5f9 con layout dual (Rail vertical izquierdo + Hoja blanca continua)
           ========================================================================= */}
       <main ref={mainScrollRef} className={`flex-1 min-h-0 ${isSplitInsuranceOpen ? 'overflow-y-auto lg:overflow-hidden flex flex-col p-1 sm:p-2' : 'overflow-y-auto p-1 sm:p-2 md:p-3 pb-24 md:pb-6'} w-full hc-desk bg-slate-100 dark:bg-slate-950`}>
-        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1920px] flex-1 min-h-0 lg:h-full flex flex-col' : 'max-w-[1360px] grid grid-cols-1 lg:grid-cols-12 gap-3 items-start'} mx-auto min-w-0`}>
+        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1920px] flex-1 min-h-0 lg:h-full flex flex-col' : 'max-w-[1600px] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start'} mx-auto min-w-0`}>
 
           {/* COLUMNA IZQUIERDA: PANEL LATERAL DE NAVEGACIÓN (ClinicalSectionNavRail) */}
-          {!isSplitInsuranceOpen && !isSectionRailCollapsed && (<aside className="hidden lg:block lg:col-span-4 xl:col-span-3 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
+          {!isSplitInsuranceOpen && !isSectionRailCollapsed && (<aside className="hidden lg:block lg:col-span-3 xl:col-span-2 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
             <ClinicalSectionNavRail
               sections={sectionNavList}
               activeSectionId={activeSectionId}
@@ -2300,7 +2359,7 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
 
           {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
-          <div className={`${!isSplitInsuranceOpen && !isSectionRailCollapsed ? "lg:col-span-8 xl:col-span-9 space-y-3" : isSplitInsuranceOpen ? "flex-1 min-h-0 lg:h-full flex flex-col space-y-2" : "lg:col-span-12 space-y-3"} min-w-0 w-full`}>
+          <div className={`${!isSplitInsuranceOpen && !isSectionRailCollapsed ? "lg:col-span-9 xl:col-span-10 space-y-3" : isSplitInsuranceOpen ? "flex-1 min-h-0 lg:h-full flex flex-col space-y-2" : "lg:col-span-12 space-y-3"} min-w-0 w-full`}>
             {!isSplitInsuranceOpen && (
               <PatientDocumentedRecordsPanel
                 patient={patient}
@@ -2311,7 +2370,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   handleSelectFormatInCanvas(fmtId, initialVals);
                   lock.startEdit();
                 }}
-                defaultExpanded={true}
+                defaultExpanded={false}
               />
             )}
 
@@ -2363,7 +2422,7 @@ export function HistoriaClinicaSuite(props: Props) {
                         : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
                     }`}
                   >
-                    <span>📝 Historia Clínica</span>
+                    <span>Historia Clínica</span>
                   </button>
                   <button
                     type="button"
@@ -2374,7 +2433,7 @@ export function HistoriaClinicaSuite(props: Props) {
                         : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
                     }`}
                   >
-                    <span>📄 Informe Aseguradora</span>
+                    <span>Informe Aseguradora</span>
                   </button>
                 </div>
               </div>
@@ -2508,6 +2567,113 @@ export function HistoriaClinicaSuite(props: Props) {
         theme={theme}
         targetFieldLabel={activeSectionLabel}
       />
+
+      
+      {showMacrosModal && (
+        <OverlayPortal open={showMacrosModal}>
+          <div className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" id="ache-macros-modal-mediswift">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+              <div className="bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] text-white px-4 py-3 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-extrabold">Centro de Plantillas por Especialidad y Macros Clínicas (Swifts Core)</h3>
+                  <p className="text-[11px] opacity-85">Aplique paquetes completos por especialidad en 1 clic o escriba el código + Espacio en la hoja</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMacrosModal(false)}
+                  className="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 text-xs font-bold"
+                >
+                  Cerrar
+                </button>
+              </div>
+              <div className="p-4 overflow-y-auto space-y-4 text-xs">
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-2">
+                    1. Paquetes Clínicos por Especialidad (1 Clic)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {SPECIALTY_TEMPLATES.map((spec) => (
+                      <div
+                        key={spec.id}
+                        className="p-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 flex items-center justify-between gap-2.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="font-extrabold text-[#0B2F64] dark:text-sky-200 truncate">{spec.name}</div>
+                          <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                            Pre-llena interrogatorio, exploración y plan ({spec.service})
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={fieldsLocked}
+                          onClick={() => {
+                            setNota((prev) => ({
+                              ...prev,
+                              motivoConsulta: prev.motivoConsulta?.trim() ? `${prev.motivoConsulta}\n${spec.motivo}` : spec.motivo,
+                              padecimientoActual: prev.padecimientoActual?.trim() ? `${prev.padecimientoActual}\n${spec.padecimiento}` : spec.padecimiento,
+                              interrogatorioAparatosSistemas: prev.interrogatorioAparatosSistemas?.trim() ? `${prev.interrogatorioAparatosSistemas}\n${spec.interrogatorio}` : spec.interrogatorio,
+                              exploracionFisica: prev.exploracionFisica?.trim() ? `${prev.exploracionFisica}\n${spec.exploracion}` : spec.exploracion,
+                              tratamientoPlan: prev.tratamientoPlan?.trim() ? `${prev.tratamientoPlan}\n${spec.plan}` : spec.plan,
+                              efStructured: {
+                                ...(prev.efStructured || {}),
+                                habitus: spec.habitus || prev.efStructured?.habitus,
+                                torax: spec.ef_torax || prev.efStructured?.torax,
+                                abdomen: spec.ef_abd || prev.efStructured?.abdomen,
+                                extremidades: spec.ef_ext || prev.efStructured?.extremidades,
+                                neurologico: spec.ef_neuro || prev.efStructured?.neurologico,
+                              },
+                            }));
+                            setShowMacrosModal(false);
+                            triggerNotification({
+                              type: 'success',
+                              title: 'Especialidad Aplicada',
+                              message: `Se cargó la plantilla de ${spec.name}.`,
+                            });
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 disabled:opacity-50"
+                        >
+                          Aplicar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B2F64] dark:text-blue-300 mb-2">
+                    2. Macros Rápidas / SmartPhrases (.código + Espacio)
+                  </div>
+                  <div className="space-y-2">
+                    {CLINICAL_SMART_PHRASES_CATALOG.map((m) => (
+                      <div key={m.code} className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-start justify-between gap-3">
+                        <div className="space-y-1 flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <code className="px-2 py-0.5 rounded bg-[#0B2F64] text-white font-bold text-[11px]">{m.code}</code>
+                            <strong className="text-slate-900 dark:text-white">{m.title}</strong>
+                          </div>
+                          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{m.text}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={fieldsLocked}
+                          onClick={() => {
+                            appendToField(m.targetField, m.text);
+                            setShowMacrosModal(false);
+                            triggerNotification({ type: 'success', title: 'Macro Aplicada', message: `Se insertó ${m.code} en la nota.` });
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#1F4E79] hover:bg-[#0B2F64] text-white font-bold text-xs shrink-0 disabled:opacity-50"
+                        >
+                          Insertar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </OverlayPortal>
+      )}
 
       {/* Modal de Firma Electrónica Avanzada (e.firma SAT / NOM-024) */}
       <FirmaAvanzadaModal

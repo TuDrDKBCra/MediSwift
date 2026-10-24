@@ -95,6 +95,11 @@ export function BrandLogo({
   );
 
   if (isCustomLogo) {
+    const isMedicaCiudad = Boolean(customLogoUrl?.includes('medicaciudad') || activeTenant.id === 'medicaciudad');
+    const effectiveLogoUrl = isMedicaCiudad
+      ? (isEffectiveDark ? '/assets/logo-medicaciudad-dark.svg' : '/assets/logo-medicaciudad.svg')
+      : (customLogoUrl || '/logo-mediswift.png');
+
     const logoAlt = alt || config.hospitalDisplayName || activeTenant.name;
     return (
       <div
@@ -103,10 +108,10 @@ export function BrandLogo({
         className={`inline-flex items-center shrink-0 ${shadow} ${className}`}
       >
         <img
-          src={customLogoUrl}
+          src={effectiveLogoUrl}
           alt={logoAlt}
           className={`h-full w-auto max-h-full object-contain bg-transparent ${
-            isEffectiveDark ? 'brightness-105 drop-shadow-[0_2px_8px_rgba(255,255,255,0.12)]' : ''
+            isEffectiveDark ? 'drop-shadow-[0_2px_8px_rgba(255,255,255,0.12)]' : ''
           }`}
         />
       </div>

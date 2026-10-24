@@ -30,7 +30,7 @@
       font-weight="800"
       font-size="46"
       letter-spacing="-0.5"
-      fill="#122A4C"
+      fill="#334155"
     >
       MÉDICA DE
     </text>
@@ -42,7 +42,7 @@
       font-weight="900"
       font-size="54"
       letter-spacing="-1"
-      fill="#122A4C"
+      fill="#334155"
     >
       LA CIUDAD<tspan font-size="24" font-weight="700" dy="-22">®</tspan>
     </text>

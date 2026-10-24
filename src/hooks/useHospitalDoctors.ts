@@ -70,9 +70,9 @@ export function useHospitalDoctors(targetTenantId?: string) {
   const { activeTenant } = useTenant();
   const tenantId = targetTenantId || activeTenant.id;
   const hospitalName = useMemo(() => {
-    if (activeTenant.id === tenantId) return activeTenant.name;
+    if (activeTenant.id === tenantId && activeTenant.name) return activeTenant.name;
     const found = tenantService.getRegistry().find((t) => t.id === tenantId);
-    return found?.name || activeTenant.name || 'Hospital Activo';
+    return found?.name || activeTenant.name || 'MediSwift';
   }, [activeTenant, tenantId]);
 
   const [doctors, setDoctors] = useState<HospitalDoctor[]>(() =>

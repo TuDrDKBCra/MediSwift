@@ -19,6 +19,7 @@ import {
   Heart,
   X,
   Check,
+  Shield,
 } from '../constants/icons';
 import {
   hasHistoriaClinicaInicial,
@@ -390,6 +391,28 @@ export function PatientVisitHub({
           >
             <Pill className="w-5 h-5 text-purple-200" />
             <span className="text-xs font-black">Receta Médica</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                localStorage.setItem(`mediswift_split_insurance_${patient.id}`, 'true');
+              } catch {}
+              onOpenTab('nota');
+              setTimeout(() => {
+                window.dispatchEvent(
+                  new CustomEvent('mediswift:open-split-insurance', {
+                    detail: { patientId: patient.id },
+                  }),
+                );
+              }, 60);
+            }}
+            className="p-3 rounded-2xl bg-[#0B2F64] hover:bg-blue-900 active:bg-blue-950 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+            title="Abrir visor en vivo del Informe Médico de Aseguradora"
+          >
+            <Shield className="w-5 h-5 text-cyan-300" />
+            <span className="text-xs font-black">Informe Médico</span>
           </button>
 
           <button

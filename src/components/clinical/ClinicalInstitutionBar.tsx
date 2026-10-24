@@ -433,7 +433,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                       type="text"
                       value={logoUrl}
                       onChange={(e) => setLogoUrl(cleanImageSource(e.target.value))}
-                      placeholder="/assets/logo-medicaciudad.png o pegue imagen"
+                      placeholder="/assets/logo-medicaciudad.svg o pegue imagen"
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-[11px]"
                     />
                   </div>
@@ -492,12 +492,12 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                   </div>
 
                   {/* VISTA PREVIA EN VIVO */}
-                  <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex flex-col items-center justify-center min-h-[110px]">
+                  <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-600 bg-white text-slate-900 flex flex-col items-center justify-center min-h-[110px] shadow-inner">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
                       Vista previa proporcional en tiempo real
                     </span>
                     <img
-                      src={logoUrl || '/assets/logo-medicaciudad.png'}
+                      src={logoUrl || '/assets/logo-medicaciudad.svg'}
                       alt="Logo institucional"
                       style={{
                         height: `${logoHeight}px`,
@@ -546,7 +546,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                       Familia Tipográfica Institucional
                     </label>
                     <div className="grid grid-cols-3 gap-2">
-                      {(['Inter', 'Outfit', 'Roboto', 'Montserrat', 'Poppins', 'Open Sans', 'Lato', 'Playfair Display', 'Merriweather', 'Courier Prime', 'Arial', 'Times New Roman'] as const).map((font) => (
+                      {(['Inter', 'Outfit', 'Roboto', 'Montserrat', 'Poppins', 'Open Sans', 'Lato', 'Playfair Display', 'Merriweather', 'Courier Prime', 'Roboto Mono', 'Arial', 'Times New Roman'] as const).map((font) => (
                         <button
                           key={font}
                           type="button"
@@ -757,45 +757,101 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                     Acceso unificado y centralizado a todas las herramientas y configuraciones del expediente:
                   </p>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-1">
-                      <strong className="text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
-                        <Building2 className="w-3.5 h-3.5 text-sky-600" />
-                        Gestor de Aseguradoras
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsModalOpen(false);
+                        window.dispatchEvent(
+                          new CustomEvent('mediswift:navigate', {
+                            detail: { view: 'dashboard', section: 'seguros', segurosTab: 'formatos' },
+                          })
+                        );
+                      }}
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-all cursor-pointer group"
+                    >
+                      <strong className="text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 flex items-center justify-between gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-sky-600" />
+                          Gestor de Aseguradoras
+                        </span>
+                        <span className="text-[10px] font-bold text-sky-600">Abrir →</span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Formatos Quálitas, CHUBB, AXA, informes médicos y tarifarios.
                       </p>
-                    </div>
+                    </button>
 
-                    <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-1">
-                      <strong className="text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
-                        <Cloud className="w-3.5 h-3.5 text-sky-600" />
-                        Sincronización en la Nube
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsModalOpen(false);
+                        window.dispatchEvent(
+                          new CustomEvent('mediswift:navigate', {
+                            detail: { view: 'settings', settingsTab: 'nube' },
+                          })
+                        );
+                      }}
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-all cursor-pointer group"
+                    >
+                      <strong className="text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 flex items-center justify-between gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Cloud className="w-3.5 h-3.5 text-sky-600" />
+                          Sincronización en la Nube
+                        </span>
+                        <span className="text-[10px] font-bold text-sky-600">Configurar →</span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Conexión bidireccional con Firestore y respaldo seguro.
                       </p>
-                    </div>
+                    </button>
 
-                    <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-1">
-                      <strong className="text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
-                        <Palette className="w-3.5 h-3.5 text-sky-600" />
-                        Paletas y Temas Visuales
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsModalOpen(false);
+                        window.dispatchEvent(
+                          new CustomEvent('mediswift:navigate', {
+                            detail: { view: 'settings', settingsTab: 'apariencia' },
+                          })
+                        );
+                      }}
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-all cursor-pointer group"
+                    >
+                      <strong className="text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 flex items-center justify-between gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Palette className="w-3.5 h-3.5 text-sky-600" />
+                          Paletas y Temas Visuales
+                        </span>
+                        <span className="text-[10px] font-bold text-sky-600">Personalizar →</span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Modo Quirófano, Slate Ejecutivo o Nocturno para el personal.
                       </p>
-                    </div>
+                    </button>
 
-                    <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 space-y-1">
-                      <strong className="text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
-                        <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
-                        Auditoría Clínica
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsModalOpen(false);
+                        window.dispatchEvent(
+                          new CustomEvent('mediswift:navigate', {
+                            detail: { view: 'settings', settingsTab: 'medico' },
+                          })
+                        );
+                      }}
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-all cursor-pointer group"
+                    >
+                      <strong className="text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 flex items-center justify-between gap-1.5 text-xs">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
+                          Auditoría y Firmas Clínicas
+                        </span>
+                        <span className="text-[10px] font-bold text-sky-600">Revisar →</span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Verificación de trazabilidad, cédulas y campos obligatorios.
                       </p>
-                    </div>
+                    </button>
                   </div>
                 </div>
               )}
@@ -826,9 +882,10 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
                   >
-                    ✓ Guardar y Aplicar
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Guardar y Aplicar</span>
                   </button>
                 </div>
               </div>

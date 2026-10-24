@@ -219,13 +219,38 @@ export default function App() {
   // Global listener for programmatic navigation
   useEffect(() => {
     const handleNavigate = (e: Event) => {
-      const ce = e as CustomEvent<{ section?: any; segurosTab?: SegurosSubTab }>;
+      const ce = e as CustomEvent<{ section?: string; segurosTab?: string; view?: string; settingsTab?: string }>;
       if (!ce.detail) return;
-      if (ce.detail.section) {
-        setActiveSection(ce.detail.section);
+      if (ce.detail.settingsTab) {
+        try {
+          sessionStorage.setItem('mediswift_settings_initial_tab', ce.detail.settingsTab);
+        } catch {}
+      }
+      const rawTarget = ce.detail.section || ce.detail.view;
+      if (rawTarget) {
+        const sectionMap: Record<string, typeof activeSection> = {
+          settings: 'configuracion',
+          configuracion: 'configuracion',
+          seguros: 'aseguradoras',
+          informes: 'aseguradoras',
+          aseguradoras: 'aseguradoras',
+          records: 'urgencias',
+          urgencias: 'urgencias',
+          appearance: 'apariencia',
+          apariencia: 'apariencia',
+          patients: 'pacientes',
+          pacientes: 'pacientes',
+          pharmacy: 'farmacia',
+          farmacia: 'farmacia',
+          home: 'inicio',
+          inicio: 'inicio',
+        };
+        const mapped = sectionMap[rawTarget] || (rawTarget as typeof activeSection);
+        setActiveSection(mapped);
       }
       if (ce.detail.segurosTab) {
-        handleSegurosTabChange(ce.detail.segurosTab);
+        const mappedSegurosTab = ce.detail.segurosTab === 'formatos' ? 'plantillas' : ce.detail.segurosTab;
+        handleSegurosTabChange(restoreSegurosSubTab(mappedSegurosTab));
       }
     };
     window.addEventListener('mediswift:navigate', handleNavigate);

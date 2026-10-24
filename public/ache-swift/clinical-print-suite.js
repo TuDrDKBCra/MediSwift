@@ -30,7 +30,7 @@
         if (inst) {
           return {
             institutionName: inst.name || 'MediSwift Clinical Platform',
-            logoUrl: inst.logoUrl || './assets/logo-medicaciudad.png',
+            logoUrl: inst.logoUrl || './assets/logo-medicaciudad.svg',
             address: inst.address || '',
             phone: inst.phone || '',
             tagline: inst.tagline || 'Expediente Clínico Oficial',
@@ -45,7 +45,7 @@
 
     return {
       institutionName: 'MediSwift Clinical Platform',
-      logoUrl: './assets/logo-medicaciudad.png',
+      logoUrl: './assets/logo-medicaciudad.svg',
       address: '',
       phone: '',
       tagline: 'Expediente Clínico Oficial',

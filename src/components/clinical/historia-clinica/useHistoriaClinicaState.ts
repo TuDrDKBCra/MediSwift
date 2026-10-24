@@ -26,6 +26,63 @@ import {
 } from '../../../utils/hydrateAcheSwiftSheet';
 import { clinicalNameParts } from '../../../utils/pdfFormHelpers';
 
+
+export const CLINICAL_SMART_PHRASES: Record<string, { title: string; text: string; targetField: keyof NotaMedicaNom004 }> = {
+  '.efnormal': {
+    title: 'Exploración Física General Normal',
+    text: 'Paciente consciente, orientado en sus tres esferas neurológicas, normocéfalo, pupilas isocóricas y normorreflécticas. Cuello cilíndrico sin adenomegalias. Tórax simétrico, ruidos cardiacos rítmicos sin soplos, campos pulmonares bien ventilados sin estertores. Abdomen blando, depresible, no doloroso a la palpación, sin visceromegalias, peristalsis normoactiva. Extremidades íntegras, simétricas, pulsos periféricos presentes y llenado capilar inmediato.',
+    targetField: 'exploracionFisica',
+  },
+  '.faringo': {
+    title: 'Exploración Faríngea / Faringoamigdalitis',
+    text: 'Faringe hiperémica con amígdalas eutróficas, presencia de exudado blanquecino no confluente, úvula central y simétrica, sin datos de compromiso de la vía aérea.',
+    targetField: 'exploracionFisica',
+  },
+  '.abdomen': {
+    title: 'Exploración Abdominal sin Irritación',
+    text: 'Abdomen plano, blando, depresible, dolor leve a la palpación media en marco colónico, sin datos de irritación peritoneal, signos de Murphy y McBurney negativos, ruidos peristálticos presentes de buen tono y frecuencia.',
+    targetField: 'exploracionFisica',
+  },
+  '.neuro': {
+    title: 'Exploración Neurológica Íntegra (Glasgow 15)',
+    text: 'Alerta, orientado en persona, tiempo y espacio (Glasgow 15/15). Pares craneales I-XII íntegros. Fuerza muscular 5/5 y sensibilidad conservada en las 4 extremidades. Reflejos osteotendinosos normoactivos (++), sin signos meníngeos ni focalización neurológica.',
+    targetField: 'exploracionFisica',
+  },
+  '.cardio': {
+    title: 'Exploración Cardiopulmonar Normal',
+    text: 'Ruidos cardiacos rítmicos de buen tono e intensidad, sin soplos, frotes ni galope. Campos pulmonares limpios y bien ventilados sin síndrome pleuropulmonar. Pulsos periféricos sincrónicos y simétricos, sin edema de miembros inferiores.',
+    targetField: 'exploracionFisica',
+  },
+  '.control': {
+    title: 'Consulta de Control y Evolución Favorable',
+    text: 'Paciente acude a consulta de control y seguimiento. Refiere evolución clínica favorable con apego terapéutico adecuado. Niega sintomatología agregada, datos de alarma o efectos adversos a medicamentos.',
+    targetField: 'padecimientoActual',
+  },
+  '.trauma': {
+    title: 'Valoración de Traumatismo Leve',
+    text: 'Paciente consciente, alerta, escala de Glasgow 15 puntos. Sin compromiso cardiorrespiratorio evidente. Zona de contusión con dolor a la palpación, arcos de movilidad conservados, sin deformidades óseas evidentes, pulsos distales conservados.',
+    targetField: 'exploracionFisica',
+  },
+  '.alta': {
+    title: 'Plan de Egreso y Datos de Alarma',
+    text: 'Paciente hemodinámicamente estable, afebril, tolerando vía oral y deambulando sin complicaciones. Se explican ampliamente datos de alarma para acudir a urgencias de inmediato y se entrega receta e indicaciones médicas por escrito.',
+    targetField: 'tratamientoPlan',
+  },
+};
+
+export function expandClinicalSmartPhrases(input: string): string {
+  if (!input || !input.includes('.')) return input;
+  let out = input;
+  for (const [code, item] of Object.entries(CLINICAL_SMART_PHRASES)) {
+    const escaped = code.replace('.', '\\.');
+    const rx = new RegExp(escaped + '(?=\\s|$)', 'gi');
+    if (rx.test(out)) {
+      out = out.replace(rx, item.text);
+    }
+  }
+  return out;
+}
+
 const setIfBlank = (curr: string | undefined | null, def: string): string =>
   curr != null && String(curr).trim() !== '' ? String(curr) : def;
 

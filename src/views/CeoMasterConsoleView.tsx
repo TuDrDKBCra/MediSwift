@@ -276,7 +276,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           <div>
             <span className="text-slate-400 block">Instancia en Uso Local:</span>
             <span className="font-bold text-sky-400 mt-0.5 block truncate">
-              {activeTenant.name}
+              {activeTenant.name || (activeTenant.id === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'MediSwift Clinical Platform')}
             </span>
           </div>
           <div>
@@ -531,14 +531,14 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       {/* Datos del Hospital */}
                       <div className="space-y-1 mb-4">
                         <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-tight">
-                          {t.name}
+                          {t.name || (isMedicaCiudad ? 'Hospital Médica de la Ciudad' : 'Hospital Cliente')}
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
-                          {t.tagline}
+                          {t.tagline || 'Expediente Clínico Hospitalario Oficial'}
                         </p>
                         <div className="pt-2 text-[11px] text-slate-500 space-y-1">
                           <div className="flex items-center justify-between">
-                            <span><strong className="text-slate-700 dark:text-slate-300">Ubicación:</strong> {t.location}</span>
+                            <span><strong className="text-slate-700 dark:text-slate-300">Ubicación:</strong> {t.location || 'Sede Principal'}</span>
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded-full">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> En línea
                             </span>

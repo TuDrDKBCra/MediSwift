@@ -1,8 +1,9 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20261022-clean-print';
+const CACHE = 'ache-swift-v20261024-v121';
 const PRECACHE = [
   './',
   './index.html',
+  './swifts-clinical-core.js',
   './his-system.js',
   './resumen-engine.js',
   './consulta-flow.js',
@@ -19,6 +20,8 @@ const PRECACHE = [
   './mobile-portrait.css',
   './manifest.webmanifest',
   './favicon.png',
+  './assets/logo-medicaciudad.svg',
+  './assets/logo-medicaciudad-dark.svg',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

@@ -61,7 +61,7 @@ export function LetterSheetCanvas({
     <div className="w-full flex flex-col items-center">
       {/* Barra de control de márgenes y adaptación móvil/tablet */}
       {showMarginControls && (
-        <div className="w-full max-w-5xl mb-2 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-200/80 dark:bg-slate-800/80 rounded-lg text-xs print:hidden">
+        <div className="w-full max-w-6xl xl:max-w-7xl mb-2 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-200/80 dark:bg-slate-800/80 rounded-lg text-xs print:hidden">
           <div className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
             <span>📄 Hoja Clínica Blanca</span>
             {(device.isMobile || device.isTablet) && (
@@ -78,7 +78,7 @@ export function LetterSheetCanvas({
                 onClick={() => setForceLetterPreview((v) => !v)}
                 className="px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 shadow-2xs"
               >
-                {forceLetterPreview ? '📱 Volver a Captura Táctil' : '📐 Ver Hoja Carta'}
+                {forceLetterPreview ? 'Volver a Captura Táctil' : 'Ver Hoja Carta'}
               </button>
             )}
             <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">Margen:</span>
@@ -101,14 +101,14 @@ export function LetterSheetCanvas({
       )}
 
       {/* Hoja de papel blanco virtual con sombra */}
-      <div className="relative w-full max-w-5xl min-w-0 flex flex-col items-center">
+      <div className="relative w-full max-w-6xl xl:max-w-7xl min-w-0 flex flex-col items-center">
         <div
           id={id}
           className={`hc-sheet relative w-full max-w-full min-w-0 overflow-x-auto bg-white text-slate-900 shadow-xl rounded-md border border-slate-300 dark:border-slate-700 transition-all ${
             isTouchAdaptive ? 'hc-touch-adaptive p-3 sm:p-5' : MARGIN_CLASSES[activeMargin]
           } ${className}`}
           style={{
-            minHeight: isTouchAdaptive ? 'auto' : '1056px',
+            minHeight: 'auto',
           }}
         >
           {children}

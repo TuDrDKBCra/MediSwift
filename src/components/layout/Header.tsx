@@ -139,16 +139,16 @@ export function Header({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [tenantMenuOpen]);
 
-  const institutionName = activeTenant.isNeutral
+  const institutionName = (activeTenant.isNeutral
     ? activeTenant.name
     : activeTenant.id !== 'medicaciudad'
       ? activeTenant.name
-      : appConfig.hospitalDisplayName || activeTenant.name;
-  const institutionShort = activeTenant.isNeutral
+      : appConfig.hospitalDisplayName || activeTenant.name) || BRAND_NAME;
+  const institutionShort = (activeTenant.isNeutral
     ? activeTenant.shortName
     : activeTenant.id !== 'medicaciudad'
       ? activeTenant.shortName
-      : appConfig.hospitalDisplayName || activeTenant.shortName;
+      : appConfig.hospitalDisplayName || activeTenant.shortName) || BRAND_SHORT;
   const institutionLocation = activeTenant.isNeutral
     ? activeTenant.location
     : activeTenant.id !== 'medicaciudad'
@@ -307,9 +307,11 @@ export function Header({
                               style={{ backgroundColor: t.theme.primary }}
                             />
                             <div className="truncate">
-                              <p className="font-bold truncate text-slate-100">{t.name}</p>
+                              <p className="font-bold truncate text-slate-100">
+                                {t.name || appConfig.hospitalDisplayName || (t.id === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : BRAND_NAME)}
+                              </p>
                               <p className="text-[10px] text-slate-400 truncate">
-                                {t.location} · Base de datos segregada
+                                {(t.location || 'Sede Principal')} · Base de datos segregada
                               </p>
                             </div>
                           </div>

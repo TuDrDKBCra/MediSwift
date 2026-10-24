@@ -172,7 +172,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
             >
               {tenants.map((t) => (
                 <option key={t.id} value={t.id} className="dark:bg-slate-800">
-                  {t.name}
+                  {t.name || (t.id === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'MediSwift Clinical Platform')}
                 </option>
               ))}
             </select>

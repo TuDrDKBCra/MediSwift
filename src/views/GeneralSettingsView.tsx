@@ -18,8 +18,8 @@ import { useTheme } from '../contexts/ThemeContext';
 import { APP_SECTIONS, type AppSection } from '../constants/navigation';
 import { CONFIGURABLE_SECTIONS, ROLE_LABELS, defaultConfigurableSections } from '../constants/permissions';
 import type { UserRole } from '../types/auth';
-import { db } from '../lib/firebase';
-import { doc, setDoc, getDocs, collection } from 'firebase/firestore';
+import { db, auth } from '../lib/firebase';
+import { doc, setDoc, getDoc, getDocs, collection } from 'firebase/firestore';
 import {
   Settings2,
   Building2,
@@ -197,10 +197,29 @@ export function GeneralSettingsView({
   const [local, setLocal] = useState<AppConfig>(globalConfig);
   const [saving, setSaving] = useState(false);
 
-  // Mapeo seguro de pestaña inicial
-  const safeTab: SettingsTab =
-    initialTab === 'avisos' ? 'identidad' : (initialTab as SettingsTab);
-  const [currentTab, setCurrentTab] = useState<SettingsTab>(safeTab);
+  // Mapeo seguro de pestaña inicial (soporta navegación directa desde Centro de Formato)
+  const [currentTab, setCurrentTab] = useState<SettingsTab>(() => {
+    try {
+      const requested = sessionStorage.getItem('mediswift_settings_initial_tab') as SettingsTab | null;
+      if (requested && ['apariencia', 'formatos', 'identidad', 'medico', 'catalogos', 'nube'].includes(requested)) {
+        sessionStorage.removeItem('mediswift_settings_initial_tab');
+        return requested;
+      }
+    } catch {}
+    return initialTab === 'avisos' ? 'identidad' : (initialTab as SettingsTab);
+  });
+
+  useEffect(() => {
+    const onNav = (e: Event) => {
+      const ce = e as CustomEvent<{ settingsTab?: string }>;
+      const tab = ce.detail?.settingsTab as SettingsTab | undefined;
+      if (tab && ['apariencia', 'formatos', 'identidad', 'medico', 'catalogos', 'nube'].includes(tab)) {
+        setCurrentTab(tab);
+      }
+    };
+    window.addEventListener('mediswift:navigate', onNav);
+    return () => window.removeEventListener('mediswift:navigate', onNav);
+  }, []);
 
   // Estados de médico y prefill clínico (AcheSwift NOM-004)
   const [medicoDefaults, setMedicoDefaults] = useState<MedicoPrefill>(() => loadNom004Defaults(activeTenantId));
@@ -258,11 +277,11 @@ export function GeneralSettingsView({
   // Cargar catálogo de médicos desde Firestore si existe (aislado por hospital)
   useEffect(() => {
     const fetchFirestoreMedicos = async () => {
+      if (!auth.currentUser || auth.currentUser.isAnonymous) return;
       try {
         const targetDocId = getMedicosFirestoreDocId(activeTenantId);
-        const snap = await getDocs(collection(db, 'settings'));
-        const docMed = snap.docs.find((d) => d.id === targetDocId);
-        if (docMed?.exists()) {
+        const docMed = await getDoc(doc(db, 'settings', targetDocId));
+        if (docMed.exists()) {
           const data = docMed.data();
           if (Array.isArray(data.list) && data.list.length > 0) {
             setMedicosCatalog(data.list);
@@ -374,12 +393,12 @@ export function GeneralSettingsView({
       } catch {}
 
       onNotify(
-        `Configuración de "${local.hospitalDisplayName}" guardada de forma independiente.`,
+        `Configuración de "${local.hospitalDisplayName || HOSPITAL_NAME}" guardada de forma independiente.`,
         'success',
       );
     } catch (e) {
       console.warn('Firestore save failed, local preferences saved:', e);
-      onNotify(`Preferencias de "${local.hospitalDisplayName}" guardadas en este dispositivo.`, 'success');
+      onNotify(`Preferencias de "${local.hospitalDisplayName || HOSPITAL_NAME}" guardadas en este dispositivo.`, 'success');
     } finally {
       setSaving(false);
     }
@@ -452,8 +471,22 @@ export function GeneralSettingsView({
     try {
       setIsExportingBackup(true);
       onNotify('Generando archivo de respaldo institucional...', 'warning');
-      const snap = await getDocs(collection(db, 'patients'));
-      const patients = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      let patients: any[] = [];
+      if (auth.currentUser && !auth.currentUser.isAnonymous) {
+        try {
+          const snap = await getDocs(collection(db, 'patients'));
+          patients = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        } catch {}
+      }
+      if (patients.length === 0) {
+        try {
+          const rawLocal = localStorage.getItem('mediswift_patients') || localStorage.getItem('hc_historial');
+          if (rawLocal) {
+            const parsed = JSON.parse(rawLocal);
+            if (Array.isArray(parsed)) patients = parsed;
+          }
+        } catch {}
+      }
 
       const backupPayload = {
         metadata: {
@@ -1837,9 +1870,9 @@ export function GeneralSettingsView({
         <div className="space-y-6">
           {/* Regla Inviolable de la Hoja Clínica */}
           <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/20 text-xs text-blue-900 dark:text-blue-300 leading-relaxed flex items-start gap-2.5">
-            <span className="text-base shrink-0">📄</span>
+            <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <span>
-              <strong>Invariante Institucional:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong> para garantizar validez médico-legal. Los temas y colores personalizan únicamente el marco, fondo de la app, barra superior y controles de <strong>{local.hospitalDisplayName}</strong>.
+              <strong>Invariante Institucional:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong> para garantizar validez médico-legal. Los temas y colores personalizan únicamente el marco, fondo de la app, barra superior y controles de <strong>{local.hospitalDisplayName || HOSPITAL_NAME}</strong>.
             </span>
           </div>
 
@@ -1849,7 +1882,7 @@ export function GeneralSettingsView({
               <div className="flex items-center gap-2">
                 <Sun className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
                 <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
-                  Modo de Visualización de {local.hospitalDisplayName}
+                  Modo de Visualización de {local.hospitalDisplayName || HOSPITAL_NAME}
                 </h3>
               </div>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-mdc-teal/15 text-mdc-teal">
@@ -1858,7 +1891,7 @@ export function GeneralSettingsView({
             </header>
             <div className="p-4 space-y-3">
               <p className={`text-xs ${theme.muted}`}>
-                Elige si esta institución se observa en modo claro, oscuro o automático. Esta preferencia queda guardada de forma independiente para <strong>{local.hospitalDisplayName}</strong> sin afectar a otros hospitales registrados.
+                Elige si esta institución se observa en modo claro, oscuro o automático. Esta preferencia queda guardada de forma independiente para <strong>{local.hospitalDisplayName || HOSPITAL_NAME}</strong> sin afectar a otros hospitales registrados.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {(
@@ -1969,7 +2002,7 @@ export function GeneralSettingsView({
                   Personalización de Colores del Tema (Elementos Primarios, Secundarios y Fondo de la App)
                 </h3>
                 <p className={`text-xs mt-1 ${theme.muted}`}>
-                  Configura los colores exclusivos de <strong>{local.hospitalDisplayName}</strong>. La hoja clínica permanece blanca para impresión oficial.
+                  Configura los colores exclusivos de <strong>{local.hospitalDisplayName || HOSPITAL_NAME}</strong>. La hoja clínica permanece blanca para impresión oficial.
                 </p>
               </div>
               <button

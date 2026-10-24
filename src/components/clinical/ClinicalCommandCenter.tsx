@@ -255,9 +255,9 @@ export function ClinicalCommandCenter({
                       {bundle.subtitle}
                     </p>
                     <div className="flex items-center gap-2 mt-1.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                      <span>🧪 {bundle.labStudies.length} Labs</span>
-                      <span>📷 {bundle.imagingStudies.length} Imagen</span>
-                      <span>💊 {bundle.rxItems.length} Fármacos</span>
+                      <span>{bundle.labStudies.length} Labs</span>
+                      <span>{bundle.imagingStudies.length} Imagen</span>
+                      <span>{bundle.rxItems.length} Fármacos</span>
                     </div>
                   </button>
                 ))}

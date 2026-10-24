@@ -9,6 +9,7 @@ import {
   Bed,
   Menu,
   Printer,
+  Shield,
   ChevronRight,
   ChevronLeft,
   Pencil,
@@ -240,6 +241,26 @@ export function PatientQuickToolsRail({
               {currentBed?.label || patient.camaLabel ? `${currentBed?.label || patient.camaLabel}` : 'Asignar Cama'}
             </span>
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(
+              new CustomEvent('mediswift:open-split-insurance', {
+                detail: { patientId: patient.id },
+              }),
+            );
+          }}
+          className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border ${
+            isDark
+              ? 'bg-slate-900/60 hover:bg-slate-800 text-cyan-300 border-cyan-500/30'
+              : 'bg-white hover:bg-slate-100 text-cyan-700 border-cyan-200 shadow-2xs'
+          } ${collapsed ? 'justify-center' : ''}`}
+          title="Ver o alternar Informe Médico de Aseguradora en vivo"
+        >
+          <Shield className="w-4 h-4 shrink-0 text-cyan-400" />
+          {!collapsed && <span className="truncate">Informe Aseg.</span>}
         </button>
 
         <button

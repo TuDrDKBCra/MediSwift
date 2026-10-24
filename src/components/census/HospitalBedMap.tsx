@@ -296,11 +296,11 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
             <span className="font-black text-amber-400">{censusStats.cleaningBeds}</span>
           </div>
           <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px]">🔧 Mantenimiento</span>
+            <span className="text-slate-400 text-[11px]">Mantenimiento</span>
             <span className="font-black text-slate-300">{censusStats.maintenanceBeds}</span>
           </div>
           <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px]">📌 Reservadas</span>
+            <span className="text-slate-400 text-[11px]">Reservadas</span>
             <span className="font-black text-purple-400">{censusStats.reservedBeds}</span>
           </div>
         </div>
@@ -427,7 +427,7 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
               className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-200 transition"
               title="Marcar seleccionadas como disponibles"
             >
-              🟢 Disponibles
+              Disponibles
             </button>
             <button
               type="button"
@@ -435,7 +435,7 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
               className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 hover:bg-amber-200 transition"
               title="Marcar seleccionadas en limpieza"
             >
-              🧹 Limpieza
+              Limpieza
             </button>
             <button
               type="button"
@@ -459,7 +459,7 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
               className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800 hover:bg-blue-200 transition"
               title="Desocupar camas y enviarlas a limpieza"
             >
-              🚪 Liberar Ocupadas
+              Liberar Ocupadas
             </button>
             {canDelete && (
               <button

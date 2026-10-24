@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
+  Users,
 } from '../../constants/icons.tsx';
 import {
   getWorkflowTransitions,
@@ -149,19 +150,8 @@ export function PatientBanner({
       {/* Barra superior con paciente, estado y herramientas */}
       <div className="bg-gradient-to-r from-[#071322] via-mdc-navy to-[#0a1f38] text-white px-2.5 sm:px-3 lg:px-4 py-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-700/60 min-w-0">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 flex-wrap">
-          {onToggleQueue && (
-            <button
-              type="button"
-              onClick={onToggleQueue}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-white/10 hover:bg-white/20 border border-white/20 text-white shrink-0 min-h-[36px]"
-              title="Abrir o cerrar cola de pacientes"
-              aria-label="Abrir o cerrar cola de pacientes"
-            >
-              ☰ <span className="hidden xs:inline sm:inline">Cola</span>
-            </button>
-          )}
           <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="text-sm sm:text-base lg:text-lg font-black truncate tracking-tight max-w-[180px] sm:max-w-[280px] md:max-w-none">{patient.nombre}</h2>
+            <h2 className="text-sm sm:text-base lg:text-lg font-black truncate tracking-tight max-w-[260px] sm:max-w-[380px] md:max-w-none">{patient.nombre}</h2>
             {(onPrevPatient || onNextPatient) && (
               <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-800/80 p-0.5 shadow-xs shrink-0">
                 <button
@@ -230,6 +220,18 @@ export function PatientBanner({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          {onToggleQueue && (
+            <button
+              type="button"
+              onClick={onToggleQueue}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0 min-h-[36px] transition cursor-pointer"
+              title="Abrir o cerrar cola de pacientes"
+              aria-label="Abrir o cerrar cola de pacientes"
+            >
+              <Users className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Cola de pacientes</span>
+            </button>
+          )}
           <div className="flex items-center gap-1.5 text-xs bg-slate-800/90 px-2.5 py-1.5 rounded-xl border border-slate-700">
             <span className="text-mdc-gold font-black"><DateValue value={hora} /></span>
             <span className="text-slate-300 hidden sm:inline">recepción</span>
@@ -351,7 +353,7 @@ export function PatientBanner({
                   className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition"
                   title="Pasar al paciente a sala de espera"
                 >
-                  🛋️ Sala espera
+                  Sala espera
                 </button>
               )}
               {transitions.authRequiredOption && (
@@ -361,7 +363,7 @@ export function PatientBanner({
                   className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 dark:bg-amber-950/70 hover:bg-amber-200 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/80 transition"
                   title="Marcar como pendiente de autorización"
                 >
-                  ⏳ {transitions.authRequiredOption.label}
+                  {transitions.authRequiredOption.label}
                 </button>
               )}
               {transitions.primaryNext && transitions.primaryNext.status !== 'Alta' && (

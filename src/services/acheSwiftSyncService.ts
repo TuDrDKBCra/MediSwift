@@ -34,6 +34,22 @@ export class AcheSwiftSyncService {
   /** Folio cuya hoja está abierta en MediSwift; el persistido lo hace NotaMedicaTab. */
   private static embedPatientId: string | null = null;
   private static storageListenerAttached = false;
+  /** Puente v2: Deduplicación en memoria de revisiones (evita efecto ping-pong entre colecciones) */
+  private static lastSeenRevByPatient = new Map<string, number>();
+
+  public static markPatientRevSeen(id: string | null | undefined, rev: number | undefined): void {
+    if (!id || !rev) return;
+    const prev = this.lastSeenRevByPatient.get(id) || 0;
+    if (rev > prev) {
+      this.lastSeenRevByPatient.set(id, rev);
+    }
+  }
+
+  public static hasSeenPatientRev(id: string | null | undefined, rev: number | undefined): boolean {
+    if (!id || !rev) return false;
+    const prev = this.lastSeenRevByPatient.get(id) || 0;
+    return prev >= rev;
+  }
 
   public static setEmbedPatientId(id: string | null): void {
     this.embedPatientId = id;
@@ -161,6 +177,7 @@ export class AcheSwiftSyncService {
     this.initChannel();
     const asData = mediSwiftToAcheSwiftFormData(patient);
     const revision = rev ?? Date.now();
+    this.markPatientRevSeen(patient.id, revision);
     const msg: AcheSwiftSyncMessage = {
       type: 'MEDISWIFT_PATIENT_UPDATED',
       patientId: patient.id,
@@ -308,7 +325,10 @@ export class AcheSwiftSyncService {
     if (current?.anulado) return null;
     const asFormData = this.parseAcheSwiftCloudDoc(docId, raw);
     const incomingRev = Number(asFormData.rev || 0);
+    if (raw.syncedFrom === 'medi-swift' && incomingRev && this.hasSeenPatientRev(docId, incomingRev)) return null;
+    if (this.hasSeenPatientRev(docId, incomingRev)) return null;
     if (this.incomingRevIsStale(incomingRev, current)) return null;
+    this.markPatientRevSeen(docId, incomingRev);
     try {
       const converted = acheSwiftToMediSwiftPatient(asFormData, current);
       converted.id = docId;

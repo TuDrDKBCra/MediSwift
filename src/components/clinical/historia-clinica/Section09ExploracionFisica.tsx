@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
+import { evaluateVitalsScores } from '../../../utils/swiftsClinicalCore';
 
 export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
   data,
@@ -8,6 +9,22 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
   readOnly,
   printPreviewMode,
 }) => {
+  const scores = useMemo(
+    () =>
+      evaluateVitalsScores({
+        peso: data.peso,
+        talla: data.talla,
+        pa: data.pa,
+        fc: data.fc,
+        fr: data.fr,
+        temp: data.temp,
+        sato2: data.sato2,
+      }),
+    [data.peso, data.talla, data.pa, data.fc, data.fr, data.temp, data.sato2],
+  );
+
+  const hasAnyVital = Boolean(data.pa || data.fc || data.fr || data.temp || data.sato2 || data.peso);
+
   return (
     <div className="as-section-group" id="sec-exploracion">
       <div className="as-sec">9. EXPLORACIÓN FÍSICA</div>
@@ -105,6 +122,69 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           printPreviewMode={printPreviewMode}
         />
       </div>
+
+      {/* Barra de Escalas Clínicas Automáticas en Vivo (PAM, NEWS2, qSOFA, Índice de Choque, IMC) */}
+      {!printPreviewMode && hasAnyVital && (
+        <div
+          id="ms-vitals-clinical-scores-bar"
+          className="no-print flex flex-wrap items-center gap-2 px-2.5 py-1.5 bg-slate-50 border-x border-b border-[#1F4E79]/30 text-[11px] text-slate-800"
+        >
+          <strong className="text-[#0B2F64]">Escalas Clínicas en Vivo:</strong>
+          {scores.pam !== null && (
+            <span
+              className={`px-2 py-0.5 rounded-full font-bold border ${
+                scores.pamStatus === 'normal'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                  : 'bg-rose-50 text-rose-700 border-rose-300'
+              }`}
+              title="Presión Arterial Media = (PAS + 2×PAD)/3 (Normal: 70–105 mmHg)"
+            >
+              PAM: {scores.pam} mmHg
+            </span>
+          )}
+          {scores.imc !== null && scores.imcCategory && (
+            <span className="px-2 py-0.5 rounded-full font-bold bg-blue-50 text-blue-700 border border-blue-300">
+              IMC: {scores.imc} ({scores.imcCategory})
+            </span>
+          )}
+          {scores.shockIndex !== null && (
+            <span
+              className={`px-2 py-0.5 rounded-full font-bold border ${
+                scores.shockRisk
+                  ? 'bg-rose-50 text-rose-700 border-rose-300'
+                  : 'bg-slate-100 text-slate-700 border-slate-300'
+              }`}
+              title="Índice de Choque = FC / PAS (Normal ≤ 0.9)"
+            >
+              Índ. Choque: {scores.shockIndex}
+              {scores.shockRisk ? ' (ALERTA)' : ''}
+            </span>
+          )}
+          <span
+            className={`px-2 py-0.5 rounded-full font-extrabold border ${
+              scores.news2Score >= 7
+                ? 'bg-rose-50 text-rose-700 border-rose-400'
+                : scores.news2Score >= 5
+                ? 'bg-amber-50 text-amber-800 border-amber-400'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+            }`}
+            title={scores.news2Triggers.join(', ') || 'Parámetros fisiológicos estables'}
+          >
+            NEWS2: {scores.news2Score} pts ({scores.news2Level})
+          </span>
+          {scores.qsofaScore > 0 && (
+            <span
+              className={`px-2 py-0.5 rounded-full font-extrabold border ${
+                scores.qsofaAlert
+                  ? 'bg-rose-50 text-rose-700 border-rose-400'
+                  : 'bg-amber-50 text-amber-800 border-amber-400'
+              }`}
+            >
+              qSOFA: {scores.qsofaScore}/3
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Exploración Física Regional */}
       <div className="as-grid border-t-0">

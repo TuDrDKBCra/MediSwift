@@ -169,8 +169,18 @@
     return s;
   }
 
+  function isLegacyMedicaCiudadLogo(url) {
+    if (!url) return true;
+    var s = String(url).trim();
+    return (
+      s.indexOf('mediswift') !== -1 ||
+      s.indexOf('logo-medicaciudad.png') !== -1 ||
+      s.indexOf('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA') === 0
+    );
+  }
+
   function getDefaultLogoSrc() {
-    return './assets/logo-medicaciudad.png';
+    return './assets/logo-medicaciudad.svg';
   }
 
   function getDefaults() {
@@ -178,7 +188,7 @@
       {
         id: 'medicaciudad',
         name: 'Hospital Médica de la Ciudad',
-        logoUrl: './assets/logo-medicaciudad.png',
+        logoUrl: './assets/logo-medicaciudad.svg',
         templateId: 'hc',
         address: 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
         phone: 'Tel. 686 552 5220',
@@ -221,8 +231,8 @@
           }
           parsed.forEach(function (inst) {
             if (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1)) {
-              if (!inst.logoUrl || inst.logoUrl.indexOf('mediswift') !== -1) {
-                inst.logoUrl = './assets/logo-medicaciudad.png';
+              if (isLegacyMedicaCiudadLogo(inst.logoUrl)) {
+                inst.logoUrl = './assets/logo-medicaciudad.svg';
               }
             }
           });
@@ -395,10 +405,10 @@
 
   function applyInstitutionToDOM(inst, applyTemplate) {
     if (!inst) return;
-    var logo = inst.logoUrl || './assets/logo-medicaciudad.png';
+    var logo = inst.logoUrl || './assets/logo-medicaciudad.svg';
     if (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1)) {
-      if (!logo || logo.indexOf('mediswift') !== -1) {
-        logo = './assets/logo-medicaciudad.png';
+      if (isLegacyMedicaCiudadLogo(logo)) {
+        logo = './assets/logo-medicaciudad.svg';
         inst.logoUrl = logo;
       }
     }
@@ -498,7 +508,7 @@
           'max-width:210mm;margin:0 auto 12px;padding:8px 14px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,0.06);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-family:Inter,system-ui,sans-serif;position:relative;z-index:20;';
         bar.innerHTML =
           '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
-          '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Colapsar o expandir barra lateral izquierda">☰ Panel</button>' +
+          '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Colapsar o expandir barra lateral izquierda"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>Panel</button>' +
           '<span style="font-size:11.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;display:inline-flex;align-items:center;gap:5px;">Hospital / Institución:</span>' +
           '<select id="ache_inst_select" aria-label="Elegir hospital o institución" style="padding:5px 10px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;cursor:pointer;max-width:280px;position:relative;z-index:21;"></select>' +
           '<span id="ache_inst_tpl_badge" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-family:monospace;"></span>' +
@@ -578,10 +588,10 @@
 
         // Barra de pestañas (Tabs)
         '<div style="display:flex;background:#f8fafc;border-bottom:1px solid #cbd5e1;padding:6px 14px;gap:6px;overflow-x:auto;">' +
-        '<button type="button" class="ache-hub-tab active" data-tab="logo" style="padding:7px 12px;border-radius:6px;border:none;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">🏢 Logotipo y Encabezado</button>' +
-        '<button type="button" class="ache-hub-tab" data-tab="typo" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">🔤 Tipografía y Letras</button>' +
-        '<button type="button" class="ache-hub-tab" data-tab="boxes" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">📦 Recuadros y Cuadrícula</button>' +
-        '<button type="button" class="ache-hub-tab" data-tab="modules" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">⚙️ Módulos y Sistema</button>' +
+        '<button type="button" class="ache-hub-tab active" data-tab="logo" style="padding:7px 12px;border-radius:6px;border:none;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="9" y1="22" x2="9" y2="12"></line><line x1="15" y1="22" x2="15" y2="12"></line><line x1="12" y1="6" x2="12" y2="10"></line><line x1="10" y1="8" x2="14" y2="8"></line></svg>Logotipo y Encabezado</button>' +
+        '<button type="button" class="ache-hub-tab" data-tab="typo" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>Tipografía y Letras</button>' +
+        '<button type="button" class="ache-hub-tab" data-tab="boxes" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>Recuadros y Cuadrícula</button>' +
+        '<button type="button" class="ache-hub-tab" data-tab="modules" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Módulos y Sistema</button>' +
         '</div>' +
 
         // Contenido del modal con scroll
@@ -608,7 +618,7 @@
         '<label style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">Subir archivo<input type="file" id="ache_hub_file_in" accept="image/*" style="display:none;"></label>' +
         '</div>' +
         '</div>' +
-        '<input type="text" id="ache_hub_logo_url" placeholder="./assets/logo-medicaciudad.png" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-family:monospace;">' +
+        '<input type="text" id="ache_hub_logo_url" placeholder="./assets/logo-medicaciudad.svg" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-family:monospace;">' +
         '</div>' +
 
         // SLIDER DE TAMAÑO DE LOGO
@@ -636,7 +646,7 @@
         '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#ffffff;margin-bottom:14px;">' +
         '<div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:6px;">Vista Previa en Vivo del Encabezado (Simulación en Escala Real)</div>' +
         '<div id="ache_hub_pv_container" style="display:flex;justify-content:center;align-items:center;min-height:110px;border:1px dashed #e2e8f0;border-radius:8px;padding:10px;background:#fafafa;">' +
-        '<img id="ache_hub_pv_img" src="./assets/logo-medicaciudad.png" alt="Vista previa de logo" style="height:98px;max-height:115px;max-width:380px;object-fit:contain;transition:height 0.1s ease;">' +
+        '<img id="ache_hub_pv_img" src="./assets/logo-medicaciudad.svg" alt="Vista previa de logo" style="height:98px;max-height:115px;max-width:380px;object-fit:contain;transition:height 0.1s ease;">' +
         '</div>' +
         '</div>' +
 
@@ -859,7 +869,7 @@
         '<button type="button" id="ache_format_reset_btn" class="btn-ui muted" style="font-size:11.5px;">Restablecer Predeterminados</button>' +
         '<div style="display:flex;gap:8px;">' +
         '<button type="button" id="ache_format_cancel_btn" class="btn-ui muted" style="font-size:11.5px;">Cancelar</button>' +
-        '<button type="button" id="ache_format_save_btn" class="btn-ui primary" style="font-weight:800;font-size:12px;">✓ Guardar y Aplicar</button>' +
+        '<button type="button" id="ache_format_save_btn" class="btn-ui primary" style="font-weight:800;font-size:12px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Guardar y Aplicar</button>' +
         '</div>' +
         '</div>' +
 
@@ -1066,7 +1076,14 @@
         var newPhone = document.getElementById('ache_hub_inst_phone').value.trim();
         var newAddr = document.getElementById('ache_hub_inst_addr').value.trim();
 
-        // 1. Guardar cambios en la institución activa
+        // 1. Leer controles de formato e institución activa
+        var selectedFontBtn = modalBackdrop.querySelector('.font-opt-btn.active');
+        var selectedFont = selectedFontBtn ? selectedFontBtn.getAttribute('data-font') : 'Inter';
+        var selectedDensityCard = modalBackdrop.querySelector('.density-card.active');
+        var selectedDensity = selectedDensityCard ? selectedDensityCard.getAttribute('data-density') : 'standard';
+        var newLogoH = Number(document.getElementById('ache_hub_logo_slider').value) || 98;
+        var newSecSize = Number(document.getElementById('ache_hub_sec_slider').value) || 12;
+
         var list = getInstitutions();
         var foundIdx = list.findIndex(function (x) { return x.id === activeInst.id; });
         var updatedInst = Object.assign({}, activeInst, {
@@ -1091,11 +1108,6 @@
         broadcastUpdate(list, updatedInst.id);
 
         // 2. Guardar ajustes de formato
-        var selectedFontBtn = modalBackdrop.querySelector('.font-opt-btn.active');
-        var selectedFont = selectedFontBtn ? selectedFontBtn.getAttribute('data-font') : 'Inter';
-        var selectedDensityCard = modalBackdrop.querySelector('.density-card.active');
-        var selectedDensity = selectedDensityCard ? selectedDensityCard.getAttribute('data-density') : 'standard';
-
         var newFormat = {
           logoHeight: Number(document.getElementById('ache_hub_logo_slider').value) || 98,
           fontFamily: selectedFont,
@@ -1739,6 +1751,13 @@
       }
     }
     if (Array.isArray(data.institutions) && data.institutions.length) {
+      data.institutions.forEach(function (inst) {
+        if (inst && (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1))) {
+          if (isLegacyMedicaCiudadLogo(inst.logoUrl)) {
+            inst.logoUrl = './assets/logo-medicaciudad.svg';
+          }
+        }
+      });
       var currentList = getInstitutions();
       if (JSON.stringify(currentList) !== JSON.stringify(data.institutions)) {
         try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(data.institutions)); } catch (e) {}

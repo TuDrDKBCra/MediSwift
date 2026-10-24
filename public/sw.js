@@ -1,7 +1,7 @@
 /* MediSwift HIS — app-shell service worker.
  * Cachea solo estáticos del origen. Nunca intercepta Firebase/Auth/PHI. */
 
-const CACHE = 'mediswift-shell-v111';
+const CACHE = 'mediswift-shell-v121';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -16,6 +16,8 @@ const PRECACHE = [
   '/mediswift-logo-dark.png',
   '/mediswift-app-icon.png',
   '/mediswift-app-icon-dark.png',
+  '/assets/logo-medicaciudad.svg',
+  '/assets/logo-medicaciudad-dark.svg',
   '/favicon.svg',
   '/favicon.png',
   '/apple-touch-icon.png',
@@ -86,20 +88,36 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && (url.pathname === '/' || url.pathname === '/index.html')) {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put('/index.html', copy));
           }
           return res;
         })
-        .catch(() => caches.match('/index.html')),
+        .catch(() => caches.match(req).then((m) => m || caches.match('/index.html'))),
     );
     return;
   }
 
   if (url.origin !== self.location.origin) return;
+
+  // Network-first para archivos de AcheSwift (/ache-swift*) para reflejar actualizaciones al instante
+  if (url.pathname.startsWith('/ache-swift')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req)),
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req).then((cached) => {
@@ -116,5 +134,3 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
-
-

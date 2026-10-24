@@ -637,8 +637,13 @@ export function useAppConfig() {
         setLoading(false);
       },
       (err) => {
-        console.warn('Error fetching global config, using local preferences:', err);
-        setError(err.message);
+        const cached = loadCachedConfig(tenantId);
+        setConfig(cached);
+        applyAppConfigToDom(cached);
+        if ((err as any)?.code !== 'permission-denied') {
+          console.warn('Error fetching global config, using local preferences:', err);
+          setError(err.message);
+        }
         setLoading(false);
       },
     );
