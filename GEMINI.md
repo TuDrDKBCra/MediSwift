@@ -6,6 +6,7 @@ Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwi
 ## 0. Término Unificado "Swifts" y Prioridad AcheSwift-First
 - **Término "Swifts" / "Los Swifts" / "Swift"**: Hace referencia unificada a **ambos programas (MediSwift y AcheSwift)** para todas las ediciones sobre elementos, lógicas o componentes compartidos.
 - **AcheSwift-First**: AcheSwift es la interfaz principal para el diseño, estructura y funciones de la historia clínica. Todo cambio se prioriza e implementa primero en AcheSwift y después se adapta a MediSwift.
+- **Paridad Total con AcheSwift Independiente (`ache-swift.web.app`)**: Los cambios de AcheSwift dentro de MediSwift deben replicarse fielmente en AcheSwift independiente (`c:\Users\Jose\OneDrive\Desktop\ache-swift\`) y desplegarse a `ache-swift.web.app`.
 
 ## 1. Diseño de Interfaz (UI), Branding y AcheSwift
 - **Marca Oficial por Defecto**: La marca y producto maestro es **MediSwift** / **MediSwift Clinical Platform**. Nunca usar por defecto el nombre "Hospital Médica de la Ciudad" en ejemplos, consolas o maquetas a menos que José lo pida explícitamente.
@@ -25,6 +26,6 @@ Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwi
 - **Borrado Lógico (Soft Delete)**: Los documentos médicos nunca se borran por completo de la base de datos (hard delete), sino que se marcan como inactivos, conservando quién y cuándo los eliminó.
 
 ## 4. Despliegues y Control de Versiones
-- **Despliegue al finalizar**: Realizar deploy a Firebase Hosting al terminar cualquier cambio solicitado, salvo que José pida explícitamente en el prompt no hacerlo.
+- **Despliegue al finalizar**: Realizar deploy a Firebase Hosting al terminar cualquier cambio solicitado, salvo que José pida explícitamente en el prompt no hacerlo. Si el cambio incluye AcheSwift, desplegar tanto en mediswift-hospital (https://mediswift-hospital.web.app) como en ache-swift (AcheSwift independiente: https://ache-swift.web.app).
 - Nunca despliegues cambios directamente sin verificar primero TypeScript (tsc -b), errores de linter y guardar en Git.
 - Para realizar despliegues, usa la habilidad deploy-seguro.

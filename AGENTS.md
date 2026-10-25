@@ -9,6 +9,9 @@ Abre Grok desde esta carpeta (`C:\Users\Jose\Desktop\Proyectos\MedicaCiudad`) pa
 - **Prioridad AcheSwift-First**: Todo cambio en diseño, estructura, plantillas o funciones de la historia clínica se prioriza y ejecuta **inicialmente en AcheSwift** (directorio principal `c:\Users\Jose\OneDrive\Desktop\ache-swift\` y réplica `public/ache-swift/`).
 - **Adaptación a MediSwift**: Una vez validado en AcheSwift, el cambio se adapta e integra fielmente en MediSwift (`src/components/clinical/`, etc.), manteniendo paridad absoluta.
 - **AcheSwift como Interfaz Principal**: AcheSwift es la interfaz maestra para el diseño, estructura, maquetación y funciones del expediente clínico.
+- **Paridad y Despliegue Dual con AcheSwift Independiente (`ache-swift.web.app`)**: Los mismos cambios aplicados a AcheSwift dentro de MediSwift deben existir siempre en AcheSwift independiente (`c:\Users\Jose\OneDrive\Desktop\ache-swift\`). Al desplegar o finalizar una tarea que involucre AcheSwift, se DEBE publicar en ambos hosting de Firebase:
+  1. `mediswift-hospital` (https://mediswift-hospital.web.app)
+  2. `ache-swift` (https://ache-swift.web.app) ejecutando `npx firebase deploy --only hosting` en `c:\Users\Jose\OneDrive\Desktop\ache-swift\`.
 
 ## Cómo leer una orden
 
@@ -47,7 +50,7 @@ Un agente por labor. El chat principal rutea; no lances dos a la vez.
 | revisar | `mediswift-revisar` |
 | publicar | `mediswift-publicar` |
 
-- Hosting: Firebase `mediswift-hospital`, sitio https://mediswift-hospital.web.app. Solo hosting, salvo que pida reglas u otro servicio.
+- Hosting Dual: Firebase `mediswift-hospital` (https://mediswift-hospital.web.app) y Firebase `ache-swift` (https://ache-swift.web.app). Todo cambio en AcheSwift se despliega en ambos sitios. Solo hosting, salvo que pida reglas u otro servicio.
 - Marca MediSwift por defecto: El nombre y branding en ejemplos, consolas y demos es siempre **MediSwift**. No usar por defecto Médica de la Ciudad salvo petición explícita.
 - Integración de logos sin cajas (Zero-Box Policy): Prohibido poner fondos blancos o píldoras artificiales a los logotipos. La adaptación de contraste se hace en los trazos o con degradados ambientales de fondo en la app.
 - Aprobación visual previa: En decisiones estéticas o de marca, presentar primero un laboratorio visual interactivo a José antes de tocar código final o desplegar.

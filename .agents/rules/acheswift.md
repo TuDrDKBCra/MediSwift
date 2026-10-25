@@ -9,11 +9,13 @@ trigger: model_decision
 
 Al realizar cambios o sincronizaciones con Ache-Swift:
 
-1. **Autorización previa obligatoria:** **NUNCA** modificar Ache-Swift en automático. Siempre presentar la propuesta de cambios con pros y contras a José y esperar su autorización explícita.
-2. **Modificar en la fuente:** Todas las modificaciones deben realizarse en el directorio principal: `public/ache-swift/`.
-3. **Propagar cambios:** Inmediatamente después de editar la fuente, ejecutar obligatoriamente:
+1. **Prioridad AcheSwift-First:** Los cambios de expediente, plantillas y hoja clínica se originan e implementan en AcheSwift (`c:\Users\Jose\OneDrive\Desktop\ache-swift\`) y se replican a `public/ache-swift/` y MediSwift.
+2. **Propagar cambios al espejo local:** Inmediatamente después de editar la fuente, ejecutar obligatoriamente:
    ```bash
    node scripts/build-ache-mirror.mjs
    ```
    para reflejar los cambios en la versión integrada local (`public/ache-swift-his/`).
-4. **Paridad de datos:** Mantener la sincronización bidireccional 1:1 de pacientes e historias clínicas sin iframes.
+3. **Paridad de datos:** Mantener la sincronización bidireccional 1:1 de pacientes e historias clínicas sin iframes.
+4. **Despliegue Dual Obligatorio (AcheSwift Independiente):** Todo cambio en AcheSwift debe desplegarse y verificarse en **ambos** sitios de Firebase Hosting:
+   - AcheSwift Independiente: `https://ache-swift.web.app` ejecutando `npx firebase deploy --only hosting` en `c:\Users\Jose\OneDrive\Desktop\ache-swift`.
+   - MediSwift: `https://mediswift-hospital.web.app` ejecutando el deploy de MediSwift.

@@ -35,3 +35,9 @@ Una vez autorizados explícitamente los cambios en Ache-Swift:
    ```
    Esto actualiza el entorno integrado en `public/ache-swift-his/` para probar localmente la integración sin romper MediSwift.
 3. **Verificación técnica:** Asegurarse de que no existan errores de TypeScript (`npx tsc -b`) ni fallos de compilación antes de concluir la labor.
+
+## 5. Despliegue Dual Obligatorio (AcheSwift Independiente: ache-swift.web.app)
+Todo cambio en AcheSwift debe quedar publicado y activo tanto en https://mediswift-hospital.web.app/ache-swift/ como en el sitio independiente https://ache-swift.web.app.
+Al concluir cualquier tarea que involucre AcheSwift:
+1. Desplegar en c:\Users\Jose\OneDrive\Desktop\ache-swift: npx firebase deploy --only hosting (proyecto Firebase ache-swift).
+2. Desplegar en c:\Users\Jose\Desktop\Proyectos\MedicaCiudad: npx firebase deploy --only hosting (proyecto Firebase mediswift-hospital).
