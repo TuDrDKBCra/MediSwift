@@ -62,7 +62,7 @@ export function engineWriteGate(i: { readDenied: boolean; writeDenied: boolean; 
     return {
       canWrite: false,
       reason: 'collections-missing',
-      notice: 'Las colecciones insurers/* aún no existen: solo lectura del mapa corregido de fábrica hasta correr la migración.',
+      notice: 'Catálogo base cargado: modo solo lectura.',
     };
   }
   return { canWrite: true, reason: 'ok', notice: '' };

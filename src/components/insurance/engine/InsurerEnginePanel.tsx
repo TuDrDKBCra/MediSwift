@@ -190,16 +190,15 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
       <header className={`rounded-xl border px-4 py-3 ${theme.panel}`}>
         <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Motor de mapeo de aseguradoras</h3>
         <p className={`text-xs mt-1 ${theme.muted}`}>
-          Lee: <b>{source === 'legacy' ? 'documento legado (colecciones aún sin migrar)' : source === 'dual' ? 'colecciones + legado (dual_read)' : 'colecciones'}</b>
+          Origen: <b>{source === 'legacy' ? 'catálogo legado' : source === 'dual' ? 'colecciones + legado (dual)' : 'colecciones activas'}</b>
           {' · '}Tu rol: <b>{role ?? 'sin sesión'}</b>
           {E.can(role, 'publish') ? ' (puedes publicar, archivar y revertir)' : E.can(role, 'editDraft') ? ' (editas borradores y propones; la coordinadora publica)' : ' (solo lectura)'}
-          {migrationStatus !== 'legacy' ? ` · migración: ${migrationStatus}` : ''}
+          {migrationStatus && migrationStatus !== 'legacy' ? ` · estado: ${migrationStatus}` : ''}
         </p>
         {showRawError ? <p role="alert" className="text-xs text-rose-600 dark:text-rose-300 mt-1">{error}</p> : null}
         {!canWrite ? (
           <p role="status" className="text-xs font-semibold text-amber-800 dark:text-amber-300 mt-1">
             <span aria-hidden="true">⚠ </span>{gate.notice}
-            {gate.reason === 'collections-missing' ? <> Para editar/publicar corre la migración en el emulador (<code>docs/insurer-engine/README.md</code>).</> : null}
           </p>
         ) : null}
       </header>
