@@ -7,6 +7,7 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { stripUndefined } from '../utils/firestore';
 import { computeSha256 } from '../utils/cryptoHash';
+import { tenantService } from './tenantService';
 import type { UserProfile } from '../types/auth';
 
 export type ClinicalAuditAction =
@@ -32,6 +33,8 @@ export interface AuditLogEntry {
   actorCedula?: string;
   clientTimestamp: string;
   integrityHash?: string;
+  tenantId?: string;
+  tenantClues?: string;
 }
 
 /**
@@ -52,12 +55,19 @@ export async function logClinicalEvent(
     const actorRol = profile?.role;
     const actorCedula = profile?.cedulaProfesional;
 
-    // Genera hash de integridad SHA-256 para la entrada de auditoría
-    const payloadForHash = `${action}:${module}:${recordId}:${clientTimestamp}:${actorUid || ''}:${JSON.stringify(metadata || {})}`;
+    // Normaliza variantes de acción para concordancia estricta con diccionario NOM-024
+    const normalizedAction = action === 'read_sensitive_record' ? 'read_sensitive' : action;
+
+    const activeTenant = tenantService.getActiveTenant();
+    const tenantId = activeTenant.id;
+    const tenantClues = activeTenant.clues || '';
+
+    // Genera hash de integridad SHA-256 para la entrada de auditoría (inalterabilidad NOM-024)
+    const payloadForHash = `${normalizedAction}:${module}:${recordId}:${clientTimestamp}:${actorUid || ''}:${tenantId}:${JSON.stringify(metadata || {})}`;
     const integrityHash = await computeSha256(payloadForHash);
 
     const docData = stripUndefined({
-      action,
+      action: normalizedAction,
       module,
       recordId,
       metadata: metadata || {},
@@ -67,6 +77,8 @@ export async function logClinicalEvent(
       actorCedula,
       clientTimestamp,
       integrityHash,
+      tenantId,
+      tenantClues,
       serverTimestamp: serverTimestamp(),
     });
 

@@ -39,6 +39,11 @@ const ACTION_LABELS: Record<string, { label: string; color: string; desc: string
     color: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300 dark:border-blue-800',
     desc: 'Visualización de datos sensibles del paciente',
   },
+  read_sensitive_record: {
+    label: 'Consulta de Expediente',
+    color: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-300 dark:border-blue-800',
+    desc: 'Visualización de datos sensibles del paciente',
+  },
   update: {
     label: 'Modificación',
     color: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300 dark:border-amber-800',
@@ -155,8 +160,19 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
       const itemTime = new Date(item.clientTimestamp).getTime();
       if (now - itemTime > maxAge) return false;
 
-      // Filtro por tipo de acción
-      if (actionFilter !== 'all' && item.action !== actionFilter) return false;
+      // Filtro de aislamiento multi-inquilino (SaaS y NOM-024 6.1)
+      const currentTenantId = activeTenant.id;
+      const isHistoricalDefault = currentTenantId === 'medicaciudad' || currentTenantId === 'mediswift-flagship';
+      if (!isHistoricalDefault && item.tenantId && item.tenantId !== currentTenantId) {
+        return false;
+      }
+
+      // Filtro por tipo de acción (con soporte para variantes como read_sensitive y read_sensitive_record)
+      if (actionFilter !== 'all') {
+        const matchesAction = item.action === actionFilter ||
+          (actionFilter === 'read_sensitive' && item.action === 'read_sensitive_record');
+        if (!matchesAction) return false;
+      }
 
       // Filtro por texto libre
       if (searchTerm.trim()) {

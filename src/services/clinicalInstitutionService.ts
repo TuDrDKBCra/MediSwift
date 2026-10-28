@@ -593,6 +593,13 @@ class ClinicalInstitutionService {
     address?: string;
     phone?: string;
     tagline?: string;
+    clues?: string;
+    oid?: string;
+    licenciaSanitaria?: string;
+    responsableSanitario?: string;
+    cedulaResponsable?: string;
+    rfc?: string;
+    emailContacto?: string;
     fontFamily?: string;
     primaryColor?: string;
     secTitleSize?: number;
@@ -612,6 +619,13 @@ class ClinicalInstitutionService {
       address: (input.address ?? '').trim(),
       phone: (input.phone ?? '').trim(),
       tagline: (input.tagline ?? 'Expediente Clínico Oficial').trim(),
+      ...(input.clues !== undefined ? { clues: input.clues.trim() } : {}),
+      ...(input.oid !== undefined ? { oid: input.oid.trim() } : {}),
+      ...(input.licenciaSanitaria !== undefined ? { licenciaSanitaria: input.licenciaSanitaria.trim() } : {}),
+      ...(input.responsableSanitario !== undefined ? { responsableSanitario: input.responsableSanitario.trim() } : {}),
+      ...(input.cedulaResponsable !== undefined ? { cedulaResponsable: input.cedulaResponsable.trim() } : {}),
+      ...(input.rfc !== undefined ? { rfc: input.rfc.trim().toUpperCase() } : {}),
+      ...(input.emailContacto !== undefined ? { emailContacto: input.emailContacto.trim() } : {}),
       ...(input.fontFamily !== undefined ? { fontFamily: input.fontFamily } : {}),
       ...(input.primaryColor !== undefined ? { primaryColor: input.primaryColor } : {}),
       ...(input.secTitleSize !== undefined ? { secTitleSize: input.secTitleSize } : {}),

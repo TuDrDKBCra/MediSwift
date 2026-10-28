@@ -13,6 +13,7 @@ import type { AuditAction } from '../types';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { tenantService } from '../services/tenantService';
 import { releaseBedForDischargedPatient } from '../services/bedService';
+import { logClinicalEvent } from '../services/clinicalAuditService';
 
 const PRIORITY_ORDER = { Rojo: 1, Naranja: 2, Amarillo: 3, Verde: 4, Azul: 5 } as const;
 
@@ -420,6 +421,20 @@ export function usePatients(user: User | null) {
           }
           syncPatientToLocalStorageHistorial(fullMerged, rev);
         }
+
+        const isNew = !existing;
+        void logClinicalEvent(
+          isNew ? 'create' : 'update',
+          'recepcion',
+          updatedPatient.id,
+          {
+            folio: updatedPatient.id,
+            paciente: updatedPatient.nombre,
+            prioridad: updatedPatient.prioridad,
+            estado: updatedPatient.estado,
+          },
+          audit?.profile,
+        );
       } catch (err) {
         console.error('savePatient failed:', err);
         throw new Error(firestoreErrorMessage(err));
@@ -477,6 +492,18 @@ export function usePatients(user: User | null) {
         const merged = { ...existing, ...patch } as Patient;
         patientMapRef.current.set(id, merged);
         setPatients((prev) => prev.map((p) => (p.id === id ? merged : p)));
+
+        void logClinicalEvent(
+          'delete_attempt_blocked',
+          'expediente',
+          id,
+          {
+            paciente: existing.nombre,
+            motivo: meta?.motivo || 'Anulación lógica de expediente',
+            actor: actorNombre,
+          },
+          undefined,
+        );
       } catch (err) {
         console.error('deletePatient (anular) failed:', err);
         throw new Error(firestoreErrorMessage(err));
@@ -526,6 +553,18 @@ export function usePatients(user: User | null) {
       delete merged.anuladoMotivo;
       patientMapRef.current.set(id, merged);
       setPatients((prev) => prev.map((p) => (p.id === id ? merged : p)));
+
+      void logClinicalEvent(
+        'update',
+        'expediente',
+        id,
+        {
+          accion: 'restauracion_expediente',
+          paciente: existing?.nombre,
+          actor: actorNombre,
+        },
+        undefined,
+      );
     },
     [user],
   );

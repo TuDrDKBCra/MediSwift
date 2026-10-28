@@ -157,6 +157,10 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
       clues: editingTenant.clues || '',
       logoUrl: editingTenant.logoUrl || '',
       accentColor: editingTenant.theme.primary,
+      licenciaSanitaria: editingTenant.licenciaSanitaria,
+      responsableSanitario: editingTenant.responsableSanitario,
+      cedulaResponsable: editingTenant.cedulaResponsable,
+      rfc: editingTenant.rfc,
     });
     void clinicalInstitutionService.saveInstitution({
       id: editingTenant.id,
@@ -164,6 +168,13 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
       tagline: editingTenant.tagline,
       address: editingTenant.address,
       phone: editingTenant.phone,
+      clues: editingTenant.clues,
+      oid: editingTenant.oid,
+      licenciaSanitaria: editingTenant.licenciaSanitaria,
+      responsableSanitario: editingTenant.responsableSanitario,
+      cedulaResponsable: editingTenant.cedulaResponsable,
+      rfc: editingTenant.rfc,
+      emailContacto: editingTenant.emailContacto,
       logoUrl: editingTenant.logoUrl || '',
       templateId: 'default',
       primaryColor: editingTenant.theme.primary,
@@ -178,7 +189,15 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
         tagline: editingTenant.tagline,
         address: editingTenant.address,
         phone: editingTenant.phone,
+        location: editingTenant.location,
         clues: editingTenant.clues,
+        oid: editingTenant.oid,
+        licenciaSanitaria: editingTenant.licenciaSanitaria,
+        responsableSanitario: editingTenant.responsableSanitario,
+        cedulaResponsable: editingTenant.cedulaResponsable,
+        rfc: editingTenant.rfc,
+        emailContacto: editingTenant.emailContacto,
+        subscription: editingTenant.subscription,
         logoUrl: editingTenant.logoUrl || '',
         theme: editingTenant.theme,
         updatedAt: new Date().toISOString(),
@@ -188,6 +207,8 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
     void logClinicalEvent('ceo_config_change', 'admin', editingTenant.id, {
       tenantName: editingTenant.name,
       theme: editingTenant.theme,
+      subscription: editingTenant.subscription,
+      clues: editingTenant.clues,
     });
     // Disparar sincronización global instantánea sin recarga manual
     try {
@@ -784,6 +805,252 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   }
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
                 />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Correo Electrónico de Contacto Oficial
+                </label>
+                <input
+                  type="email"
+                  value={editingTenant.emailContacto || ''}
+                  placeholder="contacto@hospital.com"
+                  onChange={(e) =>
+                    setEditingTenant({ ...editingTenant, emailContacto: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                />
+              </div>
+            </div>
+
+            {/* Identidad Regulatoria Oficial NOM-024 / SSA / COFEPRIS */}
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider">
+                  Cumplimiento Regulatorio y Sanitario (NOM-024-SSA3-2012 / COFEPRIS)
+                </h4>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Clave CLUES (SSA)
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTenant.clues || ''}
+                    placeholder="Ej. BCSMS000720"
+                    onChange={(e) =>
+                      setEditingTenant({ ...editingTenant, clues: e.target.value.toUpperCase() })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Licencia Sanitaria COFEPRIS
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTenant.licenciaSanitaria || ''}
+                    placeholder="Ej. 21-AM-02-001-0024"
+                    onChange={(e) =>
+                      setEditingTenant({ ...editingTenant, licenciaSanitaria: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    RFC del Establecimiento
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTenant.rfc || ''}
+                    placeholder="RFC Moral / Físico"
+                    onChange={(e) =>
+                      setEditingTenant({ ...editingTenant, rfc: e.target.value.toUpperCase() })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Médico Responsable Sanitario
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTenant.responsableSanitario || ''}
+                    placeholder="Nombre del médico responsable"
+                    onChange={(e) =>
+                      setEditingTenant({ ...editingTenant, responsableSanitario: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Cédula Prof. Responsable
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTenant.cedulaResponsable || ''}
+                    placeholder="Cédula profesional"
+                    onChange={(e) =>
+                      setEditingTenant({ ...editingTenant, cedulaResponsable: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    OID de Interoperabilidad DGIS
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTenant.oid || ''}
+                    placeholder="2.16.840.1.113883.3.215.100"
+                    onChange={(e) =>
+                      setEditingTenant({ ...editingTenant, oid: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Gobernanza de Renta SaaS Multi-Clínica */}
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="flex items-center gap-2">
+                <Crown className="w-4 h-4 text-amber-500" />
+                <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider">
+                  Suscripción y Renta SaaS de la Clínica
+                </h4>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Plan Contratado
+                  </label>
+                  <select
+                    value={editingTenant.subscription?.plan || 'profesional'}
+                    onChange={(e) =>
+                      setEditingTenant({
+                        ...editingTenant,
+                        subscription: {
+                          plan: e.target.value as any,
+                          estado: editingTenant.subscription?.estado || 'activa',
+                          vigenciaHasta: editingTenant.subscription?.vigenciaHasta || '2027-12-31',
+                          maxMedicos: editingTenant.subscription?.maxMedicos || 25,
+                          maxCamas: editingTenant.subscription?.maxCamas || 50,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer"
+                  >
+                    <option value="trial">Trial / Demostración</option>
+                    <option value="profesional">Plan Profesional</option>
+                    <option value="hospital">Plan Hospitalario</option>
+                    <option value="enterprise">Plan Enterprise</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Estado de Licencia
+                  </label>
+                  <select
+                    value={editingTenant.subscription?.estado || 'activa'}
+                    onChange={(e) =>
+                      setEditingTenant({
+                        ...editingTenant,
+                        subscription: {
+                          plan: editingTenant.subscription?.plan || 'profesional',
+                          estado: e.target.value as any,
+                          vigenciaHasta: editingTenant.subscription?.vigenciaHasta || '2027-12-31',
+                          maxMedicos: editingTenant.subscription?.maxMedicos || 25,
+                          maxCamas: editingTenant.subscription?.maxCamas || 50,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer"
+                  >
+                    <option value="activa">Activa / Al Corriente</option>
+                    <option value="periodo_gracia">Período de Gracia</option>
+                    <option value="suspendida">Suspendida (Solo Lectura)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Vigencia Hasta
+                  </label>
+                  <input
+                    type="date"
+                    value={editingTenant.subscription?.vigenciaHasta || ''}
+                    onChange={(e) =>
+                      setEditingTenant({
+                        ...editingTenant,
+                        subscription: {
+                          plan: editingTenant.subscription?.plan || 'profesional',
+                          estado: editingTenant.subscription?.estado || 'activa',
+                          vigenciaHasta: e.target.value,
+                          maxMedicos: editingTenant.subscription?.maxMedicos || 25,
+                          maxCamas: editingTenant.subscription?.maxCamas || 50,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Límite Médicos / Camas
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={editingTenant.subscription?.maxMedicos || 25}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          subscription: {
+                            plan: editingTenant.subscription?.plan || 'profesional',
+                            estado: editingTenant.subscription?.estado || 'activa',
+                            vigenciaHasta: editingTenant.subscription?.vigenciaHasta || '2027-12-31',
+                            maxMedicos: Number(e.target.value),
+                            maxCamas: editingTenant.subscription?.maxCamas || 50,
+                          },
+                        })
+                      }
+                      title="Máximo de médicos autorizados"
+                      className="w-1/2 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-center"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={editingTenant.subscription?.maxCamas || 50}
+                      onChange={(e) =>
+                        setEditingTenant({
+                          ...editingTenant,
+                          subscription: {
+                            plan: editingTenant.subscription?.plan || 'profesional',
+                            estado: editingTenant.subscription?.estado || 'activa',
+                            vigenciaHasta: editingTenant.subscription?.vigenciaHasta || '2027-12-31',
+                            maxMedicos: editingTenant.subscription?.maxMedicos || 25,
+                            maxCamas: Number(e.target.value),
+                          },
+                        })
+                      }
+                      title="Máximo de camas censables"
+                      className="w-1/2 px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-center"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 

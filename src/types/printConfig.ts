@@ -46,6 +46,16 @@ export interface HospitalPrintConfig {
   clues: string;
   /** Registro sanitario / OID */
   sanitaryRegistry?: string;
+  /** Licencia Sanitaria COFEPRIS (NOM-024 / LGS) */
+  licenciaSanitaria?: string;
+  /** Médico Responsable Sanitario (Art. 132 LGS / NOM-024) */
+  responsableSanitario?: string;
+  /** Cédula Profesional del Responsable Sanitario */
+  cedulaResponsable?: string;
+  /** RFC del establecimiento o razón social */
+  rfc?: string;
+  /** Identificador de Objeto / OID NOM-024 */
+  oid?: string;
   /** Mostrar u ocultar logotipo en el encabezado */
   showLogo: boolean;
   /** Logotipo institucional en Base64 o URL (Zero-Box compliant) */

@@ -13,6 +13,7 @@ import { db } from '../lib/firebase';
 import { stripUndefined } from '../utils/firestore';
 import { generateClinicalSeal, computeSha256 } from '../utils/cryptoHash';
 import { tenantDatabaseBridge } from './tenantDatabaseBridge';
+import { logClinicalEvent } from './clinicalAuditService';
 import type {
   ClinicalAddendum,
   ClinicalNoteKind,
@@ -25,9 +26,19 @@ function notesCol(patientId: string) {
   return collection(db, col, patientId, 'clinicalNotes');
 }
 
+function noteDoc(patientId: string, noteId: string) {
+  const col = tenantDatabaseBridge.getCollectionNamespace('patients');
+  return doc(db, col, patientId, 'clinicalNotes', noteId);
+}
+
 function consentsCol(patientId: string) {
   const col = tenantDatabaseBridge.getCollectionNamespace('patients');
   return collection(db, col, patientId, 'consentimientos');
+}
+
+function consentDoc(patientId: string, consentId: string) {
+  const col = tenantDatabaseBridge.getCollectionNamespace('patients');
+  return doc(db, col, patientId, 'consentimientos', consentId);
 }
 
 export function subscribeClinicalNotes(
@@ -63,7 +74,7 @@ export async function upsertDraftNote(input: {
   existingDraftId?: string;
 }): Promise<string> {
   const id = input.existingDraftId || `nt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', id);
+  const ref = noteDoc(input.patientId, id);
   const payload: Partial<ClinicalNoteRecord> = {
     id,
     patientId: input.patientId,
@@ -101,7 +112,7 @@ export async function closeClinicalNote(input: {
   autorUid?: string;
   authorRole?: string;
 }): Promise<void> {
-  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId);
+  const ref = noteDoc(input.patientId, input.noteId);
   const now = new Date().toISOString();
   
   // Genera sello de integridad SHA-256 para el cierre definitivo
@@ -128,6 +139,13 @@ export async function closeClinicalNote(input: {
       ...(input.body != null ? { body: input.body } : {}),
     }),
   );
+
+  void logClinicalEvent('sign_close', 'expediente', input.patientId, {
+    noteId: input.noteId,
+    autor: input.autorNombre,
+    cedula: input.autorCedula,
+    hashIntegridad,
+  });
 }
 
 export async function createClosedNote(input: {
@@ -154,7 +172,7 @@ export async function createClosedNote(input: {
   });
 
   await setDoc(
-    doc(db, 'patients', input.patientId, 'clinicalNotes', id),
+    noteDoc(input.patientId, id),
     stripUndefined({
       id,
       patientId: input.patientId,
@@ -174,6 +192,14 @@ export async function createClosedNote(input: {
       createdAtServer: serverTimestamp(),
     }),
   );
+
+  void logClinicalEvent('sign_close', 'expediente', input.patientId, {
+    noteId: id,
+    autor: input.autorNombre,
+    cedula: input.autorCedula,
+    hashIntegridad,
+  });
+
   return id;
 }
 
@@ -186,7 +212,7 @@ export async function updateNoteInGrace(input: {
   autorCedula?: string;
   autorUid?: string;
 }): Promise<void> {
-  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId);
+  const ref = noteDoc(input.patientId, input.noteId);
   const snap = await getDoc(ref);
   if (snap.exists()) {
     const data = snap.data();
@@ -211,6 +237,11 @@ export async function updateNoteInGrace(input: {
       }),
     }),
   );
+
+  void logClinicalEvent('update', 'expediente', input.patientId, {
+    noteId: input.noteId,
+    autor: input.autorNombre,
+  });
 }
 
 export async function softDeleteNoteInGrace(input: {
@@ -219,7 +250,7 @@ export async function softDeleteNoteInGrace(input: {
   autorNombre: string;
   autorUid?: string;
 }): Promise<void> {
-  const ref = doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId);
+  const ref = noteDoc(input.patientId, input.noteId);
   const snap = await getDoc(ref);
   if (snap.exists()) {
     const data = snap.data();
@@ -244,10 +275,16 @@ export async function softDeleteNoteInGrace(input: {
       }),
     }),
   );
+
+  void logClinicalEvent('delete_attempt_blocked', 'expediente', input.patientId, {
+    noteId: input.noteId,
+    autor: input.autorNombre,
+    motivo: 'Anulación de nota en período de gracia',
+  });
 }
 
 export async function hardDeleteNote(patientId: string, noteId: string): Promise<void> {
-  const ref = doc(db, 'patients', patientId, 'clinicalNotes', noteId);
+  const ref = noteDoc(patientId, noteId);
   const snap = await getDoc(ref);
   if (snap.exists()) {
     const data = snap.data();
@@ -288,9 +325,16 @@ export async function appendNoteAddendum(input: {
     texto: input.texto,
   };
 
-  await updateDoc(doc(db, 'patients', input.patientId, 'clinicalNotes', input.noteId), {
+  await updateDoc(noteDoc(input.patientId, input.noteId), {
     addenda: arrayUnion(stripUndefined(entry)),
     updatedAt: entry.at,
+  });
+
+  void logClinicalEvent('addenda', 'expediente', input.patientId, {
+    noteId: input.noteId,
+    autor: input.autorNombre,
+    addendaId: id,
+    sha256Hash,
   });
 
   return entry;
@@ -298,10 +342,17 @@ export async function appendNoteAddendum(input: {
 
 export async function saveConsentimiento(docu: ConsentimientoInformado): Promise<void> {
   await setDoc(
-    doc(db, 'patients', docu.patientId, 'consentimientos', docu.id),
+    consentDoc(docu.patientId, docu.id),
     stripUndefined({ ...docu, updatedAt: serverTimestamp() }),
     { merge: true },
   );
+
+  void logClinicalEvent('sign_close', 'consentimiento', docu.patientId, {
+    consentimientoId: docu.id,
+    actoAutorizado: docu.actoAutorizado,
+    firmante: docu.firmanteNombre,
+    medico: docu.medicoNombre,
+  });
 }
 
 export function kindFromDocTipo(docTipo: string): ClinicalNoteKind {

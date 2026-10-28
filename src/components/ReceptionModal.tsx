@@ -30,7 +30,8 @@ import {
   prefixForInsurer,
 } from '../utils/patientFolio';
 import { stayFlagsForAdmission } from '../constants/clinicalWorkflow';
-import { validateCurp } from '../utils/curpValidator';
+import { validateCurp, generatePartialCurp } from '../utils/curpValidator';
+import { Sparkles, Globe } from 'lucide-react';
 
 export interface ReceptionSubmitPayload {
   patient: Patient;
@@ -112,6 +113,38 @@ export const ReceptionModal: FC<Props> = ({
       });
     }
   };
+
+  const handleAutoGenerateCurp = () => {
+    if (!primerNombre || !apellidoPaterno || !fechaNacimiento || !sexo) {
+      setSubmitError(
+        'Para calcular la CURP se requiere al menos Primer Apellido, Primer Nombre, Fecha de Nacimiento y Sexo.',
+      );
+      return;
+    }
+    const entidadClave = estadoNacimiento || 'NE';
+    const partial = generatePartialCurp(
+      primerNombre,
+      apellidoPaterno,
+      apellidoMaterno || 'X',
+      fechaNacimiento,
+      sexo,
+      entidadClave,
+    );
+    const generated = `${partial}01`;
+    handleCurpChange(generated);
+  };
+
+  const handleSetForeignOrUnknownCurp = () => {
+    const pName = primerNombre.trim() || 'PACIENTE';
+    const pPat = apellidoPaterno.trim() || 'EXTRANJERO';
+    const pMat = apellidoMaterno.trim() || 'X';
+    const bDate = fechaNacimiento || '2000-01-01';
+    const s = sexo || 'M';
+    const partial = generatePartialCurp(pName, pPat, pMat, bDate, s, 'NE');
+    const generated = `${partial}01`;
+    handleCurpChange(generated);
+  };
+
   const initialPrefix = prefixForInsurer('Consultas privadas');
   const [folioPrefix, setFolioPrefix] = useState<string>(initialPrefix);
   const [folioSerial, setFolioSerial] = useState(() => nextFolioSerial(patients, initialPrefix));
@@ -617,21 +650,42 @@ export const ReceptionModal: FC<Props> = ({
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
               <label htmlFor="curp" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
                 CURP (Clave Única de Registro de Población)
               </label>
-              {curpStatus && (
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                    curpStatus.isValid
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                  }`}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleAutoGenerateCurp}
+                  className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline flex items-center gap-1"
+                  title="Calcular CURP estimada a partir de nombres, apellidos, fecha de nacimiento y sexo"
                 >
-                  {curpStatus.isValid ? '✓ RENAPO' : 'Revisión'}
-                </span>
-              )}
+                  <Sparkles className="w-3 h-3" />
+                  Calcular
+                </button>
+                <span className="text-slate-300 dark:text-slate-600">|</span>
+                <button
+                  type="button"
+                  onClick={handleSetForeignOrUnknownCurp}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 hover:underline flex items-center gap-1"
+                  title="Asignar clave provisional para personas extranjeras o sin CURP (NOM-024 5.1)"
+                >
+                  <Globe className="w-3 h-3" />
+                  Extranjero / Sin CURP
+                </button>
+                {curpStatus && (
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      curpStatus.isValid
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    }`}
+                  >
+                    {curpStatus.isValid ? '✓ RENAPO' : 'Revisión'}
+                  </span>
+                )}
+              </div>
             </div>
             <input
               id="curp"

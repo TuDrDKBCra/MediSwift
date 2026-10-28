@@ -26,6 +26,8 @@ import {
   physicianFromProfile,
 } from '../../utils/print';
 import { DgisXmlService } from '../../services/dgisXmlService';
+import { tenantService } from '../../services/tenantService';
+import { logClinicalEvent } from '../../services/clinicalAuditService';
 import { Download, ShieldCheck } from 'lucide-react';
 
 interface Props {
@@ -171,9 +173,19 @@ export function Nom024PrintModal({
       icon: FileText,
       onPrintPreFilled: () => {
         DgisXmlService.downloadXml('NOM024-ECE-FULL', patient, nota);
+        void logClinicalEvent('export_pdf', 'interoperabilidad', patient.id, {
+          tipo: 'NOM024-ECE-FULL_XML',
+          folio: patient.id,
+          paciente: patient.nombre,
+        }, profile);
       },
       onPrintBlank: () => {
         DgisXmlService.downloadJson(patient, nota);
+        void logClinicalEvent('export_pdf', 'interoperabilidad', patient.id, {
+          tipo: 'NOM024-ECE-FULL_JSON',
+          folio: patient.id,
+          paciente: patient.nombre,
+        }, profile);
       },
     },
   ];
@@ -186,9 +198,7 @@ export function Nom024PrintModal({
       d.description.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  const activeHospitalName = typeof window !== 'undefined'
-    ? (localStorage.getItem('mediswift_active_tenant_id') === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'MediSwift Clinical Platform')
-    : 'MediSwift Clinical Platform';
+  const activeHospitalName = tenantService.getActiveTenant().name || 'MediSwift Clinical Platform';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">

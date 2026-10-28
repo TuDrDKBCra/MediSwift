@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20261024-v121';
+const CACHE = 'ache-swift-v20261028-v125';
 const PRECACHE = [
   './',
   './index.html',
