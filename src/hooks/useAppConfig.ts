@@ -7,6 +7,7 @@ import type { UserRole } from '../types/auth';
 import { ACCESSIBILITY_FONT_OPTIONS } from '../types/accessibility';
 import { getContrastTextColor } from '../utils/contrast';
 import { tenantService } from '../services/tenantService';
+import { idbGetSetting, idbSetSetting } from '../services/persistentSettingsService';
 
 export type ThemePreset =
   | 'classic'
@@ -57,6 +58,10 @@ export interface AppConfig {
   hospitalLogoUrl: string;
   hospitalClues?: string;
   hospitalOid?: string;
+  hospitalLicenciaSanitaria?: string;
+  hospitalResponsableSanitario?: string;
+  hospitalCedulaResponsable?: string;
+  hospitalRfc?: string;
   defaultLanding: DefaultLanding;
   showPatientCounter: boolean;
   compactHeader: boolean;
@@ -213,6 +218,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   hospitalLogoUrl: '',
   hospitalClues: '',
   hospitalOid: '',
+  hospitalLicenciaSanitaria: '',
+  hospitalResponsableSanitario: '',
+  hospitalCedulaResponsable: '',
+  hospitalRfc: '',
   defaultLanding: 'inicio',
   showPatientCounter: true,
   compactHeader: false,
@@ -268,6 +277,10 @@ export function getDefaultConfigForTenant(tenantId?: string): AppConfig {
         : '',
     hospitalClues: sanitizeLegacy(tenant.clues),
     hospitalOid: sanitizeLegacy(tenant.oid),
+    hospitalLicenciaSanitaria: sanitizeLegacy(tenant.licenciaSanitaria),
+    hospitalResponsableSanitario: sanitizeLegacy(tenant.responsableSanitario),
+    hospitalCedulaResponsable: sanitizeLegacy(tenant.cedulaResponsable),
+    hospitalRfc: sanitizeLegacy(tenant.rfc),
     shellPrimary: tenant.theme.primary || '',
     shellNavy: tenant.theme.navy || '',
     shellAccent: tenant.theme.accent || '',
@@ -619,6 +632,20 @@ export function useAppConfig() {
 
   useEffect(() => {
     setLoading(true);
+    const prefKey = getTenantPreferencesKey(tenantId);
+
+    // Rehidratar inmediatamente desde IndexedDB si localStorage fue purgado
+    void idbGetSetting<Partial<AppConfig>>(prefKey).then((idbVal) => {
+      if (idbVal && !localStorage.getItem(prefKey)) {
+        const rehydrated = normalizeAppConfig(idbVal, tenantId);
+        try {
+          localStorage.setItem(prefKey, JSON.stringify(rehydrated));
+        } catch {}
+        setConfig(rehydrated);
+        applyAppConfigToDom(rehydrated);
+      }
+    });
+
     const docId = getTenantFirestoreDocId(tenantId);
     const docRef = doc(db, 'settings', docId);
     const unsubscribe = onSnapshot(
@@ -628,6 +655,7 @@ export function useAppConfig() {
           const remote = normalizeAppConfig(snap.data() as Partial<AppConfig>, tenantId);
           setConfig(remote);
           applyAppConfigToDom(remote);
+          void idbSetSetting(prefKey, remote);
         } else {
           const cached = loadCachedConfig(tenantId);
           setConfig(cached);
@@ -661,11 +689,11 @@ export function useAppConfig() {
         const next = normalizeAppConfig(
           {
             ...prev,
-            hospitalDisplayName: detail.name || detail.hospitalDisplayName || prev.hospitalDisplayName,
-            hospitalTagline: detail.tagline || detail.hospitalTagline || prev.hospitalTagline,
-            hospitalAddress: detail.address || detail.hospitalAddress || prev.hospitalAddress,
-            hospitalPhone: detail.phone || detail.hospitalPhone || prev.hospitalPhone,
-            hospitalLocation: detail.location || detail.hospitalLocation || prev.hospitalLocation,
+            hospitalDisplayName: detail.name ?? detail.hospitalDisplayName ?? prev.hospitalDisplayName,
+            hospitalTagline: detail.tagline ?? detail.hospitalTagline ?? prev.hospitalTagline,
+            hospitalAddress: detail.address ?? detail.hospitalAddress ?? prev.hospitalAddress,
+            hospitalPhone: detail.phone ?? detail.hospitalPhone ?? prev.hospitalPhone,
+            hospitalLocation: detail.location ?? detail.hospitalLocation ?? prev.hospitalLocation,
             hospitalLogoUrl: detail.logoUrl ?? detail.hospitalLogoUrl ?? prev.hospitalLogoUrl,
             shellPrimary: detail.theme?.primary ?? detail.shellPrimary ?? prev.shellPrimary,
             shellNavy: detail.theme?.navy ?? detail.shellNavy ?? prev.shellNavy,
@@ -691,12 +719,14 @@ export function useAppConfig() {
 
   useEffect(() => {
     applyAppConfigToDom(config);
+    const prefKey = getTenantPreferencesKey(tenantId);
     try {
-      localStorage.setItem(getTenantPreferencesKey(tenantId), JSON.stringify(config));
+      localStorage.setItem(prefKey, JSON.stringify(config));
       if (tenantId === 'medicaciudad') {
         localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(config));
       }
     } catch {}
+    void idbSetSetting(prefKey, config);
   }, [config, tenantId]);
 
   return { config, loading, error };

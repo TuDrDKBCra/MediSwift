@@ -9,6 +9,11 @@ import {
 import { displayFolio } from './patientFolio';
 import type { Patient } from '../types';
 import { openHtmlInPrintWindow } from './printWindowHelper';
+import {
+  resolveActivePrintBranding,
+  buildConfigurableHeaderHtml,
+  buildConfigurableFooterHtml,
+} from '../types/printConfig';
 
 function escapeHtml(s: string): string {
   return s
@@ -62,13 +67,26 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
     )
     .join('');
 
+  const b = resolveActivePrintBranding();
+  const headerHtml = buildConfigurableHeaderHtml({
+    title: doc.title || 'Documento Clínico',
+    subtitle: doc.kindLabel || b.subtitle,
+    folio,
+    dateStr: when,
+    branding: b,
+  });
+  const footerHtml = buildConfigurableFooterHtml({
+    stampSeed: `DOC-${folio}`,
+    branding: b,
+  });
+
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(doc.title)} — ${escapeHtml(patient.nombre)}</title>
   <style>
-    @page { size: letter; margin: 16mm 16mm 18mm; }
+    @page { size: letter; margin: ${b.isCompact ? '10mm 12mm' : '16mm 16mm 18mm'}; }
     * { box-sizing: border-box; }
     html, body { margin: 0; background: #64748b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; }
     .chrome {
@@ -84,17 +102,8 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
     .sheet {
       width: 216mm; min-height: 279mm; margin: 16px auto; background: #fff;
       padding: 16mm 18mm 20mm; box-shadow: 0 8px 32px rgba(0,0,0,.35);
+      position: relative;
     }
-    header.hosp {
-      display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 2.5px solid #1F4E79; padding-bottom: 10px; margin-bottom: 16px; gap: 14px;
-    }
-    .hosp-left { display: flex; align-items: center; gap: 12px; }
-    .hosp-logo { height: 54px; width: auto; max-width: 190px; object-fit: contain; display: block; }
-    .hosp-info h1 { margin: 0; font-size: 13pt; font-weight: 900; color: #1F4E79; text-transform: uppercase; line-height: 1.15; }
-    .hosp-info p { margin: 2px 0 0; font-size: 8pt; color: #475569; font-weight: 600; }
-    .hosp-right { text-align: right; }
-    .hosp-badge { display: inline-block; background: #1F4E79; color: #fff; font-size: 8pt; font-weight: 800; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; }
     h2.doc { margin: 0 0 10px; font-size: 13pt; text-align: center; text-transform: uppercase; letter-spacing: .5px; color: #0f172a; }
     .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 9pt; margin-bottom: 14px; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 6px; background: #f8fafc; }
     .meta b { font-family: system-ui, sans-serif; font-size: 7.5pt; color: #475569; text-transform: uppercase; display: block; }
@@ -110,10 +119,6 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
     footer.sign { margin-top: 32px; text-align: center; font-size: 9.5pt; }
     footer.sign .line { border-top: 1.5px solid #0f172a; width: 240px; margin: 26px auto 6px; }
     .lock { font-size: 8.5pt; color: #9f1239; text-align: center; margin-top: 8px; font-family: system-ui, sans-serif; }
-    .doc-footer-static {
-      margin-top: 24px; padding-top: 8px; border-top: 1.5px solid #1F4E79;
-      text-align: center; font-size: 8pt; color: #475569; line-height: 1.4;
-    }
     @media print {
       html, body { background: #fff; }
       .chrome { display: none !important; }
@@ -128,19 +133,7 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
     <button type="button" class="btn btn-close" onclick="window.close()">Cerrar</button>
   </div>
   <article class="sheet">
-    <header class="hosp">
-      <div class="hosp-left">
-        <img src="${HOSPITAL_LOGO_BASE64}" alt="${escapeHtml(HOSPITAL_NAME)}" class="hosp-logo" />
-        <div class="hosp-info">
-          <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
-          <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
-        </div>
-      </div>
-      <div class="hosp-right">
-        <span class="hosp-badge">DOCUMENTO OFICIAL</span>
-        <div style="font-size:8pt;color:#64748b;margin-top:3px;">Folio: <strong>${escapeHtml(folio)}</strong></div>
-      </div>
-    </header>
+    ${headerHtml}
     <h2 class="doc">${escapeHtml(doc.title)}</h2>
     <div class="meta">
       <div><b>Paciente</b>${escapeHtml(patient.nombre || '—')}</div>
@@ -158,11 +151,7 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
     ${doc.lockedLabel ? `<p class="lock">${escapeHtml(doc.lockedLabel)}</p>` : ''}
     ${revHtml ? `<div class="huella"><b>Huella de cambios (bitácora de auditoría)</b><ul>${revHtml}</ul></div>` : ''}
 
-    <footer class="doc-footer-static">
-      <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
-      <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
-      <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
-    </footer>
+    ${footerHtml}
   </article>
 </body>
 </html>`;

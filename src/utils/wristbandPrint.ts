@@ -4,6 +4,7 @@ import { ageLabel } from './patientAge';
 import { formatBirthDate, formatReceptionDateTime } from './datetime';
 import { BRAND_NAME, BRAND_LOCATION, BRAND_PHONE } from '../constants/brandMeta';
 import { insurerDisplayName } from './insurerDisplay';
+import { resolveActivePrintBranding } from '../types/printConfig';
 
 function escapeHtml(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
@@ -15,6 +16,10 @@ function escapeHtml(value: string | number | null | undefined): string {
 }
 
 export function openPatientWristbandPrint(patient: Patient): Window | null {
+  const b = resolveActivePrintBranding();
+  const hospName = b.name || BRAND_NAME;
+  const hospLocation = b.address || BRAND_LOCATION;
+  const hospPhone = b.phone || BRAND_PHONE;
   const folio = displayFolio(patient);
   const edad = ageLabel(patient);
   const nacimiento = formatBirthDate(patient.fechaNacimiento);
@@ -115,7 +120,7 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
   </div>
   <div class="wristband-strip">
     <div>
-      <div class="wb-hospital">${escapeHtml(BRAND_NAME)} · ${escapeHtml(BRAND_LOCATION)}</div>
+      <div class="wb-hospital">${escapeHtml(hospName)}${hospLocation ? ` · ${escapeHtml(hospLocation)}` : ''}</div>
       <div class="wb-name">${escapeHtml(patient.nombre)}</div>
       <div class="wb-meta">
         <span>FOLIO: <strong>${escapeHtml(folio)}</strong></span>
@@ -133,9 +138,9 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
   <div class="cover-sheet">
     <div class="cover-header">
       <div>
-        <div class="cover-hosp">${escapeHtml(BRAND_NAME)}</div>
-        <div class="cover-sub">${escapeHtml(BRAND_LOCATION)} · ${escapeHtml(BRAND_PHONE)}</div>
-        <div class="cover-sub">Expediente Clínico Electrónico Hospitalario</div>
+        <div class="cover-hosp">${escapeHtml(hospName)}</div>
+        <div class="cover-sub">${escapeHtml(hospLocation)}${hospLocation && hospPhone ? ' · ' : ''}${escapeHtml(hospPhone)}</div>
+        <div class="cover-sub">${escapeHtml(b.subtitle || 'Expediente Clínico Electrónico Hospitalario')}</div>
       </div>
       <div class="cover-folio">
         <div style="font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase;">Folio Institucional</div>

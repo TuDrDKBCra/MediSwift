@@ -1,5 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
+import { tenantService } from '../../services/tenantService';
+import { idbGetSetting, idbSetSetting } from '../../services/persistentSettingsService';
 
 export type LetterMargin = 'compacto' | 'normal' | 'amplio';
 
@@ -34,11 +36,42 @@ export function LetterSheetCanvas({
   const device = useDeviceProfile();
   const [internalMargin, setInternalMargin] = useState<LetterMargin>(() => {
     try {
+      const tid = tenantService.getActiveTenant().id;
+      const scoped = localStorage.getItem(`mediswift_letter_margin:${tid}`) as LetterMargin;
+      if (scoped) return scoped;
       return (localStorage.getItem('mediswift_letter_margin') as LetterMargin) || 'normal';
     } catch {
       return 'normal';
     }
   });
+
+  // Rehidratar desde IndexedDB y reaccionar al cambio de sede
+  useEffect(() => {
+    let active = true;
+    const tid = tenantService.getActiveTenant().id;
+    void idbGetSetting<LetterMargin>(`mediswift_letter_margin:${tid}`).then((val) => {
+      if (active && val && (val === 'compacto' || val === 'normal' || val === 'amplio')) {
+        setInternalMargin(val);
+      }
+    });
+
+    const handleTenantSwitch = () => {
+      const newTid = tenantService.getActiveTenant().id;
+      const scoped = (localStorage.getItem(`mediswift_letter_margin:${newTid}`) as LetterMargin) || 'normal';
+      setInternalMargin(scoped);
+      void idbGetSetting<LetterMargin>(`mediswift_letter_margin:${newTid}`).then((val) => {
+        if (val && (val === 'compacto' || val === 'normal' || val === 'amplio')) {
+          setInternalMargin(val);
+        }
+      });
+    };
+
+    window.addEventListener('mediswift_tenant_changed', handleTenantSwitch);
+    return () => {
+      active = false;
+      window.removeEventListener('mediswift_tenant_changed', handleTenantSwitch);
+    };
+  }, []);
 
   // En móvil o tablet vertical, usar vista táctil cómoda por defecto (con opción de previsualizar hoja carta exacta)
   const [forceLetterPreview, setForceLetterPreview] = useState(false);
@@ -52,7 +85,10 @@ export function LetterSheetCanvas({
     } else {
       setInternalMargin(m);
       try {
+        const tid = tenantService.getActiveTenant().id;
+        localStorage.setItem(`mediswift_letter_margin:${tid}`, m);
         localStorage.setItem('mediswift_letter_margin', m);
+        void idbSetSetting(`mediswift_letter_margin:${tid}`, m);
       } catch {}
     }
   };

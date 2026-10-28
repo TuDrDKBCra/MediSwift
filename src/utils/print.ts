@@ -2,19 +2,43 @@ import type { Patient, Finanzas } from '../types.ts';
 import type { NotaMedicaNom004 } from '../types/nom004.ts';
 import { emptyNotaNom004 } from '../types/nom004.ts';
 import {
-  HOSPITAL_NAME,
-  HOSPITAL_TAGLINE,
-  HOSPITAL_ADDRESS,
-  HOSPITAL_PHONE,
-  HOSPITAL_LOGO_BASE64,
-  HOSPITAL_LEGAL_NOTE,
+  HOSPITAL_NAME as STATIC_HOSPITAL_NAME,
+  HOSPITAL_TAGLINE as STATIC_HOSPITAL_TAGLINE,
+  HOSPITAL_ADDRESS as STATIC_HOSPITAL_ADDRESS,
+  HOSPITAL_PHONE as STATIC_HOSPITAL_PHONE,
+  HOSPITAL_LOGO_BASE64 as STATIC_HOSPITAL_LOGO_BASE64,
+  HOSPITAL_LEGAL_NOTE as STATIC_HOSPITAL_LEGAL_NOTE,
 } from '../constants/hospitalBranding.ts';
+import {
+  resolveActivePrintBranding,
+  buildConfigurableWatermarkHtml,
+  buildConfigurableTopMarginHtml,
+} from '../types/printConfig';
 import {
   formatFechaAtencion,
   generateSoapSummary,
   soapSummaryToHtml,
 } from './generateSoapSummary.ts';
 import { openHtmlInPrintWindow } from './printWindowHelper';
+
+function getActiveHospName(): string {
+  return resolveActivePrintBranding().name || STATIC_HOSPITAL_NAME;
+}
+function getActiveHospTagline(): string {
+  return resolveActivePrintBranding().subtitle || STATIC_HOSPITAL_TAGLINE;
+}
+function getActiveHospAddress(): string {
+  return resolveActivePrintBranding().address || STATIC_HOSPITAL_ADDRESS;
+}
+function getActiveHospPhone(): string {
+  return resolveActivePrintBranding().phone || STATIC_HOSPITAL_PHONE;
+}
+function getActiveHospLogo(): string {
+  return resolveActivePrintBranding().logoUrl || STATIC_HOSPITAL_LOGO_BASE64;
+}
+function getActiveHospLegalNote(): string {
+  return resolveActivePrintBranding().footerLegalText || STATIC_HOSPITAL_LEGAL_NOTE;
+}
 
 export interface PrintPhysician {
   nombre: string;
@@ -100,9 +124,18 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
     ? options.createdAt
     : (options?.createdAt ? new Date(options.createdAt).getTime() : Date.now());
   const enableEdit = options?.enableInlineEdit !== false;
+  const b = resolveActivePrintBranding();
+  const watermarkHtml = buildConfigurableWatermarkHtml(b);
+  const topSpacerHtml = buildConfigurableTopMarginHtml(b);
 
   return `
   <style>
+    :root { --msw-print-accent: ${escapeHtml(b.accentColor)}; }
+    .header, .rx-header, .doc-footer-static { border-color: ${escapeHtml(b.accentColor)} !important; }
+    .hosp-info h1, .rx-hosp-info .rx-hospital, .box-title, .rx-body-title, .rx-copy-label, .sec-title { color: ${escapeHtml(b.accentColor)} !important; }
+    .rx-copy-label { border-color: ${escapeHtml(b.accentColor)} !important; }
+    ${b.headerLayout === 'centered' ? '.header, .rx-header { flex-direction: column !important; text-align: center !important; } .header-left, .rx-header-left { flex-direction: column !important; justify-content: center !important; }' : ''}
+    ${b.isPreprinted ? '.header-left, .rx-header-left { display: none !important; }' : !b.showLogo ? '.hosp-logo, .rx-logo { display: none !important; }' : ''}
     .editing-active .editable-clinical-data {
       outline: 1.5px dashed #0284c7 !important;
       background-color: rgba(2, 132, 199, 0.06) !important;
@@ -418,7 +451,9 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
         }, 4500);
       }
     }
-  </script>`;
+  </script>
+  ${watermarkHtml}
+  ${topSpacerHtml}`;
 }
 
 export function printClinicalDocument(
@@ -433,8 +468,8 @@ export function printClinicalDocument(
     return;
   }
 
-  const logoImg = logoSrc || HOSPITAL_LOGO_BASE64;
-  const logoBlock = `<img src="${logoImg}" alt="${HOSPITAL_NAME}" class="hosp-logo" />`;
+  const logoImg = logoSrc || getActiveHospLogo();
+  const logoBlock = `<img src="${logoImg}" alt="${escapeHtml(getActiveHospName())}" class="hosp-logo" />`;
 
   win.document.write(`<!DOCTYPE html>
 <html lang="es">
@@ -546,8 +581,8 @@ export function printClinicalDocument(
     <div class="header-left">
       ${logoBlock}
       <div class="hosp-info">
-        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
-        <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
+        <h1>${escapeHtml(getActiveHospName())}</h1>
+        <p>${escapeHtml(getActiveHospTagline())}</p>
       </div>
     </div>
     <div class="header-right">
@@ -563,9 +598,9 @@ export function printClinicalDocument(
   </div>
 
   <footer class="doc-footer-static">
-    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
-    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
-    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+    <div><strong>${escapeHtml(getActiveHospName())}</strong> · ${escapeHtml(getActiveHospTagline())}</div>
+    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(getActiveHospAddress())} · ${escapeHtml(getActiveHospPhone())}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(getActiveHospLegalNote())}</div>
   </footer>
 </body>
 </html>`);
@@ -594,8 +629,8 @@ export function printResumenDerechohabiencia(
     ? `<div class="rm-prose">${htmlBody}</div>`
     : soapSummaryToHtml(paragraphs);
 
-  const logoImg = logoSrc || HOSPITAL_LOGO_BASE64;
-  const logoBlock = `<img src="${logoImg}" alt="${HOSPITAL_NAME}" class="hosp-logo" />`;
+  const logoImg = logoSrc || getActiveHospLogo();
+  const logoBlock = `<img src="${logoImg}" alt="${escapeHtml(getActiveHospName())}" class="hosp-logo" />`;
 
   win.document.write(`<!DOCTYPE html>
 <html lang="es">
@@ -756,8 +791,8 @@ export function printResumenDerechohabiencia(
     <div class="header-left">
       ${logoBlock}
       <div class="hosp-info">
-        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
-        <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
+        <h1>${escapeHtml(getActiveHospName())}</h1>
+        <p>${escapeHtml(getActiveHospTagline())}</p>
       </div>
     </div>
     <div class="header-right">
@@ -786,9 +821,9 @@ export function printResumenDerechohabiencia(
   ${buildResumenSignatureBlock(physician)}
 
   <footer class="doc-footer-static">
-    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
-    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
-    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+    <div><strong>${escapeHtml(getActiveHospName())}</strong> · ${escapeHtml(getActiveHospTagline())}</div>
+    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(getActiveHospAddress())} · ${escapeHtml(getActiveHospPhone())}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(getActiveHospLegalNote())}</div>
   </footer>
 </body>
 </html>`);
@@ -807,8 +842,8 @@ function buildRecetaSlipHtml(
   logoSrc: string | undefined,
   copyLabel: string,
 ): string {
-  const logoImg = logoSrc || HOSPITAL_LOGO_BASE64;
-  const logo = `<img src="${logoImg}" alt="${HOSPITAL_NAME}" class="rx-logo" />`;
+  const logoImg = logoSrc || getActiveHospLogo();
+  const logo = `<img src="${logoImg}" alt="${escapeHtml(getActiveHospName())}" class="rx-logo" />`;
 
   const physicianBlock = `<div class="rx-physician">${buildPhysicianSignContent(
     physician,
@@ -822,8 +857,8 @@ function buildRecetaSlipHtml(
         <div class="rx-header-left">
           ${logo}
           <div class="rx-hosp-info">
-            <div class="rx-hospital">${escapeHtml(HOSPITAL_NAME)}</div>
-            <div class="rx-tagline">${escapeHtml(HOSPITAL_TAGLINE)}</div>
+            <div class="rx-hospital">${escapeHtml(getActiveHospName())}</div>
+            <div class="rx-tagline">${escapeHtml(getActiveHospTagline())}</div>
           </div>
         </div>
         <div class="rx-title">Receta Médica</div>
@@ -842,7 +877,7 @@ function buildRecetaSlipHtml(
       </div>
       ${physicianBlock}
       <footer class="rx-footer">
-        <div>${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
+        <div>${escapeHtml(getActiveHospAddress())} · ${escapeHtml(getActiveHospPhone())}</div>
       </footer>
     </section>`;
 }
@@ -1069,8 +1104,8 @@ export function printTriageSheet(
   if (!win) return;
 
   const signos = patient.signosVitales || {};
-  const logoImg = logoUrl || HOSPITAL_LOGO_BASE64;
-  const logo = `<img src="${logoImg}" alt="${HOSPITAL_NAME}" class="hosp-logo" />`;
+  const logoImg = logoUrl || getActiveHospLogo();
+  const logo = `<img src="${logoImg}" alt="${escapeHtml(getActiveHospName())}" class="hosp-logo" />`;
 
   // PAM & Shock index
   let pam = '—';
@@ -1165,8 +1200,8 @@ export function printTriageSheet(
     <div class="header-left">
       ${logo}
       <div class="hosp-info">
-        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
-        <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
+        <h1>${escapeHtml(getActiveHospName())}</h1>
+        <p>${escapeHtml(getActiveHospTagline())}</p>
       </div>
     </div>
     <div class="title">Evaluación Inicial de Triage y Signos Vitales</div>
@@ -1215,9 +1250,9 @@ export function printTriageSheet(
   </div>
 
   <footer class="doc-footer-static">
-    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
-    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
-    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+    <div><strong>${escapeHtml(getActiveHospName())}</strong> · ${escapeHtml(getActiveHospTagline())}</div>
+    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(getActiveHospAddress())} · ${escapeHtml(getActiveHospPhone())}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(getActiveHospLegalNote())}</div>
   </footer>
 </body>
 </html>`);
@@ -1238,8 +1273,8 @@ export function printAccountStatement(
   const totalCargos = (finanzas.cargos || []).reduce((s, c) => s + Number(c.monto || 0), 0);
   const totalAbonos = (finanzas.abonos || []).reduce((s, a) => s + Number(a.monto || 0), 0);
   const saldoRestante = finanzas.montoInicial - totalCargos + totalAbonos;
-  const logoImg = logoUrl || HOSPITAL_LOGO_BASE64;
-  const logo = `<img src="${logoImg}" alt="${HOSPITAL_NAME}" class="hosp-logo" />`;
+  const logoImg = logoUrl || getActiveHospLogo();
+  const logo = `<img src="${logoImg}" alt="${escapeHtml(getActiveHospName())}" class="hosp-logo" />`;
 
   win.document.write(`<!DOCTYPE html>
 <html lang="es">
@@ -1322,8 +1357,8 @@ export function printAccountStatement(
     <div class="header-left">
       ${logo}
       <div class="hosp-info">
-        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
-        <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
+        <h1>${escapeHtml(getActiveHospName())}</h1>
+        <p>${escapeHtml(getActiveHospTagline())}</p>
       </div>
     </div>
     <div class="title">Estado de Cuenta Hospitalario</div>
@@ -1416,9 +1451,9 @@ export function printAccountStatement(
   </div>
 
   <footer class="doc-footer-static">
-    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
-    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
-    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+    <div><strong>${escapeHtml(getActiveHospName())}</strong> · ${escapeHtml(getActiveHospTagline())}</div>
+    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(getActiveHospAddress())} · ${escapeHtml(getActiveHospPhone())}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(getActiveHospLegalNote())}</div>
   </footer>
 </body>
 </html>`);
@@ -1444,8 +1479,8 @@ export function printHospitalReceipt(
   const totalAbonos = (finanzas.abonos || []).reduce((s, a) => s + Number(a.monto || 0), 0);
   const montoAutorizado = Number(finanzas.montoInicial || 0);
   const saldoRestante = montoAutorizado > 0 ? (montoAutorizado - totalCargos + totalAbonos) : (totalCargos - totalAbonos);
-  const logoImg = logoUrl || HOSPITAL_LOGO_BASE64;
-  const logo = `<img src="${logoImg}" alt="${HOSPITAL_NAME}" class="hosp-logo" />`;
+  const logoImg = logoUrl || getActiveHospLogo();
+  const logo = `<img src="${logoImg}" alt="${escapeHtml(getActiveHospName())}" class="hosp-logo" />`;
   const formattedDate = new Date().toLocaleString('es-MX', {
     dateStyle: 'long',
     timeStyle: 'short',
@@ -1631,8 +1666,8 @@ export function printHospitalReceipt(
     <div class="header-left">
       ${logo}
       <div class="hosp-info">
-        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
-        <p>${escapeHtml(HOSPITAL_TAGLINE)} · ${escapeHtml(HOSPITAL_ADDRESS)} · Tel. ${escapeHtml(HOSPITAL_PHONE)}</p>
+        <h1>${escapeHtml(getActiveHospName())}</h1>
+        <p>${escapeHtml(getActiveHospTagline())} · ${escapeHtml(getActiveHospAddress())} · Tel. ${escapeHtml(getActiveHospPhone())}</p>
       </div>
     </div>
     <div class="recibo-badge">
@@ -1732,7 +1767,7 @@ export function printHospitalReceipt(
     <div class="sign-box">
       <div class="sign-line"></div>
       <div class="sign-title">Caja / Cobranza Hospitalaria</div>
-      <div class="sign-subtitle">${escapeHtml(HOSPITAL_NAME)}</div>
+      <div class="sign-subtitle">${escapeHtml(getActiveHospName())}</div>
     </div>
     <div class="sign-box">
       <div class="sign-line"></div>
@@ -1742,9 +1777,9 @@ export function printHospitalReceipt(
   </div>
 
   <footer class="doc-footer-static">
-    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
-    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
-    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+    <div><strong>${escapeHtml(getActiveHospName())}</strong> · ${escapeHtml(getActiveHospTagline())}</div>
+    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(getActiveHospAddress())} · ${escapeHtml(getActiveHospPhone())}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(getActiveHospLegalNote())}</div>
   </footer>
 </body>
 </html>`);
@@ -1851,11 +1886,11 @@ function nom024Header(title: string, subtitle: string, logoSrc: string, patientI
   return `
   <div class="header">
     <div class="header-left">
-      <img src="${logoSrc}" alt="${HOSPITAL_NAME}" class="hosp-logo" />
+      <img src="${logoSrc}" alt="${escapeHtml(getActiveHospName())}" class="hosp-logo" />
       <div class="hosp-info">
-        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
-        <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
-        <p>${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</p>
+        <h1>${escapeHtml(getActiveHospName())}</h1>
+        <p>${escapeHtml(getActiveHospTagline())}</p>
+        <p>${escapeHtml(getActiveHospAddress())} · ${escapeHtml(getActiveHospPhone())}</p>
       </div>
     </div>
     <div class="header-right">
@@ -1905,8 +1940,8 @@ function nom024SignBlock(physician?: PrintPhysician, hint2?: string): string {
 function nom024Footer(): string {
   return `
   <footer class="doc-footer">
-    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
-    <div style="font-size:7pt;color:#94a3b8;margin-top:1px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
+    <div><strong>${escapeHtml(getActiveHospName())}</strong> · ${escapeHtml(getActiveHospTagline())}</div>
+    <div style="font-size:7pt;color:#94a3b8;margin-top:1px;text-transform:uppercase;">${escapeHtml(getActiveHospLegalNote())}</div>
   </footer>`;
 }
 
@@ -1948,7 +1983,7 @@ export function printHojaIndicaciones(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = logoUrl || getActiveHospLogo();
   const o = opts || {};
   const blankRows = o.blankRows ?? 5;
 
@@ -2055,7 +2090,7 @@ export function printNotaEvolucion(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = logoUrl || getActiveHospLogo();
   const o = opts || {};
   const field = (label: string, val?: string, rows = 3) => {
     if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
@@ -2132,7 +2167,7 @@ export function printNotaInterconsulta(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = logoUrl || getActiveHospLogo();
   const o = opts || {};
   const field = (label: string, val?: string, rows = 2) => {
     if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
@@ -2199,7 +2234,7 @@ export function printNotaValoracion(
   physician?: PrintPhysician,
   variant?: { title?: string; subtitle?: string },
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = logoUrl || getActiveHospLogo();
   const n: NotaMedicaNom004 = { ...emptyNotaNom004(), ...nota };
   const title = variant?.title || 'Nota de Valoración Inicial';
   const subtitle = variant?.subtitle || 'Historia Clínica y Valoración de Ingreso';
@@ -2322,7 +2357,7 @@ export function printNotaEgreso(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = logoUrl || getActiveHospLogo();
   const o = opts || {};
   const field = (label: string, val?: string, rows = 2) => {
     if (val?.trim()) return `<div class="field-label">${label}</div><div class="filled-text">${escapeHtml(val)}</div>`;
@@ -2391,7 +2426,7 @@ export function printConsentimientoInformado(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = logoUrl || getActiveHospLogo();
   const o = opts || {};
   const proc = o.procedimiento || '_______________________________________________';
   const resp = o.nombreResponsable || patient.nombre;
@@ -2467,7 +2502,7 @@ export function printHojaEnfermeria(
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = logoUrl || getActiveHospLogo();
   const o = opts || {};
   const blankRows = o.blankRows ?? 14;
   const turnos = ['Matutino', 'Vespertino', 'Nocturno'];
@@ -2561,7 +2596,7 @@ export function printNotaQuirurgica(
   physician?: PrintPhysician,
   anestesiologo?: PrintPhysician,
 ): void {
-  const logo = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo = logoUrl || getActiveHospLogo();
   const o = opts || {};
   const tipo = o.tipo || 'Quirúrgica';
   const field = (label: string, val?: string, rows = 2) => {
@@ -2659,7 +2694,7 @@ function printMediaCartaHorizontalDocument(
   docType: 'solicitud_laboratorio' | 'solicitud_imagenologia' = 'solicitud_laboratorio',
   createdAt?: string | number,
 ): void {
-  const logoSrc = logoUrl || HOSPITAL_LOGO_BASE64;
+  const logoSrc = logoUrl || getActiveHospLogo();
   const fecha = new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
   const edad = patient.edad ? `${patient.edad} años` : '—';
   const sexo = patient.sexo || '—';
@@ -2672,7 +2707,7 @@ function printMediaCartaHorizontalDocument(
   const physicianName = physician?.nombre || 'Médico Tratante';
   const physicianMeta = physician?.cedulaProfesional
     ? `Cédula: ${escapeHtml(physician.cedulaProfesional)}${physician.especialidad ? ' · ' + escapeHtml(physician.especialidad) : ''}`
-    : (physician?.especialidad ? escapeHtml(physician.especialidad) : escapeHtml(HOSPITAL_NAME));
+    : (physician?.especialidad ? escapeHtml(physician.especialidad) : escapeHtml(getActiveHospName()));
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -2909,10 +2944,10 @@ function printMediaCartaHorizontalDocument(
     <!-- Encabezado -->
     <div class="header-row">
       <div class="brand-group">
-        <img src="${logoSrc}" class="logo" alt="${escapeHtml(HOSPITAL_NAME)}" />
+        <img src="${logoSrc}" class="logo" alt="${escapeHtml(getActiveHospName())}" />
         <div>
-          <div class="hosp-title">${escapeHtml(HOSPITAL_NAME)}</div>
-          <div class="hosp-sub">${escapeHtml(HOSPITAL_TAGLINE)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
+          <div class="hosp-title">${escapeHtml(getActiveHospName())}</div>
+          <div class="hosp-sub">${escapeHtml(getActiveHospTagline())} · ${escapeHtml(getActiveHospPhone())}</div>
         </div>
       </div>
       <div class="doc-badge-col">
@@ -2944,7 +2979,7 @@ function printMediaCartaHorizontalDocument(
     <!-- Pie y Firma -->
     <div class="bottom-bar">
       <div class="legal-footer">
-        <strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_ADDRESS)}<br>
+        <strong>${escapeHtml(getActiveHospName())}</strong> · ${escapeHtml(getActiveHospAddress())}<br>
         Expediente Clínico Electrónico
       </div>
       <div class="sign-container">

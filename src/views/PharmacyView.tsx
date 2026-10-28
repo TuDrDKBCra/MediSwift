@@ -20,6 +20,14 @@ import {
 import { openUrlPreview } from '../utils/filePreview';
 import { escapeHtml, buildPrintToolbar } from '../utils/clinicalPrint';
 import { logClinicalEvent } from '../services/clinicalAuditService';
+import { tenantService } from '../services/tenantService';
+import { idbGetSetting, idbSetSetting, persistMultiLayerSetting, fetchSettingFromCloudOrIdb } from '../services/persistentSettingsService';
+import {
+  resolveActivePrintBranding,
+  buildConfigurableWatermarkHtml,
+  buildConfigurableTopMarginHtml,
+  buildConfigurableFooterHtml,
+} from '../types/printConfig';
 
 interface Props {
   theme: Theme;
@@ -119,15 +127,74 @@ export function PharmacyView({
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  // Umbral configurable por usuario de farmacia (almacenado en localStorage)
+  // Umbral configurable por usuario de farmacia (aislado por clínica/tenant e imborrable)
   const [alertDaysThreshold, setAlertDaysThreshold] = useState<number>(() => {
+    const tid = tenantService.getActiveTenant().id;
+    const scoped = localStorage.getItem(`mediswift_pharmacy_alert_days:${tid}`);
+    if (scoped) return Number(scoped) || 30;
     const saved = localStorage.getItem('mediswift_pharmacy_alert_days');
     return saved ? Number(saved) || 30 : 30;
   });
 
+  // Rehidratación asíncrona desde IndexedDB o Firestore al montar o cambiar de sede
+  useEffect(() => {
+    let active = true;
+    const tid = tenantService.getActiveTenant().id;
+    void (async () => {
+      const idbVal = await idbGetSetting<number>(`mediswift_pharmacy_alert_days:${tid}`);
+      if (active && typeof idbVal === 'number' && idbVal > 0) {
+        setAlertDaysThreshold(idbVal);
+        localStorage.setItem(`mediswift_pharmacy_alert_days:${tid}`, String(idbVal));
+        return;
+      }
+      const cloudVal = await fetchSettingFromCloudOrIdb<{ alertDaysThreshold?: number }>({
+        localKey: `mediswift_pharmacy_alert_days:${tid}`,
+        firestoreDocId: `pharmacy_config_${tid}`,
+        extractFromFirestore: (d) => (typeof d.alertDaysThreshold === 'number' ? { alertDaysThreshold: d.alertDaysThreshold } : null),
+      });
+      if (active && cloudVal?.alertDaysThreshold) {
+        setAlertDaysThreshold(cloudVal.alertDaysThreshold);
+        localStorage.setItem(`mediswift_pharmacy_alert_days:${tid}`, String(cloudVal.alertDaysThreshold));
+        void idbSetSetting(`mediswift_pharmacy_alert_days:${tid}`, cloudVal.alertDaysThreshold);
+      }
+    })();
+
+    const handleTenantSwitch = () => {
+      const newTid = tenantService.getActiveTenant().id;
+      const scoped = localStorage.getItem(`mediswift_pharmacy_alert_days:${newTid}`);
+      if (scoped) {
+        setAlertDaysThreshold(Number(scoped) || 30);
+      }
+      void (async () => {
+        const idbVal = await idbGetSetting<number>(`mediswift_pharmacy_alert_days:${newTid}`);
+        if (typeof idbVal === 'number' && idbVal > 0) {
+          setAlertDaysThreshold(idbVal);
+        }
+      })();
+    };
+
+    window.addEventListener('mediswift_tenant_changed', handleTenantSwitch);
+    return () => {
+      active = false;
+      window.removeEventListener('mediswift_tenant_changed', handleTenantSwitch);
+    };
+  }, []);
+
   const handleThresholdChange = (days: number) => {
+    const tid = tenantService.getActiveTenant().id;
     setAlertDaysThreshold(days);
+    localStorage.setItem(`mediswift_pharmacy_alert_days:${tid}`, String(days));
     localStorage.setItem('mediswift_pharmacy_alert_days', String(days));
+    void idbSetSetting(`mediswift_pharmacy_alert_days:${tid}`, days);
+    void persistMultiLayerSetting({
+      localKey: `mediswift_pharmacy_alert_days:${tid}`,
+      firestoreDocId: `pharmacy_config_${tid}`,
+      value: {
+        alertDaysThreshold: days,
+        tenantId: tid,
+        updatedAt: new Date().toISOString(),
+      },
+    });
     onNotify?.(`Umbral de alerta de caducidad configurado a ${days} días`, 'success');
   };
 
@@ -349,18 +416,19 @@ export function PharmacyView({
                     const d = parseExpirationDays(m.fechaCaducidad);
                     return d !== null && d <= alertDaysThreshold;
                   });
+                  const branding = resolveActivePrintBranding();
                   win.document.write(`<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Reporte de Inventario de Farmacia — ${HOSPITAL_NAME}</title>
+  <title>Reporte de Inventario de Farmacia — ${escapeHtml(branding.name)}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; color: #0f172a; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: ${branding.isCompact ? '12px' : branding.isPreprinted ? '0 16px 16px 16px' : '20px'}; color: #0f172a; position: relative; }
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 2.5px solid #1F4E79;
+      border-bottom: 2.5px solid ${branding.accentColor || '#1F4E79'};
       padding-bottom: 10px;
       margin-bottom: 16px;
       gap: 14px;
@@ -380,7 +448,7 @@ export function PharmacyView({
     .hosp-info h1 {
       font-size: 13pt;
       font-weight: 900;
-      color: #1F4E79;
+      color: ${branding.accentColor || '#1F4E79'};
       margin: 0;
       text-transform: uppercase;
       line-height: 1.15;
@@ -395,22 +463,13 @@ export function PharmacyView({
     .title { font-size: 12pt; font-weight: 800; color: #0f172a; text-transform: uppercase; }
     .stats { display: flex; justify-content: space-around; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 16px; }
     .stat-item { text-align: center; }
-    .stat-val { font-size: 13pt; font-weight: 800; color: #1F4E79; }
+    .stat-val { font-size: 13pt; font-weight: 800; color: ${branding.accentColor || '#1F4E79'}; }
     .stat-lbl { font-size: 7.5pt; color: #64748b; text-transform: uppercase; }
     table { width: 100%; border-collapse: collapse; font-size: 8pt; }
     th { text-align: left; background: #f1f5f9; padding: 5px 6px; border-bottom: 2px solid #cbd5e1; font-size: 7pt; text-transform: uppercase; }
     td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; }
     .badge-vencido { color: #dc2626; font-weight: bold; background: #fee2e2; }
     .badge-alerta { color: #d97706; font-weight: bold; background: #fef3c7; }
-    .doc-footer-static {
-      margin-top: 24px;
-      padding-top: 8px;
-      border-top: 1.5px solid #1F4E79;
-      text-align: center;
-      font-size: 8pt;
-      color: #475569;
-      line-height: 1.4;
-    }
     @media print {
       body { padding: 0; }
       .no-print { display: none !important; }
@@ -419,18 +478,20 @@ export function PharmacyView({
 </head>
 <body>
   ${buildPrintToolbar('Inventario de Farmacia y Caducidades')}
+  ${buildConfigurableTopMarginHtml(branding)}
+  ${buildConfigurableWatermarkHtml(branding)}
 
   <div class="header">
     <div class="header-left">
-      <img src="${HOSPITAL_LOGO_BASE64}" alt="${HOSPITAL_NAME}" class="hosp-logo" />
+      ${branding.showLogo && branding.logoUrl ? `<img src="${branding.logoUrl}" alt="${escapeHtml(branding.name)}" class="hosp-logo" />` : ''}
       <div class="hosp-info">
-        <h1>${escapeHtml(HOSPITAL_NAME)}</h1>
-        <p>${escapeHtml(HOSPITAL_TAGLINE)}</p>
+        <h1>${escapeHtml(branding.name)}</h1>
+        <p>${escapeHtml(branding.subtitle || '')}</p>
       </div>
     </div>
     <div class="header-right">
-      <div class="title">Inventario de Farmacia y Caducidades</div>
-      <div style="font-size:7.5pt;color:#64748b;margin-top:2px;">Emisión: ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')} · Alerta: ≤${alertDaysThreshold} días</div>
+      <div class="title" style="color:${branding.accentColor || '#1F4E79'};">Inventario de Farmacia y Caducidades</div>
+      <div style="font-size:7.5pt;color:#64748b;margin-top:2px;">Emisión: ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')} · Alerta: ≤${alertDaysThreshold} días · Sede: ${escapeHtml(branding.name)}</div>
     </div>
   </div>
 
@@ -473,11 +534,7 @@ export function PharmacyView({
     </tbody>
   </table>
 
-  <footer class="doc-footer-static">
-    <div><strong>${escapeHtml(HOSPITAL_NAME)}</strong> · ${escapeHtml(HOSPITAL_TAGLINE)}</div>
-    <div style="font-size:7.5pt;color:#64748b;margin-top:1px;">${escapeHtml(HOSPITAL_ADDRESS)} · ${escapeHtml(HOSPITAL_PHONE)}</div>
-    <div style="font-size:7pt;color:#94a3b8;margin-top:2px;text-transform:uppercase;">${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div>
-  </footer>
+  ${buildConfigurableFooterHtml({ branding })}
 </body>
 </html>`);
                   win.document.close();

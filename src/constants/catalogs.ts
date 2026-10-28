@@ -1,3 +1,11 @@
+import { tenantService } from '../services/tenantService';
+import {
+  cleanFirestoreData,
+  idbGetSetting,
+  idbSetSetting,
+  persistMultiLayerSetting,
+} from '../services/persistentSettingsService';
+
 export const ESTUDIOS_LAB = [
   'Biometría Hemática',
   'Química Sanguínea 6 elementos',
@@ -94,12 +102,23 @@ export const ESPECIALIDADES_CATALOGO_COMPLETO: EspecialidadItem[] = [
 
 const ESPECIALIDADES_STORAGE_KEY = 'mediswift_especialidades_activas_v1';
 
-export function getActiveEspecialidades(): string[] {
+export function getActiveEspecialidades(tenantId?: string): string[] {
+  const targetId = tenantId || tenantService.getActiveTenant().id;
+  const key = `${ESPECIALIDADES_STORAGE_KEY}:${targetId}`;
   try {
-    const raw = localStorage.getItem(ESPECIALIDADES_STORAGE_KEY);
+    const raw = localStorage.getItem(key) || localStorage.getItem(ESPECIALIDADES_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } else {
+      void idbGetSetting<string[]>(key).then((idbVal) => {
+        if (Array.isArray(idbVal) && idbVal.length > 0) {
+          try {
+            localStorage.setItem(key, JSON.stringify(idbVal));
+            window.dispatchEvent(new CustomEvent('mediswift_especialidades_changed', { detail: idbVal }));
+          } catch {}
+        }
+      });
     }
   } catch {
     /* fallback to defaults */
@@ -107,11 +126,20 @@ export function getActiveEspecialidades(): string[] {
   return [...ESPECIALIDADES_ACTIVAS_DEFAULT];
 }
 
-export function saveActiveEspecialidades(list: string[]): void {
+export function saveActiveEspecialidades(list: string[], tenantId?: string): void {
+  const targetId = tenantId || tenantService.getActiveTenant().id;
+  const key = `${ESPECIALIDADES_STORAGE_KEY}:${targetId}`;
   try {
-    localStorage.setItem(ESPECIALIDADES_STORAGE_KEY, JSON.stringify(list));
-    // Emitir evento para actualización inmediata en todas las vistas abiertas
-    window.dispatchEvent(new CustomEvent('mediswift_especialidades_changed', { detail: list }));
+    const cleaned = cleanFirestoreData(list);
+    localStorage.setItem(key, JSON.stringify(cleaned));
+    localStorage.setItem(ESPECIALIDADES_STORAGE_KEY, JSON.stringify(cleaned));
+    void idbSetSetting(key, cleaned);
+    void persistMultiLayerSetting({
+      localKey: key,
+      firestoreDocId: `catalogs_especialidades_${targetId}`,
+      value: { list: cleaned, tenantId: targetId },
+    });
+    window.dispatchEvent(new CustomEvent('mediswift_especialidades_changed', { detail: cleaned }));
   } catch {
     /* ignore storage quota */
   }
@@ -133,9 +161,11 @@ export const ASEGURADORAS_DEFAULT = [
   'Consultas privadas',
 ] as const;
 
-export function getActiveAseguradoras(): string[] {
+export function getActiveAseguradoras(tenantId?: string): string[] {
+  const targetId = tenantId || tenantService.getActiveTenant().id;
+  const key = `${ASEGURADORAS_STORAGE_KEY}:${targetId}`;
   try {
-    const raw = localStorage.getItem(ASEGURADORAS_STORAGE_KEY);
+    const raw = localStorage.getItem(key) || localStorage.getItem(ASEGURADORAS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -161,6 +191,15 @@ export function getActiveAseguradoras(): string[] {
         ASEGURADORAS_DEFAULT.forEach((d) => set.add(d));
         return Array.from(set);
       }
+    } else {
+      void idbGetSetting<string[]>(key).then((idbVal) => {
+        if (Array.isArray(idbVal) && idbVal.length > 0) {
+          try {
+            localStorage.setItem(key, JSON.stringify(idbVal));
+            window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: idbVal }));
+          } catch {}
+        }
+      });
     }
   } catch {
     /* fallback to defaults */
@@ -168,7 +207,9 @@ export function getActiveAseguradoras(): string[] {
   return [...ASEGURADORAS_DEFAULT];
 }
 
-export function saveActiveAseguradoras(list: string[]): void {
+export function saveActiveAseguradoras(list: string[], tenantId?: string): void {
+  const targetId = tenantId || tenantService.getActiveTenant().id;
+  const key = `${ASEGURADORAS_STORAGE_KEY}:${targetId}`;
   try {
     const cleaned = list.filter((item) => {
       const s = String(item).toLowerCase().trim();
@@ -188,20 +229,28 @@ export function saveActiveAseguradoras(list: string[]): void {
         s !== 'seguros inbursa'
       );
     });
+    localStorage.setItem(key, JSON.stringify(cleaned));
     localStorage.setItem(ASEGURADORAS_STORAGE_KEY, JSON.stringify(cleaned));
+    void idbSetSetting(key, cleaned);
+    void persistMultiLayerSetting({
+      localKey: key,
+      firestoreDocId: `catalogs_aseguradoras_${targetId}`,
+      value: { list: cleaned, tenantId: targetId },
+    });
     window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: cleaned }));
   } catch {
     /* ignore storage quota */
   }
 }
 
-export function addActiveAseguradora(nombre: string): string[] {
-  const current = getActiveAseguradoras();
+export function addActiveAseguradora(nombre: string, tenantId?: string): string[] {
+  const targetId = tenantId || tenantService.getActiveTenant().id;
+  const current = getActiveAseguradoras(targetId);
   const trimmed = nombre.trim();
   if (!trimmed) return current;
   if (!current.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
     const next = [...current, trimmed];
-    saveActiveAseguradoras(next);
+    saveActiveAseguradoras(next, targetId);
     return next;
   }
   return current;

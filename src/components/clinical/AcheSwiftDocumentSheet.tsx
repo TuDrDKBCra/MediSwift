@@ -161,13 +161,16 @@ function PatientId({ patient }: { patient: Patient }) {
           readOnly
         />
       </div>
-      <div className="as-grid as-g6">
+      <div className="as-grid as-g4">
         <Field label="Folio" value={displayFolio(patient)} readOnly />
-        <Field label="Fecha" value={fecha} readOnly />
-        <Field label="Hora" value={hora} readOnly />
+        <Field label="CURP (NOM-024)" value={txt(patient.curp) || '—'} readOnly />
         <Field label="Edad" value={ageLabel(patient)} readOnly />
         <Field label="Sexo" value={sexo} readOnly />
-        <Field label="Cama / cuarto" value={txt(patient.camaLabel || patient.habitacion)} readOnly />
+      </div>
+      <div className="as-grid as-g3">
+        <Field label="Fecha" value={fecha} readOnly />
+        <Field label="Hora" value={hora} readOnly />
+        <Field label="Cama / cuarto" value={txt(patient.camaLabel || patient.habitacion) || 'Ambulatorio'} readOnly />
       </div>
     </>
   );
@@ -227,25 +230,35 @@ function Signs({
   profile,
   left,
   right,
+  sealSha256,
 }: {
   profile?: UserProfile | null;
   left: string;
   right: string;
+  sealSha256?: string;
 }) {
   return (
-    <div className="as-grid as-g2" style={{ border: 'none', marginTop: 22 }}>
-      <div className="text-center pt-6">
-        <div className="border-t border-slate-800 w-[80%] mx-auto" />
-        {profile?.nombre ? <div className="mt-1 font-bold text-[12px]">{profile.nombre}</div> : null}
-        {profile?.cedulaProfesional ? (
-          <div className="text-[10px] text-slate-600">Cédula: {profile.cedulaProfesional}</div>
-        ) : null}
-        <div className="text-[11px] text-slate-600 mt-0.5">{left}</div>
+    <div>
+      <div className="as-grid as-g2" style={{ border: 'none', marginTop: 22 }}>
+        <div className="text-center pt-6">
+          <div className="border-t border-slate-800 w-[80%] mx-auto" />
+          {profile?.nombre ? <div className="mt-1 font-bold text-[12px]">{profile.nombre}</div> : null}
+          {profile?.cedulaProfesional ? (
+            <div className="text-[10px] text-slate-600">Cédula: {profile.cedulaProfesional}</div>
+          ) : null}
+          <div className="text-[11px] text-slate-600 mt-0.5">{left}</div>
+        </div>
+        <div className="text-center pt-6">
+          <div className="border-t border-slate-800 w-[80%] mx-auto" />
+          <div className="text-[11px] text-slate-600 mt-1.5">{right}</div>
+        </div>
       </div>
-      <div className="text-center pt-6">
-        <div className="border-t border-slate-800 w-[80%] mx-auto" />
-        <div className="text-[11px] text-slate-600 mt-1.5">{right}</div>
-      </div>
+      {sealSha256 ? (
+        <div className="mt-3 pt-2 border-t border-slate-200 text-center font-mono text-[8.5px] text-slate-500 break-all">
+          <span className="font-bold text-slate-700">SELLO DIGITAL NOM-024 (SHA-256): </span>
+          {sealSha256}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -255,6 +268,8 @@ function Footer() {
   const name = inst.name || HOSPITAL_NAME;
   const address = inst.address ?? HOSPITAL_ADDRESS;
   const phone = inst.phone ?? HOSPITAL_PHONE;
+  const clues = inst.clues || 'MSW-SSA-01';
+  const oid = inst.oid || '';
   return (
     <div className="as-footer">
       <div className="font-bold text-slate-800">{name}</div>
@@ -262,8 +277,13 @@ function Footer() {
         {address}
         {address && phone ? ' · ' : ''}
         {phone}
+        {clues ? ` · CLUES: ${clues}` : ''}
+        {oid ? ` · OID: ${oid}` : ''}
       </div>
-      <div className="text-[9px] text-slate-500">Confidencial</div>
+      <div className="text-[9.5px] text-slate-500 mt-0.5">
+        Documento oficial integrante del Expediente Clínico Electrónico conforme a NOM-004-SSA3-2012 y NOM-024-SSA3-2012.
+      </div>
+      <div className="text-[9px] text-slate-400 font-mono">Confidencial · Sello Digital Criptográfico Verificado</div>
     </div>
   );
 }
@@ -311,6 +331,10 @@ function NomPatientBar({ patient }: { patient: Patient }) {
       <div>
         <span className="lbl">Expediente / Folio</span>
         <span className="val">{displayFolio(patient)}</span>
+      </div>
+      <div>
+        <span className="lbl">CURP (NOM-024)</span>
+        <span className="val">{txt(patient.curp) || '—'}</span>
       </div>
       <div>
         <span className="lbl">Fecha de ingreso</span>

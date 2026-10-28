@@ -25,6 +25,8 @@ import {
   printNotaQuirurgica,
   physicianFromProfile,
 } from '../../utils/print';
+import { DgisXmlService } from '../../services/dgisXmlService';
+import { Download, ShieldCheck } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
@@ -160,6 +162,20 @@ export function Nom024PrintModal({
       },
       onPrintBlank: () => { printNotaQuirurgica(patient, {}, undefined, physician); },
     },
+    {
+      id: 'interoperabilidad',
+      title: 'Expediente Clínico Interoperable (XML / JSON)',
+      badge: 'NOM-024 · DGIS',
+      nomCode: 'Formato Estándar DGIS / SSA',
+      description: 'Generación del expediente electrónico estructurado completo bajo la guía técnica NOM-024 para portabilidad y referencia.',
+      icon: FileText,
+      onPrintPreFilled: () => {
+        DgisXmlService.downloadXml('NOM024-ECE-FULL', patient, nota);
+      },
+      onPrintBlank: () => {
+        DgisXmlService.downloadJson(patient, nota);
+      },
+    },
   ];
 
   const filteredDocs = documents.filter(
@@ -216,11 +232,13 @@ export function Nom024PrintModal({
                     <p className={`text-xs ${theme.muted} leading-relaxed`}>{doc.description}</p>
                   </div>
                   <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => { doc.onPrintPreFilled(); onClose(); }} className="py-2 px-2.5 rounded-lg bg-[#0B2F64] hover:bg-[#1F4E79] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition active:scale-98" title="Muestra la ventana del documento generado con los datos actuales del paciente">
-                      <Sparkles className="w-3.5 h-3.5 text-blue-200" /><span>Ver Prellenado</span>
+                    <button type="button" onClick={() => { doc.onPrintPreFilled(); onClose(); }} className="py-2 px-2.5 rounded-lg bg-[#0B2F64] hover:bg-[#1F4E79] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition active:scale-98 cursor-pointer" title={doc.id === 'interoperabilidad' ? 'Descarga el XML oficial estandarizado NOM-024' : 'Muestra la ventana del documento generado con los datos actuales del paciente'}>
+                      {doc.id === 'interoperabilidad' ? <Download className="w-3.5 h-3.5 text-blue-200" /> : <Sparkles className="w-3.5 h-3.5 text-blue-200" />}
+                      <span>{doc.id === 'interoperabilidad' ? 'Descargar XML' : 'Ver Prellenado'}</span>
                     </button>
-                    <button type="button" onClick={() => { doc.onPrintBlank(); onClose(); }} className={`py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-98 ${theme.border} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`} title="Muestra la ventana del formato oficial en blanco para llenado manual">
-                      <Printer className="w-3.5 h-3.5 text-slate-500" /><span>En blanco</span>
+                    <button type="button" onClick={() => { doc.onPrintBlank(); onClose(); }} className={`py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-98 cursor-pointer ${theme.border} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`} title={doc.id === 'interoperabilidad' ? 'Descarga el paquete de interoperabilidad en formato JSON' : 'Muestra la ventana del formato oficial en blanco para llenado manual'}>
+                      {doc.id === 'interoperabilidad' ? <Download className="w-3.5 h-3.5 text-slate-500" /> : <Printer className="w-3.5 h-3.5 text-slate-500" />}
+                      <span>{doc.id === 'interoperabilidad' ? 'Descargar JSON' : 'En blanco'}</span>
                     </button>
                   </div>
                 </div>

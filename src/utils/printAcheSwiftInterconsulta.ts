@@ -9,6 +9,12 @@ import {
 import { escapeHtml } from './print';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
+import {
+  resolveActivePrintBranding,
+  buildConfigurableWatermarkHtml,
+  buildConfigurableTopMarginHtml,
+  buildConfigurableFooterHtml,
+} from '../types/printConfig';
 
 /** Estilos CSS clonados fielmente de Ache-Swift (doc_interconsulta) */
 const ACHE_SWIFT_IC_CSS = `
@@ -187,13 +193,19 @@ export function printAcheSwiftNotaInterconsulta(
   }
 
   const prio = (vals.prioridadConsulta || 'URGENTE').toUpperCase();
+  const b = resolveActivePrintBranding();
+  const topSpacer = buildConfigurableTopMarginHtml(b);
+  const watermark = buildConfigurableWatermarkHtml(b);
+  const footerHtml = buildConfigurableFooterHtml({ stampSeed: `IC-${displayFolio(patient)}`, branding: b });
 
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <title>Nota de Interconsulta — ${escapeHtml(patient.nombre || 'Paciente')}</title>
-  <style>${ACHE_SWIFT_IC_CSS}</style>
+  <style>${ACHE_SWIFT_IC_CSS}
+    :root { --blue: ${escapeHtml(b.accentColor)}; }
+  </style>
 </head>
 <body>
   <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.3);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
@@ -209,11 +221,14 @@ export function printAcheSwiftNotaInterconsulta(
   </div>
 
   <div class="doc-container">
-    <div class="header">
-      <div class="logo-box">
-        <img src="${HOSPITAL_LOGO_BASE64}" alt="${escapeHtml(HOSPITAL_NAME)}">
+    ${watermark}
+    ${topSpacer}
+    <div class="header" style="${b.headerLayout === 'centered' ? 'flex-direction:column;text-align:center;' : ''}">
+      ${!b.isPreprinted && b.showLogo && b.logoUrl ? `<div class="logo-box"><img src="${b.logoUrl}" alt="${escapeHtml(b.name)}"></div>` : '<div></div>'}
+      <div style="text-align:${b.headerLayout === 'centered' ? 'center' : 'right'};">
+        <h2 class="ne-title" style="color:var(--blue);font-size:18px;letter-spacing:2px;margin:0;font-weight:800;text-transform:uppercase;">SOLICITUD FORMAL DE INTERCONSULTA</h2>
+        ${!b.isPreprinted ? `<div style="font-size:10px;color:#475569;font-weight:700;margin-top:2px;">${escapeHtml(b.name)}${b.clues ? ` · CLUES: ${escapeHtml(b.clues)}` : ''}</div>` : ''}
       </div>
-      <h2 class="ne-title" style="color:var(--blue);font-size:18px;letter-spacing:2px;margin:0;font-weight:800;text-transform:uppercase;text-align:right;">SOLICITUD FORMAL DE INTERCONSULTA</h2>
     </div>
 
     <div class="sec">1. DATOS GENERALES DEL PACIENTE Y LA CONSULTA</div>
@@ -262,11 +277,7 @@ export function printAcheSwiftNotaInterconsulta(
       ${renderField('Persona que programó', vals.personaProgramo || '—')}
     </div>
 
-    <div class="doc-footer-static">
-      <div style="font-weight:700;margin-bottom:2px;">${escapeHtml(HOSPITAL_NAME)}</div>
-      <div>Dirección: ${escapeHtml(HOSPITAL_ADDRESS)} · Teléfono: ${escapeHtml(HOSPITAL_PHONE)}</div>
-      <div style="margin-top:4px;font-size:9px;color:#64748b;">Documento Confidencial del Expediente Clínico</div>
-    </div>
+    ${footerHtml}
   </div>
 </body>
 </html>`;

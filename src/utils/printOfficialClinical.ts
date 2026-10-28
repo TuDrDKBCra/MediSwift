@@ -38,6 +38,12 @@ import {
   HOSPITAL_TAGLINE,
 } from '../constants/hospitalBranding';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
+import {
+  resolveActivePrintBranding,
+  buildConfigurableWatermarkHtml,
+  buildConfigurableTopMarginHtml,
+  buildConfigurableFooterHtml,
+} from '../types/printConfig';
 import { ALL_CLINICAL_TEMPLATES } from '../constants/clinicalTemplates';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
@@ -275,18 +281,31 @@ function asBlock(label: string, value?: string): string {
   return `<div class="as-block-label">${escapeHtml(label)}</div><div class="as-block-body">${escapeHtml(value || '')}</div>`;
 }
 function asHeader(title: string): string {
+  const b = resolveActivePrintBranding();
   const inst = clinicalInstitutionService.getActiveInstitution();
-  const logo = inst.logoUrl || HOSPITAL_LOGO_BASE64;
-  const name = inst.name || HOSPITAL_NAME;
-  const tagline = inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
-  return `<div class="as-header"><img src="${logo}" alt="${escapeHtml(name)}"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(name)}${tagline ? ` — ${escapeHtml(tagline)}` : ''}</p></div>`;
+  const logo = b.logoUrl || inst.logoUrl || HOSPITAL_LOGO_BASE64;
+  const name = b.name || inst.name || HOSPITAL_NAME;
+  const tagline = b.subtitle || inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
+  const topSpacer = buildConfigurableTopMarginHtml(b);
+  const watermark = buildConfigurableWatermarkHtml(b);
+  if (b.isPreprinted) {
+    return `${watermark}${topSpacer}<div class="as-header" style="border-bottom-color:${escapeHtml(b.accentColor)}"><h2 style="color:${escapeHtml(b.accentColor)}">${escapeHtml(title)}</h2></div>`;
+  }
+  const logoImg = b.showLogo && logo ? `<img src="${logo}" alt="${escapeHtml(name)}">` : '';
+  return `${watermark}${topSpacer}<div class="as-header" style="border-bottom-color:${escapeHtml(b.accentColor)};text-align:${b.headerLayout === 'centered' ? 'center' : 'left'};display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;justify-content:space-between;gap:12px;">
+    <div style="display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;gap:12px;">
+      ${logoImg}
+      <div>
+        <h2 style="color:${escapeHtml(b.accentColor)}">${escapeHtml(title)}</h2>
+        <p>${escapeHtml(name)}${tagline ? ` — ${escapeHtml(tagline)}` : ''}</p>
+      </div>
+    </div>
+    ${b.clues ? `<div style="font-size:9px;color:#64748b;font-weight:700;">CLUES: ${escapeHtml(b.clues)}</div>` : ''}
+  </div>`;
 }
 function asFooter(): string {
-  const inst = clinicalInstitutionService.getActiveInstitution();
-  const name = inst.name || HOSPITAL_NAME;
-  const address = inst.address ?? HOSPITAL_ADDRESS;
-  const phone = inst.phone ?? HOSPITAL_PHONE;
-  return `<div class="as-footer"><div style="font-weight:700">${escapeHtml(name)}</div><div>${escapeHtml(address)}${address && phone ? ' · ' : ''}${escapeHtml(phone)}</div><div style="font-size:9px;color:#555">Confidencial · ${escapeHtml(HOSPITAL_LEGAL_NOTE)}</div></div>`;
+  const b = resolveActivePrintBranding();
+  return buildConfigurableFooterHtml({ branding: b });
 }
 function asPatientId(patient: Patient): string {
   const sexo = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—';

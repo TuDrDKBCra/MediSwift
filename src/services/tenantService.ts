@@ -1,5 +1,8 @@
 import type { TenantProfile } from '../types/tenant';
 import { getContrastTextColor, getNightShiftTint } from '../utils/contrast';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { cleanFirestoreData, idbGetSetting, idbSetSetting } from './persistentSettingsService';
 
 export const FLAGSHIP_TENANT: TenantProfile = {
   id: 'mediswift-flagship',
@@ -105,13 +108,16 @@ export const MEDICA_CIUDAD_TENANT: TenantProfile = {
 
 const STORAGE_KEY_REGISTRY = 'mediswift_tenant_fleet_registry_v1';
 const STORAGE_KEY_ACTIVE_ID = 'mediswift_active_tenant_id';
+const FIRESTORE_FLEET_DOC_ID = 'tenant_fleet_registry';
 
 class TenantService {
   private activeTenant: TenantProfile | null = null;
   private listeners: Array<(tenant: TenantProfile) => void> = [];
+  private cloudInitStarted = false;
 
   constructor() {
     this.ensureDefaults();
+    this.initPersistentSync();
   }
 
   private ensureDefaults(): void {
@@ -123,7 +129,149 @@ class TenantService {
       } catch (err) {
         console.warn('[TenantService] No se pudo guardar registro inicial:', err);
       }
+      void idbSetSetting(STORAGE_KEY_REGISTRY, initial);
     }
+  }
+
+  private initPersistentSync(): void {
+    if (typeof window === 'undefined' || this.cloudInitStarted) return;
+    this.cloudInitStarted = true;
+
+    // 1. Rehidratar desde IndexedDB si localStorage fue borrado
+    void (async () => {
+      try {
+        const idbRegistry = await idbGetSetting<TenantProfile[]>(STORAGE_KEY_REGISTRY);
+        const idbActiveId = await idbGetSetting<string>(STORAGE_KEY_ACTIVE_ID);
+
+        if (Array.isArray(idbRegistry) && idbRegistry.length > 0) {
+          const currentRaw = localStorage.getItem(STORAGE_KEY_REGISTRY);
+          // Si localStorage estaba en blanco o solo tenía defaults vacíos, rehidratar desde IDB
+          let shouldHydrate = !currentRaw;
+          if (!shouldHydrate && currentRaw) {
+            try {
+              const parsed = JSON.parse(currentRaw) as TenantProfile[];
+              const medLocal = parsed.find((t) => t.id === 'medicaciudad');
+              const medIdb = idbRegistry.find((t) => t.id === 'medicaciudad');
+              if (parsed.length < idbRegistry.length || (!medLocal?.name && medIdb?.name)) {
+                shouldHydrate = true;
+              }
+            } catch {
+              shouldHydrate = true;
+            }
+          }
+          if (shouldHydrate) {
+            localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(idbRegistry));
+          }
+        }
+
+        if (idbActiveId && !localStorage.getItem(STORAGE_KEY_ACTIVE_ID)) {
+          localStorage.setItem(STORAGE_KEY_ACTIVE_ID, idbActiveId);
+        }
+
+        const refreshed = this.resolveActiveFromStorage();
+        if (refreshed) {
+          this.activeTenant = refreshed;
+          this.applyThemeToDOM(refreshed);
+          this.notify(refreshed);
+        }
+      } catch {}
+    })();
+
+    // 2. Suscribirse a Firestore (`settings/tenant_fleet_registry`) para recuperar la flota tras purgar caché
+    try {
+      const ref = doc(db, 'settings', FIRESTORE_FLEET_DOC_ID);
+      onSnapshot(
+        ref,
+        (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data() as {
+            registry?: TenantProfile[];
+            lastActiveId?: string;
+          };
+          if (Array.isArray(data.registry) && data.registry.length > 0) {
+            const localReg = this.getRegistry();
+            const map = new Map<string, TenantProfile>();
+            for (const item of localReg) map.set(item.id, item);
+            for (const cloudItem of data.registry) {
+              if (!cloudItem?.id) continue;
+              const existing = map.get(cloudItem.id);
+              if (!existing) {
+                map.set(cloudItem.id, cloudItem);
+              } else {
+                const cloudTime = cloudItem.updatedAt ? new Date(cloudItem.updatedAt).getTime() : 0;
+                const localTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+                // Si el registro local está en blanco (recién inicializado tras borrar caché) o el de la nube es más reciente
+                const localIsBlankDefault =
+                  existing.id === 'medicaciudad' && !existing.name && Boolean(cloudItem.name);
+                if (localIsBlankDefault || cloudTime >= localTime) {
+                  map.set(cloudItem.id, { ...existing, ...cloudItem });
+                }
+              }
+            }
+            const merged = Array.from(map.values());
+            try {
+              localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(merged));
+            } catch {}
+            void idbSetSetting(STORAGE_KEY_REGISTRY, merged);
+
+            if (data.lastActiveId && !localStorage.getItem(STORAGE_KEY_ACTIVE_ID)) {
+              try {
+                localStorage.setItem(STORAGE_KEY_ACTIVE_ID, data.lastActiveId);
+              } catch {}
+              void idbSetSetting(STORAGE_KEY_ACTIVE_ID, data.lastActiveId);
+            }
+
+            const activeId = this.activeTenant?.id || localStorage.getItem(STORAGE_KEY_ACTIVE_ID) || 'medicaciudad';
+            const updatedActive = merged.find((t) => t.id === activeId) || this.activeTenant || MEDICA_CIUDAD_TENANT;
+            this.activeTenant = updatedActive;
+            this.applyThemeToDOM(updatedActive);
+            this.notify(updatedActive);
+          }
+        },
+        () => {
+          // Ignorar error de lectura si aún no inicia sesión
+        }
+      );
+    } catch {}
+  }
+
+  private resolveActiveFromStorage(): TenantProfile | null {
+    try {
+      const activeId = localStorage.getItem(STORAGE_KEY_ACTIVE_ID);
+      if (activeId) {
+        const found = this.getRegistry().find((t) => t.id === activeId);
+        if (found) return found;
+      }
+    } catch {}
+    return null;
+  }
+
+  private persistRegistryEverywhere(registry: TenantProfile[], activeId?: string): void {
+    const cleanedRegistry = cleanFirestoreData(registry);
+    try {
+      localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(cleanedRegistry));
+      if (activeId) {
+        localStorage.setItem(STORAGE_KEY_ACTIVE_ID, activeId);
+      }
+    } catch (err) {
+      console.error('[TenantService] Error guardando inquilino en localStorage:', err);
+    }
+    void idbSetSetting(STORAGE_KEY_REGISTRY, cleanedRegistry);
+    if (activeId) {
+      void idbSetSetting(STORAGE_KEY_ACTIVE_ID, activeId);
+    }
+
+    try {
+      const ref = doc(db, 'settings', FIRESTORE_FLEET_DOC_ID);
+      const payload: Record<string, unknown> = {
+        registry: cleanedRegistry,
+        updatedAt: new Date().toISOString(),
+      };
+      if (activeId) {
+        payload.lastActiveId = activeId;
+      }
+      void setDoc(ref, cleanFirestoreData(payload), { merge: true }).catch(() => {});
+    } catch {}
   }
 
   public isFlagship(tenantId?: string): boolean {
@@ -187,9 +335,7 @@ class TenantService {
     const registry = this.getRegistry();
     const found = registry.find((t) => t.id === tenantId) || FLAGSHIP_TENANT;
     this.activeTenant = found;
-    try {
-      localStorage.setItem(STORAGE_KEY_ACTIVE_ID, found.id);
-    } catch {}
+    this.persistRegistryEverywhere(registry, found.id);
     this.applyThemeToDOM(found);
     this.notify(found);
     if (typeof window !== 'undefined') {
@@ -203,7 +349,7 @@ class TenantService {
   public saveTenant(tenant: TenantProfile): void {
     const registry = this.getRegistry();
     const idx = registry.findIndex((t) => t.id === tenant.id);
-    const updated = { ...tenant, updatedAt: new Date().toISOString() };
+    const updated = cleanFirestoreData({ ...tenant, updatedAt: new Date().toISOString() });
 
     let newRegistry: TenantProfile[];
     if (idx >= 0) {
@@ -213,11 +359,7 @@ class TenantService {
       newRegistry = [...registry, updated];
     }
 
-    try {
-      localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(newRegistry));
-    } catch (err) {
-      console.error('[TenantService] Error guardando inquilino:', err);
-    }
+    this.persistRegistryEverywhere(newRegistry, this.activeTenant?.id);
 
     if (this.activeTenant?.id === tenant.id) {
       this.activeTenant = updated;
@@ -230,9 +372,7 @@ class TenantService {
     if (tenantId === 'mediswift-flagship') return false; // Proteger el tronco flagship
 
     const registry = this.getRegistry().filter((t) => t.id !== tenantId);
-    try {
-      localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(registry));
-    } catch {}
+    this.persistRegistryEverywhere(registry);
 
     if (this.activeTenant?.id === tenantId) {
       this.setActiveTenant('mediswift-flagship');

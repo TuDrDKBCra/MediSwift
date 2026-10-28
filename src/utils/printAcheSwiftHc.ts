@@ -19,6 +19,12 @@ import {
 } from './hydrateAcheSwiftSheet';
 import { openHtmlInPrintWindow } from './printWindowHelper';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
+import {
+  resolveActivePrintBranding,
+  buildConfigurableWatermarkHtml,
+  buildConfigurableTopMarginHtml,
+  buildConfigurableFooterHtml,
+} from '../types/printConfig';
 
 /**
  * Estilos CSS clonados fielmente de Ache-Swift (doc_hc)
@@ -429,6 +435,9 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
     .join('\n');
 
   const title = opts?.title || 'Historia Clínica';
+  const b = resolveActivePrintBranding();
+  const topSpacer = buildConfigurableTopMarginHtml(b);
+  const watermark = buildConfigurableWatermarkHtml(b);
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -436,6 +445,7 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
   <title>${escapeHtml(title)}</title>
   ${links}
   <style>${pageStyles}
+    :root { --blue: ${escapeHtml(b.accentColor)}; }
     html, body {
       position: static !important;
       overflow: auto !important;
@@ -456,6 +466,7 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       box-sizing: border-box !important;
     }
     .toolbar, .prefill-banner, header, nav, aside, .print\:hidden, .no-print { display:none !important; }
+    ${b.isPreprinted ? '.as-header img, .header .logo-box { display:none !important; }' : !b.showLogo ? '.as-header img, .header .logo-box { display:none !important; }' : ''}
     .as-doc, .hc-sheet, #print-area, .wrap {
       box-shadow: 0 4px 14px rgba(0,0,0,0.08) !important;
       margin: 0 auto !important;
@@ -478,7 +489,7 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
     @media print {
       .no-print, .bar, .ache-rx-bar-quick, .arb-search-box, .arb-quick-input, .arb-dropdown, .arb-btn-drawer,
       #cie_search, #cie_lista, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal, button:not(.keep-print) { display:none !important; }
-      @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
+      @page { size: letter portrait; margin: ${b.isCompact ? '6mm 8mm' : '8mm 10mm 10mm 10mm'}; }
       html, body {
         position: static !important;
         background: #fff !important;
@@ -502,7 +513,7 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
         width: 100% !important;
         max-width: 100% !important;
       }
-      .as-sec { background:#1F4E79 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .as-sec { background:${escapeHtml(b.accentColor)} !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-sub { background:#2E75B6 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-field label { background:#E8F0F7 !important; color:#1a3a5c !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       select { display:none !important; }
@@ -514,13 +525,13 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
 </head>
 <body>
   <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,0.25);">
-    <strong style="font-size:13px;">HISTORIA CLÍNICA · Ache-Swift</strong>
+    <strong style="font-size:13px;">${escapeHtml(title.toUpperCase())} · ${escapeHtml(b.name)}</strong>
     <div style="display:flex;gap:8px;">
       <button type="button" onclick="window.print()" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Imprimir / Guardar PDF</button>
       <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Cerrar</button>
     </div>
   </div>
-  <div class="print-preview-container">${clone.outerHTML}</div>
+  <div class="print-preview-container">${watermark}${topSpacer}${clone.outerHTML}</div>
   <script>
     (function rehydratePreviewDOM() {
       try {
@@ -662,11 +673,18 @@ export function printAcheSwiftHistoriaClinica(
   }
 
   const isMasculino = genero.toLowerCase().startsWith('m');
+  const b = resolveActivePrintBranding();
   const activeInst = clinicalInstitutionService.getActiveInstitution();
-  const instName = firstNonEmpty(acheData.med_estab, activeInst.name, HOSPITAL_NAME);
-  const instAddress = firstNonEmpty(acheData.med_dom, activeInst.address, HOSPITAL_ADDRESS);
-  const instPhone = activeInst.phone ?? HOSPITAL_PHONE;
-  const instLogo = firstNonEmpty(acheData.institucion_logo, activeInst.logoUrl, HOSPITAL_LOGO_BASE64);
+  const instName = firstNonEmpty(acheData.med_estab, b.name, activeInst.name, HOSPITAL_NAME);
+  const instAddress = firstNonEmpty(acheData.med_dom, b.address, activeInst.address, HOSPITAL_ADDRESS);
+  const instPhone = firstNonEmpty(b.phone, activeInst.phone, HOSPITAL_PHONE);
+  const instLogo = firstNonEmpty(acheData.institucion_logo, b.logoUrl, activeInst.logoUrl, HOSPITAL_LOGO_BASE64);
+  const topSpacer = buildConfigurableTopMarginHtml(b);
+  const watermark = buildConfigurableWatermarkHtml(b);
+  const footerBlock = buildConfigurableFooterHtml({
+    stampSeed: `HC-${displayFolio(patient)}`,
+    branding: b,
+  });
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -674,7 +692,9 @@ export function printAcheSwiftHistoriaClinica(
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Historia Clínica — ${escapeHtml(patient.nombre || 'Paciente')}</title>
-  <style>${ACHE_SWIFT_HC_CSS}</style>
+  <style>${ACHE_SWIFT_HC_CSS}
+    :root { --blue: ${escapeHtml(b.accentColor)}; }
+  </style>
 </head>
 <body>
   <!-- Barra de Acciones de Impresión -->
@@ -695,14 +715,14 @@ export function printAcheSwiftHistoriaClinica(
   </div>
 
   <div class="doc-container">
+    ${watermark}
+    ${topSpacer}
     <!-- Encabezado Membretado Oficial Ache-Swift -->
-    <div class="header">
-      <div class="logo-box">
-        <img src="${instLogo}" alt="${escapeHtml(instName)}">
-      </div>
+    <div class="header" style="${b.headerLayout === 'centered' ? 'flex-direction:column;text-align:center;' : ''}">
+      ${!b.isPreprinted && b.showLogo && instLogo ? `<div class="logo-box"><img src="${instLogo}" alt="${escapeHtml(instName)}"></div>` : ''}
       <div>
         <h2>HISTORIA CLÍNICA</h2>
-        <p>${escapeHtml(instName)} — Expediente Clínico Oficial</p>
+        ${!b.isPreprinted ? `<p>${escapeHtml(instName)} — ${escapeHtml(b.subtitle || 'Expediente Clínico Oficial')}</p>` : ''}
       </div>
     </div>
 
@@ -993,11 +1013,7 @@ export function printAcheSwiftHistoriaClinica(
     </div>
 
     <!-- Pie Oficial -->
-    <div class="doc-footer-static">
-      <div style="font-weight:700;margin-bottom:2px;">${escapeHtml(instName)}</div>
-      <div>${instAddress ? `Dirección: ${escapeHtml(instAddress)}` : ''}${instAddress && instPhone ? ' · ' : ''}${instPhone ? `Teléfono: ${escapeHtml(instPhone)}` : ''}</div>
-      <div style="margin-top:4px;font-size:9px;color:#64748b;">Documento Confidencial del Expediente Clínico</div>
-    </div>
+    ${footerBlock}
   </div>
 </body>
 </html>`;

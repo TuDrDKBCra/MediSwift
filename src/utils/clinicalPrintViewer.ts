@@ -10,6 +10,12 @@ import { displayFolio } from './patientFolio';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import { openHtmlInPrintWindow } from './printWindowHelper';
+import {
+  resolveActivePrintBranding,
+  buildConfigurableWatermarkHtml,
+  buildConfigurableTopMarginHtml,
+  buildConfigurableFooterHtml,
+} from '../types/printConfig';
 
 function escapeHtml(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
@@ -78,9 +84,10 @@ function generateLegalStamp(patientId: string, timestamp: string): string {
  * firma del autor, pie de página con dirección y datos de contacto, y estilos @media print.
  */
 export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | null {
+  const b = resolveActivePrintBranding();
   const {
     documentTitle,
-    documentSubtitle = 'Expediente Clínico Electrónico Especializado',
+    documentSubtitle = b.subtitle || 'Expediente Clínico Electrónico Especializado',
     badge = 'DOCUMENTO OFICIAL',
     patient,
     profile,
@@ -90,12 +97,12 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
     timestamp = new Date(),
     sections,
     addenda = [],
-    showQr = true,
-    hospitalName = HOSPITAL_NAME,
-    hospitalTagline = HOSPITAL_TAGLINE,
-    hospitalLogoBase64 = HOSPITAL_LOGO_BASE64,
-    hospitalAddress = HOSPITAL_ADDRESS,
-    hospitalPhone = HOSPITAL_PHONE,
+    showQr = b.showValidationQr,
+    hospitalName = b.name || HOSPITAL_NAME,
+    hospitalTagline = b.subtitle || HOSPITAL_TAGLINE,
+    hospitalLogoBase64 = b.logoUrl || HOSPITAL_LOGO_BASE64,
+    hospitalAddress = b.address || HOSPITAL_ADDRESS,
+    hospitalPhone = b.phone || HOSPITAL_PHONE,
     isConsent = false,
     consentDeclaration,
     patientSignatureName = patient.nombre,
@@ -853,16 +860,18 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
   </div>
 
   <main class="sheet-wrapper">
-    <header class="hosp-header">
-      <div class="hosp-brand-left">
-        <img src="${hospitalLogoBase64}" alt="${escapeHtml(hospitalName)}" class="hosp-logo" />
+    ${buildConfigurableWatermarkHtml(b)}
+    ${buildConfigurableTopMarginHtml(b)}
+    <header class="hosp-header" style="border-bottom-color:${escapeHtml(b.accentColor)};${b.headerLayout === 'centered' ? 'flex-direction:column;text-align:center;' : ''}">
+      ${!b.isPreprinted ? `<div class="hosp-brand-left" style="${b.headerLayout === 'centered' ? 'flex-direction:column;justify-content:center;' : ''}">
+        ${b.showLogo && hospitalLogoBase64 ? `<img src="${hospitalLogoBase64}" alt="${escapeHtml(hospitalName)}" class="hosp-logo" />` : ''}
         <div class="hosp-info">
-          <h1>${escapeHtml(hospitalName)}</h1>
+          <h1 style="color:${escapeHtml(b.accentColor)};">${escapeHtml(hospitalName)}</h1>
           <p class="hosp-tagline">${escapeHtml(hospitalTagline)}</p>
         </div>
-      </div>
-      <div class="doc-meta">
-        <span class="doc-badge">DOCUMENTO OFICIAL</span>
+      </div>` : '<div></div>'}
+      <div class="doc-meta" style="${b.headerLayout === 'centered' ? 'text-align:center;' : ''}">
+        <span class="doc-badge" style="background:${escapeHtml(b.accentColor)};">DOCUMENTO OFICIAL</span>
         <div class="doc-date">${escapeHtml(formattedTimestamp)}</div>
         <div class="doc-folio">EXP: <strong>${escapeHtml(folio)}</strong></div>
       </div>
@@ -924,11 +933,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
 
     ${consentBlockHtml}
 
-    <footer class="doc-footer-static">
-      <div><strong>${escapeHtml(hospitalName)}</strong> · ${escapeHtml(hospitalTagline)}</div>
-      <div class="doc-footer-address">${escapeHtml(hospitalAddress)} · ${escapeHtml(hospitalPhone)}</div>
-      <div class="doc-footer-legal">${escapeHtml(HOSPITAL_LEGAL_NOTE)} · SELLO: ${escapeHtml(legalStamp)}</div>
-    </footer>
+    ${buildConfigurableFooterHtml({ stampSeed: legalStamp, branding: b })}
   </main>
 </body>
 </html>`;

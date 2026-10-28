@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { Theme } from '../../types';
 import {
   ESPECIALIDADES_CATALOGO_COMPLETO,
@@ -40,6 +40,18 @@ export function EspecialidadesAdminPanel({ theme, onNotify }: Props) {
   const [activas, setActivas] = useState<string[]>(() => getActiveEspecialidades());
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState<string>('todas');
+
+  useEffect(() => {
+    const reload = () => {
+      setActivas(getActiveEspecialidades());
+    };
+    window.addEventListener('mediswift_tenant_changed', reload);
+    window.addEventListener('mediswift_especialidades_changed', reload);
+    return () => {
+      window.removeEventListener('mediswift_tenant_changed', reload);
+      window.removeEventListener('mediswift_especialidades_changed', reload);
+    };
+  }, []);
 
   const filteredEspecialidades = useMemo(() => {
     return ESPECIALIDADES_CATALOGO_COMPLETO.filter((item) => {

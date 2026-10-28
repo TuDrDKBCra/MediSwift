@@ -133,7 +133,7 @@ export function parseIneOcrText(text: string): ExtractedIdData {
           if (/^(DOMICILIO|EDAD|SEXO|FOLIO|CLAVE|CURP|ESTADO|MUNICIPIO|SECCION|VIGENCIA|ADDRESS|DOB|DATE OF BIRTH|SEX|GENDER|NATIONALITY|EXPIRY|ISSUE)/i.test(nextLine)) {
             break;
           }
-          const cleanName = nextLine.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑs]/g, "").trim();
+          const cleanName = nextLine.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, "").trim();
           if (cleanName.length > 2 && !cleanName.includes("<<")) {
             candidates.push(cleanName);
           }

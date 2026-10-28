@@ -47,6 +47,19 @@ export interface TenantProfile {
   location: string;
   clues?: string;          // Clave CLUES oficial SSA
   oid?: string;            // OID NOM-024
+  licenciaSanitaria?: string;    // Licencia Sanitaria COFEPRIS
+  responsableSanitario?: string; // Médico Responsable Sanitario (Art. 132 LGS / NOM-024)
+  cedulaResponsable?: string;    // Cédula Profesional del Responsable Sanitario
+  rfc?: string;                  // RFC del establecimiento
+  regimenFiscal?: string;        // Régimen fiscal
+  emailContacto?: string;        // Correo oficial de la clínica
+  subscription?: {               // Control de renta SaaS multi-clínica
+    plan: 'trial' | 'profesional' | 'hospital' | 'enterprise';
+    vigenciaHasta?: string;      // Fecha de vencimiento de renta
+    maxMedicos?: number;
+    maxCamas?: number;
+    estado: 'activa' | 'periodo_gracia' | 'suspendida';
+  };
   logoUrl?: string;        // URL o data URL del logo institucional
   isNeutral: boolean;      // true = Marca matriz MediSwift sin hospital; false = Hospital cliente
   theme: TenantThemeTokens;

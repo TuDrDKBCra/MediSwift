@@ -16,6 +16,8 @@ import {
 } from '../constants/icons';
 import { getDemoLoginConfig } from '../constants/demo';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { useTenant } from '../hooks/useTenant';
+import { Building2, ChevronDown } from 'lucide-react';
 
 interface Props {
   onLogin: (username: string, password: string) => Promise<void>;
@@ -44,6 +46,8 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   });
   const [capsLockActive, setCapsLockActive] = useState(false);
   const { canInstall, install, isIos, installed } = usePwaInstall();
+  const { activeTenant, fleet, switchTenant } = useTenant();
+  const [showClinicPicker, setShowClinicPicker] = useState(false);
   const usernameInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
@@ -84,9 +88,55 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-[#0a1829] via-[#0f2847] to-[#081524] flex flex-col justify-between items-center p-4 sm:p-6 text-slate-100 selection:bg-blue-600 selection:text-white">
-      {/* Top Banner / Brand Header */}
+      {/* Top Banner / Brand Header con Identidad Sanitaria */}
       <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
-        <BrandLogo className="h-32 sm:h-40 lg:h-48 mx-auto mb-1 drop-shadow-md" onDark />
+        <BrandLogo className="h-28 sm:h-36 lg:h-40 mx-auto mb-1 drop-shadow-md" onDark />
+        <div className="mt-1 flex flex-col items-center justify-center">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+            <Building2 className="w-3.5 h-3.5 text-blue-400" />
+            <span>{activeTenant.name || 'MediSwift Clinical Platform'}</span>
+          </div>
+          {activeTenant.clues ? (
+            <span className="text-[10px] font-mono text-teal-400 font-bold tracking-wider mt-0.5">
+              CLUES: {activeTenant.clues}
+            </span>
+          ) : null}
+          {fleet.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setShowClinicPicker(!showClinicPicker)}
+              className="mt-1 text-[11px] text-blue-400 hover:text-blue-300 font-semibold underline underline-offset-2 flex items-center gap-1 cursor-pointer"
+            >
+              <span>Cambiar sede hospitalaria</span>
+              <ChevronDown className="w-3 h-3" />
+            </button>
+          )}
+          {showClinicPicker && fleet.length > 1 && (
+            <div className="mt-2 w-full max-w-xs bg-slate-900 border border-slate-700 rounded-xl p-2 space-y-1 shadow-xl text-left">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 block">
+                Seleccione la sede a ingresar:
+              </span>
+              {fleet.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    switchTenant(t.id);
+                    setShowClinicPicker(false);
+                  }}
+                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition ${
+                    t.id === activeTenant.id
+                      ? 'bg-blue-600/30 text-white border border-blue-500/50'
+                      : 'text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="truncate">{t.name || t.shortName}</span>
+                  {t.clues && <span className="font-mono text-[9px] text-slate-400 ml-2 shrink-0">{t.clues}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </header>
 
       {/* Main Login Card */}

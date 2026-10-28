@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import type { Theme } from '../../types';
 import { tenantService } from '../../services/tenantService';
+import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 import {
   getHospitalPrintConfig,
   saveHospitalPrintConfig,
   getDefaultPrintConfigForTenant,
+  subscribeHospitalPrintConfig,
+  buildConfigurableHeaderHtml,
+  buildConfigurableFooterHtml,
+  resolveActivePrintBranding,
   type HospitalPrintConfig,
   type PrintHeaderLayout,
   type PrintPaperMargin,
@@ -55,7 +60,20 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
   useEffect(() => {
     const loaded = getHospitalPrintConfig(activeTenantId);
     setConfig(loaded);
+    const unsub = subscribeHospitalPrintConfig(activeTenantId, (remoteCfg) => {
+      setConfig(remoteCfg);
+    });
+    return () => unsub();
   }, [activeTenantId]);
+
+  useEffect(() => {
+    const onTenantChange = () => {
+      const nextId = tenantService.getActiveTenant().id;
+      setActiveTenantId(nextId);
+    };
+    window.addEventListener('mediswift_tenant_changed', onTenantChange);
+    return () => window.removeEventListener('mediswift_tenant_changed', onTenantChange);
+  }, []);
 
   const patch = (partial: Partial<HospitalPrintConfig>) => {
     setConfig((prev) => ({ ...prev, ...partial }));
@@ -63,7 +81,181 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
 
   const handleSave = () => {
     saveHospitalPrintConfig(activeTenantId, config);
-    onNotify?.('Diseño de formatos de impresión guardado exitosamente para el hospital.', 'success');
+
+    // Sincronizar congruencia con la ficha de la institución / tenant correspondiente
+    try {
+      const targetTenant = tenantService.getRegistry().find((t) => t.id === activeTenantId);
+      if (targetTenant) {
+        tenantService.saveTenant({
+          ...targetTenant,
+          name: config.institutionName?.trim() || targetTenant.name,
+          tagline: config.subtitle?.trim() ?? targetTenant.tagline,
+          address: config.address?.trim() ?? targetTenant.address,
+          phone: config.phone?.trim() ?? targetTenant.phone,
+          clues: config.clues?.trim() ?? targetTenant.clues,
+          logoUrl: config.logoUrl || targetTenant.logoUrl,
+        });
+      }
+      clinicalInstitutionService.saveInstitution({
+        id: activeTenantId === 'mediswift-flagship' ? 'mediswift-general' : activeTenantId,
+        name: config.institutionName?.trim() || 'Institución Médica',
+        logoUrl: config.logoUrl || '',
+        address: config.address?.trim() ?? '',
+        phone: config.phone?.trim() ?? '',
+        tagline: config.subtitle?.trim() ?? '',
+        primaryColor: config.accentColor,
+      });
+    } catch (err) {
+      console.warn('Error sincronizando institución desde Diseñador de Impresión:', err);
+    }
+
+    onNotify?.('Diseño de formatos de impresión guardado en caché local y en la nube para esta clínica.', 'success');
+  };
+
+  const handlePrintTestSheet = () => {
+    saveHospitalPrintConfig(activeTenantId, config);
+    const b = {
+      ...resolveActivePrintBranding(activeTenantId),
+      cfg: config,
+      name: config.institutionName || 'MediSwift Clinical Platform',
+      subtitle: config.subtitle || '',
+      address: config.address || '',
+      phone: config.phone || '',
+      clues: config.clues || '',
+      sanitaryRegistry: config.sanitaryRegistry || '',
+      logoUrl: config.logoUrl || '',
+      showLogo: config.showLogo !== false,
+      accentColor: config.accentColor || '#0B2F64',
+      headerLayout: config.headerLayout || 'modern',
+      paperMargin: config.paperMargin || 'normal',
+      isPreprinted: config.paperMargin === 'preprinted',
+      isCompact: config.paperMargin === 'compact',
+      topMarginMm: Number(config.topMarginMm) || 0,
+      footerLegalText: config.footerLegalText || '',
+      showDigitalSeal: config.showDigitalSeal !== false,
+      showValidationQr: config.showValidationQr !== false,
+      showWatermark: Boolean(config.showWatermark),
+      watermarkText: config.watermarkText || config.institutionName || 'CONFIDENCIAL',
+    };
+
+    const docTitles: Record<PreviewDocType, { title: string; sub: string; body: string }> = {
+      receta: {
+        title: 'Receta Médica Institucional',
+        sub: 'Prescripción Farmacológica Ambulatoria',
+        body: `
+          <div style="border-left:4px solid ${b.accentColor};background:#f8fafc;padding:10px 14px;border-radius:6px;margin-bottom:10px;">
+            <div style="font-weight:800;font-size:10.5pt;color:#0f172a;">1. Paracetamol 500 mg Tabletas</div>
+            <div style="font-size:9.5pt;color:#334155;margin-top:2px;">Tomar 1 tableta vía oral cada 8 horas por 5 días en caso de dolor o fiebre.</div>
+          </div>
+          <div style="border-left:4px solid ${b.accentColor};background:#f8fafc;padding:10px 14px;border-radius:6px;">
+            <div style="font-weight:800;font-size:10.5pt;color:#0f172a;">2. Amoxicilina / Ácido Clavulánico 875/125 mg</div>
+            <div style="font-size:9.5pt;color:#334155;margin-top:2px;">Tomar 1 tableta vía oral cada 12 horas por 7 días junto con los alimentos.</div>
+          </div>
+        `,
+      },
+      laboratorio: {
+        title: 'Reporte de Laboratorio Clínico',
+        sub: 'Química Sanguínea y Biometría Hemática',
+        body: `
+          <table style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+            <thead>
+              <tr style="background:${b.accentColor};color:#fff;">
+                <th style="padding:6px 8px;text-align:left;">Parámetro Analítico</th>
+                <th style="padding:6px 8px;text-align:right;">Resultado</th>
+                <th style="padding:6px 8px;text-align:left;">Referencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:6px 8px;">Glucosa sérica en ayuno</td><td style="padding:6px 8px;text-align:right;font-weight:700;">96 mg/dL</td><td style="padding:6px 8px;color:#64748b;">70 - 100 mg/dL</td></tr>
+              <tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:6px 8px;">Hemoglobina</td><td style="padding:6px 8px;text-align:right;font-weight:700;">14.8 g/dL</td><td style="padding:6px 8px;color:#64748b;">13.5 - 17.5 g/dL</td></tr>
+              <tr><td style="padding:6px 8px;">Leucocitos totales</td><td style="padding:6px 8px;text-align:right;font-weight:700;color:#dc2626;">12,400 /mcL</td><td style="padding:6px 8px;color:#64748b;">4,500 - 11,000 /mcL</td></tr>
+            </tbody>
+          </table>
+        `,
+      },
+      imagenologia: {
+        title: 'Interpretación de Imagenología',
+        sub: 'Telerradiografía de Tórax PA',
+        body: `
+          <div style="font-size:9.5pt;line-height:1.5;color:#1e293b;">
+            <p style="margin:0 0 8px;"><strong>Técnica:</strong> Proyección posteroanterior en bipedestación con técnica digital de alto kilovoltaje.</p>
+            <p style="margin:0 0 10px;"><strong>Hallazgos Radiológicos:</strong> Campos pulmonares adecuadamente expandidos, sin evidencia de lesiones pleuropulmonares activas. Ángulos costofrénicos y cardiofrénicos libres. Índice cardiotorácico conservado.</p>
+            <div style="padding:8px 12px;border-radius:6px;background:#f8fafc;border:1px solid ${b.accentColor};font-weight:800;color:${b.accentColor};">
+              CONCLUSIÓN DIAGNÓSTICA: Estudio radiológico de tórax dentro de límites normales.
+            </div>
+          </div>
+        `,
+      },
+      nota_evolucion: {
+        title: 'Nota de Evolución Médica',
+        sub: 'Seguimiento Clínico Hospitalario (NOM-004-SSA3-2012)',
+        body: `
+          <div style="font-size:9.5pt;line-height:1.55;color:#1e293b;">
+            <p style="margin:0 0 8px;"><strong>Subjetivo:</strong> Paciente masculino de 45 años en su 2.º día de estancia. Refiere mejoría clínica, tolerando la vía oral adecuadamente, sin dolor ni disnea.</p>
+            <p style="margin:0 0 8px;"><strong>Objetivo:</strong> TA 120/80 mmHg · FC 74 lpm · FR 16 rpm · Temp 36.6 °C · SpO2 98%. Consciente, orientado, hidratado, cardiopulmonar sin compromiso.</p>
+            <p style="margin:0;"><strong>Análisis y Plan:</strong> Evolución favorable. Se continúa manejo médico establecido y vigilancia por turno.</p>
+          </div>
+        `,
+      },
+    };
+
+    const currentDoc = docTitles[previewDoc];
+    const headerHtml = buildConfigurableHeaderHtml({
+      title: currentDoc.title,
+      subtitle: currentDoc.sub,
+      folio: 'PRUEBA-001',
+      dateStr: new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }),
+      branding: b,
+    });
+    const footerHtml = buildConfigurableFooterHtml({
+      stampSeed: `TEST-${activeTenantId.toUpperCase()}`,
+      branding: b,
+    });
+
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hoja de Prueba - ${b.name}</title>
+  <style>
+    @page { size: letter portrait; margin: ${b.isCompact ? '8mm 10mm' : '12mm 14mm'}; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; background: #fff; }
+    .patient-box { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; font-size: 8.5pt; }
+    .patient-box span.lbl { display: block; font-size: 7pt; font-weight: 800; text-transform: uppercase; color: #64748b; }
+    .patient-box span.val { font-weight: 700; color: #0f172a; }
+    .sig-area { margin-top: 36px; text-align: center; }
+    .sig-line { width: 240px; margin: 0 auto 4px; border-top: 1.5px solid #0f172a; padding-top: 4px; font-size: 9pt; font-weight: 800; }
+    .sig-sub { font-size: 7.5pt; color: #64748b; }
+  </style>
+</head>
+<body>
+  ${headerHtml}
+  <div class="patient-box">
+    <div><span class="lbl">Paciente</span><span class="val">JUAN PÉREZ HERNÁNDEZ (PRUEBA)</span></div>
+    <div><span class="lbl">Edad / Sexo</span><span class="val">45 Años · Masculino</span></div>
+    <div><span class="lbl">Expediente</span><span class="val">EXP-2026-089</span></div>
+    <div><span class="lbl">Servicio</span><span class="val">Medicina Interna</span></div>
+  </div>
+  <div style="min-height: 220px;">
+    ${currentDoc.body}
+  </div>
+  <div class="sig-area">
+    <div class="sig-line">Dr. Médico Especialista Tratante</div>
+    <div class="sig-sub">Céd. Prof. 8493021 · Firma Autógrafa / Electrónica</div>
+  </div>
+  ${footerHtml}
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank', 'width=900,height=780');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      onNotify?.('Permita las ventanas emergentes para visualizar la hoja de prueba.', 'warning');
+    }
   };
 
   const handleReset = () => {
@@ -177,6 +369,15 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
               ))}
             </select>
           </div>
+
+          <button
+            type="button"
+            onClick={handlePrintTestSheet}
+            className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer"
+          >
+            <Printer className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400" />
+            <span>Imprimir Prueba</span>
+          </button>
 
           <button
             type="button"
@@ -904,13 +1105,21 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
             </div>
 
             {/* SELLO Y FIRMA SIMULADA */}
-            <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between text-[9.5px]">
+            <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between gap-2 text-[9.5px]">
               <div>
                 <strong className="block text-slate-800">Dr. Médico Especialista</strong>
                 <span className="text-slate-500">Céd. Prof. 849302 · Especialidad</span>
+                {config.showDigitalSeal && (
+                  <div
+                    className="mt-1 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono text-[7px] text-slate-500 truncate max-w-[210px]"
+                    title="Sello Digital NOM-024"
+                  >
+                    <strong style={{ color: config.accentColor }}>SELLO NOM-024:</strong> ||2.0|{config.clues || 'MSW'}|SHA256||
+                  </div>
+                )}
               </div>
               {config.showValidationQr && (
-                <div className="w-10 h-10 border border-slate-300 rounded bg-slate-100 flex items-center justify-center text-[8px] font-bold text-slate-500">
+                <div className="w-10 h-10 border border-slate-300 rounded bg-slate-100 flex items-center justify-center text-[8px] font-bold text-slate-500 shrink-0">
                   QR
                 </div>
               )}

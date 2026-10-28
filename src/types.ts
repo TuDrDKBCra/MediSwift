@@ -152,6 +152,10 @@ export interface RecetaItem {
   indicacion: string;
   medId?: string;
   cantidad?: number;
+  dosis?: string;
+  via?: string;
+  frecuencia?: string;
+  duracion?: string;
 }
 
 export interface Med {

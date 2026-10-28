@@ -1,6 +1,10 @@
 import type { Patient } from '../types';
 import type { AuxiliaryRequest, ImagingInterpretation } from '../types/auxiliary';
-import { getHospitalPrintConfig } from '../types/printConfig';
+import {
+  getHospitalPrintConfig,
+  buildConfigurableHeaderHtml,
+  buildConfigurableFooterHtml,
+} from '../types/printConfig';
 import { escapeHtml } from './print';
 import { openHtmlInPrintWindow } from './printWindowHelper';
 
@@ -43,10 +47,7 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
   const cluesCode = printConfig.clues || 'BCSMS000720';
   const logoSrc = printConfig.logoUrl || '';
 
-  const isPreprinted = printConfig.paperMargin === 'preprinted';
-  const topSpacer = isPreprinted && printConfig.topMarginMm > 0
-    ? `<div style="height:${printConfig.topMarginMm}mm;" class="preprinted-spacer"></div>`
-    : '';
+  const topSpacer = '';
 
   // Encabezado institucional
   const headerHtml = isExternal
@@ -65,38 +66,12 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
         </div>
       </div>
     `
-    : isPreprinted
-      ? `
-        <div style="border-bottom:2px solid ${accentColor}; padding-bottom:8px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-          <h2 style="font-size:12pt; font-weight:800; color:${accentColor}; margin:0; text-transform:uppercase;">
-            Departamento de Imagenología y Radiología Diagnóstica
-          </h2>
-          <span style="font-size:9pt; color:#64748b;">Folio: RAD-${escapeHtml((request?.id || patient.id).slice(0, 6).toUpperCase())} · ${escapeHtml(dateStr)}</span>
-        </div>
-      `
-      : `
-        <div style="border-bottom:2.5px solid ${accentColor}; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-          <div style="display:flex; align-items:center; gap:14px;">
-            ${
-              printConfig.showLogo && logoSrc
-                ? `<img src="${logoSrc}" alt="${escapeHtml(hospitalName)}" style="height:55px; width:auto; max-width:180px; object-fit:contain; background:transparent;" />`
-                : ''
-            }
-            <div>
-              <h1 style="font-size:15pt; font-weight:800; color:${accentColor}; margin:0; line-height:1.1;">${escapeHtml(hospitalName)}</h1>
-              <p style="font-size:8pt; color:#0284c7; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
-                Departamento de Imagenología y Radiología Diagnóstica
-              </p>
-              <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">${escapeHtml(hospitalAddress)}${hospitalPhone ? ` · Tel: ${escapeHtml(hospitalPhone)}` : ''} · CLUES: ${escapeHtml(cluesCode)}</p>
-            </div>
-          </div>
-          <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
-            <p style="margin:0; font-weight:700; color:${accentColor}; font-size:10pt;">INTERPRETACIÓN RADIOLÓGICA</p>
-            <p style="margin:2px 0 0;"><strong>Folio:</strong> RAD-${escapeHtml((request?.id || patient.id).slice(0, 6).toUpperCase())}</p>
-            <p style="margin:2px 0 0;"><strong>Fecha:</strong> ${escapeHtml(dateStr)}</p>
-          </div>
-        </div>
-      `;
+    : buildConfigurableHeaderHtml({
+        title: 'Interpretación Radiológica',
+        subtitle: 'Departamento de Imagenología y Radiología Diagnóstica',
+        folio: `RAD-${(request?.id || patient.id).slice(0, 6).toUpperCase()}`,
+        dateStr,
+      });
 
   const patientBlockHtml = `
     <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:9pt; line-height:1.4;">
@@ -185,12 +160,9 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
 
   const footerHtml = isExternal
     ? ''
-    : `
-      <div style="margin-top:30px; border-top:1px solid #cbd5e1; padding-top:6px; font-size:7pt; color:#64748b; display:flex; justify-content:space-between;">
-        <span>${escapeHtml(printConfig.footerLegalText)}</span>
-        <span>Expediente Clínico Oficial</span>
-      </div>
-    `;
+    : buildConfigurableFooterHtml({
+        stampSeed: `RAD-${(request?.id || patient.id).slice(0, 6).toUpperCase()}`,
+      });
 
   const html = `<!DOCTYPE html>
 <html lang="es">

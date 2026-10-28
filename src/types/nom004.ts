@@ -226,6 +226,11 @@ export interface NotaMedicaNom004 {
   siniestro?: SiniestroAseguradoraInfo;
   demograficos?: DemograficosExtra;
   acheSwiftData?: Record<string, any>;
+  firmaDigital?: string;
+  firmaDigitalAt?: string;
+  firmaDigitalSigner?: string;
+  firmaDigitalCedula?: string;
+  selloNom024?: string;
 }
 
 export const NOM004_SECTIONS: { key: keyof NotaMedicaNom004; label: string; rows: number }[] = [

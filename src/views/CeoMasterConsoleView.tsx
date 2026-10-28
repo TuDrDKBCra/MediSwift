@@ -39,6 +39,9 @@ import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { getContrastTextColor, getContrastRatio } from '../utils/contrast';
 import { isBackgroundDark } from '../utils/contrastEngine';
 import { logClinicalEvent } from '../services/clinicalAuditService';
+import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
+import { saveHospitalPrintConfig } from '../types/printConfig';
+import { persistMultiLayerSetting, cleanFirestoreData } from '../services/persistentSettingsService';
 import type { TenantProfile, VersionReleaseChannel } from '../types/tenant';
 import type { Theme } from '../types';
 
@@ -144,6 +147,44 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
       };
       localStorage.setItem(prefKey, JSON.stringify(mergedPref));
     } catch {}
+
+    // Sincronizar automáticamente diseñador de formatos de impresión, membretes oficiales y expediente AcheSwift
+    void saveHospitalPrintConfig(editingTenant.id, {
+      institutionName: editingTenant.name,
+      subtitle: editingTenant.tagline || '',
+      address: editingTenant.address || '',
+      phone: editingTenant.phone || '',
+      clues: editingTenant.clues || '',
+      logoUrl: editingTenant.logoUrl || '',
+      accentColor: editingTenant.theme.primary,
+    });
+    void clinicalInstitutionService.saveInstitution({
+      id: editingTenant.id,
+      name: editingTenant.name,
+      tagline: editingTenant.tagline,
+      address: editingTenant.address,
+      phone: editingTenant.phone,
+      logoUrl: editingTenant.logoUrl || '',
+      templateId: 'default',
+      primaryColor: editingTenant.theme.primary,
+      fontFamily: editingTenant.theme.fontFamily,
+    });
+    void persistMultiLayerSetting({
+      localKey: `mediswift_hospital_${editingTenant.id}`,
+      firestoreDocId: `hospital_${editingTenant.id}`,
+      value: {
+        id: editingTenant.id,
+        name: editingTenant.name,
+        tagline: editingTenant.tagline,
+        address: editingTenant.address,
+        phone: editingTenant.phone,
+        clues: editingTenant.clues,
+        logoUrl: editingTenant.logoUrl || '',
+        theme: editingTenant.theme,
+        updatedAt: new Date().toISOString(),
+      },
+    });
+
     void logClinicalEvent('ceo_config_change', 'admin', editingTenant.id, {
       tenantName: editingTenant.name,
       theme: editingTenant.theme,
