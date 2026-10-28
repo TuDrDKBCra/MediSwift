@@ -139,6 +139,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     const isParticular = !exp || exp === 'particular' || exp === 'consulta privada' || exp === 'consultas privadas' || exp === 'consulta_privada' || exp.includes('sin seguro');
     const isQualitas = exp.includes('qualitas');
     const isChubb = exp.includes('chubb');
+    const isPemex = exp.includes('pemex') || exp.includes('amhi');
     return (
       <div id="aseg_extra" style={{ display: isParticular ? 'none' : 'block', marginTop: '6px' }}>
         <div className="grid g3">
@@ -183,6 +184,31 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
             <select name="relacionado_otro" value={localData.relacionado_otro || ''} onChange={e => handleLocalChange('relacionado_otro', e.target.value)}><option value="No">No</option><option value="si">Sí</option></select>
           </div>
         </div>
+        <div className="grid g3" id="pemex_extra" style={{ display: isPemex ? 'grid' : 'none', marginTop: '6px' }}>
+          <div className="field"><label>Clave de Afiliación</label><input name="clave_afiliacion" type="text" placeholder="Clave PEMEX" value={localData.clave_afiliacion || ''} onChange={e => handleLocalChange('clave_afiliacion', e.target.value)} /></div>
+          <div className="field"><label>Derechohabiente</label>
+            <select name="derechohabiente" value={localData.derechohabiente || ''} onChange={e => handleLocalChange('derechohabiente', e.target.value)}>
+              <option value="titular">Titular</option>
+              <option value="conyuge">Cónyuge</option>
+              <option value="hijos">Hijos</option>
+              <option value="padres">Padres</option>
+            </select>
+          </div>
+          <div className="field"><label>Causa de atención</label>
+            <select name="causa_atencion" value={localData.causa_atencion || ''} onChange={e => handleLocalChange('causa_atencion', e.target.value)}>
+              <option value="tx_medico">Tx Médico</option>
+              <option value="cirugia_programada">Cirugía Programada</option>
+              <option value="cirugia_urgencia">Cirugía Urgencia</option>
+              <option value="ambulancia">Ambulancia</option>
+              <option value="oxigeno">Oxígeno</option>
+              <option value="accidente">Accidente</option>
+            </select>
+          </div>
+          <div className="field"><label>Familiar Responsable</label><input name="familiar_responsable" type="text" placeholder="Nombre familiar" value={localData.familiar_responsable || ''} onChange={e => handleLocalChange('familiar_responsable', e.target.value)} /></div>
+          <div className="field"><label>Teléfono Familiar</label><input name="familiar_telefono" type="text" placeholder="Teléfono familiar" value={localData.familiar_telefono || ''} onChange={e => handleLocalChange('familiar_telefono', e.target.value)} /></div>
+          <div className="field"><label>Referido por (Médico/Unidad)</label><input name="referido_unidad" type="text" placeholder="Médico o unidad" value={localData.referido_unidad || ''} onChange={e => handleLocalChange('referido_unidad', e.target.value)} /></div>
+        </div>
+
       </div>
     );
   })()}

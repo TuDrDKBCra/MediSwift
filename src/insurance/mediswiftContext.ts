@@ -174,6 +174,71 @@ export function buildCanonicalContext(
   ctx.hospEgresoDd = egresoDate?.dd || ''; ctx.hospEgresoMm = egresoDate?.mm || ''; ctx.hospEgresoYyyy = egresoDate?.yyyy || '';
   ctx.hospEgresoHora = egresoDate ? egresoTime.hh : ''; ctx.hospEgresoMin = egresoDate ? egresoTime.mi : '';
 
+  // PEMEX / AMHI — Derechohabiencia, causas de atención, estancia, familiares y exploración
+  ctx.claveAfiliacion = pick(
+    hcGet(patient, hc || undefined, 'clave_afiliacion'),
+    patient.poliza,
+    sin?.nPoliza,
+    patient.siniestro,
+    sin?.nSiniestro,
+  );
+  const par = fold(pick(patient.parentesco, hcGet(patient, hc || undefined, 'parentesco'), hcGet(patient, hc || undefined, 'derechohabiente')));
+  const isConyuge = /conyuge|espos/.test(par);
+  const isHijo = /hijo|hija/.test(par);
+  const isPadre = /padre|madre/.test(par);
+  const isTitular = !isConyuge && !isHijo && !isPadre;
+  ctx.derechohabienteTitular = mark(isTitular, Boolean(par) || Boolean(ctx.claveAfiliacion));
+  ctx.derechohabienteConyuge = mark(isConyuge, Boolean(par));
+  ctx.derechohabienteHijos = mark(isHijo, Boolean(par));
+  ctx.derechohabientePadres = mark(isPadre, Boolean(par));
+
+  const dom = s(hc?.demograficos?.direccion) || s(patient.direccion);
+  const tel = s(patient.telefono) || s(patient.celular);
+  ctx.domicilioTelefono = [dom, tel ? `Tel: ${tel}` : ''].filter(Boolean).join(' · ');
+
+  const causaRaw = fold(pick(patient.mecanismo, hc?.motivoConsulta, patient.motivoConsulta));
+  const isAccidente = Boolean(cin) || /accidente|trauma|choque|caida|golpe/.test(causaRaw);
+  const isCirugia = planKey === 'q' || /cirug|qx|laparo|operac/.test(causaRaw);
+  const isUrg = /urgenc/.test(causaRaw) || patient.servicio === 'Urgencias';
+  const isAmbulancia = /ambulan/.test(causaRaw);
+  const isOxigeno = /oxigen/.test(causaRaw);
+  ctx.causaAmbulancia = mark(isAmbulancia, isAmbulancia);
+  ctx.causaTxMedico = mark(!isCirugia && !isAccidente, true);
+  ctx.causaCirugiaProgramada = mark(isCirugia && !isUrg, isCirugia);
+  ctx.causaCirugiaUrgencia = mark(isCirugia && isUrg, isCirugia);
+  ctx.causaOxigeno = mark(isOxigeno, isOxigeno);
+  ctx.causaAccidente = mark(isAccidente, isAccidente);
+
+  ctx.familiarResponsable = pick(
+    patient.contactoEmergencia,
+    hcGet(patient, hc || undefined, 'familiar_responsable'),
+    hcGet(patient, hc || undefined, 'contacto_emergencia'),
+  );
+  ctx.familiarTelefono = pick(
+    patient.telefonoEmergencia,
+    hcGet(patient, hc || undefined, 'familiar_telefono'),
+    hcGet(patient, hc || undefined, 'telefono_emergencia'),
+  );
+
+  ctx.exploracionEstudios = [
+    s(hc?.exploracionFisica),
+    s(hc?.estudiosAuxiliares) ? `ESTUDIOS AUXILIARES:\n${s(hc?.estudiosAuxiliares)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const compText = s(hc?.pronostico);
+  const hasComp = /complicac|reservad|malo|torpid/.test(fold(compText));
+  ctx.complicacionesSi = mark(hasComp, Boolean(compText));
+  ctx.complicacionesNo = mark(!hasComp && Boolean(compText), Boolean(compText));
+  ctx.descripcionComplicaciones = hasComp ? compText : '';
+  ctx.observaciones = pick(hcGet(patient, hc || undefined, 'observaciones'), hc?.interrogatorioAparatosSistemas);
+
+  const isAmb = Boolean(patient.esAmbulatorio) || patient.tipoAtencion === 'Ambulatorio' || !hospitalized;
+  ctx.estanciaUrgencia = mark(patient.servicio === 'Urgencias' || isUrg, true);
+  ctx.estanciaHospitalaria = mark(hospitalized && !isAmb, true);
+  ctx.estanciaAmbulatoria = mark(isAmb && patient.servicio !== 'Urgencias', true);
+
   // 4) Los 184 campos de la HC nativa (+ ficha): hc.<clave>
   for (const f of HC_FIELD_CATALOG) {
     ctx[hcCanonicalKey(f.key)] = resolveMappedHcValue(f.key, patient, profile, nota);

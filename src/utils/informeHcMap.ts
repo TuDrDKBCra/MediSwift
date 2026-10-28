@@ -426,10 +426,55 @@ export const CHUBB_FIELD_MAP: PdfFieldBinding[] = [
   { pdfField: 'Lugar y Fecha', hcKey: 'lugarFecha' },
 ];
 
+export const PEMEX_FIELD_MAP: PdfFieldBinding[] = [
+  { pdfField: 'clave_afiliacion', hcKey: 'poliza' },
+  { pdfField: 'derechohabiente_titular', hcKey: 'marcaX' },
+  { pdfField: 'domicilio_telefono', hcKey: 'lugar' },
+  { pdfField: 'fecha_dia', hcKey: 'fechaHoyDd' },
+  { pdfField: 'fecha_mes', hcKey: 'fechaHoyMm' },
+  { pdfField: 'fecha_anio', hcKey: 'fechaHoyYyyy' },
+  { pdfField: 'nombre_paciente', hcKey: 'nombre' },
+  { pdfField: 'edad', hcKey: 'edad' },
+  { pdfField: 'sexo_masculino', hcKey: 'sexoM' },
+  { pdfField: 'sexo_femenino', hcKey: 'sexoF' },
+  { pdfField: 'causa_tx_medico', hcKey: 'marcaX' },
+  { pdfField: 'antecedentes_patologicos', hcKey: 'antecedentesPersonalesPatologicos' },
+  { pdfField: 'antecedentes_no_patologicos', hcKey: 'antecedentesPersonalesNoPatologicos' },
+  { pdfField: 'antecedentes_gineco_obstetricos', hcKey: 'antecedentesGinecoObstetricos' },
+  { pdfField: 'antecedentes_perinatales', hcKey: 'antecedentesHeredofamiliares' },
+  { pdfField: 'signos_sintomas', hcKey: 'padecimientoActual' },
+  { pdfField: 'inicio_sintomas_dia', hcKey: 'fechaIngresoDd' },
+  { pdfField: 'inicio_sintomas_mes', hcKey: 'fechaIngresoMm' },
+  { pdfField: 'inicio_sintomas_anio', hcKey: 'fechaIngresoYyyy' },
+  { pdfField: 'codigo_cie10', hcKey: 'codigoCie10' },
+  { pdfField: 'diagnostico', hcKey: 'diagnostico' },
+  { pdfField: 'inicio_dx_dia', hcKey: 'fechaIngresoDd' },
+  { pdfField: 'inicio_dx_mes', hcKey: 'fechaIngresoMm' },
+  { pdfField: 'inicio_dx_anio', hcKey: 'fechaIngresoYyyy' },
+  { pdfField: 'tipo_agudo', hcKey: 'marcaX' },
+  { pdfField: 'exploracion_estudios', hcKey: 'exploracionFisica' },
+  { pdfField: 'descripcion_procedimiento', hcKey: 'tratamientoPlan' },
+  { pdfField: 'nombre_hospital', hcKey: 'hospital' },
+  { pdfField: 'ciudad_hospital', hcKey: 'lugar' },
+  { pdfField: 'estancia_ambulatoria', hcKey: 'marcaX' },
+  { pdfField: 'ingreso_dia', hcKey: 'fechaIngresoDd' },
+  { pdfField: 'ingreso_mes', hcKey: 'fechaIngresoMm' },
+  { pdfField: 'ingreso_anio', hcKey: 'fechaIngresoYyyy' },
+  { pdfField: 'medico_nombre', hcKey: 'medicoNombre' },
+  { pdfField: 'medico_telefono', hcKey: 'medicoTelefono' },
+  { pdfField: 'medico_especialidad', hcKey: 'medicoEspecialidad' },
+  { pdfField: 'medico_cedula', hcKey: 'medicoCedula' },
+  { pdfField: 'medico_email', hcKey: 'medicoEmail' },
+  { pdfField: 'nombre_paciente_firma', hcKey: 'nombre' },
+  { pdfField: 'nombre_medico_firma', hcKey: 'medicoNombre' },
+  { pdfField: 'lugar_fecha', hcKey: 'lugarFecha' },
+];
+
 export function defaultMapForFileName(name: string): PdfFieldBinding[] | null {
   const n = norm(name);
   if (n.includes('qualitas')) return QUALITAS_FIELD_MAP;
   if (n.includes('chubb')) return CHUBB_FIELD_MAP;
+  if (n.includes('pemex') || n.includes('amhi')) return PEMEX_FIELD_MAP;
   return null;
 }
 

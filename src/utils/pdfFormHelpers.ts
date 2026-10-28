@@ -394,11 +394,12 @@ export function physicianFields(profile?: UserProfile | null) {
   };
 }
 
-export function detectInsurerTemplate(aseguradora?: string | null): 'qualitas' | 'chubb' | 'mapfre' | null {
+export function detectInsurerTemplate(aseguradora?: string | null): 'qualitas' | 'chubb' | 'pemex' | 'mapfre' | null {
   const key = String(aseguradora ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   // Quálitas y Quálitas Salud → misma plantilla de informe
   if (key.includes('qualitas')) return 'qualitas';
   if (key.includes('chubb')) return 'chubb';
+  if (key.includes('pemex') || key.includes('amhi')) return 'pemex';
   if (key.includes('mapfre')) return 'mapfre';
   return null;
 }

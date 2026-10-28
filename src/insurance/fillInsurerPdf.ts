@@ -18,9 +18,9 @@ export async function fillFieldsForPatient(
   return fillAcroForm(pdfBytes, fields, buildCanonicalContext(patient, profile, nota));
 }
 
-/** Llena Quálitas/Chubb con el mapa corregido de fábrica del motor (sin Firestore). */
+/** Llena Quálitas/Chubb/Pemex con el mapa corregido de fábrica del motor (sin Firestore). */
 export async function fillBuiltinInsurerPdf(
-  insurerId: 'qualitas' | 'chubb',
+  insurerId: 'qualitas' | 'chubb' | 'pemex',
   pdfBytes: ArrayBuffer | Uint8Array,
   patient: Patient,
   profile?: UserProfile | null,

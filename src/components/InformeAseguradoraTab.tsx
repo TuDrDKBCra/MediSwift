@@ -67,11 +67,12 @@ export function InformeAseguradoraTab({
   const isQualitasSalud = n.includes('qualitas salud') || n.includes('quálitas salud');
   const isQualitas = (n.includes('qualitas') || n.includes('quálitas')) || isQualitasSalud;
   const isChubb = n.includes('chubb');
+  const isPemex = n.includes('pemex') || n.includes('amhi');
   const onlyHc = isOnlyHistoriaClinicaInsurer(insurer?.nombre ?? patient.aseguradora ?? '');
   // Paciente sin aseguradora reconocida (Particular, Desconocido, sin asignar) y sin elección manual:
   // el listado cae a la primera compañía, pero NO debe ofrecerse autollenar esa por defecto.
   const needsInsurerPick = !selected && !patientInsurer && insurers.length > 0;
-  const isAutoFillable = (isQualitas || isChubb) && !needsInsurerPick;
+  const isAutoFillable = (isQualitas || isChubb || isPemex) && !needsInsurerPick;
   const activeFormat = pdfFormats.find((f) => f.id === formatId);
 
   const validation = useMemo(
@@ -88,7 +89,12 @@ export function InformeAseguradoraTab({
     setGenerating(true);
     try {
       // Orden: 1) versión PUBLICADA del motor  2) fieldMap guardado (legado)  3) mapa de fábrica corregido del motor
-      const insurerKey = isChubb ? 'chubb' : 'qualitas';
+      const insurerKey = isPemex ? 'pemex' : isChubb ? 'chubb' : 'qualitas';
+      const defaultTemplateUrl = isPemex
+        ? '/pdfs/pemex_informe.pdf'
+        : isChubb
+          ? '/pdfs/chubb_informe.pdf'
+          : QUALITAS_TEMPLATE_URL;
       const published = await loadPublishedInformeFormat(insurerKey);
       const mappedFmt = (insurer?.formatos || []).find((f) => f.pdfUrl && (f.fieldMap || []).length > 0);
       let filledPdfBytes: Uint8Array | null = null;
@@ -97,7 +103,7 @@ export function InformeAseguradoraTab({
         try {
           const tpl = published.storagePath
             ? await downloadStoragePdf(published.storagePath)
-            : new Uint8Array(await (await fetch(isChubb ? '/pdfs/chubb_informe.pdf' : QUALITAS_TEMPLATE_URL)).arrayBuffer());
+            : new Uint8Array(await (await fetch(defaultTemplateUrl)).arrayBuffer());
           filledPdfBytes = (await fillFieldsForPatient(tpl, published.fields, patient, profile)).bytes;
         } catch (e) {
           console.warn('[insurer-engine] versión publicada no utilizable; se usa respaldo', e);
@@ -105,14 +111,14 @@ export function InformeAseguradoraTab({
       }
 
       if (!filledPdfBytes) {
-        let pdfUrl = mappedFmt?.pdfUrl || QUALITAS_TEMPLATE_URL;
-        if (!mappedFmt) pdfUrl = isChubb ? '/pdfs/chubb_informe.pdf' : QUALITAS_TEMPLATE_URL;
+        let pdfUrl = mappedFmt?.pdfUrl || defaultTemplateUrl;
+        if (!mappedFmt) pdfUrl = defaultTemplateUrl;
         const res = await fetch(pdfUrl);
         if (!res.ok) throw new Error(`No se encontró la plantilla (${res.status})`);
         const arrayBuffer = await res.arrayBuffer();
         if (mappedFmt?.fieldMap?.length) {
           filledPdfBytes = await fillLegacyBindings(arrayBuffer, mappedFmt.fieldMap as PdfFieldBinding[], patient, profile);
-        } else if (isQualitas || isChubb) {
+        } else if (isQualitas || isChubb || isPemex) {
           filledPdfBytes = await fillBuiltinInsurerPdf(insurerKey, arrayBuffer, patient, profile);
         } else {
           toast('El autollenado aún no está soportado para esta aseguradora.', 'warning');

@@ -6,7 +6,7 @@ import { detectInsurerTemplate } from '../utils/pdfFormHelpers';
 import { openFilePreview } from '../utils/filePreview';
 import { logClinicalEvent } from './clinicalAuditService';
 
-export type PdfTemplateType = 'hospital' | 'qualitas' | 'chubb';
+export type PdfTemplateType = 'hospital' | 'qualitas' | 'chubb' | 'pemex';
 
 export class PdfExportService {
   /**
@@ -24,7 +24,9 @@ export class PdfExportService {
         ? '/pdfs/historia_clinica.pdf'
         : template === 'chubb'
           ? '/pdfs/chubb_informe.pdf'
-          : QUALITAS_TEMPLATE_URL;
+          : template === 'pemex'
+            ? '/pdfs/pemex_informe.pdf'
+            : QUALITAS_TEMPLATE_URL;
 
     try {
       const response = await fetch(url);
@@ -39,6 +41,8 @@ export class PdfExportService {
         pdfBytesFilled = await fillBuiltinInsurerPdf('qualitas', pdfBytes, patient, profile);
       } else if (template === 'chubb') {
         pdfBytesFilled = await fillBuiltinInsurerPdf('chubb', pdfBytes, patient, profile);
+      } else if (template === 'pemex') {
+        pdfBytesFilled = await fillBuiltinInsurerPdf('pemex', pdfBytes, patient, profile);
       } else {
         const { PDFDocument } = await import('pdf-lib');
         const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
@@ -75,7 +79,9 @@ export class PdfExportService {
           ? 'Informe_Qualitas'
           : template === 'chubb'
             ? 'Informe_CHUBB'
-            : 'Historia_clinica';
+            : template === 'pemex'
+              ? 'Informe_PEMEX'
+              : 'Historia_clinica';
       void logClinicalEvent(
         'export_pdf',
         'aseguradoras',
@@ -103,7 +109,7 @@ export class PdfExportService {
     const detected = detectInsurerTemplate(patient.aseguradora ?? '');
     if (!detected) return false;
     const template: PdfTemplateType =
-      detected === 'qualitas' || detected === 'chubb'
+      detected === 'qualitas' || detected === 'chubb' || detected === 'pemex'
         ? detected
         : detected === 'mapfre'
           ? 'hospital'

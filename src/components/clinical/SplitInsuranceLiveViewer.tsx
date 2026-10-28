@@ -131,6 +131,10 @@ export function SplitInsuranceLiveViewer({
     activeAseg.toLowerCase().includes('quálitas') ||
     activeAseg === 'qualitas';
   const isChubb = activeAseg.toLowerCase().includes('chubb') || activeAseg === 'chubb';
+  const isPemex =
+    activeAseg.toLowerCase().includes('pemex') ||
+    activeAseg.toLowerCase().includes('amhi') ||
+    activeAseg === 'pemex';
 
   // Sincronización precisa de datos de identidad y siniestro
   const fromPatient = clinicalNameParts(patient);
@@ -216,8 +220,13 @@ export function SplitInsuranceLiveViewer({
           historiaClinicaNom004: nota,
         };
 
-        const templateType = isChubb ? 'chubb' : 'qualitas';
-        const templateUrl = templateType === 'chubb' ? '/pdfs/chubb_informe.pdf' : '/pdfs/qualitas_informe.pdf';
+        const templateType: 'pemex' | 'chubb' | 'qualitas' = isPemex ? 'pemex' : isChubb ? 'chubb' : 'qualitas';
+        const templateUrl =
+          templateType === 'pemex'
+            ? '/pdfs/pemex_informe.pdf'
+            : templateType === 'chubb'
+              ? '/pdfs/chubb_informe.pdf'
+              : '/pdfs/qualitas_informe.pdf';
 
         const res = await fetch(templateUrl);
         if (!res.ok) {
@@ -227,7 +236,7 @@ export function SplitInsuranceLiveViewer({
 
         let filledBytes: Uint8Array;
         const { fillBuiltinInsurerPdf } = await import('../../insurance/fillInsurerPdf');
-        filledBytes = await fillBuiltinInsurerPdf(templateType === 'chubb' ? 'chubb' : 'qualitas', pdfBytes, pWithHc, profile, nota);
+        filledBytes = await fillBuiltinInsurerPdf(templateType, pdfBytes, pWithHc, profile, nota);
 
         // Estampar firma digital si se ha capturado
         if (capturedSignature && capturedSignature.startsWith('data:image/')) {
@@ -453,11 +462,13 @@ export function SplitInsuranceLiveViewer({
         <span className="text-[10px] text-slate-400 shrink-0 font-mono">
           {activeTemplate
             ? `${activeTemplate.kind === 'sheet' ? 'Hoja' : 'PDF'}: ${activeTemplate.name}`
-            : isQualitas
-              ? 'Plantilla: Quálitas 42 campos'
-              : isChubb
-                ? 'Plantilla: CHUBB 2 páginas'
-                : 'Plantilla genérica'}
+            : isPemex
+              ? 'Plantilla: PEMEX / AMHI 3 páginas'
+              : isQualitas
+                ? 'Plantilla: Quálitas 42 campos'
+                : isChubb
+                  ? 'Plantilla: CHUBB 2 páginas'
+                  : 'Plantilla genérica'}
         </span>
       </div>
 
@@ -471,7 +482,7 @@ export function SplitInsuranceLiveViewer({
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-800 border-b border-slate-700 text-xs">
               <div className="flex items-center gap-2 text-slate-300">
                 <span className="font-bold text-cyan-400">
-                  {isChubb ? 'CHUBB Formato Oficial Rellenado' : 'Quálitas Formato Oficial Rellenado'}
+                  {isPemex ? 'PEMEX / AMHI Formato Oficial Rellenado' : isChubb ? 'CHUBB Formato Oficial Rellenado' : 'Quálitas Formato Oficial Rellenado'}
                 </span>
                 {pdfPageCount > 0 && (
                   <span className="text-[11px] text-slate-400">
@@ -515,8 +526,8 @@ export function SplitInsuranceLiveViewer({
                     onClick={() =>
                       openFilePreview({
                         blob: pdfBlob,
-                        filename: `${patient.nombre || 'Paciente'} - ${isChubb ? 'Informe_CHUBB' : 'Informe_Qualitas'}.pdf`,
-                        title: `Informe Oficial ${isChubb ? 'CHUBB' : 'Quálitas'} — ${patient.nombre || 'Paciente'}`,
+                        filename: `${patient.nombre || 'Paciente'} - ${isPemex ? 'Informe_PEMEX' : isChubb ? 'Informe_CHUBB' : 'Informe_Qualitas'}.pdf`,
+                        title: `Informe Oficial ${isPemex ? 'PEMEX' : isChubb ? 'CHUBB' : 'Quálitas'} — ${patient.nombre || 'Paciente'}`,
                       })
                     }
                     className="ml-2 px-2.5 py-0.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center gap-1 shadow-xs"

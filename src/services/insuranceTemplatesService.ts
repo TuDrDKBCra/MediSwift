@@ -80,6 +80,17 @@ export function buildSeedInsuranceTemplates(now = Date.now()): InsuranceTemplate
       updatedAt: now,
     },
     {
+      id: 'pemex_informe',
+      name: 'PEMEX — Informe médico (AMHI)',
+      insurerKey: 'pemex',
+      kind: 'pdf',
+      pdfUrl: '/pdfs/pemex_informe.pdf',
+      fields: sheetFields(),
+      createdAt: now,
+      updatedAt: now,
+    },
+
+    {
       id: 'banorte_informe',
       name: 'Banorte — Informe médico',
       insurerKey: 'banorte',
