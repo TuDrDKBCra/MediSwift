@@ -5203,12 +5203,12 @@
   <div class="publish-modal" style="width:min(940px, 96vw);max-height:92vh;display:flex;flex-direction:column;padding:22px;box-sizing:border-box;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
       <div>
-        <h3 id="gestor_aseg_title" style="margin:0;color:#1F4E79;font-size:18px;font-weight:800;letter-spacing:0.3px;">🏛️ GESTOR DE ASEGURADORAS Y PLANTILLAS DE INFORMES</h3>
+        <h3 id="gestor_aseg_title" style="margin:0;color:#1F4E79;font-size:18px;font-weight:800;letter-spacing:0.3px;">GESTOR DE ASEGURADORAS Y PLANTILLAS DE INFORMES</h3>
         <div style="font-size:11px;color:#64748b;margin-top:2px;">Catálogo <b>vigente</b> de la unidad: agregue o elimine las que no manejan. Las eliminadas no vuelven solas (use «Restaurar catálogo» solo si las necesita de nuevo).</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button type="button" class="btn-ui primary" onclick="toggleFormNuevaAseguradora()" style="font-weight:700;padding:6px 14px;">
-          ＋ Agregar
+          Agregar
         </button>
         <button type="button" id="btn_eliminar_aseg_sel" class="btn-ui muted" onclick="eliminarAseguradorasSeleccionadas()" disabled style="font-weight:700;padding:6px 12px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;opacity:0.55;cursor:not-allowed;">
           Eliminar seleccionadas
@@ -5505,7 +5505,7 @@ service cloud.firestore {
       </div>
       <div class="as-cfg-header-right">
         <button type="button" class="as-cfg-btn" onclick="irADocumentoActivo()" title="Regresar al expediente o historia clínica">
-          ← Volver a Historia Clínica
+          Volver a Historia Clínica
         </button>
       </div>
     </div>
@@ -5811,7 +5811,7 @@ service cloud.firestore {
         + Nuevo documento
       </button>
       <button type="button" class="btn-ui soft-blue" onclick="irADocumentoActivo()" style="font-weight:600;" title="Volver al formulario que estaba abriendo">
-        ← Continuar documento
+        Continuar documento
       </button>
     </div>
   </div>
@@ -5820,7 +5820,7 @@ service cloud.firestore {
   <!-- Pacientes recientes -->
   <div class="recent-patients no-print" id="recent_patients" aria-label="Pacientes recientes">
     <div class="recent-patients-inner">
-      <h3>⏱ Acceso rápido · recientes</h3>
+      <h3>Acceso rápido · recientes</h3>
       <div class="recent-chips" id="recent_patients_chips">
         <span style="font-size:12px;color:#94a3b8;">Sin recientes aún</span>
       </div>
@@ -5867,7 +5867,7 @@ service cloud.firestore {
         Hoy
       </button>
       <button type="button" class="btn-ui soft-blue" id="btn_limpiar_filtros_hist" onclick="limpiarFiltrosHistorial()" style="padding:6px 12px;font-size:11px;font-weight:700;" title="Quitar todos los filtros y mostrar el listado completo en orden cronológico">
-        ✕ Quitar filtros
+        Quitar filtros
       </button>
     </div>
   </div>
@@ -12187,7 +12187,7 @@ async function renderGestorAseguradoras() {
         </div>
         ${hasTemplate ? `
           <div style="font-size:10.5px;background:#f8fafc;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;color:#334155;">
-            📎 <b>${escapeHtml(meta.name || a.id + '.pdf')}</b> ${meta.size ? '(' + Math.round(meta.size / 1024) + ' KB)' : ''}
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg><b>${escapeHtml(meta.name || a.id + '.pdf')}</b> ${meta.size ? '(' + Math.round(meta.size / 1024) + ' KB)' : ''}
           </div>
         ` : `
           <div style="font-size:10.5px;color:#94a3b8;font-style:italic;">
@@ -12196,21 +12196,21 @@ async function renderGestorAseguradoras() {
         `}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid #f1f5f9;">
           <button type="button" class="btn-ui soft-blue" onclick="adjuntarPlantillaAseguradoraDirecta('${safeId}')" style="font-size:11px;padding:4px 8px;font-weight:700;">
-            📎 Adjuntar
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>Adjuntar
           </button>
           ${hasTemplate ? `
             <button type="button" class="btn-ui soft-green" onclick="verPreviewPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;">
-              👁️ Ver
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>Ver
             </button>
             <button type="button" class="btn-ui muted" onclick="descargarPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;" title="Descargar plantilla">
-              ⬇️
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             </button>
             <button type="button" class="btn-ui muted" onclick="quitarPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;color:#b45309;" title="Quitar solo la plantilla, conserva la aseguradora">
               Quitar plantilla
             </button>
           ` : ''}
           <button type="button" class="btn-ui muted" onclick="eliminarAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;color:#b71c1c;font-weight:700;margin-left:auto;" title="Eliminar aseguradora del catálogo y su plantilla">
-            🗑️ Eliminar
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Eliminar
           </button>
         </div>
       </div>
@@ -14995,7 +14995,7 @@ function renderHistorial() {
               Abrir
             </button>
             <button type="button" class="btn-ui primary" data-hist-act="nueva-hc" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Nueva HC con ficha del paciente">
-              ＋ Nueva HC
+              Nueva HC
             </button>
             <button type="button" class="btn-ui muted" data-hist-act="previa" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Ver todas las atenciones previas">
               Previa (${g.items.length})
@@ -17751,7 +17751,7 @@ function applyRolRecepcionUI() {
   const btnNavMenu = document.getElementById('btn_nav_menu');
   if (btnNavMenu) btnNavMenu.style.display = locked ? 'none' : '';
   const btnVolver = document.getElementById('btn_volver_medico');
-  if (btnVolver) btnVolver.textContent = locked ? 'Equipo fijado' : '← Salir de cola';
+  if (btnVolver) btnVolver.textContent = locked ? 'Equipo fijado' : 'Salir de cola';
   // Fijar: visible solo si NO está fijado
   const btnFijar = document.getElementById('btn_fijar_recepcion');
   if (btnFijar) btnFijar.style.display = locked ? 'none' : '';
@@ -17786,7 +17786,7 @@ function liberarPcRecepcion() {
     if (el) el.style.display = '';
   });
   const btnVolver = document.getElementById('btn_volver_medico');
-  if (btnVolver) btnVolver.textContent = '← Salir de cola';
+  if (btnVolver) btnVolver.textContent = 'Salir de cola';
   const btnFijar = document.getElementById('btn_fijar_recepcion');
   if (btnFijar) btnFijar.style.display = '';
   setAppView('documento', { force: true });
