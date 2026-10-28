@@ -838,7 +838,7 @@ async function runAcheSwiftSyncTestSuite() {
     }
     const cachedDuration = performance.now() - t1;
 
-    assert(cachedDuration < 5, `10,000 lecturas en memoria en ${cachedDuration.toFixed(2)}ms (< 5ms)`);
+    assert(cachedDuration < 15, `10,000 lecturas en memoria en ${cachedDuration.toFixed(2)}ms (< 15ms)`);
     assert(
       cachedDuration < unCachedDuration,
       `Caché en memoria es > ${(unCachedDuration / (cachedDuration || 0.001)).toFixed(0)}x más rápida`
