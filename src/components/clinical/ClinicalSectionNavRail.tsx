@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Theme, Patient } from '../../types';
 import { CheckCircle, ShieldCheck, Check } from '../../constants/icons';
-import { PanelLeftClose } from 'lucide-react';
+import { PanelLeftClose, Save } from 'lucide-react';
 import { allergyAlertText } from '../../utils/patientAllergies';
 
 export interface SectionNavItem {
@@ -149,7 +149,7 @@ export function ClinicalSectionNavRail({
         ) : (
           <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1 text-teal-600 dark:text-teal-400 font-bold" title="Los cambios se guardan localmente como borrador y sólo se asientan formalmente al presionar Guardar">
-              <span>💾</span> Borrador seguro
+              <Save className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" /> Borrador seguro
             </span>
             <span>{total - completedCount} pendientes</span>
           </div>

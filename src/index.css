@@ -1787,3 +1787,59 @@ html.dark .ms-chrome-panel,
   }
 }
 
+  /* Adaptación directa para cualquier dispositivo móvil / viewport estrecho (<768px) */
+  @media (max-width: 768px) {
+    .as-doc .as-g2,
+    .as-doc .as-g3,
+    .as-doc .as-g4,
+    .grid.g2,
+    .grid.g3,
+    .grid.g4 {
+      grid-template-columns: 1fr !important;
+    }
+    .as-doc .as-g6,
+    .as-doc .as-sv,
+    .grid.g6,
+    .ne-sv-grid {
+      grid-template-columns: 1fr 1fr !important;
+    }
+    .as-doc .as-header {
+      grid-template-columns: 1fr !important;
+      text-align: center;
+      gap: 8px;
+    }
+    .as-doc .as-header > div {
+      justify-content: center;
+    }
+    .as-doc .as-field input,
+    .as-doc .as-field select,
+    .as-doc .as-field textarea,
+    .field input,
+    .field select,
+    .field textarea {
+      font-size: 15px !important;
+      min-height: 40px !important;
+      padding: 6px 8px !important;
+      touch-action: manipulation;
+    }
+    .as-doc .as-field label,
+    .field label {
+      font-size: 10.5px !important;
+      padding: 4px 6px !important;
+    }
+    .hc-sheet {
+      max-width: 100% !important;
+      padding: 10px 8px 32px !important;
+      overflow-x: auto !important;
+      -webkit-overflow-scrolling: touch;
+    }
+  }
+
+  @media (min-width: 769px) and (max-width: 1024px) {
+    .as-doc .as-g4, .grid.g4 {
+      grid-template-columns: 1fr 1fr !important;
+    }
+    .as-doc .as-g6, .as-doc .as-sv, .grid.g6, .ne-sv-grid {
+      grid-template-columns: repeat(3, 1fr) !important;
+    }
+  }

@@ -1,7 +1,7 @@
 /* MediSwift HIS — app-shell service worker.
  * Cachea solo estáticos del origen. Nunca intercepta Firebase/Auth/PHI. */
 
-const CACHE = 'mediswift-shell-v126';
+const CACHE = 'mediswift-shell-v130';
 const PRECACHE = [
   '/',
   '/index.html',

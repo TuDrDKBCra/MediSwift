@@ -302,7 +302,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'inicio' && allowedSections.includes('inicio') && (
-        <main className={`home-fit flex-1 min-h-0 overflow-y-auto ${theme.content}`}>
+        <main className={`home-fit flex-1 min-h-0 overflow-y-auto pb-24 md:pb-5 ${theme.content}`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Inicio">
             <HomeDashboard
               theme={theme}

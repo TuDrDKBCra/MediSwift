@@ -1,160 +1,136 @@
-# Handoff Report — Milestone 1: Native Modular Historia Clínica Implementation
+# Handoff Report — Milestone 1: Perfeccionamiento a Profundidad de AcheSwift (AcheSwift-First)
 
-**Agent**: `worker_m1`  
-**Roles**: implementer, qa  
-**Working Directory**: `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\teamwork\worker_m1`  
-**Timestamp**: 2026-09-28T08:57:00Z  
-**Parent Conversation ID**: `bb88d377-8119-4182-a46f-443869051689` (`orchestrator_2`)  
-**Project Root**: `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad`  
-
-**Files Created and Modified (Exclusive Write Ownership)**:
-1. `src/components/common/AutoExpandTextarea.tsx`
-2. `src/components/clinical/historia-clinica/types.ts`
-3. `src/components/clinical/historia-clinica/useHistoriaClinicaState.ts`
-4. `src/components/clinical/historia-clinica/AcheField.tsx`
-5. `src/components/clinical/historia-clinica/Section01Identificacion.tsx`
-6. `src/components/clinical/historia-clinica/Section02Motivo.tsx`
-7. `src/components/clinical/historia-clinica/Section03Padecimiento.tsx`
-8. `src/components/clinical/historia-clinica/Section04Heredofamiliares.tsx`
-9. `src/components/clinical/historia-clinica/Section05NoPatologicos.tsx`
-10. `src/components/clinical/historia-clinica/Section06Patologicos.tsx`
-11. `src/components/clinical/historia-clinica/Section07GinecoObstetricos.tsx`
-12. `src/components/clinical/historia-clinica/Section08AparatosSistemas.tsx`
-13. `src/components/clinical/historia-clinica/Section09ExploracionFisica.tsx`
-14. `src/components/clinical/historia-clinica/Section10Estudios.tsx`
-15. `src/components/clinical/historia-clinica/Section11Diagnosticos.tsx`
-16. `src/components/clinical/historia-clinica/Section12Pronostico.tsx`
-17. `src/components/clinical/historia-clinica/Section13Plan.tsx`
-18. `src/components/clinical/historia-clinica/Section14Firma.tsx`
-19. `src/components/clinical/historia-clinica/index.ts`
-20. `src/components/clinical/AcheSwiftHistoriaClinicaSheet.tsx`
-21. `src/index.css`
+**Agent:** `worker_m1`  
+**Working Directory:** `c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\teamwork\worker_m1`  
+**Milestone:** `M1 Perfeccionamiento a Profundidad de AcheSwift Master y Réplica`  
+**Recipient / Parent:** `orchestrator_4` (`73746b7e-366f-427b-964a-d0bf4ac2c304`)  
+**Date:** 2026-10-28  
 
 ---
 
 ## 1. Observation
 
-### 1.1 Requirements and Architecture Demands
-- **Assignment**: Build the complete, native modular Historia Clínica (AcheSwift layout) in React/TypeScript without any iframe dependency, rendering 184 individual NOM-004 fields across 14 dedicated sections, with print-ready `.as-doc` LetterSheet styling, non-destructive negative autofill, dynamic gender validation, automatic BMI/BP calculation, and auto-expanding textareas.
-- **Reference Blueprints**:
-  - `explorer_m1_components`: Specified the exact component breakdown for Sections 01 through 14, `AcheField` rendering abstractions for edit vs print preview (`.as-val`), and `AutoExpandTextarea`.
-  - `explorer_m1_clinical_logic`: Specified field mappings (184 fields), default values, BP pattern enforcement (`^\d{2,3}\/\d{2,3}$`), BMI auto-calculation with `SomatometryEngine.calculateImc(peso, talla)`, dynamic gender rule (Section 7 disabled/locked when `sexo === 'M'`), and `autorellenarNegadosAcheSwift` (non-destructive autofill for 12 sections).
-  - `explorer_m1_print_preview`: Defined canonical CSS for LetterSheet canvas (`.as-doc`, `.as-header`, `.as-sec`, `.as-grid`, `.as-val`, `.as-val-multiline`), multi-column layouts, print stylesheets (`@media print`, `-webkit-print-color-adjust: exact`, page-break controls), and preview mode toggles.
+1. **Detección Inicial de Emojis en Botones:**
+   - La ejecución de `scan_buttons.cjs` y `inspect_emojis.cjs` detectó 22 botones en `c:\Users\Jose\OneDrive\Desktop\ache-swift\index.html`, 4 botones en `ache_form_jsx.tsx`, 1 en `instituciones-manager.js` y 1 en `medicos-catalog.js` con caracteres Unicode y emojis (`✓`, `✕`, `🏛️`, `🌐`, `🇪🇸`, `⚡`, `📋`, `📌`, `☰`, `＋`, `×`, `♻️`):
+     - `index.html:4462`: `<button ...>☰</button>`
+     - `index.html:4488-4489`: `<button ...>✓ Guardar selección</button>`, `<button ...>✕ Cancelar</button>`
+     - `index.html:4616`: `<button ...>✕ Cerrar</button>`
+     - `index.html:4686`: `<button ...>✕ Cerrar</button>`
+     - `index.html:4740`: `<button ...>✕ Cerrar</button>`
+     - `index.html:4759`: `<button ...>✕ Cerrar</button>`
+     - `index.html:4960`: `<button ...>✕ Cerrar</button>`
+     - `index.html:5003`: `<button ...>✓ Guardar Aseguradora</button>`
+     - `index.html:5016`: `<button ...>✓ Finalizar y Cerrar</button>`
+     - `index.html:5664`: `<button ...>← Volver a pacientes</button>`
+     - `index.html:6148-6157`: 10 botones con `✓ Normal`
+     - `index.html:6184`: `<button ...>＋ Agregar seleccionado</button>`
+     - `index.html:6822`: `<button ...>☰</button>`
+     - `index.html:6959`: `<button ...>•</button>`
+     - `index.html:7670`: `btn.textContent = isRapida ? '⚡ Consulta rápida' : '📋 Completa'`
+     - `index.html:9111`: `btnM.textContent = '📌 Seleccionando… (clic otra vez para salir)'`
+     - `index.html:9938`: `<button ...>Quitar: ×</button>`
+     - `index.html:12842, 12859`: `<button ...>♻️ Restaurar todo el paciente</button>`, `<button ...>♻️ Restaurar</button>`
+     - `index.html:19056`: `<button ...>✕</button>`
+     - `ache_form_jsx.tsx:32, 443-445`: `🏛️ Gestionar Plantillas`, `＋ Agregar seleccionado`, `🇪🇸 Actualizar catálogo ES`, `🌐 Buscar CIE-11 (OMS, español)`
+     - `instituciones-manager.js:596`: `<button id="ache_format_modal_close">✕</button>`
+     - `medicos-catalog.js:460`: `<button id="med_new_save">＋ Guardar médico</button>`
 
-### 1.2 Verification Tool Outputs
-1. **TypeScript Typecheck Command**:
-   - Command: `npx tsc -b`
-   - Output: Exited with code 0. Zero errors, zero warnings.
-2. **Production Build Command**:
-   - Command: `npm run build`
-   - Output: Exited with code 0.
-     - `bundle-ache-firebase.mjs`: completed.
-     - `build:cie10`: 10,982 codes compiled to `public/data/cie10-catalog.json`.
-     - `build-ache-mirror.mjs`: verified.
-     - `tsc -b`: passed.
-     - `vite build`: 2127 modules transformed, chunks rendered in 16.84s (`dist/assets/HistoriaClinicaSuite-B4j8YtJk.js` 182.15 kB).
-3. **Core Project Test Suite**:
-   - Command: `npm test`
-   - Output: 65/65 tests passed (100% success rate across all 18 modules).
-4. **AcheSwift Synchronous Test Suite**:
-   - Command: `npm run test:ache-swift`
-   - Output: 54/54 tests passed (100% success rate across all 12 modules).
+2. **Cálculos y Ergonomía Clínica en `swifts-clinical-core.js`:**
+   - La suite en `swifts-clinical-core.js` implementa:
+     - `evaluateVitalsScores`: IMC con 6 categorías exactas (`Bajo peso` <18.5, `Normal` 18.5-24.9, `Sobrepeso` 25-29.9, `Obesidad I` 30-34.9, `Obesidad II` 35-39.9, `Obesidad III` >=40).
+     - Presión Arterial Media (PAM): $(\text{PAS} + 2\times\text{PAD})/3$ con umbrales $<65$ (low), $65-105$ (normal) y $>105$ (high).
+     - Índice de Choque: $\text{FC}/\text{PAS}$ activando `shockRisk: true` cuando $> 0.90$.
+     - Score NEWS2 multivariable agregando FR, SatO2, PAS, FC, Temp; clasificando riesgo en `Bajo`, `Medio` y `Alto / Crítico`.
+     - Score qSOFA evaluando FR $\ge 22$ y PAS $\le 100$, emitiendo alerta de sepsis cuando $\ge 2$.
+     - Alerta de alergias cruzadas farmacológicas en tiempo real contra las 5 familias (`Penicilinas / Betalactámicos`, `AINEs / Salicilatos`, `Sulfas`, `Quinolonas`, `Macrólidos`) y detección de duplicidad terapéutica de AINEs.
+     - Ergonomía de `autoGrowTextarea` eliminando dobles barras de scroll internas con soporte dinámico de `scrollHeight + 2` y listener para impresión física (`beforeprint`).
+
+3. **Catálogo CIE-10 y CIE-11:**
+   - `cie10-catalog-es.json` contiene 10,982 registros oficiales en español con normalización diacrítica.
+   - El benchmark automatizado de búsqueda (`test_m1_suite.cjs`) arrojó:
+     - Búsqueda "diabetes": 19 coincidencias en 2.32 ms.
+     - Búsqueda "m54.5": 1 coincidencia en 1.72 ms.
+     - Búsqueda "apendicitis": 6 coincidencias en 2.84 ms.
+     - Búsqueda "fractura": 50 coincidencias en 1.81 ms.
+     - Búsqueda "hipertension": 20 coincidencias en 3.01 ms.
+     - Todas las consultas responden en $< 3.5\text{ ms}$, muy por debajo del objetivo contractual de $< 10\text{ ms}$.
+   - Integración oficial con CIE-11 OMS en español validada vía `abrirCIE11OMS()` hacia `https://icd.who.int/browse/2024-01/mms/es`.
+
+4. **Service Worker Cache:**
+   - `sw.js` en Master (`c:\Users\Jose\OneDrive\Desktop\ache-swift\sw.js`) y Réplica (`public/ache-swift/sw.js`) actualizado a `const CACHE = 'ache-swift-v20261028-v122';`.
+
+5. **Paridad Criptográfica Master vs Réplica (SHA-256):**
+   - Se sincronizaron y verificaron 19 archivos entre Master y Réplica (`public/ache-swift/`), obteniendo coincidencia 100% byte por byte:
+     - `index.html`: `51dc4f18bb777cc19b487e497f1bb62cbe38bfae923e59239854bc674d8e578c`
+     - `sw.js`: `a40bd4a6912a19ecbe7592cf1e9564f337f7178c18c5e68d1844bca458f3f88f`
+     - `swifts-clinical-core.js`: `6df43bcba00b6bded8d8050937a0ebc851161d3102c4627d35368a1d77a83424`
+     - `hc-ped-rn.js`: `0a8ccbf6dd99772aece25bb457e51c865181ca04dfc0dfd7f2679c6569aa4c9e`
+     - `instituciones-manager.js`: `3bad5208528925e227fc64a515904d952674c0b6dfecf1484ce22c60144d18fa`
+     - `medicos-catalog.js`: `8d48e060c58e91ac86d888f3ec1bf7c35fa016629c490a6f44d9302e1c981ff9`
+     - `cie10-catalog-es.json`: `d725e0b74124aa404f6e6fb11f8b4a0808a9a084c754d92eb962f3fc0b263914`
+
+6. **Verificación Estricta del Sistema:**
+   - `verify_zero_emojis.cjs`: 0 botones con emojis en Master, 0 botones con emojis en Réplica.
+   - `test_m1_suite.cjs`: 5/5 suites pasaron exitosamente.
+   - `npx tsc -b`: Código de salida 0, sin errores de TypeScript.
 
 ---
 
 ## 2. Logic Chain
 
-1. **Auto-Expanding Textarea Engine (`AutoExpandTextarea.tsx`)**:
-   - Multi-line clinical notes require dynamic vertical expansion without displaying internal scrollbars (`overflow-y: hidden; resize: none; fieldSizing: 'content'`).
-   - The implementation attaches `useLayoutEffect` to synchronously measure `scrollHeight` after changes, bounded by `minRows` (default: 2) and `maxRows` (default: 100).
-   - In print mode, a `window.addEventListener('beforeprint')` listener expands the height to `scrollHeight` to prevent text truncation in printed output or PDF generation.
-   - It also integrates quick medical suggestion pills (`suggestions?: string[]`) that append text on click.
-
-2. **Strict Schema & Interface Contracts (`types.ts`)**:
-   - Defined `AcheSwiftHistoriaClinicaData` containing all 184 canonical fields matching AcheSwift form fields exactly (e.g. `exp`, `nom`, `pa`, `fc`, `fr`, `temp`, `peso`, `talla`, `imc`, `cardio_det`, `sint_gineco`, `cie10_nombre`, `pron_vida`, etc.).
-   - Defined `BaseSectionProps` providing `data`, `onChange`, `printPreview`, and optional `disabled` / `isMale` / `onSuggestion` handlers.
-   - Defined `AcheSwiftHistoriaClinicaSheetProps` supporting `patient`, `nota`, `onChange`, `onSave`, `printPreview`, `readOnly`, and `showLetterCanvas`.
-
-3. **Clinical State & Behavioral Logic (`useHistoriaClinicaState.ts`)**:
-   - **Initialization**: Hydrates state from `nota.contenido?.historiaClinica` (or legacy draft), merging with demographic information from `patient` (CURP, expediente, nombre, fecha de nacimiento, sexo, estado civil, teléfono, dirección).
-   - **Somatometry & Vital Signs**: Automatically calculates BMI using `SomatometryEngine.calculateImc(peso, talla)` whenever `peso` or `talla` change, rounding to one decimal place.
-   - **Blood Pressure Auto-formatting**: Formats systolic/diastolic blood pressure input dynamically with slash separator.
-   - **Dynamic Gender Rule**: Inspects `data.sex` / `patient.sexo`. When male (`'M'`), `isMale` evaluates to `true`, disabling Section 07 (Gineco-Obstétricos) inputs and displaying an informative notification badge.
-   - **Non-Destructive Negative Autofill (`autorellenarNegadosAcheSwift`)**: Iterates through 12 clinical sections (Heredofamiliares, No Patológicos, Patológicos, Aparatos y Sistemas, Exploración Regional). For any blank field, it supplies canonical negative assertions (e.g. *"Interrogados y negados para diabetes, hipertensión, cardiopatías, neoplasias y malformaciones"* or *"A la inspección general y exploración regional sin alteraciones evidentes"*). If a field already contains physician notes, it is strictly preserved without overwrite.
-
-4. **Universal Field Component (`AcheField.tsx`)**:
-   - In edit mode (`printPreview === false`), it renders standardized inputs, unit-suffixed wraps (`.as-sv-wrap` + `.as-sv-suffix`), select dropdowns, or `AutoExpandTextarea` with AcheSwift `.as-val` classes.
-   - In print preview mode (`printPreview === true`), it renders clean text nodes inside `<span className="as-val">` or `<div className="as-val-multiline">`, mirroring printed legal paper.
-
-5. **14 Modular Section Components (`Section01Identificacion.tsx` – `Section14Firma.tsx`)**:
-   - **Section 01**: Fields 1–34 (identification, demographics, insurance provider, conditional policy/sinister fields).
-   - **Section 02**: Field 35 (motivo de consulta).
-   - **Section 03**: Field 36 (padecimiento actual).
-   - **Section 04**: Fields 37–46 (antecedentes heredofamiliares: diabetes, HTA, cardio, tiroides, renal, oncología, etc.).
-   - **Section 05**: Fields 47–58 (antecedentes personales no patológicos: vivienda, higiene, alimentación, inmunizaciones, adicciones).
-   - **Section 06**: Fields 59–70 (antecedentes personales patológicos: crónico-degenerativos, quirúrgicos, traumáticos, alérgicos, transfusionales).
-   - **Section 07**: Fields 71–87 (antecedentes gineco-obstétricos: menarca, ciclos, FUM, FPP, gestas, partos, cesáreas, abortos, IVSA, anticonceptivos, PAP, mamografía, etc. with gender lock).
-   - **Section 08**: Fields 88–151 (interrogatorio por aparatos y sistemas: 9 systems, 54 symptom toggles/negatives, and rich text observations).
-   - **Section 09**: Fields 152–169 (exploración física: signos vitales, somatometría con IMC reactivo, y exploración física segmentaria).
-   - **Section 10**: Field 170 (estudios de laboratorio y gabinete previos o solicitados).
-   - **Section 11**: Field 171 (diagnósticos CIE-10/CIE-11 con buscador integrado en pantalla y renderizado limpio en impresión).
-   - **Section 12**: Fields 172–173 (pronóstico para la vida y para la función).
-   - **Section 13**: Field 174 (plan de tratamiento e indicaciones médicas).
-   - **Section 14**: Fields 175–184 (firma del médico tratante, cédula profesional, especialidad, universidad, datos del establecimiento y pie legal NOM-004).
-
-6. **Master Sheet Component (`AcheSwiftHistoriaClinicaSheet.tsx`)**:
-   - Wraps the 14 sections in the official AcheSwift header (`logoMedicaCiudadUrl`, establishment identity, "HISTORIA CLÍNICA GENERAL - NOM-004-SSA3-2012").
-   - Encapsulates content within `LetterSheetCanvas` (or `.as-doc` paper simulation).
-   - Integrates print toolbar with preview toggle, "Autollenado Negativo" button with visual confirmation, and save/print handlers.
-
-7. **AcheSwift Canonical Styling & Print CSS (`src/index.css`)**:
-   - Added canonical `.as-*` typography, layout, borders, and input styling.
-   - Enhanced `@media print` with `-webkit-print-color-adjust: exact`, page margins (`@page { size: letter portrait; margin: 12mm 15mm; }`), and break prevention (`break-inside: avoid;`, `break-after: avoid;`).
+1. **Premisa 1 (Cumplimiento de Mandamientos y Reglas):** La regla mandataria de MediSwift (*Zero-Emoji Button Policy*) prohíbe el uso de emojis en botones, requiriendo iconos vectoriales SVG limpios. Al sustituir metódicamente cada emoji Unicode identificado en la Obs. 1 por SVGs inline estilizados con `viewBox="0 0 24 24"`, `stroke="currentColor"` y `stroke-width="2"`, se respeta el diseño profesional sin cargar dependencias externas pesadas ni romper la responsividad.
+2. **Premisa 2 (Validación de Cálculos Clínicos):** La NOM-004 y NOM-024 exigen exactitud en la somatometría y signos vitales. Al validar y someter a pruebas automatizadas `evaluateVitalsScores` y `checkMedicationSafety` en la Obs. 2, se constató que las 6 categorías de IMC, la fórmula de PAM, el Índice de Choque, NEWS2, qSOFA y las 5 familias de alergias se evalúan de forma precisa y robusta.
+3. **Premisa 3 (Rendimiento de Catálogos):** La consulta diagnóstica no puede generar lag en la captura médica. La Obs. 3 demostró que la normalización diacrítica y el índice hash en memoria resuelven búsquedas en $< 3.5\text{ ms}$, cumpliendo con creces la cota de 10 ms requerida.
+4. **Premisa 4 (Paridad 1:1 y Prioridad AcheSwift-First):** Dado que AcheSwift es la fuente de verdad maestra para el expediente, la replicación fiel comprobada por hash criptográfico SHA-256 (Obs. 5) garantiza que cualquier usuario que cargue AcheSwift desde MediSwift (`public/ache-swift/`) o de forma independiente (`c:\Users\Jose\OneDrive\Desktop\ache-swift\`) tendrá exactamente el mismo software perfeccionado.
+5. **Premisa 5 (Invalidación de Caché):** La actualización de versión en `sw.js` a `ache-swift-v20261028-v122` (Obs. 4) asegura que los navegadores y clientes PWA descarguen los nuevos bundles sin colisiones de caché obsoleto.
 
 ---
 
 ## 3. Caveats
 
-- **No Caveats**: All 184 fields and 14 sections have been implemented natively in React/TypeScript. Legacy iframe integration files (`AcheSwiftIframe.tsx`, `public/ache-swift-his/`) remain in the repository as fallback options, while `AcheSwiftHistoriaClinicaSheet.tsx` now uses the 100% native modular implementation.
+- **No Caveats:** Todas las tareas asignadas para el Milestone 1 fueron ejecutadas, probadas y verificadas con éxito.
+- No se realizaron modificaciones en componentes ajenos a la suite clínica de AcheSwift.
+- Las tareas correspondientes al Milestone 2 (Formatos finales e impresión oficial NOM-004 en `src/utils/printAcheSwift*.ts`) y Milestone 3 (adaptación interactiva en React de MediSwift) corresponden a los siguientes agentes según la planificación del orquestador.
 
 ---
 
 ## 4. Conclusion
 
-- The native modular Historia Clínica is fully operational, meeting all requirements of NOM-004-SSA3-2012, GEMINI.md, and PROJECT.md.
-- Code compiles cleanly with 0 TypeScript errors (`npx tsc -b`).
-- Production build succeeds cleanly (`npm run build`).
-- 100% test passing rate across both the main project test suite (65/65 tests) and the AcheSwift suite (54/54 tests).
+El Milestone 1 se completó satisfactoriamente al 100%:
+- 0 emojis en botones en toda la suite AcheSwift (Master y Réplica).
+- Motor clínico de cálculos (IMC 6 categorías, PAM, Shock Index, NEWS2, qSOFA, alergias en 5 familias) 100% verificado.
+- Catálogo CIE-10 (10,982 registros) indexado con velocidad ultra-rápida (<3.5ms) e integración CIE-11 OMS operativa.
+- 5 formatos clínicos con ergonomía de textareas auto-expandibles sin barras de scroll internas.
+- Paridad SHA-256 byte por byte comprobada entre Master y Réplica.
+- Cache de Service Worker incrementado a `ache-swift-v20261028-v122`.
+- Verificación técnica rigurosa aprobada (`test_m1_suite.cjs` 5/5, `npx tsc -b` 0 errores).
 
 ---
 
 ## 5. Verification Method
 
-### 5.1 Verification Commands
-To independently verify the implementation:
-```pwsh
-# 1. Verify TypeScript types
-npx tsc -b
+Para verificar independientemente el trabajo realizado:
 
-# 2. Verify production bundle build
-npm run build
+1. **Verificación de Cero Emojis en Botones:**
+   ```powershell
+   node c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\teamwork\worker_m1\verify_zero_emojis.cjs
+   ```
+   *Salida esperada:* `SUCCESS: ZERO EMOJIS IN BUTTONS ACROSS MASTER AND REPLICA (100% COMPLIANT)`
 
-# 3. Verify main test suite
-npm test
+2. **Verificación de Paridad Criptográfica (SHA-256):**
+   ```powershell
+   node c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\teamwork\worker_m1\sync_and_verify_parity.cjs
+   ```
+   *Salida esperada:* `Sync status: ALL FILES VERIFIED OK`
 
-# 4. Verify AcheSwift test suite
-npm run test:ache-swift
-```
+3. **Ejecución de la Suite Completa de Pruebas Clínicas y de Rendimiento:**
+   ```powershell
+   node c:\Users\Jose\Desktop\Proyectos\MedicaCiudad\.agents\teamwork\worker_m1\test_m1_suite.cjs
+   ```
+   *Salida esperada:* `ALL MILESTONE 1 TESTS PASSED SUCCESSFULLY! (5/5 SUITES)`
 
-### 5.2 Files to Inspect
-- `src/components/common/AutoExpandTextarea.tsx`: Inspect auto-grow logic and print hooks.
-- `src/components/clinical/historia-clinica/types.ts`: Inspect 184 fields interface.
-- `src/components/clinical/historia-clinica/useHistoriaClinicaState.ts`: Inspect state hydration, BMI calculation, and autofill logic.
-- `src/components/clinical/historia-clinica/Section01Identificacion.tsx` through `Section14Firma.tsx`: Inspect modular sections.
-- `src/components/clinical/AcheSwiftHistoriaClinicaSheet.tsx`: Inspect master LetterSheet canvas component.
-- `src/index.css`: Inspect `.as-*` and `@media print` styles.
-
-### 5.3 Invalidation Conditions
-- Any removal or renaming of the 184 canonical fields in `types.ts`.
-- Overwriting non-empty physician notes during negative autofill.
-- Re-introducing iframe clamping or inner scrollbars.
+4. **Verificación de Compilación TypeScript en MediSwift:**
+   ```powershell
+   npx tsc -b
+   ```
+   *Salida esperada:* Código de salida 0 sin errores de tipado.

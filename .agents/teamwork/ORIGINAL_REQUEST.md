@@ -93,3 +93,58 @@ Tras reparar el código, el equipo debe verificar la compilación estricta usand
 - [ ] El código TypeScript compila 100% sin errores ni advertencias de tipado después de aplicar las correcciones.
 - [ ] Ningún cambio de diseño rompe el "Modo Enfoque Clínico" implementado recientemente en el expediente.
 </USER_REQUEST>
+
+## 2026-10-28T11:02:11Z
+
+Perfeccionamiento integral y a profundidad de la suite clínica AcheSwift (Historia Clínica, Notas de Evolución, Pediatría, Interconsulta, formatos finales e impresión oficial NOM-004) y su adaptación paritaria 1:1 dentro de MediSwift en su debida sección clínica, con refactorización orientada a máxima elegancia, rendimiento y despliegue dual.
+
+Working directory: c:\Users\Jose\Desktop\Proyectos\MedicaCiudad
+Integrity mode: development
+
+## Requirements
+
+### R1. Perfeccionamiento a Profundidad de AcheSwift (AcheSwift-First)
+Optimizar y refactorizar libremente los componentes de la suite clínica AcheSwift en el directorio maestro (`c:\Users\Jose\OneDrive\Desktop\ache-swift\`) y su réplica (`public/ache-swift/`):
+- **Formatos Clínicos**: Historia Clínica General, Historia Clínica Pediátrica, Recién Nacido, Notas de Evolución y Notas de Interconsulta.
+- **Experiencia de Captura y UX**: Hoja clínica blanca impecable, tipografía médica proporcionada, auto-guardado reactivo en Firestore sin bloqueo de interfaz y cálculos clínicos automatizados (signos vitales, IMC, percentiles/antropometría).
+- **Catálogos Médicos**: Búsqueda ultrarrápida y autocompletado de códigos CIE-10 y CIE-11 (OMS), vademécum y selección ágil de diagnósticos.
+
+### R2. Perfeccionamiento de Formatos Finales e Impresión Oficial (NOM-004 / NOM-024)
+Perfeccionar los formatos finales impresos y sus generadores (`printAcheSwiftHc.ts`, `printAcheSwiftEvol.ts`, `printAcheSwiftHcPed.ts`, `printAcheSwiftHcRn.ts`, `printAcheSwiftInterconsulta.ts`, etc.):
+- Hoja blanca LetterSheetCanvas con membrete institucional limpio (Zero-Box Policy).
+- Paginación estricta sin saltos de línea desalineados, tablas cortadas ni desbordamientos de página.
+- Incorporación fiel de firma del médico, cédula profesional, CLUES y bitácora temporal de auditoría.
+- Generación limpia tanto en diálogo de impresión nativo como en exportación a PDF.
+
+### R3. Adaptación e Integración Paritaria 1:1 en MediSwift
+Integrar fielmente todos los avances dentro de MediSwift (`src/components/clinical/` y expediente del paciente):
+- Mantener paridad absoluta entre el expediente de MediSwift y AcheSwift independiente.
+- Respetar la política estricta **Zero-Emoji en botones** (únicamente iconos vectoriales Lucide y texto claro en español).
+- Asegurar que la sincronización bidireccional de expedientes y notas funcione con fluidez y persistencia en Firestore.
+
+### R4. Verificación Técnica Rigurosa y Despliegue Dual
+- Comprobación estricta de TypeScript (`npx tsc -b`) sin ningún error ni advertencia bloqueante.
+- Compilación de producción (`npm run build`) verificada.
+- Actualización de versión del Service Worker en `public/sw.js` para invalidación limpia de caché.
+- Despliegue en ambos hostings de Firebase:
+  1. `mediswift-hospital` (https://mediswift-hospital.web.app)
+  2. `ache-swift` (https://ache-swift.web.app) en `c:\Users\Jose\OneDrive\Desktop\ache-swift\`.
+
+## Acceptance Criteria
+
+### Suite Clínica y Formatos de Captura
+- [ ] La Historia Clínica General, Pediátrica, Recién Nacido, Evolución e Interconsulta presentan maquetación impecable en hoja blanca sin desalineaciones.
+- [ ] El buscador de diagnósticos CIE-10 / CIE-11 responde instantáneamente con catálogo en español y autocompletado fluido.
+- [ ] Los cálculos de signos vitales (IMC, estado nutricional, tensión arterial) se actualizan en tiempo real.
+- [ ] El guardado en Firestore registra la bitácora de auditoría (quién y cuándo) con debounce y sin parpadeos.
+
+### Formatos Finales e Impresión
+- [ ] La previsualización e impresión de todos los formatos simula una hoja de papel blanco con membrete oficial y cumple con NOM-004.
+- [ ] No existen desbordamientos de margen ni cortes abruptos de tablas o textos al imprimir o guardar en PDF.
+- [ ] Cero emojis en todos los botones de la suite y ventanas de impresión; todos usan iconos vectoriales SVG.
+
+### Paridad y Despliegue
+- [ ] `npx tsc -b` compila con 0 errores de TypeScript.
+- [ ] `npm run build` genera el paquete de producción satisfactoriamente.
+- [ ] Los cambios existen en AcheSwift independiente (`c:\Users\Jose\OneDrive\Desktop\ache-swift\`) y en MediSwift (`src/components/clinical/`).
+- [ ] Ambos sitios están desplegados y en línea en `https://mediswift-hospital.web.app` y `https://ache-swift.web.app`.

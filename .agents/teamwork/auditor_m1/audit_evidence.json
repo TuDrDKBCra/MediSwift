@@ -1,0 +1,52 @@
+{
+  "timestamp": "2026-10-28T12:22:14.982Z",
+  "verdict": "INTEGRITY VIOLATION",
+  "results": {
+    "facadeCheck": {
+      "pass": true,
+      "details": [
+        "Zero facade or mock patterns found in swifts-clinical-core.js."
+      ]
+    },
+    "dynamicMathCheck": {
+      "pass": true,
+      "details": [
+        "110+ randomized empirical inputs correctly evaluated across IMC, PAM, Shock Index, and 5-family novel drug safety tests."
+      ]
+    },
+    "hardcodedDetection": {
+      "pass": false,
+      "details": []
+    },
+    "zeroEmojiCheck": {
+      "pass": false,
+      "details": [
+        "Found 1 in Master, 1 in Replica."
+      ]
+    },
+    "sha256ParityCheck": {
+      "pass": true,
+      "details": [
+        "All 19 files match 100% byte-for-byte between master and replica."
+      ]
+    },
+    "serviceWorkerCheck": {
+      "pass": false,
+      "details": [
+        "Master match: false, Replica match: false"
+      ]
+    },
+    "cieCatalogCheck": {
+      "pass": false,
+      "details": [
+        "Query 'covid' took 1.80ms (matches: 0)"
+      ]
+    },
+    "prepopulatedArtifactCheck": {
+      "pass": true,
+      "details": [
+        "No fabricated standalone .log or .out dumps found. Scripts are dynamic."
+      ]
+    }
+  }
+}

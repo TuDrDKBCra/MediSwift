@@ -807,32 +807,32 @@
 
         // Vistas principales
         '<div style="margin-bottom:14px;">' +
-        '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">📱 Vistas del Sistema (Redirección Inmediata)</div>' +
+        '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Vistas del Sistema</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;">' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">📋 Hoja Clínica / Expediente</strong><span style="font-size:10.5px;color:#64748b;">Editor en lienzo blanco oficial de historia clínica y notas.</span></div>' +
-        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-doc" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Abrir Hoja Clínica →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Hoja Clínica / Expediente</strong><span style="font-size:10.5px;color:#64748b;">Editor en lienzo blanco oficial de historia clínica y notas.</span></div>' +
+        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-doc" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Abrir Hoja Clínica</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">👥 Censo y Pacientes</strong><span style="font-size:10.5px;color:#64748b;">Listado general de pacientes, expedientes previos y filtros.</span></div>' +
-        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-patients" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ver Censo de Pacientes →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Censo y Pacientes</strong><span style="font-size:10.5px;color:#64748b;">Listado general de pacientes, expedientes previos y filtros.</span></div>' +
+        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-patients" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ver Censo de Pacientes</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🏥 Cola de Recepción y Espera</strong><span style="font-size:10.5px;color:#64748b;">Turnos de triage, sala de espera y consultorios.</span></div>' +
-        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-queue" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ir a Recepción / Espera →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Cola de Recepción y Espera</strong><span style="font-size:10.5px;color:#64748b;">Turnos de triage, sala de espera y consultorios.</span></div>' +
+        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-queue" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ir a Recepción / Espera</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">📁 Historial del Paciente Activo</strong><span style="font-size:10.5px;color:#64748b;">Ficha, notas previas y solicitudes clínicas del paciente en curso.</span></div>' +
-        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="act-patient-hub" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ver Expediente Activo →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Historial del Paciente Activo</strong><span style="font-size:10.5px;color:#64748b;">Ficha, notas previas y solicitudes clínicas del paciente en curso.</span></div>' +
+        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="act-patient-hub" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ver Expediente Activo</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🗑️ Papelera de Expedientes</strong><span style="font-size:10.5px;color:#64748b;">Recuperación de notas y pacientes eliminados (30 días).</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-trash" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Abrir Papelera →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Papelera de Expedientes</strong><span style="font-size:10.5px;color:#64748b;">Recuperación de notas y pacientes eliminados (30 días).</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-trash" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Abrir Papelera</button>' +
         '</div>' +
 
         '</div>' +
@@ -840,32 +840,32 @@
 
         // Herramientas y Módulos de configuración
         '<div>' +
-        '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">⚙️ Herramientas y Sub-Sistemas</div>' +
+        '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Herramientas y Módulos</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;">' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🏥 Gestor de Aseguradoras</strong><span style="font-size:10.5px;color:#64748b;">Plantillas Quálitas, CHUBB, AXA y tarifarios hospitalarios.</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-insurers" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Abrir Aseguradoras →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Gestor de Aseguradoras</strong><span style="font-size:10.5px;color:#64748b;">Plantillas Quálitas, CHUBB, AXA y tarifarios hospitalarios.</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-insurers" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Abrir Aseguradoras</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">☁️ Sincronización en la Nube</strong><span style="font-size:10.5px;color:#64748b;">Conexión Firestore, multi-PC y estado en línea.</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-cloud" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Configurar Nube →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Sincronización en la Nube</strong><span style="font-size:10.5px;color:#64748b;">Conexión Firestore, multi-PC y estado en línea.</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-cloud" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Configurar Nube</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🎨 Paletas de Colores de la App</strong><span style="font-size:10.5px;color:#64748b;">Simulador de temas: Azul Clínico, Verde Teal o Slate.</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-themes" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Simular Paleta →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Paletas de Colores</strong><span style="font-size:10.5px;color:#64748b;">Simulador de temas: Azul Clínico, Verde Teal o Slate.</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-themes" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Simular Paleta</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">⌨️ Atajos y Paleta de Comandos</strong><span style="font-size:10.5px;color:#64748b;">Navegación por teclado (Alt+1 a Alt+9, Ctrl+K, Ctrl+P).</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-shortcuts" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Ver Atajos →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Atajos y Comandos</strong><span style="font-size:10.5px;color:#64748b;">Navegación por teclado (Alt+1 a Alt+9, Ctrl+K, Ctrl+P).</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-shortcuts" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Ver Atajos</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🛡️ Suite de Calidad Clínica</strong><span style="font-size:10.5px;color:#64748b;">Auditoría de campos clínicos obligatorios y bitácora.</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-quality" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Auditar Documento →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Suite de Calidad Clínica</strong><span style="font-size:10.5px;color:#64748b;">Auditoría de campos clínicos obligatorios y bitácora.</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-quality" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Auditar Documento</button>' +
         '</div>' +
 
         '</div>' +
@@ -1432,11 +1432,11 @@
       '<button type="button" id="ache_rt_italic" title="Cursiva (Ctrl+I)" style="background:transparent;border:none;color:#fff;padding:4px 7px;border-radius:4px;font-size:12px;font-style:italic;font-family:serif;font-weight:700;cursor:pointer;line-height:1;">I</button>' +
       '<div style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 2px;"></div>' +
       // Viñeta
-      '<button type="button" id="ache_rt_bullet" title="Lista con Viñetas (•)" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
+      '<button type="button" id="ache_rt_bullet" title="Lista con viñetas" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><circle cx="4" cy="6" r="1.5" fill="currentColor"></circle><circle cx="4" cy="12" r="1.5" fill="currentColor"></circle><circle cx="4" cy="18" r="1.5" fill="currentColor"></circle></svg>' +
       '</button>' +
       // Enumeración
-      '<button type="button" id="ache_rt_num" title="Lista Numerada (1, 2, 3)" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
+      '<button type="button" id="ache_rt_num" title="Lista numerada" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"></line><line x1="10" y1="12" x2="21" y2="12"></line><line x1="10" y1="18" x2="21" y2="18"></line><path d="M4 6h2v4"></path><path d="M4 10h4"></path></svg>' +
       '</button>' +
       '<div style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 2px;"></div>' +
