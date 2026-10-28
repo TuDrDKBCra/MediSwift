@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import type { TextareaHTMLAttributes } from 'react';
-import { Mic, MicOff } from 'lucide-react';
+import { Mic, MicOff, ArrowRight } from 'lucide-react';
 
 const MEDICAL_TERMS: Record<string, string> = {
   'dolor de cabeza': 'cefalea',
@@ -158,7 +158,7 @@ export function SmartTextarea({ value, onChange, className, enableVoice = true, 
       {suggestion && (
         <div className="absolute right-2 bottom-2 bg-slate-800 text-white text-[10px] px-2 py-1 rounded-md shadow-lg font-mono flex items-center gap-2 pointer-events-none z-10 animate-in fade-in zoom-in duration-200">
           <span className="opacity-60 line-through">{suggestion.match}</span>
-          <span>→</span>
+          <ArrowRight className="w-3 h-3 text-slate-400" />
           <span className="font-bold text-teal-300">{suggestion.replacement}</span>
           <span className="bg-slate-700 px-1 rounded text-[9px] ml-1">Tab</span>
         </div>

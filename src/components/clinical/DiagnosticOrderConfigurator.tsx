@@ -20,6 +20,7 @@ import {
   SlidersHorizontal,
   X,
 } from '../../constants/icons';
+import { Settings, Package } from 'lucide-react';
 
 interface Props {
   mode: 'sol_lab' | 'sol_imagen';
@@ -59,9 +60,10 @@ export function parseEstudiosField(rawText?: string): {
     .map((l) => l.trim())
     .filter(Boolean);
   for (const line of lines) {
-    if (line.startsWith('[PAQUETE:') || line.startsWith('📦 Paquete:')) {
+    if (line.startsWith('[PAQUETE:') || line.startsWith('Paquete:') || line.startsWith('📦 Paquete:')) {
       const cleaned = line
         .replace(/^\[PAQUETE:\s*/i, '')
+        .replace(/^Paquete:\s*/i, '')
         .replace(/^📦\s*Paquete:\s*/i, '')
         .replace(/\]$/, '')
         .replace(/\(\$\d[\d,.]*\s*MXN\)$/i, '')
@@ -167,7 +169,7 @@ export function DiagnosticOrderConfigurator({
       for (const pkgTitle of nextPackages) {
         const pkgObj = catalog.labPackages.find((p) => p.nombre === pkgTitle);
         const priceTag = pkgObj ? ` ($${pkgObj.precio.toLocaleString('es-MX')} MXN)` : '';
-        lines.push(`📦 Paquete: ${pkgTitle}${priceTag}`);
+        lines.push(`[PAQUETE: ${pkgTitle}${priceTag}]`);
       }
     }
 
@@ -572,8 +574,9 @@ export function DiagnosticOrderConfigurator({
         <div className="p-4 bg-amber-50/70 dark:bg-amber-950/20 border-b border-amber-200 dark:border-amber-800/60 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-300">
-                ⚙️ Configurar Catálogo Disponible en este Hospital ({isLab ? 'Laboratorio' : 'Imagenología'})
+              <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                <Settings className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+                <span>Configurar Catálogo Disponible en este Hospital ({isLab ? 'Laboratorio' : 'Imagenología'})</span>
               </h4>
               <p className="text-[11px] text-amber-800 dark:text-amber-400">
                 Active o desactive las casillas según el equipo/reactivos con los que cuenta el hospital en este momento, ajuste precios o agregue nuevos estudios.
@@ -789,7 +792,8 @@ export function DiagnosticOrderConfigurator({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-sky-400 flex items-center gap-1.5">
-                <span>📦 Paquetes y Conjuntos de Laboratorio Disponibles</span>
+                <Package className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                <span>Paquetes y Conjuntos de Laboratorio Disponibles</span>
               </span>
               <span className="text-[11px] text-slate-500">
                 Toque un paquete para marcar todos sus estudios automáticamente

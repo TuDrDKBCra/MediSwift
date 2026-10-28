@@ -31,11 +31,25 @@ import {
   Section12Pronostico,
   Section13Plan,
   Section14Firma,
+  // Subsecciones Pediátricas
+  SectionPed01bTutor,
+  SectionPed04Perinatales,
+  SectionPed05AlimentacionDesarrollo,
+  SectionPed06Vacunacion,
+  SectionPed09ExploracionFisica,
+  // Subsecciones Recién Nacido
+  SectionRn01bMadre,
+  SectionRn02PartoNacimiento,
+  SectionRn03ValoracionInmediata,
+  SectionRn04TamizajesProfilaxis,
+  SectionRn05AlimentacionCuidados,
+  SectionRn07ExploracionFisica,
 } from './historia-clinica';
 
 export interface AcheSwiftHistoriaClinicaSheetProps {
   patient: Patient;
   nota: NotaMedicaNom004;
+  modalidad?: 'adulto' | 'pediatrico' | 'rn';
   onChangeNota?: (updater: (prev: NotaMedicaNom004) => NotaMedicaNom004) => void;
   onChange?: (key: keyof NotaMedicaNom004, value: string) => void;
   onSiniestroChange?: (field: string, value: string) => void;
@@ -51,6 +65,7 @@ export interface AcheSwiftHistoriaClinicaSheetProps {
 export function AcheSwiftHistoriaClinicaSheet({
   patient,
   nota,
+  modalidad = 'adulto',
   onChangeNota,
   onChange,
   onSiniestroChange,
@@ -100,16 +115,44 @@ export function AcheSwiftHistoriaClinicaSheet({
     profile,
   );
 
+  // Auto-ajuste de carácter del médico según modalidad si aún no está asignado
+  useEffect(() => {
+    if (!data.med_caracter) {
+      if (modalidad === 'pediatrico') {
+        handleChangeField('med_caracter', 'Médico Pediatra');
+      } else if (modalidad === 'rn') {
+        handleChangeField('med_caracter', 'Médico Neonatólogo / Pediatra');
+      }
+    }
+  }, [modalidad, data.med_caracter, handleChangeField]);
+
   const activeLogo = localInst?.logoUrl || logoMedicaCiudadUrl;
   const activeName = localInst?.name || HOSPITAL_NAME;
   const activeTagline = localInst?.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
   const currentLogoH = formatSettings.logoHeight || 98;
+
+  // Título y subtítulo adaptado según modalidad
+  let docTitle = 'HISTORIA CLÍNICA';
+  let docSubtitle: string | null = null;
+  let docKind = 'hc';
+
+  if (modalidad === 'pediatrico') {
+    docTitle = 'HISTORIA CLÍNICA PEDIÁTRICA';
+    docSubtitle = 'Adaptación pediátrica (perinatal, vacunas, crecimiento y desarrollo)';
+    docKind = 'hc_ped';
+  } else if (modalidad === 'rn') {
+    docTitle = 'HISTORIA CLÍNICA · RECIÉN NACIDO';
+    docSubtitle = 'Atención del RN (valoración, APGAR, tamiz, lactancia)';
+    docKind = 'hc_rn';
+  }
 
   const documentContent = (
     <div
       className={`as-doc hc-sheet w-full ${
         printPreviewMode ? 'as-print-preview' : ''
       }`}
+      id={modalidad === 'rn' ? 'doc_hc_rn' : modalidad === 'pediatrico' ? 'doc_hc_ped' : 'doc_hc'}
+      data-doc-kind={docKind}
     >
       {/* Cabecera membretada oficial */}
       <div className="as-header">
@@ -126,68 +169,204 @@ export function AcheSwiftHistoriaClinicaSheet({
             }}
           />
         </div>
-        <h2>HISTORIA CLÍNICA</h2>
+        <h2>{docTitle}</h2>
+        {docSubtitle && (
+          <div
+            className="sub"
+            style={{
+              margin: '-4px 0 10px',
+              color: modalidad === 'rn' ? '#0f766e' : '#1e3a8a',
+              fontWeight: 600,
+              fontSize: '12px',
+              textAlign: 'center',
+            }}
+          >
+            {docSubtitle}
+          </div>
+        )}
         <p>
           {activeName}{activeTagline ? ` — ${activeTagline}` : ''}
         </p>
       </div>
 
-      {/* Secciones 1 a 14 */}
+      {/* 1. Ficha de Identificación Compartida */}
       <Section01Identificacion
         data={data}
         onChangeField={handleChangeField}
         readOnly={readOnly}
         printPreviewMode={printPreviewMode}
       />
-      <Section02Motivo
-        data={data}
-        onChangeField={handleChangeField}
-        readOnly={readOnly}
-        printPreviewMode={printPreviewMode}
-      />
-      <Section03Padecimiento
-        data={data}
-        onChangeField={handleChangeField}
-        readOnly={readOnly}
-        printPreviewMode={printPreviewMode}
-      />
-      <Section04Heredofamiliares
-        data={data}
-        onChangeField={handleChangeField}
-        readOnly={readOnly}
-        printPreviewMode={printPreviewMode}
-      />
-      <Section05NoPatologicos
-        data={data}
-        onChangeField={handleChangeField}
-        readOnly={readOnly}
-        printPreviewMode={printPreviewMode}
-      />
-      <Section06Patologicos
-        data={data}
-        onChangeField={handleChangeField}
-        readOnly={readOnly}
-        printPreviewMode={printPreviewMode}
-      />
-      <Section07GinecoObstetricos
-        data={data}
-        onChangeField={handleChangeField}
-        readOnly={readOnly}
-        printPreviewMode={printPreviewMode}
-        isMale={isMale}
-      />
-      <Section08AparatosSistemas
-        data={data}
-        onChangeField={handleChangeField}
-        readOnly={readOnly}
-        printPreviewMode={printPreviewMode}
-      />
-      <Section09ExploracionFisica
-        data={data}
-        onChangeField={handleChangeField}
-        readOnly={readOnly}
-        printPreviewMode={printPreviewMode}
-      />
+
+      {/* MODALIDAD RECIÉN NACIDO */}
+      {modalidad === 'rn' && (
+        <>
+          <SectionRn01bMadre
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionRn02PartoNacimiento
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionRn03ValoracionInmediata
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionRn04TamizajesProfilaxis
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionRn05AlimentacionCuidados
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section02Motivo
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section03Padecimiento
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionRn07ExploracionFisica
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+        </>
+      )}
+
+      {/* MODALIDAD PEDIÁTRICA */}
+      {modalidad === 'pediatrico' && (
+        <>
+          <SectionPed01bTutor
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section02Motivo
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section03Padecimiento
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionPed04Perinatales
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionPed05AlimentacionDesarrollo
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionPed06Vacunacion
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section04Heredofamiliares
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section06Patologicos
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <SectionPed09ExploracionFisica
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+        </>
+      )}
+
+      {/* MODALIDAD ADULTO (ESTÁNDAR) */}
+      {modalidad === 'adulto' && (
+        <>
+          <Section02Motivo
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section03Padecimiento
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section04Heredofamiliares
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section05NoPatologicos
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section06Patologicos
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section07GinecoObstetricos
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+            isMale={isMale}
+          />
+          <Section08AparatosSistemas
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+          <Section09ExploracionFisica
+            data={data}
+            onChangeField={handleChangeField}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+        </>
+      )}
+
+      {/* Secciones finales compartidas: Estudios, Diagnósticos, Pronóstico, Plan, Firma */}
       <Section10Estudios
         data={data}
         onChangeField={handleChangeField}

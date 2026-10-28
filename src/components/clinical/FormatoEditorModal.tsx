@@ -426,7 +426,7 @@ export function FormatoEditorModal({
             <div>
               <div className="px-2 py-1 text-[10.5px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
                 <FlaskConical className="w-3.5 h-3.5" />
-                <span>🔬 Solicitudes y Órdenes Diagnósticas</span>
+                <span>Solicitudes y Órdenes Diagnósticas</span>
               </div>
               <div className="space-y-1 mt-1">
                 {FORMATOS_CATALOG.filter((f) => f.category === 'solicitudes').map((f) => {
@@ -463,7 +463,7 @@ export function FormatoEditorModal({
             <div>
               <div className="px-2 py-1 text-[10.5px] font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5" />
-                <span>📄 Generación de Notas Clínicas</span>
+                <span>Generación de Notas Clínicas</span>
               </div>
               <div className="space-y-1 mt-1">
                 {FORMATOS_CATALOG.filter((f) => f.category === 'notas').map((f) => {

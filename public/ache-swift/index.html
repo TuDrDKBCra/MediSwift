@@ -5207,8 +5207,8 @@
         <div style="font-size:11px;color:#64748b;margin-top:2px;">Catálogo <b>vigente</b> de la unidad: agregue o elimine las que no manejan. Las eliminadas no vuelven solas (use «Restaurar catálogo» solo si las necesita de nuevo).</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="btn-ui primary" onclick="toggleFormNuevaAseguradora()" style="font-weight:700;padding:6px 14px;">
-          Agregar
+        <button type="button" class="btn-ui primary" onclick="toggleFormNuevaAseguradora()" style="font-weight:700;padding:6px 14px;display:inline-flex;align-items:center;gap:5px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Agregar
         </button>
         <button type="button" id="btn_eliminar_aseg_sel" class="btn-ui muted" onclick="eliminarAseguradorasSeleccionadas()" disabled style="font-weight:700;padding:6px 12px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;opacity:0.55;cursor:not-allowed;">
           Eliminar seleccionadas
@@ -5504,8 +5504,8 @@ service cloud.firestore {
         <p>Ajustes de estación, médicos firmantes, aseguradoras, sincronización en la nube y preferencias institucionales.</p>
       </div>
       <div class="as-cfg-header-right">
-        <button type="button" class="as-cfg-btn" onclick="irADocumentoActivo()" title="Regresar al expediente o historia clínica">
-          Volver a Historia Clínica
+        <button type="button" class="as-cfg-btn" onclick="irADocumentoActivo()" title="Regresar al expediente o historia clínica" style="display:inline-flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Volver a Historia Clínica
         </button>
       </div>
     </div>
@@ -5793,7 +5793,7 @@ service cloud.firestore {
 <div class="historial-panel menu-section" id="historial_panel" data-menu-section="pacientes">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
     <button type="button" class="menu-section-head" id="btn_toggle_sec_pacientes" onclick="toggleMenuSection('pacientes')" aria-expanded="true" aria-controls="menu_sec_pacientes_body" style="flex:1 1 280px;">
-      <span class="menu-section-chevron" aria-hidden="true">▼</span>
+      <span class="menu-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
       <span class="menu-section-title-block">
         <span class="menu-section-h2">Lista de pacientes</span>
         <span class="menu-section-sub">Registro cronológico</span>
@@ -5807,11 +5807,11 @@ service cloud.firestore {
       <button type="button" class="btn-ui muted" id="btn_abrir_papelera" onclick="abrirPapelera()" style="font-weight:700;padding:6px 14px;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;" title="Expedientes eliminados · se purgan a los 30 días">
         Papelera <span id="papelera_count_badge" style="font-weight:800;">(0)</span>
       </button>
-      <button type="button" class="btn-ui primary" onclick="abrirNuevoDocumento()" style="font-weight:700;padding:6px 14px;" title="Crear HC, evolución o interconsulta">
-        + Nuevo documento
+      <button type="button" class="btn-ui primary" onclick="abrirNuevoDocumento()" style="font-weight:700;padding:6px 14px;display:inline-flex;align-items:center;gap:5px;" title="Crear HC, evolución o interconsulta">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Nuevo documento
       </button>
-      <button type="button" class="btn-ui soft-blue" onclick="irADocumentoActivo()" style="font-weight:600;" title="Volver al formulario que estaba abriendo">
-        Continuar documento
+      <button type="button" class="btn-ui soft-blue" onclick="irADocumentoActivo()" style="font-weight:600;display:inline-flex;align-items:center;gap:5px;" title="Volver al formulario que estaba abriendo">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Continuar documento
       </button>
     </div>
   </div>
@@ -5866,8 +5866,8 @@ service cloud.firestore {
       <button type="button" class="btn-ui muted" onclick="filtrarHoyHistorial()" style="padding:6px 12px;font-size:11px;font-weight:700;" title="Filtrar solo atenciones de hoy">
         Hoy
       </button>
-      <button type="button" class="btn-ui soft-blue" id="btn_limpiar_filtros_hist" onclick="limpiarFiltrosHistorial()" style="padding:6px 12px;font-size:11px;font-weight:700;" title="Quitar todos los filtros y mostrar el listado completo en orden cronológico">
-        Quitar filtros
+      <button type="button" class="btn-ui soft-blue" id="btn_limpiar_filtros_hist" onclick="limpiarFiltrosHistorial()" style="padding:6px 12px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px;" title="Quitar todos los filtros y mostrar el listado completo en orden cronológico">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Quitar filtros
       </button>
     </div>
   </div>
@@ -5898,7 +5898,7 @@ service cloud.firestore {
 <div class="his-work-panel no-print menu-section is-collapsed" id="his_work_panel" data-menu-section="pendientes">
   <div class="his-work-inner">
     <button type="button" class="menu-section-head" id="btn_toggle_sec_pendientes" onclick="toggleMenuSection('pendientes')" aria-expanded="false" aria-controls="menu_sec_pendientes_body">
-      <span class="menu-section-chevron" aria-hidden="true">▼</span>
+      <span class="menu-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
       <span class="menu-section-title-block">
         <h3 class="menu-section-h">Documentos pendientes de firmar</h3>
         <p class="menu-section-sub">Borradores y en revisión · pulse para expandir o comprimir</p>
@@ -10823,6 +10823,7 @@ function toggleAsegFields() {
   const extra = document.getElementById('aseg_extra');
   const q = document.getElementById('qualitas_extra');
   const c = document.getElementById('chubb_extra');
+  const pm = document.getElementById('pemex_extra');
   if (!extra) return;
   // Sin campos de siniestro/póliza en atención privada o particular
   const sinCamposAseg = !v || v === 'consulta_privada' || v === 'particular' || v === 'Particular';
@@ -10833,6 +10834,7 @@ function toggleAsegFields() {
   extra.style.display = 'block';
   if (q) q.style.display = (v === 'qualitas') ? 'grid' : 'none';
   if (c) c.style.display = (v === 'chubb') ? 'grid' : 'none';
+  if (pm) pm.style.display = (v === 'pemex') ? 'grid' : 'none';
 }
 
 function nombreCompletoDesdeForm() {
@@ -14994,8 +14996,8 @@ function renderHistorial() {
             <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Consultar última atención">
               Abrir
             </button>
-            <button type="button" class="btn-ui primary" data-hist-act="nueva-hc" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Nueva HC con ficha del paciente">
-              Nueva HC
+            <button type="button" class="btn-ui primary" data-hist-act="nueva-hc" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:4px;" title="Nueva HC con ficha del paciente">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Nueva HC
             </button>
             <button type="button" class="btn-ui muted" data-hist-act="previa" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Ver todas las atenciones previas">
               Previa (${g.items.length})
@@ -17786,7 +17788,7 @@ function liberarPcRecepcion() {
     if (el) el.style.display = '';
   });
   const btnVolver = document.getElementById('btn_volver_medico');
-  if (btnVolver) btnVolver.textContent = 'Salir de cola';
+  if (btnVolver) btnVolver.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Salir de cola';
   const btnFijar = document.getElementById('btn_fijar_recepcion');
   if (btnFijar) btnFijar.style.display = '';
   setAppView('documento', { force: true });

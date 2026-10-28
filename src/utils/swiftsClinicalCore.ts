@@ -211,9 +211,16 @@ export function evaluateVitalsScores(input: {
   satO2?: string | number;
   peso?: string | number;
   talla?: string | number;
+  gcs?: string | number;
+  glasgow?: string | number;
+  glasgowScore?: string | number;
+  alteracionMental?: boolean;
+  estadoMentalAlterado?: boolean;
+  mentalAltered?: boolean;
 }): VitalsScoreEvaluation {
-  const peso = parseFloat(String(input.peso ?? ''));
-  const tallaRaw = parseFloat(String(input.talla ?? ''));
+  const peso = parseFloat(String(input.peso ?? '').replace(',', '.'));
+  const tallaClean = String(input.talla ?? '').replace(',', '.');
+  const tallaRaw = parseFloat(tallaClean);
   let imc: number | null = null;
   let imcCategory: string | null = null;
   if (peso > 0 && tallaRaw > 0) {
@@ -301,10 +308,16 @@ export function evaluateVitalsScores(input: {
   if (news2Score >= 7) news2Level = 'Alto / Crítico';
   else if (news2Score >= 5) news2Level = 'Medio';
 
-  // qSOFA (FR >= 22, PAS <= 100)
+  // qSOFA (FR >= 22, PAS <= 100, GCS < 15 o alteración mental)
   let qsofaScore = 0;
   if (!isNaN(fr) && fr >= 22) qsofaScore += 1;
   if (!isNaN(pas) && pas > 0 && pas <= 100) qsofaScore += 1;
+  const gcs = parseFloat(String(input.gcs ?? input.glasgow ?? input.glasgowScore ?? ''));
+  if (!isNaN(gcs) && gcs > 0 && gcs < 15) {
+    qsofaScore += 1;
+  } else if (input.alteracionMental === true || input.estadoMentalAlterado === true || input.mentalAltered === true) {
+    qsofaScore += 1;
+  }
 
   return {
     imc,
@@ -395,7 +408,7 @@ export function checkMedicationSafety(alergiasRaw: string, planRaw: string): Med
     const customTokens = alergias
       .split(/[,;./\n]+/)
       .map((s) => s.replace(/alergi[ca]o?\s+a\s+/g, '').trim())
-      .filter((s) => s.length >= 4 && !['negado', 'negados', 'ninguna', 'ninguno', 'polvo', 'polen', 'alimentos'].includes(s));
+      .filter((s) => s.length >= 4 && !['negado', 'negados', 'ninguna', 'ninguno', 'polvo', 'polen', 'alimentos', 'humo', 'mariscos'].includes(s));
 
     for (const token of customTokens) {
       const rx = new RegExp(`\\b${token}`, 'i');

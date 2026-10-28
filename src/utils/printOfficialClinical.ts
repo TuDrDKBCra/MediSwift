@@ -254,7 +254,7 @@ const AS_PRINT_CSS = `
   * { box-sizing: border-box; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; }
   .as-header { text-align: center; border-bottom: 2px solid #1F4E79; padding-bottom: 6px; margin-bottom: 8px; }
-  .as-header img { height: 64px; width: auto; }
+  .as-header img { height: 64px; width: auto; object-fit: contain; background: transparent; }
   .as-header h2 { color: #1F4E79; font-size: 15px; letter-spacing: 1.2px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
   .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
   .as-sec { background: #1F4E79; color: #fff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; }
@@ -271,7 +271,18 @@ const AS_PRINT_CSS = `
   .as-sv { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #1F4E79; border-top: none; }
   .as-footer { margin-top: 16px; padding-top: 8px; border-top: 1.5px solid #1F4E79; text-align: center; font-size: 9.5px; color: #475569; line-height: 1.4; }
   .as-prio { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 700; }
-  @media print { body { padding: 0; } .no-print { display: none !important; } }
+  @media print {
+    body { padding: 0; }
+    .no-print { display: none !important; }
+    .sec, .as-sec, .as-block-label, h3, h4 {
+      break-after: avoid !important;
+      page-break-after: avoid !important;
+    }
+    .grid, .as-grid, .row-sys, .field, .as-field, .firma-box, .as-firma-box, .as-block-body, table, tr {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+  }
 `;
 
 function asField(label: string, value?: string): string {
@@ -291,7 +302,7 @@ function asHeader(title: string): string {
   if (b.isPreprinted) {
     return `${watermark}${topSpacer}<div class="as-header" style="border-bottom-color:${escapeHtml(b.accentColor)}"><h2 style="color:${escapeHtml(b.accentColor)}">${escapeHtml(title)}</h2></div>`;
   }
-  const logoImg = b.showLogo && logo ? `<img src="${logo}" alt="${escapeHtml(name)}">` : '';
+  const logoImg = b.showLogo && logo ? `<img src="${logo}" alt="${escapeHtml(name)}" style="background:transparent;object-fit:contain;">` : '';
   return `${watermark}${topSpacer}<div class="as-header" style="border-bottom-color:${escapeHtml(b.accentColor)};text-align:${b.headerLayout === 'centered' ? 'center' : 'left'};display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;justify-content:space-between;gap:12px;">
     <div style="display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;gap:12px;">
       ${logoImg}

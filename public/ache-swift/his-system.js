@@ -1113,7 +1113,7 @@
   function installPdfEditablePreference() {
     // Override form.flatten on PDFDocument prototypes is too invasive.
     // Instead wrap fillQualitasPdf / fillChubbPdf if present after load.
-    ['fillQualitasPdf', 'fillChubbPdf'].forEach(fnName => {
+    ['fillQualitasPdf', 'fillChubbPdf', 'fillPemexPdf'].forEach(fnName => {
       const fn = global[fnName];
       if (typeof fn !== 'function' || fn._hisEditable) return;
       // Can't easily re-run without source. Patch via intercept PDFDocument.load? skip.

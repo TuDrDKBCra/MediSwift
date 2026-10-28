@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Scissors } from 'lucide-react';
 import { SmartTextarea } from './SmartTextarea';
 import { DiagnosticOrderConfigurator } from './DiagnosticOrderConfigurator';
 import type { Patient } from '../../types';
@@ -642,7 +643,7 @@ function RecetaSheet({
     <div className="rx-edit-sheet nom-sheet hc-sheet w-full max-w-[1020px] mx-auto p-3 sm:p-4">
       {slip('Original — Paciente', true)}
       <div className="rx-edit-cut">
-        <span>✂ Recortar por aquí — media carta (2 por hoja)</span>
+        <span className="inline-flex items-center gap-1.5"><Scissors className="w-3.5 h-3.5 text-slate-500" /> Recortar por aquí — media carta (2 por hoja)</span>
       </div>
       {slip('Copia — Expediente', false)}
     </div>
@@ -1081,6 +1082,150 @@ export function AcheSwiftDocumentSheet({
         </>
       )}
 
+      {id === 'nota_hc_ped' && (
+        <>
+          <div className="as-sec">1. Ficha de identificación</div>
+          <div className="as-grid as-g3">
+            <Field label="Apellido paterno" value={txt(patient.apellidoPaterno)} readOnly />
+            <Field label="Apellido materno" value={txt(patient.apellidoMaterno)} readOnly />
+            <Field label="Nombre(s)" value={txt(patient.primerNombre) || txt(patient.nombre)} readOnly />
+          </div>
+          <div className="as-grid as-g6">
+            <Field label="Folio" value={displayFolio(patient)} readOnly />
+            <Field label="Edad" value={ageLabel(patient)} readOnly />
+            <Field label="Sexo" value={patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—'} readOnly />
+            <Field label="Aseguradora" value={txt(patient.aseguradora) || 'Particular'} readOnly />
+            <Field label="Póliza" value={txt(patient.poliza)} readOnly />
+            <Field label="Cama / cuarto" value={txt(patient.camaLabel || patient.habitacion)} readOnly />
+          </div>
+          <div className="as-sec">1b. Madre / Padre / Tutor responsable</div>
+          <div className="as-grid as-g3">
+            <Field label="Nombre del tutor" value={v('tutor_nombre')} onChange={(x) => onChange('tutor_nombre', x)} readOnly={readOnly} />
+            <Field label="Parentesco" value={v('tutor_parentesco')} onChange={(x) => onChange('tutor_parentesco', x)} readOnly={readOnly} />
+            <Field label="Edad" value={v('tutor_edad')} onChange={(x) => onChange('tutor_edad', x)} readOnly={readOnly} />
+            <Field label="Ocupación" value={v('tutor_ocupacion')} onChange={(x) => onChange('tutor_ocupacion', x)} readOnly={readOnly} />
+            <Field label="Escolaridad" value={v('tutor_escolaridad')} onChange={(x) => onChange('tutor_escolaridad', x)} readOnly={readOnly} />
+            <Field label="Teléfono alterno" value={v('tutor_tel')} onChange={(x) => onChange('tutor_tel', x)} readOnly={readOnly} />
+          </div>
+          <div className="as-sec">2. Motivo de consulta</div>
+          <Block label="Motivo (referido por tutor / paciente)" field="motivoConsulta" values={values} onChange={onChange} readOnly={readOnly} rows={2} />
+          <div className="as-sec">3. Padecimiento actual</div>
+          <Block label="Inicio, evolución, tratamientos previos" field="padecimientoActual" values={values} onChange={onChange} readOnly={readOnly} rows={3} />
+          <div className="as-sec">4. Antecedentes perinatales</div>
+          <div className="as-grid as-g3">
+            <Field label="G P A C" value={v('ped_gesta')} onChange={(x) => onChange('ped_gesta', x)} readOnly={readOnly} />
+            <Field label="Control prenatal" value={v('ped_cpn')} onChange={(x) => onChange('ped_cpn', x)} readOnly={readOnly} />
+            <Field label="Edad gestacional al nacer (sem)" value={v('ped_eg_sem')} onChange={(x) => onChange('ped_eg_sem', x)} readOnly={readOnly} />
+            <Field label="Tipo de parto" value={v('ped_parto')} onChange={(x) => onChange('ped_parto', x)} readOnly={readOnly} />
+            <Field label="Peso al nacer (g)" value={v('ped_peso_nacer')} onChange={(x) => onChange('ped_peso_nacer', x)} readOnly={readOnly} />
+            <Field label="APGAR (1/5 min)" value={v('ped_apgar')} onChange={(x) => onChange('ped_apgar', x)} readOnly={readOnly} />
+          </div>
+          <Block label="Complicaciones perinatales / UCIN" field="ped_perinatal_comp" values={values} onChange={onChange} readOnly={readOnly} />
+          <div className="as-sec">5. Alimentación y desarrollo</div>
+          <div className="as-grid as-g2">
+            <Field label="Alimentación actual" value={v('ped_alimentacion')} onChange={(x) => onChange('ped_alimentacion', x)} readOnly={readOnly} />
+            <Field label="Destete / ablactación" value={v('ped_ablactacion')} onChange={(x) => onChange('ped_ablactacion', x)} readOnly={readOnly} />
+          </div>
+          <Block label="Desarrollo psicomotor (hitos)" field="ped_desarrollo" values={values} onChange={onChange} readOnly={readOnly} rows={2} />
+          <div className="as-sec">6. Esquema de vacunación</div>
+          <Block label="Vacunas" field="ped_vacunas" values={values} onChange={onChange} readOnly={readOnly} rows={2} />
+          <div className="as-sec">7. Antecedentes heredofamiliares</div>
+          <Block label="AHF" field="antecedentesHeredofamiliares" values={values} onChange={onChange} readOnly={readOnly} />
+          <div className="as-sec">8. Antecedentes personales patológicos</div>
+          <Block label="APP" field="antecedentesPersonalesPatologicos" values={values} onChange={onChange} readOnly={readOnly} />
+          <Vitals patient={patient} />
+          <div className="as-sec">9. Exploración física pediátrica</div>
+          <Block label="Exploración física por regiones" field="exploracionFisica" values={values} onChange={onChange} readOnly={readOnly} rows={4} />
+          <div className="as-sec">10. Estudios de laboratorio y gabinete</div>
+          <Block label="Estudios auxiliares" field="estudiosAuxiliares" values={values} onChange={onChange} readOnly={readOnly} />
+          <div className="as-sec">11. Diagnósticos o problemas clínicos</div>
+          <Block label="Diagnóstico(s)" field="diagnostico" values={values} onChange={onChange} readOnly={readOnly} />
+          <div className="as-sec">13. Plan de manejo e indicación terapéutica</div>
+          <Block label="Plan" field="tratamientoPlan" values={values} onChange={onChange} readOnly={readOnly} />
+          <div className="as-sec">Médico tratante</div>
+          <div className="as-grid as-g3">
+            <Field label="Nombre" value={txt(profile?.nombre)} readOnly />
+            <Field label="Cédula" value={txt(profile?.cedulaProfesional)} readOnly />
+            <Field label="Carácter" value="Médico Pediatra" readOnly />
+          </div>
+        </>
+      )}
+
+      {id === 'nota_hc_rn' && (
+        <>
+          <div className="as-sec">1. Ficha de identificación</div>
+          <div className="as-grid as-g3">
+            <Field label="Apellido paterno" value={txt(patient.apellidoPaterno)} readOnly />
+            <Field label="Apellido materno" value={txt(patient.apellidoMaterno)} readOnly />
+            <Field label="Nombre(s)" value={txt(patient.primerNombre) || txt(patient.nombre)} readOnly />
+          </div>
+          <div className="as-grid as-g6">
+            <Field label="Folio" value={displayFolio(patient)} readOnly />
+            <Field label="Edad" value={ageLabel(patient)} readOnly />
+            <Field label="Sexo" value={patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—'} readOnly />
+            <Field label="Aseguradora" value={txt(patient.aseguradora) || 'Particular'} readOnly />
+            <Field label="Póliza" value={txt(patient.poliza)} readOnly />
+            <Field label="Cama / cuarto" value={txt(patient.camaLabel || patient.habitacion)} readOnly />
+          </div>
+          <div className="as-sec">1b. Datos de la madre</div>
+          <div className="as-grid as-g3">
+            <Field label="Nombre de la madre" value={v('rn_madre_nombre')} onChange={(x) => onChange('rn_madre_nombre', x)} readOnly={readOnly} />
+            <Field label="Edad materna" value={v('rn_madre_edad')} onChange={(x) => onChange('rn_madre_edad', x)} readOnly={readOnly} />
+            <Field label="Gesta / Para / Abortos / Cesáreas" value={v('rn_gesta')} onChange={(x) => onChange('rn_gesta', x)} readOnly={readOnly} />
+            <Field label="Grupo y Rh materno" value={v('rn_madre_grupo')} onChange={(x) => onChange('rn_madre_grupo', x)} readOnly={readOnly} />
+            <Field label="Control prenatal" value={v('rn_cpn')} onChange={(x) => onChange('rn_cpn', x)} readOnly={readOnly} />
+            <Field label="Patologías maternas" value={v('rn_madre_pat')} onChange={(x) => onChange('rn_madre_pat', x)} readOnly={readOnly} />
+          </div>
+          <div className="as-sec">2. Datos del parto y nacimiento</div>
+          <div className="as-grid as-g3">
+            <Field label="Fecha y hora de nacimiento" value={v('rn_fecha_nac')} onChange={(x) => onChange('rn_fecha_nac', x)} readOnly={readOnly} />
+            <Field label="Lugar de nacimiento" value={v('rn_lugar')} onChange={(x) => onChange('rn_lugar', x)} readOnly={readOnly} />
+            <Field label="Tipo de parto" value={v('rn_parto')} onChange={(x) => onChange('rn_parto', x)} readOnly={readOnly} />
+            <Field label="Presentación" value={v('rn_presentacion')} onChange={(x) => onChange('rn_presentacion', x)} readOnly={readOnly} />
+            <Field label="Líquido amniótico" value={v('rn_la')} onChange={(x) => onChange('rn_la', x)} readOnly={readOnly} />
+            <Field label="Edad gestacional" value={v('rn_eg')} onChange={(x) => onChange('rn_eg', x)} readOnly={readOnly} />
+            <Field label="Peso al nacer (g)" value={v('rn_peso')} onChange={(x) => onChange('rn_peso', x)} readOnly={readOnly} />
+            <Field label="Longitud (cm)" value={v('rn_talla')} onChange={(x) => onChange('rn_talla', x)} readOnly={readOnly} />
+            <Field label="Perímetro cefálico (cm)" value={v('rn_pc')} onChange={(x) => onChange('rn_pc', x)} readOnly={readOnly} />
+          </div>
+          <div className="as-sec">3. Valoración inmediata del RN</div>
+          <div className="as-grid as-g3">
+            <Field label="APGAR 1 min" value={v('rn_apgar1')} onChange={(x) => onChange('rn_apgar1', x)} readOnly={readOnly} />
+            <Field label="APGAR 5 min" value={v('rn_apgar5')} onChange={(x) => onChange('rn_apgar5', x)} readOnly={readOnly} />
+            <Field label="APGAR 10 min" value={v('rn_apgar10')} onChange={(x) => onChange('rn_apgar10', x)} readOnly={readOnly} />
+            <Field label="Silverman-Andersen" value={v('rn_silverman')} onChange={(x) => onChange('rn_silverman', x)} readOnly={readOnly} />
+            <Field label="Reanimación" value={v('rn_reanim')} onChange={(x) => onChange('rn_reanim', x)} readOnly={readOnly} />
+            <Field label="Método EG clínica" value={v('rn_metodo_eg')} onChange={(x) => onChange('rn_metodo_eg', x)} readOnly={readOnly} />
+          </div>
+          <Block label="Observaciones de reanimación / transición" field="rn_reanim_obs" values={values} onChange={onChange} readOnly={readOnly} />
+          <div className="as-sec">4. Tamizajes y profilaxis</div>
+          <div className="as-grid as-g3">
+            <Field label="Vitamina K" value={v('rn_vitk')} onChange={(x) => onChange('rn_vitk', x)} readOnly={readOnly} />
+            <Field label="Profilaxis oftálmica" value={v('rn_oftal')} onChange={(x) => onChange('rn_oftal', x)} readOnly={readOnly} />
+            <Field label="Vacunas RN" value={v('rn_vacunas_nac')} onChange={(x) => onChange('rn_vacunas_nac', x)} readOnly={readOnly} />
+          </div>
+          <div className="as-sec">5. Alimentación y cuidados</div>
+          <div className="as-grid as-g2">
+            <Field label="Lactancia / alimentación" value={v('rn_lactancia')} onChange={(x) => onChange('rn_lactancia', x)} readOnly={readOnly} />
+            <Field label="Primera orina / meconio" value={v('rn_orina_mec')} onChange={(x) => onChange('rn_orina_mec', x)} readOnly={readOnly} />
+          </div>
+          <Block label="Cuidados / alojamiento conjunto" field="rn_cuidados" values={values} onChange={onChange} readOnly={readOnly} />
+          <Vitals patient={patient} />
+          <div className="as-sec">7. Exploración física del recién nacido</div>
+          <Block label="Exploración física detallada" field="exploracionFisica" values={values} onChange={onChange} readOnly={readOnly} rows={4} />
+          <div className="as-sec">8. Diagnósticos</div>
+          <Block label="Diagnósticos" field="diagnostico" values={values} onChange={onChange} readOnly={readOnly} />
+          <div className="as-sec">9. Plan de manejo</div>
+          <Block label="Plan" field="tratamientoPlan" values={values} onChange={onChange} readOnly={readOnly} />
+          <div className="as-sec">Médico tratante</div>
+          <div className="as-grid as-g3">
+            <Field label="Nombre" value={txt(profile?.nombre)} readOnly />
+            <Field label="Cédula" value={txt(profile?.cedulaProfesional)} readOnly />
+            <Field label="Carácter" value="Médico Neonatólogo / Pediatra" readOnly />
+          </div>
+        </>
+      )}
+
       {id === 'nota_egreso' && (
         <>
           <PatientId patient={patient} />
@@ -1190,7 +1335,7 @@ export function AcheSwiftDocumentSheet({
         </>
       )}
 
-      {!['sol_lab', 'sol_imagen', 'sol_interconsulta', 'nota_evolucion', 'nota_ingreso', 'nota_hc', 'nota_egreso', 'nota_triage', 'nota_receta', 'nota_resumen'].includes(
+      {!['sol_lab', 'sol_imagen', 'sol_interconsulta', 'nota_evolucion', 'nota_ingreso', 'nota_hc', 'nota_hc_ped', 'nota_hc_rn', 'nota_egreso', 'nota_triage', 'nota_receta', 'nota_resumen'].includes(
         id,
       ) && (
         <>

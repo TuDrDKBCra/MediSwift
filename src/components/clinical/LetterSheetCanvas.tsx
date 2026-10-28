@@ -1,4 +1,5 @@
 import { useState, useEffect, type ReactNode } from 'react';
+import { FileText, Smartphone, Tablet } from 'lucide-react';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import { tenantService } from '../../services/tenantService';
 import { idbGetSetting, idbSetSetting } from '../../services/persistentSettingsService';
@@ -99,10 +100,21 @@ export function LetterSheetCanvas({
       {showMarginControls && (
         <div className="w-full max-w-6xl xl:max-w-7xl mb-2 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-200/80 dark:bg-slate-800/80 rounded-lg text-xs print:hidden">
           <div className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
-            <span>Hoja Clínica</span>
+            <FileText className="w-3.5 h-3.5 text-[#1F4E79] dark:text-blue-400" />
+            <span>Hoja Clínica Blanca</span>
             {(device.isMobile || device.isTablet) && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-mdc-blue/15 text-mdc-blue dark:bg-teal-500/20 dark:text-teal-300">
-                {device.isMobile ? 'Adaptada a Móvil' : 'Adaptada a Tablet'}
+                {device.isMobile ? (
+                  <>
+                    <Smartphone className="w-3 h-3" />
+                    <span>Adaptada a Móvil</span>
+                  </>
+                ) : (
+                  <>
+                    <Tablet className="w-3 h-3" />
+                    <span>Adaptada a Tablet</span>
+                  </>
+                )}
               </span>
             )}
           </div>

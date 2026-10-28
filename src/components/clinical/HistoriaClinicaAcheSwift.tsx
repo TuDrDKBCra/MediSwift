@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Lightbulb, Pin } from 'lucide-react';
 import { getActiveAseguradoras, addActiveAseguradora } from '../../constants/catalogs';
 import './HistoriaClinicaAcheSwift.css';
 
@@ -548,8 +549,9 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
               <button type="button" style={{ padding: '6px 10px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '11px' }} title="Recargar catálogo completo CIE-10 en español">Actualizar catálogo ES</button>
               <button type="button" id="btn_cie11_oms" style={{ padding: '6px 10px', background: '#1565c0', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '11px', display: 'none' }}>Buscar CIE-11 (OMS, español)</button>
             </div>
-            <div style={{ fontSize: '10px', color: '#64748b' }}>
-              💡 <i>Catálogo en <b>español</b>. Se ordena por sus diagnósticos más usados y el contexto clínico. CIE-11: pestaña OMS en español.</i>
+            <div style={{ fontSize: '10px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <Lightbulb style={{ width: '12px', height: '12px', color: '#eab308', flexShrink: 0 }} />
+              <i>Catálogo en <b>español</b>. Se ordena por sus diagnósticos más usados y el contexto clínico. CIE-11: pestaña OMS en español.</i>
             </div>
           </div>
           <select id="cie_lista" size={8} style={{ flex: '2', minWidth: '280px', padding: '6px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff', maxHeight: '220px', fontSize: '12px' }}></select>
@@ -584,7 +586,10 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
 
   
   <div className="sec">14. MÉDICO TRATANTE</div>
-  <div className="prefill-hint" style={{ padding: '4px 8px' }}>Usa 📌 Seleccionar campos en la barra superior para marcar cualquier campo del formulario y guardarlo como prellenado</div>
+  <div className="prefill-hint" style={{ padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+    <Pin style={{ width: '12px', height: '12px', flexShrink: 0 }} />
+    <span>Usa "Seleccionar campos" en la barra superior para marcar cualquier campo del formulario y guardarlo como prellenado</span>
+  </div>
   <div className="firma-box">
     <div>
       <h4>DATOS DEL MÉDICO</h4>

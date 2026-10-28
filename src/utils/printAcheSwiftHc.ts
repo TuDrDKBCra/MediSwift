@@ -73,6 +73,14 @@ const ACHE_SWIFT_HC_CSS = `
     .no-print {
       display: none !important;
     }
+    .sec, .as-sec, .as-block-label, h3, h4 {
+      break-after: avoid !important;
+      page-break-after: avoid !important;
+    }
+    .grid, .as-grid, .row-sys, .field, .as-field, .firma-box, .as-firma-box, .prognostico-box, table, tr {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
   }
 
   .header {
@@ -89,6 +97,7 @@ const ACHE_SWIFT_HC_CSS = `
     max-width: 380px;
     width: auto;
     object-fit: contain;
+    background: transparent;
     display: inline-block;
   }
   .header h2 {
@@ -516,6 +525,14 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       .as-sec { background:${escapeHtml(b.accentColor)} !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-sub { background:#2E75B6 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       .as-field label { background:#E8F0F7 !important; color:#1a3a5c !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .sec, .as-sec, .as-block-label, h3, h4 {
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+      }
+      .grid, .as-grid, .row-sys, .field, .as-field, .firma-box, .as-firma-box, .prognostico-box, table, tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
       select { display:none !important; }
       .as-select-screen { display:none !important; }
       .as-select-print { display:block !important; }
@@ -679,6 +696,7 @@ export function printAcheSwiftHistoriaClinica(
   const instAddress = firstNonEmpty(acheData.med_dom, b.address, activeInst.address, HOSPITAL_ADDRESS);
   const instPhone = firstNonEmpty(b.phone, activeInst.phone, HOSPITAL_PHONE);
   const instLogo = firstNonEmpty(acheData.institucion_logo, b.logoUrl, activeInst.logoUrl, HOSPITAL_LOGO_BASE64);
+  const instClues = firstNonEmpty(acheData.med_clues, b.clues, activeInst.clues, '');
   const topSpacer = buildConfigurableTopMarginHtml(b);
   const watermark = buildConfigurableWatermarkHtml(b);
   const footerBlock = buildConfigurableFooterHtml({
@@ -718,10 +736,10 @@ export function printAcheSwiftHistoriaClinica(
     ${topSpacer}
     <!-- Encabezado Membretado Oficial Ache-Swift -->
     <div class="header" style="${b.headerLayout === 'centered' ? 'flex-direction:column;text-align:center;' : ''}">
-      ${!b.isPreprinted && b.showLogo && instLogo ? `<div class="logo-box"><img src="${instLogo}" alt="${escapeHtml(instName)}"></div>` : ''}
+      ${!b.isPreprinted && b.showLogo && instLogo ? `<div class="logo-box"><img src="${instLogo}" alt="${escapeHtml(instName)}" style="background:transparent;object-fit:contain;"></div>` : ''}
       <div>
         <h2>HISTORIA CLÍNICA</h2>
-        ${!b.isPreprinted ? `<p>${escapeHtml(instName)} — ${escapeHtml(b.subtitle || 'Expediente Clínico Oficial')}</p>` : ''}
+        ${!b.isPreprinted ? `<p>${escapeHtml(instName)}${instClues ? ` · CLUES: ${escapeHtml(instClues)}` : ''} — ${escapeHtml(b.subtitle || 'Expediente Clínico Oficial')}</p>` : ''}
       </div>
     </div>
 
@@ -986,8 +1004,8 @@ export function printAcheSwiftHistoriaClinica(
           <div class="val">${escapeHtml(medEspecialidad)}</div>
         </div>
         <div class="firma-field" style="margin-top:12px;">
-          <label>Firma</label>
-          <div class="val" style="border-bottom:1px solid #94a3b8;width:180px;height:24px;"></div>
+          <label>Firma autógrafa</label>
+          <div class="val" style="border-bottom:1px solid #94a3b8;width:180px;height:24px;margin:8px auto 0;"></div>
         </div>
       </div>
       <div class="firma-col">
@@ -1000,6 +1018,11 @@ export function printAcheSwiftHistoriaClinica(
           <label>Establecimiento</label>
           <div class="val">${escapeHtml(instName)}</div>
         </div>
+        ${instClues ? `
+        <div class="firma-field">
+          <label>Clave CLUES</label>
+          <div class="val">${escapeHtml(instClues)}</div>
+        </div>` : ''}
         <div class="firma-field">
           <label>Domicilio del establecimiento</label>
           <div class="val">${escapeHtml(instAddress)}</div>

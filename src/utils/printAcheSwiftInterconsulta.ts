@@ -61,6 +61,14 @@ const ACHE_SWIFT_IC_CSS = `
     .no-print {
       display: none !important;
     }
+    .sec, .as-sec, .as-block-label, h3, h4 {
+      break-after: avoid !important;
+      page-break-after: avoid !important;
+    }
+    .grid, .as-grid, .row-sys, .field, .as-field, .firma-box, .as-firma-box, .prognostico-box, .ne-block-body, table, tr {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
   }
 
   .header {
@@ -77,6 +85,7 @@ const ACHE_SWIFT_IC_CSS = `
     max-width: 380px;
     width: auto;
     object-fit: contain;
+    background: transparent;
     display: inline-block;
   }
   .header h2 {
@@ -223,7 +232,7 @@ export function printAcheSwiftNotaInterconsulta(
     ${watermark}
     ${topSpacer}
     <div class="header" style="${b.headerLayout === 'centered' ? 'flex-direction:column;text-align:center;' : ''}">
-      ${!b.isPreprinted && b.showLogo && b.logoUrl ? `<div class="logo-box"><img src="${b.logoUrl}" alt="${escapeHtml(b.name)}"></div>` : '<div></div>'}
+      ${!b.isPreprinted && b.showLogo && b.logoUrl ? `<div class="logo-box"><img src="${b.logoUrl}" alt="${escapeHtml(b.name)}" style="background:transparent;object-fit:contain;"></div>` : '<div></div>'}
       <div style="text-align:${b.headerLayout === 'centered' ? 'center' : 'right'};">
         <h2 class="ne-title" style="color:var(--blue);font-size:18px;letter-spacing:2px;margin:0;font-weight:800;text-transform:uppercase;">SOLICITUD FORMAL DE INTERCONSULTA</h2>
         ${!b.isPreprinted ? `<div style="font-size:10px;color:#475569;font-weight:700;margin-top:2px;">${escapeHtml(b.name)}${b.clues ? ` · CLUES: ${escapeHtml(b.clues)}` : ''}</div>` : ''}
@@ -262,10 +271,15 @@ export function printAcheSwiftNotaInterconsulta(
 
     <div class="sec">4. MÉDICO QUE SOLICITA LA INTERCONSULTA</div>
     <div class="grid g2">
-      ${renderField('Nombre completo y firma', medNombre)}
+      ${renderField('Nombre completo', medNombre)}
       ${renderField('Cédula profesional', medCedula)}
-      ${renderField('Servicio', vals.servicioSolicitante)}
+      ${renderField('Servicio solicitante', vals.servicioSolicitante)}
       ${renderField('Especialidad', medEspecialidad)}
+    </div>
+    <div style="border:1px solid var(--blue);border-top:none;padding:10px;text-align:center;background:#fff;">
+      <div style="font-size:8.5px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:6px;">Firma autógrafa del médico solicitante</div>
+      <div style="border-bottom:1px solid #94a3b8;width:180px;height:24px;margin:0 auto;"></div>
+      <div style="font-size:9.5px;color:#334155;margin-top:4px;font-weight:600;">${escapeHtml(medNombre)} · Céd. ${escapeHtml(medCedula)}</div>
     </div>
 
     <div class="sec">5. RESERVADO PARA PROGRAMACIÓN Y ATENCIÓN DE INTERCONSULTA</div>

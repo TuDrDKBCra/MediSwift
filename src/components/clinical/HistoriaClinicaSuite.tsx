@@ -262,10 +262,11 @@ export function HistoriaClinicaSuite(props: Props) {
     setCustomFormatValues(buildInitialPatientFormats(patient));
   }, [patient.id, buildInitialPatientFormats]);
 
+  const isSpecializedHc = activeDocumentId === 'nota_hc_ped' || activeDocumentId === 'nota_hc_rn';
   const activeTemplateDef = useMemo(() => {
-    if (activeDocumentId === 'hc') return null;
+    if (activeDocumentId === 'hc' || isSpecializedHc) return null;
     return ALL_CLINICAL_TEMPLATES.find((t) => t.id === activeDocumentId) || null;
-  }, [activeDocumentId]);
+  }, [activeDocumentId, isSpecializedHc]);
 
   const handleFormatValueChange = (fieldId: string, val: string) => {
     if (activeDocumentId === 'hc') return;
@@ -311,7 +312,17 @@ export function HistoriaClinicaSuite(props: Props) {
       }));
     }
 
-    // 2. Conmutar el documento activo en el lienzo
+    // 2. Conmutar el documento activo en el lienzo y sincronizar modalidad si es HC especializada
+    if (formatId === 'nota_hc_ped') {
+      setModalidad('pediatrico');
+      setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
+    } else if (formatId === 'nota_hc_rn') {
+      setModalidad('rn');
+      setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
+    } else if (formatId === 'hc' || formatId === 'nota_hc') {
+      setModalidad('adulto');
+      setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
+    }
     setActiveDocumentId(formatId);
   };
 
@@ -731,6 +742,9 @@ export function HistoriaClinicaSuite(props: Props) {
                 notaMedica: compiled,
                 historiaClinicaCompleta: compiled.trim().length > 0,
                 hcAutosavedAt: savedAt,
+                updatedAt: savedAt,
+                updatedBy: profile?.nombre || 'Médico Adscrito',
+                clues: patient.clues || '',
                 signosVitales,
                 acheSwift: {
                   data: asData,
@@ -1899,7 +1913,13 @@ export function HistoriaClinicaSuite(props: Props) {
             >
               <button
                 type="button"
-                onClick={() => setModalidad('adulto')}
+                onClick={() => {
+                  setModalidad('adulto');
+                  setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
+                  if (activeDocumentId === 'nota_hc_ped' || activeDocumentId === 'nota_hc_rn') {
+                    setActiveDocumentId('hc');
+                  }
+                }}
                 disabled={fieldsLocked}
                 aria-pressed={modalidad === 'adulto'}
                 className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
@@ -1913,7 +1933,11 @@ export function HistoriaClinicaSuite(props: Props) {
               </button>
               <button
                 type="button"
-                onClick={() => setModalidad('pediatrico')}
+                onClick={() => {
+                  setModalidad('pediatrico');
+                  setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
+                  setActiveDocumentId('nota_hc_ped');
+                }}
                 disabled={fieldsLocked}
                 aria-pressed={modalidad === 'pediatrico'}
                 className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
@@ -1927,7 +1951,11 @@ export function HistoriaClinicaSuite(props: Props) {
               </button>
               <button
                 type="button"
-                onClick={() => setModalidad('rn')}
+                onClick={() => {
+                  setModalidad('rn');
+                  setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
+                  setActiveDocumentId('nota_hc_rn');
+                }}
                 disabled={fieldsLocked}
                 aria-pressed={modalidad === 'rn'}
                 className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
@@ -2209,7 +2237,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 <div key={item.id} className="flex items-center justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-900/60">
                   <span className="truncate pr-2 text-slate-600 dark:text-slate-300">{item.label}</span>
                   <span className={item.cumplido ? 'text-emerald-600 font-black' : 'text-rose-600 font-bold'}>
-                    {item.cumplido ? '✓' : '✗'}
+                    {item.cumplido ? <Check className="w-3.5 h-3.5 inline" /> : <X className="w-3.5 h-3.5 inline" />}
                   </span>
                 </div>
               ))}
@@ -2351,7 +2379,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   >
                     <span>{index + 1}.</span>
                     <span className="truncate max-w-[100px]">{sec.shortLabel}</span>
-                    {sec.isComplete && <span className="text-emerald-400 text-[10px]">✓</span>}
+                    {sec.isComplete && <Check className="w-3 h-3 text-emerald-400 shrink-0 inline" />}
                   </button>
                 );
               })}
@@ -2460,9 +2488,10 @@ export function HistoriaClinicaSuite(props: Props) {
                   />
                 ) : (
                   <AcheSwiftHistoriaClinicaSheet
-                    key={patient.id}
+                    key={`${patient.id}-${modalidad}`}
                     patient={patient}
                     nota={nota}
+                    modalidad={modalidad}
                     onChangeNota={(updater) => setNota(updater)}
                     onChange={updateField}
                     onSiniestroChange={updateSiniestroField}

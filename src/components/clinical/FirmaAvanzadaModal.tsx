@@ -12,6 +12,7 @@ import {
   Loader2,
   AlertTriangle,
 } from '../../constants/icons';
+import { ArrowRight, ArrowLeft } from 'lucide-react';
 import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
@@ -190,9 +191,10 @@ export function FirmaAvanzadaModal({
                   type="button"
                   onClick={handleVerifyCertificates}
                   disabled={!cerFileName || !keyFileName}
-                  className="his-btn-primary text-xs px-4 py-2 rounded-xl disabled:opacity-50"
+                  className="his-btn-primary text-xs px-4 py-2 rounded-xl disabled:opacity-50 inline-flex items-center gap-1.5"
                 >
-                  Continuar al paso 2 →
+                  <span>Continuar al paso 2</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -219,16 +221,18 @@ export function FirmaAvanzadaModal({
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-700"
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-700 inline-flex items-center gap-1"
                 >
-                  ← Volver
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Volver</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleVerifyPassword}
-                  className="his-btn-primary text-xs px-4 py-2 rounded-xl"
+                  className="his-btn-primary text-xs px-4 py-2 rounded-xl inline-flex items-center gap-1.5"
                 >
-                  Verificar y Continuar →
+                  <span>Verificar y Continuar</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -261,9 +265,10 @@ export function FirmaAvanzadaModal({
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-700"
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-700 inline-flex items-center gap-1"
                 >
-                  ← Volver
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Volver</span>
                 </button>
                 <button
                   type="button"

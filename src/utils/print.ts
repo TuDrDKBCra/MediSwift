@@ -237,13 +237,13 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
         if (timerContainer) {
           timerContainer.style.background = '#450a0a';
           timerContainer.style.borderColor = '#ef4444';
-          timerContainer.innerHTML = '🔒 <span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min)</span>';
+          timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min)</span>';
         }
         if (editBtn) {
           editBtn.disabled = true;
           editBtn.style.opacity = '0.5';
           editBtn.style.cursor = 'not-allowed';
-          editBtn.innerHTML = '🔒 Bloqueado (>15m)';
+          editBtn.innerHTML = 'Bloqueado (>15m)';
           editBtn.title = 'El tiempo reglamentario de 15 minutos para editar ha concluido.';
         }
         if (isEditing) {
@@ -286,7 +286,7 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
 
         if (editAlert) editAlert.style.display = 'none';
         if (editBtn) {
-          editBtn.innerHTML = '✏️ Desbloquear y Editar';
+          editBtn.innerHTML = 'Desbloquear y Editar';
           editBtn.style.background = '#1e293b';
           editBtn.style.borderColor = '#38bdf8';
           editBtn.style.color = '#38bdf8';
@@ -320,7 +320,7 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
 
         if (editAlert) editAlert.style.display = 'block';
         if (editBtn) {
-          editBtn.innerHTML = '💾 Guardar y Finalizar';
+          editBtn.innerHTML = 'Guardar y Finalizar';
           editBtn.style.background = '#059669';
           editBtn.style.borderColor = '#10b981';
           editBtn.style.color = '#ffffff';
@@ -342,7 +342,7 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
         '<td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="true" style="outline: 1.5px dashed #0284c7 !important; background-color: rgba(2, 132, 199, 0.08) !important; border-radius: 3px !important; min-height: 14px; padding: 2px 4px !important;"><strong>Nuevo estudio a solicitar...</strong></td>' +
         '<td>' + sampleText + '</td>' +
         '<td style="text-align:right;font-weight:800;">URGENTE</td>' +
-        '<td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>';
+        '<td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></td>';
 
       tbody.appendChild(tr);
 
@@ -3032,7 +3032,7 @@ export function printSolicitudLaboratorio(
         <td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="false"><strong>${escapeHtml(s)}</strong></td>
         <td>${escapeHtml(getSampleType(s))}</td>
         <td style="text-align:right;font-weight:800;">${escapeHtml(o.prioridad || 'URGENTE')}</td>
-        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>
+        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></td>
       </tr>`).join('')
     : `
       <tr class="study-row">
@@ -3040,7 +3040,7 @@ export function printSolicitudLaboratorio(
         <td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="false"><strong>Estudios de Laboratorio de Rutina</strong></td>
         <td>Tubo Estándar</td>
         <td style="text-align:right;font-weight:800;">ORDINARIO</td>
-        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>
+        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></td>
       </tr>`;
 
   const leftHtml = `
@@ -3137,7 +3137,7 @@ export function printSolicitudImagenologia(
         <td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="false"><strong>${escapeHtml(s)}</strong></td>
         <td>${escapeHtml(getProjection(s))}</td>
         <td style="text-align:right;font-weight:800;">URGENTE</td>
-        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>
+        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></td>
       </tr>`).join('')
     : `
       <tr class="study-row">
@@ -3145,7 +3145,7 @@ export function printSolicitudImagenologia(
         <td class="editable-clinical-data" data-field-key="estudio_item" contenteditable="false"><strong>Estudios de Imagenología Solicitados</strong></td>
         <td>Proyecciones Estándar</td>
         <td style="text-align:right;font-weight:800;">URGENTE</td>
-        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio">✕</button></td>
+        <td class="no-print row-action-col" style="width:24px;text-align:center;"><button type="button" class="btn-del-study" onclick="removeStudyRow(this)" title="Eliminar estudio"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></td>
       </tr>`;
 
   const leftHtml = `

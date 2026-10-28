@@ -4,6 +4,7 @@ import { Search, X, Loader2, Sparkles, ChevronRight } from '../../constants/icon
 import { formatDiagnosticoCie10 } from '../../utils/cie10Search';
 import { useCie10Catalog, preloadCie10Catalog } from '../../hooks/useCie10Catalog';
 import { searchCie10UrgenciasFallback } from '../../data/cie10Urgencias';
+import { CIE11_URGENCIAS, searchCie11Urgencias } from '../../data/cie11Urgencias';
 
 export interface Cie10ChipItem {
   code: string;
@@ -26,6 +27,21 @@ export const EMERGENCY_FAST_CHIPS: Cie10ChipItem[] = [
   { code: 'T14.9', label: 'Politraumatismo', full: 'Traumatismo no especificado' },
 ];
 
+export const EMERGENCY_CIE11_CHIPS: Cie10ChipItem[] = [
+  { code: 'ME84.2', label: 'Cervicalgia', full: 'Cervicalgia' },
+  { code: 'ME84.4', label: 'Lumbalgia', full: 'Lumbalgia' },
+  { code: 'NC15', label: 'Esguince de Cuello', full: 'Esguince o distensión del cuello' },
+  { code: 'NA07', label: 'Conmoción Cerebral', full: 'Conmoción cerebral' },
+  { code: 'ND14', label: 'Esguince de Rodilla', full: 'Esguince o distensión de la rodilla' },
+  { code: 'ND24', label: 'Esguince de Tobillo', full: 'Esguince o distensión del tobillo' },
+  { code: '8A80', label: 'Migraña', full: 'Migraña' },
+  { code: 'BA00', label: 'Hipertensión Esencial', full: 'Hipertensión esencial' },
+  { code: '5A11', label: 'Diabetes Mellitus Tipo 2', full: 'Diabetes mellitus tipo 2' },
+  { code: 'CA40', label: 'Neumonía', full: 'Neumonía' },
+  { code: 'MD81', label: 'Dolor Abdominal', full: 'Dolor abdominal' },
+  { code: 'QA00', label: 'Examen Médico General', full: 'Examen médico general' },
+];
+
 export interface Cie10ContextModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -35,10 +51,10 @@ export interface Cie10ContextModalProps {
 }
 
 /**
- * Cie10ContextModal — Selector Contextual Rápido de Diagnósticos CIE-10
+ * Cie10ContextModal — Selector Contextual Rápido de Diagnósticos CIE-10 / CIE-11
  *
- * Permite buscar instantáneamente entre 11,000 códigos CIE-10 oficiales o seleccionar
- * de los 12 chips rápidos de urgencias sin perder la posición ni el contexto de edición.
+ * Permite buscar instantáneamente entre 11,000 códigos CIE-10 oficiales o 37 CIE-11 de urgencias
+ * o seleccionar de los chips rápidos sin perder la posición ni el contexto de edición.
  */
 export function Cie10ContextModal({
   isOpen,
@@ -49,6 +65,7 @@ export function Cie10ContextModal({
 }: Cie10ContextModalProps) {
   void theme;
   const { count, loading, ready, search } = useCie10Catalog();
+  const [catalogVersion, setCatalogVersion] = useState<'cie10' | 'cie11'>('cie10');
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -64,10 +81,14 @@ export function Cie10ContextModal({
   }, [isOpen]);
 
   const results = useMemo(() => {
+    if (catalogVersion === 'cie11') {
+      if (!query.trim()) return CIE11_URGENCIAS.slice(0, 15);
+      return searchCie11Urgencias(query, 25);
+    }
     if (query.trim().length < 2) return [];
     if (ready) return search(query, 25);
     return searchCie10UrgenciasFallback(query, 15);
-  }, [query, ready, search]);
+  }, [query, ready, search, catalogVersion]);
 
   useEffect(() => {
     setHighlightedIndex(results.length > 0 ? 0 : -1);
@@ -132,7 +153,7 @@ export function Cie10ContextModal({
             </div>
             <div>
               <h2 className="text-sm font-black tracking-wide flex items-center gap-2">
-                <span>Selector Contextual CIE-10</span>
+                <span>Selector Contextual {catalogVersion === 'cie11' ? 'CIE-11' : 'CIE-10'}</span>
                 {targetFieldLabel && (
                   <span className="text-[11px] font-normal text-blue-200 bg-white/10 px-2 py-0.5 rounded">
                     Campo: {targetFieldLabel}
@@ -140,19 +161,43 @@ export function Cie10ContextModal({
                 )}
               </h2>
               <p className="text-[11px] text-blue-100/80">
-                11,000+ diagnósticos indexados · Navegación por teclado (↑ ↓ Enter)
+                {catalogVersion === 'cie11'
+                  ? '37 diagnósticos de alta frecuencia CIE-11 (OMS)'
+                  : '11,000+ diagnósticos indexados · Navegación por teclado (↑ ↓ Enter)'}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onClose}
-            className="p-2 rounded-lg hover:bg-white/20 text-white/90 hover:text-white transition min-h-[36px] min-w-[36px] flex items-center justify-center"
-            title="Cerrar (Esc)"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex border border-white/30 rounded-md overflow-hidden text-xs bg-white/10">
+              <button
+                type="button"
+                onClick={() => setCatalogVersion('cie10')}
+                className={`px-2.5 py-1 font-bold transition-colors ${
+                  catalogVersion === 'cie10' ? 'bg-white text-[#1F4E79]' : 'text-white hover:bg-white/20'
+                }`}
+              >
+                CIE-10
+              </button>
+              <button
+                type="button"
+                onClick={() => setCatalogVersion('cie11')}
+                className={`px-2.5 py-1 font-bold transition-colors ${
+                  catalogVersion === 'cie11' ? 'bg-white text-[#1F4E79]' : 'text-white hover:bg-white/20'
+                }`}
+              >
+                CIE-11
+              </button>
+            </div>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onClose}
+              className="p-2 rounded-lg hover:bg-white/20 text-white/90 hover:text-white transition min-h-[36px] min-w-[36px] flex items-center justify-center"
+              title="Cerrar (Esc)"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Input de Búsqueda */}
@@ -254,7 +299,7 @@ export function Cie10ContextModal({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {EMERGENCY_FAST_CHIPS.map((chip) => (
+              {(catalogVersion === 'cie11' ? EMERGENCY_CIE11_CHIPS : EMERGENCY_FAST_CHIPS).map((chip) => (
                 <button
                   key={chip.code}
                   type="button"

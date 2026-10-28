@@ -16,6 +16,7 @@ import {
   Cloud,
   Palette,
   Keyboard,
+  ArrowRight,
 } from 'lucide-react';
 import {
   clinicalInstitutionService,
@@ -259,7 +260,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
               {inst.name} {inst.templateId ? `[Plantilla: ${inst.templateId}]` : ''}
             </option>
           ))}
-          {!readOnly && <option value="__new__">＋ Agregar otra institución u hospital…</option>}
+          {!readOnly && <option value="__new__">+ Agregar otra institución u hospital…</option>}
         </select>
 
         {activeInstitution.templateId && (
@@ -774,7 +775,9 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           <Building2 className="w-3.5 h-3.5 text-sky-600" />
                           Gestor de Aseguradoras
                         </span>
-                        <span className="text-[10px] font-bold text-sky-600">Abrir →</span>
+                        <span className="text-[10px] font-bold text-sky-600 inline-flex items-center gap-0.5">
+                          Abrir <ArrowRight className="w-2.5 h-2.5" />
+                        </span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Formatos Quálitas, CHUBB, AXA, informes médicos y tarifarios.
@@ -798,7 +801,9 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           <Cloud className="w-3.5 h-3.5 text-sky-600" />
                           Sincronización en la Nube
                         </span>
-                        <span className="text-[10px] font-bold text-sky-600">Configurar →</span>
+                        <span className="text-[10px] font-bold text-sky-600 inline-flex items-center gap-0.5">
+                          Configurar <ArrowRight className="w-2.5 h-2.5" />
+                        </span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Conexión bidireccional con Firestore y respaldo seguro.
@@ -822,7 +827,9 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           <Palette className="w-3.5 h-3.5 text-sky-600" />
                           Paletas y Temas Visuales
                         </span>
-                        <span className="text-[10px] font-bold text-sky-600">Personalizar →</span>
+                        <span className="text-[10px] font-bold text-sky-600 inline-flex items-center gap-0.5">
+                          Personalizar <ArrowRight className="w-2.5 h-2.5" />
+                        </span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Modo Quirófano, Slate Ejecutivo o Nocturno para el personal.
@@ -846,7 +853,9 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
                           Auditoría y Firmas Clínicas
                         </span>
-                        <span className="text-[10px] font-bold text-sky-600">Revisar →</span>
+                        <span className="text-[10px] font-bold text-sky-600 inline-flex items-center gap-0.5">
+                          Revisar <ArrowRight className="w-2.5 h-2.5" />
+                        </span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
                         Verificación de trazabilidad, cédulas y campos obligatorios.

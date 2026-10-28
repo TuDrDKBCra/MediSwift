@@ -285,7 +285,7 @@ export function TelemetryGlanceBar({
             />
             <div className="text-[11px] leading-tight">
               <span className="block font-black uppercase">
-                {telemetry.hasKnownAllergies ? '⚠️ ALERGIAS' : '🛡️ Sin Alergias'}
+                {telemetry.hasKnownAllergies ? 'ALERGIAS' : 'Sin Alergias'}
               </span>
               <span className="text-[10px] truncate max-w-[120px] block opacity-80">
                 {telemetry.hasKnownAllergies ? telemetry.allergyText : 'Negadas'}

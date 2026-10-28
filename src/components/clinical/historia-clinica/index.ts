@@ -15,3 +15,18 @@ export * from './Section11Diagnosticos';
 export * from './Section12Pronostico';
 export * from './Section13Plan';
 export * from './Section14Firma';
+
+// Subsecciones Especializadas Pediátricas
+export * from './SectionPed01bTutor';
+export * from './SectionPed04Perinatales';
+export * from './SectionPed05AlimentacionDesarrollo';
+export * from './SectionPed06Vacunacion';
+export * from './SectionPed09ExploracionFisica';
+
+// Subsecciones Especializadas Recién Nacido
+export * from './SectionRn01bMadre';
+export * from './SectionRn02PartoNacimiento';
+export * from './SectionRn03ValoracionInmediata';
+export * from './SectionRn04TamizajesProfilaxis';
+export * from './SectionRn05AlimentacionCuidados';
+export * from './SectionRn07ExploracionFisica';

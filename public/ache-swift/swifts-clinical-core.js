@@ -182,8 +182,9 @@
 
   function evaluateVitalsScores(input) {
     input = input || {};
-    var peso = parseFloat(String(input.peso || ''));
-    var tallaRaw = parseFloat(String(input.talla || ''));
+    var peso = parseFloat(String(input.peso || '').replace(',', '.'));
+    var tallaClean = String(input.talla || '').replace(',', '.');
+    var tallaRaw = parseFloat(tallaClean);
     var imc = null;
     var imcCategory = null;
     if (peso > 0 && tallaRaw > 0) {
@@ -268,6 +269,12 @@
     var qsofaScore = 0;
     if (!isNaN(fr) && fr >= 22) qsofaScore += 1;
     if (!isNaN(pas) && pas > 0 && pas <= 100) qsofaScore += 1;
+    var gcs = parseFloat(String(input.gcs || input.glasgow || input.glasgowScore || ''));
+    if (!isNaN(gcs) && gcs > 0 && gcs < 15) {
+      qsofaScore += 1;
+    } else if (input.alteracionMental === true || input.estadoMentalAlterado === true || input.mentalAltered === true) {
+      qsofaScore += 1;
+    }
 
     return {
       imc: imc,
@@ -307,6 +314,29 @@
               detail: 'Alergia registrada (' + String(alergiasRaw).trim() + ') — fármaco detectado en el plan: ' + matched.join(', ').toUpperCase()
             });
           }
+        }
+      }
+
+      // Cruce directo por token de alergia personalizada (ej. "Tramadol", "Metronidazol", "Vancomicina", "Clindamicina", "Paracetamol")
+      var customTokens = alergias
+        .split(/[,;./\n]+/)
+        .map(function (s) { return s.replace(/alergi[ca]o?\s+a\s+/g, '').trim(); })
+        .filter(function (s) {
+          return s.length >= 4 && ['negado', 'negados', 'ninguna', 'ninguno', 'polvo', 'polen', 'alimentos', 'humo', 'mariscos'].indexOf(s) === -1;
+        });
+
+      for (var k = 0; k < customTokens.length; k++) {
+        var token = customTokens[k];
+        var tokenRx = new RegExp('\\b' + token, 'i');
+        var alreadyReported = alerts.some(function (a) {
+          return normalizeText(a.detail).indexOf(token) !== -1;
+        });
+        if (tokenRx.test(plan) && !alreadyReported) {
+          alerts.push({
+            level: 'critical',
+            title: 'Medicamento Contraindicado por Alergia',
+            detail: 'El paciente reporta alergia a «' + token.toUpperCase() + '» y aparece indicado en el plan de manejo.'
+          });
         }
       }
     }

@@ -63,6 +63,14 @@ const ACHE_SWIFT_EVOL_CSS = `
     .no-print {
       display: none !important;
     }
+    .sec, .as-sec, .as-block-label, h3, h4 {
+      break-after: avoid !important;
+      page-break-after: avoid !important;
+    }
+    .grid, .as-grid, .row-sys, .field, .as-field, .firma-box, .as-firma-box, .prognostico-box, .ne-sv-grid, .ne-block-body, table, tr {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
   }
 
   .header {
@@ -79,6 +87,7 @@ const ACHE_SWIFT_EVOL_CSS = `
     max-width: 380px;
     width: auto;
     object-fit: contain;
+    background: transparent;
     display: inline-block;
   }
   .header h2 {
@@ -177,6 +186,46 @@ const ACHE_SWIFT_EVOL_CSS = `
     color: #0f172a;
   }
 
+  .firma-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    border: 1px solid var(--blue);
+    border-top: none;
+    background: #fff;
+  }
+  .firma-col {
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .firma-col:first-child {
+    border-right: 1px solid var(--border);
+  }
+  .firma-col h4 {
+    margin: 0 0 4px 0;
+    font-size: 10px;
+    color: var(--blue);
+    text-transform: uppercase;
+    font-weight: 800;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 2px;
+  }
+  .firma-field label {
+    font-size: 8.5px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    display: block;
+  }
+  .firma-field .val {
+    font-size: 11px;
+    font-weight: 600;
+    color: #0f172a;
+    min-height: 18px;
+  }
+
   .doc-footer-static {
     margin-top: 14px;
     padding-top: 8px;
@@ -263,7 +312,7 @@ export function printAcheSwiftNotaEvolucion(
     ${watermark}
     ${topSpacer}
     <div class="header" style="${b.headerLayout === 'centered' ? 'flex-direction:column;text-align:center;' : ''}">
-      ${!b.isPreprinted && b.showLogo && b.logoUrl ? `<div class="logo-box"><img src="${b.logoUrl}" alt="${escapeHtml(b.name)}"></div>` : '<div></div>'}
+      ${!b.isPreprinted && b.showLogo && b.logoUrl ? `<div class="logo-box"><img src="${b.logoUrl}" alt="${escapeHtml(b.name)}" style="background:transparent;object-fit:contain;"></div>` : '<div></div>'}
       <div style="text-align:${b.headerLayout === 'centered' ? 'center' : 'right'};">
         <h2 class="ne-title" style="color:var(--blue);font-size:18px;letter-spacing:2px;margin:0;font-weight:800;text-transform:uppercase;">NOTA DE EVOLUCIÓN</h2>
         ${!b.isPreprinted ? `<div style="font-size:10px;color:#475569;font-weight:700;margin-top:2px;">${escapeHtml(b.name)}${b.clues ? ` · CLUES: ${escapeHtml(b.clues)}` : ''}</div>` : ''}
@@ -303,11 +352,47 @@ export function printAcheSwiftNotaEvolucion(
     ${renderBlock('Tratamiento e indicaciones médicas', nota.tratamientoPlan || (acheData.ne_tratamiento as string))}
     ${renderBlock('Pronóstico', nota.pronostico || (acheData.ne_pronostico as string))}
 
-    <div class="sec">MÉDICO TRATANTE</div>
-    <div class="grid g3">
-      ${renderField('Nombre', medNombre)}
-      ${renderField('Cédula', medCedula)}
-      ${renderField('Universidad / Especialidad', medEspecialidad)}
+    <div class="sec">MÉDICO TRATANTE Y ESTABLECIMIENTO</div>
+    <div class="firma-box">
+      <div class="firma-col">
+        <h4>DATOS DEL MÉDICO</h4>
+        <div class="firma-field">
+          <label>Nombre completo</label>
+          <div class="val">${escapeHtml(medNombre)}</div>
+        </div>
+        <div class="firma-field">
+          <label>Cédula profesional</label>
+          <div class="val">${escapeHtml(medCedula)}</div>
+        </div>
+        <div class="firma-field">
+          <label>Especialidad / Carácter</label>
+          <div class="val">${escapeHtml(medEspecialidad)}</div>
+        </div>
+        <div class="firma-field" style="margin-top:12px;text-align:center;">
+          <label>Firma autógrafa</label>
+          <div style="border-bottom:1px solid #94a3b8;width:180px;height:24px;margin:8px auto 0;"></div>
+        </div>
+      </div>
+      <div class="firma-col">
+        <h4>DATOS DEL ESTABLECIMIENTO</h4>
+        <div class="firma-field">
+          <label>Establecimiento</label>
+          <div class="val">${escapeHtml(b.name || HOSPITAL_NAME)}</div>
+        </div>
+        ${b.clues ? `
+        <div class="firma-field">
+          <label>Clave CLUES</label>
+          <div class="val">${escapeHtml(b.clues)}</div>
+        </div>` : ''}
+        <div class="firma-field">
+          <label>Domicilio</label>
+          <div class="val">${escapeHtml(b.address || HOSPITAL_ADDRESS)}</div>
+        </div>
+        <div class="firma-field" style="margin-top:12px;">
+          <label>Sello institucional</label>
+          <div class="val" style="border:1px dashed #cbd5e1;height:32px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:9.5px;">(Espacio para sello)</div>
+        </div>
+      </div>
     </div>
 
     ${footerHtml}

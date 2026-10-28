@@ -33,6 +33,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
   const estabName = data.med_estab || inst.name || HOSPITAL_NAME;
   const estabAddress = data.med_dom || inst.address || HOSPITAL_ADDRESS;
   const estabPhone = inst.phone ?? HOSPITAL_PHONE;
+  const estabClues = (data.med_clues as string) || inst.clues || '';
 
   return (
     <div className="as-section-group" id="sec-firma">
@@ -144,6 +145,20 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
             />
           )}
 
+          <label>Clave CLUES</label>
+          {printPreviewMode ? (
+            <div className="as-val">{estabClues || '—'}</div>
+          ) : (
+            <input
+              type="text"
+              name="med_clues"
+              placeholder="Clave CLUES (11 caracteres)"
+              value={data.med_clues || estabClues}
+              disabled={readOnly}
+              onChange={(e) => onChangeField('med_clues', e.target.value)}
+            />
+          )}
+
           <label>Domicilio del establecimiento</label>
           {printPreviewMode ? (
             <div className="as-val text-[11px]">{estabAddress}</div>
@@ -166,14 +181,17 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
 
       {/* Pie de página institucional */}
       <div className="as-footer">
-        <div className="font-bold">{estabName}</div>
+        <div className="font-bold">
+          {estabName}
+          {estabClues ? ` · CLUES: ${estabClues}` : ''}
+        </div>
         <div>
           {estabAddress ? `Dirección: ${estabAddress}` : ''}
           {estabAddress && estabPhone ? ' · ' : ''}
           {estabPhone}
         </div>
         <div className="text-[9px] text-slate-500 mt-1">
-          Documento Médico Confidencial y Oficial
+          Documento Médico Confidencial y Oficial · NOM-004-SSA3-2012 / NOM-024-SSA3-2012
         </div>
       </div>
     </div>

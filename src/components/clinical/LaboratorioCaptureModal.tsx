@@ -653,7 +653,7 @@ export function LaboratorioCaptureModal({
                     <th className="py-2.5 px-3 w-10 text-center" title="Candado del resultado automático">Lock</th>
                     <th className="py-2.5 px-3 min-w-[90px]">Unidades</th>
                     <th className="py-2.5 px-3 min-w-[130px]">
-                      Referencia {isReferenceLocked && '🔒'}
+                      Referencia {isReferenceLocked && <Lock className="w-3 h-3 inline ml-1 text-slate-500" />}
                     </th>
                     <th className="py-2.5 px-3 w-28 text-center">Alerta</th>
                     <th className="py-2.5 px-2 w-10 text-center">Quitar</th>
@@ -812,7 +812,14 @@ export function LaboratorioCaptureModal({
                                   : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-300'
                               }`}
                             >
-                              {item.esFueraDeRango ? '⚠️ Fuera Rango' : 'Normal'}
+                              {item.esFueraDeRango ? (
+                                <span className="inline-flex items-center gap-1 justify-center">
+                                  <AlertTriangle className="w-3 h-3 inline" />
+                                  <span>Fuera Rango</span>
+                                </span>
+                              ) : (
+                                'Normal'
+                              )}
                             </button>
                           </td>
 

@@ -37,6 +37,7 @@
         <option value="particular">Particular</option>
         <option value="qualitas">Quálitas</option>
         <option value="chubb">CHUBB</option>
+        <option value="pemex">PEMEX / AMHI</option>
       </select>
     </div>
     <div class="field">
@@ -106,6 +107,30 @@
       <div class="field"><label>Relacionado con otro padecimiento</label>
         <select name="relacionado_otro"><option value="">No</option><option value="si">Sí</option></select>
       </div>
+    </div>
+    <div class="grid g3" id="pemex_extra" style="display:none; margin-top:6px;">
+      <div class="field"><label>Clave de Afiliación</label><input name="clave_afiliacion" type="text" placeholder="Clave PEMEX"></div>
+      <div class="field"><label>Derechohabiente</label>
+        <select name="derechohabiente">
+          <option value="titular">Titular</option>
+          <option value="conyuge">Cónyuge</option>
+          <option value="hijos">Hijos</option>
+          <option value="padres">Padres</option>
+        </select>
+      </div>
+      <div class="field"><label>Causa de atención</label>
+        <select name="causa_atencion">
+          <option value="tx_medico">Tx Médico</option>
+          <option value="cirugia_programada">Cirugía Programada</option>
+          <option value="cirugia_urgencia">Cirugía Urgencia</option>
+          <option value="ambulancia">Ambulancia</option>
+          <option value="oxigeno">Oxígeno</option>
+          <option value="accidente">Accidente</option>
+        </select>
+      </div>
+      <div class="field"><label>Familiar Responsable</label><input name="familiar_responsable" type="text" placeholder="Nombre familiar"></div>
+      <div class="field"><label>Teléfono Familiar</label><input name="familiar_telefono" type="text" placeholder="Teléfono familiar"></div>
+      <div class="field"><label>Referido por (Médico/Unidad)</label><input name="referido_unidad" type="text" placeholder="Médico o unidad"></div>
     </div>
   </div>
 

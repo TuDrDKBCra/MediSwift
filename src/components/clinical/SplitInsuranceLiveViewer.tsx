@@ -25,7 +25,7 @@ import { openFilePreview } from '../../utils/filePreview';
 import { useInsuranceTemplates } from '../../hooks/useInsuranceTemplates';
 import { InsuranceSheetDocument } from '../insurance/InsuranceSheetDocument';
 import { printMappedInsuranceSheet } from '../../utils/printInsuranceSheet';
-import { PenTool } from 'lucide-react';
+import { PenTool, Check, Minus, Plus } from 'lucide-react';
 import { DigitalSignatureModal } from '../insurance/DigitalSignatureModal';
 
 interface Props {
@@ -424,7 +424,16 @@ export function SplitInsuranceLiveViewer({
             title="Firmar digitalmente con lápiz o dedo táctil"
           >
             <PenTool className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{capturedSignature ? 'Firmado ✓' : 'Firmar'}</span>
+            <span className="hidden sm:inline">
+              {capturedSignature ? (
+                <span className="inline-flex items-center gap-1">
+                  <Check className="w-3 h-3 inline" />
+                  <span>Firmado</span>
+                </span>
+              ) : (
+                'Firmar'
+              )}
+            </span>
           </button>
 
           {/* Botón de exportación o descarga oficial */}
@@ -495,10 +504,10 @@ export function SplitInsuranceLiveViewer({
                 <button
                   type="button"
                   onClick={() => setPdfZoom((z) => Math.max(0.65, +(z - 0.15).toFixed(2)))}
-                  className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold"
+                  className="p-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold inline-flex items-center justify-center"
                   title="Reducir zoom"
                 >
-                  －
+                  <Minus className="w-3.5 h-3.5" />
                 </button>
                 <span className="text-[11px] font-mono font-bold text-slate-300 min-w-[36px] text-center">
                   {Math.round(pdfZoom * 100)}%
@@ -506,10 +515,10 @@ export function SplitInsuranceLiveViewer({
                 <button
                   type="button"
                   onClick={() => setPdfZoom((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}
-                  className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold"
+                  className="p-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold inline-flex items-center justify-center"
                   title="Aumentar zoom"
                 >
-                  ＋
+                  <Plus className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"

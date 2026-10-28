@@ -316,6 +316,20 @@ export function compileNotaMedicaText(nota: NotaMedicaNom004): string {
   push('ALERGIAS', nota.alergias);
   push('ANTECEDENTES GINECO-OBSTÉTRICOS', nota.antecedentesGinecoObstetricos);
   push('INTERROGATORIO POR APARATOS Y SISTEMAS', nota.interrogatorioAparatosSistemas);
+
+  if (nota.tipoModalidad === 'pediatrico' && nota.acheSwiftData) {
+    const d = nota.acheSwiftData;
+    if (d.tutor_nombre) push('TUTOR RESPONSABLE', `${d.tutor_nombre} (${d.tutor_parentesco || 'Tutor'}) - Tel: ${d.tutor_tel || 'No referido'}`);
+    if (d.ped_gesta || d.ped_apgar) push('ANTECEDENTES PERINATALES', `Gesta: ${d.ped_gesta || '-'} | CPN: ${d.ped_cpn || '-'} | Parto: ${d.ped_parto || '-'} | APGAR: ${d.ped_apgar || '-'}`);
+    if (d.ped_alimentacion || d.ped_desarrollo) push('ALIMENTACIÓN Y DESARROLLO', `${d.ped_alimentacion || ''} | Hitos: ${d.ped_desarrollo || ''}`);
+    if (d.ped_vacunas) push('ESQUEMA DE VACUNACIÓN', d.ped_vacunas);
+  } else if (nota.tipoModalidad === 'rn' && nota.acheSwiftData) {
+    const d = nota.acheSwiftData;
+    if (d.rn_madre_nombre) push('DATOS DE LA MADRE', `${d.rn_madre_nombre} (Edad: ${d.rn_madre_edad || '-'}) | Gesta: ${d.rn_gesta || '-'} | Grupo: ${d.rn_madre_grupo || '-'}`);
+    if (d.rn_apgar1 || d.rn_silverman) push('VALORACIÓN INMEDIATA DEL RN', `APGAR 1': ${d.rn_apgar1 || '-'} | APGAR 5': ${d.rn_apgar5 || '-'} | Silverman: ${d.rn_silverman || '-'}`);
+    if (d.rn_vitk || d.rn_tamiz_met) push('TAMIZAJES Y PROFILAXIS', `Vit K: ${d.rn_vitk || '-'} | Tamiz metabólico: ${d.rn_tamiz_met || '-'}`);
+  }
+
   push('EXPLORACIÓN FÍSICA', nota.exploracionFisica);
   if (fieldText(nota.somatometria?.imc)) {
     blocks.push(

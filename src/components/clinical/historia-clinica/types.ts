@@ -257,6 +257,7 @@ export interface BaseSectionProps {
 export interface AcheSwiftHistoriaClinicaSheetProps {
   patient: Patient;
   nota: NotaMedicaNom004;
+  modalidad?: 'adulto' | 'pediatrico' | 'rn';
   onChangeNota?: (updater: (prev: NotaMedicaNom004) => NotaMedicaNom004) => void;
   onChange?: (key: keyof NotaMedicaNom004, value: string) => void;
   onSiniestroChange?: (field: string, value: string) => void;
@@ -265,4 +266,6 @@ export interface AcheSwiftHistoriaClinicaSheetProps {
   readOnly?: boolean;
   onAutorellenarNeg?: () => void;
   printPreviewMode?: boolean;
+  wrapWithCanvas?: boolean;
+  institution?: any;
 }

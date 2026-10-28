@@ -62,7 +62,7 @@ export class ClinicalPdfEngine {
   ): Promise<Uint8Array> {
     const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
     const pdfDoc = await PDFDocument.create();
-    let page = pdfDoc.addPage([595.28, 841.89]); // A4
+    let page = pdfDoc.addPage([612, 792]); // Carta / Letter (8.5 x 11 pulg -> 612 x 792 pt)
     const { width, height } = page.getSize();
 
     const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);

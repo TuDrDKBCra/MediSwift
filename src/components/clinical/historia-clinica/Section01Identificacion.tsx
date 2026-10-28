@@ -3,6 +3,7 @@ import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
 import { getActiveAseguradoras } from '../../../constants/catalogs';
 import { registerNewInsurerInDatabase } from '../../../utils/insurerFormatOps';
+import { Settings, X, ArrowRight } from 'lucide-react';
 
 function getInsurerOptionValue(name: string): string {
   const lower = name.toLowerCase().trim();
@@ -156,10 +157,11 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                       e.stopPropagation();
                       handleNavigateToSettings();
                     }}
-                    className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] transition-colors cursor-pointer border border-slate-300"
+                    className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] transition-colors cursor-pointer border border-slate-300 inline-flex items-center gap-1"
                     title="Ir al módulo administrativo de aseguradoras y formatos oficiales"
                   >
-                    ⚙️ Gestionar
+                    <Settings className="w-2.5 h-2.5 text-slate-600" />
+                    <span>Gestionar</span>
                   </button>
                 </div>
               )}
@@ -191,9 +193,10 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-600 text-lg font-bold"
+                  className="text-slate-400 hover:text-slate-600 p-1 rounded-md"
+                  title="Cerrar"
                 >
-                  ✕
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
@@ -222,9 +225,10 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                   <button
                     type="button"
                     onClick={handleNavigateToSettings}
-                    className="text-xs text-sky-600 hover:text-sky-800 underline"
+                    className="text-xs text-sky-600 hover:text-sky-800 underline inline-flex items-center gap-1"
                   >
-                    Ir al panel de plantillas y formatos →
+                    <span>Ir al panel de plantillas y formatos</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                   <div className="flex gap-2">
                     <button

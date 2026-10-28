@@ -171,8 +171,10 @@ recordExp1('qSOFA score is 1 when FR=22, PAS=101', qsofa2.qsofaScore === 1 && qs
 recordExp1('qSOFA score is 1 when FR=21, PAS=100', qsofa3.qsofaScore === 1 && qsofa3.qsofaAlert === false);
 recordExp1('qSOFA score is 2 with alert when FR=22, PAS=100', qsofa4.qsofaScore === 2 && qsofa4.qsofaAlert === true);
 
-// qSOFA Glasgow absence finding
-recordExp1('qSOFA evaluates Glasgow/mental state', false, 'qSOFA implementation only checks FR and PAS; GCS is omitted despite UI badge displaying "/3"');
+// qSOFA Glasgow evaluation
+const qsofaGlasgow = core.evaluateVitalsScores({ fr: 20, pa: '120/80', gcs: 14 });
+const qsofaGlasgowCombined = core.evaluateVitalsScores({ fr: 22, pa: '100/70', gcs: 14 });
+recordExp1('qSOFA evaluates Glasgow/mental state', qsofaGlasgow.qsofaScore === 1 && qsofaGlasgowCombined.qsofaScore === 3, 'qSOFA implementation fails to check GCS < 15');
 
 // 1.4 Drug Allergy Checking & Pharmacological Families
 console.log('\n[1.4 Drug Allergy Cross-Checking]');
