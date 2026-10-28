@@ -3,6 +3,7 @@ import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
 import { CIE10_URGENCIAS, searchCie10UrgenciasFallback } from '../../../data/cie10Urgencias';
 import { formatDiagnosticoCie10 } from '../../../utils/cie10Search';
+import { useCie10Catalog } from '../../../hooks/useCie10Catalog';
 
 export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
   data,
@@ -13,13 +14,18 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
   const [activeCatalog, setActiveCatalog] = useState<'cie10' | 'cie11'>('cie10');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedResult, setSelectedResult] = useState<{ code: string; desc: string } | null>(null);
+  const { search, ready } = useCie10Catalog();
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) {
       return CIE10_URGENCIAS.slice(0, 15);
     }
+    if (ready && activeCatalog === 'cie10') {
+      const results = search(searchQuery, 25);
+      if (results.length > 0) return results;
+    }
     return searchCie10UrgenciasFallback(searchQuery, 25);
-  }, [searchQuery]);
+  }, [searchQuery, ready, activeCatalog, search]);
 
   const handleAddSelected = () => {
     if (!selectedResult) return;
@@ -96,7 +102,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
                     </button>
                   </div>
                   <div className="text-[10px] text-slate-500">
-                    💡 <i>Catálogo en español. Selecciona un elemento y haz clic en Agregar.</i>
+                    Doble clic o clic en Agregar para insertar en la nota.
                   </div>
                 </div>
 
@@ -138,7 +144,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
             id="dx_textarea"
             type="textarea"
             minRows={2}
-            placeholder="Se llenan al agregar de la lista (también puedes escribir libremente)"
+            placeholder="Diagnósticos clínicos"
             value={data.dx}
             onChange={(v) => onChangeField('dx', v)}
             readOnly={readOnly}

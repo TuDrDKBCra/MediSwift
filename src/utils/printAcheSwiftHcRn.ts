@@ -208,7 +208,6 @@ export function printAcheSwiftHcRn(
 <body>
   <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.3);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
     <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Formato Ache-Swift Oficial</span>
       <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">HISTORIA CLÍNICA · RECIÉN NACIDO · ${escapeHtml(patient.nombre || 'PACIENTE')}</strong>
       <span style="font-size:11px;color:#94a3b8;margin-left:6px;">Folio: ${escapeHtml(displayFolio(patient))}</span>
     </div>
@@ -271,7 +270,7 @@ export function printAcheSwiftHcRn(
     </div>
 
     <div class="sec">3. VALORACIÓN INMEDIATA DEL RN</div>
-    <div class="sub">APGAR y dificultad respiratoria (Silverman-Andersen) — práctica neonatal / NOM-007</div>
+    <div class="sub">APGAR y dificultad respiratoria (Silverman-Andersen)</div>
     <div class="grid g3">
       ${renderField('APGAR 1 min', acheData.rn_apgar1)}
       ${renderField('APGAR 5 min', acheData.rn_apgar5)}

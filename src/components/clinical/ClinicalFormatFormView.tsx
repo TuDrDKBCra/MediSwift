@@ -171,7 +171,7 @@ export function ClinicalFormatFormView({
         <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2F64] dark:text-cyan-400">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Atajos rápidos de Laboratorio Clínico (1-Click para añadir):</span>
+            <span>Estudios frecuentes de Laboratorio Clínico:</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {COMMON_LAB_STUDIES.map((study) => (
@@ -192,7 +192,7 @@ export function ClinicalFormatFormView({
         <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2F64] dark:text-cyan-400">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Atajos rápidos de Imagenología y Rayos X (1-Click para añadir):</span>
+            <span>Estudios frecuentes de Imagenología y Rayos X:</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {COMMON_IMAGING_STUDIES.map((study) => (

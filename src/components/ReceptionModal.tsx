@@ -669,7 +669,7 @@ export const ReceptionModal: FC<Props> = ({
                   type="button"
                   onClick={handleSetForeignOrUnknownCurp}
                   className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 hover:underline flex items-center gap-1"
-                  title="Asignar clave provisional para personas extranjeras o sin CURP (NOM-024 5.1)"
+                  title="Asignar clave provisional para personas extranjeras o sin CURP"
                 >
                   <Globe className="w-3 h-3" />
                   Extranjero / Sin CURP

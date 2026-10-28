@@ -163,7 +163,7 @@ function PatientId({ patient }: { patient: Patient }) {
       </div>
       <div className="as-grid as-g4">
         <Field label="Folio" value={displayFolio(patient)} readOnly />
-        <Field label="CURP (NOM-024)" value={txt(patient.curp) || '—'} readOnly />
+        <Field label="CURP" value={txt(patient.curp) || '—'} readOnly />
         <Field label="Edad" value={ageLabel(patient)} readOnly />
         <Field label="Sexo" value={sexo} readOnly />
       </div>
@@ -333,7 +333,7 @@ function NomPatientBar({ patient }: { patient: Patient }) {
         <span className="val">{displayFolio(patient)}</span>
       </div>
       <div>
-        <span className="lbl">CURP (NOM-024)</span>
+        <span className="lbl">CURP</span>
         <span className="val">{txt(patient.curp) || '—'}</span>
       </div>
       <div>

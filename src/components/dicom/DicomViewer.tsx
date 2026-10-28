@@ -134,7 +134,7 @@ function drawROILine(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: 
 const OPEN_ATLAS_DB: Record<string, AtlasEntry> = {
   normal: {
     key: 'normal',
-    title: 'Tórax PA Normal (Estándar de Calidad)',
+    title: 'Tórax PA Normal',
     license: 'CC0 1.0 Dominio Público',
     author: 'Stillwaterising (Wikimedia Commons)',
     imgUrl: BASE_OPEN_CXR_URL,
@@ -230,7 +230,7 @@ const OPEN_ATLAS_DB: Record<string, AtlasEntry> = {
   },
   nodulo: {
     key: 'nodulo',
-    title: 'Nódulo Pulmonar Solitario (Criterios Fleischner)',
+    title: 'Nódulo Pulmonar Solitario',
     license: 'CC0 Base + ROI Simulado',
     author: 'Guías Fleischner Society',
     imgUrl: BASE_OPEN_CXR_URL,
@@ -1521,12 +1521,12 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                 onChange={(e) => loadReferenceCase(e.target.value)}
                 className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 font-semibold text-xs focus:ring-1 focus:ring-cyan-500 outline-none"
               >
-                <option value="normal">Tórax PA Normal — Estándar de Calidad (CC0)</option>
-                <option value="neumotorax">Neumotórax Espontáneo — Línea Pleural (CC BY-SA)</option>
-                <option value="derrame">Derrame Pleural — Signo del Menisco (CC BY-SA)</option>
-                <option value="neumonia">Consolidación Lobar / Neumonía (Dominio Público)</option>
-                <option value="edema">Cardiomegalia y Edema Agudo Pulmonar (CC BY-SA)</option>
-                <option value="nodulo">Nódulo Pulmonar Solitario — Criterios Fleischner</option>
+                <option value="normal">Tórax PA Normal</option>
+                <option value="neumotorax">Neumotórax Espontáneo</option>
+                <option value="derrame">Derrame Pleural</option>
+                <option value="neumonia">Consolidación Lobar / Neumonía</option>
+                <option value="edema">Cardiomegalia y Edema Agudo Pulmonar</option>
+                <option value="nodulo">Nódulo Pulmonar Solitario</option>
               </select>
 
               {/* Criterios y Enlaces Bibliográficos */}

@@ -593,7 +593,7 @@
         '<h3 style="margin:0;color:#ffffff;font-size:16px;font-weight:800;letter-spacing:0.5px;">📐 CENTRO DE FORMATO Y MAQUETACIÓN</h3>' +
         '<div style="font-size:11px;color:#93c5fd;margin-top:2px;">Ajuste visual del membrete, tipografías, recuadros y acceso unificado a módulos</div>' +
         '</div>' +
-        '<button type="button" id="ache_format_modal_close" style="background:transparent;border:none;color:#ffffff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:6px;line-height:1;">✕</button>' +
+        '<button type="button" id="ache_format_modal_close" style="background:transparent;border:none;color:#ffffff;font-size:14px;cursor:pointer;padding:4px 8px;border-radius:6px;line-height:1;" title="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
         '</div>' +
 
         // Barra de pestañas (Tabs)
@@ -645,7 +645,7 @@
         '<span style="font-size:10.5px;color:#64748b;">48 px (Compacto)</span>' +
         '<div style="display:flex;gap:6px;">' +
         '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(72)" style="font-size:10.5px;padding:2px 8px;">72 px</button>' +
-        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(98)" style="font-size:10.5px;padding:2px 8px;font-weight:800;color:#0284c7;">98 px (Estándar)</button>' +
+        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(98)" style="font-size:10.5px;padding:2px 8px;font-weight:800;color:#0284c7;">98 px</button>' +
         '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(120)" style="font-size:10.5px;padding:2px 8px;">120 px (Grande)</button>' +
         '</div>' +
         '<span style="font-size:10.5px;color:#64748b;">140 px (Máximo)</span>' +

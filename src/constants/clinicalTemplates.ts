@@ -746,7 +746,7 @@ export const TEMPLATE_NOTA_HC: ClinicalTemplateDef = {
   id: 'nota_hc',
   category: 'notas',
   title: 'Historia clínica',
-  subtitle: 'Formato hospitalario de historia clínica (espejo de Ache-Swift, nativo en MediSwift)',
+  subtitle: 'Formato hospitalario de historia clínica general',
   icon: 'FileText',
   headerTitle: 'HISTORIA CLÍNICA',
   fields: [
@@ -781,7 +781,7 @@ export const TEMPLATE_NOTA_HC_PED: ClinicalTemplateDef = {
   id: 'nota_hc_ped',
   category: 'notas',
   title: 'Historia clínica Pediátrica',
-  subtitle: 'Formato hospitalario de historia clínica pediátrica (espejo de Ache-Swift)',
+  subtitle: 'Formato hospitalario de historia clínica pediátrica',
   icon: 'FileText',
   headerTitle: 'HISTORIA CLÍNICA PEDIÁTRICA',
   fields: [
@@ -816,7 +816,7 @@ export const TEMPLATE_NOTA_HC_RN: ClinicalTemplateDef = {
   id: 'nota_hc_rn',
   category: 'notas',
   title: 'Historia clínica RN',
-  subtitle: 'Formato hospitalario de historia clínica recién nacido (espejo de Ache-Swift)',
+  subtitle: 'Formato hospitalario de historia clínica de recién nacido',
   icon: 'FileText',
   headerTitle: 'HISTORIA CLÍNICA · RECIÉN NACIDO',
   fields: [

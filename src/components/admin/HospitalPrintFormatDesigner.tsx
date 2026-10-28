@@ -188,7 +188,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
       },
       nota_evolucion: {
         title: 'Nota de Evolución Médica',
-        sub: 'Seguimiento Clínico Hospitalario (NOM-004-SSA3-2012)',
+        sub: 'Seguimiento Clínico Hospitalario',
         body: `
           <div style="font-size:9.5pt;line-height:1.55;color:#1e293b;">
             <p style="margin:0 0 8px;"><strong>Subjetivo:</strong> Paciente masculino de 45 años en su 2.º día de estancia. Refiere mejoría clínica, tolerando la vía oral adecuadamente, sin dolor ni disnea.</p>

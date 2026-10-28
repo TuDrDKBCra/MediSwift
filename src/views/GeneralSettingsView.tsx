@@ -801,7 +801,7 @@ export function GeneralSettingsView({
   const handleLockScreen = () => {
     localStorage.setItem('mediswift_station_locked', 'true');
     window.dispatchEvent(new Event('mediswift_lock_station'));
-    onNotify('Estación asegurada conforme a NOM-024.', 'success');
+    onNotify('Estación asegurada con éxito.', 'success');
   };
 
   // Métricas de camas
@@ -841,7 +841,7 @@ export function GeneralSettingsView({
             type="button"
             onClick={handleLockScreen}
             className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 text-xs font-semibold flex items-center gap-1.5 shadow-xs"
-            title="Asegurar pantalla de la estación clínica de inmediato (NOM-024)"
+            title="Asegurar pantalla de la estación clínica de inmediato"
           >
             <Lock className="w-3.5 h-3.5 text-amber-600" />
             <span>Bloquear Terminal</span>
@@ -932,7 +932,7 @@ export function GeneralSettingsView({
           }`}
         >
           <ShieldCheck className="w-4 h-4" />
-          <span>6. Auditoría NOM-024</span>
+          <span>6. Auditoría</span>
         </button>
 
         <button
@@ -1180,7 +1180,7 @@ export function GeneralSettingsView({
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                   <h4 className={`text-xs font-bold uppercase tracking-wider ${theme.text}`}>
-                    Registro Sanitario Oficial (NOM-024-SSA3-2012 / COFEPRIS)
+                    Registro Sanitario Oficial
                   </h4>
                 </div>
 
@@ -1366,7 +1366,7 @@ export function GeneralSettingsView({
                     onChange={(e) => patch({ autoLockReminders: e.target.checked })}
                   />
                   <span>
-                    <span className={`block font-semibold text-xs ${theme.text}`}>Recordatorios de bloqueo (NOM-024)</span>
+                    <span className={`block font-semibold text-xs ${theme.text}`}>Recordatorios de bloqueo</span>
                     <span className={`block text-[11px] ${theme.muted}`}>Avisa oportunamente si la estación queda desatendida.</span>
                   </span>
                 </label>
@@ -1949,7 +1949,7 @@ export function GeneralSettingsView({
                 Respaldo Completo y Recuperación de Base de Datos (Disaster Recovery)
               </h3>
               <p className={`text-xs mt-1 ${theme.muted}`}>
-                Garantiza la continuidad operativa y el resguardo de expedientes clínicos conforme a NOM-024 ante contingencias o migraciones.
+                Garantiza la continuidad operativa y el resguardo de expedientes clínicos ante contingencias o migraciones.
               </p>
             </div>
 
@@ -2103,7 +2103,7 @@ export function GeneralSettingsView({
                 className="his-btn-secondary text-xs font-bold px-4 py-2.5 flex items-center gap-2"
               >
                 <Lock className="w-4 h-4 text-amber-600" />
-                <span>Bloquear Pantalla de Estación (NOM-024)</span>
+                <span>Bloquear Pantalla de Estación</span>
               </button>
             </div>
           </section>

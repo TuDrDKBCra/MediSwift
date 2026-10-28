@@ -477,7 +477,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           onClick={() => setLogoHeight(98)}
                           className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 border border-sky-300 text-sky-800 dark:text-sky-200 font-bold text-[10.5px]"
                         >
-                          98 px (Estándar)
+                          98 px
                         </button>
                         <button
                           type="button"

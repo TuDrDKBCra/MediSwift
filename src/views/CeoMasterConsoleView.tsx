@@ -828,7 +828,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                 <h4 className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider">
-                  Cumplimiento Regulatorio y Sanitario (NOM-024-SSA3-2012 / COFEPRIS)
+                  Cumplimiento Regulatorio y Sanitario
                 </h4>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
@@ -1677,7 +1677,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   {/* Bloque de Firma y Validación Legal */}
                   <div className="pt-4 border-t border-slate-200 flex items-end justify-between text-[9px] text-slate-500">
                     <div className="space-y-0.5">
-                      <p className="font-mono">Firma electrónica avanzada (NOM-024-SSA3-2012)</p>
+                      <p className="font-mono">Firma electrónica avanzada</p>
                       <p className="font-mono text-[8px] text-slate-400 truncate max-w-[180px]">
                         HASH: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
                       </p>

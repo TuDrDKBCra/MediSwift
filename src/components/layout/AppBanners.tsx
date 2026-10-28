@@ -56,7 +56,7 @@ export function AppBanners({
               Suscripción Suspendida
             </span>
             <span>
-              La suscripción de <strong>{tenant.name || tenant.shortName}</strong> está suspendida. El sistema opera en modo de consulta histórica conforme a la NOM-024-SSA3-2012.
+              La suscripción de <strong>{tenant.name || tenant.shortName}</strong> está suspendida. El sistema opera en modo de consulta histórica.
             </span>
           </div>
           <span className="text-[11px] opacity-90 shrink-0">Contacte a Soporte MediSwift</span>
