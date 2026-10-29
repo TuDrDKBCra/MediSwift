@@ -57,15 +57,15 @@ export const FLAGSHIP_TENANT: TenantProfile = {
 
 export const MEDICA_CIUDAD_TENANT: TenantProfile = {
   id: 'medicaciudad',
-  name: '',
-  shortName: '',
-  tagline: '',
-  address: '',
+  name: 'MediSwift Sede Hospitalaria',
+  shortName: 'Sede Hospitalaria',
+  tagline: 'Atención Médica y Urgencias 24 Horas',
+  address: 'Área de Hospitalización y Consulta Externa',
   phone: '',
-  location: '',
-  clues: '',
-  oid: '',
-  logoUrl: '',
+  location: 'Sede Central',
+  clues: 'MSW-HOSP-002',
+  oid: '2.16.840.1.113883.3.215.101',
+  logoUrl: '/logo-mediswift.png',
   isNeutral: false,
   theme: {
     primary: '#0B1F3A',
@@ -201,9 +201,18 @@ class TenantService {
                 const cloudTime = cloudItem.updatedAt ? new Date(cloudItem.updatedAt).getTime() : 0;
                 const localTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
                 // Si el registro local está en blanco (recién inicializado tras borrar caché) o el de la nube es más reciente
-                const localIsBlankDefault =
-                  existing.id === 'medicaciudad' && !existing.name && Boolean(cloudItem.name);
-                if (localIsBlankDefault || cloudTime >= localTime) {
+                // Sanitizar cloudItem de posibles valores obsoletos
+                if (cloudItem.logoUrl && cloudItem.logoUrl.includes('logo-medicaciudad')) {
+                  cloudItem.logoUrl = '/logo-mediswift.png';
+                }
+                if (!cloudItem.name || cloudItem.name.includes('Médica de la Ciudad')) {
+                  cloudItem.name = cloudItem.id === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : (cloudItem.shortName || `Sede ${cloudItem.id}`);
+                }
+                if (!cloudItem.shortName || cloudItem.shortName.includes('Médica')) {
+                  cloudItem.shortName = cloudItem.id === 'medicaciudad' ? 'Sede Hospitalaria' : cloudItem.id;
+                }
+                // Preservar siempre cambios locales más recientes
+                if (cloudTime > localTime) {
                   map.set(cloudItem.id, { ...existing, ...cloudItem });
                 }
               }
@@ -221,7 +230,7 @@ class TenantService {
               void idbSetSetting(STORAGE_KEY_ACTIVE_ID, data.lastActiveId);
             }
 
-            const activeId = this.activeTenant?.id || localStorage.getItem(STORAGE_KEY_ACTIVE_ID) || 'medicaciudad';
+            const activeId = this.activeTenant?.id || localStorage.getItem(STORAGE_KEY_ACTIVE_ID) || 'mediswift-flagship';
             const updatedActive = merged.find((t) => t.id === activeId) || this.activeTenant || MEDICA_CIUDAD_TENANT;
             this.activeTenant = updatedActive;
             this.applyThemeToDOM(updatedActive);
@@ -285,7 +294,31 @@ class TenantService {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          let updated = false;
+          const normalized = parsed.map((t) => {
+            const cleanName = t.name?.trim();
+            const cleanShort = t.shortName?.trim();
+            const hasLegacyName = cleanName && cleanName.includes('Médica de la Ciudad');
+            const hasLegacyLogo = t.logoUrl && t.logoUrl.includes('logo-medicaciudad');
+            if (!cleanName || hasLegacyName || hasLegacyLogo) {
+              updated = true;
+              return {
+                ...t,
+                name: !cleanName || hasLegacyName
+                  ? (t.id === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : (cleanShort || `Sede ${t.id}`))
+                  : cleanName,
+                shortName: !cleanShort || hasLegacyName
+                  ? (t.id === 'medicaciudad' ? 'Sede Hospitalaria' : t.id)
+                  : cleanShort,
+                logoUrl: hasLegacyLogo || !t.logoUrl ? '/logo-mediswift.png' : t.logoUrl,
+              };
+            }
+            return t;
+          });
+          if (updated) {
+            try { localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(normalized)); } catch {}
+          }
+          return normalized;
         }
       }
     } catch {}
@@ -325,7 +358,7 @@ class TenantService {
     // Fallback del entorno operativo de este hospital (Fase 0):
     // Preserva las colecciones históricas ('patients') para que la lista de pacientes
     // cargue sin errores de permisos ni pantallas vacías cuando no hay tenant previo.
-    const defaultTenant = MEDICA_CIUDAD_TENANT;
+    const defaultTenant = this.getRegistry().find((t) => t.id === 'mediswift-flagship') || FLAGSHIP_TENANT;
     this.activeTenant = defaultTenant;
     this.applyThemeToDOM(defaultTenant);
     return defaultTenant;

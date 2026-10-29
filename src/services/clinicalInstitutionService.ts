@@ -328,10 +328,29 @@ class ClinicalInstitutionService {
           }
         }
         if (Array.isArray(data.institutions) && data.institutions.length) {
+          const sanitizedCloud = data.institutions.map((inst: ClinicalInstitution) => {
+            const hasLegacyLogo = !inst.logoUrl || inst.logoUrl.includes('logo-medicaciudad');
+            const hasLegacyName = inst.name?.includes('Médica de la Ciudad');
+            return {
+              ...inst,
+              name: hasLegacyName ? 'MediSwift Sede Hospitalaria' : (inst.name || 'Institución Médica'),
+              logoUrl: hasLegacyLogo ? '/logo-mediswift.png' : inst.logoUrl,
+            };
+          });
           const currentList = this.getInstitutions();
-          if (JSON.stringify(currentList) !== JSON.stringify(data.institutions)) {
-            try { localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(data.institutions)); } catch {}
-            void idbSet('institutions', data.institutions);
+          const merged = currentList.map((local) => {
+            const cloud = sanitizedCloud.find((c: ClinicalInstitution) => c.id === local.id);
+            if (!cloud) return local;
+            const cloudTime = cloud.updatedAt ? new Date(cloud.updatedAt).getTime() : 0;
+            const localTime = local.updatedAt ? new Date(local.updatedAt).getTime() : 0;
+            return localTime >= cloudTime ? local : cloud;
+          });
+          for (const c of sanitizedCloud) {
+            if (!merged.some((m) => m.id === c.id)) merged.push(c);
+          }
+          if (JSON.stringify(currentList) !== JSON.stringify(merged)) {
+            try { localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(merged)); } catch {}
+            void idbSet('institutions', merged);
             changed = true;
           }
         }
@@ -382,7 +401,7 @@ class ClinicalInstitutionService {
   public saveFormatSettings(input: Partial<ClinicalFormatSettings>, tenantId?: string): ClinicalFormatSettings {
     const activeTenantId = tenantId || tenantService.getActiveTenant()?.id || 'mediswift-flagship';
     const current = this.getFormatSettings(activeTenantId);
-    const updated: ClinicalFormatSettings = cleanFirestoreData({ ...current, ...input });
+    const updated: ClinicalFormatSettings = cleanFirestoreData({ ...current, ...input, updatedAt: new Date().toISOString() });
     try {
       localStorage.setItem(`${FORMAT_SETTINGS_STORAGE_KEY}:${activeTenantId}`, JSON.stringify(updated));
       localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(updated));

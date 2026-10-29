@@ -242,7 +242,7 @@
   }
 
   function saveFormatSettings(settings, shouldBroadcast) {
-    var merged = Object.assign({}, DEFAULT_FORMAT, settings);
+    var merged = Object.assign({}, DEFAULT_FORMAT, settings, { updatedAt: new Date().toISOString() });
     try {
       localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(merged));
     } catch (e) {}
@@ -1707,7 +1707,9 @@
     var changed = false;
     if (data.formatSettings && typeof data.formatSettings === 'object') {
       var currentFormat = getFormatSettings();
-      if (JSON.stringify(currentFormat) !== JSON.stringify(data.formatSettings)) {
+      var cloudFormatTime = data.formatSettings.updatedAt ? new Date(data.formatSettings.updatedAt).getTime() : 0;
+      var currentFormatTime = currentFormat.updatedAt ? new Date(currentFormat.updatedAt).getTime() : 0;
+      if (cloudFormatTime >= currentFormatTime && JSON.stringify(currentFormat) !== JSON.stringify(data.formatSettings)) {
         try { localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(data.formatSettings)); } catch (e) {}
         idbSet('format_settings', data.formatSettings);
         applyFormatSettingsToDOM(data.formatSettings);
@@ -1715,11 +1717,31 @@
       }
     }
     if (Array.isArray(data.institutions) && data.institutions.length) {
-
+      var sanitizedCloud = data.institutions.map(function (inst) {
+        if (!inst) return inst;
+        var copy = Object.assign({}, inst);
+        if (!copy.logoUrl || copy.logoUrl.indexOf('logo-medicaciudad') !== -1) {
+          copy.logoUrl = './logo-mediswift.png';
+        }
+        if (copy.name && copy.name.indexOf('Médica de la Ciudad') !== -1) {
+          copy.name = 'MediSwift Sede Hospitalaria';
+        }
+        return copy;
+      });
       var currentList = getInstitutions();
-      if (JSON.stringify(currentList) !== JSON.stringify(data.institutions)) {
-        try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(data.institutions)); } catch (e) {}
-        idbSet('institutions', data.institutions);
+      var merged = currentList.map(function (local) {
+        var cloud = sanitizedCloud.find(function (c) { return c.id === local.id; });
+        if (!cloud) return local;
+        var cloudTime = cloud.updatedAt ? new Date(cloud.updatedAt).getTime() : 0;
+        var localTime = local.updatedAt ? new Date(local.updatedAt).getTime() : 0;
+        return localTime >= cloudTime ? local : cloud;
+      });
+      sanitizedCloud.forEach(function (c) {
+        if (!merged.some(function (m) { return m.id === c.id; })) merged.push(c);
+      });
+      if (JSON.stringify(currentList) !== JSON.stringify(merged)) {
+        try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(merged)); } catch (e) {}
+        idbSet('institutions', merged);
         changed = true;
       }
     }

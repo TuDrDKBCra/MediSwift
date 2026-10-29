@@ -92,49 +92,52 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
       <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
         <BrandLogo className="h-28 sm:h-36 lg:h-40 mx-auto mb-1 drop-shadow-md" onDark />
         <div className="mt-1 flex flex-col items-center justify-center">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-            <Building2 className="w-3.5 h-3.5 text-blue-400" />
-            <span>{activeTenant.name || 'MediSwift Clinical Platform'}</span>
-          </div>
-          {activeTenant.clues ? (
-            <span className="text-[10px] font-mono text-teal-400 font-bold tracking-wider mt-0.5">
-              CLUES: {activeTenant.clues}
-            </span>
-          ) : null}
-          {fleet.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setShowClinicPicker(!showClinicPicker)}
-              className="mt-1 text-[11px] text-blue-400 hover:text-blue-300 font-semibold underline underline-offset-2 flex items-center gap-1 cursor-pointer"
-            >
-              <span>Cambiar sede hospitalaria</span>
-              <ChevronDown className="w-3 h-3" />
-            </button>
-          )}
-          {showClinicPicker && fleet.length > 1 && (
-            <div className="mt-2 w-full max-w-xs bg-slate-900 border border-slate-700 rounded-xl p-2 space-y-1 shadow-xl text-left">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 block">
-                Seleccione la sede a ingresar:
-              </span>
-              {fleet.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    switchTenant(t.id);
-                    setShowClinicPicker(false);
-                  }}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition ${
-                    t.id === activeTenant.id
-                      ? 'bg-blue-600/30 text-white border border-blue-500/50'
-                      : 'text-slate-300 hover:bg-slate-800'
-                  }`}
+          {fleet.length > 1 ? (
+            <div className="mt-1 flex flex-col items-center gap-1 w-full max-w-xs">
+              <label htmlFor="login-institution-select" className="text-[10.5px] font-bold uppercase tracking-wider text-slate-300">
+                Institución / Sede activa:
+              </label>
+              <div className="relative w-full inline-flex items-center">
+                <select
+                  id="login-institution-select"
+                  value={activeTenant.id}
+                  onChange={(e) => switchTenant(e.target.value)}
+                  aria-label="Seleccionar sede hospitalaria o institución"
+                  className="w-full appearance-none bg-slate-900 border border-slate-700 hover:border-slate-500 text-white text-xs font-bold rounded-xl pl-8 pr-8 py-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-lg min-h-[38px] truncate"
                 >
-                  <span className="truncate">{t.name || t.shortName}</span>
-                  {t.clues && <span className="font-mono text-[9px] text-slate-400 ml-2 shrink-0">{t.clues}</span>}
-                </button>
-              ))}
+                  {fleet.map((t) => {
+                    const displayName =
+                      (t.name && t.name.trim()) ||
+                      (t.shortName && t.shortName.trim()) ||
+                      (t.id === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : `Sede ${t.id}`);
+                    return (
+                      <option key={t.id} value={t.id} className="bg-slate-900 text-white font-semibold py-1">
+                        {displayName} {t.clues ? `(${t.clues})` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                <Building2 className="w-3.5 h-3.5 text-blue-400 absolute left-2.5 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 pointer-events-none" />
+              </div>
+              {activeTenant.clues && (
+                <span className="text-[10px] font-mono text-teal-400 font-bold tracking-wider mt-0.5">
+                  CLUES: {activeTenant.clues}
+                </span>
+              )}
             </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                <Building2 className="w-3.5 h-3.5 text-blue-400" />
+                <span>{activeTenant.name || 'MediSwift Clinical Platform'}</span>
+              </div>
+              {activeTenant.clues ? (
+                <span className="text-[10px] font-mono text-teal-400 font-bold tracking-wider mt-0.5">
+                  CLUES: {activeTenant.clues}
+                </span>
+              ) : null}
+            </>
           )}
         </div>
       </header>

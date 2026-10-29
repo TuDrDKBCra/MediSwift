@@ -14,11 +14,11 @@
 ## Feature Inventory
 | # | Feature | Description | Milestone | Source |
 |---|---------|-------------|-----------|--------|
-| 1 | AcheSwift Standalone Zero-Emoji Cleanup | Replace all 22+ Unicode emojis in interactive buttons across `index.html`, `ache_form.html`, `ache_form_jsx.tsx` with clean SVG icons | M1 | Survey Explorer 1 & 2 |
-| 2 | Advanced Clinical Calculations Engine | Verify and tune IMC (6 categories), MAP/PAM, Shock Index, NEWS2 multivariable score, qSOFA sepsis alert, and drug allergy cross-checks | M1 | Survey Explorer 1 |
-| 3 | Fast CIE-10 & CIE-11 Catalog Engine | Validate sub-10ms in-memory search over 10,982 Spanish ICD-10 records and CIE-11 official WHO link in AcheSwift | M1 | Survey Explorer 1 |
-| 4 | Clinical Formats Perfection in AcheSwift | Verify reactive auto-grow textareas, field validation, and data persistence for HC General, Pediatría, RN, Evolución, Interconsulta | M1 | Survey Explorer 1 |
-| 5 | Master to Replica Exact Sync | Ensure 100% byte-for-byte synchronization between `c:\Users\Jose\OneDrive\Desktop\ache-swift\` and `public\ache-swift\` | M1 | Survey Explorer 1 |
+| 1 | AcheSwift Standalone Zero-Emoji Cleanup | Replace all 22+ Unicode emojis in interactive buttons across `index.html`, `ache_form.html`, `ache_form_jsx.tsx` with clean SVG icons | M1 | Survey Explorer 1 & 2 (DONE) |
+| 2 | Advanced Clinical Calculations Engine | Verify and tune IMC (6 categories), MAP/PAM, Shock Index, NEWS2 multivariable score, qSOFA sepsis alert, and drug allergy cross-checks | M1 | Survey Explorer 1 (DONE) |
+| 3 | Fast CIE-10 & CIE-11 Catalog Engine | Validate sub-10ms in-memory search over 10,982 Spanish ICD-10 records and CIE-11 official WHO link in AcheSwift | M1 | Survey Explorer 1 (DONE) |
+| 4 | Clinical Formats Perfection in AcheSwift | Verify reactive auto-grow textareas, field validation, and data persistence for HC General, Pediatría, RN, Evolución, Interconsulta | M1 | Survey Explorer 1 (DONE) |
+| 5 | Master to Replica Exact Sync | Ensure 100% byte-for-byte synchronization between `c:\Users\Jose\OneDrive\Desktop\ache-swift\` and `public\ache-swift\` | M1 | Survey Explorer 1 (DONE) |
 | 6 | Strict CSS Print Pagination Rules | Homologate `break-after: avoid;` on headings and `break-inside: avoid;` on tables, grids, and signature blocks across all `printAcheSwift*.ts` generators | M2 | Survey Explorer 2 |
 | 7 | NOM-004 CLUES & Physical Signature Line | Add CLUES code to header and Section 14 in `printAcheSwiftHc.ts` and `Section14Firma.tsx`; add formal physical signature lines to Evolución, Pediatría, RN, and Interconsulta print generators | M2 | Survey Explorer 2 |
 | 8 | Zero-Box Institutional Logo Policy | Confirm transparent background and clean display of hospital logo without white cards or pills across all print and preview engines | M2 | Survey Explorer 2 |
@@ -36,9 +36,9 @@
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | Perfeccionamiento a Profundidad de AcheSwift Master y Réplica (AcheSwift-First) | Optimización y refactorización en `ache-swift` master y réplica: Zero-Emoji en botones, cálculos clínicos (IMC, PAM, NEWS2, qSOFA), catálogo CIE-10/11, formatos clínicos y paridad 1:1 master-réplica | none | IN_PROGRESS (worker_m1: bde49af1) |
-| M2 | Perfeccionamiento de Formatos Finales e Impresión Oficial NOM-004 / NOM-024 | Paginación CSS anti-corte (`break-inside: avoid`), CLUES y líneas de firma autógrafa NOM-004, Zero-Box en logos, Zero-Emoji en toolbar de impresión, y tamaño Carta en `clinicalPdfEngine.ts` | M1 | PLANNED |
-| M3 | Adaptación e Integración Paritaria 1:1 en MediSwift | Hojas clínicas interactivas de Pediatría y Recién Nacido en `HistoriaClinicaSuite`, catálogo completo CIE-10 en `Section11Diagnosticos`, erradicación de emojis en botones clínicos de React, y sync bidireccional | M1, M2 | PLANNED |
+| M1 | Perfeccionamiento a Profundidad de AcheSwift Master y Réplica (AcheSwift-First) | Optimización y refactorización en `ache-swift` master y réplica: Zero-Emoji en botones, cálculos clínicos (IMC, PAM, NEWS2, qSOFA), catálogo CIE-10/11, formatos clínicos y paridad 1:1 master-réplica | none | DONE (Gate PASS: Iteration 2) |
+| M2 | Perfeccionamiento de Formatos Finales e Impresión Oficial NOM-004 / NOM-024 | Paginación CSS anti-corte (`break-inside: avoid`), CLUES y líneas de firma autógrafa NOM-004, Zero-Box en logos, Zero-Emoji en toolbar de impresión, y tamaño Carta en `clinicalPdfEngine.ts` | M1 | DONE (Gate PASS) |
+| M3 | Adaptación e Integración Paritaria 1:1 en MediSwift | Hojas clínicas interactivas de Pediatría y Recién Nacido en `HistoriaClinicaSuite`, catálogo completo CIE-10 en `Section11Diagnosticos`, erradicación de emojis en botones clínicos de React, y sync bidireccional | M1, M2 | IN_PROGRESS (worker_m3) |
 | M4 | Verificación Rigurosa y Despliegue Dual | `npx tsc -b`, `npm run build`, actualización de `sw.js` en ambos proyectos, y despliegue dual en Firebase Hosting (`mediswift-hospital` y `ache-swift`) | M1, M2, M3 | PLANNED |
 
 ## Code Layout
