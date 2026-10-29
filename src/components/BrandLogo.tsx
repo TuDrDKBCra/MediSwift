@@ -95,10 +95,7 @@ export function BrandLogo({
   );
 
   if (isCustomLogo) {
-    const isMedicaCiudad = Boolean(customLogoUrl?.includes('medicaciudad') || activeTenant.id === 'medicaciudad');
-    const effectiveLogoUrl = isMedicaCiudad
-      ? (isEffectiveDark ? '/assets/logo-medicaciudad-dark.svg' : '/assets/logo-medicaciudad.svg')
-      : (customLogoUrl || '/logo-mediswift.png');
+    const effectiveLogoUrl = customLogoUrl || '/logo-mediswift.png';
 
     const logoAlt = alt || config.hospitalDisplayName || activeTenant.name;
     return (

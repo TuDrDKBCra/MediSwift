@@ -1445,13 +1445,13 @@ export const FinanzasTab = ({
           {/* Header del Recibo Membretado */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b-2 border-mdc-navy">
             <div className="flex items-center gap-3">
-              <img src={(config as any)?.logoBase64 || config?.hospitalLogoUrl || logoUrl} alt="Médica de la Ciudad" className="h-12 w-auto object-contain" />
+              <img src={(config as any)?.logoBase64 || config?.hospitalLogoUrl || logoUrl} alt={config?.hospitalDisplayName || "MediSwift"} className="h-12 w-auto object-contain" />
               <div>
                 <h3 className="text-base font-black uppercase text-mdc-navy dark:text-sky-300 leading-tight">
-                  Hospital Médica de la Ciudad
+                  {config?.hospitalDisplayName || "MediSwift Clinical Platform"}
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
-                  Atención Médica Quirúrgica y Especialidades · Estado de Cuenta Oficial
+                  {config?.hospitalTagline || "Atención Médica Integral · Estado de Cuenta Oficial"}
                 </p>
               </div>
             </div>

@@ -170,51 +170,27 @@
   }
 
   function isLegacyMedicaCiudadLogo(url) {
-    if (!url) return true;
-    var s = String(url).trim();
-    return (
-      s.indexOf('mediswift') !== -1 ||
-      s.indexOf('logo-medicaciudad.png') !== -1 ||
-      s.indexOf('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA') === 0
-    );
+    return false;
   }
 
   function getDefaultLogoSrc() {
-    return './assets/logo-medicaciudad.svg';
+    return './logo-mediswift.png';
   }
 
   function getDefaults() {
     return [
       {
-        id: 'medicaciudad',
-        name: 'Hospital Médica de la Ciudad',
-        logoUrl: './assets/logo-medicaciudad.svg',
-        templateId: 'hc',
-        address: 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
-        phone: 'Tel. 686 552 5220',
-        tagline: 'Urgencias 24 hrs · Mexicali, B.C.',
-        clues: 'BCSMS000720',
-        licenciaSanitaria: '19-AM-02-002-0001',
-        responsableSanitario: 'Dr. Alejandro Morales Ramos',
-        cedulaResponsable: '4928192',
-        rfc: 'HMC120304XYZ',
-        oid: '2.16.840.1.113883.3.215.101',
-        accentColor: '#1F4E79',
-        paperMargin: 'normal',
-        topMarginMm: 0,
-      },
-      {
         id: 'mediswift-general',
         name: 'MediSwift Clinical Platform',
-        logoUrl: './assets/logo-mediswift.png',
+        logoUrl: './logo-mediswift.png',
         templateId: 'hc',
         address: 'Consultorio y Hospital General',
         phone: '',
         tagline: 'Expediente Clínico Oficial',
         clues: 'MSW-CORP-001',
         licenciaSanitaria: '26-AM-01-001-0002',
-        responsableSanitario: 'Dra. Patricia Valenzuela Gil',
-        cedulaResponsable: '7829104',
+        responsableSanitario: 'Responsable Sanitario',
+        cedulaResponsable: '',
         rfc: 'MSW230101ABC',
         oid: '2.16.840.1.113883.3.215.100',
         accentColor: '#0B2F64',
@@ -230,22 +206,6 @@
       if (raw) {
         var parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          var mcIdx = parsed.findIndex(function (x) {
-            return x.id === 'medicaciudad' || (x.name && x.name.indexOf('Médica de la Ciudad') !== -1);
-          });
-          if (mcIdx > 0) {
-            var mc = parsed.splice(mcIdx, 1)[0];
-            parsed.unshift(mc);
-          } else if (mcIdx === -1) {
-            parsed.unshift(getDefaults()[0]);
-          }
-          parsed.forEach(function (inst) {
-            if (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1)) {
-              if (isLegacyMedicaCiudadLogo(inst.logoUrl)) {
-                inst.logoUrl = './assets/logo-medicaciudad.svg';
-              }
-            }
-          });
           return parsed;
         }
       }
@@ -265,8 +225,7 @@
       var found = list.find(function (x) { return x.id === activeId; });
       if (found) return found;
     }
-    var mc = list.find(function (x) { return x.id === 'medicaciudad'; });
-    return mc || list[0];
+    return list[0];
   }
 
   function getFormatSettings() {
@@ -415,14 +374,8 @@
 
   function applyInstitutionToDOM(inst, applyTemplate) {
     if (!inst) return;
-    var logo = inst.logoUrl || './assets/logo-medicaciudad.svg';
-    if (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1)) {
-      if (isLegacyMedicaCiudadLogo(logo)) {
-        logo = './assets/logo-medicaciudad.svg';
-        inst.logoUrl = logo;
-      }
-    }
-    var name = inst.name || 'Hospital Médica de la Ciudad';
+    var logo = inst.logoUrl || './logo-mediswift.png';
+    var name = inst.name || 'MediSwift Clinical Platform';
     var address = inst.address || '';
     var phone = inst.phone || '';
 
@@ -629,7 +582,7 @@
         '<label style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">Subir archivo<input type="file" id="ache_hub_file_in" accept="image/*" style="display:none;"></label>' +
         '</div>' +
         '</div>' +
-        '<input type="text" id="ache_hub_logo_url" placeholder="./assets/logo-medicaciudad.svg" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-family:monospace;">' +
+        '<input type="text" id="ache_hub_logo_url" placeholder="./logo-mediswift.png" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-family:monospace;">' +
         '</div>' +
 
         // SLIDER DE TAMAÑO DE LOGO
@@ -657,7 +610,7 @@
         '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#ffffff;margin-bottom:14px;">' +
         '<div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:6px;">Vista Previa en Vivo del Encabezado (Simulación en Escala Real)</div>' +
         '<div id="ache_hub_pv_container" style="display:flex;justify-content:center;align-items:center;min-height:110px;border:1px dashed #e2e8f0;border-radius:8px;padding:10px;background:#fafafa;">' +
-        '<img id="ache_hub_pv_img" src="./assets/logo-medicaciudad.svg" alt="Vista previa de logo" style="height:98px;max-height:115px;max-width:380px;object-fit:contain;transition:height 0.1s ease;">' +
+        '<img id="ache_hub_pv_img" src="./logo-mediswift.png" alt="Vista previa de logo" style="height:98px;max-height:115px;max-width:380px;object-fit:contain;transition:height 0.1s ease;">' +
         '</div>' +
         '</div>' +
 
@@ -1762,13 +1715,7 @@
       }
     }
     if (Array.isArray(data.institutions) && data.institutions.length) {
-      data.institutions.forEach(function (inst) {
-        if (inst && (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1))) {
-          if (isLegacyMedicaCiudadLogo(inst.logoUrl)) {
-            inst.logoUrl = './assets/logo-medicaciudad.svg';
-          }
-        }
-      });
+
       var currentList = getInstitutions();
       if (JSON.stringify(currentList) !== JSON.stringify(data.institutions)) {
         try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(data.institutions)); } catch (e) {}

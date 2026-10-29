@@ -1,8 +1,5 @@
-import logoMedicaCiudadSvg from './logo-medicaciudad.svg';
-import logoMedicaCiudadDarkSvg from './logo-medicaciudad-dark.svg';
-
-const logoUrl = logoMedicaCiudadSvg;
-const logoMedicaCiudadUrl = logoMedicaCiudadSvg;
-const logoMedicaCiudadDarkUrl = logoMedicaCiudadDarkSvg;
+const logoUrl = '/logo-mediswift.png';
+const logoMedicaCiudadUrl = '/logo-mediswift.png';
+const logoMedicaCiudadDarkUrl = '/mediswift-logo-white.png';
 
 export { logoUrl, logoMedicaCiudadUrl, logoMedicaCiudadDarkUrl };

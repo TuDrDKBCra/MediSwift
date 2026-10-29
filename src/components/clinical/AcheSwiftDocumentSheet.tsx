@@ -565,15 +565,16 @@ function RecetaSheet({
   readOnly?: boolean;
 }) {
   const { fecha } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
+  const inst = useActiveInstitution();
   const slip = (copy: string, editable: boolean) => (
     <section className="rx-edit-slip">
       <div className="rx-edit-copy">{copy}</div>
       <div className="nom-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
         <div className="nom-header-left">
-          <img src={logoMedicaCiudadUrl} alt={HOSPITAL_NAME} style={{ height: 38 }} />
+          <img src={inst.logoUrl || '/logo-mediswift.png'} alt={inst.name || HOSPITAL_NAME} style={{ height: 38 }} />
           <div>
-            <h1 style={{ fontSize: 13 }}>{HOSPITAL_NAME}</h1>
-            <p>{HOSPITAL_TAGLINE}</p>
+            <h1 style={{ fontSize: 13 }}>{inst.name || HOSPITAL_NAME}</h1>
+            <p>{inst.tagline || HOSPITAL_TAGLINE}</p>
           </div>
         </div>
         <div className="nom-doc-title" style={{ fontSize: 13 }}>
@@ -664,14 +665,15 @@ function ResumenSheet({
   readOnly?: boolean;
 }) {
   const { fecha } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
+  const inst = useActiveInstitution();
   return (
     <div className="nom-sheet hc-sheet w-full max-w-[1020px] mx-auto p-4 sm:p-6">
       <div className="nom-header">
         <div className="nom-header-left">
-          <img src={logoMedicaCiudadUrl} alt={HOSPITAL_NAME} />
+          <img src={inst.logoUrl || '/logo-mediswift.png'} alt={inst.name || HOSPITAL_NAME} />
           <div>
-            <h1>{HOSPITAL_NAME}</h1>
-            <p>{HOSPITAL_TAGLINE}</p>
+            <h1>{inst.name || HOSPITAL_NAME}</h1>
+            <p>{inst.tagline || HOSPITAL_TAGLINE}</p>
           </div>
         </div>
         <div className="nom-header-right">

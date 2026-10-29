@@ -109,13 +109,11 @@ export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrint
     inst?.phone ||
     (isMedica ? HOSPITAL_PHONE || 'Tel. 686 552 5220' : 'Tel. (686) 500-0000');
   const clues = tenant.clues || (isMedica ? 'BCSMS000720' : 'MSW-CLINIC-01');
-  const logo = isMedica
-    ? tenant.logoUrl && !tenant.logoUrl.includes('mediswift-logo')
-      ? tenant.logoUrl
-      : '/assets/logo-medicaciudad.svg'
-    : tenant.logoUrl && !tenant.logoUrl.includes('mediswift-logo')
-      ? tenant.logoUrl
-      : inst?.logoUrl || HOSPITAL_LOGO_BASE64;
+  const logo =
+    (tenant.logoUrl && !tenant.logoUrl.includes('logo-medicaciudad') ? tenant.logoUrl : '') ||
+    (inst?.logoUrl && !inst.logoUrl.includes('logo-medicaciudad') ? inst.logoUrl : '') ||
+    HOSPITAL_LOGO_BASE64 ||
+    '/logo-mediswift.png';
 
   return {
     tenantId: id,

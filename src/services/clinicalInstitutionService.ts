@@ -139,17 +139,8 @@ export const DEFAULT_CLINICAL_FORMAT_SETTINGS: ClinicalFormatSettings = {
 
 export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
   {
-    id: 'medicaciudad',
-    name: 'Hospital Médica de la Ciudad',
-    logoUrl: '/assets/logo-medicaciudad.svg',
-    templateId: 'hc',
-    address: 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
-    phone: 'Tel. 686 552 5220',
-    tagline: 'Urgencias 24 hrs · Mexicali, B.C.',
-  },
-  {
     id: 'mediswift-general',
-    name: 'MediSwift Clinical Platform · Consultorio Privado',
+    name: 'MediSwift Clinical Platform',
     logoUrl: '/logo-mediswift.png',
     templateId: 'hc',
     address: 'Consultorio Médico Especializado',
@@ -157,16 +148,6 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
     tagline: 'Expediente Clínico Oficial',
   },
 ];
-
-function isLegacyMedicaCiudadLogo(url?: string): boolean {
-  if (!url) return true;
-  const s = String(url).trim();
-  return (
-    s.includes('mediswift') ||
-    s.endsWith('logo-medicaciudad.png') ||
-    s.startsWith('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA')
-  );
-}
 
 function slugifyId(text: string): string {
   return (
@@ -502,8 +483,8 @@ class ClinicalInstitutionService {
         if (!existing) {
           stored.push({
             id: t.id,
-            name: t.name || (t.id === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'Institución Médica'),
-            logoUrl: t.id === 'medicaciudad' ? '/assets/logo-medicaciudad.svg' : (t.logoUrl || ''),
+            name: t.name || 'Institución Médica',
+            logoUrl: t.logoUrl || '/logo-mediswift.png',
             templateId: 'hc',
             address: t.address,
             phone: t.phone,
@@ -516,15 +497,6 @@ class ClinicalInstitutionService {
         localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(stored));
       }
     } catch {}
-
-    stored = stored.map((inst) => {
-      if (inst.id === 'medicaciudad' || (inst.name && inst.name.includes('Médica de la Ciudad'))) {
-        if (isLegacyMedicaCiudadLogo(inst.logoUrl)) {
-          return { ...inst, logoUrl: '/assets/logo-medicaciudad.svg' };
-        }
-      }
-      return inst;
-    });
 
     return stored;
   }
@@ -559,9 +531,6 @@ class ClinicalInstitutionService {
         if (found) return found;
       }
     } catch {}
-
-    const med = list.find((i) => i.id === 'medicaciudad');
-    if (med) return med;
 
     return list[0] || DEFAULT_CLINICAL_INSTITUTIONS[0];
   }
@@ -607,9 +576,10 @@ class ClinicalInstitutionService {
   }): ClinicalInstitution {
     const list = this.getInstitutions();
     const cleanName = input.name.trim() || 'Institución Médica';
-    const cleanLogo = cleanImageSource(input.logoUrl) || HOSPITAL_LOGO_BASE64;
     const cleanTemplate = (input.templateId || 'hc').trim() || 'hc';
     const id = input.id?.trim() ? slugifyId(input.id) : slugifyId(cleanName);
+    const idx = list.findIndex((i) => i.id === id);
+    const cleanLogo = cleanImageSource(input.logoUrl) || (idx >= 0 && list[idx]?.logoUrl ? list[idx].logoUrl : '/logo-mediswift.png');
 
     const record: ClinicalInstitution = cleanFirestoreData({
       id,
@@ -633,7 +603,6 @@ class ClinicalInstitutionService {
       updatedAt: new Date().toISOString(),
     });
 
-    const idx = list.findIndex((i) => i.id === id);
     const nextList = cleanFirestoreData(
       idx >= 0 ? list.map((item, i) => (i === idx ? record : item)) : [...list, record],
     );
@@ -695,6 +664,21 @@ class ClinicalInstitutionService {
     } catch {}
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT, { detail }));
+      const activeInst = institutions.find((i) => i.id === activeId);
+      if (activeInst) {
+        window.dispatchEvent(
+          new CustomEvent('mediswift_branding_updated', {
+            detail: {
+              id: activeId,
+              name: activeInst.name,
+              logoUrl: activeInst.logoUrl,
+              tagline: activeInst.tagline,
+              address: activeInst.address,
+              phone: activeInst.phone,
+            },
+          }),
+        );
+      }
     }
   }
 }

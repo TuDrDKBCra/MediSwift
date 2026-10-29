@@ -434,7 +434,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                       type="text"
                       value={logoUrl}
                       onChange={(e) => setLogoUrl(cleanImageSource(e.target.value))}
-                      placeholder="/assets/logo-medicaciudad.svg o pegue imagen"
+                      placeholder="/logo-mediswift.png o pegue imagen"
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-[11px]"
                     />
                   </div>
@@ -498,7 +498,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                       Vista previa proporcional en tiempo real
                     </span>
                     <img
-                      src={logoUrl || '/assets/logo-medicaciudad.svg'}
+                      src={logoUrl || '/logo-mediswift.png'}
                       alt="Logo institucional"
                       style={{
                         height: `${logoHeight}px`,
