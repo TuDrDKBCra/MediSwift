@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
 <title>Ache-Swift HIS · clon MediSwift</title>
 <!-- ACHE-SWIFT PWA -->
 <meta name="application-name" content="Ache-Swift">
@@ -494,45 +494,102 @@
   }
   .hc-progress-lbl { font-size: 11px; font-weight: 800; color: #fff; white-space: nowrap; }
 
-  .config-panel { display: none; max-width: 1100px; margin: 16px auto 40px; padding: 0 14px 24px; }
+  .config-panel { display: none; max-width: 1240px; margin: 16px auto 40px; padding: 0 16px 28px; }
   body.app-view-config .config-panel { display: block !important; }
   .config-wrap {
-    background: #fff; border-radius: 14px; box-shadow: 0 8px 28px rgba(15,23,42,.1);
-    border: 1px solid #e2e8f0; padding: 18px 18px 22px;
+    background: #fff; border-radius: 16px; box-shadow: 0 10px 30px rgba(15,23,42,.08);
+    border: 1px solid #e2e8f0; padding: 22px 24px 28px;
   }
-  .config-wrap > h2 { margin: 0 0 4px; font-size: 1.35rem; color: #1e3a8a; }
-  .config-lead { margin: 0 0 16px; color: #64748b; font-size: 13px; line-height: 1.4; }
+  .as-cfg-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    flex-wrap: wrap; gap: 14px; margin-bottom: 18px; border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 16px;
+  }
+  .as-cfg-header-left h2 {
+    margin: 0 0 4px; font-size: 1.45rem; font-weight: 800; color: #0B2F64;
+    letter-spacing: -0.3px;
+  }
+  .as-cfg-header-left p {
+    margin: 0; color: #64748b; font-size: 13px; line-height: 1.4;
+  }
   .config-stats {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 10px; margin-bottom: 16px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px; margin-bottom: 20px;
   }
   .config-stat {
-    background: #f1f5f9; border-radius: 10px; padding: 10px 12px; border: 1px solid #e2e8f0;
+    background: #f8fafc; border-radius: 12px; padding: 12px 14px; border: 1px solid #e2e8f0;
+    transition: all .15s ease;
   }
-  .config-stat b { display: block; font-size: 1.25rem; color: #0f172a; }
-  .config-stat span { font-size: 11px; color: #64748b; font-weight: 600; }
-  .config-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;
+  .config-stat:hover {
+    border-color: #cbd5e1; background: #f1f5f9;
   }
-  .config-card {
-    border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;
-    background: linear-gradient(180deg, #f8fafc 0%, #fff 48%);
-    display: flex; flex-direction: column; gap: 8px; min-height: 150px;
+  .config-stat b { display: block; font-size: 1.35rem; font-weight: 800; color: #0B2F64; }
+  .config-stat span { font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2px; }
+
+  /* Navegación por pestañas */
+  .as-cfg-tabs-nav {
+    display: flex; gap: 6px; overflow-x: auto; padding: 5px; background: #f1f5f9;
+    border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 22px;
   }
-  .config-card h3 { margin: 0; font-size: 14px; color: #0f172a; }
-  .config-card p { margin: 0; font-size: 12px; color: #64748b; line-height: 1.4; flex: 1; }
-  .config-card .config-actions { display: flex; flex-direction: column; gap: 6px; }
-  .config-card button {
-    border: 1px solid #cbd5e1; background: #fff; color: #1e3a8a; border-radius: 8px;
-    padding: 8px 10px; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: left;
+  .as-cfg-tab-btn {
+    border: none; background: transparent; color: #475569; padding: 9px 18px;
+    border-radius: 9px; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    transition: all .15s ease; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px;
   }
-  .config-card button:hover { background: #eff6ff; border-color: #93c5fd; }
-  .config-card button.config-primary { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
-  .config-card button.config-primary:hover { background: #1d4ed8; }
-  .config-card button.cloud-status.cloud-ok { background: #166534 !important; border-color: #166534 !important; color: #fff !important; }
-  .config-card button.cloud-status.cloud-off { background: #c2410c !important; border-color: #c2410c !important; color: #fff !important; }
-  .config-card button.cloud-status.cloud-err { background: #b91c1c !important; border-color: #b91c1c !important; color: #fff !important; }
-  .config-card button.cloud-status.cloud-sin { background: #1e3a8a !important; border-color: #1e3a8a !important; color: #fff !important; }
+  .as-cfg-tab-btn:hover {
+    background: rgba(255,255,255,0.75); color: #0B2F64;
+  }
+  .as-cfg-tab-btn.active {
+    background: #0B2F64; color: #fff; box-shadow: 0 3px 10px rgba(11,47,100,0.25);
+  }
+  .as-cfg-tab-pane {
+    display: none; animation: fadeIn .2s ease-in-out;
+  }
+  .as-cfg-section-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;
+  }
+  .as-cfg-card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+    padding: 18px 20px; box-shadow: 0 2px 8px rgba(15,23,42,0.03);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .as-cfg-card:hover {
+    border-color: #cbd5e1;
+  }
+  .as-cfg-card-title {
+    font-size: 13.5px; font-weight: 800; color: #0B2F64; margin: 0;
+    letter-spacing: -0.2px;
+  }
+  .as-cfg-card-desc {
+    font-size: 12px; color: #64748b; margin: 0; line-height: 1.45;
+  }
+  .as-cfg-btn-grid {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px;
+  }
+  .as-cfg-btn {
+    padding: 8px 14px; font-size: 12px; font-weight: 700; border-radius: 8px;
+    border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b;
+    cursor: pointer; transition: all .15s ease; text-align: center;
+  }
+  .as-cfg-btn:hover {
+    background: #eff6ff; border-color: #93c5fd; color: #0B2F64;
+  }
+  .as-cfg-btn.primary {
+    background: #0B2F64; border-color: #0B2F64; color: #fff;
+  }
+  .as-cfg-btn.primary:hover {
+    background: #1F4E79; border-color: #1F4E79;
+  }
+  .as-cfg-btn.success {
+    background: #047857; border-color: #047857; color: #fff;
+  }
+  .as-cfg-btn.success:hover {
+    background: #065f46;
+  }
+  .config-card button.cloud-status.cloud-ok, .as-cfg-btn.cloud-status.cloud-ok { background: #166534 !important; border-color: #166534 !important; color: #fff !important; }
+  .config-card button.cloud-status.cloud-off, .as-cfg-btn.cloud-status.cloud-off { background: #c2410c !important; border-color: #c2410c !important; color: #fff !important; }
+  .config-card button.cloud-status.cloud-err, .as-cfg-btn.cloud-status.cloud-err { background: #b91c1c !important; border-color: #b91c1c !important; color: #fff !important; }
+  .config-card button.cloud-status.cloud-sin, .as-cfg-btn.cloud-status.cloud-sin { background: #0B2F64 !important; border-color: #0B2F64 !important; color: #fff !important; }
 
   .cmd-palette-backdrop {
     display: none; position: fixed; inset: 0; z-index: 650;
@@ -2349,6 +2406,239 @@
       order: -1;
     }
   }
+
+  /* ==========================================================================
+     ACHE-SWIFT ADAPTACIÓN MÓVIL Y TABLET (iOS / Android / iPad / PWA)
+     ========================================================================== */
+  #mobile_app_header,
+  #mobile_rail_backdrop,
+  #mobile_bottom_bar {
+    display: none;
+  }
+
+  @media screen and (max-width: 768px) {
+    /* 1. Rail lateral como Off-Canvas Drawer fluido */
+    body:not(.pdf-export) .his-patient-bar.app-left-rail {
+      position: fixed !important;
+      left: 0 !important;
+      top: 0 !important;
+      bottom: 0 !important;
+      width: min(85vw, 320px) !important;
+      max-width: 85vw !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      z-index: 1200 !important;
+      transform: translateX(-100%);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      box-shadow: none !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    body.mobile-drawer-open:not(.pdf-export) .his-patient-bar.app-left-rail {
+      transform: translateX(0) !important;
+      box-shadow: 10px 0 40px rgba(0, 0, 0, 0.6) !important;
+    }
+    #mobile_rail_backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 1150;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    body.mobile-drawer-open #mobile_rail_backdrop {
+      display: block !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+
+    /* 2. Cabecera móvil compacta */
+    #mobile_app_header {
+      display: flex !important;
+      align-items: center;
+      justify-content: space-between;
+      height: 48px;
+      padding: 0 10px;
+      background: #0B1F3A;
+      color: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+    .mobile-header-btn {
+      background: transparent;
+      border: none;
+      color: #f1f5f9;
+      padding: 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 40px;
+      min-height: 40px;
+    }
+    .mobile-header-btn:active {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    /* 3. Orden del contenido: la hoja clínica primero */
+    body.app-view-documento .app-main {
+      order: 1 !important;
+      padding: 6px 4px 85px !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box;
+      overflow-x: hidden;
+    }
+    body.app-view-documento .doc-sidebar {
+      order: 3 !important;
+      width: 100% !important;
+      max-height: none !important;
+      margin-top: 14px;
+      box-sizing: border-box;
+    }
+
+    /* 4. Hoja y contenedor adaptados a la pantalla */
+    .wrap {
+      margin: 4px auto 16px !important;
+      border-radius: 6px !important;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06) !important;
+      max-width: 100% !important;
+      width: 100% !important;
+      box-sizing: border-box;
+    }
+    #print-area {
+      padding: 10px 8px 30px !important;
+      max-width: 100% !important;
+      width: 100% !important;
+      box-sizing: border-box;
+      overflow-x: auto !important;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* 5. Cuadrículas clínicas que no se desbordan */
+    .grid.g6, .ne-sv-grid, .as-g6, .as-sv {
+      grid-template-columns: repeat(2, 1fr) !important;
+    }
+    .grid.g4, .as-g4 {
+      grid-template-columns: repeat(2, 1fr) !important;
+    }
+    .grid.g3, .as-g3 {
+      grid-template-columns: 1fr !important;
+    }
+    .grid.g2, .as-g2 {
+      grid-template-columns: 1fr !important;
+    }
+    .row-sys {
+      grid-template-columns: 1fr !important;
+    }
+    .row-sys .sys-title {
+      border-bottom: 1px solid #c5d4e3;
+      padding: 6px 8px;
+      background: #eef4f9;
+    }
+
+    /* 6. Ergonomía táctil para dedos y prevención de auto-zoom iOS */
+    .field input, .field select, .field textarea,
+    .as-field input, .as-field select, .as-field textarea,
+    #print-area input, #print-area select, #print-area textarea {
+      font-size: 15px !important;
+      min-height: 40px !important;
+      padding: 6px 8px !important;
+      box-sizing: border-box;
+      touch-action: manipulation;
+    }
+    .field label, .as-field label {
+      font-size: 11px !important;
+      padding: 4px 6px !important;
+    }
+    .as-clinical-quick-nav {
+      overflow-x: auto !important;
+      white-space: nowrap !important;
+      display: flex !important;
+      gap: 4px;
+      padding: 6px 8px !important;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* 7. Barra fija inferior para pulgares (Zero-Emoji) */
+    #mobile_bottom_bar {
+      display: flex !important;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 52px;
+      background: #0B1F3A;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      z-index: 950;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 4px calc(env(safe-area-inset-bottom, 0px) + 2px);
+      box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.35);
+    }
+    .mobile-bottom-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      min-width: 56px;
+      min-height: 44px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .mobile-bottom-btn:hover, .mobile-bottom-btn:active {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+    .mobile-bottom-btn.primary {
+      color: #38bdf8;
+    }
+
+    /* 8. Modales móviles adaptables */
+    .publish-modal, .cloud-modal {
+      width: 96vw !important;
+      max-width: 96vw !important;
+      max-height: 92dvh !important;
+      padding: 12px !important;
+      box-sizing: border-box;
+      margin: 8px auto !important;
+    }
+    .cloud-modal .row-2 {
+      grid-template-columns: 1fr !important;
+    }
+    #informe_split_container {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  /* Adaptación de Tablets */
+  @media screen and (min-width: 769px) and (max-width: 1024px) {
+    .grid.g6, .ne-sv-grid, .as-g6, .as-sv {
+      grid-template-columns: repeat(3, 1fr) !important;
+    }
+    .grid.g4, .as-g4 {
+      grid-template-columns: repeat(2, 1fr) !important;
+    }
+    .field input, .field select, .field textarea,
+    .as-field input, .as-field select, .as-field textarea {
+      min-height: 38px;
+    }
+  }
+
   @media print {
     body.app-view-documento { overflow: visible; height: auto; }
     .app-shell { display: block; padding: 0; max-width: none; height: auto !important; max-height: none !important; }
@@ -4300,6 +4590,41 @@
 </head>
 <body>
 
+<!-- Cabecera Móvil Táctil (<768px) -->
+<header id="mobile_app_header" class="no-print" role="banner" aria-label="Cabecera móvil">
+  <button type="button" class="mobile-header-btn" id="btn_open_mobile_drawer" onclick="toggleMobileDrawer(true)" aria-label="Abrir panel lateral y pacientes" title="Menú">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </button>
+  <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;justify-content:center;">
+    <span style="font-weight:900;font-size:13px;letter-spacing:0.5px;color:#38bdf8;text-transform:uppercase;">Ache-Swift</span>
+    <span id="mobile_doc_title" style="font-size:11px;color:#94a3b8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;">· Historia Clínica</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:5px;">
+    <button type="button" class="btn-ui soft-teal" onclick="if(typeof abrirEditorResumen==='function')abrirEditorResumen('auto');else toast('Cargando resumen…');" aria-label="Resumen médico" title="Abrir editor de resumen médico" style="padding:5px 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+      </svg>
+      Resumen
+    </button>
+    <button type="button" class="btn-ui soft-blue" onclick="guardarLocal()" aria-label="Guardar" title="Guardar documento" style="padding:5px 9px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+        <polyline points="7 3 7 8 15 8"></polyline>
+      </svg>
+      Guardar
+    </button>
+  </div>
+</header>
+<div id="mobile_rail_backdrop" class="no-print" onclick="toggleMobileDrawer(false)"></div>
+
 <a class="skip-link" href="#print-area">Ir al formulario</a>
 <a class="skip-link" href="#historial_panel" style="top:42px;">Ir al listado de pacientes</a>
 <a class="skip-link" href="#cmd_palette_input" style="top:84px;" onclick="event.preventDefault();if(typeof abrirCommandPalette==='function')abrirCommandPalette();">Abrir paleta de comandos</a>
@@ -4403,7 +4728,7 @@
     </div>
   </div>
 </aside>
-<button type="button" class="rail-reopen-fab no-print" id="btn_rail_reopen" onclick="toggleLeftRail(false)" title="Abrir panel lateral" aria-label="Abrir panel lateral">☰</button>
+<button type="button" class="rail-reopen-fab no-print" id="btn_rail_reopen" onclick="toggleLeftRail(false)" title="Abrir panel lateral" aria-label="Abrir panel lateral"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg></button>
 
 <!-- Toolbar legacy oculto: se mantiene solo el contexto de documento para funciones internas/IDs -->
 <header class="toolbar" role="banner" hidden aria-hidden="true">
@@ -4427,10 +4752,10 @@
 </header>
 
 <div class="prefill-banner" id="prefill_banner" role="status" aria-live="polite">
-  <div class="prefill-banner-text" id="prefill_banner_text">📌 MODO PREFILL — Haga clic en los campos del médico que desea guardar. Luego pulse Guardar.</div>
+  <div class="prefill-banner-text" id="prefill_banner_text">MODO PREFILL — Haga clic en los campos del médico que desea guardar. Luego pulse Guardar.</div>
   <div class="prefill-banner-actions">
-    <button type="button" class="btn-prefill-save" id="btn_guardar_sel_banner" onclick="guardarSeleccionPrefill()">✓ Guardar selección</button>
-    <button type="button" class="btn-prefill-cancel" id="btn_cancel_sel_banner" onclick="cancelarModoPrefill()">✕ Cancelar</button>
+    <button type="button" class="btn-prefill-save" id="btn_guardar_sel_banner" onclick="guardarSeleccionPrefill()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Guardar selección</button>
+    <button type="button" class="btn-prefill-cancel" id="btn_cancel_sel_banner" onclick="cancelarModoPrefill()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cancelar</button>
   </div>
 </div>
 
@@ -4523,7 +4848,7 @@
         <input type="radio" name="nuevo_doc_tipo" value="hc_rn" style="margin-top:3px;flex-shrink:0;" onchange="onNuevoDocTipoSelected()">
         <span>
           <span style="display:block;font-weight:800;color:#0f766e;font-size:13px;">Historia clínica · recién nacido</span>
-          <span style="display:block;font-size:11px;color:#64748b;margin-top:2px;">APGAR, tamiz, lactancia (NOM-007)</span>
+          <span style="display:block;font-size:11px;color:#64748b;margin-top:2px;">APGAR, tamiz, lactancia</span>
         </span>
       </label>
       <label class="nuevo-doc-opt" style="display:flex;align-items:flex-start;gap:10px;width:100%;margin:0 0 6px;padding:10px 12px;border:1.5px solid #99f6e4;border-radius:8px;cursor:pointer;background:#f0fdfa;box-sizing:border-box;">
@@ -4557,7 +4882,7 @@
         <h3 id="paciente_modal_title" style="margin:0;color:#1F4E79;font-size:17px;font-weight:800;">INTERFAZ Y EXPEDIENTE DEL PACIENTE</h3>
         <div style="font-size:11px;color:#64748b;margin-top:2px;">Historial clínico, fechas de emisión/solicitud y documentos dictaminados</div>
       </div>
-      <button type="button" class="btn-ui muted" onclick="cerrarInterfazPaciente()" style="font-size:14px;padding:4px 10px;">✕ Cerrar</button>
+      <button type="button" class="btn-ui muted" onclick="cerrarInterfazPaciente()" style="font-size:14px;padding:4px 10px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cerrar</button>
     </div>
 
     <!-- Buscador y Selector de Pacientes -->
@@ -4627,7 +4952,7 @@
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button type="button" class="btn-ui soft-teal" onclick="imprimirPreviewInforme()" style="font-weight:700;padding:6px 14px;">Imprimir informe</button>
         <button type="button" class="btn-ui primary" onclick="descargarPreviewInforme()" style="font-weight:700;padding:6px 14px;">Descargar PDF</button>
-        <button type="button" class="btn-ui muted" onclick="cerrarPreviewInforme()" style="padding:6px 12px;">✕ Cerrar</button>
+        <button type="button" class="btn-ui muted" onclick="cerrarPreviewInforme()" style="padding:6px 12px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cerrar</button>
       </div>
     </div>
 
@@ -4681,7 +5006,7 @@
         <h3 style="margin:0;color:#1F4E79;font-size:17px;font-weight:800;" id="paciente_modal_nombre">Expediente del paciente</h3>
         <div style="font-size:12px;color:#64748b;margin-top:3px;" id="paciente_modal_meta">Ficha de identificación · notas y solicitudes · estatus / VoBo de dirección</div>
       </div>
-      <button type="button" class="btn-ui muted" onclick="cerrarHistorialPacienteModal&&cerrarHistorialPacienteModal()">✕ Cerrar</button>
+      <button type="button" class="btn-ui muted" onclick="cerrarHistorialPacienteModal&&cerrarHistorialPacienteModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cerrar</button>
     </div>
     <div style="flex:1;overflow-y:auto;margin-bottom:10px;min-height:0;" id="exp_hub_body">
       <div id="paciente_modal_tabla_box" hidden></div>
@@ -4700,7 +5025,7 @@
         <h3 id="theme_modal_title" style="margin:0;color:#1F4E79;font-size:17px;font-weight:800;">PERSONALIZADOR DE DISEÑO Y TEMAS</h3>
         <div style="font-size:11px;color:#64748b;margin-top:2px;">Simulación en vivo de paletas de colores y tipografías médicas institucionales</div>
       </div>
-      <button type="button" class="btn-ui muted" onclick="cerrarCustomizadorTema()" style="font-size:14px;padding:4px 10px;">✕ Cerrar</button>
+      <button type="button" class="btn-ui muted" onclick="cerrarCustomizadorTema()" style="font-size:14px;padding:4px 10px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cerrar</button>
     </div>
 
     <div style="flex:1;overflow-y:auto;padding-right:4px;">
@@ -4846,7 +5171,7 @@
         <div>
           <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Logotipo Institucional (URL o archivo transparente PNG/SVG)</label>
           <div style="display:flex;gap:6px;">
-            <input type="text" id="designer_logo_url" placeholder="./assets/logo-medicaciudad.png" oninput="actualizarPreviaFormatoHospital()" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
+            <input type="text" id="designer_logo_url" placeholder="./logo-mediswift.png" oninput="actualizarPreviaFormatoHospital()" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
             <input type="file" id="designer_logo_file" accept="image/*" onchange="cargarLogoArchivo(this)" style="display:none;">
             <button type="button" class="btn-ui muted" onclick="document.getElementById('designer_logo_file').click()" style="padding:4px 8px;font-size:11px;">Subir archivo</button>
           </div>
@@ -4857,7 +5182,7 @@
           <label style="display:block;font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Vista Previa de Impresión del Hospital</label>
           <div id="designer_preview_box" style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:12px;min-height:75px;display:flex;justify-content:space-between;align-items:center;">
             <div style="display:flex;align-items:center;gap:10px;">
-              <img id="designer_pv_logo" src="./assets/logo-medicaciudad.png" style="height:44px;width:auto;max-width:120px;object-fit:contain;" alt="Logo">
+              <img id="designer_pv_logo" src="./logo-mediswift.png" style="height:44px;width:auto;max-width:120px;object-fit:contain;" alt="Logo">
               <div>
                 <div id="designer_pv_name" style="font-weight:800;color:#0B2F64;font-size:13px;">MediSwift Clinical Platform</div>
                 <div id="designer_pv_subtitle" style="font-size:9.5px;color:#2E75B6;font-weight:700;">Expediente Clínico Oficial</div>
@@ -4888,20 +5213,20 @@
   <div class="publish-modal" style="width:min(940px, 96vw);max-height:92vh;display:flex;flex-direction:column;padding:22px;box-sizing:border-box;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
       <div>
-        <h3 id="gestor_aseg_title" style="margin:0;color:#1F4E79;font-size:18px;font-weight:800;letter-spacing:0.3px;">🏛️ GESTOR DE ASEGURADORAS Y PLANTILLAS DE INFORMES</h3>
+        <h3 id="gestor_aseg_title" style="margin:0;color:#1F4E79;font-size:18px;font-weight:800;letter-spacing:0.3px;">GESTOR DE ASEGURADORAS Y PLANTILLAS DE INFORMES</h3>
         <div style="font-size:11px;color:#64748b;margin-top:2px;">Catálogo <b>vigente</b> de la unidad: agregue o elimine las que no manejan. Las eliminadas no vuelven solas (use «Restaurar catálogo» solo si las necesita de nuevo).</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="btn-ui primary" onclick="toggleFormNuevaAseguradora()" style="font-weight:700;padding:6px 14px;">
-          ＋ Agregar
+        <button type="button" class="btn-ui primary" onclick="toggleFormNuevaAseguradora()" style="font-weight:700;padding:6px 14px;display:inline-flex;align-items:center;gap:5px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Agregar
         </button>
         <button type="button" id="btn_eliminar_aseg_sel" class="btn-ui muted" onclick="eliminarAseguradorasSeleccionadas()" disabled style="font-weight:700;padding:6px 12px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;opacity:0.55;cursor:not-allowed;">
-          🗑️ Eliminar seleccionadas
+          Eliminar seleccionadas
         </button>
         <button type="button" class="btn-ui muted" onclick="restaurarAseguradorasPredeterminadas()" title="Vuelve a poner el catálogo inicial (no borra plantillas de ids que se re-crean)" style="font-weight:600;padding:6px 10px;font-size:11px;">
           Restaurar catálogo
         </button>
-        <button type="button" class="btn-ui muted" onclick="cerrarGestorAseguradoras()" style="font-size:14px;padding:4px 10px;">✕ Cerrar</button>
+        <button type="button" class="btn-ui muted" onclick="cerrarGestorAseguradoras()" style="font-size:14px;padding:4px 10px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cerrar</button>
       </div>
     </div>
 
@@ -4932,7 +5257,7 @@
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
             <input type="file" id="nueva_aseg_file" accept=".pdf,.doc,.docx,image/*" style="display:none;" onchange="onNuevaAsegFileSelected(this)">
             <button type="button" class="btn-ui soft-blue" onclick="document.getElementById('nueva_aseg_file').click()" style="font-weight:700;padding:6px 12px;">
-              📎 Seleccionar Archivo de Plantilla
+              Seleccionar Archivo de Plantilla
             </button>
             <span id="nueva_aseg_filename" style="font-size:11.5px;color:#64748b;font-style:italic;">Ningún archivo seleccionado</span>
           </div>
@@ -4944,7 +5269,7 @@
 
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button type="button" class="btn-ui muted" onclick="toggleFormNuevaAseguradora(false)">Cancelar</button>
-          <button type="button" class="btn-ui primary" onclick="guardarNuevaAseguradora()" style="font-weight:700;">✓ Guardar Aseguradora</button>
+          <button type="button" class="btn-ui primary" onclick="guardarNuevaAseguradora()" style="font-weight:700;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Guardar Aseguradora</button>
         </div>
       </div>
 
@@ -4955,9 +5280,9 @@
 
     <div class="actions" style="margin-top:14px;padding-top:10px;border-top:1px solid #cbd5e1;justify-content:space-between;align-items:center;">
       <div style="font-size:11px;color:#64748b;">
-        💡 <i>Las aseguradoras registradas y sus plantillas se sincronizan automáticamente con la nube y el menú de expedientes.</i>
+        <i>Las aseguradoras registradas y sus plantillas se sincronizan automáticamente con la nube y el menú de expedientes.</i>
       </div>
-      <button type="button" class="btn-ui primary" onclick="cerrarGestorAseguradoras()">✓ Finalizar y Cerrar</button>
+      <button type="button" class="btn-ui primary" onclick="cerrarGestorAseguradoras()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Finalizar y Cerrar</button>
     </div>
   </div>
 </div>
@@ -5179,120 +5504,240 @@ service cloud.firestore {
 </div>
 
 <!-- Panel Configuración -->
+<!-- Panel Configuración (Diseño MediSwift Clinical HIS) -->
 <section class="config-panel no-print" id="config_panel" aria-label="Configuración del sistema" hidden>
   <div class="config-wrap">
-    <h2>⚙️ Configuración</h2>
-    <p class="config-lead">Todo lo que no es “atender paciente”: nube, médico, seguridad y catálogos. Atajo: <b>Ctrl+K</b> busca cualquier acción.</p>
-    <div class="config-stats" id="config_stats">
-      <div class="config-stat"><b id="cfg_stat_exp">—</b><span>Expedientes locales</span></div>
-      <div class="config-stat"><b id="cfg_stat_pac">—</b><span>Pacientes</span></div>
-      <div class="config-stat"><b id="cfg_stat_prefill">—</b><span>Campos prefill</span></div>
-      <div class="config-stat"><b id="cfg_stat_nube">—</b><span>Estado nube</span></div>
+    <!-- Header institucional estilo MediSwift -->
+    <div class="as-cfg-header">
+      <div class="as-cfg-header-left">
+        <h2>Configuración de la Plataforma Clínica</h2>
+        <p>Ajustes de estación, médicos firmantes, aseguradoras, sincronización en la nube y preferencias institucionales.</p>
+      </div>
+      <div class="as-cfg-header-right">
+        <button type="button" class="as-cfg-btn" onclick="irADocumentoActivo()" title="Regresar al expediente o historia clínica" style="display:inline-flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Volver a Historia Clínica
+        </button>
+      </div>
     </div>
-    <div class="config-grid">
-      <article class="config-card">
-        <h3>☁ Nube y sincronización</h3>
-        <p>Firebase, recuperación de expedientes y estado de conexión del hospital.</p>
-        <div class="config-actions">
-          <button type="button" class="config-primary cloud-status cloud-sin" id="cloud_status" onclick="abrirConfigNube()">Nube: sin configurar</button>
-          <button type="button" onclick="sincronizarYRecuperarNubeHistorial()">Recuperar expedientes (nube)</button>
-        </div>
-      </article>
-      <article class="config-card">
-        <h3>🩺 Datos del médico</h3>
-        <p>Prefill de sello/datos fijos y catálogo de <b>médicos firmantes</b> (nombre, cédula, universidad opcional).</p>
-        <div class="config-actions">
-          <button type="button" class="config-primary" onclick="abrirGestorMedicos&&abrirGestorMedicos()">＋ Médicos firmantes</button>
-          <button type="button" onclick="iniciarPrefillDesdeConfig()">Configurar prefill</button>
-          <button type="button" onclick="irADocumentoActivo(); aplicarDefaults();">Aplicar prefill ahora</button>
-        </div>
-        <p id="cfg_medicos_count" style="font-size:11px;color:#64748b;margin-top:8px;">Cargando catálogo…</p>
-      </article>
-      <article class="config-card" id="cfg_c4_card">
-        <h3>👤 Sesión y perfiles (C4)</h3>
-        <p><b>Su configuración</b> (prefill, atajos, tema) se guarda aparte de la <b>configuración por defecto del hospital</b>, que usarán los usuarios nuevos. Las aseguradoras son catálogo de la unidad (compartido).</p>
-        <div class="config-actions" style="flex-direction:column;align-items:stretch;gap:8px;">
-          <label style="font-size:12px;font-weight:700;color:#334155;">Usuario activo
-            <select id="c4_user_select" style="display:block;width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;" onchange="AcheSession&&AcheSession.switchUser(this.value)"></select>
-          </label>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="config-primary" onclick="AcheSession&&AcheSession.saveMySession();AcheSession.refreshConfigUi();">Guardar mi sesión</button>
-            <button type="button" onclick="if(confirm('¿Publicar configuración por defecto del hospital?\n\nSe copiará lo actual SIN su nombre, cédula, firma ni sello. Los usuarios nuevos partirán de ahí.')){AcheSession&&AcheSession.publishHospitalDefault();AcheSession.refreshConfigUi();}">Actualizar default del hospital</button>
-            <button type="button" onclick="AcheSession&&AcheSession.promptCreateUser();">＋ Crear usuario (desde default)</button>
-            <button type="button" onclick="abrirGestorAseguradoras()">Aseguradoras vigentes</button>
-          </div>
-        </div>
-        <p id="cfg_c4_status" style="font-size:11px;color:#64748b;margin-top:8px;line-height:1.5;"></p>
-      </article>
-      <article class="config-card">
-        <h3>🔐 Hospital y acceso</h3>
-        <p>PIN de personal, bloqueo de pantalla y apariencia de la app.</p>
-        <div class="config-actions">
-          <button type="button" class="config-primary" onclick="abrirConfigPINHospital()">Cambiar PIN de acceso</button>
-          <button type="button" onclick="abrirCustomizadorTema()">Tema y tipografías</button>
-          <button type="button" onclick="bloquearSesionHospital()">Bloquear pantalla ahora</button>
-        </div>
-      </article>
-      <article class="config-card">
-        <h3>📚 Catálogos</h3>
-        <p>Aseguradoras, plantillas PDF de entrega e impresión.</p>
-        <div class="config-actions">
-          <button type="button" class="config-primary" onclick="abrirGestorInstituciones()">Instituciones y hospitales</button>
-          <button type="button" onclick="abrirGestorAseguradoras()">Aseguradoras y plantillas</button>
-          <button type="button" onclick="cargarPlantillas()">Cargar plantillas PDF</button>
-        </div>
-      </article>
-      <article class="config-card">
-        <h3>💾 Respaldo y datos</h3>
-        <p>Exporte un JSON con historial y preferencias. Útil antes de cambiar de equipo.</p>
-        <div class="config-actions">
-          <button type="button" class="config-primary" onclick="exportarBackup()">Descargar respaldo JSON</button>
-          <button type="button" onclick="abrirCommandPalette()">Buscar más acciones…</button>
-        </div>
-      </article>
-      <article class="config-card">
-        <h3>Sistema HIS · roles</h3>
-        <p>Rol de esta estacion: define que puede editar, firmar o solo consultar.</p>
-        <div class="config-actions">
-          <label style="font-size:12px;font-weight:700;color:#334155;">Rol activo</label>
-          <select id="his_role_select" style="padding:8px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;">
-            <option value="medico">Medico</option>
-            <option value="recepcion">Recepcion</option>
-            <option value="admin">Administrador</option>
-            <option value="lectura">Solo lectura</option>
-          </select>
-          <button type="button" class="config-primary" onclick="AcheHIS&&AcheHIS.openSearch()">Busqueda global</button>
-          <button type="button" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' en cola':'Sync OK'))">Reintentar cola offline</button>
-          <button type="button" id="his_btn_add_alergia">+ Agregar alergia al paciente</button>
-        </div>
-      </article>
-      <article class="config-card">
-        <h3>Metricas locales</h3>
-        <p>Indicadores de uso en este dispositivo (offline-first).</p>
-        <div id="his_metrics" class="config-actions"></div>
-      </article>
 
-      
-      <article class="config-card">
-        <h3>⌨️ Comandos y atajos</h3>
-        <p>Paleta <b>Ctrl+K</b> (personalizable). Asigne teclas a cualquier acción del catálogo.</p>
-        <div class="config-actions">
-          <button type="button" class="config-primary" onclick="abrirCommandPalette()">Abrir paleta de comandos</button>
-          <button type="button" class="config-primary" onclick="abrirAsignarComandos()">Asignar comandos / atajos</button>
-          <button type="button" onclick="restaurarAtajosPorDefecto()" title="Vuelve a Ctrl+K, Alt+1–4, Ctrl+S…">Restaurar atajos por defecto</button>
-        </div>
-        <p id="cfg_shortcuts_preview" style="font-size:11px;color:#64748b;margin-top:8px;line-height:1.45;"></p>
-      </article>
-      <article class="config-card">
-        <h3>🧪 Calidad (Oferta E)</h3>
-        <p>Smoke E2E del consultorio (vistas, guardar, informe, papelera, previa atención, redacción), a11y y rendimiento. <b>Criterio:</b> fail = 0 antes de atender con una build nueva. Checklist: <code>tests/SMOKE_CHECKLIST.md</code>.</p>
-        <div class="config-actions">
-          <button type="button" class="config-primary" onclick="abrirQualitySuite()">Abrir suite de calidad</button>
-          <button type="button" onclick="ejecutarQualitySuiteFull()">Ejecutar todo ahora</button>
-        </div>
-        <p id="cfg_quality_last" style="font-size:11px;color:#64748b;margin-top:8px;"></p>
-      </article>
+    <!-- Barra de Métricas y Estado General -->
+    <div class="config-stats" id="config_stats">
+      <div class="config-stat">
+        <b id="cfg_stat_exp">—</b>
+        <span>Expedientes locales</span>
+      </div>
+      <div class="config-stat">
+        <b id="cfg_stat_pac">—</b>
+        <span>Pacientes activos</span>
+      </div>
+      <div class="config-stat">
+        <b id="cfg_stat_prefill">—</b>
+        <span>Campos prefill</span>
+      </div>
+      <div class="config-stat">
+        <b id="cfg_stat_nube">—</b>
+        <span>Estado nube</span>
+      </div>
     </div>
+
+    <!-- Navegación por Pestañas Estilo MediSwift -->
+    <nav class="as-cfg-tabs-nav" role="tablist" aria-label="Secciones de configuración">
+      <button type="button" class="as-cfg-tab-btn active" data-tab="medico" onclick="switchConfigTab('medico')" role="tab" aria-selected="true">
+        Médico y Firmantes
+      </button>
+      <button type="button" class="as-cfg-tab-btn" data-tab="hospital" onclick="switchConfigTab('hospital')" role="tab" aria-selected="false">
+        Hospital y Marca
+      </button>
+      <button type="button" class="as-cfg-tab-btn" data-tab="catalogos" onclick="switchConfigTab('catalogos')" role="tab" aria-selected="false">
+        Aseguradoras y Catálogos
+      </button>
+      <button type="button" class="as-cfg-tab-btn" data-tab="nube" onclick="switchConfigTab('nube')" role="tab" aria-selected="false">
+        Sincronización y Respaldos
+      </button>
+      <button type="button" class="as-cfg-tab-btn" data-tab="sistema" onclick="switchConfigTab('sistema')" role="tab" aria-selected="false">
+        Estación y Sistema
+      </button>
+    </nav>
+
+    <!-- PESTAÑA 1: Médico y Firmantes -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_medico" style="display:block;">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Catálogo de Médicos Firmantes</div>
+          <p class="as-cfg-card-desc">Registre y administre los médicos y médicas que firman recetas, notas de evolución e historias clínicas en esta unidad, con su nombre completo, cédula profesional y universidad.</p>
+          <p id="cfg_medicos_count" style="font-size:11.5px;font-weight:700;color:#0B2F64;margin:4px 0 0;">Cargando catálogo…</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorMedicos&&abrirGestorMedicos()">
+              Administrar médicos firmantes
+            </button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Textos por Defecto (Prefill Clínico)</div>
+          <p class="as-cfg-card-desc">Configure datos predeterminados (sello del médico, habitus exterior normal, plan estándar, pronóstico) para acelerar el llenado de notas y formatos médicos.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn" onclick="iniciarPrefillDesdeConfig()">Configurar prefill clínico</button>
+            <button type="button" class="as-cfg-btn primary" onclick="irADocumentoActivo(); aplicarDefaults();">Aplicar prefill al expediente actual</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card" id="cfg_c4_card" style="grid-column: 1 / -1;">
+          <div class="as-cfg-card-title">Perfiles de Usuario y Sesión Local</div>
+          <p class="as-cfg-card-desc">Su configuración personal (prefill, atajos de teclado y preferencias) se guarda de forma independiente de la configuración por defecto del hospital, que utilizarán los nuevos usuarios.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:4px 0;">
+            <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Usuario activo en esta estación:</label>
+            <select id="c4_user_select" style="display:block;width:100%;max-width:380px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12.5px;background:#fff;" onchange="AcheSession&&AcheSession.switchUser(this.value)"></select>
+            <div id="cfg_c4_status" style="font-size:11px;color:#64748b;margin-top:8px;line-height:1.5;"></div>
+          </div>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="AcheSession&&AcheSession.saveMySession();AcheSession.refreshConfigUi();">Guardar mi sesión</button>
+            <button type="button" class="as-cfg-btn" onclick="AcheSession&&AcheSession.promptCreateUser();">Crear nuevo usuario</button>
+            <button type="button" class="as-cfg-btn" onclick="if(confirm('¿Publicar configuración por defecto del hospital?\n\nSe copiará lo actual SIN su nombre, cédula, firma ni sello. Los usuarios nuevos partirán de ahí.')){AcheSession&&AcheSession.publishHospitalDefault();AcheSession.refreshConfigUi();}">Publicar como default del hospital</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 2: Hospital y Marca -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_hospital">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Identidad, Membrete y Logotipos</div>
+          <p class="as-cfg-card-desc">Personalice el logotipo oficial del hospital, el nombre institucional, subtítulo, CLUES, altura del membrete y tipografías para la impresión y exportación en PDF.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="if(window.abrirCentroFormato)window.abrirCentroFormato('logo');else abrirCustomizadorTema();">
+              Diseñador de logotipo y membrete
+            </button>
+            <button type="button" class="as-cfg-btn" onclick="abrirCustomizadorTema()">Tema visual y tipografía</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Seguridad y Bloqueo de Pantalla</div>
+          <p class="as-cfg-card-desc">Controle el PIN de seguridad del personal para acceso administrativo o bloquee la pantalla para proteger los datos médicos del paciente.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="abrirConfigPINHospital()">Cambiar PIN de acceso</button>
+            <button type="button" class="as-cfg-btn" onclick="bloquearSesionHospital()">Bloquear pantalla ahora</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Directorio de Instituciones y Sedes</div>
+          <p class="as-cfg-card-desc">Administre los establecimientos médicos, clínicas asociadas y domicilios disponibles para emitir formatos de referencia y traslados.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorInstituciones()">Gestionar instituciones</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 3: Aseguradoras y Catálogos -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_catalogos">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Catálogo Oficial de Aseguradoras y Convenios</div>
+          <p class="as-cfg-card-desc">Agregue o desactive las compañías aseguradoras que maneja su hospital (Quálitas, CHUBB, Atlas, GNP, etc.) y asigne sus colores oficiales y plantillas de informe.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorAseguradoras()">
+              Abrir gestor de aseguradoras
+            </button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Plantillas Oficiales de Informes Médicos (PDF / Word)</div>
+          <p class="as-cfg-card-desc">Cargue los formatos oficiales de las aseguradoras en este equipo o publíquelos a la nube para que el área de recepción y admisión los descargue automáticamente.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn" onclick="cargarPlantillas()">Cargar plantillas en este PC</button>
+            <button type="button" class="as-cfg-btn primary" onclick="publicarPlantillasANube()">Publicar plantillas a la nube</button>
+            <button type="button" class="as-cfg-btn" onclick="syncPlantillasDesdeNube(false)">Descargar de la nube</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 4: Sincronización y Respaldos -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_nube">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Nube Firebase y Sincronización Multi-PC</div>
+          <p class="as-cfg-card-desc">Conexión en tiempo real con Firestore y sincronización con MediSwift Clinical Platform. Permite compartir expedientes y recepción entre consultorios.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary cloud-status cloud-sin" id="cloud_status" onclick="abrirConfigNube()">Nube: verificar conexión</button>
+            <button type="button" class="as-cfg-btn" onclick="sincronizarYRecuperarNubeHistorial()">Recuperar expedientes desde la nube</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Respaldos de Seguridad e Importación (JSON)</div>
+          <p class="as-cfg-card-desc">Exporte un archivo de respaldo con todos los expedientes clínicos y preferencias locales para resguardar la información o migrar a una computadora nueva.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="exportarBackup()">Descargar respaldo JSON</button>
+            <button type="button" class="as-cfg-btn" onclick="importarBackup()">Importar respaldo JSON</button>
+            <button type="button" class="as-cfg-btn success" onclick="restaurarExpedientesRecuperados()">Restaurar expedientes recuperados</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Sincronización Fuera de Línea (Offline Outbox)</div>
+          <p class="as-cfg-card-desc">AcheSwift trabaja 100% offline-first. Los expedientes se guardan inmediatamente en este equipo y se sincronizan al restablecerse la red.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' en cola':'Sync OK'))">Procesar cola offline</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 5: Estación y Sistema -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_sistema">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Rol Operativo de la Estación</div>
+          <p class="as-cfg-card-desc">Define qué permisos aplican en esta computadora: emisión médica con firma, recepción de admisiones o módulo de consulta.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:4px 0;">
+            <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Rol activo de la estación:</label>
+            <select id="his_role_select" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12.5px;width:100%;max-width:320px;background:#fff;">
+              <option value="medico">Médico (Edición y Firma)</option>
+              <option value="recepcion">Recepción (Admisión y Citas)</option>
+              <option value="admin">Administrador General</option>
+              <option value="lectura">Solo Lectura / Consulta</option>
+            </select>
+          </div>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="AcheHIS&&AcheHIS.openSearch()">Búsqueda global en el HIS</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Comandos Rápidos y Atajos de Teclado</div>
+          <p class="as-cfg-card-desc">Paleta de acciones rápidas con Ctrl+K. Asigne combinaciones de teclas personalizadas a cualquier función frecuente del expediente.</p>
+          <p id="cfg_shortcuts_preview" style="font-size:11px;color:#64748b;margin:4px 0 8px;line-height:1.45;"></p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="abrirCommandPalette()">Abrir paleta de comandos (Ctrl+K)</button>
+            <button type="button" class="as-cfg-btn" onclick="abrirAsignarComandos()">Personalizar atajos</button>
+            <button type="button" class="as-cfg-btn" onclick="restaurarAtajosPorDefecto()">Restaurar atajos predeterminados</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Métricas de la Estación Clínica</div>
+          <p class="as-cfg-card-desc">Indicadores de actividad en este dispositivo clínico (documentos creados, firmas emitidas y estado de sincronización local).</p>
+          <div id="his_metrics" class="config-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"></div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Verificación de Integridad del Sistema</div>
+          <p class="as-cfg-card-desc">Ejecuta pruebas automáticas de navegación, guardado, renderizado de membretes y velocidad para validar la estabilidad de la estación antes de la consulta.</p>
+          <p id="cfg_quality_last" style="font-size:11px;color:#64748b;margin:4px 0 8px;"></p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="abrirQualitySuite()">Abrir verificador del sistema</button>
+            <button type="button" class="as-cfg-btn" onclick="ejecutarQualitySuiteFull()">Ejecutar verificación completa</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
   </div>
 </section>
 
@@ -5358,7 +5803,7 @@ service cloud.firestore {
 <div class="historial-panel menu-section" id="historial_panel" data-menu-section="pacientes">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
     <button type="button" class="menu-section-head" id="btn_toggle_sec_pacientes" onclick="toggleMenuSection('pacientes')" aria-expanded="true" aria-controls="menu_sec_pacientes_body" style="flex:1 1 280px;">
-      <span class="menu-section-chevron" aria-hidden="true">▼</span>
+      <span class="menu-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
       <span class="menu-section-title-block">
         <span class="menu-section-h2">Lista de pacientes</span>
         <span class="menu-section-sub">Registro cronológico</span>
@@ -5367,16 +5812,16 @@ service cloud.firestore {
     </button>
     <div class="menu-section-actions-open" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <button type="button" id="btn_eliminar_seleccionados" class="btn-ui muted" onclick="eliminarSeleccionadosHistorial()" disabled style="font-weight:700;padding:6px 14px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;opacity:0.6;cursor:not-allowed;">
-        🗑 A papelera (0)
+        A papelera (0)
       </button>
       <button type="button" class="btn-ui muted" id="btn_abrir_papelera" onclick="abrirPapelera()" style="font-weight:700;padding:6px 14px;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;" title="Expedientes eliminados · se purgan a los 30 días">
-        ♻️ Papelera <span id="papelera_count_badge" style="font-weight:800;">(0)</span>
+        Papelera <span id="papelera_count_badge" style="font-weight:800;">(0)</span>
       </button>
-      <button type="button" class="btn-ui primary" onclick="abrirNuevoDocumento()" style="font-weight:700;padding:6px 14px;" title="Crear HC, evolución o interconsulta">
-        + Nuevo documento
+      <button type="button" class="btn-ui primary" onclick="abrirNuevoDocumento()" style="font-weight:700;padding:6px 14px;display:inline-flex;align-items:center;gap:5px;" title="Crear HC, evolución o interconsulta">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Nuevo documento
       </button>
-      <button type="button" class="btn-ui soft-blue" onclick="irADocumentoActivo()" style="font-weight:600;" title="Volver al formulario que estaba abriendo">
-        ← Continuar documento
+      <button type="button" class="btn-ui soft-blue" onclick="irADocumentoActivo()" style="font-weight:600;display:inline-flex;align-items:center;gap:5px;" title="Volver al formulario que estaba abriendo">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Continuar documento
       </button>
     </div>
   </div>
@@ -5385,7 +5830,7 @@ service cloud.firestore {
   <!-- Pacientes recientes -->
   <div class="recent-patients no-print" id="recent_patients" aria-label="Pacientes recientes">
     <div class="recent-patients-inner">
-      <h3>⏱ Acceso rápido · recientes</h3>
+      <h3>Acceso rápido · recientes</h3>
       <div class="recent-chips" id="recent_patients_chips">
         <span style="font-size:12px;color:#94a3b8;">Sin recientes aún</span>
       </div>
@@ -5431,8 +5876,8 @@ service cloud.firestore {
       <button type="button" class="btn-ui muted" onclick="filtrarHoyHistorial()" style="padding:6px 12px;font-size:11px;font-weight:700;" title="Filtrar solo atenciones de hoy">
         Hoy
       </button>
-      <button type="button" class="btn-ui soft-blue" id="btn_limpiar_filtros_hist" onclick="limpiarFiltrosHistorial()" style="padding:6px 12px;font-size:11px;font-weight:700;" title="Quitar todos los filtros y mostrar el listado completo en orden cronológico">
-        ✕ Quitar filtros
+      <button type="button" class="btn-ui soft-blue" id="btn_limpiar_filtros_hist" onclick="limpiarFiltrosHistorial()" style="padding:6px 12px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px;" title="Quitar todos los filtros y mostrar el listado completo en orden cronológico">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Quitar filtros
       </button>
     </div>
   </div>
@@ -5443,11 +5888,18 @@ service cloud.firestore {
   <!-- Tabla del Registro Cronológico de Pacientes -->
   <div id="historial_tabla"></div>
 
-  <div style="margin-top:14px;padding-top:10px;border-top:1px solid #e2e8f0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-    <button type="button" class="btn-ui primary" onclick="restaurarExpedientesRecuperados()" style="font-size:11px;font-weight:700;background:#059669;color:#fff;">Restaurar expedientes recuperados</button>
-    <button type="button" class="btn-ui muted" onclick="exportarBackup()" style="font-size:11px;">Respaldo JSON</button>
-    <button type="button" class="btn-ui muted" onclick="importarBackup()" style="font-size:11px;">Importar Respaldo</button>
-    <button type="button" class="btn-ui muted" style="color:#9a3412;margin-left:auto;font-size:11px;" onclick="vaciarHistorialAPapelera()" title="Envía todo a la papelera (30 días)">Vaciar historial → papelera</button>
+  <div style="margin-top:12px;padding-top:8px;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;align-items:center;">
+    <details style="position:relative;">
+      <summary style="cursor:pointer;list-style:none;font-size:11px;font-weight:700;color:#475569;background:#f1f5f9;border:1px solid #cbd5e1;padding:5px 12px;border-radius:6px;user-select:none;">
+        Más acciones y respaldos ▾
+      </summary>
+      <div style="margin-top:6px;padding:8px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,0.12);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn-ui primary" onclick="restaurarExpedientesRecuperados()" style="font-size:11px;font-weight:700;background:#059669;color:#fff;">Restaurar expedientes recuperados</button>
+        <button type="button" class="btn-ui muted" onclick="exportarBackup()" style="font-size:11px;">Respaldo JSON</button>
+        <button type="button" class="btn-ui muted" onclick="importarBackup()" style="font-size:11px;">Importar Respaldo</button>
+        <button type="button" class="btn-ui muted" style="color:#9a3412;font-size:11px;" onclick="vaciarHistorialAPapelera()" title="Envía todo a la papelera (30 días)">Vaciar historial a papelera</button>
+      </div>
+    </details>
   </div>
   </div><!-- /menu_sec_pacientes_body -->
 </div>
@@ -5456,7 +5908,7 @@ service cloud.firestore {
 <div class="his-work-panel no-print menu-section is-collapsed" id="his_work_panel" data-menu-section="pendientes">
   <div class="his-work-inner">
     <button type="button" class="menu-section-head" id="btn_toggle_sec_pendientes" onclick="toggleMenuSection('pendientes')" aria-expanded="false" aria-controls="menu_sec_pendientes_body">
-      <span class="menu-section-chevron" aria-hidden="true">▼</span>
+      <span class="menu-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
       <span class="menu-section-title-block">
         <h3 class="menu-section-h">Documentos pendientes de firmar</h3>
         <p class="menu-section-sub">Borradores y en revisión · pulse para expandir o comprimir</p>
@@ -5474,11 +5926,11 @@ service cloud.firestore {
   <div class="papelera-card">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
       <div>
-        <h2>♻️ Papelera de expedientes</h2>
+        <h2>Papelera de expedientes</h2>
         <p class="papelera-meta">Los elementos se conservan <b>30 días</b> y luego se eliminan automáticamente. Puede restaurarlos mientras estén aquí. No hay borrado definitivo manual antes de ese plazo.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-ui soft-blue" onclick="cerrarPapelera();irAMenuPrincipal();">← Volver a pacientes</button>
+        <button type="button" class="btn-ui soft-blue" onclick="cerrarPapelera();irAMenuPrincipal();"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Volver a pacientes</button>
         <button type="button" class="btn-ui muted" onclick="purgarPapeleraVencida(true)">Purgar vencidos ahora</button>
       </div>
     </div>
@@ -5511,13 +5963,13 @@ service cloud.firestore {
 
 <!-- Barra Sticky de Navegación Rápida por Secciones Clínicas -->
 <nav class="as-clinical-quick-nav no-print" id="as_clinical_quick_nav" aria-label="Navegación rápida de historia clínica">
-  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_ficha')" title="Alt + 1: Ficha"><kbd>Alt+1</kbd> Ficha</button>
-  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_motivo')" title="Alt + 2: Motivo y Padecimiento"><kbd>Alt+2</kbd> Motivo / Padecimiento</button>
-  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_antecedentes')" title="Alt + 3: Antecedentes"><kbd>Alt+3</kbd> Antecedentes</button>
-  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_signos')" title="Alt + 4: Signos Vitales"><kbd>Alt+4</kbd> Signos Vitales</button>
-  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_ef')" title="Alt + 5: Exploración Física"><kbd>Alt+5</kbd> Exploración</button>
-  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_dx')" title="Alt + 6: Diagnósticos CIE"><kbd>Alt+6</kbd> Diagnóstico (CIE)</button>
-  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_plan')" title="Alt + 7: Plan / Receta"><kbd>Alt+7</kbd> Plan / Receta</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_ficha')" title="Alt+Shift+1: Ficha de Identificación"><kbd>1</kbd> Ficha</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_motivo')" title="Alt+Shift+2: Motivo y Padecimiento"><kbd>2</kbd> Motivo / Padecimiento</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_antecedentes')" title="Alt+Shift+3: Antecedentes"><kbd>3</kbd> Antecedentes</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_signos')" title="Alt+Shift+4: Signos Vitales"><kbd>4</kbd> Signos Vitales</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_ef')" title="Alt+Shift+5: Exploración Física"><kbd>5</kbd> Exploración</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_dx')" title="Alt+Shift+6: Diagnósticos CIE"><kbd>6</kbd> Diagnóstico (CIE)</button>
+  <button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica('as_sec_plan')" title="Alt+Shift+7: Plan / Receta"><kbd>7</kbd> Plan / Receta</button>
   <button type="button" class="as-snippets-btn" onclick="mostrarModalSnippets()" title="Ver macros y atajos de texto clínico">Macros (.efnormal…)</button>
   <button type="button" class="as-quick-nav-pill" onclick="if(window.abrirCentroFormato)window.abrirCentroFormato('logo');" title="Personalizar logotipo, fuentes y recuadros" style="margin-left:auto;background:#0f172a;color:#ffffff;border:1px solid #334155;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>Formato y Ajustes</button>
 </nav>
@@ -5527,7 +5979,7 @@ service cloud.firestore {
 
   <!-- Se repiten en cada página al imprimir / PDF -->
   <div class="print-running-header">
-    <img src="./assets/logo-medicaciudad.png" alt="Médica de la Ciudad">
+    <img src="./logo-mediswift.png" alt="MediSwift">
     <div class="htitle" id="print_running_title">HISTORIA CLÍNICA</div>
   </div>
   <div class="print-running-footer">
@@ -5539,7 +5991,7 @@ service cloud.firestore {
 <div id="doc_hc" class="doc-panel">
   
   <div class="header">
-    <div class="logo-box"><img src="./assets/logo-medicaciudad.png" alt="Logo Hospital Médica de la Ciudad" style="height:98px;max-height:105px;width:auto;max-width:380px;object-fit:contain;"></div>
+    <div class="logo-box"><img src="./logo-mediswift.png" alt="Logo Institucional MediSwift" style="height:98px;max-height:105px;width:auto;max-width:380px;object-fit:contain;"></div>
     <h2>HISTORIA CLÍNICA</h2>
   </div>
 
@@ -5962,16 +6414,16 @@ service cloud.firestore {
     <div class="field"><label>SatO₂ (%)</label><div class="sv-field-wrap"><input name="sato2" type="text" placeholder="98"><span class="sv-unit-suffix">%</span></div></div>
   </div>
   <div class="grid">
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Habitus exterior (edad aparente, marcha, actitud, cooperador, orientación ×3, Glasgow, estado general)</span> <button type="button" class="no-print" onclick="prellenarEF('habitus')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="habitus" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Piel y anexos</span> <button type="button" class="no-print" onclick="prellenarEF('ef_piel')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_piel" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Cabeza y cuello</span> <button type="button" class="no-print" onclick="prellenarEF('ef_cabeza')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_cabeza" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Tórax / Pulmones</span> <button type="button" class="no-print" onclick="prellenarEF('ef_torax')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_torax" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Cardiovascular</span> <button type="button" class="no-print" onclick="prellenarEF('ef_cv')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_cv" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Abdomen</span> <button type="button" class="no-print" onclick="prellenarEF('ef_abd')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_abd" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Genitales</span> <button type="button" class="no-print" onclick="prellenarEF('ef_gen')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_gen" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Extremidades</span> <button type="button" class="no-print" onclick="prellenarEF('ef_ext')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_ext" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Neurológico</span> <button type="button" class="no-print" onclick="prellenarEF('ef_neuro')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_neuro" rows="1"></textarea></div>
-    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Columna / Músculo-esquelético</span> <button type="button" class="no-print" onclick="prellenarEF('ef_columna')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;">✓ Normal</button></label><textarea name="ef_columna" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Habitus exterior (edad aparente, marcha, actitud, cooperador, orientación ×3, Glasgow, estado general)</span> <button type="button" class="no-print" onclick="prellenarEF('habitus')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="habitus" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Piel y anexos</span> <button type="button" class="no-print" onclick="prellenarEF('ef_piel')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_piel" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Cabeza y cuello</span> <button type="button" class="no-print" onclick="prellenarEF('ef_cabeza')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_cabeza" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Tórax / Pulmones</span> <button type="button" class="no-print" onclick="prellenarEF('ef_torax')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_torax" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Cardiovascular</span> <button type="button" class="no-print" onclick="prellenarEF('ef_cv')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_cv" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Abdomen</span> <button type="button" class="no-print" onclick="prellenarEF('ef_abd')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_abd" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Genitales</span> <button type="button" class="no-print" onclick="prellenarEF('ef_gen')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_gen" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Extremidades</span> <button type="button" class="no-print" onclick="prellenarEF('ef_ext')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_ext" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Neurológico</span> <button type="button" class="no-print" onclick="prellenarEF('ef_neuro')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_neuro" rows="1"></textarea></div>
+    <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Columna / Músculo-esquelético</span> <button type="button" class="no-print" onclick="prellenarEF('ef_columna')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="ef_columna" rows="1"></textarea></div>
   </div>
 
   <!-- 10. ESTUDIOS -->
@@ -5996,9 +6448,9 @@ service cloud.firestore {
         </label>
         <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">
           <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;">
-            <input type="search" id="cie_search" placeholder="Buscar en español: código o diagnóstico (ej. M54.5, lumbalgia, diabetes)…" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
+            <input type="search" id="cie_search" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}" placeholder="Buscar en español: código o diagnóstico (ej. M54.5, lumbalgia, diabetes)…" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button type="button" onclick="agregarCIESeleccionado()" style="padding:6px 12px;background:#1F4E79;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;">＋ Agregar seleccionado</button>
+              <button type="button" onclick="agregarCIESeleccionado()" style="padding:6px 12px;background:#1F4E79;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Agregar seleccionado</button>
               <button type="button" onclick="cargarCatalogoCIE10Espanol(true).then(()=>{depurarCIE10ListaEspanol();filtrarCIE(true);toast('Catálogo CIE-10 en español actualizado');});" style="padding:6px 10px;background:#0f766e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;" title="Recargar catálogo completo CIE-10 en español">Actualizar catálogo ES</button>
               <button type="button" id="btn_cie11_oms" onclick="abrirCIE11OMS()" style="padding:6px 10px;background:#1565c0;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;display:none;">Buscar CIE-11 (OMS, español)</button>
             </div>
@@ -6006,7 +6458,7 @@ service cloud.firestore {
               💡 <i>Catálogo en <b>español</b>. Se ordena por sus diagnósticos más usados y el contexto clínico. CIE-11: pestaña OMS en español.</i>
             </div>
           </div>
-          <select id="cie_lista" size="8" style="flex:2;min-width:280px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:220px;font-size:12px;" ondblclick="agregarCIESeleccionado()"></select>
+          <select id="cie_lista" size="8" ondblclick="agregarCIESeleccionado()" title="Doble clic para agregar diagnóstico" style="flex:2;min-width:280px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:220px;font-size:12px;" ondblclick="agregarCIESeleccionado()"></select>
         </div>
         <div id="cie_tags" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;"></div>
       </div>
@@ -6086,7 +6538,7 @@ service cloud.firestore {
 <div id="doc_evol" class="doc-panel" hidden>
 
   <div class="header">
-    <div class="logo-box"><img src="./assets/logo-medicaciudad.png" alt="Logo Hospital Médica de la Ciudad" id="ne_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;"></div>
+    <div class="logo-box"><img src="./logo-mediswift.png" alt="Logo Institucional MediSwift" id="ne_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;"></div>
     <h2 class="ne-title">NOTA DE EVOLUCIÓN</h2>
   </div>
 
@@ -6214,7 +6666,7 @@ service cloud.firestore {
 <!-- DOCUMENTO: INTERCONSULTA MÉDICA (Formato Oficial) -->
 <div id="doc_interconsulta" class="doc-panel" hidden>
   <div class="header" style="text-align:center;border-bottom:2.5px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
-    <div class="logo-box"><img src="./assets/logo-medicaciudad.png" alt="Logo Hospital Médica de la Ciudad" id="ic_logo_img" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;"></div>
+    <div class="logo-box"><img src="./logo-mediswift.png" alt="Logo Institucional MediSwift" id="ic_logo_img" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;"></div>
     <h2 style="color:#1F4E79;font-size:18px;letter-spacing:1px;margin:6px 0 2px;font-weight:800;text-transform:uppercase;">SOLICITUD FORMAL DE INTERCONSULTA</h2>
     <div style="font-size:11px;color:#555;font-weight:600;">HOSPITAL MÉDICA DE LA CIUDAD — MEXICALI, B.C.</div>
   </div>
@@ -6368,7 +6820,7 @@ service cloud.firestore {
 <div id="doc_receta" class="doc-panel" hidden>
   <div class="header" style="text-align:center;border-bottom:2.5px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
     <div class="logo-box">
-      <img src="./assets/logo-medicaciudad.png" alt="Logo Hospital Médica de la Ciudad" id="rx_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;">
+      <img src="./logo-mediswift.png" alt="Logo Institucional MediSwift" id="rx_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;">
     </div>
     <div class="hospital-info" id="rx_hospital_info">
       <h2 class="h-name" style="margin:4px 0 0;font-size:16pt;font-weight:700;color:#1F4E79;">HOSPITAL MÉDICA DE LA CIUDAD</h2>
@@ -6636,7 +7088,7 @@ service cloud.firestore {
     <strong><i data-lucide="panel-right" class="ico" aria-hidden="true"></i> Herramientas</strong>
     <div class="sb-head-actions">
       <span class="sb-head-meta">Lucide MIT</span>
-      <button type="button" class="sb-collapse-btn" onclick="toggleToolsPanel()" title="Ocultar panel" aria-label="Ocultar panel de herramientas">☰</button>
+      <button type="button" class="sb-collapse-btn" onclick="toggleToolsPanel()" title="Ocultar panel" aria-label="Ocultar panel de herramientas"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg></button>
     </div>
   </div>
 
@@ -6761,11 +7213,17 @@ service cloud.firestore {
       <button type="button" class="btn-ui muted" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);" onclick="cerrarEditorResumen()">Cerrar dual</button>
     </div>
   </div>
-  <div class="rdp-body">
-    <div class="rdp-actions">
-      <button type="button" class="btn-ui soft-blue" onclick="rellenarEditorResumen('auto')">Desde HC (auto)</button>
-      <button type="button" class="btn-ui soft-teal" onclick="rellenarEditorResumen('blank')">Desde cero</button>
-      <button type="button" class="btn-ui primary" id="rm_btn_ai" onclick="sintetizarResumenIa()">Síntesis con IA</button>
+  <div class="rdp-body"><div class="rdp-actions">
+      <button type="button" class="btn-ui soft-blue" onclick="rellenarEditorResumen('auto')" title="Generar borrador automático desde la historia clínica">Desde HC (auto)</button>
+      <button type="button" class="btn-ui soft-teal" id="rm_btn_elaborar" onclick="elaborarSintesisConRedaccionGuardada()" title="Elaborar y enriquecer síntesis integrando sus modificaciones guardadas">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+        Elaborar desde guardado
+      </button>
+      <button type="button" class="btn-ui primary" id="rm_btn_ai" onclick="sintetizarResumenIa()" title="Síntesis clínica avanzada (con IA o motor especializado)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+        Síntesis con IA
+      </button>
+      <button type="button" class="btn-ui muted" onclick="rellenarEditorResumen('blank')" title="Empezar plantilla en blanco">Desde cero</button>
     </div>
     <label for="rm_editor" style="font-size:11px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.3px;">Texto del resumen (se autoguarda al escribir)</label>
     <div class="rm-fmt-bar" id="rm_fmt_bar" role="toolbar" aria-label="Formato de texto del resumen">
@@ -6773,7 +7231,7 @@ service cloud.firestore {
       <button type="button" class="rm-fmt-btn" data-cmd="italic" title="Cursiva (Ctrl+I)"><i>K</i></button>
       <button type="button" class="rm-fmt-btn" data-cmd="underline" title="Subrayado (Ctrl+U)"><u>S</u></button>
       <span class="rm-fmt-sep" aria-hidden="true"></span>
-      <button type="button" class="rm-fmt-btn" data-cmd="insertUnorderedList" title="Viñetas">•</button>
+      <button type="button" class="rm-fmt-btn" data-cmd="insertUnorderedList" title="Viñetas"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><circle cx="4" cy="6" r="1.5" fill="currentColor"></circle><circle cx="4" cy="12" r="1.5" fill="currentColor"></circle><circle cx="4" cy="18" r="1.5" fill="currentColor"></circle></svg></button>
       <button type="button" class="rm-fmt-btn" data-cmd="insertOrderedList" title="Numeración">1.</button>
       <span class="rm-fmt-sep" aria-hidden="true"></span>
       <button type="button" class="rm-fmt-btn" data-cmd="justifyLeft" title="Alinear a la izquierda">Izq</button>
@@ -6807,7 +7265,7 @@ service cloud.firestore {
 <div id="resumen_export_host" hidden aria-hidden="true" style="position:absolute;left:-9999px;top:0;width:800px;background:#fff;">
   <div id="print-area-resumen" style="padding:16px 18px;font-family:Arial,Helvetica,sans-serif;color:#222;font-size:12.5px;line-height:1.45;">
     <div class="header" style="text-align:center;border-bottom:2px solid #1F4E79;padding-bottom:8px;margin-bottom:12px;">
-      <div class="logo-box"><img id="rm_logo" src="./assets/logo-medicaciudad.png" alt="Logo Hospital Médica de la Ciudad" style="height:90px;max-height:98px;width:auto;max-width:340px;object-fit:contain;"></div>
+      <div class="logo-box"><img id="rm_logo" src="./logo-mediswift.png" alt="Logo Institucional MediSwift" style="height:90px;max-height:98px;width:auto;max-width:340px;object-fit:contain;"></div>
       <h2 style="color:#1F4E79;font-size:16px;letter-spacing:1px;margin:4px 0 0;">RESUMEN MÉDICO</h2>
     </div>
     <div id="rm_body" style="white-space:pre-wrap;"></div>
@@ -7181,6 +7639,20 @@ function updateNavChrome() {
   } catch (e) {}
 }
 
+function switchConfigTab(tabId) {
+  tabId = tabId || 'medico';
+  document.querySelectorAll('.as-cfg-tab-btn').forEach(function(b) {
+    var active = b.getAttribute('data-tab') === tabId;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.querySelectorAll('.as-cfg-tab-pane').forEach(function(p) {
+    p.style.display = p.id === 'as_cfg_pane_' + tabId ? 'block' : 'none';
+  });
+  try { localStorage.setItem('ache_cfg_active_tab', tabId); } catch (e) {}
+}
+window.switchConfigTab = switchConfigTab;
+
 function irAConfiguracion() {
   try { cerrarConfigNube(); } catch (e) {}
   try { cerrarPublicar(); } catch (e) {}
@@ -7190,6 +7662,7 @@ function irAConfiguracion() {
     try { if (typeof refreshConfigStats === 'function') refreshConfigStats(); } catch (e) {}
     try { if (window.AcheSession && typeof AcheSession.refreshConfigUi === 'function') AcheSession.refreshConfigUi(); } catch (e) {}
     try { if (window.AcheMedicos && typeof AcheMedicos.refreshConfigSummary === 'function') AcheMedicos.refreshConfigSummary(); } catch (e) {}
+    try { switchConfigTab(localStorage.getItem('ache_cfg_active_tab') || 'medico'); } catch (e) {}
   }
 }
 
@@ -7459,7 +7932,7 @@ function toggleModoClinico(mode) {
   const next = mode || (cur === 'completa' ? 'rapida' : 'completa');
   setUiPrefs({ modoClinico: next });
   aplicarModoClinico();
-  toast(next === 'rapida' ? '⚡ Modo Consulta Rápida activo' : '📋 Modo Consulta Completa');
+  toast(next === 'rapida' ? 'Modo Consulta Rápida activo' : 'Modo Consulta Completa');
 }
 
 function aplicarModoClinico() {
@@ -7469,7 +7942,9 @@ function aplicarModoClinico() {
 
   const btn = document.getElementById('btn_modo_clinico');
   if (btn) {
-    btn.textContent = isRapida ? '⚡ Consulta rápida' : '📋 Completa';
+    btn.innerHTML = isRapida
+      ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>Consulta rápida'
+      : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>Completa';
     btn.style.background = isRapida ? '#e1f5fe' : '#ffffff';
     btn.style.color = isRapida ? '#0288d1' : '#1F4E79';
   }
@@ -8910,7 +9385,7 @@ function toggleModoPrefill() {
 
   const btnM = document.getElementById('btn_modo_prefill');
   if (btnM) {
-    btnM.textContent = '📌 Seleccionando… (clic otra vez para salir)';
+    btnM.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M12 2a3 3 0 0 0-3 3v7l-2 2v2h6v5l1 1 1-1v-5h6v-2l-2-2V5a3 3 0 0 0-3-3z"></path></svg>Seleccionando… (clic otra vez para salir)';
     btnM.style.background = '#e65100';
     btnM.style.color = '#fff';
   }
@@ -8937,7 +9412,7 @@ function cancelarModoPrefill() {
   setPrefillUiVisible(false);
   const btnM = document.getElementById('btn_modo_prefill');
   if (btnM) {
-    btnM.textContent = 'Prefill del médico';
+    btnM.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Prefill del médico';
     btnM.style.background = '';
     btnM.style.color = '';
   }
@@ -9735,7 +10210,7 @@ function renderCIETags() {
   if (!box) return;
   box.innerHTML = cieSeleccionados.map(x =>
     '<span class="cie-tag">' + x.c + ' ' + x.n +
-    ' <button type="button" title="Quitar" onclick="quitarCIE(\'' + x.c.replace(/'/g,"\\'") + '\')">×</button></span>'
+    ' <button type="button" title="Quitar" onclick="quitarCIE(\'' + x.c.replace(/'/g,"\\'") + '\')"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></span>'
   ).join('');
   const ta = document.getElementById('dx_textarea') || document.querySelector('[name="dx"]');
   if (ta) {
@@ -10364,6 +10839,7 @@ function toggleAsegFields() {
   const extra = document.getElementById('aseg_extra');
   const q = document.getElementById('qualitas_extra');
   const c = document.getElementById('chubb_extra');
+  const pm = document.getElementById('pemex_extra');
   if (!extra) return;
   // Sin campos de siniestro/póliza en atención privada o particular
   const sinCamposAseg = !v || v === 'consulta_privada' || v === 'particular' || v === 'Particular';
@@ -10374,6 +10850,7 @@ function toggleAsegFields() {
   extra.style.display = 'block';
   if (q) q.style.display = (v === 'qualitas') ? 'grid' : 'none';
   if (c) c.style.display = (v === 'chubb') ? 'grid' : 'none';
+  if (pm) pm.style.display = (v === 'pemex') ? 'grid' : 'none';
 }
 
 function nombreCompletoDesdeForm() {
@@ -11294,7 +11771,8 @@ async function syncCloudHistorial() {
     }
   }
 
-  // 2. Obtener de patients (Colección principal de MediSwift)
+  // 2. Obtener de patients (Colección principal de MediSwift — requiere sesión autenticada no anónima)
+  if (ctx.auth && ctx.auth.currentUser && !ctx.auth.currentUser.isAnonymous) {
   try {
     const snapMedi = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, 'patients'));
     snapMedi.forEach(d => {
@@ -11306,6 +11784,7 @@ async function syncCloudHistorial() {
     });
   } catch (eMedi) {
     console.warn('syncCloudHistorial MediSwift /patients fetch:', eMedi);
+  }
   }
 
   // 3. Fusionar también expedientes del localStorage hc_historial_v1 y mediswift_patients si existen
@@ -11726,7 +12205,7 @@ async function renderGestorAseguradoras() {
         </div>
         ${hasTemplate ? `
           <div style="font-size:10.5px;background:#f8fafc;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;color:#334155;">
-            📎 <b>${escapeHtml(meta.name || a.id + '.pdf')}</b> ${meta.size ? '(' + Math.round(meta.size / 1024) + ' KB)' : ''}
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg><b>${escapeHtml(meta.name || a.id + '.pdf')}</b> ${meta.size ? '(' + Math.round(meta.size / 1024) + ' KB)' : ''}
           </div>
         ` : `
           <div style="font-size:10.5px;color:#94a3b8;font-style:italic;">
@@ -11735,21 +12214,21 @@ async function renderGestorAseguradoras() {
         `}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid #f1f5f9;">
           <button type="button" class="btn-ui soft-blue" onclick="adjuntarPlantillaAseguradoraDirecta('${safeId}')" style="font-size:11px;padding:4px 8px;font-weight:700;">
-            📎 Adjuntar
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>Adjuntar
           </button>
           ${hasTemplate ? `
             <button type="button" class="btn-ui soft-green" onclick="verPreviewPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;">
-              👁️ Ver
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>Ver
             </button>
             <button type="button" class="btn-ui muted" onclick="descargarPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;" title="Descargar plantilla">
-              ⬇️
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             </button>
             <button type="button" class="btn-ui muted" onclick="quitarPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;color:#b45309;" title="Quitar solo la plantilla, conserva la aseguradora">
               Quitar plantilla
             </button>
           ` : ''}
           <button type="button" class="btn-ui muted" onclick="eliminarAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;color:#b71c1c;font-weight:700;margin-left:auto;" title="Eliminar aseguradora del catálogo y su plantilla">
-            🗑️ Eliminar
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Eliminar
           </button>
         </div>
       </div>
@@ -11831,7 +12310,7 @@ function updateEliminarAsegButtonState() {
   btn.disabled = n === 0;
   btn.style.opacity = n === 0 ? '0.55' : '1';
   btn.style.cursor = n === 0 ? 'not-allowed' : 'pointer';
-  btn.textContent = n > 0 ? `🗑️ Eliminar seleccionadas (${n})` : '🗑️ Eliminar seleccionadas';
+  btn.textContent = n > 0 ? `Eliminar seleccionadas (${n})` : 'Eliminar seleccionadas';
   const master = document.getElementById('chk_aseg_master');
   if (master) {
     const all = document.querySelectorAll('.chk-aseg-row');
@@ -12363,28 +12842,22 @@ function setHistorialActivo(hist) {
   const payloadStr = JSON.stringify(_cachedHistorial);
   let saved = false;
   try {
+    localStorage.removeItem('hc_historial_v1');
     localStorage.setItem('hc_historial', payloadStr);
-    localStorage.setItem('hc_historial_v1', payloadStr);
     saved = true;
   } catch (e) {
-    console.warn('setHistorialActivo localStorage direct write failed, trying fallback', e);
-  }
-  // Respaldo multi-nivel si localStorage falló o se bloqueó
-  if (!saved && typeof storageSet === 'function') {
+    // Si excede la cuota de 5MB de localStorage, guardar los 120 expedientes más recientes sin duplicar clave
     try {
-      storageSet('hc_historial', payloadStr);
-      storageSet('hc_historial_v1', payloadStr);
-      saved = true;
-    } catch (e2) {}
-  }
-  if (!saved) {
-    // Si aún así no cupo completo, intentar guardar versión compacta de los últimos 50
-    try {
-      const compact = _cachedHistorial.slice(0, 50);
+      localStorage.removeItem('hc_historial_v1');
+      const compact = _cachedHistorial.slice(0, 120);
       localStorage.setItem('hc_historial', JSON.stringify(compact));
       saved = true;
-    } catch (e3) {
-      console.warn('setHistorialActivo compact write failed', e3);
+    } catch (e2) {
+      try {
+        const ultraCompact = _cachedHistorial.slice(0, 50);
+        localStorage.setItem('hc_historial', JSON.stringify(ultraCompact));
+        saved = true;
+      } catch (e3) {}
     }
   }
 }
@@ -12645,7 +13118,7 @@ function renderPapelera() {
     html += '<div style="font-weight:800;color:#9a3412;font-size:14px;">' + escapeHtml(g.nombre) +
       ' <span style="font-size:11px;font-weight:700;color:#78716c;">(' + g.items.length + ' doc.)</span></div>';
     html += '<button type="button" class="btn-ui soft-green" style="font-size:11px;padding:4px 10px;" data-papelera-act="restore-patient" data-patient-key="' +
-      escapeHtml(g.key) + '">♻️ Restaurar todo el paciente</button>';
+      escapeHtml(g.key) + '"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>Restaurar todo el paciente</button>';
     html += '</div>';
     g.items.forEach(item => {
       const days = diasRestantesPapelera(item);
@@ -12662,7 +13135,7 @@ function renderPapelera() {
       html += '</div>';
       html += '<span class="pr-days">' + (days > 0 ? (days + ' día(s) restantes') : 'Vence hoy / purga') + '</span>';
       html += '<button type="button" class="btn-ui soft-green" style="font-size:11.5px;font-weight:700;" data-papelera-act="restore" data-doc-id="' +
-        escapeHtml(String(item.id)) + '">♻️ Restaurar</button>';
+        escapeHtml(String(item.id)) + '"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>Restaurar</button>';
       html += '</div>';
     });
     html += '</div>';
@@ -14297,7 +14770,7 @@ function updateMultiDeleteButtonState() {
     totalIdsCount += ids.length;
   });
 
-  btn.textContent = totalIdsCount > 0 ? ('🗑 A papelera (' + totalIdsCount + ')') : '🗑 A papelera (0)';
+  btn.textContent = totalIdsCount > 0 ? ('A papelera (' + totalIdsCount + ')') : 'A papelera (0)';
   if (totalIdsCount > 0) {
     btn.disabled = false;
     btn.style.opacity = '1';
@@ -14539,8 +15012,8 @@ function renderHistorial() {
             <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Consultar última atención">
               Abrir
             </button>
-            <button type="button" class="btn-ui primary" data-hist-act="nueva-hc" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Nueva HC con ficha del paciente">
-              ＋ Nueva HC
+            <button type="button" class="btn-ui primary" data-hist-act="nueva-hc" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:4px;" title="Nueva HC con ficha del paciente">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Nueva HC
             </button>
             <button type="button" class="btn-ui muted" data-hist-act="previa" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Ver todas las atenciones previas">
               Previa (${g.items.length})
@@ -14802,7 +15275,7 @@ function actualizarPreviaFormatoHospital() {
   if (hex && hex.value !== color) hex.value = color;
   const addr = document.getElementById('designer_inst_address')?.value || '';
   const clues = document.getElementById('designer_inst_clues')?.value || 'BCSMS000720';
-  const logo = document.getElementById('designer_logo_url')?.value || './assets/logo-medicaciudad.png';
+  const logo = document.getElementById('designer_logo_url')?.value || './logo-mediswift.png';
 
   const pvName = document.getElementById('designer_pv_name');
   if (pvName) {
@@ -14897,7 +15370,8 @@ function guardarTemaSeleccionado() {
     const instName = document.getElementById('designer_inst_name')?.value;
     if (instName && window.AcheInstituciones && typeof window.AcheInstituciones.getInstitutions === 'function') {
       const list = window.AcheInstituciones.getInstitutions();
-      const active = window.AcheInstituciones.getActive();
+      const activeRef = window.AcheInstituciones.getActive();
+      const active = (activeRef && list.find(x => x.id === activeRef.id)) || list[0];
       if (active) {
         active.name = instName;
         active.address = document.getElementById('designer_inst_address')?.value || active.address;
@@ -16629,7 +17103,8 @@ function startPacientesListenerIfNeeded() {
       onErr(e);
     }
 
-    // Listener en tiempo real para MediSwift (/patients)
+    // Listener en tiempo real para MediSwift (/patients — solo usuario autenticado no anónimo)
+    if (typeof fbAuth !== 'undefined' && fbAuth && fbAuth.currentUser && !fbAuth.currentUser.isAnonymous) {
     try {
       pacientesMediUnsub = mods.onSnapshot(
         mods.collection(db, 'patients'),
@@ -16651,6 +17126,7 @@ function startPacientesListenerIfNeeded() {
       );
     } catch (eMedi) {
       console.warn('startPacientesListener MediSwift /patients:', eMedi);
+    }
     }
   }).catch(err => console.warn('startPacientesListener', err));
 }
@@ -16723,6 +17199,8 @@ async function syncPatientToCloud(entry, opts) {
     const { db, mods } = ctx;
     const docId = String(entry.id);
     const rev = Number(entry.rev) || Date.now();
+    window._swiftsLastSeenRev = window._swiftsLastSeenRev || {};
+    window._swiftsLastSeenRev[docId] = Math.max(window._swiftsLastSeenRev[docId] || 0, rev);
     const payload = {
       id: docId,
       fecha: entry.fecha || localISODate(),
@@ -16800,9 +17278,11 @@ async function syncPatientToCloud(entry, opts) {
         updatedAt: mods.serverTimestamp(),
         lastModifiedAt: new Date().toISOString()
       };
-      await mods.setDoc(mods.doc(db, 'patients', docId), mediDoc, { merge: true });
+      if (typeof fbAuth !== 'undefined' && fbAuth && fbAuth.currentUser && !fbAuth.currentUser.isAnonymous) {
+        await mods.setDoc(mods.doc(db, 'patients', docId), mediDoc, { merge: true });
+      }
     } catch (eMed) {
-      console.warn('Error syncing directly to /patients:', eMed);
+      // Silenciar cuando la sesión es local/anónima y usa hc_workspaces
     }
 
     try { setCloudStatus('conectado'); } catch (e) {}
@@ -17289,7 +17769,7 @@ function applyRolRecepcionUI() {
   const btnNavMenu = document.getElementById('btn_nav_menu');
   if (btnNavMenu) btnNavMenu.style.display = locked ? 'none' : '';
   const btnVolver = document.getElementById('btn_volver_medico');
-  if (btnVolver) btnVolver.textContent = locked ? 'Equipo fijado' : '← Salir de cola';
+  if (btnVolver) btnVolver.textContent = locked ? 'Equipo fijado' : 'Salir de cola';
   // Fijar: visible solo si NO está fijado
   const btnFijar = document.getElementById('btn_fijar_recepcion');
   if (btnFijar) btnFijar.style.display = locked ? 'none' : '';
@@ -17324,7 +17804,7 @@ function liberarPcRecepcion() {
     if (el) el.style.display = '';
   });
   const btnVolver = document.getElementById('btn_volver_medico');
-  if (btnVolver) btnVolver.textContent = '← Salir de cola';
+  if (btnVolver) btnVolver.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Salir de cola';
   const btnFijar = document.getElementById('btn_fijar_recepcion');
   if (btnFijar) btnFijar.style.display = '';
   setAppView('documento', { force: true });
@@ -18362,6 +18842,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // CIE-10 completo (724 KB) solo cuando el médico busca, no al abrir la app
   try {
     if (typeof depurarCIE10ListaEspanol === 'function') depurarCIE10ListaEspanol();
+    if (typeof filtrarCIE === 'function') filtrarCIE(true, true);
   } catch (e) {}
 
   // Prellenados del médico
@@ -18849,7 +19330,7 @@ function renderShortcutsEditor() {
       '</div>' +
       '<div style="display:flex;gap:6px;">' +
       '<button type="button" data-act="assign" data-id="' + d.id + '">' + (listening ? '…' : 'Asignar') + '</button>' +
-      '<button type="button" class="danger" data-act="clear" data-id="' + d.id + '" title="Quitar atajo">✕</button>' +
+      '<button type="button" class="danger" data-act="clear" data-id="' + d.id + '" title="Quitar atajo"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
       '</div></div>'
     );
   }).join('');
@@ -19396,21 +19877,23 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
     }, 900);
   };
 
-  /* 2. Atajos de Teclado Alt + 1..7 */
+  /* 2. Atajos de Teclado Alt+Shift+1..7 (y Alt+5..7 directo) para secciones clínicas sin colisionar con Alt+1..4 */
   window.addEventListener('keydown', function (e) {
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
-    var map = {
-      '1': 'as_sec_ficha',
-      '2': 'as_sec_motivo',
-      '3': 'as_sec_antecedentes',
-      '4': 'as_sec_signos',
-      '5': 'as_sec_ef',
-      '6': 'as_sec_dx',
-      '7': 'as_sec_plan'
+    var codeMap = {
+      'Digit1': 'as_sec_ficha',
+      'Digit2': 'as_sec_motivo',
+      'Digit3': 'as_sec_antecedentes',
+      'Digit4': 'as_sec_signos',
+      'Digit5': 'as_sec_ef',
+      'Digit6': 'as_sec_dx',
+      'Digit7': 'as_sec_plan'
     };
-    if (map[e.key]) {
+    var targetSec = codeMap[e.code];
+    if (!targetSec) return;
+    if (e.shiftKey || e.code === 'Digit5' || e.code === 'Digit6' || e.code === 'Digit7') {
       e.preventDefault();
-      window.saltarASeccionClinica(map[e.key]);
+      window.saltarASeccionClinica(targetSec);
     }
   });
 
@@ -19420,7 +19903,10 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
     '.faringo': 'Faringe hiperémica con amígdalas eutróficas, presencia de exudado blanquecino no confluente, úvula central y simétrica, sin datos de compromiso de la vía aérea.',
     '.abdomen': 'Abdomen plano, blando, depresible, dolor leve a la palpación media en marco colónico, sin datos de irritación peritoneal, signos de Murphy y McBurney negativos, ruidos peristálticos presentes de buen tono y frecuencia.',
     '.control': 'Paciente acude a consulta de control y seguimiento. Refiere evolución clínica favorable con apego terapéutico adecuado. Niega sintomatología agregada, datos de alarma o efectos adversos a medicamentos.',
-    '.trauma': 'Paciente consciente, alerta, escala de Glasgow 15 puntos. Sin compromiso cardiorrespiratorio evidente. Zona de contusión con dolor a la palpación, arcos de movilidad conservados, sin deformidades óseas evidentes, pulsos distales conservados.'
+    '.trauma': 'Paciente consciente, alerta, escala de Glasgow 15 puntos. Sin compromiso cardiorrespiratorio evidente. Zona de contusión con dolor a la palpación, arcos de movilidad conservados, sin deformidades óseas evidentes, pulsos distales conservados.',
+    '.neuro': 'Alerta, orientado en persona, tiempo y espacio (Glasgow 15/15). Pares craneales I-XII íntegros. Fuerza muscular 5/5 y sensibilidad conservada en las 4 extremidades. Reflejos osteotendinosos normoactivos (++), sin signos meníngeos ni focalización neurológica.',
+    '.cardio': 'Ruidos cardiacos rítmicos de buen tono e intensidad, sin soplos, frotes ni galope. Campos pulmonares limpios y bien ventilados sin síndrome pleuropulmonar. Pulsos periféricos sincrónicos y simétricos, sin edema de miembros inferiores.',
+    '.alta': 'Paciente hemodinámicamente estable, afebril, tolerando vía oral y deambulando sin complicaciones. Se explican ampliamente datos de alarma para acudir a urgencias de inmediato y se entrega receta e indicaciones médicas por escrito.'
   };
 
   function checkAndExpandSnippet(ta) {
@@ -19450,18 +19936,73 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
     }
   });
 
+  var _lastFocusedClinicalInput = null;
+  document.addEventListener('focusin', function (e) {
+    if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text')) && e.target.closest('#print-area')) {
+      _lastFocusedClinicalInput = e.target;
+    }
+  });
+
+  window.insertarSnippetClinico = function (code, targetFieldName) {
+    var text = CLINICAL_SNIPPETS[code];
+    if (!text) return;
+    var el = _lastFocusedClinicalInput;
+    if (!el || !document.body.contains(el)) {
+      el = document.querySelector('#print-area textarea[name="' + (targetFieldName || 'habitus') + '"]') ||
+           document.querySelector('#print-area textarea[name="padecimiento"]') ||
+           document.querySelector('#print-area textarea');
+    }
+    if (el) {
+      el.value = el.value ? (el.value.trim() + ' ' + text) : text;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.focus();
+      if (typeof toast === 'function') toast('Macro insertada: ' + code);
+    }
+    var m = document.getElementById('ache_snippets_modal_backdrop');
+    if (m) m.remove();
+  };
+
   window.mostrarModalSnippets = function () {
-    var msg = "⚡ MACROS Y SNIPPETS MÉDICOS DE ACHE-SWIFT:\n\n" +
-      "Escriba cualquiera de estos códigos y presione Espacio o Enter:\n\n" +
-      "• .efnormal -> Exploración física general normal completa\n" +
-      "• .faringo  -> Faringitis / exploración faríngea típica\n" +
-      "• .abdomen  -> Exploración abdominal sin datos de irritación\n" +
-      "• .control  -> Paciente en consulta de control y evolución favorable\n" +
-      "• .trauma   -> Valoración de traumatismo leve con Glasgow 15\n\n" +
-      "Atajos de secciones:\n" +
-      "Alt+1: Ficha | Alt+2: Motivo | Alt+3: Antecedentes\n" +
-      "Alt+4: Signos | Alt+5: Exploración | Alt+6: CIE-10 | Alt+7: Plan/Tx";
-    alert(msg);
+    var existing = document.getElementById('ache_snippets_modal_backdrop');
+    if (existing) { existing.remove(); return; }
+    var items = [
+      { code: '.efnormal', title: 'Exploración Física General Normal', target: 'habitus' },
+      { code: '.faringo', title: 'Exploración Faríngea / Faringoamigdalitis', target: 'ef_cabeza' },
+      { code: '.abdomen', title: 'Exploración Abdominal sin Irritación', target: 'ef_abd' },
+      { code: '.neuro', title: 'Exploración Neurológica Íntegra (Glasgow 15)', target: 'ef_neuro' },
+      { code: '.cardio', title: 'Exploración Cardiopulmonar Normal', target: 'ef_cv' },
+      { code: '.control', title: 'Nota de Control y Evolución Favorable', target: 'padecimiento' },
+      { code: '.trauma', title: 'Valoración de Traumatismo Leve', target: 'ef_ext' },
+      { code: '.alta', title: 'Nota / Plan de Egreso y Datos de Alarma', target: 'plan' }
+    ];
+    var backdrop = document.createElement('div');
+    backdrop.id = 'ache_snippets_modal_backdrop';
+    backdrop.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);';
+    var rowsHtml = items.map(function (it) {
+      return '<div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">' +
+            '<code style="background:#0B2F64;color:#fff;padding:2px 7px;border-radius:5px;font-weight:700;font-size:11px;">' + it.code + '</code>' +
+            '<strong style="font-size:12px;color:#0f172a;">' + it.title + '</strong>' +
+          '</div>' +
+          '<p style="margin:0;font-size:11px;color:#475569;line-height:1.35;">' + CLINICAL_SNIPPETS[it.code] + '</p>' +
+        '</div>' +
+        '<button type="button" onclick="window.insertarSnippetClinico(\'' + it.code + '\', \'' + it.target + '\')" style="background:#1F4E79;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">Insertar</button>' +
+      '</div>';
+    }).join('');
+    backdrop.innerHTML =
+      '<div style="background:#fff;border-radius:12px;max-width:680px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 20px 45px rgba(0,0,0,0.28);overflow:hidden;border:1px solid #cbd5e1;">' +
+        '<div style="background:linear-gradient(90deg,#0B2F64,#1F4E79);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;">' +
+          '<div>' +
+            '<h3 style="margin:0;font-size:14px;font-weight:800;">Macros y Textos Rápidos Clínicos (SmartPhrases)</h3>' +
+            '<p style="margin:2px 0 0;font-size:11px;opacity:0.85;">Escriba el código + Espacio en cualquier campo o pulse «Insertar» para aplicarlo en 1 clic</p>' +
+          '</div>' +
+          '<button type="button" onclick="document.getElementById(\'ache_snippets_modal_backdrop\').remove()" style="background:rgba(255,255,255,0.15);border:none;color:#fff;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer;">Cerrar</button>' +
+        '</div>' +
+        '<div style="padding:14px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">' + rowsHtml + '</div>' +
+      '</div>';
+    backdrop.addEventListener('click', function (e) { if (e.target === backdrop) backdrop.remove(); });
+    document.body.appendChild(backdrop);
   };
 
   /* 4. Autoguardado Asíncrono no intrusivo con Debounce */
@@ -19703,6 +20244,89 @@ function guardarYEmitirSolicitudImagen() {
   }
 }
 
+</script>
+<script src="./swifts-clinical-core.js"></script>
+
+<!-- Barra Fija Inferior Móvil (<768px, Zero-Emoji) -->
+<nav id="mobile_bottom_bar" class="no-print" aria-label="Acciones rápidas móviles">
+  <button type="button" class="mobile-bottom-btn primary" onclick="guardarLocal()" title="Guardar">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+      <polyline points="17 21 17 13 7 13 7 21"></polyline>
+      <polyline points="7 3 7 8 15 8"></polyline>
+    </svg>
+    <span>Guardar</span>
+  </button>
+  <button type="button" class="mobile-bottom-btn" onclick="window.print()" title="Imprimir">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="6 9 6 2 18 2 18 9"></polyline>
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+      <rect x="6" y="14" width="12" height="8"></rect>
+    </svg>
+    <span>Imprimir</span>
+  </button>
+  <button type="button" class="mobile-bottom-btn" onclick="const s = document.getElementById('cie_search'); if (s) { s.scrollIntoView({behavior:'smooth'}); s.focus(); }" title="CIE-10">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+    <span>CIE-10</span>
+  </button>
+  <button type="button" class="mobile-bottom-btn" onclick="mostrarModalSnippets()" title="Macros">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+    </svg>
+    <span>Macros</span>
+  </button>
+  <button type="button" class="mobile-bottom-btn" onclick="toggleMobileDrawer(true)" title="Pacientes">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+      <circle cx="9" cy="7" r="4"></circle>
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+    </svg>
+    <span>Pacientes</span>
+  </button>
+</nav>
+
+<script>
+  function toggleMobileDrawer(open) {
+    const shouldOpen = typeof open === 'boolean' ? open : !document.body.classList.contains('mobile-drawer-open');
+    document.body.classList.toggle('mobile-drawer-open', shouldOpen);
+    if (shouldOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+  }
+  window.toggleMobileDrawer = toggleMobileDrawer;
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const rail = document.querySelector('.app-left-rail');
+    if (rail) {
+      rail.addEventListener('click', function(e) {
+        if (window.innerWidth <= 768) {
+          const btn = e.target.closest('button, .lr-item, .lr-patient-item, a');
+          if (btn && (!btn.id || !btn.id.includes('toggle'))) {
+            toggleMobileDrawer(false);
+          }
+        }
+      });
+    }
+
+    // Actualizar título del documento en cabecera móvil al cambiar paciente o título
+    function updateMobileDocTitle() {
+      const mobTitle = document.getElementById('mobile_doc_title');
+      const patNameEl = document.getElementById('dcb_patient_name') || document.querySelector('input[name="nombre"]');
+      if (mobTitle) {
+        const docName = (document.getElementById('lr_sel_tipo_doc')?.selectedOptions?.[0]?.text) || 'HC';
+        const patName = patNameEl ? (patNameEl.value || patNameEl.textContent || '').trim() : '';
+        mobTitle.textContent = patName ? `· ${patName} (${docName})` : `· ${docName}`;
+      }
+    }
+    setInterval(updateMobileDocTitle, 2000);
+    updateMobileDocTitle();
+  });
 </script>
 </body>
 </html>

@@ -126,7 +126,28 @@
     return String(ed.value || '').trim();
   }
 
-  function buildSintesisIaParagraphs() {
+  function isDefaultTemplateText(text) {
+    if (!text) return true;
+    const t = String(text).toLowerCase();
+    return t.includes('[nombre]') || t.includes('[describir]') || t.includes('(complete la historia clínica') || t.includes('[femenino/masculino]');
+  }
+
+  function getStoredDoctorDraft() {
+    const fromEditor = getResumenEditorPlainText();
+    if (fromEditor && fromEditor.trim().length > 35 && !isDefaultTemplateText(fromEditor)) {
+      return fromEditor.trim();
+    }
+    const draft = loadResumenDraft();
+    if (draft && draft.text && draft.text.trim()) {
+      const clean = String(draft.text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (clean.length > 35 && !isDefaultTemplateText(clean)) {
+        return clean;
+      }
+    }
+    return '';
+  }
+
+  function buildSintesisIaParagraphs(userDraftText) {
     const g = getResumenField;
     const nombre = (typeof global.nombreCompletoDesdeForm === 'function' ? global.nombreCompletoDesdeForm() : '') || 'Paciente';
     const edad = g('edad') || 'no especificada';
@@ -175,6 +196,46 @@
       }
     } catch (e) {}
 
+    const cie = g('cie10') || g('cie') || '';
+    const rawDraft = userDraftText || getStoredDoctorDraft();
+
+    // Si el médico tiene redacción o modificaciones guardadas, sintetizar y elaborar SOBRE esa base
+    if (rawDraft && rawDraft.trim().length > 35 && !isDefaultTemplateText(rawDraft)) {
+      const draftParagraphs = paragraphsFromResumenText(rawDraft);
+      const enriched = draftParagraphs.map((para, idx) => {
+        let p = String(para || '').trim();
+        if (!p) return '';
+
+        // Detectar tipo de párrafo por contenido semántico
+        const lower = p.toLowerCase();
+        const isIntro = idx === 0 || lower.includes('paciente') || lower.includes('acude') || lower.includes('motivo') || lower.includes('atención');
+        const isExam = lower.includes('exploración') || lower.includes('signos vitales') || lower.includes('presión') || lower.includes('fc ') || lower.includes('consciente');
+        const isDx = lower.includes('diagnóstic') || lower.includes('impresión') || lower.includes('cie-10') || lower.includes('cie10');
+        const isPlan = lower.includes('plan') || lower.includes('manejo') || lower.includes('tratamiento') || lower.includes('indicaci');
+
+        // Enriquecer respetando fielmente la redacción y vocabulario del usuario
+        if (isExam && vitalsArr.length && !lower.includes('presión') && !lower.includes('vitales')) {
+          p = endsWithPeriodLocal(p) + ' Signos vitales documentados: ' + vitalsStr + '.';
+        } else if (isDx && cie && !lower.includes(cie.toLowerCase())) {
+          p = endsWithPeriodLocal(p).replace(/\.$/, '') + '; código CIE-10 ' + cie + '.';
+        } else if (isPlan && estudios && !lower.includes(estudios.toLowerCase().slice(0, 15))) {
+          p = endsWithPeriodLocal(p).replace(/\.$/, '') + '. Estudios solicitados: ' + estudios.replace(/\.$/, '') + '.';
+        }
+
+        return endsWithPeriodLocal(p);
+      }).filter(Boolean);
+
+      // Si al menos obtuvimos párrafos coherentes, asegurar la cláusula de cierre formal
+      if (enriched.length >= 2) {
+        const last = enriched[enriched.length - 1];
+        if (!last.toLowerCase().includes('se emite') && !last.toLowerCase().includes('fines')) {
+          enriched.push('Se emite el presente resumen clínico para los fines legales, médicos y administrativos que al interesado convengan.');
+        }
+        return enriched.map(s => String(s).replace(/\s+/g, ' ').trim());
+      }
+    }
+
+    // Baseline formal: cuando no hay redacción previa personalizada del médico
     const p1 = 'Se presenta paciente ' + genero.toLowerCase() + ' de ' + edad +
       ' de edad en el servicio de atención médica de Hospital Médica de la Ciudad en Mexicali, B.C., el ' + fecha +
       '. Motivo de consulta y padecimiento actual: ' +
@@ -185,7 +246,6 @@
     if (exploracion) p2 += ' Hallazgos a la exploración: ' + endsWithPeriodLocal(exploracion);
     else p2 += ' Exploración dirigida concordante con el padecimiento de base.';
 
-    const cie = g('cie10') || g('cie') || '';
     const p3 = endsWithPeriodLocal(
       'Impresión diagnóstica y problemas activos: ' + dx +
       (cie ? ('; código ' + cie) : '') +
@@ -492,34 +552,44 @@
     } catch (e) {}
   }
 
-  async function sintetizarResumenIa() {
+  async function sintetizarResumenIa(options) {
+    options = options || {};
     if (typeof global.esPcRecepcion === 'function' && global.esPcRecepcion()) return null;
     const st = document.getElementById('rm_ai_status');
     const btn = document.getElementById('rm_btn_ai');
     if (btn) { btn.disabled = true; btn.textContent = 'Sintetizando…'; }
-    if (st) st.textContent = 'Generando síntesis formal a partir de la HC…';
+    if (st) st.textContent = 'Generando síntesis formal a partir de la HC y redacción guardada…';
     toast('Sintetizando resumen médico…');
 
     try {
       let usedRemote = false;
       let paragraphs = null;
+      const baseDraft = options.baseDraft || getStoredDoctorDraft();
 
       try {
         const endpoint = localStorage.getItem('hc_ai_endpoint') || '';
         const key = localStorage.getItem('hc_ai_key') || '';
         if (endpoint && navigator.onLine) {
           const form = typeof global.getFormData === 'function' ? global.getFormData() : {};
+          const systemPrompt = baseDraft
+            ? 'Eres un médico especialista auditor que elabora resúmenes médicos oficiales en México (NOM-004-SSA3-2012).\n' +
+              'REGLA SUPREMA: El médico tratante ha modificado y personalizado previamente la redacción de este resumen clínico. ' +
+              'Debes tomar como BASE PRIMORDIAL su redacción, vocabulario, correcciones y estilo médico personal. ' +
+              'Consolida y perfecciona la síntesis integrando armónicamente los signos vitales, diagnósticos y plan actualizados ' +
+              'de la historia clínica en prosa fluida y profesional. NO elimines apreciaciones clínicas ni observaciones particulares que el médico redactó.'
+            : 'Eres un médico que redacta resúmenes clínicos formales en español de México, prosa continua, sin inventar datos. 4 párrafos: identificación/motivo, exploración/SV, diagnóstico, plan.';
+
+          const userPrompt = baseDraft
+            ? '--- REDACCIÓN / MODIFICACIONES GUARDADAS DEL MÉDICO (BASE PRINCIPAL) ---\n' + baseDraft +
+              '\n\n--- DATOS ACTUALIZADOS DE LA HISTORIA CLÍNICA (JSON) ---\n' + JSON.stringify(form).slice(0, 8000) +
+              '\n\nElabora la síntesis formal conservando y enriqueciendo fielmente la redacción y modificaciones del médico.'
+            : 'Datos de la historia clínica (JSON):\n' + JSON.stringify(form).slice(0, 12000);
+
           const payload = {
             model: localStorage.getItem('hc_ai_model') || 'default',
             messages: [
-              {
-                role: 'system',
-                content: 'Eres un médico que redacta resúmenes clínicos formales en español de México, prosa continua, sin inventar datos. 4 párrafos: identificación/motivo, exploración/SV, diagnóstico, plan.'
-              },
-              {
-                role: 'user',
-                content: 'Datos de la historia clínica (JSON):\n' + JSON.stringify(form).slice(0, 12000)
-              }
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt }
             ]
           };
           const headers = { 'Content-Type': 'application/json' };
@@ -546,7 +616,10 @@
         console.warn('[resumen] IA remota no disponible', eRemote);
       }
 
-      if (!paragraphs) paragraphs = buildSintesisIaParagraphs();
+      if (!paragraphs) {
+        // Motor clínico local enriquecido: preserva y perfecciona con base en redacción guardada
+        paragraphs = buildSintesisIaParagraphs(baseDraft);
+      }
       const text = paragraphs.join('\n\n');
       setResumenEditorText(text);
 
@@ -559,11 +632,17 @@
       }
 
       if (st) {
-        st.textContent = usedRemote
-          ? 'Síntesis con endpoint de IA configurado. Se autoguarda al editar.'
-          : 'Síntesis local formal lista. Se autoguarda al editar el recuadro.';
+        if (baseDraft) {
+          st.textContent = usedRemote
+            ? '✓ Síntesis IA elaborada tomando como base su redacción guardada. Se autoguarda al editar.'
+            : '✓ Síntesis clínica local elaborada tomando como base sus modificaciones guardadas. Se autoguarda al editar.';
+        } else {
+          st.textContent = usedRemote
+            ? 'Síntesis con endpoint de IA configurado. Se autoguarda al editar.'
+            : 'Síntesis local formal lista. Se autoguarda al editar el recuadro.';
+        }
       }
-      toast(usedRemote ? 'Resumen sintetizado con IA' : 'Resumen sintetizado (motor clínico local)');
+      toast(baseDraft ? 'Síntesis elaborada con base en su redacción' : (usedRemote ? 'Resumen sintetizado con IA' : 'Resumen sintetizado (motor clínico local)'));
       return text;
     } catch (e) {
       console.error(e);
@@ -572,6 +651,32 @@
       return null;
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = 'Síntesis con IA'; }
+    }
+  }
+
+  async function elaborarSintesisConRedaccionGuardada() {
+    if (typeof global.esPcRecepcion === 'function' && global.esPcRecepcion()) return null;
+    const st = document.getElementById('rm_ai_status');
+    const btn = document.getElementById('rm_btn_elaborar') || document.getElementById('rm_btn_ai');
+    if (btn) { btn.disabled = true; }
+    if (st) st.textContent = 'Analizando modificaciones guardadas y elaborando síntesis…';
+    toast('Elaborando resumen con base en su redacción guardada…');
+
+    try {
+      const savedDraft = getStoredDoctorDraft();
+      let text = '';
+      if (savedDraft) {
+        text = await sintetizarResumenIa({ baseDraft: savedDraft, preserveDoctorModifications: true });
+      } else {
+        text = await sintetizarResumenIa();
+      }
+      return text;
+    } catch (e) {
+      console.error('[resumen-engine] Error al elaborar desde guardado:', e);
+      toast('Error al elaborar resumen desde redacción guardada');
+      return null;
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -877,6 +982,9 @@ ${signBlock}
   global.abrirEditorResumen = abrirEditorResumen;
   global.cerrarEditorResumen = cerrarEditorResumen;
   global.rellenarEditorResumen = rellenarEditorResumen;
+  global.elaborarSintesisConRedaccionGuardada = elaborarSintesisConRedaccionGuardada;
+  global.getStoredDoctorDraft = getStoredDoctorDraft;
+  global.buildSintesisIaParagraphs = buildSintesisIaParagraphs;
   global.sintetizarResumenIa = sintetizarResumenIa;
   global.__sintetizarResumenIaEngine = sintetizarResumenIa;
   global.vistaPreviaResumenDesdeEditor = vistaPreviaResumenDesdeEditor;

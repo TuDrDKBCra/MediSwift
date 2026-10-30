@@ -35,7 +35,7 @@
     try {
       if (typeof global.ensureFirebase === 'function') {
         var fb = await global.ensureFirebase();
-        if (fb && fb.db && fb.mods) {
+        if (fb && fb.db && fb.mods && fb.auth && fb.auth.currentUser && !fb.auth.currentUser.isAnonymous) {
           var colRef = fb.mods.collection(fb.db, 'meds');
           fb.mods.onSnapshot(colRef, function (snap) {
             var list = [];

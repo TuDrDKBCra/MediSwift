@@ -1,10 +1,15 @@
-/* Portrait / small screens: overlay chrome, full-width clinical sheet.
-   Loaded after the giant inline stylesheet so these rules win. */
-@media screen and (max-width: 900px) {
+/* ==========================================================================
+   ACHE-SWIFT · ADAPTACIÓN MÓVIL Y PANTALLA VERTICAL (PORTRAIT / PWA / TABLETS)
+   Loaded after the main stylesheets to ensure responsive rules win cleanly.
+   ========================================================================== */
+
+@media screen and (max-width: 900px), screen and (orientation: portrait) and (max-width: 1024px) {
   html, body {
     overflow-x: hidden !important;
     max-width: 100% !important;
     width: 100% !important;
+    position: relative !important;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body:not(.pdf-export) {
@@ -12,32 +17,59 @@
   }
 
   body.app-view-documento:not(.pdf-export) {
-    overflow: auto !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
     height: auto !important;
     max-height: none !important;
   }
 
-  /* Left rail: off-canvas drawer, never a full-width stack on top of the form */
+  /* 1. Left Rail: Off-Canvas Drawer fluido en móvil y vertical */
   body:not(.pdf-export) .his-patient-bar.app-left-rail {
     position: fixed !important;
     left: 0 !important;
     top: 0 !important;
     bottom: 0 !important;
-    width: min(86vw, 300px) !important;
-    min-width: min(86vw, 300px) !important;
-    max-width: 300px !important;
+    width: min(88vw, 320px) !important;
+    min-width: min(88vw, 320px) !important;
+    max-width: 320px !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
-    z-index: 80 !important;
+    z-index: 1000 !important;
     transform: translateX(-105%) !important;
-    transition: transform 0.2s ease !important;
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1) !important;
     overflow-y: auto !important;
     align-items: stretch !important;
+    background: #0B1F3A !important;
+    box-shadow: none !important;
   }
+
+  /* Apertura sincronizada tanto para mobile-drawer-open como rail-open-phone */
+  body.mobile-drawer-open:not(.pdf-export) .his-patient-bar.app-left-rail,
   body.rail-open-phone:not(.pdf-export) .his-patient-bar.app-left-rail {
     transform: translateX(0) !important;
+    box-shadow: 12px 0 45px rgba(0, 0, 0, 0.65) !important;
   }
-  /* Overlay uses the full rail, not the 56px icon strip */
+
+  /* Backdrop oscuro para cerrar al tocar fuera */
+  #mobile_rail_backdrop {
+    display: none;
+    position: fixed !important;
+    inset: 0 !important;
+    background: rgba(15, 23, 42, 0.55) !important;
+    backdrop-filter: blur(2px) !important;
+    z-index: 990 !important;
+    opacity: 0;
+    transition: opacity 0.2s ease !important;
+  }
+
+  body.mobile-drawer-open #mobile_rail_backdrop,
+  body.rail-open-phone::before {
+    display: block !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* Drawer expandido en móvil: restaurar visibilidad completa de elementos */
   body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-brand,
   body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-mid,
   body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-foot,
@@ -53,44 +85,35 @@
     pointer-events: auto !important;
     overflow: visible !important;
   }
+
   body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav-btn {
     width: auto !important;
     max-width: none !important;
     min-width: 0 !important;
     height: auto !important;
     justify-content: flex-start !important;
-    padding: 8px 10px !important;
+    padding: 10px 12px !important;
   }
 
-  body.rail-open-phone::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    z-index: 70;
+  /* 2. Cabecera móvil superior con safe-area */
+  #mobile_app_header {
+    display: flex !important;
+    position: sticky !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 52px !important;
+    padding: max(env(safe-area-inset-top, 0px), 2px) 10px 0 !important;
+    background: #0B1F3A !important;
+    color: #fff !important;
+    z-index: 900 !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28) !important;
   }
 
-  .rail-reopen-fab {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    position: fixed !important;
-    left: 10px;
-    top: 10px;
-    z-index: 90 !important;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: 12px;
-    background: #0f172a;
-    color: #fff;
-    font-size: 20px;
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.35);
-  }
-  body.rail-open-phone .rail-reopen-fab {
-    display: none !important;
-  }
-
+  /* 3. Estructura principal y hoja clínica en vertical */
   body.app-view-documento .app-shell,
   body.app-view-documento.tools-collapsed .app-shell,
   .app-shell {
@@ -102,16 +125,18 @@
     height: auto !important;
     max-height: none !important;
     grid-template-columns: none !important;
-    padding: 52px 0 80px !important;
+    padding: 8px 0 96px !important;
   }
 
   body.app-view-documento .app-main {
     order: 1 !important;
     width: 100% !important;
+    max-width: 100% !important;
     height: auto !important;
     overflow: visible !important;
-    padding: 8px 8px 24px !important;
+    padding: 6px 6px 24px !important;
     grid-column: auto !important;
+    box-sizing: border-box !important;
   }
 
   body.app-view-documento .app-main .wrap,
@@ -119,45 +144,221 @@
   .app-main .wrap {
     max-width: 100% !important;
     width: 100% !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
+    margin: 0 auto 16px !important;
+    border-radius: 6px !important;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06) !important;
+    box-sizing: border-box !important;
   }
 
+  /* Hoja clínica blanca: margen y acolchado perfecto en pantallas verticales */
   #print-area {
-    padding: 10px 10px 24px !important;
+    padding: 12px 10px 96px !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
   }
 
-  /* Tools stay in the hamburger/FAB — never a 42vh slab over the sheet */
-  body.app-view-documento .doc-sidebar,
-  body.app-view-documento:not(.tools-collapsed) .doc-sidebar,
-  .doc-sidebar {
-    display: none !important;
-  }
-
-  body.app-view-documento .fab-quick,
-  body.app-view-documento:not(.tools-collapsed) .fab-quick,
-  body.app-view-documento.tools-collapsed .fab-quick {
+  /* 4. VISTA DUAL DE RESUMEN MÉDICO EN PANTALLA VERTICAL / MÓVIL (Stack fluido) */
+  body.modo-resumen-dual.app-view-documento .app-shell,
+  body.modo-resumen-dual .app-shell {
     display: flex !important;
-    right: 12px;
-    bottom: 16px;
-    z-index: 50;
+    flex-direction: column !important;
+    grid-template-columns: 1fr !important;
+    grid-template-areas: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    margin-left: 0 !important;
+    padding-bottom: 110px !important;
   }
 
-  .g2, .g3, .g4, .g6, .ne-sv-grid {
-    grid-template-columns: 1fr 1fr !important;
+  body.modo-resumen-dual .app-main {
+    grid-area: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 6px 4px 16px !important;
   }
-  .grid.g6, .g6 {
-    grid-template-columns: 1fr 1fr !important;
+
+  body.modo-resumen-dual #resumen_dual_panel {
+    grid-area: auto !important;
+    display: flex !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 540px !important;
+    max-height: none !important;
+    border-left: none !important;
+    border-top: 3px solid #0284c7 !important;
+    margin: 14px 0 36px 0 !important;
+    box-shadow: 0 -4px 22px rgba(15, 23, 42, 0.12) !important;
+    border-radius: 8px !important;
+    box-sizing: border-box !important;
+    z-index: 10 !important;
   }
-  .header .logo-box img {
-    height: 56px !important;
+
+  #resumen_dual_panel .rdp-head {
+    padding: 12px 14px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
   }
-  .header h2 {
+
+  #resumen_dual_panel .rdp-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    margin-bottom: 10px !important;
+  }
+
+  #resumen_dual_panel .rdp-actions .btn-ui {
+    flex: 1 1 calc(50% - 6px) !important;
+    min-height: 42px !important;
+    font-size: 12px !important;
+    padding: 8px 10px !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+
+  #resumen_dual_panel .rm-fmt-bar {
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 6px 4px !important;
+    gap: 3px !important;
+  }
+
+  #resumen_dual_panel #rm_editor {
+    min-height: 240px !important;
+    max-height: 60vh !important;
     font-size: 15px !important;
-    letter-spacing: 1px !important;
+    line-height: 1.6 !important;
+    padding: 14px !important;
+    box-sizing: border-box !important;
+    border-radius: 6px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
   }
 
+  #resumen_dual_panel .rdp-foot {
+    display: flex !important;
+    gap: 8px !important;
+    padding-top: 10px !important;
+  }
+
+  #resumen_dual_panel .rdp-foot .btn-ui {
+    flex: 1 !important;
+    min-height: 46px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    justify-content: center !important;
+  }
+
+  /* 5. Ergonomía táctil para formularios (prevención de auto-zoom iOS) */
+  input[type="text"], input[type="date"], input[type="time"], input[type="number"], select, textarea,
+  .field input, .field select, .field textarea,
+  .as-field input, .as-field select, .as-field textarea,
+  #print-area input, #print-area select, #print-area textarea {
+    font-size: 16px !important; /* Estándar iOS para evitar salto de zoom */
+    min-height: 42px !important;
+    padding: 6px 8px !important;
+    box-sizing: border-box !important;
+    touch-action: manipulation;
+  }
+
+  textarea {
+    min-height: 84px !important;
+    line-height: 1.45 !important;
+  }
+
+  .field label, .as-field label {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    padding: 3px 6px !important;
+  }
+
+  /* 6. Cuadrículas clínicas que no se desbordan en vertical */
+  .grid.g6, .g6, .ne-sv-grid, .as-g6, .as-sv {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6px !important;
+  }
+
+  .grid.g4, .as-g4 {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .grid.g3, .as-g3, .grid.g2, .as-g2 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .row-sys {
+    grid-template-columns: 1fr !important;
+  }
+
+  .row-sys .sys-title {
+    border-bottom: 1px solid #c5d4e3;
+    padding: 6px 8px;
+    background: #eef4f9;
+  }
+
+  .as-clinical-quick-nav {
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    display: flex !important;
+    gap: 4px;
+    padding: 6px 8px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 7. Barra fija inferior para pulgares (<900px, Zero-Emoji) */
+  #mobile_bottom_bar {
+    display: flex !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 56px !important;
+    background: #0B1F3A !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
+    z-index: 950 !important;
+    align-items: center !important;
+    justify-content: space-around !important;
+    padding: 0 4px max(env(safe-area-inset-bottom, 0px), 4px) !important;
+    box-shadow: 0 -3px 16px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  .mobile-bottom-btn {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px !important;
+    background: transparent !important;
+    border: none !important;
+    color: #e2e8f0 !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    padding: 4px 6px !important;
+    border-radius: 8px !important;
+    cursor: pointer !important;
+    min-width: 52px !important;
+    min-height: 44px !important;
+    transition: background 0.15s ease, transform 0.1s ease !important;
+  }
+
+  .mobile-bottom-btn:active {
+    transform: scale(0.94);
+    background: rgba(255, 255, 255, 0.15) !important;
+  }
+
+  .mobile-bottom-btn.primary {
+    color: #38bdf8 !important;
+  }
+
+  /* 8. Paneles secundarios y modales adaptados */
   .historial-panel,
   .config-panel,
   .recepcion-panel,
@@ -168,15 +369,18 @@
     max-width: 100% !important;
     padding-left: 12px !important;
     padding-right: 12px !important;
-    padding-top: 56px !important;
+    padding-top: 60px !important;
+    padding-bottom: 84px !important;
     box-sizing: border-box !important;
   }
+
   .historial-panel .menu-section-head,
   .historial-panel h2,
   .historial-panel .menu-section-h2 {
     padding-left: 48px !important;
     max-width: 100%;
   }
+
   .historial-panel table,
   .recepcion-panel table {
     display: block;
@@ -187,7 +391,7 @@
 
   .cloud-modal,
   .publish-modal {
-    width: min(96vw, 520px) !important;
+    width: min(96vw, 540px) !important;
     max-height: 90dvh !important;
   }
 
@@ -202,5 +406,11 @@
   }
   .field {
     border-right: none !important;
+  }
+  .header .logo-box img {
+    height: 52px !important;
+  }
+  .header h2 {
+    font-size: 14px !important;
   }
 }

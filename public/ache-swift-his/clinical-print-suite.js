@@ -30,11 +30,16 @@
         if (inst) {
           return {
             institutionName: inst.name || 'MediSwift Clinical Platform',
-            logoUrl: inst.logoUrl || './assets/logo-medicaciudad.png',
+            logoUrl: inst.logoUrl || './logo-mediswift.png',
             address: inst.address || '',
             phone: inst.phone || '',
             tagline: inst.tagline || 'Expediente Clínico Oficial',
             clues: inst.clues || 'BCSMS000720',
+            licenciaSanitaria: inst.licenciaSanitaria || '',
+            responsableSanitario: inst.responsableSanitario || '',
+            cedulaResponsable: inst.cedulaResponsable || '',
+            rfc: inst.rfc || '',
+            oid: inst.oid || '',
             accentColor: inst.accentColor || '#0B2F64',
             paperMargin: inst.paperMargin || 'normal',
             topMarginMm: Number(inst.topMarginMm) || 0
@@ -45,11 +50,16 @@
 
     return {
       institutionName: 'MediSwift Clinical Platform',
-      logoUrl: './assets/logo-medicaciudad.png',
+      logoUrl: './logo-mediswift.png',
       address: '',
       phone: '',
       tagline: 'Expediente Clínico Oficial',
       clues: 'BCSMS000720',
+      licenciaSanitaria: '',
+      responsableSanitario: '',
+      cedulaResponsable: '',
+      rfc: '',
+      oid: '',
       accentColor: '#0B2F64',
       paperMargin: 'normal',
       topMarginMm: 0
@@ -489,7 +499,9 @@
             <p style="font-size:8pt; color:#2E75B6; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
               Departamento de Laboratorio Clínico y Análisis Biológicos
             </p>
-            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">${esc(address)}${phone ? ` · Tel: ${esc(phone)}` : ''} · CLUES: ${esc(clues)}</p>
+            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">
+              ${esc(address)}${phone ? ` · Tel: ${esc(phone)}` : ''} · CLUES: ${esc(clues)}${cfg.licenciaSanitaria ? ` · Lic: ${esc(cfg.licenciaSanitaria)}` : ''}${cfg.rfc ? ` · RFC: ${esc(cfg.rfc)}` : ''}
+            </p>
           </div>
         </div>
         <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
@@ -506,6 +518,7 @@
           <div>
             <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Paciente:</span><br />
             <strong style="font-size:10.5pt; color:#0f172a;">${esc(patient.nombre)}</strong>
+            ${patient.curp ? `<br /><span style="font-size:8pt; color:#475569; font-family:monospace; font-weight:600;">CURP: ${esc(patient.curp)}</span>` : ''}
           </div>
           <div>
             <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Edad / Sexo:</span><br />
@@ -603,7 +616,9 @@
             <p style="font-size:8pt; color:#0284c7; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
               Departamento de Imagenología y Radiología Diagnóstica
             </p>
-            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">${esc(address)}${phone ? ` · Tel: ${esc(phone)}` : ''} · CLUES: ${esc(clues)}</p>
+            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">
+              ${esc(address)}${phone ? ` · Tel: ${esc(phone)}` : ''} · CLUES: ${esc(clues)}${cfg.licenciaSanitaria ? ` · Lic: ${esc(cfg.licenciaSanitaria)}` : ''}${cfg.rfc ? ` · RFC: ${esc(cfg.rfc)}` : ''}
+            </p>
           </div>
         </div>
         <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
@@ -620,6 +635,7 @@
           <div>
             <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Paciente:</span><br />
             <strong style="font-size:10.5pt; color:#0f172a;">${esc(patient.nombre)}</strong>
+            ${patient.curp ? `<br /><span style="font-size:8pt; color:#475569; font-family:monospace; font-weight:600;">CURP: ${esc(patient.curp)}</span>` : ''}
           </div>
           <div>
             <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Edad / Sexo:</span><br />

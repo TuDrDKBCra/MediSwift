@@ -169,34 +169,30 @@
     return s;
   }
 
+  function isLegacyMedicaCiudadLogo(url) {
+    return false;
+  }
+
   function getDefaultLogoSrc() {
-    return './assets/logo-medicaciudad.png';
+    return './logo-mediswift.png';
   }
 
   function getDefaults() {
     return [
       {
-        id: 'medicaciudad',
-        name: 'Hospital Médica de la Ciudad',
-        logoUrl: './assets/logo-medicaciudad.png',
-        templateId: 'hc',
-        address: 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
-        phone: 'Tel. 686 552 5220',
-        tagline: 'Urgencias 24 hrs · Mexicali, B.C.',
-        clues: 'BCSMS000720',
-        accentColor: '#1F4E79',
-        paperMargin: 'normal',
-        topMarginMm: 0,
-      },
-      {
         id: 'mediswift-general',
         name: 'MediSwift Clinical Platform',
-        logoUrl: './assets/logo-mediswift.png',
+        logoUrl: './logo-mediswift.png',
         templateId: 'hc',
         address: 'Consultorio y Hospital General',
         phone: '',
         tagline: 'Expediente Clínico Oficial',
-        clues: 'BCSMS000720',
+        clues: 'MSW-CORP-001',
+        licenciaSanitaria: '26-AM-01-001-0002',
+        responsableSanitario: 'Responsable Sanitario',
+        cedulaResponsable: '',
+        rfc: 'MSW230101ABC',
+        oid: '2.16.840.1.113883.3.215.100',
         accentColor: '#0B2F64',
         paperMargin: 'normal',
         topMarginMm: 0,
@@ -210,22 +206,6 @@
       if (raw) {
         var parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          var mcIdx = parsed.findIndex(function (x) {
-            return x.id === 'medicaciudad' || (x.name && x.name.indexOf('Médica de la Ciudad') !== -1);
-          });
-          if (mcIdx > 0) {
-            var mc = parsed.splice(mcIdx, 1)[0];
-            parsed.unshift(mc);
-          } else if (mcIdx === -1) {
-            parsed.unshift(getDefaults()[0]);
-          }
-          parsed.forEach(function (inst) {
-            if (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1)) {
-              if (!inst.logoUrl || inst.logoUrl.indexOf('mediswift') !== -1) {
-                inst.logoUrl = './assets/logo-medicaciudad.png';
-              }
-            }
-          });
           return parsed;
         }
       }
@@ -245,8 +225,7 @@
       var found = list.find(function (x) { return x.id === activeId; });
       if (found) return found;
     }
-    var mc = list.find(function (x) { return x.id === 'medicaciudad'; });
-    return mc || list[0];
+    return list[0];
   }
 
   function getFormatSettings() {
@@ -263,7 +242,7 @@
   }
 
   function saveFormatSettings(settings, shouldBroadcast) {
-    var merged = Object.assign({}, DEFAULT_FORMAT, settings);
+    var merged = Object.assign({}, DEFAULT_FORMAT, settings, { updatedAt: new Date().toISOString() });
     try {
       localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(merged));
     } catch (e) {}
@@ -395,14 +374,8 @@
 
   function applyInstitutionToDOM(inst, applyTemplate) {
     if (!inst) return;
-    var logo = inst.logoUrl || './assets/logo-medicaciudad.png';
-    if (inst.id === 'medicaciudad' || (inst.name && inst.name.indexOf('Médica de la Ciudad') !== -1)) {
-      if (!logo || logo.indexOf('mediswift') !== -1) {
-        logo = './assets/logo-medicaciudad.png';
-        inst.logoUrl = logo;
-      }
-    }
-    var name = inst.name || 'Hospital Médica de la Ciudad';
+    var logo = inst.logoUrl || './logo-mediswift.png';
+    var name = inst.name || 'MediSwift Clinical Platform';
     var address = inst.address || '';
     var phone = inst.phone || '';
 
@@ -498,7 +471,7 @@
           'max-width:210mm;margin:0 auto 12px;padding:8px 14px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,0.06);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-family:Inter,system-ui,sans-serif;position:relative;z-index:20;';
         bar.innerHTML =
           '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
-          '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Colapsar o expandir barra lateral izquierda">☰ Panel</button>' +
+          '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Colapsar o expandir barra lateral izquierda"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>Panel</button>' +
           '<span style="font-size:11.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;display:inline-flex;align-items:center;gap:5px;">Hospital / Institución:</span>' +
           '<select id="ache_inst_select" aria-label="Elegir hospital o institución" style="padding:5px 10px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;cursor:pointer;max-width:280px;position:relative;z-index:21;"></select>' +
           '<span id="ache_inst_tpl_badge" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-family:monospace;"></span>' +
@@ -564,24 +537,25 @@
       modalBackdrop.className = 'publish-modal-backdrop no-print';
       modalBackdrop.setAttribute('hidden', '');
       modalBackdrop.style.cssText = 'z-index:500;align-items:center;justify-content:center;';
+      var chevronRightIco = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-left:4px;" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
       modalBackdrop.innerHTML =
         '<div class="publish-modal" style="width:min(840px,96vw);max-height:92vh;display:flex;flex-direction:column;padding:0;box-sizing:border-box;background:#fff;border-radius:14px;box-shadow:0 20px 40px rgba(15,23,42,0.25);overflow:hidden;">' +
         
         // Cabecera del modal
         '<div style="display:flex;justify-content:space-between;align-items:center;background:#0B2F64;color:#ffffff;padding:14px 20px;">' +
         '<div>' +
-        '<h3 style="margin:0;color:#ffffff;font-size:16px;font-weight:800;letter-spacing:0.5px;">📐 CENTRO DE FORMATO Y MAQUETACIÓN</h3>' +
+        '<h3 style="margin:0;color:#ffffff;font-size:16px;font-weight:800;letter-spacing:0.5px;">CENTRO DE FORMATO Y MAQUETACIÓN</h3>' +
         '<div style="font-size:11px;color:#93c5fd;margin-top:2px;">Ajuste visual del membrete, tipografías, recuadros y acceso unificado a módulos</div>' +
         '</div>' +
-        '<button type="button" id="ache_format_modal_close" style="background:transparent;border:none;color:#ffffff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:6px;line-height:1;">✕</button>' +
+        '<button type="button" id="ache_format_modal_close" style="background:transparent;border:none;color:#ffffff;font-size:14px;cursor:pointer;padding:4px 8px;border-radius:6px;line-height:1;" title="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
         '</div>' +
 
         // Barra de pestañas (Tabs)
         '<div style="display:flex;background:#f8fafc;border-bottom:1px solid #cbd5e1;padding:6px 14px;gap:6px;overflow-x:auto;">' +
-        '<button type="button" class="ache-hub-tab active" data-tab="logo" style="padding:7px 12px;border-radius:6px;border:none;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">🏢 Logotipo y Encabezado</button>' +
-        '<button type="button" class="ache-hub-tab" data-tab="typo" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">🔤 Tipografía y Letras</button>' +
-        '<button type="button" class="ache-hub-tab" data-tab="boxes" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">📦 Recuadros y Cuadrícula</button>' +
-        '<button type="button" class="ache-hub-tab" data-tab="modules" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">⚙️ Módulos y Sistema</button>' +
+        '<button type="button" class="ache-hub-tab active" data-tab="logo" style="padding:7px 12px;border-radius:6px;border:none;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="9" y1="22" x2="9" y2="12"></line><line x1="15" y1="22" x2="15" y2="12"></line><line x1="12" y1="6" x2="12" y2="10"></line><line x1="10" y1="8" x2="14" y2="8"></line></svg>Logotipo y Encabezado</button>' +
+        '<button type="button" class="ache-hub-tab" data-tab="typo" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>Tipografía y Letras</button>' +
+        '<button type="button" class="ache-hub-tab" data-tab="boxes" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>Recuadros y Cuadrícula</button>' +
+        '<button type="button" class="ache-hub-tab" data-tab="modules" style="padding:7px 12px;border-radius:6px;border:none;background:transparent;color:#475569;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Módulos y Sistema</button>' +
         '</div>' +
 
         // Contenido del modal con scroll
@@ -608,7 +582,7 @@
         '<label style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">Subir archivo<input type="file" id="ache_hub_file_in" accept="image/*" style="display:none;"></label>' +
         '</div>' +
         '</div>' +
-        '<input type="text" id="ache_hub_logo_url" placeholder="./assets/logo-medicaciudad.png" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-family:monospace;">' +
+        '<input type="text" id="ache_hub_logo_url" placeholder="./logo-mediswift.png" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-family:monospace;">' +
         '</div>' +
 
         // SLIDER DE TAMAÑO DE LOGO
@@ -625,7 +599,7 @@
         '<span style="font-size:10.5px;color:#64748b;">48 px (Compacto)</span>' +
         '<div style="display:flex;gap:6px;">' +
         '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(72)" style="font-size:10.5px;padding:2px 8px;">72 px</button>' +
-        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(98)" style="font-size:10.5px;padding:2px 8px;font-weight:800;color:#0284c7;">98 px (Estándar)</button>' +
+        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(98)" style="font-size:10.5px;padding:2px 8px;font-weight:800;color:#0284c7;">98 px</button>' +
         '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(120)" style="font-size:10.5px;padding:2px 8px;">120 px (Grande)</button>' +
         '</div>' +
         '<span style="font-size:10.5px;color:#64748b;">140 px (Máximo)</span>' +
@@ -636,7 +610,7 @@
         '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#ffffff;margin-bottom:14px;">' +
         '<div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:6px;">Vista Previa en Vivo del Encabezado (Simulación en Escala Real)</div>' +
         '<div id="ache_hub_pv_container" style="display:flex;justify-content:center;align-items:center;min-height:110px;border:1px dashed #e2e8f0;border-radius:8px;padding:10px;background:#fafafa;">' +
-        '<img id="ache_hub_pv_img" src="./assets/logo-medicaciudad.png" alt="Vista previa de logo" style="height:98px;max-height:115px;max-width:380px;object-fit:contain;transition:height 0.1s ease;">' +
+        '<img id="ache_hub_pv_img" src="./logo-mediswift.png" alt="Vista previa de logo" style="height:98px;max-height:115px;max-width:380px;object-fit:contain;transition:height 0.1s ease;">' +
         '</div>' +
         '</div>' +
 
@@ -787,32 +761,32 @@
 
         // Vistas principales
         '<div style="margin-bottom:14px;">' +
-        '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">📱 Vistas del Sistema (Redirección Inmediata)</div>' +
+        '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Vistas del Sistema</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;">' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">📋 Hoja Clínica / Expediente</strong><span style="font-size:10.5px;color:#64748b;">Editor en lienzo blanco oficial de historia clínica y notas.</span></div>' +
-        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-doc" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Abrir Hoja Clínica →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Hoja Clínica / Expediente</strong><span style="font-size:10.5px;color:#64748b;">Editor en lienzo blanco oficial de historia clínica y notas.</span></div>' +
+        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-doc" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Abrir Hoja Clínica' + chevronRightIco + '</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">👥 Censo y Pacientes</strong><span style="font-size:10.5px;color:#64748b;">Listado general de pacientes, expedientes previos y filtros.</span></div>' +
-        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-patients" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ver Censo de Pacientes →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Censo y Pacientes</strong><span style="font-size:10.5px;color:#64748b;">Listado general de pacientes, expedientes previos y filtros.</span></div>' +
+        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-patients" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ver Censo de Pacientes' + chevronRightIco + '</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🏥 Cola de Recepción y Espera</strong><span style="font-size:10.5px;color:#64748b;">Turnos de triage, sala de espera y consultorios.</span></div>' +
-        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-queue" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ir a Recepción / Espera →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Cola de Recepción y Espera</strong><span style="font-size:10.5px;color:#64748b;">Turnos de triage, sala de espera y consultorios.</span></div>' +
+        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="view-queue" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ir a Recepción / Espera' + chevronRightIco + '</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">📁 Historial del Paciente Activo</strong><span style="font-size:10.5px;color:#64748b;">Ficha, notas previas y solicitudes clínicas del paciente en curso.</span></div>' +
-        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="act-patient-hub" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ver Expediente Activo →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Historial del Paciente Activo</strong><span style="font-size:10.5px;color:#64748b;">Ficha, notas previas y solicitudes clínicas del paciente en curso.</span></div>' +
+        '<button type="button" class="btn-ui primary ache-nav-btn" data-nav-act="act-patient-hub" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Ver Expediente Activo' + chevronRightIco + '</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🗑️ Papelera de Expedientes</strong><span style="font-size:10.5px;color:#64748b;">Recuperación de notas y pacientes eliminados (30 días).</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-trash" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Abrir Papelera →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Papelera de Expedientes</strong><span style="font-size:10.5px;color:#64748b;">Recuperación de notas y pacientes eliminados (30 días).</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-trash" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;">Abrir Papelera' + chevronRightIco + '</button>' +
         '</div>' +
 
         '</div>' +
@@ -820,32 +794,32 @@
 
         // Herramientas y Módulos de configuración
         '<div>' +
-        '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">⚙️ Herramientas y Sub-Sistemas</div>' +
+        '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Herramientas y Módulos</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;">' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🏥 Gestor de Aseguradoras</strong><span style="font-size:10.5px;color:#64748b;">Plantillas Quálitas, CHUBB, AXA y tarifarios hospitalarios.</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-insurers" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Abrir Aseguradoras →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Gestor de Aseguradoras</strong><span style="font-size:10.5px;color:#64748b;">Plantillas Quálitas, CHUBB, AXA y tarifarios hospitalarios.</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-insurers" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Abrir Aseguradoras' + chevronRightIco + '</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">☁️ Sincronización en la Nube</strong><span style="font-size:10.5px;color:#64748b;">Conexión Firestore, multi-PC y estado en línea.</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-cloud" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Configurar Nube →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Sincronización en la Nube</strong><span style="font-size:10.5px;color:#64748b;">Conexión Firestore, multi-PC y estado en línea.</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-cloud" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Configurar Nube' + chevronRightIco + '</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🎨 Paletas de Colores de la App</strong><span style="font-size:10.5px;color:#64748b;">Simulador de temas: Azul Clínico, Verde Teal o Slate.</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-themes" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Simular Paleta →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Paletas de Colores</strong><span style="font-size:10.5px;color:#64748b;">Simulador de temas: Azul Clínico, Verde Teal o Slate.</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-themes" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Simular Paleta' + chevronRightIco + '</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">⌨️ Atajos y Paleta de Comandos</strong><span style="font-size:10.5px;color:#64748b;">Navegación por teclado (Alt+1 a Alt+9, Ctrl+K, Ctrl+P).</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-shortcuts" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Ver Atajos →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Atajos y Comandos</strong><span style="font-size:10.5px;color:#64748b;">Navegación por teclado (Alt+1 a Alt+9, Ctrl+K, Ctrl+P).</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-shortcuts" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Ver Atajos' + chevronRightIco + '</button>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-        '<div><strong style="font-size:12px;color:#0f172a;display:block;">🛡️ Suite de Calidad Clínica</strong><span style="font-size:10.5px;color:#64748b;">Auditoría de campos clínicos obligatorios y bitácora.</span></div>' +
-        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-quality" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Auditar Documento →</button>' +
+        '<div><strong style="font-size:12px;color:#0f172a;display:block;">Suite de Calidad Clínica</strong><span style="font-size:10.5px;color:#64748b;">Auditoría de campos clínicos obligatorios y bitácora.</span></div>' +
+        '<button type="button" class="btn-ui muted ache-nav-btn" data-nav-act="act-quality" onclick="window.executeNavAction && window.executeNavAction(\'\')" style="align-self:flex-start;font-size:11px;padding:6px 12px;cursor:pointer;touch-action:manipulation;color:#0284c7;font-weight:700;">Auditar Documento' + chevronRightIco + '</button>' +
         '</div>' +
 
         '</div>' +
@@ -859,7 +833,7 @@
         '<button type="button" id="ache_format_reset_btn" class="btn-ui muted" style="font-size:11.5px;">Restablecer Predeterminados</button>' +
         '<div style="display:flex;gap:8px;">' +
         '<button type="button" id="ache_format_cancel_btn" class="btn-ui muted" style="font-size:11.5px;">Cancelar</button>' +
-        '<button type="button" id="ache_format_save_btn" class="btn-ui primary" style="font-weight:800;font-size:12px;">✓ Guardar y Aplicar</button>' +
+        '<button type="button" id="ache_format_save_btn" class="btn-ui primary" style="font-weight:800;font-size:12px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Guardar y Aplicar</button>' +
         '</div>' +
         '</div>' +
 
@@ -1066,7 +1040,14 @@
         var newPhone = document.getElementById('ache_hub_inst_phone').value.trim();
         var newAddr = document.getElementById('ache_hub_inst_addr').value.trim();
 
-        // 1. Guardar cambios en la institución activa
+        // 1. Leer controles de formato e institución activa
+        var selectedFontBtn = modalBackdrop.querySelector('.font-opt-btn.active');
+        var selectedFont = selectedFontBtn ? selectedFontBtn.getAttribute('data-font') : 'Inter';
+        var selectedDensityCard = modalBackdrop.querySelector('.density-card.active');
+        var selectedDensity = selectedDensityCard ? selectedDensityCard.getAttribute('data-density') : 'standard';
+        var newLogoH = Number(document.getElementById('ache_hub_logo_slider').value) || 98;
+        var newSecSize = Number(document.getElementById('ache_hub_sec_slider').value) || 12;
+
         var list = getInstitutions();
         var foundIdx = list.findIndex(function (x) { return x.id === activeInst.id; });
         var updatedInst = Object.assign({}, activeInst, {
@@ -1091,11 +1072,6 @@
         broadcastUpdate(list, updatedInst.id);
 
         // 2. Guardar ajustes de formato
-        var selectedFontBtn = modalBackdrop.querySelector('.font-opt-btn.active');
-        var selectedFont = selectedFontBtn ? selectedFontBtn.getAttribute('data-font') : 'Inter';
-        var selectedDensityCard = modalBackdrop.querySelector('.density-card.active');
-        var selectedDensity = selectedDensityCard ? selectedDensityCard.getAttribute('data-density') : 'standard';
-
         var newFormat = {
           logoHeight: Number(document.getElementById('ache_hub_logo_slider').value) || 98,
           fontFamily: selectedFont,
@@ -1410,11 +1386,11 @@
       '<button type="button" id="ache_rt_italic" title="Cursiva (Ctrl+I)" style="background:transparent;border:none;color:#fff;padding:4px 7px;border-radius:4px;font-size:12px;font-style:italic;font-family:serif;font-weight:700;cursor:pointer;line-height:1;">I</button>' +
       '<div style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 2px;"></div>' +
       // Viñeta
-      '<button type="button" id="ache_rt_bullet" title="Lista con Viñetas (•)" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
+      '<button type="button" id="ache_rt_bullet" title="Lista con viñetas" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><circle cx="4" cy="6" r="1.5" fill="currentColor"></circle><circle cx="4" cy="12" r="1.5" fill="currentColor"></circle><circle cx="4" cy="18" r="1.5" fill="currentColor"></circle></svg>' +
       '</button>' +
       // Enumeración
-      '<button type="button" id="ache_rt_num" title="Lista Numerada (1, 2, 3)" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
+      '<button type="button" id="ache_rt_num" title="Lista numerada" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"></line><line x1="10" y1="12" x2="21" y2="12"></line><line x1="10" y1="18" x2="21" y2="18"></line><path d="M4 6h2v4"></path><path d="M4 10h4"></path></svg>' +
       '</button>' +
       '<div style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 2px;"></div>' +
@@ -1731,7 +1707,9 @@
     var changed = false;
     if (data.formatSettings && typeof data.formatSettings === 'object') {
       var currentFormat = getFormatSettings();
-      if (JSON.stringify(currentFormat) !== JSON.stringify(data.formatSettings)) {
+      var cloudFormatTime = data.formatSettings.updatedAt ? new Date(data.formatSettings.updatedAt).getTime() : 0;
+      var currentFormatTime = currentFormat.updatedAt ? new Date(currentFormat.updatedAt).getTime() : 0;
+      if (cloudFormatTime >= currentFormatTime && JSON.stringify(currentFormat) !== JSON.stringify(data.formatSettings)) {
         try { localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(data.formatSettings)); } catch (e) {}
         idbSet('format_settings', data.formatSettings);
         applyFormatSettingsToDOM(data.formatSettings);
@@ -1739,10 +1717,31 @@
       }
     }
     if (Array.isArray(data.institutions) && data.institutions.length) {
+      var sanitizedCloud = data.institutions.map(function (inst) {
+        if (!inst) return inst;
+        var copy = Object.assign({}, inst);
+        if (!copy.logoUrl || copy.logoUrl.indexOf('logo-medicaciudad') !== -1) {
+          copy.logoUrl = './logo-mediswift.png';
+        }
+        if (copy.name && copy.name.indexOf('Médica de la Ciudad') !== -1) {
+          copy.name = 'MediSwift Sede Hospitalaria';
+        }
+        return copy;
+      });
       var currentList = getInstitutions();
-      if (JSON.stringify(currentList) !== JSON.stringify(data.institutions)) {
-        try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(data.institutions)); } catch (e) {}
-        idbSet('institutions', data.institutions);
+      var merged = currentList.map(function (local) {
+        var cloud = sanitizedCloud.find(function (c) { return c.id === local.id; });
+        if (!cloud) return local;
+        var cloudTime = cloud.updatedAt ? new Date(cloud.updatedAt).getTime() : 0;
+        var localTime = local.updatedAt ? new Date(local.updatedAt).getTime() : 0;
+        return localTime >= cloudTime ? local : cloud;
+      });
+      sanitizedCloud.forEach(function (c) {
+        if (!merged.some(function (m) { return m.id === c.id; })) merged.push(c);
+      });
+      if (JSON.stringify(currentList) !== JSON.stringify(merged)) {
+        try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(merged)); } catch (e) {}
+        idbSet('institutions', merged);
         changed = true;
       }
     }

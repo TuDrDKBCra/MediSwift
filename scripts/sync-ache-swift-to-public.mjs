@@ -10,6 +10,8 @@ const filesToSync = [
   'farmacia-rx-engine.js',
   'consulta-flow.js',
   'clinical-print-suite.js',
+  'resumen-engine.js',
+  'mobile-portrait.css',
   'index.html',
   'sw.js',
   'manifest.webmanifest',
