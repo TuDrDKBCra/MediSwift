@@ -393,7 +393,7 @@ export const RecetaTab = ({
                       type="button"
                       onClick={() => printRecetaMedica({ ...patient, receta }, receta, logoUrl, physician)}
                       className="his-btn-print flex items-center gap-1.5 min-h-[44px]"
-                      title="Imprimir receta membretada (2 medias cartas por hoja)"
+                      title="Imprimir receta médica membretada oficial"
                     >
                       <Printer className="w-4 h-4" strokeWidth={1.75} />
                       <span>Imprimir Receta</span>

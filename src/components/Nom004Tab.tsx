@@ -9,7 +9,7 @@ import { PatientScanLinks } from './PatientScanLinks';
 import { ResumenClinicoModal } from './ResumenClinicoModal';
 import { PatientDocumentedRecordsPanel } from './clinical/PatientDocumentedRecordsPanel';
 import { ExternalLink } from '../constants/icons';
-import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
+import { printAcheSwiftHistoriaClinica } from '../utils/clinicalPrint';
 
 interface Props {
   patient: Patient;
@@ -65,73 +65,7 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
   } = patient;
 
   const handleOpenInNewWindow = () => {
-    const sections: ClinicalPrintSection[] = [
-      {
-        title: '1. SIGNOS VITALES Y SOMATOMETRÍA',
-        items: [
-          { label: 'T/A', value: signosVitales?.ta ? `${signosVitales.ta} mmHg` : undefined },
-          { label: 'FC', value: signosVitales?.fc ? `${signosVitales.fc} lpm` : undefined },
-          { label: 'FR', value: signosVitales?.fr ? `${signosVitales.fr} rpm` : undefined },
-          { label: 'Temp', value: signosVitales?.temp ? `${signosVitales.temp} °C` : undefined },
-          { label: 'SatO2', value: signosVitales?.satO2 ? `${signosVitales.satO2} %` : undefined },
-          { label: 'Glucosa', value: signosVitales?.glucosa ? `${signosVitales.glucosa} mg/dL` : undefined },
-          { label: 'Peso', value: nota.somatometria?.peso ? `${nota.somatometria.peso} kg` : undefined },
-          { label: 'Talla', value: nota.somatometria?.talla ? `${nota.somatometria.talla} cm` : undefined },
-          { label: 'IMC', value: nota.somatometria?.imc ? `${nota.somatometria.imc} kg/m²` : undefined },
-        ],
-      },
-    ];
-
-    if (nota.motivoConsulta) sections.push({ title: '2. MOTIVO DE CONSULTA', content: String(nota.motivoConsulta) });
-    if (nota.padecimientoActual) sections.push({ title: '3. PADECIMIENTO ACTUAL', content: String(nota.padecimientoActual) });
-    if (nota.antecedentesHeredofamiliares) sections.push({ title: '4. ANTECEDENTES HEREDO-FAMILIARES', content: String(nota.antecedentesHeredofamiliares) });
-    if (nota.antecedentesPersonalesNoPatologicos) sections.push({ title: '5. ANTECEDENTES PERSONALES NO PATOLÓGICOS', content: String(nota.antecedentesPersonalesNoPatologicos) });
-    if (nota.antecedentesPersonalesPatologicos) sections.push({ title: '6. ANTECEDENTES PERSONALES PATOLÓGICOS', content: String(nota.antecedentesPersonalesPatologicos) });
-    if (nota.antecedentesGinecoObstetricos) sections.push({ title: '7. ANTECEDENTES GINECO-OBSTÉTRICOS', content: String(nota.antecedentesGinecoObstetricos) });
-    if (nota.interrogatorioAparatosSistemas) sections.push({ title: '8. INTERROGATORIO POR APARATOS Y SISTEMAS', content: String(nota.interrogatorioAparatosSistemas) });
-    if (nota.exploracionFisica) sections.push({ title: '9. EXPLORACIÓN FÍSICA SEGMENTARIA', content: String(nota.exploracionFisica) });
-    if (nota.estudiosAuxiliares || solicitudes?.lab || solicitudes?.imaging) {
-      sections.push({
-        title: '10. ESTUDIOS AUXILIARES Y SOLICITUDES',
-        content: nota.estudiosAuxiliares ? String(nota.estudiosAuxiliares) : undefined,
-        items: [
-          ...(solicitudes?.lab ? [{ label: 'Laboratorio', value: String(solicitudes.lab) }] : []),
-          ...(solicitudes?.imaging ? [{ label: 'Imagenología', value: String(solicitudes.imaging) }] : []),
-        ],
-      });
-    }
-
-    sections.push({
-      title: '11. DIAGNÓSTICO(S) CLÍNICO(S) Y PRONÓSTICO',
-      items: [
-        { label: 'Diagnóstico Principal', value: nota.diagnostico ? String(nota.diagnostico) : patient.diagnostico ? String(patient.diagnostico) : 'Por determinar' },
-        { label: 'Código CIE-10', value: nota.codigoCie10 ? String(nota.codigoCie10) : '—' },
-        { label: 'Pronóstico', value: nota.pronostico ? String(nota.pronostico) : 'Reservado a evolución' },
-      ],
-    });
-
-    if (nota.tratamientoPlan) sections.push({ title: '12. PLAN DE TRATAMIENTO E INDICACIONES MÉDICAS', content: String(nota.tratamientoPlan) });
-    if (receta) {
-      sections.push({
-        title: '13. RECETA FARMACOLÓGICA ASOCIADA',
-        content:
-          typeof receta === 'string'
-            ? receta
-            : Array.isArray(receta)
-            ? receta.map((r, i) => `${i + 1}. ${r.medicamento} — ${r.indicacion}`).join('\n')
-            : undefined,
-      });
-    }
-
-    openClinicalPrintWindow({
-      documentTitle: 'HISTORIA CLÍNICA HOSPITALARIA COMPLETA',
-      documentSubtitle: 'Expediente Clínico Electrónico Hospitalario',
-      badge: 'EXPEDIENTE CLÍNICO',
-      patient,
-      profile,
-      timestamp: new Date(),
-      sections,
-    });
+    printAcheSwiftHistoriaClinica(patient, nota, profile);
   };
 
   return (

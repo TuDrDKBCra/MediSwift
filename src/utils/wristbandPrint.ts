@@ -53,9 +53,9 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
       .no-print { display: none !important; }
       .page-break { page-break-after: always; }
     }
-    .toolbar { background: #1e293b; color: white; padding: 12px 20px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
-    .btn { background: #0284c7; color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
-    .btn:hover { background: #0369a1; }
+    .toolbar { position: sticky; top: 0; z-index: 9999; background: #0f172a; color: #f8fafc; padding: 10px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.25); font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    .btn { background: #0ea5e9; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px; }
+    .btn:hover { background: #0284c7; }
     .wristband-strip {
       background: white;
       border: 2px dashed #0284c7;
@@ -112,10 +112,13 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
 </head>
 <body>
   <div class="toolbar no-print">
-    <div><strong>Brazalete y Carátula del Paciente</strong></div>
-    <div>
-      <button class="btn" onclick="window.print()">Imprimir</button>
-      <button class="btn" style="background:#475569; margin-left:8px;" onclick="window.close()">Cerrar</button>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;">Documento Oficial</span>
+      <strong style="font-size:12.5px;">Brazalete y Carátula de Identificación</strong>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn" onclick="window.print()">Imprimir (Ctrl+P)</button>
+      <button type="button" class="btn" style="background:#334155;color:#e2e8f0;" onclick="window.close()">Cerrar</button>
     </div>
   </div>
   <div class="wristband-strip">

@@ -4,31 +4,13 @@ import type { ClinicalEvent } from '../types/clinical';
 import type { ClinicalEventType } from '../constants/clinicalWorkflow';
 import { CLINICAL_EVENT_LABELS } from '../constants/clinicalWorkflow';
 import { parseNotaFromPatient, type NotaMedicaNom004 } from '../types/nom004';
-import { openPrintableClinicalPopup } from './printDocumentPopup';
 import { printAcheSwiftHistoriaClinica } from './printAcheSwiftHc';
 import { printAcheSwiftNotaEvolucion } from './printAcheSwiftEvol';
 import { printAcheSwiftNotaInterconsulta } from './printAcheSwiftInterconsulta';
 import { printAcheSwiftHcPed } from './printAcheSwiftHcPed';
 import { printAcheSwiftHcRn } from './printAcheSwiftHcRn';
 import { openHtmlInPrintWindow } from './printWindowHelper';
-
-
-import {
-  escapeHtml,
-  physicianFromProfile,
-  printHojaEnfermeria,
-  printHojaIndicaciones,
-  printNotaEgreso,
-  printConsentimientoInformado,
-  printNotaIngresoHospitalizacion,
-  printNotaIngresoUrgencias,
-  printNotaQuirurgica,
-  printRecetaMedica,
-  printResumenDerechohabiencia,
-  printSolicitudImagenologia,
-  printSolicitudLaboratorio,
-  printTriageSheet,
-} from './print';
+import { sanitizeClinicalText } from './sanitizer';
 import {
   HOSPITAL_ADDRESS,
   HOSPITAL_LEGAL_NOTE,
@@ -48,7 +30,39 @@ import { ALL_CLINICAL_TEMPLATES } from '../constants/clinicalTemplates';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
 
-function notaFromPatient(patient: Patient) {
+export interface PrintPhysician {
+  nombre: string;
+  cedulaProfesional?: string;
+  especialidad?: string;
+  cargo?: string;
+}
+
+export type PrintPhysicianProfile = PrintPhysician;
+
+export function escapeHtml(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  const clean = sanitizeClinicalText(String(value));
+  return String(clean)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+export function physicianFromProfile(profile?: any): PrintPhysician | undefined {
+  if (!profile) return undefined;
+  const nombre = profile.staffNombre || profile.nombre;
+  if (!nombre || !String(nombre).trim()) return undefined;
+  return {
+    nombre: String(nombre).trim(),
+    cedulaProfesional: profile.cedulaProfesional?.trim() || undefined,
+    especialidad: profile.especialidad?.trim() || undefined,
+    cargo: profile.cargo?.trim() || profile.rol || undefined,
+  };
+}
+
+function notaFromPatient(patient: Patient): NotaMedicaNom004 {
   return parseNotaFromPatient(
     patient.historiaClinicaNom004,
     typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
@@ -82,7 +96,7 @@ function tryParseJsonVals(raw: string): Record<string, string> | null {
   return null;
 }
 
-function inferTemplateIdFromEvent(
+export function inferTemplateIdFromEvent(
   type: ClinicalEventType,
   title?: string,
   parsedVals?: Record<string, string> | null,
@@ -95,6 +109,7 @@ function inferTemplateIdFromEvent(
   if (type === 'nota_alta') return 'nota_egreso';
   if (type === 'consentimiento') return 'sol_consentimiento';
   if (type === 'receta') return 'nota_receta';
+  if (type === 'signos') return 'nota_triage';
   if (title) {
     const t = title.toLowerCase();
     if (t.includes('laboratorio')) return 'sol_lab';
@@ -114,184 +129,209 @@ function inferTemplateIdFromEvent(
   return null;
 }
 
-/**
- * Abre el formato oficial de impresión según el tipo de evento del expediente.
- * Si el tipo no tiene hoja membretada, usa la vista genérica del documento.
- */
-export function printOfficialByEventType(
-  patient: Patient,
-  type: ClinicalEventType,
-  opts?: {
-    profile?: UserProfile | null;
-    event?: ClinicalEvent;
-    body?: string;
-  },
-): void {
-  const physician = physicianFromProfile(opts?.profile);
-  const nota = notaFromPatient(patient);
-  const rawBody = (opts?.body || opts?.event?.body || '').trim();
-  const parsedVals = tryParseJsonVals(rawBody);
-  const inferredTpl = inferTemplateIdFromEvent(type, opts?.event?.title, parsedVals);
-
-  if (parsedVals && inferredTpl) {
-    const handled = printOfficialByTemplateId(patient, inferredTpl, parsedVals, {
-      profile: opts?.profile,
-      nota,
-    });
-    if (handled) return;
+export const AS_PRINT_CSS = `
+  @page {
+    size: letter portrait;
+    margin: 10mm 12mm 12mm 12mm;
   }
-
-  const body = parsedVals
-    ? Object.entries(parsedVals)
-        .filter(([k, v]) => !k.startsWith('__') && Boolean((v || '').trim()))
-        .map(([k, v]) => `${k}: ${v}`)
-        .join('\n')
-    : rawBody;
-
-  switch (type) {
-    case 'historia_clinica':
-      printAcheSwiftHistoriaClinica(patient, nota, opts?.profile);
-      return;
-    case 'solicitud_laboratorio':
-      printSolicitudLaboratorio(
-        patient,
-        {
-          estudios: parsedVals?.estudios || body || patient.solicitudes?.lab,
-          diagnostico: parsedVals?.diagnostico || dx(patient),
-          notas: patient.solicitudes?.labNotas,
-          prioridad: parsedVals?.prioridad || 'Rutina / Urgente según estado clínico',
-          indicacionesMuestra:
-            parsedVals?.indicacionesMuestra ||
-            'Ayuno mínimo de 8 horas. Muestra matutina requerida.',
-          createdAt: opts?.event?.createdAt,
-        },
-        undefined,
-        physician,
-      );
-      return;
-    case 'solicitud_radiologia':
-      printSolicitudImagenologia(
-        patient,
-        {
-          estudios: parsedVals?.estudios || body || patient.solicitudes?.imaging,
-          diagnosticoPresuntivo: parsedVals?.diagnosticoPresuntivo || dx(patient),
-          notas: patient.solicitudes?.imagingNotas,
-          regionAnatomica: parsedVals?.regionAnatomica || 'Según indicación clínica',
-          indicacionesPreparacion:
-            parsedVals?.indicacionesPreparacion ||
-            'Ayuno de 6 a 8 horas si requiere medio de contraste.',
-          createdAt: opts?.event?.createdAt,
-        },
-        undefined,
-        physician,
-      );
-      return;
-    case 'nota_evolucion':
-      printAcheSwiftNotaEvolucion(patient, nota, opts?.profile, parsedVals?.subjetivo || body);
-      return;
-    case 'nota_ingreso_urgencias':
-      printNotaIngresoUrgencias(patient, nota, undefined, physician);
-      return;
-    case 'nota_ingreso_hospitalizacion':
-      printNotaIngresoHospitalizacion(patient, nota, undefined, physician);
-      return;
-    case 'nota_alta':
-      printNotaEgreso(
-        patient,
-        {
-          diagnosticoEgreso: parsedVals?.diagnosticoFinal || dx(patient),
-          condicionEgreso: parsedVals?.motivoEgreso || body || 'Mejoría',
-          resumenEvolucion: parsedVals?.resumenEstancia || nota.padecimientoActual,
-          medicamentosAlta: parsedVals?.medicamentosAlta || recetaText(patient, nota.tratamientoPlan),
-          indicacionesAlta: parsedVals?.recomendacionesGenerales || nota.tratamientoPlan,
-        },
-        undefined,
-        physician,
-      );
-      return;
-    case 'consentimiento':
-      printConsentimientoInformado(
-        patient,
-        {
-          procedimiento:
-            parsedVals?.procedimiento ||
-            body ||
-            'Atención médica hospitalaria, procedimientos diagnósticos y terapéuticos',
-          nombreResponsable: patient.nombre,
-        },
-        undefined,
-        physician,
-      );
-      return;
-    case 'signos':
-      printTriageSheet(patient, undefined, physician);
-      return;
-    case 'receta':
-      printRecetaMedica(
-        patient,
-        parsedVals?.prescripcion || recetaText(patient, nota.tratamientoPlan) || body,
-        undefined,
-        physician,
-      );
-      return;
-    default:
-      openPrintableClinicalPopup(patient, {
-        title: opts?.event?.title || CLINICAL_EVENT_LABELS[type],
-        kindLabel: CLINICAL_EVENT_LABELS[type],
-        body: body || 'Documento registrado en el expediente.',
-        createdAt: opts?.event?.createdAt,
-        author: opts?.event?.createdBy || opts?.profile?.nombre,
-        revisions: opts?.event?.revisions,
-        lockedLabel: opts?.event?.deleted
-          ? 'Documento marcado como eliminado (huella conservada).'
-          : undefined,
-      });
+  :root {
+    --as-blue: #1F4E79;
+    --as-blue2: #2E75B6;
+    --as-light: #D6E3F0;
+    --as-border: #bcd;
   }
-}
-
-const AS_PRINT_CSS = `
-  @page { margin: 1.1cm; size: letter; }
   * { box-sizing: border-box; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; }
-  .as-header { text-align: center; border-bottom: 2px solid #1F4E79; padding-bottom: 6px; margin-bottom: 8px; }
-  .as-header img { height: 64px; width: auto; object-fit: contain; background: transparent; }
-  .as-header h2 { color: #1F4E79; font-size: 15px; letter-spacing: 1.2px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
-  .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
-  .as-sec { background: #1F4E79; color: #fff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; }
-  .as-grid { display: grid; gap: 0; border: 1px solid #1F4E79; border-top: none; }
-  .g2 { grid-template-columns: 1fr 1fr; }
-  .g3 { grid-template-columns: 1fr 1fr 1fr; }
-  .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
-  .g6 { grid-template-columns: repeat(6, 1fr); }
-  .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
-  .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2px 5px; color: #1a3a5c; text-transform: uppercase; }
-  .as-field .val { padding: 5px 6px; min-height: 22px; white-space: pre-wrap; }
-  .as-block-label { background: #2E75B6; color: #fff; font-size: 9.5px; font-weight: 700; text-transform: uppercase; padding: 3px 8px; margin-top: 6px; }
-  .as-block-body { border: 1px solid #1F4E79; border-top: none; padding: 6px 8px; min-height: 42px; white-space: pre-wrap; }
-  .as-sv { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #1F4E79; border-top: none; }
-  .as-footer { margin-top: 16px; padding-top: 8px; border-top: 1.5px solid #1F4E79; text-align: center; font-size: 9.5px; color: #475569; line-height: 1.4; }
-  .as-prio { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 12px; font-weight: 700; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #0f172a;
+    margin: 0;
+    padding: 16px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    background: #f1f5f9;
+  }
+  .doc-container {
+    max-width: 860px;
+    margin: 0 auto;
+    background: #ffffff;
+    padding: 18px 24px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    border-radius: 4px;
+  }
   @media print {
-    body { padding: 0; }
-    .no-print { display: none !important; }
-    .sec, .as-sec, .as-block-label, h3, h4 {
+    body {
+      background: #ffffff !important;
+      padding: 0 !important;
+    }
+    .doc-container {
+      max-width: 100% !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .no-print {
+      display: none !important;
+    }
+    .as-sec, .as-block-label, h2, h3, h4 {
       break-after: avoid !important;
       page-break-after: avoid !important;
     }
-    .grid, .as-grid, .row-sys, .field, .as-field, .firma-box, .as-firma-box, .as-block-body, table, tr {
+    .as-grid, .as-field, .as-block-body, .as-sv, .as-firma-container, .as-firma-box, table, tr {
       break-inside: avoid !important;
       page-break-inside: avoid !important;
     }
   }
+  .as-header {
+    border-bottom: 2px solid #1F4E79;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .as-header img {
+    height: 64px;
+    max-height: 72px;
+    width: auto;
+    object-fit: contain;
+    background: transparent;
+  }
+  .as-header h2 {
+    color: #1F4E79;
+    font-size: 15px;
+    letter-spacing: 1.1px;
+    margin: 4px 0 0;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .as-header p {
+    color: #555;
+    font-size: 10px;
+    font-weight: 600;
+    margin: 2px 0 0;
+  }
+  .as-sec {
+    background: #1F4E79;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 10px;
+    padding: 4px 8px;
+    margin: 8px 0 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .as-grid {
+    display: grid;
+    gap: 0;
+    border: 1px solid #1F4E79;
+    border-top: none;
+  }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: 1fr 1fr 1fr; }
+  .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .g6 { grid-template-columns: repeat(6, 1fr); }
+  .as-field {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #bcd;
+    border-bottom: 1px solid #bcd;
+    padding: 0;
+  }
+  .as-field:last-child {
+    border-right: none;
+  }
+  .as-field label {
+    background: #D6E3F0;
+    font-weight: 700;
+    font-size: 8.5px;
+    padding: 2.5px 6px;
+    color: #1a3a5c;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .as-field .val {
+    padding: 4px 6px;
+    min-height: 20px;
+    white-space: pre-wrap;
+    font-weight: 600;
+  }
+  .as-block-label {
+    background: #2E75B6;
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    margin-top: 6px;
+    letter-spacing: 0.4px;
+  }
+  .as-block-body {
+    border: 1px solid #1F4E79;
+    border-top: none;
+    padding: 6px 8px;
+    min-height: 38px;
+    white-space: pre-wrap;
+    line-height: 1.45;
+  }
+  .as-sv {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid #1F4E79;
+    border-top: none;
+  }
+  .as-firma-container {
+    margin-top: 22px;
+    display: flex;
+    justify-content: space-around;
+    text-align: center;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .as-firma-box {
+    width: 250px;
+    border-top: 1.5px solid #1F4E79;
+    padding-top: 5px;
+  }
+  .as-firma-name {
+    font-weight: 800;
+    font-size: 11px;
+    color: #0f172a;
+  }
+  .as-firma-meta {
+    font-size: 9px;
+    color: #475569;
+    margin-top: 2px;
+  }
+  .as-footer {
+    margin-top: 18px;
+    padding-top: 8px;
+    border-top: 1.5px solid #1F4E79;
+    text-align: center;
+    font-size: 9px;
+    color: #475569;
+    line-height: 1.4;
+  }
+  .as-prio {
+    display: flex;
+    gap: 22px;
+    align-items: center;
+    flex-wrap: wrap;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-top: none;
+    padding: 8px 12px;
+    font-weight: 700;
+  }
 `;
 
-function asField(label: string, value?: string): string {
-  return `<div class="as-field"><label>${escapeHtml(label)}</label><div class="val">${escapeHtml(value || ' ')}</div></div>`;
+export function asField(label: string, value?: string | number | null): string {
+  const v = value !== undefined && value !== null && String(value).trim() !== '' ? String(value) : '—';
+  return `<div class="as-field"><label>${escapeHtml(label)}</label><div class="val">${escapeHtml(v)}</div></div>`;
 }
-function asBlock(label: string, value?: string): string {
-  return `<div class="as-block-label">${escapeHtml(label)}</div><div class="as-block-body">${escapeHtml(value || '')}</div>`;
+
+export function asBlock(label: string, value?: string | number | null): string {
+  const v = value !== undefined && value !== null && String(value).trim() !== '' ? String(value) : '—';
+  return `<div class="as-block-label">${escapeHtml(label)}</div><div class="as-block-body">${escapeHtml(v)}</div>`;
 }
-function asHeader(title: string): string {
+
+export function asHeader(title: string): string {
   const b = resolveActivePrintBranding();
   const inst = clinicalInstitutionService.getActiveInstitution();
   const logo = b.logoUrl || inst.logoUrl || HOSPITAL_LOGO_BASE64;
@@ -299,9 +339,11 @@ function asHeader(title: string): string {
   const tagline = b.subtitle || inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
   const topSpacer = buildConfigurableTopMarginHtml(b);
   const watermark = buildConfigurableWatermarkHtml(b);
+
   if (b.isPreprinted) {
     return `${watermark}${topSpacer}<div class="as-header" style="border-bottom-color:${escapeHtml(b.accentColor)}"><h2 style="color:${escapeHtml(b.accentColor)}">${escapeHtml(title)}</h2></div>`;
   }
+
   const logoImg = b.showLogo && logo ? `<img src="${logo}" alt="${escapeHtml(name)}" style="background:transparent;object-fit:contain;">` : '';
   return `${watermark}${topSpacer}<div class="as-header" style="border-bottom-color:${escapeHtml(b.accentColor)};text-align:${b.headerLayout === 'centered' ? 'center' : 'left'};display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;justify-content:space-between;gap:12px;">
     <div style="display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;gap:12px;">
@@ -314,25 +356,91 @@ function asHeader(title: string): string {
     ${b.clues ? `<div style="font-size:9px;color:#64748b;font-weight:700;">CLUES: ${escapeHtml(b.clues)}</div>` : ''}
   </div>`;
 }
-function asFooter(): string {
+
+export function asFooter(): string {
   const b = resolveActivePrintBranding();
   return buildConfigurableFooterHtml({ branding: b });
 }
-function asPatientId(patient: Patient): string {
+
+export function asPatientId(patient: Patient): string {
   const sexo = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—';
+  const apPaterno = patient.apellidoPaterno || (patient.nombre ? patient.nombre.split(' ')[1] : '') || '—';
+  const apMaterno = patient.apellidoMaterno || (patient.nombre ? patient.nombre.split(' ')[2] : '') || '—';
+  const nombres = patient.primerNombre || (patient.nombre ? patient.nombre.split(' ')[0] : '') || patient.nombre || '—';
+  const cama = patient.camaLabel || patient.habitacion || (patient.isAmbulatorio ? 'Ambulatorio' : 'Hospitalización');
+  const fecha = patient.fechaIngreso || new Date().toISOString().slice(0, 10);
+  const hora = patient.horaRecepcion || new Date().toTimeString().slice(0, 5);
+
+  const alergias =
+    (typeof patient.historiaClinicaNom004?.alergias === 'string' && patient.historiaClinicaNom004.alergias.trim()) ||
+    (typeof patient.alergias === 'string' && patient.alergias.trim()) ||
+    (typeof patient.acheSwift?.data?.alergias_lista === 'string' && String(patient.acheSwift.data.alergias_lista).trim()) ||
+    '';
+
+  const tieneAlergias =
+    alergias &&
+    !alergias.toLowerCase().includes('negad') &&
+    !alergias.toLowerCase().includes('ningun') &&
+    !alergias.toLowerCase().includes('sin alergias');
+
+  const allergyBanner = tieneAlergias
+    ? `<div style="background:#fee2e2;border:1px solid #f87171;color:#991b1b;padding:3px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;margin-top:2px;">
+         ALERGIAS REPORTADAS: ${escapeHtml(alergias)}
+       </div>`
+    : '';
+
   return `<div class="as-sec">Identificación del paciente</div>
-    <div class="as-grid g3">${asField('Apellido paterno', patient.apellidoPaterno)}${asField('Apellido materno', patient.apellidoMaterno)}${asField('Nombre(s)', patient.primerNombre || patient.nombre)}</div>
-    <div class="as-grid g6">${asField('Folio', displayFolio(patient))}${asField('Fecha', patient.fechaIngreso)}${asField('Hora', patient.horaRecepcion)}${asField('Edad', ageLabel(patient))}${asField('Sexo', sexo)}${asField('Cama / cuarto', patient.camaLabel || patient.habitacion)}</div>`;
+    <div class="as-grid g3">
+      ${asField('Apellido paterno', apPaterno)}
+      ${asField('Apellido materno', apMaterno)}
+      ${asField('Nombre(s)', nombres)}
+    </div>
+    <div class="as-grid g6">
+      ${asField('Folio', displayFolio(patient))}
+      ${asField('Fecha', fecha)}
+      ${asField('Hora', hora)}
+      ${asField('Edad', ageLabel(patient))}
+      ${asField('Sexo', sexo)}
+      ${asField('Cama / ubicación', cama)}
+    </div>
+    ${allergyBanner}`;
 }
-function asVitals(patient: Patient): string {
+
+export function asVitals(patient: Patient): string {
   const sv = patient.signosVitales || {};
   const soma = parseNotaFromPatient(patient.historiaClinicaNom004).somatometria || {};
-  return `<div class="as-sec">Signos vitales</div><div class="as-sv">
-    ${asField('Peso', soma.peso)}${asField('Talla', soma.talla)}${asField('IMC', soma.imc)}${asField('TA', sv.ta)}
-    ${asField('FC', sv.fc)}${asField('FR', sv.fr)}${asField('Temp', sv.temp)}${asField('SpO2', sv.satO2)}
+  return `<div class="as-sec">Signos vitales y somatometría</div>
+    <div class="as-sv">
+      ${asField('Peso', soma.peso ? `${soma.peso} kg` : sv.peso ? `${sv.peso} kg` : '—')}
+      ${asField('Talla', soma.talla ? `${soma.talla} cm` : sv.talla ? `${sv.talla} cm` : '—')}
+      ${asField('IMC', soma.imc ? String(soma.imc) : '—')}
+      ${asField('T/A', sv.ta ? `${sv.ta} mmHg` : '—')}
+      ${asField('FC', sv.fc ? `${sv.fc} lpm` : '—')}
+      ${asField('FR', sv.fr ? `${sv.fr} rpm` : '—')}
+      ${asField('Temp', sv.temp ? `${sv.temp} °C` : '—')}
+      ${asField('SpO2', sv.satO2 ? `${sv.satO2} %` : '—')}
+    </div>`;
+}
+
+export function asPhysicianSignature(
+  profile?: PrintPhysicianProfile | { nombre?: string; cedulaProfesional?: string; especialidad?: string } | null,
+  label = 'Médico Solicitante / Tratante',
+): string {
+  const nombre = profile?.nombre || 'Médico Tratante';
+  const cedula = profile?.cedulaProfesional ? `Cédula Profesional: ${escapeHtml(profile.cedulaProfesional)}` : '';
+  const esp = profile?.especialidad ? escapeHtml(profile.especialidad) : 'Medicina General / Urgencias';
+
+  return `<div class="as-firma-container">
+    <div class="as-firma-box">
+      <div class="as-firma-name">${escapeHtml(nombre)}</div>
+      ${cedula ? `<div class="as-firma-meta">${cedula}</div>` : ''}
+      <div class="as-firma-meta">${esp}</div>
+      <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;margin-top:3px;">${escapeHtml(label)}</div>
+    </div>
   </div>`;
 }
-function openAsDocWin(title: string, body: string): void {
+
+export function openAsDocWin(title: string, body: string): Window | null {
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -356,114 +464,433 @@ function openAsDocWin(title: string, body: string): void {
       </button>
     </div>
   </div>
-  ${body}
+  <div class="doc-container">
+    ${body}
+  </div>
 </body>
 </html>`;
-  openHtmlInPrintWindow(html, { title, width: 880, height: 1100 });
+  return openHtmlInPrintWindow(html, { title, width: 880, height: 1100 });
 }
 
-function printAcheMirror(
+export function printAcheMirror(
   patient: Patient,
   templateId: string,
   vals: Record<string, string>,
-  profile?: { nombre?: string; cedulaProfesional?: string; especialidad?: string } | null,
+  profile?: PrintPhysicianProfile | { nombre?: string; cedulaProfesional?: string; especialidad?: string } | null,
 ): boolean {
-  const med = `<div class="as-sec">Médico tratante</div><div class="as-grid g3">${asField('Nombre', profile?.nombre)}${asField('Cédula', profile?.cedulaProfesional)}${asField('Especialidad', profile?.especialidad)}</div>`;
+  const nota = notaFromPatient(patient);
+  const med = asPhysicianSignature(profile);
 
-  if (templateId === 'nota_evolucion') {
+  // 1. SOLICITUD DE LABORATORIO CLÍNICO
+  if (templateId === 'sol_lab') {
+    const prio = (vals.prioridad || 'Rutina / Ordinaria').toUpperCase();
     openAsDocWin(
-      'Nota de Evolución',
-      `${asHeader('Nota de Evolución')}${asPatientId(patient)}${asVitals(patient)}
-       ${asBlock('Evolución y actualización del cuadro clínico', vals.subjetivo)}
-       ${asBlock('Resultados de estudios de laboratorio y gabinete', vals.objetivo)}
-       ${asBlock('Diagnóstico', vals.analisis)}
-       ${asBlock('Tratamiento e indicaciones médicas', vals.plan)}
-       ${asBlock('Pronóstico', vals.pronostico)}${med}${asFooter()}`,
-    );
-    return true;
-  }
-  if (templateId === 'sol_interconsulta') {
-    const prio = (vals.prioridadConsulta || 'URGENTE').toUpperCase();
-    openAsDocWin(
-      'Solicitud formal de interconsulta',
-      `${asHeader('Solicitud formal de interconsulta')}
-       <div class="as-sec">1. Datos generales del paciente y la consulta</div>
-       <div class="as-grid g3">${asField('Apellido paterno', patient.apellidoPaterno)}${asField('Apellido materno', patient.apellidoMaterno)}${asField('Nombre(s)', patient.primerNombre || patient.nombre)}</div>
-       <div class="as-grid g4">${asField('Edad', ageLabel(patient))}${asField('Género', patient.sexo || '')}${asField('Expediente / aseguradora', patient.aseguradora || 'Particular')}${asField('Fecha de solicitud', vals.fechaSolicitud)}</div>
-       <div class="as-grid g2">${asField('Servicio consultado', vals.servicioConsultado)}${asField('Diagnóstico presuntivo / CIE-10', vals.diagnosticoPresuntivo || vals.motivoInterconsulta)}</div>
-       <div class="as-sec">2. Motivo por el que el paciente requiere la interconsulta</div>
-       <div class="as-block-body">${escapeHtml(vals.resumenClinico || '')}</div>
-       <div class="as-sec">3. Tipo / prioridad de la consulta</div>
-       <div class="as-prio">La consulta es: ${prio === 'PROGRAMADA' ? 'Programada' : 'Urgente'}</div>
-       <div class="as-sec">4. Médico que solicita la interconsulta</div>
-       <div class="as-grid g2">${asField('Médico', profile?.nombre || vals.servicioSolicitante)}${asField('Cédula', profile?.cedulaProfesional)}${asField('Servicio solicitante', vals.servicioSolicitante)}${asField('Especialidad', profile?.especialidad)}</div>
-       <div class="as-sec">5. Reservado para programación y atención de interconsulta</div>
-       <div class="as-grid g2">${asField('Se programa para el día', vals.progDia)}${asField('Hora', vals.progHora)}${asField('Médico que atenderá', vals.medicoAtiende)}${asField('Programó', vals.personaProgramo)}</div>
+      'Solicitud de Laboratorio Clínico',
+      `${asHeader('Solicitud Oficial de Laboratorio Clínico')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">1. Prioridad e indicaciones de muestra</div>
+       <div class="as-grid g2">
+         ${asField('Prioridad de atención', prio)}
+         ${asField('Indicaciones para la toma', vals.indicacionesMuestra || 'Ayuno mínimo de 8 horas. Muestra matutina requerida.')}
+       </div>
+       <div class="as-sec">2. Estudios de laboratorio solicitados</div>
+       <div class="as-block-body" style="min-height:75px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(vals.estudios || patient.solicitudes?.lab || 'Estudios de Laboratorio de Rutina')}</div>
+       <div class="as-sec">3. Diagnóstico presuntivo / justificación clínica</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || 'Estudio integral')}</div>
+       <div class="as-sec">4. Observaciones y notas clínicas</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.notas || patient.solicitudes?.labNotas || 'Sin observaciones adicionales.')}</div>
+       ${med}
        ${asFooter()}`,
     );
     return true;
   }
+
+  // 2. SOLICITUD DE IMAGENOLOGÍA Y GABINETE
+  if (templateId === 'sol_imagen') {
+    const prio = (vals.prioridad || 'Rutina / Ordinaria').toUpperCase();
+    openAsDocWin(
+      'Solicitud de Imagenología y Gabinete',
+      `${asHeader('Solicitud Oficial de Imagenología y Gabinete')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">1. Prioridad y preparación requerida</div>
+       <div class="as-grid g2">
+         ${asField('Prioridad de atención', prio)}
+         ${asField('Preparación del paciente', vals.indicacionesPreparacion || 'Presentarse con preparación correspondiente según estudio.')}
+       </div>
+       <div class="as-sec">2. Estudios de gabinete solicitados</div>
+       <div class="as-block-body" style="min-height:70px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(vals.estudios || patient.solicitudes?.imaging || 'Estudios de Gabinete')}</div>
+       <div class="as-sec">3. Región anatómica de interés y proyecciones</div>
+       <div class="as-block-body">${escapeHtml(vals.regionAnatomica || 'Según indicación clínica')}</div>
+       <div class="as-sec">4. Diagnóstico presuntivo / justificación clínica</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnosticoPresuntivo || dx(patient) || 'Estudio integral')}</div>
+       <div class="as-sec">5. Observaciones clínicas</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.notas || patient.solicitudes?.imagingNotas || 'Sin observaciones adicionales.')}</div>
+       ${med}
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 3. HOJA DE INDICACIONES MÉDICAS
+  if (templateId === 'sol_indicaciones') {
+    const medList = vals.medicamentos || (typeof patient.receta === 'string' ? patient.receta : '') || 'Continuar esquema prescrito.';
+    openAsDocWin(
+      'Hoja de Indicaciones Médicas',
+      `${asHeader('Hoja Oficial de Indicaciones Médicas')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">1. Diagnóstico actual</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || 'Atención médica integral')}</div>
+       <div class="as-sec">2. Régimen nutricional y actividad</div>
+       <div class="as-grid g2">
+         ${asField('Dieta / vía oral', vals.dieta || 'Normal / según tolerancia (evaluar restricciones)')}
+         ${asField('Actividad / reposo', vals.actividad || 'Reposo relativo en cama')}
+       </div>
+       <div class="as-sec">3. Soluciones parenterales e infusión</div>
+       <div class="as-block-body">${escapeHtml(vals.solucionesIV || 'Vía venosa permeable según requerimientos.')}</div>
+       <div class="as-sec">4. Medicamentos y prescripción hospitalaria</div>
+       <div class="as-block-body" style="min-height:60px;font-size:11px;font-weight:700;">${escapeHtml(medList)}</div>
+       <div class="as-sec">5. Cuidados generales de enfermería y monitorización</div>
+       <div class="as-block-body">${escapeHtml(vals.cuidadosEnfermeria || 'Monitorización de signos vitales por turno, vigilar datos de alarma.')}</div>
+       <div class="as-sec">6. Otras indicaciones y eventualidades</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.otrasIndicaciones || 'Reportar cualquier eventualidad o cambio en el estado del paciente.')}</div>
+       ${med}
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 4. SOLICITUD DE INTERCONSULTA
+  if (templateId === 'sol_interconsulta') {
+    const prio = (vals.prioridadConsulta || 'URGENTE').toUpperCase();
+    openAsDocWin(
+      'Solicitud formal de interconsulta',
+      `${asHeader('Solicitud Oficial de Interconsulta Médica')}
+       ${asPatientId(patient)}
+       <div class="as-sec">1. Datos generales de la solicitud</div>
+       <div class="as-grid g2">
+         ${asField('Servicio solicitante', vals.servicioSolicitante || 'Urgencias / Medicina Interna')}
+         ${asField('Servicio consultado', vals.servicioConsultado || patient.solicitudes?.especialidad || 'Especialidad')}
+       </div>
+       <div class="as-grid g2">
+         ${asField('Fecha de solicitud', vals.fechaSolicitud || new Date().toISOString().slice(0, 10))}
+         ${asField('Diagnóstico presuntivo / CIE-10', vals.diagnosticoPresuntivo || vals.motivoInterconsulta || dx(patient) || '—')}
+       </div>
+       <div class="as-sec">2. Motivo por el que el paciente requiere la interconsulta</div>
+       <div class="as-block-body">${escapeHtml(vals.resumenClinico || nota.padecimientoActual || 'Se solicita valoración para coadyuvancia en diagnóstico y tratamiento.')}</div>
+       <div class="as-sec">3. Prioridad de la consulta</div>
+       <div class="as-prio">Tipo de consulta requerida: <span style="color:${prio.includes('URG') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${prio === 'PROGRAMADA' ? 'Programada' : 'Urgente'}</span></div>
+       <div class="as-sec">4. Pregunta o conducta específica solicitada</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.preguntaConsulta || '¿Se sugiere ajuste farmacológico o conducta complementaria?')}</div>
+       <div class="as-sec">5. Médico solicitante</div>
+       <div class="as-grid g2">
+         ${asField('Médico', profile?.nombre || vals.servicioSolicitante || 'Médico Tratante')}
+         ${asField('Cédula', profile?.cedulaProfesional || '—')}
+       </div>
+       <div class="as-sec">6. Reservado para programación y atención de interconsulta</div>
+       <div class="as-grid g2">
+         ${asField('Se programa para el día', vals.progDia || '—')}
+         ${asField('Hora', vals.progHora || '—')}
+         ${asField('Médico que atenderá', vals.medicoAtiende || '—')}
+         ${asField('Programó', vals.personaProgramo || '—')}
+       </div>
+       ${med}
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 5. CONSENTIMIENTO INFORMADO (NOM-004-SSA3-2012)
+  if (templateId === 'sol_consentimiento') {
+    const procedimiento = vals.procedimiento || 'Atención médica integral, procedimientos diagnósticos y terapéuticos hospitalarios';
+    const respNombre = vals.nombreResponsable || patient.nombre;
+    openAsDocWin(
+      'Consentimiento Informado (NOM-004)',
+      `${asHeader('Consentimiento Informado (NOM-004-SSA3-2012)')}
+       ${asPatientId(patient)}
+       <div class="as-sec">1. Acto o procedimiento médico-quirúrgico autorizado</div>
+       <div class="as-block-body" style="font-weight:700;font-size:11px;color:#0f172a;">${escapeHtml(procedimiento)}</div>
+       <div class="as-sec">2. Descripción de objetivos y alcances del procedimiento</div>
+       <div class="as-block-body">${escapeHtml(vals.descripcion || 'Se realizarán procedimientos clínicos, toma de muestras de laboratorio, estudios de gabinete y administración de medicamentos requeridos para el restablecimiento de su salud.')}</div>
+       <div class="as-sec">3. Riesgos inherentes, molestias y posibles complicaciones</div>
+       <div class="as-block-body">${escapeHtml(vals.riesgos || 'Reacciones secundarias a fármacos, hematomas en sitios de punción venosa, alergias no conocidas previamente y contingencias clínicas inherentes al procedimiento.')}</div>
+       <div class="as-sec">4. Beneficios esperados y alternativas de tratamiento</div>
+       <div class="as-grid g2">
+         ${asField('Beneficios esperados', vals.beneficios || 'Estabilización de cuadro clínico, diagnóstico de certeza y mejoría de la salud.')}
+         ${asField('Alternativas de manejo', vals.alternativas || 'Manejo ambulatorio o traslado a otra unidad si el paciente así lo decide.')}
+       </div>
+       <div class="as-sec">5. Declaración de otorgamiento libre e informado</div>
+       <div class="as-block-body" style="font-size:9.5px;line-height:1.45;background:#f8fafc;padding:8px 10px;">
+         Declaro que he recibido explicación clara, suficiente y comprensible sobre la naturaleza del procedimiento propuesto, sus objetivos, riesgos y beneficios. He formulado las preguntas necesarias y mis dudas han sido aclaradas a entera satisfacción. En pleno uso de mis facultades y en forma libre, otorgo mi pleno consentimiento. Autorizo expresamente la atención de contingencias o urgencias derivadas.
+       </div>
+       <div class="as-firma-container" style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+         <div class="as-firma-box" style="width:100%;">
+           <div class="as-firma-name">${escapeHtml(respNombre)}</div>
+           <div class="as-firma-meta">Paciente o Representante Legal</div>
+           <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;">Firma de Conformidad</div>
+         </div>
+         <div class="as-firma-box" style="width:100%;">
+           <div class="as-firma-name">${escapeHtml(profile?.nombre || 'Médico Tratante')}</div>
+           <div class="as-firma-meta">${profile?.cedulaProfesional ? `Cédula: ${escapeHtml(profile.cedulaProfesional)}` : 'Médico Certificador'}</div>
+           <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;">Firma y Sello del Médico</div>
+         </div>
+       </div>
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 6. HOJA DE ENFERMERÍA Y CUIDADOS HOSPITALARIOS
+  if (templateId === 'sol_enfermeria') {
+    openAsDocWin(
+      'Hoja de Enfermería',
+      `${asHeader('Hoja Oficial de Enfermería y Cuidados Hospitalarios')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">1. Datos del turno y diagnóstico</div>
+       <div class="as-grid g2">
+         ${asField('Turno asignado', vals.turno || 'Matutino')}
+         ${asField('Diagnóstico clínico', vals.diagnostico || dx(patient) || 'En estancia')}
+       </div>
+       <div class="as-sec">2. Cuidados generales y monitorización</div>
+       <div class="as-block-body">${escapeHtml(vals.cuidadosGenerales || vals.indicacionesMedicas || 'Monitoreo de signos vitales por turno, administración de medicamentos según horario prescrito.')}</div>
+       <div class="as-sec">3. Control y balance de líquidos (ingresos / egresos)</div>
+       <div class="as-block-body">${escapeHtml(vals.controlLiquidos || 'Cuantificación de ingresos orales/parenterales y egresos de diuresis en cada turno.')}</div>
+       <div class="as-sec">4. Notas de observación y evolución de enfermería</div>
+       <div class="as-block-body" style="min-height:50px;">${escapeHtml(vals.notasObservacion || 'Paciente tranquilo, afebril, hemodinámicamente estable, tolerando esquema terapéutico.')}</div>
+       <div class="as-firma-container" style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+         <div class="as-firma-box" style="width:100%;">
+           <div class="as-firma-name">${escapeHtml(vals.enfermeraNombre || 'Enfermera(o) Responsable de Turno')}</div>
+           <div class="as-firma-meta">Personal de Enfermería</div>
+         </div>
+         <div class="as-firma-box" style="width:100%;">
+           <div class="as-firma-name">${escapeHtml(profile?.nombre || 'Médico Supervisor')}</div>
+           <div class="as-firma-meta">${profile?.cedulaProfesional ? `Cédula: ${escapeHtml(profile.cedulaProfesional)}` : 'Firma de Revisión'}</div>
+         </div>
+       </div>
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 7. NOTA DE EVOLUCIÓN MÉDICA (SOAP)
+  if (templateId === 'nota_evolucion') {
+    openAsDocWin(
+      'Nota de Evolución Médica',
+      `${asHeader('Nota Oficial de Evolución Médica (SOAP)')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">1. Subjetivo: evolución y cuadro clínico actual</div>
+       <div class="as-block-body">${escapeHtml(vals.subjetivo || nota.padecimientoActual || 'Paciente refiere adecuada tolerancia y evolución clínica estable.')}</div>
+       <div class="as-sec">2. Objetivo: exploración física y estudios complementarios</div>
+       <div class="as-block-body">${escapeHtml(vals.objetivo || nota.exploracionFisica || 'Sin datos de focalización, abdomen blando, cardiopulmonar sin compromiso.')}</div>
+       <div class="as-sec">3. Análisis: diagnóstico(s) y razonamiento médico</div>
+       <div class="as-block-body">${escapeHtml(vals.analisis || vals.diagnostico || dx(patient) || 'Evolución favorable.')}</div>
+       <div class="as-sec">4. Plan: tratamiento e indicaciones médicas</div>
+       <div class="as-block-body">${escapeHtml(vals.plan || vals.tratamientoPlan || nota.tratamientoPlan || 'Continuar esquema prescrito.')}</div>
+       <div class="as-sec">5. Pronóstico</div>
+       <div class="as-block-body" style="min-height:24px;">${escapeHtml(vals.pronostico || nota.pronostico || 'Bueno para la vida y función.')}</div>
+       ${med}
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 8. NOTA DE INGRESO / VALORACIÓN INICIAL
   if (templateId === 'nota_hc' || templateId === 'nota_ingreso') {
     const isHc = templateId === 'nota_hc';
     const motivo = isHc ? vals.motivoConsulta : vals.motivoIngreso;
     const pa = isHc ? vals.padecimientoActual : vals.resumenPadecimiento;
-    const dx = isHc ? vals.diagnostico : vals.diagnosticoIngreso;
-    const plan = isHc ? vals.tratamientoPlan : vals.planManejo;
+    const dxVal = isHc ? vals.diagnostico : vals.diagnosticoIngreso;
+    const planVal = isHc ? vals.tratamientoPlan : vals.planManejo;
     openAsDocWin(
-      isHc ? 'Historia clínica' : 'Nota de valoración inicial',
-      `${asHeader(isHc ? 'Historia clínica' : 'Nota de valoración inicial / ingreso')}
-       <div class="as-sec">1. Ficha de identificación</div>
-       <div class="as-grid g3">${asField('Apellido paterno', patient.apellidoPaterno)}${asField('Apellido materno', patient.apellidoMaterno)}${asField('Nombre(s)', patient.primerNombre || patient.nombre)}</div>
+      isHc ? 'Historia Clínica' : 'Nota de Valoración Inicial / Ingreso',
+      `${asHeader(isHc ? 'Historia Clínica General' : 'Nota Oficial de Valoración Inicial / Ingreso')}
+       ${asPatientId(patient)}
        ${asVitals(patient)}
-       <div class="as-sec">2. Motivo de consulta</div>${asBlock('Motivo principal', motivo)}
-       <div class="as-sec">3. Padecimiento actual</div>${asBlock('Principio y evolución', pa)}
-       ${isHc ? `<div class="as-sec">4. Antecedentes heredofamiliares</div>${asBlock('AHF', vals.antecedentesHeredofamiliares)}
-         <div class="as-sec">5. Antecedentes personales no patológicos</div>${asBlock('APNP', vals.antecedentesPersonalesNoPatologicos)}
-         <div class="as-sec">6. Antecedentes personales patológicos</div>${asBlock('APP y alergias', vals.antecedentesPersonalesPatologicos)}
-         <div class="as-sec">8. Interrogatorio por aparatos y sistemas</div>${asBlock('Aparatos y sistemas', vals.interrogatorioAparatosSistemas)}` : ''}
-       <div class="as-sec">${isHc ? '9. Exploración física' : 'Exploración física'}</div>${asBlock('Exploración física', vals.exploracionFisica)}
-       ${isHc ? `<div class="as-sec">10. Estudios</div>${asBlock('Estudios', vals.estudiosAuxiliares)}` : ''}
-       <div class="as-sec">${isHc ? '11. Diagnósticos' : 'Diagnóstico de ingreso'}</div>${asBlock('Diagnóstico', dx)}
-       <div class="as-sec">${isHc ? '13. Plan de manejo' : 'Plan de manejo'}</div>${asBlock('Plan de tratamiento', plan)}
-       ${med}${asFooter()}`,
+       <div class="as-sec">1. Motivo de consulta / ingreso</div>
+       <div class="as-block-body">${escapeHtml(motivo || nota.motivoConsulta || 'Atención médica')}</div>
+       <div class="as-sec">2. Padecimiento actual</div>
+       <div class="as-block-body">${escapeHtml(pa || nota.padecimientoActual || 'Cuadro clínico en estudio.')}</div>
+       ${
+         isHc
+           ? `<div class="as-sec">3. Antecedentes heredo-familiares</div><div class="as-block-body">${escapeHtml(vals.antecedentesHeredofamiliares || nota.antecedentesHeredofamiliares || 'Interrogados y negados.')}</div>
+              <div class="as-sec">4. Antecedentes personales no patológicos</div><div class="as-block-body">${escapeHtml(vals.antecedentesPersonalesNoPatologicos || nota.antecedentesPersonalesNoPatologicos || 'Habitación con servicios básicos, higiene y alimentación adecuadas.')}</div>
+              <div class="as-sec">5. Antecedentes personales patológicos y alergias</div><div class="as-block-body">${escapeHtml(vals.antecedentesPersonalesPatologicos || nota.antecedentesPersonalesPatologicos || 'Sin antecedentes patológicos relevantes.')}</div>
+              <div class="as-sec">6. Interrogatorio por aparatos y sistemas</div><div class="as-block-body">${escapeHtml(vals.interrogatorioAparatosSistemas || nota.interrogatorioAparatosSistemas || 'Sin sintomatología agregada.')}</div>`
+           : ''
+       }
+       <div class="as-sec">${isHc ? '7. Exploración física' : '3. Exploración física al ingreso'}</div>
+       <div class="as-block-body">${escapeHtml(vals.exploracionFisica || nota.exploracionFisica || 'Paciente consciente, orientado, hidratado.')}</div>
+       <div class="as-sec">${isHc ? '8. Diagnóstico(s)' : '4. Diagnóstico de ingreso'}</div>
+       <div class="as-block-body">${escapeHtml(dxVal || dx(patient) || 'Por determinar')}</div>
+       <div class="as-sec">${isHc ? '9. Plan terapéutico' : '5. Plan de manejo inicial'}</div>
+       <div class="as-block-body">${escapeHtml(planVal || nota.tratamientoPlan || 'Esquema de tratamiento establecido.')}</div>
+       <div class="as-sec">${isHc ? '10. Pronóstico' : '6. Pronóstico'}</div>
+       <div class="as-block-body" style="min-height:24px;">${escapeHtml(vals.pronostico || nota.pronostico || 'Reservado a evolución.')}</div>
+       ${med}
+       ${asFooter()}`,
     );
     return true;
   }
+
+  // 9. NOTA DE EGRESO Y ALTA HOSPITALARIA
   if (templateId === 'nota_egreso') {
     openAsDocWin(
-      'Nota de egreso',
-      `${asHeader('Nota de egreso y alta hospitalaria')}${asPatientId(patient)}
-       <div class="as-sec">Datos del egreso</div>
-       <div class="as-grid g2">${asField('Motivo / condición al alta', vals.motivoEgreso)}${asField('Días de estancia', vals.diasEstancia)}</div>
-       ${asBlock('Diagnóstico(s) de egreso', vals.diagnosticoFinal)}
-       ${asBlock('Resumen de estancia', vals.resumenEstancia)}
-       ${asBlock('Medicamentos al alta', vals.medicamentosAlta)}
-       ${asBlock('Recomendaciones', vals.recomendacionesGenerales)}
-       ${asBlock('Datos de alarma y cita', vals.datosAlarma)}${med}${asFooter()}`,
+      'Nota de Egreso Hospitalario',
+      `${asHeader('Nota Oficial de Egreso y Alta Hospitalaria')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">1. Datos del egreso</div>
+       <div class="as-grid g2">
+         ${asField('Motivo / condición al alta', vals.motivoEgreso || 'Mejoría clínica')}
+         ${asField('Días de estancia hospitalaria', vals.diasEstancia || '1 día(s)')}
+       </div>
+       <div class="as-sec">2. Diagnóstico(s) final(es) de egreso</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnosticoFinal || vals.diagnosticoEgreso || dx(patient) || 'Resolución de cuadro clínico')}</div>
+       <div class="as-sec">3. Resumen clínico de la estancia hospitalaria</div>
+       <div class="as-block-body">${escapeHtml(vals.resumenEstancia || vals.resumenEvolucion || 'Evolución clínica satisfactoria sin complicaciones durante su estancia.')}</div>
+       <div class="as-sec">4. Procedimientos realizados</div>
+       <div class="as-block-body">${escapeHtml(vals.procedimientos || 'Manejo médico integral y estabilización hemodinámica.')}</div>
+       <div class="as-sec">5. Medicamentos prescritos al alta</div>
+       <div class="as-block-body" style="font-weight:700;">${escapeHtml(vals.medicamentosAlta || recetaText(patient, nota.tratamientoPlan) || 'Continuar esquema prescrito.')}</div>
+       <div class="as-sec">6. Indicaciones generales y cuidados en casa</div>
+       <div class="as-block-body">${escapeHtml(vals.recomendacionesGenerales || vals.indicacionesAlta || 'Reposo relativo en domicilio, mantener hidratación adecuada.')}</div>
+       <div class="as-sec">7. Datos de alarma y cita de seguimiento</div>
+       <div class="as-block-body">${escapeHtml(vals.datosAlarma || vals.citas || 'Acudir inmediatamente a urgencias ante fiebre persistente, disnea, dolor intenso o vómito incontrolable. Cita en consulta externa en 7 días.')}</div>
+       ${med}
+       ${asFooter()}`,
     );
     return true;
   }
+
+  // 10. NOTA QUIRÚRGICA
+  if (templateId === 'nota_quirurgica') {
+    openAsDocWin(
+      'Nota Quirúrgica',
+      `${asHeader('Nota Oficial Quirúrgica y de Procedimientos')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">1. Datos del procedimiento quirúrgico</div>
+       <div class="as-grid g3">
+         ${asField('Tipo de nota', vals.tipoNota || vals.tipo || 'Prequirúrgica / Postquirúrgica')}
+         ${asField('Clasificación ASA', vals.clasificacionAsa || 'ASA II')}
+         ${asField('Tipo de anestesia', vals.tipoAnestesia || 'General balanceada')}
+       </div>
+       <div class="as-sec">2. Procedimiento quirúrgico programado y realizado</div>
+       <div class="as-block-body" style="font-weight:700;font-size:11px;">${escapeHtml(vals.procedimientoProgramado || vals.cirugiaProgramada || 'Procedimiento quirúrgico')}</div>
+       <div class="as-sec">3. Diagnósticos pre y post-operatorios</div>
+       <div class="as-grid g2">
+         ${asField('Diagnóstico preoperatorio', vals.diagnosticoPreoperatorio || dx(patient) || '—')}
+         ${asField('Diagnóstico postoperatorio', vals.diagnosticoPostoperatorio || vals.diagnosticoPreoperatorio || dx(patient) || '—')}
+       </div>
+       <div class="as-sec">4. Equipo quirúrgico participante</div>
+       <div class="as-grid g2">
+         ${asField('Cirujano(a) principal', vals.cirujano || profile?.nombre || 'Médico Cirujano')}
+         ${asField('Ayudante(s) / Anestesiólogo', vals.ayudantes || vals.anestesiologo || 'Personal Médico Asignado')}
+       </div>
+       <div class="as-sec">5. Hallazgos transoperatorios y técnica</div>
+       <div class="as-block-body">${escapeHtml(vals.hallazgosQuirurgicos || vals.hallazgosTransoperatorios || 'Sin incidentes ni accidentes quirúrgicos.')}</div>
+       <div class="as-sec">6. Balance transoperatorio</div>
+       <div class="as-grid g3">
+         ${asField('Sangrado aproximado', vals.sangradoAproximado || vals.sangrado || '50 ml')}
+         ${asField('Gasas y compresas', vals.gasasCompresas || 'Completas')}
+         ${asField('Incidentes / accidentes', vals.incidentes || 'Ninguno')}
+       </div>
+       <div class="as-sec">7. Plan de manejo postquirúrgico</div>
+       <div class="as-block-body">${escapeHtml(vals.planPostoperatorio || 'Vigilancia en área de recuperación, analgesia y antibioticoterapia según esquema.')}</div>
+       ${med}
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 11. RECETA MÉDICA OFICIAL
+  if (templateId === 'nota_receta') {
+    const rxText = vals.prescripcion || recetaText(patient, nota.tratamientoPlan) || 'Prescripción médica según evolución clínica.';
+    const indicaciones = vals.indicacionesGenerales || vals.indicaciones || 'Tomar medicamentos según horarios señalados con alimentos. Mantener reposo e hidratación.';
+    openAsDocWin(
+      'Receta Médica Oficial',
+      `${asHeader('Receta Médica Oficial')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">Prescripción médica (Rp.)</div>
+       <div class="as-block-body" style="min-height:90px;font-size:11.5px;font-weight:700;line-height:1.6;color:#0f172a;">${escapeHtml(rxText)}</div>
+       <div class="as-sec">Indicaciones generales y medidas higiénico-dietéticas</div>
+       <div class="as-block-body">${escapeHtml(indicaciones)}</div>
+       <div class="as-sec">Datos de alarma y próxima cita</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.datosAlarma || 'Acudir de inmediato al servicio de urgencias ante cualquier signo de alarma, intolerancia a la vía oral o fiebre persistente.')}</div>
+       ${med}
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 12. RESUMEN CLÍNICO OFICIAL / CONSTANCIA
+  if (templateId === 'nota_resumen') {
+    openAsDocWin(
+      'Resumen Clínico Oficial',
+      `${asHeader('Resumen Clínico Oficial')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">Destinatario</div>
+       <div class="as-block-body" style="min-height:26px;font-weight:700;">${escapeHtml(vals.destinatario || 'A QUIEN CORRESPONDA')}</div>
+       <div class="as-sec">Resumen del cuadro clínico y evolución</div>
+       <div class="as-block-body" style="min-height:70px;">${escapeHtml(vals.cuerpoResumen || vals.resumenClinico || nota.padecimientoActual || 'Se emite el presente resumen a petición del interesado para los fines legales o administrativos que correspondan.')}</div>
+       <div class="as-sec">Diagnóstico(s) clínico(s)</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || 'Diagnóstico en seguimiento.')}</div>
+       <div class="as-sec">Terapéutica empleada y días de reposo sugeridos</div>
+       <div class="as-grid g2">
+         ${asField('Días de reposo sugeridos', vals.diasReposo || 'Reposo relativo según indicación')}
+         ${asField('Periodo de validez', vals.validez || '7 días a partir de su emisión')}
+       </div>
+       <div class="as-sec">Observaciones adicionales</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.observaciones || 'Se extiende la presente constancia para los fines conducentes.')}</div>
+       ${med}
+       ${asFooter()}`,
+    );
+    return true;
+  }
+
+  // 13. EVALUACIÓN CLÍNICA DE TRIAGE
   if (templateId === 'nota_triage') {
     openAsDocWin(
-      'Evaluación inicial de triage',
-      `${asHeader('Evaluación clínica inicial de triage')}${asPatientId(patient)}${asVitals(patient)}
-       <div class="as-sec">Clasificación de triage</div>
-       <div class="as-grid g2">${asField('Nivel de gravedad', vals.nivelUrgencia)}${asField('Prioridad HIS', patient.prioridad)}${asField('Área asignada', vals.destinoAsignado)}</div>
-       ${asBlock('Motivo de consulta', vals.motivoConsultaTriage)}
-       ${asBlock('Constantes vitales en recepción', vals.signosVitales)}
-       ${asBlock('Evaluación primaria (ABCDE)', vals.evaluacionPrimaria)}${med}${asFooter()}`,
+      'Evaluación de Triage',
+      `${asHeader('Evaluación Clínica Inicial de Triage')}
+       ${asPatientId(patient)}
+       ${asVitals(patient)}
+       <div class="as-sec">Clasificación de gravedad de triage</div>
+       <div class="as-grid g3">
+         ${asField('Nivel de urgencia', vals.nivelUrgencia || patient.prioridad || 'Urgencia Calificada')}
+         ${asField('Prioridad HIS', patient.prioridad || 'Nivel II / Amarillo')}
+         ${asField('Área de atención asignada', vals.destinoAsignado || patient.camaLabel || 'Área de Observación / Choque')}
+       </div>
+       <div class="as-sec">Motivo de consulta en recepción</div>
+       <div class="as-block-body">${escapeHtml(vals.motivoConsultaTriage || vals.motivoConsulta || nota.motivoConsulta || 'Atención inicial por urgencias')}</div>
+       <div class="as-sec">Evaluación primaria (ABCDE)</div>
+       <div class="as-block-body">${escapeHtml(vals.evaluacionPrimaria || 'Vía aérea permeable, ventilación sin compromiso, pulsos presentes, neurológico íntegro.')}</div>
+       ${med}
+       ${asFooter()}`,
     );
     return true;
   }
-  return false;
+
+  // 14. FORMATO GENÉRICO DE EXPEDIENTE CLÍNICO
+  openAsDocWin(
+    vals.title || 'Documento Oficial del Expediente',
+    `${asHeader(vals.title || 'Documento Oficial del Expediente')}
+     ${asPatientId(patient)}
+     ${asVitals(patient)}
+     <div class="as-sec">Contenido del registro</div>
+     <div class="as-block-body" style="min-height:80px;">${escapeHtml(vals.body || vals.content || 'Registro clínico documentado en el expediente.')}</div>
+     ${med}
+     ${asFooter()}`,
+  );
+  return true;
 }
 
-/**
- * Los formatos "espejo Ache-Swift" (HC adulto/pediátrica/RN y nota de evolución) leen
- * del expediente guardado (nota NOM-004 + patient.acheSwift.data), no de lo que el usuario
- * está capturando en el editor de formatos. Esta función superpone los valores del editor
- * sobre una copia de nota/paciente para que la ventana de impresión salga LLENA.
- */
 const HC_NOTA_KEYS = [
   'motivoConsulta',
   'padecimientoActual',
@@ -477,7 +904,6 @@ const HC_NOTA_KEYS = [
   'tratamientoPlan',
 ] as const;
 
-/** clave de nota NOM-004 → claves de patient.acheSwift.data que la ocultarían al imprimir. */
 const HC_ACHE_ALIASES: Record<string, string[]> = {
   motivoConsulta: ['motivo'],
   padecimientoActual: ['padecimiento'],
@@ -498,11 +924,6 @@ const EVOL_MAP: Record<string, { nota: keyof NotaMedicaNom004; ache: string }> =
   pronostico: { nota: 'pronostico', ache: 'ne_pronostico' },
 };
 
-/**
- * El editor arranca con `defaultFields` de la plantilla (textos clínicos precargados).
- * Un valor igual (trim) al predeterminado NO lo escribió el médico: se trata como
- * «no capturado» (cadena vacía) para que no pise lo guardado ni se imprima como propio.
- */
 export function stripTemplateDefaults(
   templateId: string,
   vals: Record<string, string>,
@@ -540,16 +961,13 @@ export function applyEditorValuesToAcheSwift(
     if (typeof vals.pronostico === 'string' && vals.pronostico.trim()) ache.pronostico = vals.pronostico;
   } else {
     for (const k of HC_NOTA_KEYS) {
-      // Editor vacío en un campo => se conserva lo guardado en el expediente.
       if (typeof vals[k] !== 'string' || !vals[k].trim()) continue;
       setNota(k, vals[k]);
       for (const alias of HC_ACHE_ALIASES[k] || []) ache[alias] = vals[k];
     }
-    // La exploración del editor es UN solo cuadro: se imprime como bloque único y las
-    // plantillas no deben rellenar los aparatos sueltos con textos «normales» por defecto.
     if (typeof vals.exploracionFisica === 'string' && vals.exploracionFisica.trim()) {
       ache.ef_bloque_unico = vals.exploracionFisica;
-      ache.rn_ef = vals.exploracionFisica; // HC recién nacido (campo único de exploración)
+      ache.rn_ef = vals.exploracionFisica;
     }
   }
 
@@ -565,152 +983,187 @@ export function applyEditorValuesToAcheSwift(
   return { patient: outPatient, nota: outNota };
 }
 
-function textToParagraphsHtml(...chunks: (string | undefined)[]): string {
-  return chunks
-    .map((c) => (c || '').trim())
-    .filter(Boolean)
-    .flatMap((c) => c.split(/\n{2,}/))
-    .map((par) => `<p>${escapeHtml(par).replace(/\n/g, '<br>')}</p>`)
-    .join('');
-}
-
 /** Formatos del editor de plantillas oficiales. */
 export function printOfficialByTemplateId(
   patient: Patient,
   templateId: string,
   vals: Record<string, string>,
-  opts?: { profile?: UserProfile | null; nota?: ReturnType<typeof parseNotaFromPatient> },
+  opts?: { profile?: UserProfile | PrintPhysicianProfile | null; nota?: ReturnType<typeof parseNotaFromPatient> },
 ): boolean {
-  const physician = physicianFromProfile(opts?.profile);
+  const physician = physicianFromProfile(opts?.profile) || (opts?.profile as PrintPhysicianProfile);
   const nota = opts?.nota || notaFromPatient(patient);
 
   switch (templateId) {
-    case 'sol_lab':
-      printSolicitudLaboratorio(
-        patient,
-        {
-          estudios: vals.estudios,
-          diagnostico: vals.diagnostico,
-          indicacionesMuestra: vals.indicacionesMuestra,
-          prioridad: vals.prioridad,
-          createdAt: vals.editedAt || (opts?.nota as any)?.fecha,
-        },
-        undefined,
-        physician,
-      );
-      return true;
-    case 'sol_imagen':
-      printSolicitudImagenologia(
-        patient,
-        {
-          estudios: vals.estudios,
-          regionAnatomica: vals.regionAnatomica,
-          diagnosticoPresuntivo: vals.diagnosticoPresuntivo,
-          indicacionesPreparacion: vals.indicacionesPreparacion,
-          createdAt: vals.editedAt || (opts?.nota as any)?.fecha,
-        },
-        undefined,
-        physician,
-      );
-      return true;
-    case 'sol_indicaciones':
-      printHojaIndicaciones(
-        patient,
-        {
-          diagnostico: nota.diagnostico || dx(patient),
-          dieta: vals.dieta,
-          actividad: vals.actividad,
-          cuidadosEnfermeria: vals.cuidadosEnfermeria,
-          otrasIndicaciones: [vals.solucionesIV, vals.medicamentos, vals.otrasIndicaciones].filter(Boolean).join('\n'),
-        },
-        undefined,
-        physician,
-      );
-      return true;
-    case 'sol_interconsulta':
-      printAcheSwiftNotaInterconsulta(patient, vals, opts?.profile);
-      return true;
-    case 'sol_consentimiento':
-      printConsentimientoInformado(
-        patient,
-        {
-          procedimiento: vals.procedimiento,
-          descripcion: vals.descripcion,
-          riesgos: vals.riesgos,
-          beneficios: vals.beneficios,
-          alternativas: vals.alternativas,
-          nombreResponsable: patient.nombre,
-        },
-        undefined,
-        physician,
-      );
-      return true;
-    case 'sol_enfermeria':
-      printHojaEnfermeria(
-        patient,
-        {
-          turno: vals.turno,
-          diagnostico: nota.diagnostico || dx(patient),
-          indicacionesMedicas: [vals.cuidadosGenerales, vals.controlLiquidos, vals.notasObservacion]
-            .filter(Boolean)
-            .join('\n'),
-        },
-        undefined,
-        physician,
-      );
-      return true;
     case 'nota_hc':
     case 'nota_hc_ped':
-    case 'nota_hc_rn':
-    case 'nota_evolucion': {
-      // Imprimir lo capturado en el editor, no solo lo ya guardado en el expediente.
+    case 'nota_hc_rn': {
       const filled = applyEditorValuesToAcheSwift(patient, nota, templateId, vals);
-      const subjetivo = stripTemplateDefaults(templateId, vals).subjetivo;
-      if (templateId === 'nota_hc') printAcheSwiftHistoriaClinica(filled.patient, filled.nota, opts?.profile);
-      else if (templateId === 'nota_hc_ped') printAcheSwiftHcPed(filled.patient, filled.nota, opts?.profile);
-      else if (templateId === 'nota_hc_rn') printAcheSwiftHcRn(filled.patient, filled.nota, opts?.profile);
-      else printAcheSwiftNotaEvolucion(filled.patient, filled.nota, opts?.profile, subjetivo);
+      if (templateId === 'nota_hc') printAcheSwiftHistoriaClinica(filled.patient, filled.nota, opts?.profile as UserProfile);
+      else if (templateId === 'nota_hc_ped') printAcheSwiftHcPed(filled.patient, filled.nota, opts?.profile as UserProfile);
+      else if (templateId === 'nota_hc_rn') printAcheSwiftHcRn(filled.patient, filled.nota, opts?.profile as UserProfile);
       return true;
     }
-    case 'nota_ingreso':
-    case 'nota_egreso':
-    case 'nota_triage':
-      return printAcheMirror(patient, templateId, vals, opts?.profile);
-    case 'nota_quirurgica':
-      printNotaQuirurgica(
+    case 'sol_interconsulta': {
+      printAcheSwiftNotaInterconsulta(patient, vals, opts?.profile as UserProfile);
+      return true;
+    }
+    default: {
+      return printAcheMirror(patient, templateId, vals, physician);
+    }
+  }
+}
+
+/**
+ * Abre el formato oficial de impresión según el tipo de evento del expediente.
+ * Todo evento se enruta hacia el formato unificado membretado de AcheSwift.
+ */
+export function printOfficialByEventType(
+  patient: Patient,
+  type: ClinicalEventType,
+  opts?: {
+    profile?: UserProfile | PrintPhysicianProfile | null;
+    event?: ClinicalEvent;
+    body?: string;
+  },
+): void {
+  const physician = physicianFromProfile(opts?.profile) || (opts?.profile as PrintPhysicianProfile);
+  const nota = notaFromPatient(patient);
+  const rawBody = (opts?.body || opts?.event?.body || '').trim();
+  const parsedVals = tryParseJsonVals(rawBody);
+  const inferredTpl = inferTemplateIdFromEvent(type, opts?.event?.title, parsedVals);
+
+  if (parsedVals && inferredTpl) {
+    const handled = printOfficialByTemplateId(patient, inferredTpl, parsedVals, {
+      profile: opts?.profile,
+      nota,
+    });
+    if (handled) return;
+  }
+
+  const body = parsedVals
+    ? Object.entries(parsedVals)
+        .filter(([k, v]) => !k.startsWith('__') && Boolean((v || '').trim()))
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('\n')
+    : rawBody;
+
+  switch (type) {
+    case 'historia_clinica':
+      printAcheSwiftHistoriaClinica(patient, nota, opts?.profile as UserProfile);
+      return;
+    case 'solicitud_laboratorio':
+      printAcheMirror(
         patient,
+        'sol_lab',
         {
-          tipo: vals.tipoNota,
-          cirugiaProgramada: vals.procedimientoProgramado,
-          clasificacionAsa: vals.clasificacionAsa,
-          tipoAnestesia: vals.tipoAnestesia,
-          hallazgosTransoperatorios: vals.hallazgosQuirurgicos,
-          sangrado: vals.sangradoAproximado,
+          estudios: parsedVals?.estudios || body || patient.solicitudes?.lab || '',
+          diagnostico: parsedVals?.diagnostico || dx(patient),
+          notas: patient.solicitudes?.labNotas || '',
+          prioridad: parsedVals?.prioridad || 'Rutina / Ordinaria',
+          indicacionesMuestra: parsedVals?.indicacionesMuestra || 'Ayuno mínimo de 8 horas. Muestra matutina requerida.',
         },
-        undefined,
         physician,
       );
-      return true;
-    case 'nota_receta':
-      printRecetaMedica(
+      return;
+    case 'solicitud_radiologia':
+      printAcheMirror(
         patient,
-        `${vals.prescripcion || ''}\n\nIndicaciones: ${vals.indicacionesGenerales || ''}`.trim(),
-        undefined,
+        'sol_imagen',
+        {
+          estudios: parsedVals?.estudios || body || patient.solicitudes?.imaging || '',
+          diagnosticoPresuntivo: parsedVals?.diagnosticoPresuntivo || dx(patient),
+          notas: patient.solicitudes?.imagingNotas || '',
+          regionAnatomica: parsedVals?.regionAnatomica || 'Según indicación clínica',
+          indicacionesPreparacion: parsedVals?.indicacionesPreparacion || 'Presentarse con preparación correspondiente según estudio.',
+          prioridad: parsedVals?.prioridad || 'Rutina / Ordinaria',
+        },
         physician,
       );
-      return true;
-    case 'nota_resumen': {
-      // Todo valor igual al predeterminado de la plantilla (cuerpo, reposo, validez, título,
-      // destinatario) se considera «no capturado»: el cuerpo cae al resumen automático.
-      const r = stripTemplateDefaults('nota_resumen', vals);
-      const body = textToParagraphsHtml(r.cuerpoResumen, r.diasReposo, r.observaciones);
-      printResumenDerechohabiencia(patient, undefined, physician, body || undefined, {
-        title: r.titulo,
-        recipient: r.destinatario,
-      });
-      return true;
+      return;
+    case 'nota_evolucion':
+      printAcheSwiftNotaEvolucion(patient, nota, opts?.profile as UserProfile, parsedVals?.subjetivo || body);
+      return;
+    case 'nota_ingreso_urgencias':
+    case 'nota_ingreso_hospitalizacion':
+      printAcheMirror(
+        patient,
+        'nota_ingreso',
+        {
+          motivoIngreso: parsedVals?.motivoIngreso || nota.motivoConsulta || 'Atención de urgencia / ingreso',
+          resumenPadecimiento: parsedVals?.resumenPadecimiento || nota.padecimientoActual || body,
+          exploracionFisica: parsedVals?.exploracionFisica || nota.exploracionFisica || '',
+          diagnosticoIngreso: parsedVals?.diagnosticoIngreso || dx(patient),
+          planManejo: parsedVals?.planManejo || nota.tratamientoPlan || '',
+          pronostico: parsedVals?.pronostico || nota.pronostico || '',
+        },
+        physician,
+      );
+      return;
+    case 'nota_alta':
+      printAcheMirror(
+        patient,
+        'nota_egreso',
+        {
+          diagnosticoFinal: parsedVals?.diagnosticoFinal || dx(patient),
+          motivoEgreso: parsedVals?.motivoEgreso || body || 'Mejoría clínica',
+          resumenEstancia: parsedVals?.resumenEstancia || nota.padecimientoActual || '',
+          medicamentosAlta: parsedVals?.medicamentosAlta || recetaText(patient, nota.tratamientoPlan),
+          recomendacionesGenerales: parsedVals?.recomendacionesGenerales || nota.tratamientoPlan || '',
+          datosAlarma: parsedVals?.datosAlarma || '',
+        },
+        physician,
+      );
+      return;
+    case 'consentimiento':
+      printAcheMirror(
+        patient,
+        'sol_consentimiento',
+        {
+          procedimiento: parsedVals?.procedimiento || body || 'Atención médica integral, procedimientos diagnósticos y terapéuticos',
+          descripcion: parsedVals?.descripcion || '',
+          riesgos: parsedVals?.riesgos || '',
+          beneficios: parsedVals?.beneficios || '',
+          alternativas: parsedVals?.alternativas || '',
+          nombreResponsable: patient.nombre,
+        },
+        physician,
+      );
+      return;
+    case 'signos':
+      printAcheMirror(
+        patient,
+        'nota_triage',
+        {
+          nivelUrgencia: parsedVals?.nivelUrgencia || patient.prioridad || 'Urgencia Calificada',
+          destinoAsignado: parsedVals?.destinoAsignado || patient.camaLabel || 'Observación',
+          motivoConsultaTriage: parsedVals?.motivoConsultaTriage || nota.motivoConsulta || body || '',
+          evaluacionPrimaria: parsedVals?.evaluacionPrimaria || '',
+        },
+        physician,
+      );
+      return;
+    case 'receta':
+      printAcheMirror(
+        patient,
+        'nota_receta',
+        {
+          prescripcion: parsedVals?.prescripcion || recetaText(patient, nota.tratamientoPlan) || body,
+          indicacionesGenerales: parsedVals?.indicacionesGenerales || '',
+        },
+        physician,
+      );
+      return;
+    default: {
+      const title = opts?.event?.title || CLINICAL_EVENT_LABELS[type] || 'Documento Clínico';
+      printAcheMirror(
+        patient,
+        'generic',
+        {
+          title,
+          body: body || 'Documento registrado en el expediente clínico digital.',
+        },
+        physician,
+      );
     }
-    default:
-      return false;
   }
 }
