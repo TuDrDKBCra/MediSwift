@@ -24,8 +24,8 @@ export function useTenant() {
     setFleet(tenantService.getRegistry());
   }, []);
 
-  const updateTenant = useCallback((tenant: TenantProfile) => {
-    tenantService.saveTenant(tenant);
+  const updateTenant = useCallback(async (tenant: TenantProfile) => {
+    await tenantService.saveTenant(tenant);
     setFleet(tenantService.getRegistry());
   }, []);
 

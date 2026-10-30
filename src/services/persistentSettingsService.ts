@@ -101,7 +101,11 @@ export async function persistMultiLayerSetting<T>(opts: {
     // ignore quota error
   }
 
-  void idbSetSetting(idbKey, cleaned);
+  try {
+    await idbSetSetting(idbKey, cleaned);
+  } catch (e) {
+    console.warn(`[persistentSettingsService] Error guardando ${idbKey} en IndexedDB:`, e);
+  }
 
   if (firestoreDocId) {
     try {

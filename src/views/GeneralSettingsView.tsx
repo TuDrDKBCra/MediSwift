@@ -8,6 +8,7 @@ import {
   getTenantPreferencesKey,
   getTenantFirestoreDocId,
   getDefaultConfigForTenant,
+  loadCachedConfig,
   THEME_PRESET_PALETTES,
   type AppConfig,
   type DefaultLanding,
@@ -277,6 +278,7 @@ export function GeneralSettingsView({
     const syncTenant = () => {
       const current = tenantService.getActiveTenant();
       setActiveTenantId(current.id);
+      setLocal(loadCachedConfig(current.id));
       setMedicoDefaults(loadNom004Defaults(current.id));
       setMedicosCatalog(loadMedicosCatalog(current.id));
     };
@@ -406,7 +408,7 @@ export function GeneralSettingsView({
           localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(cleanedLocal));
         }
       } catch {}
-      void idbSetSetting(prefKey, cleanedLocal);
+      try { await idbSetSetting(prefKey, cleanedLocal); } catch {}
 
       const presetPalette = THEME_PRESET_PALETTES[cleanedLocal.themePreset] || THEME_PRESET_PALETTES.clinical;
       const displayName = cleanedLocal.hospitalDisplayName?.trim() || currentTenant.name;
@@ -442,13 +444,13 @@ export function GeneralSettingsView({
           contrast: cleanedLocal.hospitalContrast,
         },
       });
-      tenantService.saveTenant(updatedTenant);
+      await tenantService.saveTenant(updatedTenant);
       applyAppConfigToDom(cleanedLocal);
 
       // Sincronizar congruencia con la configuración de formatos de impresión y AcheSwift de esta marca/clínica
       try {
         const currentPrintCfg = getHospitalPrintConfig(targetTenantId);
-        saveHospitalPrintConfig(targetTenantId, {
+        await saveHospitalPrintConfig(targetTenantId, {
           ...currentPrintCfg,
           tenantId: targetTenantId,
           institutionName: displayName,
@@ -494,7 +496,7 @@ export function GeneralSettingsView({
           }),
         );
       } catch {}
-      void idbSetSetting(nomKey, nextDefaults);
+      try { await idbSetSetting(nomKey, nextDefaults); } catch {}
 
       await Promise.all([
         setDoc(doc(db, 'settings', getTenantFirestoreDocId(targetTenantId)), cleanedLocal, { merge: true }),

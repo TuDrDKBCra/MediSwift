@@ -41,7 +41,7 @@ import { isBackgroundDark } from '../utils/contrastEngine';
 import { logClinicalEvent } from '../services/clinicalAuditService';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 import { saveHospitalPrintConfig } from '../types/printConfig';
-import { persistMultiLayerSetting, cleanFirestoreData } from '../services/persistentSettingsService';
+import { persistMultiLayerSetting, cleanFirestoreData, idbSetSetting } from '../services/persistentSettingsService';
 import type { TenantProfile, VersionReleaseChannel } from '../types/tenant';
 import type { Theme } from '../types';
 
@@ -122,8 +122,8 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   };
 
   // Guardar cambios del formulario de edición
-  const handleSaveEdits = () => {
-    updateTenant(editingTenant);
+  const handleSaveEdits = async () => {
+    await updateTenant(editingTenant);
     try {
       localStorage.setItem(`mediswift-theme:${editingTenant.id}`, editingTenant.theme.mode || 'light');
       const prefKey = `mediswift_user_ui_preferences:${editingTenant.id}`;
@@ -146,10 +146,11 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
         fontFamily: editingTenant.theme.fontFamily,
       };
       localStorage.setItem(prefKey, JSON.stringify(mergedPref));
+      await idbSetSetting(prefKey, mergedPref);
     } catch {}
 
     // Sincronizar automáticamente diseñador de formatos de impresión, membretes oficiales y expediente AcheSwift
-    void saveHospitalPrintConfig(editingTenant.id, {
+    await saveHospitalPrintConfig(editingTenant.id, {
       institutionName: editingTenant.name,
       subtitle: editingTenant.tagline || '',
       address: editingTenant.address || '',
@@ -180,7 +181,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
       primaryColor: editingTenant.theme.primary,
       fontFamily: editingTenant.theme.fontFamily,
     });
-    void persistMultiLayerSetting({
+    await persistMultiLayerSetting({
       localKey: `mediswift_hospital_${editingTenant.id}`,
       firestoreDocId: `hospital_${editingTenant.id}`,
       value: {
@@ -222,7 +223,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
   };
 
   // Crear una nueva rama/hospital
-  const handleCreateNewHospital = () => {
+  const handleCreateNewHospital = async () => {
     const nuevo = createTenant({
       name: 'Nueva Clínica Asociada',
       shortName: 'Nueva Clínica',
@@ -240,6 +241,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
         contrast: 'standard',
       },
     });
+    await updateTenant(nuevo);
     handleSelectTenant(nuevo);
     setCurrentTab('creador');
     if (onNotify) {

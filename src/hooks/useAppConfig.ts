@@ -247,20 +247,7 @@ export function getDefaultConfigForTenant(tenantId?: string): AppConfig {
 
   const sanitizeLegacy = (str: string | undefined): string => {
     if (!str) return '';
-    const s = str.trim();
-    if (
-      s === 'Hospital Médica de la Ciudad' ||
-      s === 'Médica de la Ciudad' ||
-      s.includes('Cuidamos la vida') ||
-      s.includes('Av. Fco. I. Madero') ||
-      s.includes('552-5220') ||
-      s === 'Mexicali, B.C.' ||
-      s === 'BCMS00042' ||
-      s === '2.16.840.1.113883.3.215.1'
-    ) {
-      return '';
-    }
-    return s;
+    return str.trim();
   };
 
   return {
@@ -394,20 +381,7 @@ export function normalizeAppConfig(
     : baseDefaults.defaultLanding;
   const sanitizeVal = (val: unknown): string => {
     if (typeof val !== 'string') return '';
-    const s = val.trim();
-    if (
-      s === 'Hospital Médica de la Ciudad' ||
-      s === 'Médica de la Ciudad' ||
-      s.includes('Cuidamos la vida') ||
-      s.includes('Av. Fco. I. Madero') ||
-      s.includes('552-5220') ||
-      s === 'Mexicali, B.C.' ||
-      s === 'BCMS00042' ||
-      s === '2.16.840.1.113883.3.215.1'
-    ) {
-      return '';
-    }
-    return s;
+    return val.trim();
   };
 
   const hospitalDisplayName = sanitizeVal(raw?.hospitalDisplayName) || baseDefaults.hospitalDisplayName;
@@ -419,6 +393,10 @@ export function normalizeAppConfig(
     typeof raw?.hospitalLogoUrl === 'string' ? raw.hospitalLogoUrl.trim() : baseDefaults.hospitalLogoUrl;
   const hospitalClues = sanitizeVal(raw?.hospitalClues) || baseDefaults.hospitalClues;
   const hospitalOid = sanitizeVal(raw?.hospitalOid) || baseDefaults.hospitalOid;
+  const hospitalLicenciaSanitaria = sanitizeVal(raw?.hospitalLicenciaSanitaria) || baseDefaults.hospitalLicenciaSanitaria;
+  const hospitalResponsableSanitario = sanitizeVal(raw?.hospitalResponsableSanitario) || baseDefaults.hospitalResponsableSanitario;
+  const hospitalCedulaResponsable = sanitizeVal(raw?.hospitalCedulaResponsable) || baseDefaults.hospitalCedulaResponsable;
+  const hospitalRfc = sanitizeVal(raw?.hospitalRfc) || baseDefaults.hospitalRfc;
 
   return {
     themePreset,
@@ -435,6 +413,10 @@ export function normalizeAppConfig(
     hospitalLogoUrl,
     hospitalClues,
     hospitalOid,
+    hospitalLicenciaSanitaria,
+    hospitalResponsableSanitario,
+    hospitalCedulaResponsable,
+    hospitalRfc,
     defaultLanding,
     showPatientCounter: raw?.showPatientCounter !== false,
     compactHeader: raw?.compactHeader === true,

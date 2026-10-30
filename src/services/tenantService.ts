@@ -205,10 +205,10 @@ class TenantService {
                 if (cloudItem.logoUrl && cloudItem.logoUrl.includes('logo-medicaciudad')) {
                   cloudItem.logoUrl = '/logo-mediswift.png';
                 }
-                if (!cloudItem.name || cloudItem.name.includes('Médica de la Ciudad')) {
+                if (!cloudItem.name) {
                   cloudItem.name = cloudItem.id === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : (cloudItem.shortName || `Sede ${cloudItem.id}`);
                 }
-                if (!cloudItem.shortName || cloudItem.shortName.includes('Médica')) {
+                if (!cloudItem.shortName) {
                   cloudItem.shortName = cloudItem.id === 'medicaciudad' ? 'Sede Hospitalaria' : cloudItem.id;
                 }
                 // Preservar siempre cambios locales más recientes
@@ -255,7 +255,7 @@ class TenantService {
     return null;
   }
 
-  private persistRegistryEverywhere(registry: TenantProfile[], activeId?: string): void {
+  public async persistRegistryEverywhere(registry: TenantProfile[], activeId?: string): Promise<void> {
     const cleanedRegistry = cleanFirestoreData(registry);
     try {
       localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(cleanedRegistry));
@@ -265,9 +265,13 @@ class TenantService {
     } catch (err) {
       console.error('[TenantService] Error guardando inquilino en localStorage:', err);
     }
-    void idbSetSetting(STORAGE_KEY_REGISTRY, cleanedRegistry);
-    if (activeId) {
-      void idbSetSetting(STORAGE_KEY_ACTIVE_ID, activeId);
+    try {
+      await idbSetSetting(STORAGE_KEY_REGISTRY, cleanedRegistry);
+      if (activeId) {
+        await idbSetSetting(STORAGE_KEY_ACTIVE_ID, activeId);
+      }
+    } catch (err) {
+      console.warn('[TenantService] Error guardando inquilinos en IndexedDB:', err);
     }
 
     try {
@@ -279,8 +283,10 @@ class TenantService {
       if (activeId) {
         payload.lastActiveId = activeId;
       }
-      void setDoc(ref, cleanFirestoreData(payload), { merge: true }).catch(() => {});
-    } catch {}
+      await setDoc(ref, cleanFirestoreData(payload), { merge: true });
+    } catch (err) {
+      console.warn('[TenantService] Error sincronizando flota en Firestore:', err);
+    }
   }
 
   public isFlagship(tenantId?: string): boolean {
@@ -298,18 +304,13 @@ class TenantService {
           const normalized = parsed.map((t) => {
             const cleanName = t.name?.trim();
             const cleanShort = t.shortName?.trim();
-            const hasLegacyName = cleanName && cleanName.includes('Médica de la Ciudad');
             const hasLegacyLogo = t.logoUrl && t.logoUrl.includes('logo-medicaciudad');
-            if (!cleanName || hasLegacyName || hasLegacyLogo) {
+            if (!cleanName || hasLegacyLogo) {
               updated = true;
               return {
                 ...t,
-                name: !cleanName || hasLegacyName
-                  ? (t.id === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : (cleanShort || `Sede ${t.id}`))
-                  : cleanName,
-                shortName: !cleanShort || hasLegacyName
-                  ? (t.id === 'medicaciudad' ? 'Sede Hospitalaria' : t.id)
-                  : cleanShort,
+                name: cleanName || (cleanShort || `Sede ${t.id}`),
+                shortName: cleanShort || t.id,
                 logoUrl: hasLegacyLogo || !t.logoUrl ? '/logo-mediswift.png' : t.logoUrl,
               };
             }
@@ -368,18 +369,19 @@ class TenantService {
     const registry = this.getRegistry();
     const found = registry.find((t) => t.id === tenantId) || FLAGSHIP_TENANT;
     this.activeTenant = found;
-    this.persistRegistryEverywhere(registry, found.id);
+    void this.persistRegistryEverywhere(registry, found.id);
     this.applyThemeToDOM(found);
     this.notify(found);
     if (typeof window !== 'undefined') {
       try {
         window.dispatchEvent(new CustomEvent('mediswift_tenant_changed', { detail: found }));
+        window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: found }));
       } catch {}
     }
     return found;
   }
 
-  public saveTenant(tenant: TenantProfile): void {
+  public async saveTenant(tenant: TenantProfile): Promise<void> {
     const registry = this.getRegistry();
     const idx = registry.findIndex((t) => t.id === tenant.id);
     const updated = cleanFirestoreData({ ...tenant, updatedAt: new Date().toISOString() });
@@ -392,12 +394,19 @@ class TenantService {
       newRegistry = [...registry, updated];
     }
 
-    this.persistRegistryEverywhere(newRegistry, this.activeTenant?.id);
+    await this.persistRegistryEverywhere(newRegistry, this.activeTenant?.id === tenant.id ? tenant.id : this.activeTenant?.id);
 
     if (this.activeTenant?.id === tenant.id) {
       this.activeTenant = updated;
       this.applyThemeToDOM(updated);
       this.notify(updated);
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('mediswift_tenant_changed', { detail: updated }));
+        window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: updated }));
+      } catch {}
     }
   }
 
@@ -405,7 +414,7 @@ class TenantService {
     if (tenantId === 'mediswift-flagship') return false; // Proteger el tronco flagship
 
     const registry = this.getRegistry().filter((t) => t.id !== tenantId);
-    this.persistRegistryEverywhere(registry);
+    void this.persistRegistryEverywhere(registry);
 
     if (this.activeTenant?.id === tenantId) {
       this.setActiveTenant('mediswift-flagship');

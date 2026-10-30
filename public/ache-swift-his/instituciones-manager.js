@@ -18,6 +18,7 @@
   var STORAGE_KEY_FORMAT = 'ache_swift_format_settings_v1';
   var CHANNEL_NAME = 'ache_swift_mediswift_bridge';
   var channel = null;
+  var isCreatingNewInstitution = false;
 
   var DEFAULT_FORMAT = {
     logoHeight: 98, // px (50 - 140)
@@ -488,10 +489,26 @@
         if (sel) {
           sel.addEventListener('change', function () {
             if (this.value === '__new__') {
+              isCreatingNewInstitution = true;
               openFormatModal('logo');
+              var nInp = document.getElementById('ache_hub_inst_name');
+              if (nInp) {
+                nInp.value = '';
+                nInp.placeholder = 'Nombre del nuevo hospital o cliente...';
+                nInp.focus();
+              }
+              var lInp = document.getElementById('ache_hub_logo_url');
+              if (lInp) lInp.value = '';
+              var pInp = document.getElementById('ache_hub_inst_phone');
+              if (pInp) pInp.value = '';
+              var aInp = document.getElementById('ache_hub_inst_addr');
+              if (aInp) aInp.value = '';
+              var pv = document.getElementById('ache_hub_pv_img');
+              if (pv) pv.src = getDefaultLogoSrc();
               refreshUI(false);
               return;
             }
+            isCreatingNewInstitution = false;
             setActiveInstitutionById(this.value, true);
           });
         }
@@ -565,7 +582,10 @@
         '<div id="ache_tab_logo" class="ache-hub-panel">' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">' +
         '<div>' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;display:block;margin-bottom:4px;">Hospital o Institución Activa</label>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">Hospital o Institución</label>' +
+        '<button type="button" id="ache_hub_btn_new_inst" style="padding:2px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">+ Nueva Institución / Cliente</button>' +
+        '</div>' +
         '<input type="text" id="ache_hub_inst_name" placeholder="Ej. Hospital Médica de la Ciudad" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">' +
         '</div>' +
         '<div>' +
@@ -843,6 +863,29 @@
 
       // Eventos del modal
       document.getElementById('ache_format_modal_close').addEventListener('click', closeFormatModal);
+      var btnNewInst = document.getElementById('ache_hub_btn_new_inst');
+      if (btnNewInst) {
+        btnNewInst.addEventListener('click', function () {
+          isCreatingNewInstitution = true;
+          var nInp = document.getElementById('ache_hub_inst_name');
+          if (nInp) {
+            nInp.value = '';
+            nInp.placeholder = 'Nombre del nuevo hospital o cliente...';
+            nInp.focus();
+          }
+          var lInp = document.getElementById('ache_hub_logo_url');
+          if (lInp) lInp.value = '';
+          var pInp = document.getElementById('ache_hub_inst_phone');
+          if (pInp) pInp.value = '';
+          var aInp = document.getElementById('ache_hub_inst_addr');
+          if (aInp) aInp.value = '';
+          var pv = document.getElementById('ache_hub_pv_img');
+          if (pv) pv.src = getDefaultLogoSrc();
+          if (typeof window.toast === 'function') {
+            window.toast('Modo nuevo hospital activado. Ingresa los datos y haz clic en Guardar y Aplicar.');
+          }
+        });
+      }
       document.getElementById('ache_format_cancel_btn').addEventListener('click', closeFormatModal);
       modalBackdrop.addEventListener('click', function (ev) {
         if (ev.target === modalBackdrop) closeFormatModal();
@@ -1032,10 +1075,11 @@
       });
 
       // Botón Guardar
-      document.getElementById('ache_format_save_btn').addEventListener('click', function () {
+      document.getElementById('ache_format_save_btn').addEventListener('click', async function () {
         var activeInst = getActiveInstitution();
-        var newInstName = document.getElementById('ache_hub_inst_name').value.trim() || activeInst.name;
-        var newLogoUrl = cleanImageUrlOrPath(document.getElementById('ache_hub_logo_url').value) || activeInst.logoUrl;
+        var rawName = document.getElementById('ache_hub_inst_name').value.trim();
+        var newInstName = rawName || (isCreatingNewInstitution ? 'Nuevo Hospital Cliente' : (activeInst.name || 'Hospital'));
+        var newLogoUrl = cleanImageUrlOrPath(document.getElementById('ache_hub_logo_url').value) || (isCreatingNewInstitution ? './logo-mediswift.png' : activeInst.logoUrl);
         var newTpl = document.getElementById('ache_hub_inst_tpl').value.trim() || activeInst.templateId || 'hc';
         var newPhone = document.getElementById('ache_hub_inst_phone').value.trim();
         var newAddr = document.getElementById('ache_hub_inst_addr').value.trim();
@@ -1049,8 +1093,23 @@
         var newSecSize = Number(document.getElementById('ache_hub_sec_slider').value) || 12;
 
         var list = getInstitutions();
-        var foundIdx = list.findIndex(function (x) { return x.id === activeInst.id; });
-        var updatedInst = Object.assign({}, activeInst, {
+        var targetId;
+        if (isCreatingNewInstitution) {
+          targetId = slugify(newInstName) || ('hosp-' + Date.now().toString(36));
+          var baseId = targetId;
+          var count = 2;
+          while (list.some(function (x) { return x.id === targetId; })) {
+            targetId = baseId + '-' + count;
+            count++;
+          }
+        } else {
+          targetId = activeInst.id;
+        }
+
+        var foundIdx = list.findIndex(function (x) { return x.id === targetId; });
+        var existingData = foundIdx >= 0 ? list[foundIdx] : {};
+        var updatedInst = Object.assign({}, existingData, {
+          id: targetId,
           name: newInstName,
           logoUrl: newLogoUrl,
           templateId: newTpl,
@@ -1061,21 +1120,25 @@
           secTitleSize: newSecSize,
           updatedAt: new Date().toISOString(),
         });
+
         if (foundIdx >= 0) list[foundIdx] = updatedInst;
         else list.push(updatedInst);
 
         try {
           localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(list));
+          localStorage.setItem(STORAGE_KEY_ACTIVE, targetId);
         } catch (e) {}
-        idbSet('institutions', list);
-        saveToCloudCustomizations({ institutions: list, activeId: updatedInst.id });
-        broadcastUpdate(list, updatedInst.id);
+
+        await idbSet('institutions', list);
+        await idbSet('active_institution_id', targetId);
+        await saveToCloudCustomizations({ institutions: list, activeId: targetId });
+        broadcastUpdate(list, targetId);
 
         // 2. Guardar ajustes de formato
         var newFormat = {
-          logoHeight: Number(document.getElementById('ache_hub_logo_slider').value) || 98,
+          logoHeight: newLogoH,
           fontFamily: selectedFont,
-          secTitleSize: Number(document.getElementById('ache_hub_sec_slider').value) || 12,
+          secTitleSize: newSecSize,
           lblSize: Number(document.getElementById('ache_hub_lbl_slider').value) || 9,
           valSize: Number(document.getElementById('ache_hub_val_slider').value) || 12.5,
           boxDensity: selectedDensity,
@@ -1085,10 +1148,12 @@
         };
 
         saveFormatSettings(newFormat, true);
+        setActiveInstitutionById(targetId, true);
+        isCreatingNewInstitution = false;
         refreshUI(false);
         closeFormatModal();
         if (typeof window.toast === 'function') {
-          window.toast('Formato y maquetación aplicados correctamente');
+          window.toast('Configuración de "' + newInstName + '" guardada permanentemente.');
         }
       });
 
@@ -1723,9 +1788,7 @@
         if (!copy.logoUrl || copy.logoUrl.indexOf('logo-medicaciudad') !== -1) {
           copy.logoUrl = './logo-mediswift.png';
         }
-        if (copy.name && copy.name.indexOf('Médica de la Ciudad') !== -1) {
-          copy.name = 'MediSwift Sede Hospitalaria';
-        }
+        // Preservar nombre institucional configurado sin sobreescrituras forzadas
         return copy;
       });
       var currentList = getInstitutions();
