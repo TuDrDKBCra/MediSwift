@@ -20,7 +20,7 @@ export function SplashScreen() {
           className="mt-2 text-sm font-medium"
           style={{ color: isDark ? '#cbd5e1' : '#475569' }}
         >
-          Verificando sesión clínica…
+          Iniciando sesión…
         </p>
         <div
           className="mt-6 h-1 w-40 overflow-hidden rounded-full"
@@ -39,10 +39,10 @@ export function SplashScreen() {
           animation: splash-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .splash-breathe {
-          animation: splash-breathe 1.5s ease-in-out 1 both;
+          animation: splash-breathe 2s ease-in-out 1 both;
         }
         .splash-bar {
-          animation: splash-bar 1.2s cubic-bezier(0.4, 0, 0.2, 1) both;
+          animation: splash-bar 1.8s cubic-bezier(0.4, 0, 0.2, 1) both;
         }
         @keyframes splash-enter {
           from { opacity: 0; transform: translateY(8px) scale(0.96); }

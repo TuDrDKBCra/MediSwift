@@ -80,74 +80,9 @@ export function buildSeedInsuranceTemplates(now = Date.now()): InsuranceTemplate
       updatedAt: now,
     },
     {
-      id: 'pemex_informe',
-      name: 'PEMEX — Informe médico (AMHI)',
-      insurerKey: 'pemex',
-      kind: 'pdf',
-      pdfUrl: '/pdfs/pemex_informe.pdf',
-      fields: sheetFields(),
-      createdAt: now,
-      updatedAt: now,
-    },
-
-    {
-      id: 'banorte_informe',
-      name: 'Banorte — Informe médico',
-      insurerKey: 'banorte',
-      kind: 'sheet',
-      fields: sheetFields(),
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'metlife_informe',
-      name: 'MetLife — Informe médico',
-      insurerKey: 'metlife',
-      kind: 'sheet',
-      fields: sheetFields(),
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'axa_informe',
-      name: 'AXA — Informe médico',
-      insurerKey: 'axa',
-      kind: 'sheet',
-      fields: sheetFields(),
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'gnp_gastos_medicos',
-      name: 'GNP Gastos Médicos Mayores',
-      insurerKey: 'gnp',
-      kind: 'sheet',
-      fields: sheetFields(),
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'monterrey_informe',
-      name: 'Seguros Monterrey — Informe médico',
-      insurerKey: 'monterrey',
-      kind: 'sheet',
-      fields: sheetFields(),
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
       id: 'mapfre_informe',
       name: 'MAPFRE — Informe médico',
       insurerKey: 'mapfre',
-      kind: 'sheet',
-      fields: sheetFields(),
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'inbursa_informe',
-      name: 'Inbursa — Informe médico',
-      insurerKey: 'inbursa',
       kind: 'sheet',
       fields: sheetFields(),
       createdAt: now,
@@ -203,24 +138,16 @@ export function subscribeInsuranceTemplates(
 
 export async function ensureInsuranceTemplateSeed(): Promise<void> {
   const snap = await getDocs(col());
-  const seeds = buildSeedInsuranceTemplates();
   if (snap.empty) {
+    const seeds = buildSeedInsuranceTemplates();
     await Promise.all(seeds.map((t) => setDoc(doc(db, INSURANCE_TEMPLATES_COLLECTION, t.id), stripUndefined(t))));
     return;
   }
-  
-  // Agregar los que falten de Ache-Swift
-  const existingIds = snap.docs.map(d => d.id);
-  const missing = seeds.filter(s => !existingIds.includes(s.id));
-  if (missing.length > 0) {
-    await Promise.all(missing.map((t) => setDoc(doc(db, INSURANCE_TEMPLATES_COLLECTION, t.id), stripUndefined(t))));
-  }
-
-  // Eliminar los que sobren y no existan en Ache-Swift
-  const allowedKeys = ['qualitas', 'chubb', 'banorte', 'metlife', 'axa', 'gnp', 'monterrey', 'mapfre', 'inbursa'];
-  const toDelete = snap.docs.filter(d => !allowedKeys.includes(d.data().insurerKey));
+  // Depurar plantillas no autorizadas que pudieran quedar en Firestore
+  const unwanted = ['banorte_informe', 'metlife_informe', 'axa_informe', 'gnp_gastos_medicos', 'monterrey_informe', 'inbursa_informe', 'pemex_informe'];
+  const toDelete = snap.docs.filter((d) => unwanted.includes(d.id));
   if (toDelete.length > 0) {
-    await Promise.all(toDelete.map(d => deleteDoc(d.ref)));
+    await Promise.all(toDelete.map((d) => deleteDoc(d.ref)));
   }
 }
 

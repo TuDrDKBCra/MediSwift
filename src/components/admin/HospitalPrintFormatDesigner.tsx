@@ -853,7 +853,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                       type="text"
                       value={config.watermarkText || ''}
                       onChange={(e) => patch({ watermarkText: e.target.value })}
-                      placeholder="Texto en mayúsculas para marca de agua"
+                      placeholder=""
                       className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold"
                     />
                   </div>

@@ -385,19 +385,54 @@ export function normalizeAppConfig(
     return val.trim();
   };
 
-  const hospitalDisplayName = sanitizeVal(raw?.hospitalDisplayName) || baseDefaults.hospitalDisplayName;
-  const hospitalTagline = sanitizeVal(raw?.hospitalTagline) || baseDefaults.hospitalTagline;
-  const hospitalAddress = sanitizeVal(raw?.hospitalAddress) || baseDefaults.hospitalAddress;
-  const hospitalPhone = sanitizeVal(raw?.hospitalPhone) || baseDefaults.hospitalPhone;
-  const hospitalLocation = sanitizeVal(raw?.hospitalLocation) || baseDefaults.hospitalLocation;
+  const hospitalDisplayName =
+    raw?.hospitalDisplayName !== undefined
+      ? sanitizeVal(raw.hospitalDisplayName)
+      : baseDefaults.hospitalDisplayName;
+  const hospitalTagline =
+    raw?.hospitalTagline !== undefined
+      ? sanitizeVal(raw.hospitalTagline)
+      : baseDefaults.hospitalTagline;
+  const hospitalAddress =
+    raw?.hospitalAddress !== undefined
+      ? sanitizeVal(raw.hospitalAddress)
+      : baseDefaults.hospitalAddress;
+  const hospitalPhone =
+    raw?.hospitalPhone !== undefined
+      ? sanitizeVal(raw.hospitalPhone)
+      : baseDefaults.hospitalPhone;
+  const hospitalLocation =
+    raw?.hospitalLocation !== undefined
+      ? sanitizeVal(raw.hospitalLocation)
+      : baseDefaults.hospitalLocation;
   const hospitalLogoUrl =
-    typeof raw?.hospitalLogoUrl === 'string' ? raw.hospitalLogoUrl.trim() : baseDefaults.hospitalLogoUrl;
-  const hospitalClues = sanitizeVal(raw?.hospitalClues) || baseDefaults.hospitalClues;
-  const hospitalOid = sanitizeVal(raw?.hospitalOid) || baseDefaults.hospitalOid;
-  const hospitalLicenciaSanitaria = sanitizeVal(raw?.hospitalLicenciaSanitaria) || baseDefaults.hospitalLicenciaSanitaria;
-  const hospitalResponsableSanitario = sanitizeVal(raw?.hospitalResponsableSanitario) || baseDefaults.hospitalResponsableSanitario;
-  const hospitalCedulaResponsable = sanitizeVal(raw?.hospitalCedulaResponsable) || baseDefaults.hospitalCedulaResponsable;
-  const hospitalRfc = sanitizeVal(raw?.hospitalRfc) || baseDefaults.hospitalRfc;
+    raw?.hospitalLogoUrl !== undefined
+      ? (typeof raw.hospitalLogoUrl === 'string' ? raw.hospitalLogoUrl.trim() : '')
+      : baseDefaults.hospitalLogoUrl;
+  const hospitalClues =
+    raw?.hospitalClues !== undefined
+      ? sanitizeVal(raw.hospitalClues)
+      : baseDefaults.hospitalClues;
+  const hospitalOid =
+    raw?.hospitalOid !== undefined
+      ? sanitizeVal(raw.hospitalOid)
+      : baseDefaults.hospitalOid;
+  const hospitalLicenciaSanitaria =
+    raw?.hospitalLicenciaSanitaria !== undefined
+      ? sanitizeVal(raw.hospitalLicenciaSanitaria)
+      : baseDefaults.hospitalLicenciaSanitaria;
+  const hospitalResponsableSanitario =
+    raw?.hospitalResponsableSanitario !== undefined
+      ? sanitizeVal(raw.hospitalResponsableSanitario)
+      : baseDefaults.hospitalResponsableSanitario;
+  const hospitalCedulaResponsable =
+    raw?.hospitalCedulaResponsable !== undefined
+      ? sanitizeVal(raw.hospitalCedulaResponsable)
+      : baseDefaults.hospitalCedulaResponsable;
+  const hospitalRfc =
+    raw?.hospitalRfc !== undefined
+      ? sanitizeVal(raw.hospitalRfc)
+      : baseDefaults.hospitalRfc;
 
   return {
     themePreset,

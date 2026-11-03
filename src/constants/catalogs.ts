@@ -187,9 +187,13 @@ export function getActiveAseguradoras(tenantId?: string): string[] {
             s !== 'seguros inbursa'
           );
         });
-        const set = new Set(cleaned);
-        ASEGURADORAS_DEFAULT.forEach((d) => set.add(d));
-        return Array.from(set);
+        if (cleaned.length !== parsed.length) {
+          try {
+            localStorage.setItem(key, JSON.stringify(cleaned));
+            localStorage.setItem(ASEGURADORAS_STORAGE_KEY, JSON.stringify(cleaned));
+          } catch {}
+        }
+        return cleaned;
       }
     } else {
       void idbGetSetting<string[]>(key).then((idbVal) => {

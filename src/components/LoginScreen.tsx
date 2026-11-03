@@ -278,7 +278,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
               {loading ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Validando credenciales…</span>
+                  <span>Iniciando sesión…</span>
                 </>
               ) : (
                 <>

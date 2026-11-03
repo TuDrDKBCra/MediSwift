@@ -177,7 +177,7 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
                 <input
                   type="text"
                   required
-                  placeholder="ej. Dra. Paulina Romero"
+                  placeholder=""
                   value={newNombre}
                   onChange={(e) => setNewNombre(e.target.value)}
                   className="w-full text-xs rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-hidden"
@@ -190,7 +190,7 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
                 </label>
                 <input
                   type="text"
-                  placeholder="ej. Urgencias / Medicina Interna / Cirugía"
+                  placeholder=""
                   value={newCaracter}
                   onChange={(e) => setNewCaracter(e.target.value)}
                   className="w-full text-xs rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-hidden"
@@ -203,7 +203,7 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
                 </label>
                 <input
                   type="text"
-                  placeholder="ej. 8394021"
+                  placeholder=""
                   value={newCedula}
                   onChange={(e) => setNewCedula(e.target.value)}
                   className="w-full text-xs rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-hidden font-mono"

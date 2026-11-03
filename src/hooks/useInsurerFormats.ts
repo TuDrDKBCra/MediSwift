@@ -41,7 +41,7 @@ export function useInsurerFormats(enabled: boolean) {
       REF,
       async (snap) => {
         if (snap.exists()) {
-          const loaded = (snap.data().insurers as InsurerConfig[]) ?? [];
+          const data = snap.data();
           const unwantedIds = new Set([
             'qualitas-salud',
             'axa',
@@ -52,36 +52,63 @@ export function useInsurerFormats(enabled: boolean) {
             'monterrey',
             'inbursa',
           ]);
-          // Filtrar las no autorizadas
-          const filtered = loaded.filter((a) => !unwantedIds.has(a.id));
 
-          // Preservar base oficial y conservar agregados del usuario
-          const map = new Map(filtered.map((a) => [a.id, a]));
-          let needsUpdate = loaded.length !== filtered.length;
+          let loaded: InsurerConfig[] = [];
+          if (Array.isArray(data.insurers) && data.insurers.length > 0) {
+            loaded = data.insurers as InsurerConfig[];
+          } else if (Array.isArray(data.list) && data.list.length > 0) {
+            loaded = (data.list as any[]).map((a) => ({
+              id: a.id,
+              nombre: a.alias || a.nombre,
+              formatos: [{ id: 'fmt_' + a.id, nombre: 'Informe médico' }],
+            }));
+          }
 
-          for (const base of ASEGURADORAS_CON_FORMATOS) {
-            if (!map.has(base.id)) {
-              map.set(base.id, {
-                id: base.id,
-                nombre: base.nombre,
-                formatos: base.formatos.map((nombre) => ({
-                  id: crypto.randomUUID(),
-                  nombre,
-                })),
-              });
-              needsUpdate = true;
+          // Filtrar no deseadas permanentemente
+          const filtered = loaded.filter(
+            (a) =>
+              !unwantedIds.has(a.id) &&
+              !['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some((k) =>
+                (a.nombre || '').toLowerCase().includes(k),
+              ),
+          );
+
+          if (filtered.length === 0 && !data.seeded) {
+            const seed = seedInsurers();
+            const acheList = seed.map((item) => ({
+              id: item.id,
+              nombre: item.nombre,
+              alias: item.nombre,
+              color: '#0284c7',
+              isDefault: false,
+            }));
+            await setDoc(REF, { insurers: seed, list: acheList, seeded: true, updatedAt: serverTimestamp() }, { merge: true });
+            setInsurers(seed);
+            saveActiveAseguradoras(seed.map((s) => s.nombre));
+          } else {
+            if (filtered.length !== loaded.length) {
+              const acheList = filtered.map((item) => ({
+                id: item.id,
+                nombre: item.nombre,
+                alias: item.nombre,
+                color: '#0284c7',
+                isDefault: false,
+              }));
+              await setDoc(REF, { insurers: filtered, list: acheList, seeded: true, updatedAt: serverTimestamp() }, { merge: true });
             }
+            setInsurers(filtered);
+            saveActiveAseguradoras(filtered.map((f) => f.nombre));
           }
-
-          const finalized = Array.from(map.values());
-          if (needsUpdate) {
-            await setDoc(REF, { insurers: finalized, updatedAt: serverTimestamp() }, { merge: true });
-          }
-          setInsurers(finalized);
-          saveActiveAseguradoras(finalized.map((f) => f.nombre));
         } else {
           const seed = seedInsurers();
-          await setDoc(REF, { insurers: seed, updatedAt: serverTimestamp() }, { merge: true });
+          const acheList = seed.map((item) => ({
+            id: item.id,
+            nombre: item.nombre,
+            alias: item.nombre,
+            color: '#0284c7',
+            isDefault: false,
+          }));
+          await setDoc(REF, { insurers: seed, list: acheList, seeded: true, updatedAt: serverTimestamp() }, { merge: true });
           setInsurers(seed);
           saveActiveAseguradoras(seed.map((s) => s.nombre));
         }
@@ -94,7 +121,33 @@ export function useInsurerFormats(enabled: boolean) {
   }, [enabled]);
 
   const saveInsurers = useCallback(async (list: InsurerConfig[]) => {
-    await setDoc(REF, { insurers: list, updatedAt: serverTimestamp() }, { merge: true });
+    const unwantedIds = new Set([
+      'qualitas-salud',
+      'axa',
+      'banorte',
+      'metlife',
+      'gnp',
+      'seguros-monterrey',
+      'monterrey',
+      'inbursa',
+    ]);
+    const cleanList = list.filter(
+      (a) =>
+        !unwantedIds.has(a.id) &&
+        !['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some((k) =>
+          (a.nombre || '').toLowerCase().includes(k),
+        ),
+    );
+    const acheList = cleanList.map((item) => ({
+      id: item.id,
+      nombre: item.nombre,
+      alias: item.nombre,
+      color: '#0284c7',
+      isDefault: false,
+    }));
+    await setDoc(REF, { insurers: cleanList, list: acheList, seeded: true, updatedAt: serverTimestamp() }, { merge: true });
+    setInsurers(cleanList);
+    saveActiveAseguradoras(cleanList.map((f) => f.nombre));
   }, []);
 
   const updateFormatName = useCallback(

@@ -20,7 +20,7 @@ export interface InsurerValidationResult {
 
 export const InsurerValidator = {
   /**
-   * Valida un expediente de paciente para exportación de Informe Médico Oficial (Quálitas / Chubb / GNP).
+   * Valida un expediente de paciente para exportación de Informe Médico Oficial (Quálitas / Chubb / Convenios).
    */
   validatePatientForExport: (patient: Patient, _insurerName = "Quálitas"): InsurerValidationResult => {
     const checks: InsurerValidationCheck[] = [];

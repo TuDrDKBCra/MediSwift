@@ -419,16 +419,16 @@ export function GeneralSettingsView({
           displayName && displayName !== currentTenant.name
             ? displayName.replace(/^Hospital\s+/i, '').trim() || displayName
             : currentTenant.shortName,
-        tagline: cleanedLocal.hospitalTagline ?? currentTenant.tagline,
-        address: cleanedLocal.hospitalAddress ?? currentTenant.address,
-        phone: cleanedLocal.hospitalPhone ?? currentTenant.phone,
-        location: cleanedLocal.hospitalLocation ?? currentTenant.location,
-        clues: cleanedLocal.hospitalClues ?? currentTenant.clues,
-        oid: cleanedLocal.hospitalOid ?? currentTenant.oid,
-        licenciaSanitaria: cleanedLocal.hospitalLicenciaSanitaria ?? currentTenant.licenciaSanitaria,
-        responsableSanitario: cleanedLocal.hospitalResponsableSanitario ?? currentTenant.responsableSanitario,
-        cedulaResponsable: cleanedLocal.hospitalCedulaResponsable ?? currentTenant.cedulaResponsable,
-        rfc: cleanedLocal.hospitalRfc ?? currentTenant.rfc,
+        tagline: cleanedLocal.hospitalTagline !== undefined ? cleanedLocal.hospitalTagline : '',
+        address: cleanedLocal.hospitalAddress !== undefined ? cleanedLocal.hospitalAddress : '',
+        phone: cleanedLocal.hospitalPhone !== undefined ? cleanedLocal.hospitalPhone : '',
+        location: cleanedLocal.hospitalLocation !== undefined ? cleanedLocal.hospitalLocation : '',
+        clues: cleanedLocal.hospitalClues !== undefined ? cleanedLocal.hospitalClues : '',
+        oid: cleanedLocal.hospitalOid !== undefined ? cleanedLocal.hospitalOid : '',
+        licenciaSanitaria: cleanedLocal.hospitalLicenciaSanitaria !== undefined ? cleanedLocal.hospitalLicenciaSanitaria : '',
+        responsableSanitario: cleanedLocal.hospitalResponsableSanitario !== undefined ? cleanedLocal.hospitalResponsableSanitario : '',
+        cedulaResponsable: cleanedLocal.hospitalCedulaResponsable !== undefined ? cleanedLocal.hospitalCedulaResponsable : '',
+        rfc: cleanedLocal.hospitalRfc !== undefined ? cleanedLocal.hospitalRfc : '',
         logoUrl: cleanedLocal.hospitalLogoUrl || currentTenant.logoUrl,
         theme: {
           ...currentTenant.theme,
@@ -977,7 +977,7 @@ export function GeneralSettingsView({
                     value={local.hospitalDisplayName}
                     onChange={(e) => patch({ hospitalDisplayName: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Nombre oficial o razón social de la institución"
+                    placeholder=""
                   />
                 </label>
                 <label className="block">
@@ -987,7 +987,7 @@ export function GeneralSettingsView({
                     value={local.hospitalTagline}
                     onChange={(e) => patch({ hospitalTagline: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Lema o eslogan institucional"
+                    placeholder=""
                   />
                 </label>
               </div>
@@ -1000,7 +1000,7 @@ export function GeneralSettingsView({
                     value={local.hospitalAddress}
                     onChange={(e) => patch({ hospitalAddress: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Calle, número, colonia y código postal"
+                    placeholder=""
                   />
                 </label>
                 <label className="block">
@@ -1010,7 +1010,7 @@ export function GeneralSettingsView({
                     value={local.hospitalLocation}
                     onChange={(e) => patch({ hospitalLocation: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Ciudad, Entidad Federativa"
+                    placeholder=""
                   />
                 </label>
               </div>
@@ -1023,7 +1023,7 @@ export function GeneralSettingsView({
                     value={local.hospitalPhone}
                     onChange={(e) => patch({ hospitalPhone: e.target.value })}
                     className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Número telefónico a 10 dígitos"
+                    placeholder=""
                   />
                 </label>
                 <div className="md:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-3">
@@ -1169,7 +1169,7 @@ export function GeneralSettingsView({
                           }
                         }}
                         className={`w-full pl-8 pr-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
-                        placeholder="URL web o ruta local del archivo de imagen"
+                        placeholder=""
                         title="Puedes presionar Ctrl+V aquí para pegar una imagen directa o URL"
                       />
                     </div>
@@ -1196,7 +1196,7 @@ export function GeneralSettingsView({
                       value={local.hospitalClues || ''}
                       onChange={(e) => patch({ hospitalClues: e.target.value })}
                       className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
-                      placeholder="Ej. BCSMS000720"
+                      placeholder=""
                     />
                   </label>
                   <label className="block">
@@ -1208,7 +1208,7 @@ export function GeneralSettingsView({
                       value={local.hospitalLicenciaSanitaria || ''}
                       onChange={(e) => patch({ hospitalLicenciaSanitaria: e.target.value })}
                       className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
-                      placeholder="Ej. 21-AM-02-001-0024"
+                      placeholder=""
                     />
                   </label>
                 </div>
@@ -1223,7 +1223,7 @@ export function GeneralSettingsView({
                       value={local.hospitalResponsableSanitario || ''}
                       onChange={(e) => patch({ hospitalResponsableSanitario: e.target.value })}
                       className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
-                      placeholder="Nombre completo del médico responsable"
+                      placeholder=""
                     />
                   </label>
                   <label className="block">
@@ -1235,7 +1235,7 @@ export function GeneralSettingsView({
                       value={local.hospitalCedulaResponsable || ''}
                       onChange={(e) => patch({ hospitalCedulaResponsable: e.target.value })}
                       className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
-                      placeholder="Cédula profesional"
+                      placeholder=""
                     />
                   </label>
                 </div>
@@ -1250,7 +1250,7 @@ export function GeneralSettingsView({
                       value={local.hospitalOid || ''}
                       onChange={(e) => patch({ hospitalOid: e.target.value })}
                       className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
-                      placeholder="2.16.840.1.113883.3.215.100"
+                      placeholder=""
                     />
                   </label>
                   <label className="block">
@@ -1262,7 +1262,7 @@ export function GeneralSettingsView({
                       value={local.hospitalRfc || ''}
                       onChange={(e) => patch({ hospitalRfc: e.target.value.toUpperCase() })}
                       className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
-                      placeholder="RFC de la clínica o razón social"
+                      placeholder=""
                     />
                   </label>
                 </div>
@@ -1410,7 +1410,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_nombre}
                     onChange={(e) => patchMedico({ med_nombre: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Título y nombre completo del médico tratante"
+                    placeholder=""
                   />
                 </label>
 
@@ -1421,7 +1421,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_cedula}
                     onChange={(e) => patchMedico({ med_cedula: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm font-mono ${theme.input}`}
-                    placeholder="Número oficial de cédula profesional"
+                    placeholder=""
                   />
                 </label>
 
@@ -1432,7 +1432,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_universidad}
                     onChange={(e) => patchMedico({ med_universidad: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Institución educativa de egreso"
+                    placeholder=""
                   />
                 </label>
 
@@ -1443,7 +1443,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_caracter}
                     onChange={(e) => patchMedico({ med_caracter: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Especialidad o carácter profesional"
+                    placeholder=""
                   />
                 </label>
 
@@ -1454,7 +1454,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.med_sello}
                     onChange={(e) => patchMedico({ med_sello: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Leyenda institucional para pie de firma"
+                    placeholder=""
                   />
                 </label>
               </div>
@@ -1498,7 +1498,7 @@ export function GeneralSettingsView({
                   value={medicoDefaults.habitus}
                   onChange={(e) => patchMedico({ habitus: e.target.value })}
                   className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Edad aparente igual a cronológica, marcha normal..."
+                  placeholder=""
                 />
               </label>
 
@@ -1509,7 +1509,7 @@ export function GeneralSettingsView({
                   value={medicoDefaults.plan}
                   onChange={(e) => patchMedico({ plan: e.target.value })}
                   className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Medidas generales, vigilancia y revaloración..."
+                  placeholder=""
                 />
               </label>
 
@@ -1521,7 +1521,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.pronostico}
                     onChange={(e) => patchMedico({ pronostico: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Bueno para la vida y función"
+                    placeholder=""
                   />
                 </label>
 
@@ -1532,7 +1532,7 @@ export function GeneralSettingsView({
                     value={medicoDefaults.estudios}
                     onChange={(e) => patchMedico({ estudios: e.target.value })}
                     className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                    placeholder="Ninguno por el momento"
+                    placeholder=""
                   />
                 </label>
               </div>
@@ -1544,7 +1544,7 @@ export function GeneralSettingsView({
                   value={medicoDefaults.pronostico_fund}
                   onChange={(e) => patchMedico({ pronostico_fund: e.target.value })}
                   className={`mt-1 w-full px-3 py-2 border rounded-lg text-sm ${theme.input}`}
-                  placeholder="Según hallazgos clínicos y evolución observada"
+                  placeholder=""
                 />
               </label>
             </div>
@@ -1582,7 +1582,7 @@ export function GeneralSettingsView({
                     <input
                       type="text"
                       required
-                      placeholder="Título y nombre completo"
+                      placeholder=""
                       value={newDoctor.nombre}
                       onChange={(e) => setNewDoctor({ ...newDoctor, nombre: e.target.value })}
                       className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
@@ -1590,21 +1590,21 @@ export function GeneralSettingsView({
                     <input
                       type="text"
                       required
-                      placeholder="Cédula profesional"
+                      placeholder=""
                       value={newDoctor.cedula}
                       onChange={(e) => setNewDoctor({ ...newDoctor, cedula: e.target.value })}
                       className="px-3 py-1.5 border rounded-lg text-xs font-mono bg-white dark:bg-slate-800"
                     />
                     <input
                       type="text"
-                      placeholder="Universidad (opcional)"
+                      placeholder=""
                       value={newDoctor.universidad}
                       onChange={(e) => setNewDoctor({ ...newDoctor, universidad: e.target.value })}
                       className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
                     />
                     <input
                       type="text"
-                      placeholder="Especialidad / Carácter"
+                      placeholder=""
                       value={newDoctor.caracter}
                       onChange={(e) => setNewDoctor({ ...newDoctor, caracter: e.target.value })}
                       className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"

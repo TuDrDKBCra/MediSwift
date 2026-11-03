@@ -102,7 +102,7 @@ export function InsuranceTemplateAdminView({ theme, onNotify }: Props) {
         <input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="Denominación oficial del formato"
+          placeholder=""
           className={`flex-1 px-3 py-2 rounded-lg border min-h-[44px] ${theme.input}`}
           aria-label="Nombre del nuevo formato"
         />
@@ -197,7 +197,7 @@ export function InsuranceTemplateAdminView({ theme, onNotify }: Props) {
                 <input
                   value={selected.pdfUrl || ''}
                   onChange={(e) => setDraft({ ...selected, pdfUrl: e.target.value || undefined })}
-                  placeholder="Ruta relativa o URL web del archivo PDF"
+                  placeholder=""
                   className={`w-full px-3 py-2 rounded-lg border text-xs ${theme.input}`}
                   aria-label="URL del PDF oficial"
                 />

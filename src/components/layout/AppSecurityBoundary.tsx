@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { UserProfile, UserRole } from '../../types/auth';
 import type { SystemControl } from '../../types/comms';
 import { LoginScreen } from '../LoginScreen';
@@ -7,8 +7,8 @@ import { SuspensionScreen } from '../ServiceNoticeBanner';
 import { tenantService } from '../../services/tenantService';
 import { resolveBootBrandingSnapshot } from '../../utils/bootBrandingSync';
 
-const SPLASH_MIN_MS = 650;
-const BRANDING_HYDRATION_CEILING_MS = 1200;
+const SPLASH_MIN_MS = 1700; // Aumentado 1 segundo (era 650ms) para una carga fluida y elegante
+const BRANDING_HYDRATION_CEILING_MS = 2500;
 
 export interface AppSecurityBoundaryProps {
   isAuthenticated: boolean;
@@ -50,6 +50,19 @@ export function AppSecurityBoundary({
   const [minSplashElapsed, setMinSplashElapsed] = useState(false);
   const [tenantHydrated, setTenantHydrated] = useState<boolean>(() => tenantService.isHydrated());
   const [brandingCeilingReached, setBrandingCeilingReached] = useState(false);
+  const [loginSuccessSplash, setLoginSuccessSplash] = useState(false);
+  const prevAuthRef = useRef(isAuthenticated);
+
+  useEffect(() => {
+    if (!prevAuthRef.current && isAuthenticated) {
+      setLoginSuccessSplash(true);
+      const timer = window.setTimeout(() => {
+        setLoginSuccessSplash(false);
+      }, 1000);
+      return () => window.clearTimeout(timer);
+    }
+    prevAuthRef.current = isAuthenticated;
+  }, [isAuthenticated]);
 
   useEffect(() => {
     const remaining = Math.max(0, SPLASH_MIN_MS - performance.now());
@@ -74,8 +87,8 @@ export function AppSecurityBoundary({
     (!tenantHydrated || (appConfigLoading && !hasBootBrandingSnapshot)) && !brandingCeilingReached;
 
   // CRÍTICO P0: Jamás desmontar Splash mientras `isLoadingSession` sea true (aun si está autenticado),
-  // ni mientras la clínica e interfaz activa no estén hidratadas.
-  const showSplash = !minSplashElapsed || isLoadingSession || waitingForBrandHydration;
+  // ni mientras la clínica e interfaz activa no estén hidratadas, o durante la transición tras iniciar sesión.
+  const showSplash = !minSplashElapsed || isLoadingSession || waitingForBrandHydration || loginSuccessSplash;
 
   useEffect(() => {
     const el = document.getElementById('boot-splash');

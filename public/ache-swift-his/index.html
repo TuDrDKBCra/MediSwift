@@ -5177,11 +5177,11 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;margin-bottom:12px;">
           <div>
             <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Nombre de la Aseguradora *</label>
-            <input type="text" id="nueva_aseg_nombre" placeholder="ej. Seguros Atlas S.A. de C.V." style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;font-size:12px;">
+            <input type="text" id="nueva_aseg_nombre" placeholder="" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;font-size:12px;">
           </div>
           <div>
             <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Nombre Corto / Alias *</label>
-            <input type="text" id="nueva_aseg_alias" placeholder="ej. Atlas" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;font-size:12px;">
+            <input type="text" id="nueva_aseg_alias" placeholder="" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;font-size:12px;">
           </div>
           <div>
             <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Color Insignia</label>
@@ -5362,7 +5362,7 @@
       <div class="as-cfg-section-grid">
         <article class="as-cfg-card">
           <div class="as-cfg-card-title">Catálogo Vigente de Aseguradoras</div>
-          <p class="as-cfg-card-desc">Active o registre las compañías aseguradoras con convenio en esta clínica (Quálitas, CHUBB, GNP, AXA, Atlas) y sus colores distintivos.</p>
+          <p class="as-cfg-card-desc">Active o registre las compañías aseguradoras con convenio en esta clínica (Quálitas, CHUBB, convenios) y sus colores distintivos.</p>
           <div class="as-cfg-btn-grid">
             <button type="button" class="as-cfg-btn primary" onclick="abrirGestorAseguradoras()">Administrar aseguradoras</button>
           </div>
@@ -5672,15 +5672,15 @@
   <div class="grid g3">
     <div class="field">
       <label>Apellido paterno</label>
-      <input name="apellido_paterno" type="text" placeholder="Apellido paterno" autocomplete="family-name">
+      <input name="apellido_paterno" type="text" placeholder="" autocomplete="family-name">
     </div>
     <div class="field">
       <label>Apellido materno</label>
-      <input name="apellido_materno" type="text" placeholder="Apellido materno">
+      <input name="apellido_materno" type="text" placeholder="">
     </div>
     <div class="field">
       <label>Nombre(s)</label>
-      <input name="nombres" type="text" placeholder="Nombre(s)" autocomplete="given-name">
+      <input name="nombres" type="text" placeholder="" autocomplete="given-name">
     </div>
     <div class="field">
       <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
@@ -5709,11 +5709,11 @@
     </div>
     <div class="field">
       <label>CURP / ID paciente</label>
-      <input name="curp" type="text" placeholder="CURP u otro identificador" autocomplete="off" style="text-transform:uppercase">
+      <input name="curp" type="text" placeholder="" autocomplete="off" style="text-transform:uppercase">
     </div>
     <div class="field">
       <label>Alergias (lista)</label>
-      <input name="alergias_lista" type="text" placeholder="Ej. Penicilina; AINES" title="Separar con punto y coma">
+      <input name="alergias_lista" type="text" placeholder="" title="Separar con punto y coma">
     </div>
   </div>
   <!-- Campo oculto/combinado para compatibilidad con historial y PDF HC -->
@@ -5751,7 +5751,7 @@
     <div class="grid" style="margin-top:6px;">
       <div class="field full">
         <label>Padecimiento actual (informe → se copia a la historia clínica)</label>
-        <textarea name="padecimiento_informe" rows="3" class="auto-grow" placeholder="Describa el padecimiento en el informe; se guarda también en la HC." oninput="if(typeof syncPadecimientoInformeHc==='function')syncPadecimientoInformeHc('informe')"></textarea>
+        <textarea name="padecimiento_informe" rows="3" class="auto-grow" placeholder="" oninput="if(typeof syncPadecimientoInformeHc==='function')syncPadecimientoInformeHc('informe')"></textarea>
       </div>
     </div>
     <div class="grid g2" id="chubb_extra" style="display:none;">
@@ -5764,7 +5764,7 @@
         </select>
       </div>
       <div class="field"><label>Referido por otro médico</label><input name="referido" type="text" value="No"></div>
-      <div class="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="Ej. M54.2"></div>
+      <div class="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder=""></div>
       <div class="field"><label>Relacionado con otro padecimiento</label>
         <select name="relacionado_otro"><option value="">No</option><option value="si">Sí</option></select>
       </div>
@@ -6173,15 +6173,15 @@
         <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
       </div>
       <label style="font-size:10px;font-weight:700;">Nombre completo</label>
-      <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
+      <input name="med_nombre" type="text" placeholder="">
       <label style="font-size:10px;font-weight:700;">Cédula profesional</label>
-      <input name="med_cedula" type="text" placeholder="Cédula del firmante">
+      <input name="med_cedula" type="text" placeholder="">
       <label style="font-size:10px;font-weight:700;">Universidad de egreso (opcional)</label>
-      <input name="med_universidad" type="text" placeholder="Ej. UABC, UNAM…">
+      <input name="med_universidad" type="text" placeholder="">
       <label style="font-size:10px;font-weight:700;">Carácter</label>
       <input name="med_caracter" type="text" value="Médico General">
       <label style="font-size:10px;font-weight:700;">Firma</label>
-      <input name="med_firma" type="text" placeholder="________________________">
+      <input name="med_firma" type="text" placeholder="">
     </div>
     <div>
       <h4>DATOS DEL ESTABLECIMIENTO</h4>
@@ -6302,15 +6302,15 @@
         <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
       </div>
       <label>Nombre completo</label>
-      <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
+      <input name="med_nombre" type="text" placeholder="">
       <label>Cédula profesional</label>
-      <input name="med_cedula" type="text" placeholder="Cédula del firmante">
+      <input name="med_cedula" type="text" placeholder="">
       <label>Universidad de egreso (opcional)</label>
-      <input name="med_universidad" type="text" placeholder="Ej. UABC, UNAM…">
+      <input name="med_universidad" type="text" placeholder="">
       <label>Carácter</label>
       <input name="med_caracter" type="text" value="Médico Tratante">
       <label>Firma</label>
-      <input name="med_firma" type="text" placeholder="________________________">
+      <input name="med_firma" type="text" placeholder="">
     </div>
     <div>
       <h4>DATOS DEL ESTABLECIMIENTO</h4>
@@ -6345,16 +6345,16 @@
     <div class="field full">
       <label style="font-weight:700;">NOMBRE DEL PACIENTE</label>
       <div style="display:flex;gap:6px;">
-        <input name="apellido_paterno" type="text" placeholder="Apellido paterno" style="flex:1;">
-        <input name="apellido_materno" type="text" placeholder="Apellido materno" style="flex:1;">
-        <input name="nombres" type="text" placeholder="Nombre(s)" style="flex:1.2;">
+        <input name="apellido_paterno" type="text" placeholder="" style="flex:1;">
+        <input name="apellido_materno" type="text" placeholder="" style="flex:1;">
+        <input name="nombres" type="text" placeholder="" style="flex:1.2;">
       </div>
     </div>
   </div>
   <div class="grid g4">
     <div class="field">
       <label style="font-weight:700;">EDAD</label>
-      <input name="edad" type="text" placeholder="Escriba edad (ej. 45 años)" title="Editable (este documento no trae fecha de nacimiento)">
+      <input name="edad" type="text" placeholder="" title="Editable (este documento no trae fecha de nacimiento)">
     </div>
     <div class="field">
       <label style="font-weight:700;">GÉNERO</label>
@@ -6362,7 +6362,7 @@
     </div>
     <div class="field">
       <label style="font-weight:700;">EXPEDIENTE / ASEGURADORA</label>
-      <input name="expediente" type="text" placeholder="Consulta privada / Particular / Quálitas / CHUBB…">
+      <input name="expediente" type="text" placeholder="">
     </div>
     <div class="field">
       <label style="font-weight:700;">FECHA Y HORA DE SOLICITUD</label>
@@ -6393,14 +6393,14 @@
     </div>
     <div class="field">
       <label style="font-weight:700;">DIAGNÓSTICO PRESUNTIVO / CIE-10</label>
-      <input name="ic_diagnostico" type="text" placeholder="Diagnóstico de envío o código CIE-10">
+      <input name="ic_diagnostico" type="text" placeholder="">
     </div>
   </div>
 
   <!-- SECCIÓN 2: MOTIVO POR EL QUE EL PACIENTE REQUIERE LA INTERCONSULTA -->
   <div class="sec">2. MOTIVO POR EL QUE EL PACIENTE REQUIERE LA INTERCONSULTA</div>
   <div class="ne-block-body" style="margin-bottom:12px;">
-    <textarea name="ic_resumen_clinico" rows="6" class="auto-grow" style="min-height:130px;line-height:1.5;font-size:10.5pt;" placeholder="Al elegir Interconsulta se sintetiza solo lo documentado en la HC (motivo, padecimiento, exploración, diagnóstico). Puede editar el texto."></textarea>
+    <textarea name="ic_resumen_clinico" rows="6" class="auto-grow" style="min-height:130px;line-height:1.5;font-size:10.5pt;" placeholder=""></textarea>
   </div>
 
   <!-- SECCIÓN 3: PRIORIDAD DE LA CONSULTA -->
@@ -6433,15 +6433,15 @@
         <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
       </div>
       <label>Nombre completo</label>
-      <input name="med_nombre" type="text" placeholder="Dr. / Dra. (médico en sesión)">
+      <input name="med_nombre" type="text" placeholder="">
       <label>Cédula profesional</label>
-      <input name="med_cedula" type="text" placeholder="Cédula del médico en sesión">
+      <input name="med_cedula" type="text" placeholder="">
       <label>Universidad de egreso (opcional)</label>
-      <input name="med_universidad" type="text" placeholder="Ej. UABC">
+      <input name="med_universidad" type="text" placeholder="">
       <label>Carácter</label>
       <input name="med_caracter" type="text" value="Médico Solicitante">
       <label>Firma</label>
-      <input name="med_firma" type="text" placeholder="________________________">
+      <input name="med_firma" type="text" placeholder="">
     </div>
     <div>
       <h4>DATOS DEL ESTABLECIMIENTO</h4>
@@ -6596,7 +6596,7 @@
   <div class="grid g3">
     <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder="Paterno"></div>
     <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder="Materno"></div>
-    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder="Nombre(s)"></div>
+    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder=""></div>
   </div>
   <div class="grid g4" style="margin-top:4px;">
     <div class="field"><label>Edad</label><input name="edad" placeholder="Edad"></div>
@@ -6673,7 +6673,7 @@
   <div class="grid g3">
     <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder="Paterno"></div>
     <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder="Materno"></div>
-    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder="Nombre(s)"></div>
+    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder=""></div>
   </div>
   <div class="grid g4" style="margin-top:4px;">
     <div class="field"><label>Edad</label><input name="edad" placeholder="Edad"></div>
@@ -11702,14 +11702,20 @@ const DEFAULT_ASEGURADORAS = [
   { id: 'particular', nombre: 'Particular', alias: 'Particular', color: '#64748b', isDefault: true },
   { id: 'qualitas', nombre: 'Quálitas Compañía de Seguros', alias: 'Quálitas', color: '#0284c7', isDefault: true },
   { id: 'chubb', nombre: 'CHUBB Seguros México', alias: 'CHUBB', color: '#2563eb', isDefault: true },
-  { id: 'banorte', nombre: 'Grupo Financiero Banorte', alias: 'Banorte', color: '#dc2626', isDefault: true },
-  { id: 'metlife', nombre: 'MetLife México', alias: 'MetLife', color: '#16a34a', isDefault: true },
-  { id: 'axa', nombre: 'AXA Seguros México', alias: 'AXA', color: '#d97706', isDefault: true },
-  { id: 'gnp', nombre: 'GNP Seguros', alias: 'GNP', color: '#4f46e5', isDefault: true },
-  { id: 'monterrey', nombre: 'Seguros Monterrey New York Life', alias: 'Seguros Monterrey', color: '#9333ea', isDefault: true },
-  { id: 'mapfre', nombre: 'Mapfre México', alias: 'Mapfre', color: '#b91c1c', isDefault: true },
-  { id: 'inbursa', nombre: 'Seguros Inbursa', alias: 'Inbursa', color: '#0d9488', isDefault: true }
+  { id: 'general_seguros', nombre: 'General de Seguros', alias: 'General de Seguros', color: '#0d9488', isDefault: true },
+  { id: 'convenio_laser', nombre: 'Convenio Láser', alias: 'Convenio Láser', color: '#d97706', isDefault: true },
+  { id: 'convenio_farms', nombre: 'Convenio Farms LLC', alias: 'Convenio Farms LLC', color: '#16a34a', isDefault: true },
+  { id: 'mapfre', nombre: 'Mapfre México', alias: 'Mapfre', color: '#b91c1c', isDefault: true }
 ];
+
+const BANNED_ASEG_IDS = new Set(['axa', 'gnp', 'banorte', 'metlife', 'monterrey', 'seguros_monterrey', 'inbursa', 'seguros_inbursa', 'qualitas-salud']);
+function isBannedAseg(a) {
+  if (!a) return true;
+  const id = String(a.id || '').toLowerCase().trim();
+  const nom = String(a.nombre || a.alias || '').toLowerCase();
+  if (BANNED_ASEG_IDS.has(id)) return true;
+  return ['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some(k => nom.includes(k) || id.includes(k));
+}
 
 let nuevaAsegSelectedFile = null;
 
@@ -11723,10 +11729,11 @@ function getAseguradorasList() {
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return DEFAULT_ASEGURADORAS.slice();
-    // Lista vigente tal cual la dejó el usuario.
-    // NO reinsertar defaults eliminados (antes impedía borrar aseguradoras que no manejan).
-    // Para recuperar el catálogo base use «Restaurar catálogo».
-    return parsed;
+    const cleanList = parsed.filter(a => typeof isBannedAseg === 'function' ? !isBannedAseg(a) : true);
+    if (cleanList.length !== parsed.length) {
+      try { localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(cleanList)); } catch(e){}
+    }
+    return cleanList;
   } catch (e) {
     return DEFAULT_ASEGURADORAS.slice();
   }
@@ -11734,10 +11741,16 @@ function getAseguradorasList() {
 
 function saveAseguradorasList(list) {
   try {
-    storageSet('hc_aseguradoras_cat', JSON.stringify(list));
+    const cleanList = (Array.isArray(list) ? list : []).filter(a => typeof isBannedAseg === 'function' ? !isBannedAseg(a) : true);
+    storageSet('hc_aseguradoras_cat', JSON.stringify(cleanList));
     actualizarDropdownsAseguradoras();
     if (typeof pushSharedSetting === 'function') {
-      pushSharedSetting('hc_aseguradoras_cat', { list: list }).catch(() => {});
+      const mappedInsurers = cleanList.map(item => ({
+        id: item.id,
+        nombre: item.alias || item.nombre,
+        formatos: [{ id: 'fmt_' + item.id, nombre: 'Informe médico' }]
+      }));
+      pushSharedSetting('hc_aseguradoras_cat', { list: cleanList, insurers: mappedInsurers }).catch(() => {});
     }
   } catch (e) {
     console.error('Error al guardar lista de aseguradoras', e);

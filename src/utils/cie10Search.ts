@@ -139,6 +139,7 @@ export function searchCie10Catalog(
 
   const cleanQ = cleanAlphanumeric(q);
   const words = q.split(/\s+/).filter((w) => w.length >= 2);
+  if (cleanQ.length < 2 && words.length === 0) return [];
   const frecuencias = getCieFrecuencias();
 
   if (searchIndex) {

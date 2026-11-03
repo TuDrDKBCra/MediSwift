@@ -816,7 +816,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <input
                   type="email"
                   value={editingTenant.emailContacto || ''}
-                  placeholder="contacto@hospital.com"
+                  placeholder=""
                   onChange={(e) =>
                     setEditingTenant({ ...editingTenant, emailContacto: e.target.value })
                   }
@@ -841,7 +841,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   <input
                     type="text"
                     value={editingTenant.clues || ''}
-                    placeholder="Ej. BCSMS000720"
+                    placeholder=""
                     onChange={(e) =>
                       setEditingTenant({ ...editingTenant, clues: e.target.value.toUpperCase() })
                     }
@@ -855,7 +855,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   <input
                     type="text"
                     value={editingTenant.licenciaSanitaria || ''}
-                    placeholder="Ej. 21-AM-02-001-0024"
+                    placeholder=""
                     onChange={(e) =>
                       setEditingTenant({ ...editingTenant, licenciaSanitaria: e.target.value })
                     }
@@ -869,7 +869,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   <input
                     type="text"
                     value={editingTenant.rfc || ''}
-                    placeholder="RFC Moral / Físico"
+                    placeholder=""
                     onChange={(e) =>
                       setEditingTenant({ ...editingTenant, rfc: e.target.value.toUpperCase() })
                     }
@@ -883,7 +883,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   <input
                     type="text"
                     value={editingTenant.responsableSanitario || ''}
-                    placeholder="Nombre del médico responsable"
+                    placeholder=""
                     onChange={(e) =>
                       setEditingTenant({ ...editingTenant, responsableSanitario: e.target.value })
                     }
@@ -897,7 +897,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   <input
                     type="text"
                     value={editingTenant.cedulaResponsable || ''}
-                    placeholder="Cédula profesional"
+                    placeholder=""
                     onChange={(e) =>
                       setEditingTenant({ ...editingTenant, cedulaResponsable: e.target.value })
                     }
@@ -911,7 +911,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   <input
                     type="text"
                     value={editingTenant.oid || ''}
-                    placeholder="2.16.840.1.113883.3.215.100"
+                    placeholder=""
                     onChange={(e) =>
                       setEditingTenant({ ...editingTenant, oid: e.target.value })
                     }
@@ -1408,7 +1408,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <input
                   type="text"
                   value={editingTenant.logoUrl?.startsWith('data:') ? 'Imagen cargada en memoria (Base64)' : (editingTenant.logoUrl || '')}
-                  placeholder="URL web o ruta local del archivo de imagen"
+                  placeholder=""
                   onChange={(e) => {
                     const cleaned = cleanImageSource(e.target.value);
                     setEditingTenant({ ...editingTenant, logoUrl: cleaned });

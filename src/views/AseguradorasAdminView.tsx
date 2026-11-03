@@ -49,7 +49,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
     map: PdfFieldBinding[];
   } | null>(null);
   const [savingMap, setSavingMap] = useState(false);
-  const [subTab, setSubTab] = useState<'engine' | 'dynamic' | 'legacy'>('engine');
+  const [subTab, setSubTab] = useState<'formats' | 'dynamic' | 'engine'>('formats');
 
   const selected = insurers.find((i) => i.id === (selectedId || insurers[0]?.id)) ?? insurers[0];
 
@@ -101,18 +101,18 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
       <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-stretch gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         <button
           type="button"
-          onClick={() => setSubTab('engine')}
-          aria-pressed={subTab === 'engine'}
+          onClick={() => setSubTab('formats')}
+          aria-pressed={subTab === 'formats'}
           className={`${FOCUS_RING} flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
-            subTab === 'engine'
+            subTab === 'formats'
               ? 'bg-mdc-blue text-white shadow-sm'
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
           }`}
         >
-          <Shield className="w-4 h-4 text-amber-400" aria-hidden="true" />
-          <span className="sm:hidden" aria-hidden="true">Motor</span>
-          <span className="sr-only sm:not-sr-only">Motor de mapeo (Quálitas y Chubb)</span>
-          {subTab === 'engine' ? <span aria-hidden="true" className="font-black">✓</span> : null}
+          <FileText className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+          <span className="sm:hidden" aria-hidden="true">Formatos</span>
+          <span className="sr-only sm:not-sr-only">Aseguradoras y Formatos Oficiales</span>
+          {subTab === 'formats' ? <span aria-hidden="true" className="font-black">✓</span> : null}
         </button>
         <button
           type="button"
@@ -131,18 +131,18 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
         </button>
         <button
           type="button"
-          onClick={() => setSubTab('legacy')}
-          aria-pressed={subTab === 'legacy'}
+          onClick={() => setSubTab('engine')}
+          aria-pressed={subTab === 'engine'}
           className={`${FOCUS_RING} flex items-center justify-center gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition shadow-xs ${
-            subTab === 'legacy'
+            subTab === 'engine'
               ? 'bg-mdc-blue text-white shadow-sm'
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
           }`}
         >
-          <FileText className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-          <span className="sm:hidden" aria-hidden="true">Bóveda</span>
-          <span className="sr-only sm:not-sr-only">Bóveda de Archivos Oficiales (PDF / Word)</span>
-          {subTab === 'legacy' ? <span aria-hidden="true" className="font-black">✓</span> : null}
+          <Shield className="w-4 h-4 text-amber-400" aria-hidden="true" />
+          <span className="sm:hidden" aria-hidden="true">Motor</span>
+          <span className="sr-only sm:not-sr-only">Motor Quálitas y Chubb</span>
+          {subTab === 'engine' ? <span aria-hidden="true" className="font-black">✓</span> : null}
         </button>
       </div>
 
@@ -152,7 +152,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
         <InsuranceTemplateAdminView theme={theme} onNotify={onNotify} />
       )}
 
-      {subTab === 'legacy' && (
+      {subTab === 'formats' && (
         <>
           <input
             ref={pdfRef}
@@ -207,14 +207,14 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                   <input
                     value={newInsurerName}
                     onChange={(e) => setNewInsurerName(e.target.value)}
-                    placeholder="Razón social o denominación oficial"
+                    placeholder=""
                     className={`px-3 py-2 rounded-lg border text-sm ${theme.input}`}
                     aria-label="Nombre de la nueva aseguradora"
                   />
                   <input
                     value={newInsurerFormat}
                     onChange={(e) => setNewInsurerFormat(e.target.value)}
-                    placeholder="Denominación del formato clínico inicial"
+                    placeholder=""
                     className={`px-3 py-2 rounded-lg border text-sm ${theme.input}`}
                     aria-label="Nombre del formato inicial"
                   />
@@ -301,11 +301,11 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
 
                 <div className="flex flex-col sm:flex-row gap-2 mb-4">
                   <input
-                    placeholder="Escriba el nombre (libre, sin sugerencia)"
+                    placeholder=""
                     value={newFormatName}
                     onChange={(e) => setNewFormatName(e.target.value)}
                     className={`flex-1 px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
-                    aria-label="Nombre libre del nuevo formato"
+                    aria-label="Escriba el nombre del nuevo formato"
                   />
                   <button
                     type="button"
