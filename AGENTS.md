@@ -61,3 +61,7 @@ Un agente por labor. El chat principal rutea; no lances dos a la vez.
 - No agregues módulos, formatos de aseguradora ni enlace al digitalizador Fujifilm.
 - Un cambio de interfaz que sale a producción sube el nombre de caché en `public/sw.js` (`mediswift-shell-vNN`).
 - No afirmes que compiló, se publicó o se vio en el navegador sin la salida del comando o de la revisión visual de ese turno.
+- Rutas dinámicas en scripts: El repositorio físico es `MediSwift` (con enlace compatible `MedicaCiudad`). En scripts Node (`scripts/*.mjs`), usa siempre `fileURLToPath(import.meta.url)` en lugar de rutas absolutas fijas.
+- Cero parpadeo de marca o pacientes (0.00 ms): Ni al cargar ni al cambiar de clínica puede mostrarse por un solo frame el logo genérico ni pacientes de otra clínica/colección.
+- Impresión global unificada: Todo botón de Imprimir/Descargar en ambos Swifts abre el formato oficial de portada (`openAsDocWin` / `AS_PRINT_CSS`), salvo los PDFs nativos de aseguradoras (Quálitas/Chubb).
+- Despliegue Firebase en Windows/Node 24+: Ejecutar siempre con `$env:NODE_OPTIONS="--dns-result-order=ipv4first"` para evitar timeouts IPv6.

@@ -41,3 +41,11 @@ Todo cambio en AcheSwift debe quedar publicado y activo tanto en https://mediswi
 Al concluir cualquier tarea que involucre AcheSwift:
 1. Desplegar en c:\Users\Jose\OneDrive\Desktop\ache-swift: npx firebase deploy --only hosting (proyecto Firebase ache-swift).
 2. Desplegar en c:\Users\Jose\Desktop\Proyectos\MedicaCiudad: npx firebase deploy --only hosting (proyecto Firebase mediswift-hospital).
+
+## 6. Arquitectura de Apps Mellizas y Aislamiento por Clínica (`tenantId`)
+1. **Independencia Total sin Iframe**: MediSwift y AcheSwift operan como aplicaciones mellizas 100% autónomas que comparten espejo en la nube (`getAcheSwiftBridge()`) para branding (`settings/hospital_customizations`), configuración de impresión (`printConfig`), catálogo de médicos firmantes (`settings/hc_medicos_catalog_{tenantId}`), stock de farmacia (`settings/farmacia_stock_mirror_{tenantId}`) y expedientes clínicos.
+2. **Partición Estricta de Colecciones**:
+   - `medicaciudad` -> `patients`, `hc_pacientes_global`, `cola_recepcion`
+   - `mediswift-flagship` -> `mediswift_patients`, `mediswift_hc_pacientes_global`, `mediswift_cola_recepcion`
+   - Clínicas personalizadas (`{id}`) -> `hosp_{id}_patients`, `hosp_{id}_hc_pacientes_global`, `hosp_{id}_cola_recepcion`
+3. **Propagación Completa de Réplicas**: Ejecutar siempre `node scripts/sync-ache-swift-to-public.mjs` y `node scripts/build-ache-mirror.mjs` para mantener `c:\Users\Jose\OneDrive\Desktop\ache-swift`, `public/ache-swift/` y `public/ache-swift-his/` en paridad 1:1.
