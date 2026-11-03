@@ -152,56 +152,38 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             </h2>
           </div>
 
-          {error && (
-            <div
-              className="bg-red-950/80 border border-red-500/80 text-red-200 text-xs sm:text-sm p-3.5 rounded-xl flex items-start gap-2.5 shadow-sm animate-in fade-in"
-              role="alert"
-            >
-              <div className="p-1 rounded-md bg-red-900/50 text-red-300 shrink-0" aria-hidden>
-                <AlertTriangle className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="leading-relaxed font-medium">{error}</div>
-                <div className="text-[11px] text-red-300/80 leading-normal">
-                  Verifique que el teclado no haya puesto la primera letra en mayúscula ni agregado un espacio al final.
+          {error && (() => {
+            const isInactivity = error.toLowerCase().includes('inactividad');
+            return (
+              <div
+                className={`border text-xs sm:text-sm p-3.5 rounded-xl flex items-start gap-2.5 shadow-sm animate-in fade-in ${
+                  isInactivity
+                    ? 'bg-amber-950/70 border-amber-500/60 text-amber-200'
+                    : 'bg-red-950/80 border-red-500/80 text-red-200'
+                }`}
+                role="alert"
+              >
+                <div
+                  className={`p-1 rounded-md shrink-0 ${
+                    isInactivity
+                      ? 'bg-amber-900/50 text-amber-300'
+                      : 'bg-red-900/50 text-red-300'
+                  }`}
+                  aria-hidden
+                >
+                  <AlertTriangle className="w-4 h-4" />
                 </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!username.trim() || !password.trim() || loading) return;
-                      void onLogin(username.trim(), password);
-                    }}
-                    disabled={loading || !username.trim() || !password.trim()}
-                    className="inline-flex items-center justify-center min-h-[40px] px-3 py-1.5 rounded-lg bg-red-800/80 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50"
-                  >
-                    Reintentar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        if ('serviceWorker' in navigator) {
-                          const regs = await navigator.serviceWorker.getRegistrations();
-                          for (const r of regs) await r.unregister();
-                        }
-                        if ('caches' in window) {
-                          const keys = await caches.keys();
-                          for (const k of keys) await caches.delete(k);
-                        }
-                        localStorage.clear();
-                        sessionStorage.clear();
-                      } catch {}
-                      window.location.reload();
-                    }}
-                    className="inline-flex items-center justify-center min-h-[40px] px-3 py-1.5 rounded-lg border border-red-500/50 hover:bg-red-900/40 text-red-200 text-xs font-semibold cursor-pointer"
-                  >
-                    Limpiar caché
-                  </button>
+                <div className="flex-1 min-w-0">
+                  <div className="leading-relaxed font-medium">{error}</div>
+                  {!isInactivity && (
+                    <div className="text-[11px] text-red-300/80 leading-normal mt-1">
+                      Verifique que el teclado no haya puesto la primera letra en mayúscula ni agregado un espacio al final.
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Campo: Nombre de Usuario */}
