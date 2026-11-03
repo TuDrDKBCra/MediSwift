@@ -49,6 +49,8 @@ export interface UserProfile {
   username?: string;
   nombre: string;
   role: UserRole;
+  /** Clínica / sede vinculada a la sesión de este usuario (aislamiento estricto multi-sede). */
+  tenantId?: string;
   especialidad?: string;
   cedulaProfesional?: string;
   telefono?: string;
@@ -69,6 +71,7 @@ export interface UserProfileInput {
   username?: string;
   nombre: string;
   role: UserRole;
+  tenantId?: string;
   especialidad?: string;
   cedulaProfesional?: string;
   telefono?: string;
@@ -81,4 +84,3 @@ export interface UserProfileInput {
   canDeletePatient?: boolean;
   canAssignDoctor?: boolean;
 }
-

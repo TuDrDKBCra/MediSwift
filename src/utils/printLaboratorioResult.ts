@@ -1,12 +1,14 @@
 import type { Patient } from '../types';
 import type { LabResultItem, AuxiliaryRequest } from '../types/auxiliary';
+import { resolveActivePrintBranding, buildConfigurableFooterHtml } from '../types/printConfig';
 import {
-  getHospitalPrintConfig,
-  buildConfigurableHeaderHtml,
-  buildConfigurableFooterHtml,
-} from '../types/printConfig';
-import { escapeHtml } from './print';
-import { openHtmlInPrintWindow } from './printWindowHelper';
+  asBlock,
+  asField,
+  asHeader,
+  asPatientId,
+  escapeHtml,
+  openAsDocWin,
+} from './printOfficialClinical';
 
 interface PrintLabOptions {
   patient: Patient;
@@ -35,7 +37,9 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
     externalLabName = request.externalInstitution || 'Laboratorio Externo',
   } = opts;
 
-  const printConfig = getHospitalPrintConfig();
+  const branding = resolveActivePrintBranding();
+  const accentColor = branding.accentColor || '#1F4E79';
+  const folioLab = `LAB-${request.id.slice(0, 6).toUpperCase()}`;
   const dateStr = request.completedAt
     ? new Date(request.completedAt).toLocaleString('es-MX', {
         dateStyle: 'medium',
@@ -46,255 +50,111 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
         timeStyle: 'short',
       });
 
-  const accentColor = printConfig.accentColor || '#0B2F64';
-  const hospitalName = printConfig.institutionName || 'MediSwift Clinical Platform';
-  const hospitalAddress = printConfig.address || '';
-  const hospitalPhone = printConfig.phone || '';
-  const cluesCode = printConfig.clues || 'BCSMS000720';
-  const logoSrc = printConfig.logoUrl || '';
+  const headerHtml = isExternal
+    ? `<div class="as-header" style="border-bottom-color:#64748b;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div>
+          <span style="display:inline-block;background:#e2e8f0;color:#334155;font-size:8.5px;font-weight:800;padding:2px 8px;border-radius:4px;text-transform:uppercase;margin-bottom:4px;">
+            Estudio Externo / Ajeno al Establecimiento
+          </span>
+          <h2 style="color:#1e293b;margin:0;">${escapeHtml(externalLabName)}</h2>
+          <p>Digitalizado y anexado al expediente asistencial sin membrete institucional</p>
+        </div>
+        <div style="text-align:right;font-size:9.5px;color:#475569;">
+          <div><strong>Recepción:</strong> ${escapeHtml(dateStr)}</div>
+          <div><strong>Registro:</strong> ${escapeHtml(folioLab)}</div>
+        </div>
+      </div>`
+    : asHeader('Reporte de Resultados de Laboratorio Clínico');
 
-  // Renderizado de tabla paramétrica o cuerpo narrativo
+  const metaSectionHtml = `<div class="as-sec" style="background:${escapeHtml(accentColor)}">Datos de la orden y muestra biológica</div>
+    <div class="as-grid g4">
+      ${asField('Folio de laboratorio', folioLab)}
+      ${asField('Fecha de validación', dateStr)}
+      ${asField('Médico solicitante', physicianName)}
+      ${asField('Muestra biológica', sampleType)}
+    </div>`;
+
   let resultsContentHtml = '';
-
   if (items && items.length > 0) {
     const tableRows = items
       .map((item) => {
         const isAlert = item.esFueraDeRango;
-        const resClass = isAlert ? 'color:#b91c1c; font-weight:800;' : 'font-weight:700; color:#0f172a;';
+        const resStyle = isAlert ? 'color:#b91c1c;font-weight:800;' : 'font-weight:700;color:#0f172a;';
         const badge = isAlert
-          ? '<span style="background:#fee2e2; color:#991b1b; padding:1.5px 6px; border-radius:4px; font-size:7.5pt; font-weight:800; border:1px solid #fca5a5;">FUERA DE RANGO</span>'
-          : '<span style="color:#16a34a; font-size:8pt; font-weight:600;">Normal</span>';
+          ? '<span style="background:#fee2e2;color:#991b1b;padding:1.5px 6px;border-radius:4px;font-size:8px;font-weight:800;border:1px solid #fca5a5;">FUERA DE RANGO</span>'
+          : '<span style="color:#15803d;font-size:8.5px;font-weight:700;">Normal</span>';
 
-        return `
-          <tr style="border-bottom:1px solid #e2e8f0;">
-            <td style="padding:6px 8px; font-weight:600; color:#1e293b;">${escapeHtml(item.parametro)}</td>
-            <td style="padding:6px 8px; text-align:right; ${resClass}">${escapeHtml(item.resultado || '—')}</td>
-            <td style="padding:6px 8px; color:#64748b; font-size:9pt;">${escapeHtml(item.unidades || '—')}</td>
-            <td style="padding:6px 8px; color:#475569; font-size:9pt;">${escapeHtml(item.referencia || '—')}</td>
-            <td style="padding:6px 8px; text-align:center;">${badge}</td>
-          </tr>
-        `;
+        return `<tr style="border-bottom:1px solid #cbd5e1;">
+          <td style="padding:5px 8px;font-weight:700;color:#1e293b;border-right:1px solid #cbd5e1;">${escapeHtml(item.parametro)}</td>
+          <td style="padding:5px 8px;text-align:right;border-right:1px solid #cbd5e1;${resStyle}">${escapeHtml(item.resultado || '—')}</td>
+          <td style="padding:5px 8px;color:#475569;font-size:10px;border-right:1px solid #cbd5e1;">${escapeHtml(item.unidades || '—')}</td>
+          <td style="padding:5px 8px;color:#334155;font-size:10px;border-right:1px solid #cbd5e1;">${escapeHtml(item.referencia || '—')}</td>
+          <td style="padding:5px 8px;text-align:center;">${badge}</td>
+        </tr>`;
       })
       .join('');
 
-    resultsContentHtml = `
-      <table class="lab-table" style="width:100%; border-collapse:collapse; font-size:9pt; border:1px solid #cbd5e1; border-top:none;">
+    resultsContentHtml = `<div class="as-sec" style="background:${escapeHtml(accentColor)};display:flex;justify-content:space-between;align-items:center;">
+        <span>${escapeHtml(studyName)}</span>
+        <span style="font-size:8.5px;font-weight:600;opacity:0.9;">Método automatizado y verificado</span>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;border:1px solid ${escapeHtml(accentColor)};border-top:none;">
         <thead>
-          <tr style="background:#f1f5f9; color:#1e293b; border-bottom:1.5px solid #cbd5e1;">
-            <th style="text-align:left; width:34%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Prueba / Análisis</th>
-            <th style="text-align:right; width:18%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Resultado</th>
-            <th style="text-align:left; width:14%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Unidades</th>
-            <th style="text-align:left; width:20%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Intervalo de Referencia</th>
-            <th style="text-align:center; width:14%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Estado</th>
+          <tr style="background:#D6E3F0;color:#1a3a5c;border-bottom:1px solid #bcd;">
+            <th style="text-align:left;width:34%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;border-right:1px solid #bcd;">Prueba / Análisis</th>
+            <th style="text-align:right;width:18%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;border-right:1px solid #bcd;">Resultado</th>
+            <th style="text-align:left;width:14%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;border-right:1px solid #bcd;">Unidades</th>
+            <th style="text-align:left;width:20%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;border-right:1px solid #bcd;">Intervalo de Referencia</th>
+            <th style="text-align:center;width:14%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;">Estado</th>
           </tr>
         </thead>
-        <tbody>
-          ${tableRows}
-        </tbody>
-      </table>
-    `;
+        <tbody>${tableRows}</tbody>
+      </table>`;
   } else {
-    // Si no hay renglones paramétricos, se muestra el reporte de texto clínico estructurado
-    const textContent = request.resultsText || notes || 'Estudio de laboratorio procesado y validado en el expediente clínico.';
-    resultsContentHtml = `
-      <div style="border:1px solid #cbd5e1; border-top:none; padding:16px; background:#fafafa; font-size:9.5pt; line-height:1.6; white-space:pre-wrap; color:#1e293b; min-height:140px;">
-        ${escapeHtml(textContent)}
-      </div>
-    `;
+    const textContent =
+      request.resultsText ||
+      notes ||
+      'Estudio de laboratorio procesado y validado en el expediente clínico.';
+    resultsContentHtml = asBlock(studyName, textContent);
   }
 
-  // Encabezado institucional adaptado al hospital (respeta centrado, preimpreso, marca de agua y margen superior)
-  const topSpacer = '';
-
-  const headerHtml = isExternal
-    ? `
-      <div style="border-bottom:2px solid #64748b; padding-bottom:12px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:flex-start;">
-        <div>
-          <span style="display:inline-block; background:#e2e8f0; color:#334155; font-size:8pt; font-weight:700; padding:2px 8px; border-radius:4px; text-transform:uppercase; margin-bottom:4px;">
-            Estudio Externo / Ajeno al Hospital
-          </span>
-          <h1 style="font-size:16pt; font-weight:800; color:#1e293b; margin:0;">${escapeHtml(externalLabName)}</h1>
-          <p style="font-size:9pt; color:#64748b; margin:2px 0 0;">Digitalizado y anexado al expediente asistencial sin membrete institucional</p>
-        </div>
-        <div style="text-align:right; font-size:9pt; color:#64748b;">
-          <p style="margin:0;"><strong>Fecha de recepción:</strong> ${escapeHtml(dateStr)}</p>
-          <p style="margin:2px 0 0;"><strong>ID Registro:</strong> ${escapeHtml(request.id.slice(0, 8).toUpperCase())}</p>
-        </div>
-      </div>
-    `
-    : buildConfigurableHeaderHtml({
-        title: 'Reporte de Resultados de Laboratorio',
-        subtitle: 'Departamento de Laboratorio Clínico y Análisis Biológicos',
-        folio: `LAB-${request.id.slice(0, 6).toUpperCase()}`,
-        dateStr,
-      });
-
-  const patientBlockHtml = `
-    <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:9pt; line-height:1.4;">
-      <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px;">
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Paciente:</span><br />
-          <strong style="font-size:10.5pt; color:#0f172a;">${escapeHtml(patient.nombre)}</strong>
-        </div>
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Edad / Sexo:</span><br />
-          <strong>${escapeHtml(String(patient.edad || '—'))} años</strong> · <strong>${escapeHtml(patient.sexo || '—')}</strong>
-        </div>
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Expediente / Folio:</span><br />
-          <strong>${escapeHtml(patient.folioNumero || patient.id.slice(0, 8))}</strong>
-        </div>
-      </div>
-      <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px; margin-top:8px; padding-top:6px; border-top:1px dashed #e2e8f0;">
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Médico Solicitante:</span><br />
-          <strong>${escapeHtml(physicianName)}</strong>
-        </div>
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Muestra Biológica:</span><br />
-          <strong>${escapeHtml(sampleType)}</strong>
-        </div>
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Estado Clínico:</span><br />
-          <strong>${escapeHtml(patient.estado || 'Ambulatorio')}</strong>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const studyTitleHtml = `
-    <div style="background:${accentColor}; color:#ffffff; padding:6px 12px; border-radius:4px 4px 0 0; font-size:10pt; font-weight:700; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;">
-      <span>${escapeHtml(studyName)}</span>
-      <span style="font-size:8pt; font-weight:400; opacity:0.9;">Método: Automatizado y Verificado</span>
-    </div>
-  `;
-
-  const notesHtml = notes && items.length > 0
-    ? `
-      <div style="margin-top:14px; background:#fffbeb; border:1px solid #fef3c7; border-left:3px solid #f59e0b; padding:8px 12px; border-radius:4px; font-size:8.5pt;">
-        <strong style="color:#92400e;">Observaciones e Interpretación Clínica:</strong>
-        <p style="margin:3px 0 0; color:#78350f; white-space:pre-wrap;">${escapeHtml(notes)}</p>
-      </div>
-    `
-    : '';
+  const notesHtml =
+    notes && items.length > 0
+      ? asBlock('Observaciones e interpretación clínica', notes)
+      : '';
 
   const signaturesHtml = isExternal
-    ? `
-      <div style="margin-top:30px; padding-top:12px; border-top:1px dashed #94a3b8; font-size:8pt; color:#64748b; text-align:center;">
-        <p style="margin:0;">* Estudio aportado por el paciente o remitido por institución externa. Queda integrado para consulta diagnóstica.</p>
-      </div>
-    `
-    : `
-      <div style="margin-top:35px; display:flex; justify-content:space-around; text-align:center; font-size:8.5pt;">
-        <div style="width:240px; border-top:1px solid #334155; padding-top:6px;">
-          <p style="margin:0; font-weight:700; color:#0f172a;">${escapeHtml(chemicalSigner)}</p>
-          <p style="margin:2px 0 0; color:#64748b; font-size:8pt;">Analizó y Validó · Químico Responsable</p>
+    ? `<div style="margin-top:20px;padding-top:10px;border-top:1px dashed #94a3b8;font-size:9px;color:#64748b;text-align:center;">
+        Estudio aportado por el paciente o remitido por institución externa, integrado al expediente para consulta diagnóstica.
+      </div>`
+    : `<div class="as-firma-container">
+        <div class="as-firma-box" style="border-top-color:${escapeHtml(accentColor)}">
+          <div class="as-firma-name">${escapeHtml(chemicalSigner)}</div>
+          <div class="as-firma-meta">Analizó y Validó · Químico Responsable</div>
         </div>
-        <div style="width:240px; border-top:1px solid #334155; padding-top:6px;">
-          <p style="margin:0; font-weight:700; color:#0f172a;">${escapeHtml(physicianName)}</p>
-          <p style="margin:2px 0 0; color:#64748b; font-size:8pt;">Médico Solicitante / Tratante</p>
+        <div class="as-firma-box" style="border-top-color:${escapeHtml(accentColor)}">
+          <div class="as-firma-name">${escapeHtml(physicianName)}</div>
+          <div class="as-firma-meta">Médico Solicitante / Tratante</div>
         </div>
-      </div>
-    `;
+      </div>`;
 
   const footerHtml = isExternal
     ? ''
     : buildConfigurableFooterHtml({
-        stampSeed: `LAB-${request.id.slice(0, 8).toUpperCase()}`,
+        stampSeed: folioLab,
+        branding,
       });
 
-  const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <title>Laboratorio - ${escapeHtml(patient.nombre)} - ${escapeHtml(studyName)}</title>
-  <style>
-    @page { size: letter portrait; margin: 12mm 14mm 14mm 14mm; }
-    * { box-sizing: border-box; }
-    body {
-      background: #ffffff;
-      color: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      margin: 0;
-      padding: 0;
-      font-size: 9.5pt;
-      line-height: 1.35;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .no-print {
-      position: sticky;
-      top: 0;
-      z-index: 9999;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 10px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-family: system-ui, sans-serif;
-    }
-    .btn-print {
-      background: #0284c7;
-      color: #fff;
-      border: none;
-      padding: 7px 14px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-close {
-      background: #334155;
-      color: #e2e8f0;
-      border: none;
-      padding: 7px 12px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .page-wrap {
-      max-width: 210mm;
-      margin: 0 auto;
-      padding: 16px 20px;
-      background: #fff;
-      position: relative;
-    }
-    @media print {
-      .no-print { display: none !important; }
-      body { padding: 0 !important; background: #fff !important; }
-      .page-wrap { padding: 0 !important; max-width: 100% !important; }
-    }
-  </style>
-</head>
-<body>
-  <div class="no-print">
-    <strong style="font-size:13px;">INFORME DE LABORATORIO · ${escapeHtml(studyName)}</strong>
-    <div style="display:flex; gap:8px;">
-      <button type="button" class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
-      <button type="button" class="btn-close" onclick="window.close()">Cerrar</button>
-    </div>
-  </div>
-  <div class="page-wrap">
-    ${topSpacer}
+  const body = `
     ${headerHtml}
-    ${patientBlockHtml}
-    ${studyTitleHtml}
+    ${asPatientId(patient)}
+    ${metaSectionHtml}
     ${resultsContentHtml}
     ${notesHtml}
     ${signaturesHtml}
     ${footerHtml}
-  </div>
-</body>
-</html>`;
+  `;
 
-  const opened = openHtmlInPrintWindow(html, {
-    title: `Laboratorio - ${studyName}`,
-    width: 900,
-    height: 1100,
-  });
-
+  const opened = openAsDocWin(`Informe de Laboratorio — ${studyName} — ${patient.nombre || 'Paciente'}`, body);
   return opened != null || true;
 }

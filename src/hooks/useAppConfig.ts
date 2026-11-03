@@ -8,6 +8,7 @@ import { ACCESSIBILITY_FONT_OPTIONS } from '../types/accessibility';
 import { getContrastTextColor } from '../utils/contrast';
 import { tenantService } from '../services/tenantService';
 import { idbGetSetting, idbSetSetting } from '../services/persistentSettingsService';
+import { persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
 
 export type ThemePreset =
   | 'classic'
@@ -549,6 +550,21 @@ export function applyAppConfigToDom(config: AppConfig): void {
   if (typeof document !== 'undefined' && config.hospitalDisplayName) {
     document.title = `${config.hospitalDisplayName} — MediSwift HIS`;
   }
+
+  persistBootBrandingSnapshot(activeTenant.id, {
+    ...(config.hospitalLogoUrl ? { logoUrl: config.hospitalLogoUrl } : {}),
+    ...(config.hospitalDisplayName ? { displayName: config.hospitalDisplayName } : {}),
+    ...(config.hospitalTagline ? { tagline: config.hospitalTagline } : {}),
+    ...(config.hospitalAddress ? { address: config.hospitalAddress } : {}),
+    ...(config.hospitalPhone ? { phone: config.hospitalPhone } : {}),
+    ...(config.hospitalClues ? { clues: config.hospitalClues } : {}),
+    primary: effectivePrimary,
+    navy: effectiveNavy,
+    accent: effectiveAccent,
+    bgLight: effectiveBgLight,
+    bgDark: effectiveBgDark,
+    hydrated: true,
+  });
 }
 
 export const UI_PREFERENCES_KEY = 'mediswift_user_ui_preferences';

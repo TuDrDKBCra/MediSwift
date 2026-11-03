@@ -6,6 +6,8 @@ import { cleanImageSource } from '../utils/imageInputHelper';
 import { ACHE_SWIFT_CHANNEL_NAME } from './acheSwiftSyncService';
 import { cleanFirestoreData } from './persistentSettingsService';
 import { tenantService } from './tenantService';
+import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
+import { normalizeSwiftTenantId, persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
 
 // Motor de Persistencia Multinivel para MediSwift (IndexedDB + Cloud Firestore)
 // Garantiza permanencia absoluta frente a borrados de caché, Hard Refresh (Ctrl+F5) o cambio de equipos
@@ -217,17 +219,25 @@ class ClinicalInstitutionService {
   }
 
   private async saveToCloudCustomizations(partial: Record<string, unknown>): Promise<void> {
+    const cleaned = cleanFirestoreData({
+      ...partial,
+      updatedAt: new Date().toISOString(),
+      clientApp: 'mediswift',
+      version: 2,
+    });
     try {
-      const cleaned = cleanFirestoreData(partial);
       const docRef = doc(db, 'settings', 'hospital_customizations');
-      await setDoc(docRef, {
-        ...cleaned,
-        updatedAt: new Date().toISOString(),
-        clientApp: 'mediswift',
-        version: 2,
-      }, { merge: true });
+      await setDoc(docRef, cleaned, { merge: true });
     } catch (err) {
       console.warn('[MediSwift Cloud Customizations]', err);
+    }
+    try {
+      const bridge = await getAcheSwiftBridge();
+      if (bridge?.db) {
+        await setDoc(doc(bridge.db, 'settings', 'hospital_customizations'), cleaned, { merge: true });
+      }
+    } catch (err) {
+      console.warn('[AcheSwift Bridge Customizations]', err);
     }
   }
 
@@ -355,18 +365,14 @@ class ClinicalInstitutionService {
           }
         }
         const activeByTenant = data.activeIdByTenant as Record<string, string> | undefined;
-        const cloudActiveId = activeByTenant?.[currentTenantId] || data.activeId;
+        const cloudActiveId = activeByTenant?.[currentTenantId];
         if (cloudActiveId) {
-          const currentActive =
-            localStorage.getItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${currentTenantId}`) ||
-            localStorage.getItem(ACTIVE_INSTITUTION_STORAGE_KEY);
+          const currentActive = localStorage.getItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${currentTenantId}`);
           if (currentActive !== String(cloudActiveId)) {
             try {
               localStorage.setItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${currentTenantId}`, String(cloudActiveId));
-              localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, String(cloudActiveId));
             } catch {}
             void idbSet(`active_institution_id:${currentTenantId}`, String(cloudActiveId));
-            void idbSet('active_institution_id', String(cloudActiveId));
             changed = true;
           }
         }
@@ -637,8 +643,18 @@ class ClinicalInstitutionService {
     void idbSet('active_institution_id', record.id);
     void this.saveToCloudCustomizations({
       institutions: nextList,
-      activeId: record.id,
       [`activeIdByTenant.${tenantId}`]: record.id,
+    });
+
+    persistBootBrandingSnapshot(normalizeSwiftTenantId(record.id), {
+      logoUrl: record.logoUrl,
+      displayName: record.name,
+      tagline: record.tagline,
+      address: record.address,
+      phone: record.phone,
+      clues: record.clues,
+      ...(record.primaryColor ? { primary: record.primaryColor } : {}),
+      hydrated: true,
     });
 
     this.broadcast(nextList, record.id);

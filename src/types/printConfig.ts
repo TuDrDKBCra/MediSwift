@@ -5,6 +5,7 @@
  */
 import { tenantService } from '../services/tenantService';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
+import { persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
 import {
   cleanFirestoreData,
   idbGetSetting,
@@ -190,6 +191,15 @@ export function saveHospitalPrintConfig(tenantId: string, config: Partial<Hospit
       firestoreDocId: `print_config_${targetId}`,
       value: payload,
     });
+    persistBootBrandingSnapshot(targetId, {
+      ...(payload.logoUrl ? { logoUrl: payload.logoUrl } : {}),
+      ...(payload.institutionName ? { displayName: payload.institutionName } : {}),
+      ...(payload.subtitle ? { tagline: payload.subtitle } : {}),
+      ...(payload.address ? { address: payload.address } : {}),
+      ...(payload.phone ? { phone: payload.phone } : {}),
+      ...(payload.clues ? { clues: payload.clues } : {}),
+      hydrated: true,
+    });
   } catch (err) {
     console.warn('Error guardando configuración de impresión:', err);
   }
@@ -210,6 +220,11 @@ export function subscribeHospitalPrintConfig(
         ...data,
         tenantId: targetId,
       };
+      persistBootBrandingSnapshot(targetId, {
+        ...(merged.logoUrl ? { logoUrl: merged.logoUrl } : {}),
+        ...(merged.institutionName ? { displayName: merged.institutionName } : {}),
+        hydrated: true,
+      });
       onUpdate(merged);
     },
   });

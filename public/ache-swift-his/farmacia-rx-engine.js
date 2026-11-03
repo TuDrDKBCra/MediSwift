@@ -12,13 +12,120 @@
   var _deductedRxIds = {};
   var _initialized = false;
   var _activeTargetField = null; // 'plan' | 'ne_tratamiento'
+  var _farmaciaUnsubList = [];
+
+  function getFarmaciaCtx() {
+    if (typeof global.getAcheClinicContext === 'function') {
+      try { return global.getAcheClinicContext(); } catch (e) {}
+    }
+    return {
+      clinicId: 'mediswift-flagship',
+      isMedicaCiudad: false,
+      isFlagship: true,
+      farmaciaMirrorDocId: 'farmacia_stock_mirror_mediswift-flagship',
+      lsKey: function (k) { return k + ':mediswift-flagship'; }
+    };
+  }
+
+  function getMedsCollectionName() {
+    var ctx = getFarmaciaCtx();
+    if (ctx.isMedicaCiudad) return 'meds';
+    if (ctx.isFlagship) return 'mediswift_meds';
+    return 'hosp_' + ctx.clinicId + '_meds';
+  }
 
   // Cargar ids de recetas ya descontadas desde localStorage
-  try {
-    var savedDeductions = localStorage.getItem('ache_rx_deductions_log');
-    if (savedDeductions) _deductedRxIds = JSON.parse(savedDeductions);
-  } catch (e) {
-    _deductedRxIds = {};
+  function loadDeductedRxLog() {
+    try {
+      var savedDeductions = localStorage.getItem(getFarmaciaCtx().lsKey('ache_rx_deductions_log'));
+      _deductedRxIds = savedDeductions ? JSON.parse(savedDeductions) : {};
+    } catch (e) {
+      _deductedRxIds = {};
+    }
+  }
+  loadDeductedRxLog();
+
+  function cleanupFarmaciaListeners() {
+    _farmaciaUnsubList.forEach(function (unsub) {
+      try { if (typeof unsub === 'function') unsub(); } catch (e) {}
+    });
+    _farmaciaUnsubList = [];
+  }
+
+  async function subscribeFarmaciaLive() {
+    cleanupFarmaciaListeners();
+    loadDeductedRxLog();
+    await loadFallbackCatalog();
+    try {
+      if (typeof global.ensureFirebase !== 'function') return;
+      var fb = await global.ensureFirebase();
+      if (!fb || !fb.db || !fb.mods) return;
+      var ctx = getFarmaciaCtx();
+      var applyItemsList = function (rawItems) {
+        if (!Array.isArray(rawItems) || !rawItems.length) return;
+        var list = rawItems.map(function (it) { return normalizeMed(it.id || it.codigo, it); });
+        list.sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+        _stockCache = list;
+        updateCategoryList();
+        try {
+          localStorage.setItem(ctx.lsKey('ache_farmacia_catalog'), JSON.stringify(list));
+        } catch (errLocal) {}
+        renderDrawerCatalog();
+      };
+
+      // 1) Espejo público/institucional de farmacia sincronizado desde MediSwift (funciona aún en sesión anónima)
+      try {
+        var mirrorRef = fb.mods.doc(fb.db, 'settings', ctx.farmaciaMirrorDocId);
+        var unsubMirror = fb.mods.onSnapshot(mirrorRef, function (snap) {
+          var exists = snap && (typeof snap.exists === 'function' ? snap.exists() : snap.exists);
+          if (!exists) return;
+          var data = snap.data() || {};
+          if (Array.isArray(data.items) && data.items.length) {
+            applyItemsList(data.items);
+          }
+        }, function () {});
+        _farmaciaUnsubList.push(unsubMirror);
+
+        if (ctx.isMedicaCiudad) {
+          var legacyMirrorRef = fb.mods.doc(fb.db, 'settings', 'farmacia_stock_mirror');
+          var unsubLegacyMirror = fb.mods.onSnapshot(legacyMirrorRef, function (snap) {
+            var exists = snap && (typeof snap.exists === 'function' ? snap.exists() : snap.exists);
+            if (!exists) return;
+            var data = snap.data() || {};
+            if (Array.isArray(data.items) && data.items.length) {
+              applyItemsList(data.items);
+            }
+          }, function () {});
+          _farmaciaUnsubList.push(unsubLegacyMirror);
+        }
+      } catch (errMirror) {}
+
+      // 2) Colección directa de medicamentos cuando hay usuario autenticado no anónimo
+      if (fb.auth && fb.auth.currentUser && !fb.auth.currentUser.isAnonymous) {
+        var colRef = fb.mods.collection(fb.db, getMedsCollectionName());
+        var unsubMeds = fb.mods.onSnapshot(colRef, function (snap) {
+          var list = [];
+          snap.forEach(function (docSnap) {
+            var d = docSnap.data() || {};
+            list.push(normalizeMed(docSnap.id, d));
+          });
+          if (list.length) {
+            list.sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+            _stockCache = list;
+            updateCategoryList();
+            try {
+              localStorage.setItem(ctx.lsKey('ache_farmacia_catalog'), JSON.stringify(list));
+            } catch (errLocal) {}
+            renderDrawerCatalog();
+          }
+        }, function (snapErr) {
+          console.warn('[FarmaciaRxEngine] onSnapshot meds warning:', snapErr);
+        });
+        _farmaciaUnsubList.push(unsubMeds);
+      }
+    } catch (errFb) {
+      console.warn('[FarmaciaRxEngine] No se pudo conectar a Firebase meds:', errFb);
+    }
   }
 
   /* ==========================================================================
@@ -28,36 +135,7 @@
     if (_initialized) return;
     _initialized = true;
 
-    // 1) Fallback rápido con caché local o JSON
-    loadFallbackCatalog();
-
-    // 2) Conexión en tiempo real con Firestore ('meds')
-    try {
-      if (typeof global.ensureFirebase === 'function') {
-        var fb = await global.ensureFirebase();
-        if (fb && fb.db && fb.mods && fb.auth && fb.auth.currentUser && !fb.auth.currentUser.isAnonymous) {
-          var colRef = fb.mods.collection(fb.db, 'meds');
-          fb.mods.onSnapshot(colRef, function (snap) {
-            var list = [];
-            snap.forEach(function (docSnap) {
-              var d = docSnap.data() || {};
-              list.push(normalizeMed(docSnap.id, d));
-            });
-            list.sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
-            _stockCache = list;
-            updateCategoryList();
-            try {
-              localStorage.setItem('ache_farmacia_catalog', JSON.stringify(list));
-            } catch (errLocal) {}
-            renderDrawerCatalog();
-          }, function (snapErr) {
-            console.warn('[FarmaciaRxEngine] onSnapshot meds warning:', snapErr);
-          });
-        }
-      }
-    } catch (errFb) {
-      console.warn('[FarmaciaRxEngine] No se pudo conectar a Firebase meds:', errFb);
-    }
+    await subscribeFarmaciaLive();
 
     // 3) Inyectar estilos y componentes de interfaz
     injectStyles();
@@ -90,9 +168,9 @@
       updateCategoryList();
     }
 
-    // 2. Caché local más reciente si existe
+    // 2. Caché local más reciente de la clínica activa si existe
     try {
-      var localStr = localStorage.getItem('ache_farmacia_catalog');
+      var localStr = localStorage.getItem(getFarmaciaCtx().lsKey('ache_farmacia_catalog'));
       if (localStr) {
         var parsed = JSON.parse(localStr);
         if (Array.isArray(parsed) && parsed.length) {
@@ -265,7 +343,7 @@
             if (!medId) continue;
 
             try {
-              var docRef = fb.mods.doc(fb.db, 'meds', medId);
+              var docRef = fb.mods.doc(fb.db, getMedsCollectionName(), medId);
               var docSnap = await fb.mods.getDoc(docRef);
               if (docSnap && docSnap.exists && docSnap.exists()) {
                 var currentData = docSnap.data() || {};
@@ -319,7 +397,7 @@
       deductedCount: deductedCount
     };
     try {
-      localStorage.setItem('ache_rx_deductions_log', JSON.stringify(_deductedRxIds));
+      localStorage.setItem(getFarmaciaCtx().lsKey('ache_rx_deductions_log'), JSON.stringify(_deductedRxIds));
     } catch (eSave) {}
 
     if (deductedCount > 0) {
@@ -1041,6 +1119,7 @@
      ========================================================================== */
   global.AcheFarmacia = {
     init: initFarmaciaEngine,
+    reloadForActiveClinic: subscribeFarmaciaLive,
     getStock: function () { return _stockCache; },
     getCategories: function () { return _categories; },
     esInsumo: esInsumo,

@@ -4,12 +4,16 @@ import type { SystemControl } from '../../types/comms';
 import { LoginScreen } from '../LoginScreen';
 import { SplashScreen } from '../SplashScreen';
 import { SuspensionScreen } from '../ServiceNoticeBanner';
+import { tenantService } from '../../services/tenantService';
+import { resolveBootBrandingSnapshot } from '../../utils/bootBrandingSync';
 
-const SPLASH_MIN_MS = 1500;
+const SPLASH_MIN_MS = 650;
+const BRANDING_HYDRATION_CEILING_MS = 1200;
 
 export interface AppSecurityBoundaryProps {
   isAuthenticated: boolean;
   isLoadingSession: boolean;
+  appConfigLoading?: boolean;
   loginLoading: boolean;
   profile: UserProfile | null;
   role: UserRole | null;
@@ -25,10 +29,10 @@ export interface AppSecurityBoundaryProps {
   children: React.ReactNode;
 }
 
-
 export function AppSecurityBoundary({
   isAuthenticated,
   isLoadingSession,
+  appConfigLoading = false,
   loginLoading,
   profile,
   role,
@@ -44,6 +48,8 @@ export function AppSecurityBoundary({
   children,
 }: AppSecurityBoundaryProps) {
   const [minSplashElapsed, setMinSplashElapsed] = useState(false);
+  const [tenantHydrated, setTenantHydrated] = useState<boolean>(() => tenantService.isHydrated());
+  const [brandingCeilingReached, setBrandingCeilingReached] = useState(false);
 
   useEffect(() => {
     const remaining = Math.max(0, SPLASH_MIN_MS - performance.now());
@@ -51,7 +57,25 @@ export function AppSecurityBoundary({
     return () => window.clearTimeout(t);
   }, []);
 
-  const showSplash = !minSplashElapsed || (isLoadingSession && !isAuthenticated);
+  useEffect(() => {
+    const unsub = tenantService.subscribeHydration(() => {
+      setTenantHydrated(tenantService.isHydrated());
+    });
+    const ceiling = window.setTimeout(() => setBrandingCeilingReached(true), BRANDING_HYDRATION_CEILING_MS);
+    return () => {
+      unsub();
+      window.clearTimeout(ceiling);
+    };
+  }, []);
+
+  const activeTenantId = tenantService.getActiveTenant().id;
+  const hasBootBrandingSnapshot = Boolean(resolveBootBrandingSnapshot(activeTenantId)?.hydrated);
+  const waitingForBrandHydration =
+    (!tenantHydrated || (appConfigLoading && !hasBootBrandingSnapshot)) && !brandingCeilingReached;
+
+  // CRÍTICO P0: Jamás desmontar Splash mientras `isLoadingSession` sea true (aun si está autenticado),
+  // ni mientras la clínica e interfaz activa no estén hidratadas.
+  const showSplash = !minSplashElapsed || isLoadingSession || waitingForBrandHydration;
 
   useEffect(() => {
     const el = document.getElementById('boot-splash');

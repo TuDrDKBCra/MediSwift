@@ -10,21 +10,49 @@
 (function (global) {
   'use strict';
 
-  const FOOTER =
-    '<div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">' +
-    '<div style="font-weight:700;margin-bottom:3px;">Hospital Médica de la Ciudad</div>' +
-    '<div>Dirección: Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>' +
-    '<div>Teléfono: 686 552 5220</div>' +
-    '<div style="margin-top:4px;font-size:10px;color:#777;">Confidencial</div></div>';
+  function resolvePedActiveBrand() {
+    try {
+      if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
+        const inst = global.AcheInstituciones.getActive();
+        if (inst) {
+          return {
+            name: inst.name || 'MediSwift Clinical Platform',
+            logoUrl: inst.logoUrl || './logo-mediswift.png',
+            address: inst.address || '',
+            phone: inst.phone || ''
+          };
+        }
+      }
+      if (typeof global.getAcheBootBranding === 'function') {
+        return global.getAcheBootBranding();
+      }
+    } catch (e) {}
+    return { name: 'MediSwift Clinical Platform', logoUrl: './logo-mediswift.png', address: '', phone: '' };
+  }
+
+  function buildDynamicFooterHtml() {
+    const b = resolvePedActiveBrand();
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const addrLine = [b.address, b.phone ? ('Tel. ' + b.phone) : ''].filter(Boolean).join(' · ');
+    return '<div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">' +
+      '<div style="font-weight:700;margin-bottom:3px;">' + esc(b.name) + '</div>' +
+      (addrLine ? '<div>' + esc(addrLine) + '</div>' : '') +
+      '<div style="margin-top:4px;font-size:10px;color:#777;">Confidencial · Expediente Clínico</div></div>';
+  }
+  const FOOTER = buildDynamicFooterHtml();
 
   function logoHtml() {
-    let src = '';
-    try {
-      const img = document.querySelector('#doc_hc .header img, #doc_hc .logo-box img');
-      if (img) src = img.getAttribute('src') || '';
-    } catch (e) {}
-    if (!src) src = 'icons/icon-192.png';
-    return '<div class="logo-box"><img src="' + src.replace(/"/g, '&quot;') + '" alt="Logo Médica de la Ciudad" style="height:90px;width:auto;"></div>';
+    const b = resolvePedActiveBrand();
+    let src = b.logoUrl || '';
+    if (!src) {
+      try {
+        const img = document.querySelector('#doc_hc .header img, #doc_hc .logo-box img');
+        if (img) src = img.getAttribute('src') || '';
+      } catch (e) {}
+    }
+    if (!src) src = './logo-mediswift.png';
+    const altName = String(b.name || 'Institución').replace(/"/g, '&quot;');
+    return '<div class="logo-box"><img src="' + src.replace(/"/g, '&quot;') + '" alt="Logo ' + altName + '" style="height:90px;width:auto;background:transparent;object-fit:contain;"></div>';
   }
 
   function fichaBase(prefixFecha) {

@@ -1,12 +1,14 @@
 import type { Patient } from '../types';
 import type { AuxiliaryRequest, ImagingInterpretation } from '../types/auxiliary';
+import { resolveActivePrintBranding, buildConfigurableFooterHtml } from '../types/printConfig';
 import {
-  getHospitalPrintConfig,
-  buildConfigurableHeaderHtml,
-  buildConfigurableFooterHtml,
-} from '../types/printConfig';
-import { escapeHtml } from './print';
-import { openHtmlInPrintWindow } from './printWindowHelper';
+  asBlock,
+  asField,
+  asHeader,
+  asPatientId,
+  escapeHtml,
+  openAsDocWin,
+} from './printOfficialClinical';
 
 interface PrintImagingOptions {
   patient: Patient;
@@ -29,7 +31,9 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
     externalLabName = request?.externalInstitution || 'Gabinete Externo',
   } = opts;
 
-  const printConfig = getHospitalPrintConfig();
+  const branding = resolveActivePrintBranding();
+  const accentColor = branding.accentColor || '#1F4E79';
+  const folioRad = `RAD-${(request?.id || patient.id).slice(0, 6).toUpperCase()}`;
   const dateStr = interpretation.fechaInterpretacion
     ? new Date(interpretation.fechaInterpretacion).toLocaleString('es-MX', {
         dateStyle: 'medium',
@@ -40,223 +44,85 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
         timeStyle: 'short',
       });
 
-  const accentColor = printConfig.accentColor || '#0B2F64';
-  const hospitalName = printConfig.institutionName || 'MediSwift Clinical Platform';
-  const hospitalAddress = printConfig.address || '';
-  const hospitalPhone = printConfig.phone || '';
-  const cluesCode = printConfig.clues || 'BCSMS000720';
-  const logoSrc = printConfig.logoUrl || '';
-
-  const topSpacer = '';
-
-  // Encabezado institucional
   const headerHtml = isExternal
-    ? `
-      <div style="border-bottom:2px solid #64748b; padding-bottom:12px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:flex-start;">
+    ? `<div class="as-header" style="border-bottom-color:#64748b;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
         <div>
-          <span style="display:inline-block; background:#e2e8f0; color:#334155; font-size:8pt; font-weight:700; padding:2px 8px; border-radius:4px; text-transform:uppercase; margin-bottom:4px;">
+          <span style="display:inline-block;background:#e2e8f0;color:#334155;font-size:8.5px;font-weight:800;padding:2px 8px;border-radius:4px;text-transform:uppercase;margin-bottom:4px;">
             Gabinete de Imagenología Externo
           </span>
-          <h1 style="font-size:16pt; font-weight:800; color:#1e293b; margin:0;">${escapeHtml(externalLabName)}</h1>
-          <p style="font-size:9pt; color:#64748b; margin:2px 0 0;">Reporte radiológico externo digitalizado e incorporado al expediente</p>
+          <h2 style="color:#1e293b;margin:0;">${escapeHtml(externalLabName)}</h2>
+          <p>Reporte radiológico externo digitalizado e incorporado al expediente</p>
         </div>
-        <div style="text-align:right; font-size:9pt; color:#64748b;">
-          <p style="margin:0;"><strong>Fecha:</strong> ${escapeHtml(dateStr)}</p>
-          <p style="margin:2px 0 0;"><strong>Folio:</strong> ${escapeHtml((request?.id || 'IMG').slice(0, 8).toUpperCase())}</p>
+        <div style="text-align:right;font-size:9.5px;color:#475569;">
+          <div><strong>Fecha:</strong> ${escapeHtml(dateStr)}</div>
+          <div><strong>Folio:</strong> ${escapeHtml(folioRad)}</div>
         </div>
-      </div>
-    `
-    : buildConfigurableHeaderHtml({
-        title: 'Interpretación Radiológica',
-        subtitle: 'Departamento de Imagenología y Radiología Diagnóstica',
-        folio: `RAD-${(request?.id || patient.id).slice(0, 6).toUpperCase()}`,
-        dateStr,
-      });
+      </div>`
+    : asHeader('Interpretación Radiológica y de Gabinete');
 
-  const patientBlockHtml = `
-    <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:9pt; line-height:1.4;">
-      <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px;">
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Paciente:</span><br />
-          <strong style="font-size:10.5pt; color:#0f172a;">${escapeHtml(patient.nombre)}</strong>
-        </div>
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Edad / Sexo:</span><br />
-          <strong>${escapeHtml(String(patient.edad || '—'))} años</strong> · <strong>${escapeHtml(patient.sexo || '—')}</strong>
-        </div>
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Expediente / Cama:</span><br />
-          <strong>${escapeHtml(patient.folioNumero || patient.id.slice(0, 8))}</strong> · <strong>${escapeHtml(patient.camaLabel || patient.areaId || 'Ambulatorio')}</strong>
-        </div>
-      </div>
-      <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px; margin-top:8px; padding-top:6px; border-top:1px dashed #e2e8f0;">
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Médico Solicitante:</span><br />
-          <strong>${escapeHtml(physicianName)}</strong>
-        </div>
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Servicio / Modalidad:</span><br />
-          <strong>${escapeHtml(patient.hospitalizado ? 'Hospitalización' : 'Urgencias / Ambulatorio')}</strong>
-        </div>
-        <div>
-          <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Fecha de Estudio:</span><br />
-          <strong>${escapeHtml(dateStr)}</strong>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const studyHeaderHtml = `
-    <div style="background:${accentColor}; color:#ffffff; padding:8px 14px; border-radius:6px; font-size:11pt; font-weight:800; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <span>ESTUDIO: ${escapeHtml(studyName)}</span>
-      <span style="font-size:8.5pt; font-weight:600; opacity:0.9;">Modalidad: Gabinete de Imagen</span>
-    </div>
-  `;
+  const metaSectionHtml = `<div class="as-sec" style="background:${escapeHtml(accentColor)}">Datos del estudio de imagenología</div>
+    <div class="as-grid g4">
+      ${asField('Estudio realizado', studyName)}
+      ${asField('Folio gabinete', folioRad)}
+      ${asField('Médico solicitante', physicianName)}
+      ${asField('Fecha de interpretación', dateStr)}
+    </div>`;
 
   const tecnicaHtml = interpretation.tecnica
-    ? `
-      <div style="margin-bottom:14px; background:#f1f5f9; border-left:3px solid ${accentColor}; padding:8px 12px; border-radius:4px; font-size:9pt;">
-        <strong style="color:#1e293b; text-transform:uppercase; font-size:8pt; display:block; margin-bottom:2px;">Técnica Empleada / Proyecciones:</strong>
-        <p style="margin:0; color:#334155;">${escapeHtml(interpretation.tecnica)}</p>
-      </div>
-    `
+    ? asBlock('Técnica empleada / proyecciones', interpretation.tecnica)
     : '';
 
-  const hallazgosHtml = `
-    <div style="margin-bottom:18px;">
-      <h3 style="font-size:9.5pt; font-weight:800; color:${accentColor}; text-transform:uppercase; margin:0 0 6px 0; border-bottom:1px solid #e2e8f0; padding-bottom:3px; letter-spacing:0.5px;">
-        Hallazgos Radiológicos
-      </h3>
-      <div style="font-size:9.5pt; line-height:1.6; color:#0f172a; white-space:pre-wrap; text-align:justify; padding:4px 2px;">
-        ${escapeHtml(interpretation.hallazgos || 'Estudio interpretado sin lesiones focales agudas identificables.')}
-      </div>
-    </div>
-  `;
+  const hallazgosHtml = asBlock(
+    'Hallazgos radiológicos',
+    interpretation.hallazgos || 'Estudio interpretado sin lesiones focales agudas identificables.',
+  );
 
-  const conclusionHtml = `
-    <div style="margin-bottom:24px; background:#f0f9ff; border:1px solid #bae6fd; border-left:4px solid #0284c7; padding:12px 14px; border-radius:6px;">
-      <h3 style="font-size:9pt; font-weight:800; color:#0369a1; text-transform:uppercase; margin:0 0 4px 0; letter-spacing:0.5px;">
-        Conclusión / Impresión Diagnóstica
-      </h3>
-      <div style="font-size:10pt; font-weight:700; line-height:1.5; color:#0c4a6e; white-space:pre-wrap;">
-        ${escapeHtml(interpretation.conclusion || 'Sin hallazgos patológicos significativos en el presente estudio.')}
-      </div>
-    </div>
-  `;
+  const conclusionHtml = asBlock(
+    'Conclusión / impresión diagnóstica',
+    interpretation.conclusion || 'Sin hallazgos patológicos significativos en el presente estudio.',
+  );
 
   const radiologoNombre = interpretation.radiologoNombre || 'Dr. Médico Radiólogo Especialista';
-  const radiologoCedula = interpretation.radiologoCedula ? `Céd. Prof. ${interpretation.radiologoCedula}` : 'Cédula Profesional en Trámite';
-  const radiologoEsp = interpretation.radiologoEspecialidad ? ` · Céd. Esp. ${interpretation.radiologoEspecialidad}` : ' · Especialista en Radiología e Imagen';
+  const radiologoCedula = interpretation.radiologoCedula
+    ? `Céd. Prof. ${interpretation.radiologoCedula}`
+    : 'Cédula Profesional en Trámite';
+  const radiologoEsp = interpretation.radiologoEspecialidad
+    ? ` · Céd. Esp. ${interpretation.radiologoEspecialidad}`
+    : ' · Especialista en Radiología e Imagen';
 
-  const signatureHtml = `
-    <div style="margin-top:40px; display:flex; justify-content:center; text-align:center;">
-      <div style="width:340px; border-top:1.5px solid #1e293b; padding-top:8px;">
-        <p style="margin:0; font-weight:800; font-size:10pt; color:#0f172a;">${escapeHtml(radiologoNombre)}</p>
-        <p style="margin:2px 0 0; color:#475569; font-size:8.5pt;">Médico Radiólogo</p>
-        <p style="margin:2px 0 0; color:#64748b; font-size:8pt;">${escapeHtml(radiologoCedula)}${escapeHtml(radiologoEsp)}</p>
-      </div>
-    </div>
-  `;
+  const signatureHtml = isExternal
+    ? `<div style="margin-top:20px;padding-top:10px;border-top:1px dashed #94a3b8;font-size:9px;color:#64748b;text-align:center;">
+        Interpretación radiológica externa integrada al expediente clínico para seguimiento diagnóstico.
+      </div>`
+    : `<div class="as-firma-container">
+        <div class="as-firma-box" style="width:300px;border-top-color:${escapeHtml(accentColor)}">
+          <div class="as-firma-name">${escapeHtml(radiologoNombre)}</div>
+          <div class="as-firma-meta">Médico Radiólogo</div>
+          <div class="as-firma-meta">${escapeHtml(radiologoCedula)}${escapeHtml(radiologoEsp)}</div>
+        </div>
+      </div>`;
 
   const footerHtml = isExternal
     ? ''
     : buildConfigurableFooterHtml({
-        stampSeed: `RAD-${(request?.id || patient.id).slice(0, 6).toUpperCase()}`,
+        stampSeed: folioRad,
+        branding,
       });
 
-  const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <title>Interpretación Radiológica - ${escapeHtml(patient.nombre)} - ${escapeHtml(studyName)}</title>
-  <style>
-    @page { size: letter portrait; margin: 14mm 16mm 16mm 16mm; }
-    * { box-sizing: border-box; }
-    body {
-      background: #ffffff;
-      color: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      margin: 0;
-      padding: 0;
-      font-size: 9.5pt;
-      line-height: 1.4;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .no-print {
-      position: sticky;
-      top: 0;
-      z-index: 9999;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 10px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-family: system-ui, sans-serif;
-    }
-    .btn-print {
-      background: #0284c7;
-      color: #fff;
-      border: none;
-      padding: 7px 14px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-close {
-      background: #334155;
-      color: #e2e8f0;
-      border: none;
-      padding: 7px 12px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .page-wrap {
-      max-width: 210mm;
-      margin: 0 auto;
-      padding: 18px 24px;
-      background: #fff;
-      position: relative;
-    }
-    @media print {
-      .no-print { display: none !important; }
-      body { padding: 0 !important; background: #fff !important; }
-      .page-wrap { padding: 0 !important; max-width: 100% !important; }
-    }
-  </style>
-</head>
-<body>
-  <div class="no-print">
-    <strong style="font-size:13px;">INTERPRETACIÓN RADIOLÓGICA · ${escapeHtml(studyName)}</strong>
-    <div style="display:flex; gap:8px;">
-      <button type="button" class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
-      <button type="button" class="btn-close" onclick="window.close()">Cerrar</button>
-    </div>
-  </div>
-  <div class="page-wrap">
-    ${topSpacer}
+  const body = `
     ${headerHtml}
-    ${patientBlockHtml}
-    ${studyHeaderHtml}
+    ${asPatientId(patient)}
+    ${metaSectionHtml}
     ${tecnicaHtml}
     ${hallazgosHtml}
     ${conclusionHtml}
     ${signatureHtml}
     ${footerHtml}
-  </div>
-</body>
-</html>`;
+  `;
 
-  const opened = openHtmlInPrintWindow(html, {
-    title: `Interpretación Radiológica - ${studyName}`,
-    width: 900,
-    height: 1100,
-  });
-
+  const opened = openAsDocWin(
+    `Interpretación Radiológica — ${studyName} — ${patient.nombre || 'Paciente'}`,
+    body,
+  );
   return opened != null || true;
 }

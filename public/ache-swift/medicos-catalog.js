@@ -10,6 +10,27 @@
   const KEY = 'hc_medicos_catalog_v1';
   const LAST_KEY = 'hc_medico_firmante_last_v1';
 
+  function getCatalogStorageKey() {
+    if (typeof global.getAcheClinicContext === 'function') {
+      try { return global.getAcheClinicContext().lsKey(KEY); } catch (e) {}
+    }
+    return KEY;
+  }
+
+  function getLastFirmanteStorageKey() {
+    if (typeof global.getAcheClinicContext === 'function') {
+      try { return global.getAcheClinicContext().lsKey(LAST_KEY); } catch (e) {}
+    }
+    return LAST_KEY;
+  }
+
+  function getCloudMedicosDocId() {
+    if (typeof global.getAcheClinicContext === 'function') {
+      try { return global.getAcheClinicContext().medicosDocId; } catch (e) {}
+    }
+    return 'hc_medicos_catalog';
+  }
+
   function toast(msg) {
     if (typeof global.toast === 'function') global.toast(msg);
   }
@@ -26,7 +47,7 @@
 
   function loadList() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(getCatalogStorageKey());
       if (!raw) return [];
       const arr = JSON.parse(raw);
       return Array.isArray(arr) ? arr : [];
@@ -35,18 +56,21 @@
     }
   }
 
-  function saveList(list) {
+  function saveList(list, opts) {
+    opts = opts || {};
     try {
-      localStorage.setItem(KEY, JSON.stringify(list || []));
+      localStorage.setItem(getCatalogStorageKey(), JSON.stringify(list || []));
     } catch (e) {
       toast('No se pudo guardar el catálogo de médicos');
       return false;
     }
-    try {
-      if (typeof global.pushSharedSetting === 'function') {
-        global.pushSharedSetting('hc_medicos_catalog', { list: list || [] }).catch(function () {});
-      }
-    } catch (e) {}
+    if (!opts.fromCloud) {
+      try {
+        if (typeof global.pushSharedSetting === 'function') {
+          global.pushSharedSetting(getCloudMedicosDocId(), { list: list || [] }).catch(function () {});
+        }
+      } catch (e) {}
+    }
     return true;
   }
 
@@ -188,7 +212,7 @@
       }
     }
     try {
-      const last = localStorage.getItem(LAST_KEY);
+      const last = localStorage.getItem(getLastFirmanteStorageKey());
       if (last && getById(last)) return last;
     } catch (e) {}
     const all = getMedicos(true);
@@ -267,7 +291,7 @@
     if (med.caracter) set('med_caracter', med.caracter);
     set('med_universidad', med.universidad || '');
     // La línea de firma queda limpia para firma manuscrita/rúbrica (el nombre ya figura arriba)
-    try { localStorage.setItem(LAST_KEY, med.id); } catch (e) {}
+    try { localStorage.setItem(getLastFirmanteStorageKey(), med.id); } catch (e) {}
   }
 
   function applyMedicoById(id, panel) {
@@ -557,7 +581,12 @@
   // Cloud pull hook
   function applyCloudList(list) {
     if (!Array.isArray(list)) return;
-    saveList(list);
+    saveList(list, { fromCloud: true });
+    refreshAllSelectors();
+    refreshConfigSummary();
+  }
+
+  function reloadForActiveClinic() {
     refreshAllSelectors();
     refreshConfigSummary();
   }
@@ -578,6 +607,7 @@
     refreshAllSelectors: refreshAllSelectors,
     refreshConfigSummary: refreshConfigSummary,
     applyCloudList: applyCloudList,
+    reloadForActiveClinic: reloadForActiveClinic,
     seedFromSesionIfEmpty: seedFromSesionIfEmpty
   };
 

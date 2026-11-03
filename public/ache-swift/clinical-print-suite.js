@@ -490,67 +490,187 @@
       `;
     }
 
+    var buildUnifiedAsStyles = function (acc) {
+      return `
+        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
+        * { box-sizing: border-box; }
+        body {
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          color: #0f172a;
+          margin: 0;
+          padding: 16px;
+          font-size: 11.5px;
+          line-height: 1.4;
+          background: #f1f5f9;
+        }
+        .doc-container {
+          max-width: 860px;
+          margin: 0 auto;
+          background: #ffffff;
+          padding: 18px 24px;
+          box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+          border-radius: 4px;
+        }
+        .as-header {
+          border-bottom: 2px solid ${acc};
+          padding-bottom: 8px;
+          margin-bottom: 10px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .as-header img {
+          height: 64px;
+          max-height: 72px;
+          width: auto;
+          object-fit: contain;
+          background: transparent;
+        }
+        .as-header h2 {
+          color: ${acc};
+          font-size: 15px;
+          letter-spacing: 1.1px;
+          margin: 4px 0 0;
+          font-weight: 800;
+          text-transform: uppercase;
+        }
+        .as-header p {
+          color: #555;
+          font-size: 10px;
+          font-weight: 600;
+          margin: 2px 0 0;
+        }
+        .as-sec {
+          background: ${acc};
+          color: #ffffff;
+          font-weight: 700;
+          font-size: 10px;
+          padding: 4px 8px;
+          margin: 8px 0 0;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+        }
+        .as-grid {
+          display: grid;
+          gap: 0;
+          border: 1px solid ${acc};
+          border-top: none;
+        }
+        .g2 { grid-template-columns: 1fr 1fr; }
+        .g3 { grid-template-columns: 1fr 1fr 1fr; }
+        .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+        .as-field {
+          display: flex;
+          flex-direction: column;
+          border-right: 1px solid #bcd;
+          border-bottom: 1px solid #bcd;
+          padding: 0;
+        }
+        .as-field:last-child { border-right: none; }
+        .as-field label {
+          background: #D6E3F0;
+          font-weight: 700;
+          font-size: 8.5px;
+          padding: 2.5px 6px;
+          color: #1a3a5c;
+          text-transform: uppercase;
+          letter-spacing: 0.3px;
+        }
+        .as-field .val {
+          padding: 4px 6px;
+          min-height: 20px;
+          white-space: pre-wrap;
+          font-weight: 600;
+        }
+        .as-block-body {
+          border: 1px solid ${acc};
+          border-top: none;
+          padding: 6px 8px;
+          min-height: 38px;
+          white-space: pre-wrap;
+          line-height: 1.45;
+        }
+        .as-firma-container {
+          margin-top: 22px;
+          display: flex;
+          justify-content: space-around;
+          text-align: center;
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        .as-firma-box {
+          width: 250px;
+          border-top: 1.5px solid ${acc};
+          padding-top: 5px;
+        }
+        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
+        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
+        .as-footer {
+          margin-top: 18px;
+          padding-top: 8px;
+          border-top: 1.5px solid ${acc};
+          text-align: center;
+          font-size: 9px;
+          color: #475569;
+          line-height: 1.4;
+        }
+        @media print {
+          body { background: #ffffff !important; padding: 0 !important; }
+          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+          .no-print { display: none !important; }
+          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
+          .as-grid, .as-field, .as-block-body, .as-firma-container, .as-firma-box, table, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+        }
+      `;
+    };
+
     var headerHtml = `
-      <div style="border-bottom:2.5px solid ${accentColor}; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:14px;">
-          ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}" style="height:55px; width:auto; max-width:180px; object-fit:contain;" />` : ''}
+      <div class="as-header">
+        <div style="display:flex; align-items:center; gap:12px;">
+          ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}" />` : ''}
           <div>
-            <h1 style="font-size:15pt; font-weight:800; color:${accentColor}; margin:0; line-height:1.1;">${esc(hospitalName)}</h1>
-            <p style="font-size:8pt; color:#2E75B6; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
-              Departamento de Laboratorio Clínico y Análisis Biológicos
-            </p>
-            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">
-              ${esc(address)}${phone ? ` · Tel: ${esc(phone)}` : ''} · CLUES: ${esc(clues)}${cfg.licenciaSanitaria ? ` · Lic: ${esc(cfg.licenciaSanitaria)}` : ''}${cfg.rfc ? ` · RFC: ${esc(cfg.rfc)}` : ''}
-            </p>
+            <h2>REPORTE DE RESULTADOS DE LABORATORIO CLÍNICO</h2>
+            <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
           </div>
         </div>
-        <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
-          <p style="margin:0; font-weight:700; color:${accentColor}; font-size:10pt;">REPORTE DE RESULTADOS</p>
-          <p style="margin:2px 0 0;"><strong>Folio:</strong> LAB-${esc((request.id || patient.id || 'GEN').slice(0, 6).toUpperCase())}</p>
-          <p style="margin:2px 0 0;"><strong>Emisión:</strong> ${esc(dateStr)}</p>
+        <div style="text-align:right; font-size:9px; color:#64748b; font-weight:700;">
+          <div>FOLIO: LAB-${esc((request.id || patient.id || 'GEN').slice(0, 6).toUpperCase())}</div>
+          ${clues ? `<div>CLUES: ${esc(clues)}</div>` : ''}
         </div>
       </div>
     `;
 
     var patientHtml = `
-      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:9pt; line-height:1.4;">
-        <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px;">
-          <div>
-            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Paciente:</span><br />
-            <strong style="font-size:10.5pt; color:#0f172a;">${esc(patient.nombre)}</strong>
-            ${patient.curp ? `<br /><span style="font-size:8pt; color:#475569; font-family:monospace; font-weight:600;">CURP: ${esc(patient.curp)}</span>` : ''}
-          </div>
-          <div>
-            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Edad / Sexo:</span><br />
-            <strong>${esc(String(patient.edad || '—'))}</strong> · <strong>${esc(patient.sexo || patient.genero || '—')}</strong>
-          </div>
-          <div>
-            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Expediente / Folio:</span><br />
-            <strong>${esc(patient.folioNumero || (patient.id || '').slice(0, 8))}</strong>
-          </div>
-        </div>
+      <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
+      <div class="as-grid g4">
+        <div class="as-field" style="grid-column:span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || '—')}</div></div>
+        <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.folioNumero || (patient.id || '—').slice(0, 8))}</div></div>
+        <div class="as-field"><label>Fecha de Emisión</label><div class="val">${esc(dateStr)}</div></div>
+        <div class="as-field"><label>Edad</label><div class="val">${esc(String(patient.edad || '—'))}</div></div>
+        <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.sexo || patient.genero || '—')}</div></div>
+        <div class="as-field"><label>CURP / ID</label><div class="val">${esc(patient.curp || '—')}</div></div>
+        <div class="as-field"><label>Muestra</label><div class="val">${esc(sampleType)}</div></div>
       </div>
     `;
 
     var studyBar = `
-      <div style="background:${accentColor}; color:#ffffff; padding:7px 12px; border-radius:6px 6px 0 0; font-size:10pt; font-weight:800; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center;">
-        <span>ESTUDIO REALIZADO: ${esc(studyName)}</span>
-        <span style="font-size:8.5pt; font-weight:600; opacity:0.9;">Muestra: ${esc(sampleType)}</span>
-      </div>
+      <div class="as-sec">2. ESTUDIO REALIZADO: ${esc(studyName)}</div>
     `;
 
     var signatureHtml = `
-      <div style="display:flex; justify-content:space-between; margin-top:36px; padding-top:12px; font-size:8.5pt; page-break-inside:avoid;">
-        <div style="text-align:center; width:45%;">
-          <div style="border-top:1px solid #0f172a; width:80%; margin:0 auto 4px auto;"></div>
-          <strong style="color:#0f172a; display:block;">${esc(physicianName)}</strong>
-          <span style="color:#64748b; font-size:8pt;">Médico Solicitante / Tratante</span>
+      <div class="as-firma-container">
+        <div class="as-firma-box">
+          <div class="as-firma-name">${esc(physicianName)}</div>
+          <div class="as-firma-meta">Médico Solicitante / Tratante</div>
         </div>
-        <div style="text-align:center; width:45%;">
-          <div style="border-top:1px solid #0f172a; width:80%; margin:0 auto 4px auto;"></div>
-          <strong style="color:#0f172a; display:block;">${esc(chemicalSigner)}</strong>
-          <span style="color:#64748b; font-size:8pt;">Responsable de Laboratorio / Cédula Profesional</span>
+        <div class="as-firma-box">
+          <div class="as-firma-name">${esc(chemicalSigner)}</div>
+          <div class="as-firma-meta">Responsable de Laboratorio Clínico</div>
         </div>
+      </div>
+      <div class="as-footer">
+        <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
       </div>
     `;
 
@@ -559,10 +679,7 @@
     <head>
       <meta charset="UTF-8">
       <title>Reporte de Laboratorio · ${esc(patient.nombre)}</title>
-      <style>
-        @page { size: letter portrait; margin: 12mm 14mm 14mm 14mm; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; padding: 12px 20px; color: #0f172a; background: #fff; }
-      </style>
+      <style>${buildUnifiedAsStyles(accentColor)}</style>
     </head>
     <body>
       ${buildPrintToolbarHtml('Reporte de Laboratorio Clínico', {
@@ -571,11 +688,13 @@
         docType: 'solicitud_laboratorio',
         createdAt: request.completedAt || Date.now()
       })}
-      ${headerHtml}
-      ${patientHtml}
-      ${studyBar}
-      ${resultsHtml}
-      ${signatureHtml}
+      <div class="doc-container">
+        ${headerHtml}
+        ${patientHtml}
+        ${studyBar}
+        ${resultsHtml}
+        ${signatureHtml}
+      </div>
     </body>
     </html>`;
 
@@ -608,100 +727,68 @@
       : new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
     var headerHtml = `
-      <div style="border-bottom:2.5px solid ${accentColor}; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:14px;">
-          ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}" style="height:55px; width:auto; max-width:180px; object-fit:contain;" />` : ''}
+      <div class="as-header">
+        <div style="display:flex; align-items:center; gap:12px;">
+          ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}" />` : ''}
           <div>
-            <h1 style="font-size:15pt; font-weight:800; color:${accentColor}; margin:0; line-height:1.1;">${esc(hospitalName)}</h1>
-            <p style="font-size:8pt; color:#0284c7; font-weight:700; margin:2px 0 0; text-transform:uppercase; letter-spacing:0.5px;">
-              Departamento de Imagenología y Radiología Diagnóstica
-            </p>
-            <p style="font-size:7.5pt; color:#64748b; margin:2px 0 0;">
-              ${esc(address)}${phone ? ` · Tel: ${esc(phone)}` : ''} · CLUES: ${esc(clues)}${cfg.licenciaSanitaria ? ` · Lic: ${esc(cfg.licenciaSanitaria)}` : ''}${cfg.rfc ? ` · RFC: ${esc(cfg.rfc)}` : ''}
-            </p>
+            <h2>INTERPRETACIÓN DE IMAGENOLOGÍA Y GABINETE</h2>
+            <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
           </div>
         </div>
-        <div style="text-align:right; font-size:8.5pt; color:#334155; border-left:1px solid #cbd5e1; padding-left:12px;">
-          <p style="margin:0; font-weight:700; color:${accentColor}; font-size:10pt;">INTERPRETACIÓN RADIOLÓGICA</p>
-          <p style="margin:2px 0 0;"><strong>Folio:</strong> RAD-${esc((request.id || patient.id || 'RAD').slice(0, 6).toUpperCase())}</p>
-          <p style="margin:2px 0 0;"><strong>Fecha:</strong> ${esc(dateStr)}</p>
+        <div style="text-align:right; font-size:9px; color:#64748b; font-weight:700;">
+          <div>FOLIO: RAD-${esc((request.id || patient.id || 'RAD').slice(0, 6).toUpperCase())}</div>
+          ${clues ? `<div>CLUES: ${esc(clues)}</div>` : ''}
         </div>
       </div>
     `;
 
     var patientHtml = `
-      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:9pt; line-height:1.4;">
-        <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:8px;">
-          <div>
-            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Paciente:</span><br />
-            <strong style="font-size:10.5pt; color:#0f172a;">${esc(patient.nombre)}</strong>
-            ${patient.curp ? `<br /><span style="font-size:8pt; color:#475569; font-family:monospace; font-weight:600;">CURP: ${esc(patient.curp)}</span>` : ''}
-          </div>
-          <div>
-            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Edad / Sexo:</span><br />
-            <strong>${esc(String(patient.edad || '—'))}</strong> · <strong>${esc(patient.sexo || patient.genero || '—')}</strong>
-          </div>
-          <div>
-            <span style="color:#64748b; font-size:8pt; text-transform:uppercase;">Expediente:</span><br />
-            <strong>${esc(patient.folioNumero || (patient.id || '').slice(0, 8))}</strong>
-          </div>
-        </div>
+      <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
+      <div class="as-grid g4">
+        <div class="as-field" style="grid-column:span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || '—')}</div></div>
+        <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.folioNumero || (patient.id || '—').slice(0, 8))}</div></div>
+        <div class="as-field"><label>Fecha de Interpretación</label><div class="val">${esc(dateStr)}</div></div>
+        <div class="as-field"><label>Edad</label><div class="val">${esc(String(patient.edad || '—'))}</div></div>
+        <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.sexo || patient.genero || '—')}</div></div>
+        <div class="as-field"><label>CURP / ID</label><div class="val">${esc(patient.curp || '—')}</div></div>
+        <div class="as-field"><label>Estudio</label><div class="val">${esc(studyName)}</div></div>
       </div>
     `;
 
     var studyBar = `
-      <div style="background:${accentColor}; color:#ffffff; padding:8px 14px; border-radius:6px; font-size:11pt; font-weight:800; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <span>ESTUDIO: ${esc(studyName)}</span>
-        <span style="font-size:8.5pt; font-weight:600; opacity:0.9;">Gabinete Radiológico</span>
-      </div>
+      <div class="as-sec">2. TÉCNICA EMPLEADA Y PROYECCIONES</div>
     `;
 
     var tecnicaHtml = `
-      <div style="margin-bottom:14px; background:#f1f5f9; border-left:3px solid ${accentColor}; padding:8px 12px; border-radius:4px; font-size:9pt;">
-        <strong style="color:#1e293b; text-transform:uppercase; font-size:8pt; display:block; margin-bottom:2px;">Técnica Empleada / Proyecciones:</strong>
-        <div class="editable-clinical-data" data-field-key="rad_tecnica" style="margin:0; color:#334155;">${esc(interpretation.tecnica || 'Proyecciones radiológicas convencionales con técnica estándar.')}</div>
-      </div>
+      <div class="as-block-body editable-clinical-data" data-field-key="rad_tecnica">${esc(interpretation.tecnica || 'Proyecciones radiológicas convencionales con técnica estándar.')}</div>
     `;
 
     var hallazgosHtml = `
-      <div style="margin-bottom:18px;">
-        <h3 style="font-size:9.5pt; font-weight:800; color:${accentColor}; text-transform:uppercase; margin:0 0 6px 0; border-bottom:1px solid #e2e8f0; padding-bottom:3px; letter-spacing:0.5px;">
-          Hallazgos Radiológicos
-        </h3>
-        <div class="editable-clinical-data" data-field-key="rad_hallazgos" style="font-size:9.5pt; line-height:1.6; color:#0f172a; white-space:pre-wrap; text-align:justify; padding:4px 2px; min-height:80px;">
-          ${esc(interpretation.hallazgos || 'Estudio interpretado sin lesiones focales agudas identificables.')}
-        </div>
-      </div>
+      <div class="as-sec">3. HALLAZGOS RADIOLÓGICOS</div>
+      <div class="as-block-body editable-clinical-data" data-field-key="rad_hallazgos" style="min-height:80px; text-align:justify;">${esc(interpretation.hallazgos || 'Estudio interpretado sin lesiones focales agudas identificables.')}</div>
     `;
 
     var conclusionHtml = `
-      <div style="margin-bottom:18px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px;">
-        <h3 style="font-size:9.5pt; font-weight:800; color:#b91c1c; text-transform:uppercase; margin:0 0 4px 0; letter-spacing:0.5px;">
-          Conclusión Diagnóstica
-        </h3>
-        <div class="editable-clinical-data" data-field-key="rad_conclusion" style="font-size:10pt; font-weight:700; color:#0f172a; line-height:1.5;">
-          ${esc(interpretation.conclusion || 'Sin hallazgos patológicos significativos en este estudio.')}
-        </div>
-        ${interpretation.categoriaBirads ? `
-          <div style="margin-top:6px; font-size:9pt; font-weight:800; color:#92400e; background:#fef3c7; border:1px solid #fde68a; padding:3px 8px; border-radius:4px; display:inline-block;">
-            CATEGORÍA: ${esc(interpretation.categoriaBirads)}
-          </div>
-        ` : ''}
+      <div class="as-sec">4. CONCLUSIÓN DIAGNÓSTICA</div>
+      <div class="as-block-body">
+        <div class="editable-clinical-data" data-field-key="rad_conclusion" style="font-weight:700;">${esc(interpretation.conclusion || 'Sin hallazgos patológicos significativos en este estudio.')}</div>
+        ${interpretation.categoriaBirads ? `<div style="margin-top:6px; font-size:10px; font-weight:800; color:#92400e;">CATEGORÍA: ${esc(interpretation.categoriaBirads)}</div>` : ''}
       </div>
     `;
 
     var signatureHtml = `
-      <div style="display:flex; justify-content:space-between; margin-top:40px; padding-top:12px; font-size:8.5pt; page-break-inside:avoid;">
-        <div style="text-align:center; width:45%;">
-          <div style="border-top:1px solid #0f172a; width:80%; margin:0 auto 4px auto;"></div>
-          <strong style="color:#0f172a; display:block;">${esc(physicianName)}</strong>
-          <span style="color:#64748b; font-size:8pt;">Médico Solicitante / Tratante</span>
+      <div class="as-firma-container">
+        <div class="as-firma-box">
+          <div class="as-firma-name">${esc(physicianName)}</div>
+          <div class="as-firma-meta">Médico Solicitante / Tratante</div>
         </div>
-        <div style="text-align:center; width:45%;">
-          <div style="border-top:1px solid #0f172a; width:80%; margin:0 auto 4px auto;"></div>
-          <strong style="color:#0f172a; display:block;">${esc(radiologistName)}</strong>
-          <span style="color:#64748b; font-size:8pt;">Médico Radiólogo · Cédula Prof: ${esc(cedula)}</span>
+        <div class="as-firma-box">
+          <div class="as-firma-name">${esc(radiologistName)}</div>
+          <div class="as-firma-meta">Médico Radiólogo · Cédula Prof: ${esc(cedula)}</div>
         </div>
+      </div>
+      <div class="as-footer">
+        <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
       </div>
     `;
 
@@ -711,8 +798,28 @@
       <meta charset="UTF-8">
       <title>Interpretación Radiológica · ${esc(patient.nombre)}</title>
       <style>
-        @page { size: letter portrait; margin: 12mm 14mm 14mm 14mm; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; padding: 12px 20px; color: #0f172a; background: #fff; }
+        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; background: #f1f5f9; }
+        .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
+        .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .as-header img { height: 64px; max-height: 72px; width: auto; object-fit: contain; background: transparent; }
+        .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
+        .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
+        .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
+        .as-grid { display: grid; gap: 0; border: 1px solid ${accentColor}; border-top: none; }
+        .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+        .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
+        .as-field:last-child { border-right: none; }
+        .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
+        .as-field .val { padding: 4px 6px; min-height: 20px; white-space: pre-wrap; font-weight: 600; }
+        .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 6px 8px; min-height: 38px; white-space: pre-wrap; line-height: 1.45; }
+        .as-firma-container { margin-top: 22px; display: flex; justify-content: space-around; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+        .as-firma-box { width: 250px; border-top: 1.5px solid ${accentColor}; padding-top: 5px; }
+        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
+        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
+        .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
+        @media print { body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } .no-print { display: none !important; } }
       </style>
     </head>
     <body>
@@ -722,13 +829,15 @@
         docType: 'solicitud_imagenologia',
         createdAt: interpretation.fechaInterpretacion || Date.now()
       })}
-      ${headerHtml}
-      ${patientHtml}
-      ${studyBar}
-      ${tecnicaHtml}
-      ${hallazgosHtml}
-      ${conclusionHtml}
-      ${signatureHtml}
+      <div class="doc-container">
+        ${headerHtml}
+        ${patientHtml}
+        ${studyBar}
+        ${tecnicaHtml}
+        ${hallazgosHtml}
+        ${conclusionHtml}
+        ${signatureHtml}
+      </div>
     </body>
     </html>`;
 
@@ -765,15 +874,27 @@
       <meta charset="UTF-8">
       <title>Solicitud de Laboratorio - ${esc(patient.nombre || 'Paciente')}</title>
       <style>
-        @page { margin: 12mm 15mm; size: letter; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 10pt; line-height: 1.4; }
-        .as-sec { background: ${accentColor}; color: #fff; font-weight: 700; font-size: 9pt; padding: 4px 8px; margin-top: 10px; border-radius: 4px 4px 0 0; }
-        .as-box { border: 1px solid #cbd5e1; border-top: none; padding: 8px 10px; background: #fff; border-radius: 0 0 4px 4px; }
-        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-        .as-cell { font-size: 8.5pt; }
-        .as-cell-label { font-size: 7.5pt; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
-        .as-cell-val { font-weight: 700; color: #0f172a; }
-        @media print { body { padding: 0; } .no-print { display: none !important; } }
+        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; background: #f1f5f9; }
+        .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
+        .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .as-header img { height: 64px; max-height: 72px; width: auto; object-fit: contain; background: transparent; }
+        .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
+        .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
+        .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
+        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid ${accentColor}; border-top: none; }
+        .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
+        .as-field:last-child { border-right: none; }
+        .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
+        .as-field .val { padding: 4px 6px; min-height: 20px; white-space: pre-wrap; font-weight: 600; }
+        .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 6px 8px; min-height: 38px; white-space: pre-wrap; line-height: 1.45; }
+        .as-firma-container { margin-top: 22px; display: flex; justify-content: space-around; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+        .as-firma-box { width: 250px; border-top: 1.5px solid ${accentColor}; padding-top: 5px; }
+        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
+        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
+        .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
+        @media print { body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } .no-print { display: none !important; } }
       </style>
     </head>
     <body>
@@ -783,72 +904,48 @@
         docType: 'solicitud_laboratorio',
         createdAt: data.createdAt || Date.now()
       })}
-      
-      <div style="text-align:center; border-bottom:2px solid ${accentColor}; padding-bottom:8px; margin-bottom:10px;">
-        ${logo ? `<img src="${logo}" alt="Logo" style="height:55px; max-width:260px; object-fit:contain; margin-bottom:4px;">` : ''}
-        <h2 style="margin:0; color:${accentColor}; font-size:14pt; font-weight:900;">${esc(hospitalName)}</h2>
-        <div style="font-size:8.5pt; color:#64748b; margin-top:2px;">
-          ${address ? `${esc(address)} · ` : ''}${phone ? `Tel. ${esc(phone)} · ` : ''}${clues ? `CLUES: ${esc(clues)}` : ''}
+      <div class="doc-container">
+        <div class="as-header">
+          <div style="display:flex; align-items:center; gap:12px;">
+            ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}">` : ''}
+            <div>
+              <h2>SOLICITUD DE LABORATORIO CLÍNICO</h2>
+              <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
+            </div>
+          </div>
+          ${clues ? `<div style="font-size:9px; color:#64748b; font-weight:700;">CLUES: ${esc(clues)}</div>` : ''}
         </div>
-        <div style="font-size:11pt; font-weight:800; color:${accentColor}; margin-top:6px; letter-spacing:0.5px;">
-          SOLICITUD DE LABORATORIO CLÍNICO
-        </div>
-      </div>
 
-      <div class="as-sec">1. FICHA DE IDENTIFICACIÓN DEL PACIENTE</div>
-      <div class="as-box">
+        <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
         <div class="as-grid">
-          <div class="as-cell" style="grid-column: span 2;">
-            <div class="as-cell-label">Nombre del Paciente</div>
-            <div class="as-cell-val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Expediente / Folio</div>
-            <div class="as-cell-val">${esc(patient.expediente || patient.id || '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Fecha y Hora de Emisión</div>
-            <div class="as-cell-val">${esc(dateStr)}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Edad</div>
-            <div class="as-cell-val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Género</div>
-            <div class="as-cell-val">${esc(patient.genero || patient.sexo || '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Prioridad de Atención</div>
-            <div class="as-cell-val" style="color:${prioridad.toLowerCase().includes('urg') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${esc(prioridad)}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Aseguradora / Modalidad</div>
-            <div class="as-cell-val">${esc(patient.aseguradora || patient.modalidad || 'Particular')}</div>
+          <div class="as-field" style="grid-column: span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div></div>
+          <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.expediente || patient.id || '—')}</div></div>
+          <div class="as-field"><label>Fecha y Hora de Emisión</label><div class="val">${esc(dateStr)}</div></div>
+          <div class="as-field"><label>Edad</label><div class="val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div></div>
+          <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.genero || patient.sexo || '—')}</div></div>
+          <div class="as-field"><label>Prioridad</label><div class="val" style="color:${prioridad.toLowerCase().includes('urg') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${esc(prioridad)}</div></div>
+          <div class="as-field"><label>Aseguradora / Modalidad</label><div class="val">${esc(patient.aseguradora || patient.modalidad || 'Particular')}</div></div>
+        </div>
+
+        <div class="as-sec">2. ESTUDIOS DE LABORATORIO SOLICITADOS</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="lab_estudios" style="min-height:80px; font-weight:700;">${esc(estudios)}</div>
+
+        <div class="as-sec">3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="lab_dx">${esc(dx)}</div>
+
+        <div class="as-sec">4. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="lab_indicaciones">${esc(indicaciones)}</div>
+
+        <div class="as-firma-container">
+          <div class="as-firma-box">
+            <div class="as-firma-name">${esc(medNombre)}</div>
+            <div class="as-firma-meta">${medCedula ? `Cédula Profesional: ${esc(medCedula)} · ` : ''}${esc(medCargo)}</div>
           </div>
         </div>
-      </div>
 
-      <div class="as-sec">2. ESTUDIOS DE LABORATORIO SOLICITADOS</div>
-      <div class="as-box" style="min-height:90px; white-space:pre-wrap; font-size:10pt; font-weight:700; color:#0f172a;">${esc(estudios)}</div>
-
-      <div class="as-sec">3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
-      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(dx)}</div>
-
-      <div class="as-sec">4. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN</div>
-      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(indicaciones)}</div>
-
-      <div style="margin-top:24px; display:flex; justify-content:space-around; text-align:center;">
-        <div style="width:260px; border-top:1.5px solid #0f172a; padding-top:4px;">
-          <div style="font-weight:800; font-size:9.5pt;">${esc(medNombre)}</div>
-          <div style="font-size:8.5pt; color:#475569;">${medCedula ? `Cédula Profesional: ${esc(medCedula)}` : ''}</div>
-          <div style="font-size:8.5pt; color:#64748b;">${esc(medCargo)}</div>
-          <div style="font-size:7.5pt; color:#94a3b8; margin-top:2px;">Firma y Sello del Médico Solicitante</div>
+        <div class="as-footer">
+          <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
         </div>
-      </div>
-
-      <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:6px; text-align:center; font-size:8pt; color:#94a3b8;">
-        Expediente Clínico Oficial · Laboratorio Clínico
       </div>
     </body>
     </html>`;
@@ -887,15 +984,27 @@
       <meta charset="UTF-8">
       <title>Solicitud de Imagenología - ${esc(patient.nombre || 'Paciente')}</title>
       <style>
-        @page { margin: 12mm 15mm; size: letter; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 10pt; line-height: 1.4; }
-        .as-sec { background: ${accentColor}; color: #fff; font-weight: 700; font-size: 9pt; padding: 4px 8px; margin-top: 10px; border-radius: 4px 4px 0 0; }
-        .as-box { border: 1px solid #cbd5e1; border-top: none; padding: 8px 10px; background: #fff; border-radius: 0 0 4px 4px; }
-        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-        .as-cell { font-size: 8.5pt; }
-        .as-cell-label { font-size: 7.5pt; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
-        .as-cell-val { font-weight: 700; color: #0f172a; }
-        @media print { body { padding: 0; } .no-print { display: none !important; } }
+        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; background: #f1f5f9; }
+        .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
+        .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .as-header img { height: 64px; max-height: 72px; width: auto; object-fit: contain; background: transparent; }
+        .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
+        .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
+        .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
+        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid ${accentColor}; border-top: none; }
+        .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
+        .as-field:last-child { border-right: none; }
+        .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
+        .as-field .val { padding: 4px 6px; min-height: 20px; white-space: pre-wrap; font-weight: 600; }
+        .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 6px 8px; min-height: 38px; white-space: pre-wrap; line-height: 1.45; }
+        .as-firma-container { margin-top: 22px; display: flex; justify-content: space-around; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+        .as-firma-box { width: 250px; border-top: 1.5px solid ${accentColor}; padding-top: 5px; }
+        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
+        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
+        .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
+        @media print { body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } .no-print { display: none !important; } }
       </style>
     </head>
     <body>
@@ -905,75 +1014,51 @@
         docType: 'solicitud_imagenologia',
         createdAt: data.createdAt || Date.now()
       })}
-      
-      <div style="text-align:center; border-bottom:2px solid ${accentColor}; padding-bottom:8px; margin-bottom:10px;">
-        ${logo ? `<img src="${logo}" alt="Logo" style="height:55px; max-width:260px; object-fit:contain; margin-bottom:4px;">` : ''}
-        <h2 style="margin:0; color:${accentColor}; font-size:14pt; font-weight:900;">${esc(hospitalName)}</h2>
-        <div style="font-size:8.5pt; color:#64748b; margin-top:2px;">
-          ${address ? `${esc(address)} · ` : ''}${phone ? `Tel. ${esc(phone)} · ` : ''}${clues ? `CLUES: ${esc(clues)}` : ''}
+      <div class="doc-container">
+        <div class="as-header">
+          <div style="display:flex; align-items:center; gap:12px;">
+            ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}">` : ''}
+            <div>
+              <h2>SOLICITUD DE IMAGENOLOGÍA Y GABINETE</h2>
+              <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
+            </div>
+          </div>
+          ${clues ? `<div style="font-size:9px; color:#64748b; font-weight:700;">CLUES: ${esc(clues)}</div>` : ''}
         </div>
-        <div style="font-size:11pt; font-weight:800; color:${accentColor}; margin-top:6px; letter-spacing:0.5px;">
-          SOLICITUD DE IMAGENOLOGÍA Y GABINETE
-        </div>
-      </div>
 
-      <div class="as-sec">1. FICHA DE IDENTIFICACIÓN DEL PACIENTE</div>
-      <div class="as-box">
+        <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
         <div class="as-grid">
-          <div class="as-cell" style="grid-column: span 2;">
-            <div class="as-cell-label">Nombre del Paciente</div>
-            <div class="as-cell-val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Expediente / Folio</div>
-            <div class="as-cell-val">${esc(patient.expediente || patient.id || '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Fecha y Hora de Emisión</div>
-            <div class="as-cell-val">${esc(dateStr)}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Edad</div>
-            <div class="as-cell-val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Género</div>
-            <div class="as-cell-val">${esc(patient.genero || patient.sexo || '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Prioridad de Atención</div>
-            <div class="as-cell-val" style="color:${prioridad.toLowerCase().includes('urg') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${esc(prioridad)}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Aseguradora / Modalidad</div>
-            <div class="as-cell-val">${esc(patient.aseguradora || patient.modalidad || 'Particular')}</div>
+          <div class="as-field" style="grid-column: span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div></div>
+          <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.expediente || patient.id || '—')}</div></div>
+          <div class="as-field"><label>Fecha y Hora de Emisión</label><div class="val">${esc(dateStr)}</div></div>
+          <div class="as-field"><label>Edad</label><div class="val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div></div>
+          <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.genero || patient.sexo || '—')}</div></div>
+          <div class="as-field"><label>Prioridad</label><div class="val" style="color:${prioridad.toLowerCase().includes('urg') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${esc(prioridad)}</div></div>
+          <div class="as-field"><label>Aseguradora / Modalidad</label><div class="val">${esc(patient.aseguradora || patient.modalidad || 'Particular')}</div></div>
+        </div>
+
+        <div class="as-sec">2. ESTUDIOS DE GABINETE SOLICITADOS</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="img_estudios" style="min-height:70px; font-weight:700;">${esc(estudios)}</div>
+
+        <div class="as-sec">3. REGIÓN ANATÓMICA DE INTERÉS Y PROYECCIONES</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="img_region">${esc(region)}</div>
+
+        <div class="as-sec">4. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="img_dx">${esc(dx)}</div>
+
+        <div class="as-sec">5. INDICACIONES Y PREPARACIÓN DEL PACIENTE</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="img_indicaciones">${esc(indicaciones)}</div>
+
+        <div class="as-firma-container">
+          <div class="as-firma-box">
+            <div class="as-firma-name">${esc(medNombre)}</div>
+            <div class="as-firma-meta">${medCedula ? `Cédula Profesional: ${esc(medCedula)} · ` : ''}${esc(medCargo)}</div>
           </div>
         </div>
-      </div>
 
-      <div class="as-sec">2. ESTUDIOS DE GABINETE SOLICITADOS</div>
-      <div class="as-box" style="min-height:70px; white-space:pre-wrap; font-size:10pt; font-weight:700; color:#0f172a;">${esc(estudios)}</div>
-
-      <div class="as-sec">3. REGIÓN ANATÓMICA DE INTERÉS Y PROYECCIONES</div>
-      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(region)}</div>
-
-      <div class="as-sec">4. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
-      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(dx)}</div>
-
-      <div class="as-sec">5. INDICACIONES Y PREPARACIÓN DEL PACIENTE</div>
-      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(indicaciones)}</div>
-
-      <div style="margin-top:24px; display:flex; justify-content:space-around; text-align:center;">
-        <div style="width:260px; border-top:1.5px solid #0f172a; padding-top:4px;">
-          <div style="font-weight:800; font-size:9.5pt;">${esc(medNombre)}</div>
-          <div style="font-size:8.5pt; color:#475569;">${medCedula ? `Cédula Profesional: ${esc(medCedula)}` : ''}</div>
-          <div style="font-size:8.5pt; color:#64748b;">${esc(medCargo)}</div>
-          <div style="font-size:7.5pt; color:#94a3b8; margin-top:2px;">Firma y Sello del Médico Solicitante</div>
+        <div class="as-footer">
+          <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
         </div>
-      </div>
-
-      <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:6px; text-align:center; font-size:8pt; color:#94a3b8;">
-        Expediente Clínico Oficial · Imagenología Diagnóstica
       </div>
     </body>
     </html>`;
@@ -1011,16 +1096,27 @@
       <meta charset="UTF-8">
       <title>Receta Médica - ${esc(patient.nombre || 'Paciente')}</title>
       <style>
-        @page { margin: 10mm 12mm; size: letter; }
+        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
         * { box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 10pt; line-height: 1.4; background: #fff; }
-        .as-sec { background: ${accentColor}; color: #fff; font-weight: 700; font-size: 9pt; padding: 4px 8px; margin-top: 10px; border-radius: 4px 4px 0 0; }
-        .as-box { border: 1px solid #cbd5e1; border-top: none; padding: 8px 10px; background: #fff; border-radius: 0 0 4px 4px; }
-        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-        .as-cell { font-size: 8.5pt; }
-        .as-cell-label { font-size: 7.5pt; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
-        .as-cell-val { font-weight: 700; color: #0f172a; }
-        @media print { body { padding: 0; } .no-print { display: none !important; } }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; background: #f1f5f9; }
+        .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
+        .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .as-header img { height: 64px; max-height: 72px; width: auto; object-fit: contain; background: transparent; }
+        .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
+        .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
+        .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
+        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid ${accentColor}; border-top: none; }
+        .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
+        .as-field:last-child { border-right: none; }
+        .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
+        .as-field .val { padding: 4px 6px; min-height: 20px; white-space: pre-wrap; font-weight: 600; }
+        .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 6px 8px; min-height: 38px; white-space: pre-wrap; line-height: 1.45; }
+        .as-firma-container { margin-top: 22px; display: flex; justify-content: space-around; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+        .as-firma-box { width: 250px; border-top: 1.5px solid ${accentColor}; padding-top: 5px; }
+        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
+        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
+        .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
+        @media print { body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } .no-print { display: none !important; } }
       </style>
     </head>
     <body>
@@ -1030,68 +1126,47 @@
         docType: 'receta',
         createdAt: data.createdAt || Date.now()
       })}
-      
-      <div style="text-align:center; border-bottom:2px solid ${accentColor}; padding-bottom:8px; margin-bottom:10px;">
-        ${logo ? `<img src="${logo}" alt="Logo" style="height:55px; max-width:260px; object-fit:contain; margin-bottom:4px; background:transparent;">` : ''}
-        <h2 style="margin:0; color:${accentColor}; font-size:14pt; font-weight:900;">${esc(hospitalName)}</h2>
-        <div style="font-size:8.5pt; color:#64748b; margin-top:2px;">
-          ${address ? `${esc(address)} · ` : ''}${phone ? `Tel. ${esc(phone)} · ` : ''}${clues ? `CLUES: ${esc(clues)}` : ''}
+      <div class="doc-container">
+        <div class="as-header">
+          <div style="display:flex; align-items:center; gap:12px;">
+            ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}">` : ''}
+            <div>
+              <h2>RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA</h2>
+              <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
+            </div>
+          </div>
+          ${clues ? `<div style="font-size:9px; color:#64748b; font-weight:700;">CLUES: ${esc(clues)}</div>` : ''}
         </div>
-        <div style="font-size:11pt; font-weight:800; color:${accentColor}; margin-top:6px; letter-spacing:0.5px;">
-          RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA
-        </div>
-      </div>
 
-      <div class="as-sec">1. FICHA DE IDENTIFICACIÓN DEL PACIENTE</div>
-      <div class="as-box">
+        <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
         <div class="as-grid">
-          <div class="as-cell" style="grid-column: span 2;">
-            <div class="as-cell-label">Nombre del Paciente</div>
-            <div class="as-cell-val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Expediente / Folio</div>
-            <div class="as-cell-val">${esc(patient.expediente || patient.id || '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Fecha de Emisión</div>
-            <div class="as-cell-val">${esc(dateStr)}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Edad</div>
-            <div class="as-cell-val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div>
-          </div>
-          <div class="as-cell">
-            <div class="as-cell-label">Género</div>
-            <div class="as-cell-val">${esc(patient.genero || patient.sexo || '—')}</div>
-          </div>
-          <div class="as-cell" style="grid-column: span 2;">
-            <div class="as-cell-label">Alergias Conocidas</div>
-            <div class="as-cell-val" style="color:#b91c1c; font-weight:800;">${esc(patient.alergias || 'Negadas')}</div>
+          <div class="as-field" style="grid-column: span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div></div>
+          <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.expediente || patient.id || '—')}</div></div>
+          <div class="as-field"><label>Fecha de Emisión</label><div class="val">${esc(dateStr)}</div></div>
+          <div class="as-field"><label>Edad</label><div class="val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div></div>
+          <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.genero || patient.sexo || '—')}</div></div>
+          <div class="as-field" style="grid-column: span 2;"><label>Alergias Conocidas</label><div class="val" style="color:#b91c1c; font-weight:800;">${esc(patient.alergias || 'Negadas')}</div></div>
+        </div>
+
+        <div class="as-sec">2. PRESCRIPCIÓN MÉDICA (RP.)</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="prescripcion" style="min-height:90px; font-weight:700; line-height:1.5;">${esc(prescripcion)}</div>
+
+        <div class="as-sec">3. INDICACIONES GENERALES Y CUIDADOS</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="indicaciones">${esc(indicaciones)}</div>
+
+        <div class="as-sec">4. DATOS DE ALARMA Y SEGUIMIENTO</div>
+        <div class="as-block-body editable-clinical-data" data-field-key="datosAlarma">${esc(datosAlarma)}</div>
+
+        <div class="as-firma-container">
+          <div class="as-firma-box">
+            <div class="as-firma-name">${esc(medNombre)}</div>
+            <div class="as-firma-meta">${medCedula ? `Cédula Profesional: ${esc(medCedula)} · ` : ''}${esc(medCargo)}</div>
           </div>
         </div>
-      </div>
 
-      <div class="as-sec">2. PRESCRIPCIÓN MÉDICA (RP.)</div>
-      <div class="as-box" style="min-height:90px; white-space:pre-wrap; font-size:10.5pt; font-weight:700; color:#0f172a; line-height:1.5;">${esc(prescripcion)}</div>
-
-      <div class="as-sec">3. INDICACIONES GENERALES Y CUIDADOS</div>
-      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(indicaciones)}</div>
-
-      <div class="as-sec">4. DATOS DE ALARMA Y PRÓXIMA CITA</div>
-      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(datosAlarma)}</div>
-
-      <div style="margin-top:24px; display:flex; justify-content:space-around; text-align:center;">
-        <div style="width:260px; border-top:1.5px solid #0f172a; padding-top:4px;">
-          <div style="font-weight:800; font-size:9.5pt;">${esc(medNombre)}</div>
-          <div style="font-size:8.5pt; color:#475569;">${medCedula ? `Cédula Profesional: ${esc(medCedula)}` : ''}</div>
-          <div style="font-size:8.5pt; color:#64748b;">${esc(medCargo)}</div>
-          <div style="font-size:7.5pt; color:#94a3b8; margin-top:2px;">Firma y Sello del Médico Prescriptor</div>
+        <div class="as-footer">
+          <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
         </div>
-      </div>
-
-      <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:6px; text-align:center; font-size:8pt; color:#94a3b8;">
-        Expediente Clínico Oficial · MediSwift Clinical Platform
       </div>
     </body>
     </html>`;

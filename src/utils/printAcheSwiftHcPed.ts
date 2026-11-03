@@ -9,6 +9,7 @@ import {
   HOSPITAL_LOGO_BASE64,
 } from '../constants/hospitalBranding';
 import { escapeHtml } from './print';
+import { openHtmlInPrintWindow } from './printWindowHelper';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
 import {
@@ -265,12 +266,6 @@ export function printAcheSwiftHcPed(
       ${renderField('Piel y anexos', acheData.ef_piel, true)}
 `;
 
-  const win = window.open('', '_blank', 'width=940,height=1100,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes');
-  if (!win) {
-    alert('Permita ventanas emergentes para visualizar la Nota.');
-    return;
-  }
-
   const b = resolveActivePrintBranding();
   const topSpacer = buildConfigurableTopMarginHtml(b);
   const watermark = buildConfigurableWatermarkHtml(b);
@@ -286,13 +281,14 @@ export function printAcheSwiftHcPed(
   </style>
 </head>
 <body>
-  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.3);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
-    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-      <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">HISTORIA CLÍNICA PEDIÁTRICA · ${escapeHtml(patient.nombre || 'PACIENTE')}</strong>
-      <span style="font-size:11px;color:#94a3b8;margin-left:6px;">Folio: ${escapeHtml(displayFolio(patient))}</span>
+  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>
+      <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Historia Clínica Pediátrica — ${escapeHtml(patient.nombre || 'Paciente')}</strong>
+      <span style="font-size:11px;color:#94a3b8;margin-left:4px;">Folio: ${escapeHtml(displayFolio(patient))}</span>
     </div>
-    <div style="display:flex;gap:8px;shrink-0;">
-      <button type="button" onclick="window.print()" style="background:#0284c7;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Imprimir / PDF</button>
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:7px 15px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(14,165,233,0.4);">Imprimir (Ctrl+P)</button>
       <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Cerrar</button>
     </div>
   </div>
@@ -462,7 +458,9 @@ export function printAcheSwiftHcPed(
 </body>
 </html>`;
 
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
+  openHtmlInPrintWindow(html, {
+    title: `Historia Clínica Pediátrica — ${patient.nombre || 'Paciente'}`,
+    width: 940,
+    height: 1100,
+  });
 }

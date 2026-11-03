@@ -2,10 +2,13 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { collection, doc, onSnapshot, setDoc, getDocs, writeBatch, updateDoc, increment, addDoc } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
+import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import type { Med } from '../types';
 import pharmacyData from '../data/pharmacy-inventory.json';
 import { medDocId } from '../utils/pharmacyId';
 import { stripUndefined } from '../utils/firestore';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 
 function mapDoc(id: string, data: Record<string, unknown>): Med {
   return {
@@ -30,48 +33,117 @@ function mapDoc(id: string, data: Record<string, unknown>): Med {
   };
 }
 
+async function publishPharmacyStockMirror(tenantId: string, list: Med[]): Promise<void> {
+  try {
+    const compactItems = list.slice(0, 800).map((m) => ({
+      id: m.id,
+      codigo: m.codigo,
+      nombre: m.nombre,
+      presentacion: m.presentacion,
+      categoria: m.categoria,
+      stock: m.stock,
+      unidad: m.unidad,
+      stockMinimo: m.stockMinimo ?? 10,
+      esControlado: Boolean(m.esControlado),
+      fechaCaducidad: m.fechaCaducidad ?? '',
+    }));
+    const mirrorPayload = {
+      clinicId: tenantId,
+      items: compactItems,
+      updatedAt: new Date().toISOString(),
+    };
+    const docId = `farmacia_stock_mirror_${tenantId}`;
+    await setDoc(doc(db, 'settings', docId), mirrorPayload, { merge: true });
+    if (tenantId === 'medicaciudad') {
+      await setDoc(doc(db, 'settings', 'farmacia_stock_mirror'), mirrorPayload, { merge: true });
+    }
+    const bridge = await getAcheSwiftBridge();
+    if (bridge?.db) {
+      await setDoc(doc(bridge.db, 'settings', docId), mirrorPayload, { merge: true });
+      if (tenantId === 'medicaciudad') {
+        await setDoc(doc(bridge.db, 'settings', 'farmacia_stock_mirror'), mirrorPayload, { merge: true });
+      }
+    }
+  } catch {
+    /* espejo no bloqueante */
+  }
+}
+
 export function useMedStock(user: User | null) {
-  const [medStock, setMedStock] = useState<Med[]>([]);
+  const [scopedMeds, setScopedMeds] = useState<{ uid: string; tenantId: string; items: Med[] }>({
+    uid: '',
+    tenantId: '',
+    items: [],
+  });
   const [loading, setLoading] = useState(true);
-  const seeded = useRef(false);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
+  const seededTenants = useRef<Set<string>>(new Set());
+  const mirrorDebounceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(t.id));
+  }, []);
 
   useEffect(() => {
     if (!user) {
-      setMedStock([]);
+      setScopedMeds({ uid: '', tenantId: '', items: [] });
       setLoading(false);
       return;
     }
 
+    const tenant = tenantService.getActiveTenant();
+    const currentTenantId = tenant.id;
+    const currentUid = user.uid;
+    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', tenant);
+    let cancelled = false;
+
+    setLoading(true);
+    setScopedMeds({ uid: currentUid, tenantId: currentTenantId, items: [] });
+
     const seedIfEmpty = async () => {
-      if (seeded.current) return;
-      const snap = await getDocs(collection(db, 'meds'));
+      if (seededTenants.current.has(currentTenantId)) return;
+      const snap = await getDocs(collection(db, medsCol));
       if (snap.empty) {
-        seeded.current = true;
+        seededTenants.current.add(currentTenantId);
         const batch = writeBatch(db);
         for (const item of pharmacyData as Med[]) {
-          const ref = doc(db, 'meds', item.id || medDocId(item));
+          const ref = doc(db, medsCol, item.id || medDocId(item));
           batch.set(ref, { ...item, updatedAt: new Date().toISOString() });
         }
         await batch.commit();
+      } else {
+        seededTenants.current.add(currentTenantId);
       }
     };
 
     seedIfEmpty().catch(console.error);
 
-    const unsub = onSnapshot(collection(db, 'meds'), (snapshot) => {
+    const unsub = onSnapshot(collection(db, medsCol), (snapshot) => {
+      if (cancelled) return;
       const list: Med[] = [];
       snapshot.forEach((d) => list.push(mapDoc(d.id, d.data() as Record<string, unknown>)));
       list.sort((a, b) => a.nombre.localeCompare(b.nombre));
-      setMedStock(list);
+      setScopedMeds({ uid: currentUid, tenantId: currentTenantId, items: list });
       setLoading(false);
+
+      if (mirrorDebounceRef.current) window.clearTimeout(mirrorDebounceRef.current);
+      mirrorDebounceRef.current = window.setTimeout(() => {
+        void publishPharmacyStockMirror(currentTenantId, list);
+      }, 900);
     });
 
-    return unsub;
-  }, [user]);
+    return () => {
+      cancelled = true;
+      if (mirrorDebounceRef.current) window.clearTimeout(mirrorDebounceRef.current);
+      unsub();
+    };
+  }, [user, activeTenantId]);
 
   const updateMed = useCallback(async (med: Med) => {
+    const tenant = tenantService.getActiveTenant();
+    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', tenant);
     const payload = stripUndefined({ ...med, updatedAt: new Date().toISOString() } as Record<string, unknown>);
-    await setDoc(doc(db, 'meds', med.id), payload, { merge: true });
+    await setDoc(doc(db, medsCol, med.id), payload, { merge: true });
   }, []);
 
   const decrementMedStock = useCallback(
@@ -81,8 +153,11 @@ export function useMedStock(user: User | null) {
       details?: { patientId?: string; patientNombre?: string; requestedBy?: string; dispatchedBy?: string },
     ) => {
       if (cantidad <= 0) return;
+      const tenant = tenantService.getActiveTenant();
+      const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', tenant);
+      const movCol = tenantDatabaseBridge.getCollectionNamespace('med_stock_movements', tenant);
       try {
-        const medRef = doc(db, 'meds', medId);
+        const medRef = doc(db, medsCol, medId);
         await updateDoc(medRef, {
           stock: increment(-cantidad),
           updatedAt: new Date().toISOString(),
@@ -92,8 +167,9 @@ export function useMedStock(user: User | null) {
       }
 
       try {
-        await addDoc(collection(db, 'med_stock_movements'), {
+        await addDoc(collection(db, movCol), {
           medId,
+          clinicId: tenant.id,
           tipo: 'despacho_receta',
           cantidad: -cantidad,
           timestamp: new Date().toISOString(),
@@ -103,18 +179,20 @@ export function useMedStock(user: User | null) {
           dispatchedBy: details?.dispatchedBy ?? null,
         });
       } catch (err) {
-        console.warn('No se pudo registrar movimiento en med_stock_movements:', err);
+        console.warn(`No se pudo registrar movimiento en ${movCol}:`, err);
       }
     },
     [],
   );
 
   const importMeds = useCallback(async (meds: Omit<Med, 'id'>[]) => {
+    const tenant = tenantService.getActiveTenant();
+    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', tenant);
     const batch = writeBatch(db);
     for (const m of meds) {
       const id = medDocId(m);
       batch.set(
-        doc(db, 'meds', id),
+        doc(db, medsCol, id),
         stripUndefined({ ...m, id, updatedAt: new Date().toISOString() } as Record<string, unknown>),
         { merge: true },
       );
@@ -122,5 +200,8 @@ export function useMedStock(user: User | null) {
     await batch.commit();
   }, []);
 
-  return { medStock, loading, updateMed, decrementMedStock, importMeds };
+  const isolatedMedStock =
+    user && scopedMeds.uid === user.uid && scopedMeds.tenantId === activeTenantId ? scopedMeds.items : [];
+
+  return { medStock: isolatedMedStock, loading, updateMed, decrementMedStock, importMeds };
 }

@@ -1,5 +1,5 @@
-/* Ache-Swift PWA service worker - Version Clean SSO */
-const CACHE = 'ache-swift-v20261030-v135';
+/* Ache-Swift PWA service worker - Lightweight Clinic-Isolated Build */
+const CACHE = 'ache-swift-v20261103-v137';
 const PRECACHE = [
   './',
   './index.html',
@@ -15,13 +15,11 @@ const PRECACHE = [
   './farmacia-rx-engine.js',
   './ipas-engine.js',
   './clinical-print-suite.js',
-  './quality-suite.js',
   './boot-idle.js',
   './mobile-portrait.css',
   './manifest.webmanifest',
   './favicon.png',
-  './assets/logo-medicaciudad.svg',
-  './assets/logo-medicaciudad-dark.svg',
+  './logo-mediswift.png',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -45,10 +43,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // HOTFIX: nunca interceptar ni cachear /data/ (respaldos)
   if (url.pathname.indexOf('/data/') !== -1) return;
 
-  // Red primero para páginas HTML de navegación para que los cambios se reflejen inmediatamente
   if (req.mode === 'navigate' || req.destination === 'document') {
     event.respondWith(
       fetch(req)

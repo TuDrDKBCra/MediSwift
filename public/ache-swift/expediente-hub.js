@@ -562,7 +562,10 @@
       if (typeof global.setHistorialActivo === 'function') {
         global.setHistorialActivo(hist);
       } else {
-        localStorage.setItem('hc_historial', JSON.stringify(hist));
+        const histKey = typeof global.getAcheClinicContext === 'function'
+          ? global.getAcheClinicContext().lsKey('hc_historial')
+          : 'hc_historial';
+        localStorage.setItem(histKey, JSON.stringify(hist));
       }
       toast(estado === 'aprobado' ? 'VoBo registrado correctamente' : 'Marcado pendiente de VoBo');
       try {

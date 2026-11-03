@@ -66,7 +66,7 @@ const IDENTITY_KEY = 'mediswift_session_identity';
 
 export default function App() {
   const { mode, isDark, toggleTheme, setThemeMode, theme } = useTheme();
-  const { config: appConfig } = useAppConfig();
+  const { config: appConfig, loading: appConfigLoading } = useAppConfig();
 
   const {
     user,
@@ -83,9 +83,12 @@ export default function App() {
     isLoadingSession,
   } = useAuth();
 
-  const { activePrices } = useServicePrices(!!user);
-  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk, restorePatient } = usePatients(user);
-  const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(user);
+  // P0 AISLAMIENTO DE SESIÓN: Ningún hook de datos clínicos recibe `user` hasta que perfil + clínica estén 100% verificados
+  const verifiedUser = !isLoadingSession && isAuthenticated && profile ? user : null;
+
+  const { activePrices } = useServicePrices(!!verifiedUser);
+  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk, restorePatient } = usePatients(verifiedUser);
+  const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(verifiedUser);
 
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(() => {
@@ -159,10 +162,10 @@ export default function App() {
     markRejected,
     markDispatched,
     markCancelled,
-  } = usePharmacyRequests(user, pharmacyHookEnabled);
+  } = usePharmacyRequests(verifiedUser, pharmacyHookEnabled);
 
-  const { staff, addStaff, updateStaff, toggleActive, deleteStaff } = useStaffDirectory(!!user);
-  const { presenceList } = usePresence(user, profile, null);
+  const { staff, addStaff, updateStaff, toggleActive, deleteStaff } = useStaffDirectory(!!verifiedUser);
+  const { presenceList } = usePresence(verifiedUser, profile, null);
   const {
     messages: chatMessages,
     threadWith,
@@ -170,9 +173,9 @@ export default function App() {
     markThreadAsRead,
     unreadCount,
     unreadByPeer,
-  } = useChat(user, senderName);
-  const { announcements, latest: latestAnnouncement, broadcast, removeAnnouncement } = useAnnouncements(!!user);
-  const { control, scheduleSuspension, cancelSuspension, isNoticePeriod, isSuspended } = useSystemControl(!!user);
+  } = useChat(verifiedUser, senderName);
+  const { announcements, latest: latestAnnouncement, broadcast, removeAnnouncement } = useAnnouncements(!!verifiedUser);
+  const { control, scheduleSuspension, cancelSuspension, isNoticePeriod, isSuspended } = useSystemControl(!!verifiedUser);
 
   const {
     settings: a11ySettings,
@@ -606,6 +609,7 @@ export default function App() {
     <AppSecurityBoundary
       isAuthenticated={isAuthenticated}
       isLoadingSession={isLoadingSession}
+      appConfigLoading={appConfigLoading}
       loginLoading={loginLoading}
       profile={profile}
       role={role}

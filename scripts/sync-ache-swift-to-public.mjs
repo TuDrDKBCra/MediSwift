@@ -1,9 +1,14 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const repoRoot = path.resolve(__dirname, '..');
 
 const srcDir = 'c:/Users/Jose/OneDrive/Desktop/ache-swift';
-const publicAcheDir = 'c:/Users/Jose/Desktop/Proyectos/MedicaCiudad/public/ache-swift';
-const publicAcheHisDir = 'c:/Users/Jose/Desktop/Proyectos/MedicaCiudad/public/ache-swift-his';
+const publicAcheDir = path.join(repoRoot, 'public', 'ache-swift');
+const publicAcheHisDir = path.join(repoRoot, 'public', 'ache-swift-his');
 
 const filesToSync = [
   'instituciones-manager.js',
@@ -11,13 +16,25 @@ const filesToSync = [
   'consulta-flow.js',
   'clinical-print-suite.js',
   'resumen-engine.js',
+  'medicos-catalog.js',
+  'session-profile.js',
+  'hc-ped-rn.js',
+  'ache-AlertSystem.js',
+  'brand-logos.js',
+  'theme-tokens.css',
   'mobile-portrait.css',
   'index.html',
   'sw.js',
   'manifest.webmanifest',
   'his-system.js',
-  'expediente-hub.js'
+  'expediente-hub.js',
+  'ipas-engine.js',
+  'swifts-clinical-core.js',
+  'boot-idle.js',
 ];
+
+fs.mkdirSync(publicAcheDir, { recursive: true });
+fs.mkdirSync(publicAcheHisDir, { recursive: true });
 
 for (const file of filesToSync) {
   const src = path.join(srcDir, file);
@@ -26,7 +43,7 @@ for (const file of filesToSync) {
     const dest1 = path.join(publicAcheDir, file);
     fs.copyFileSync(src, dest1);
 
-    // 2. Copy to public/ache-swift-his (for files other than index.html which might have his-bridge.js)
+    // 2. Copy to public/ache-swift-his (for files other than index.html which injects his-bridge.js)
     const dest2 = path.join(publicAcheHisDir, file);
     if (file === 'index.html') {
       let content = fs.readFileSync(src, 'utf8');

@@ -207,7 +207,7 @@
         med_firma: '',
         med_sello: '',
         med_caracter: 'Médico General',
-        med_estab: strippedPrefill.med_estab || 'Hospital Médica de la Ciudad',
+        med_estab: strippedPrefill.med_estab || ((global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function' && global.AcheInstituciones.getActive() && global.AcheInstituciones.getActive().name) || 'MediSwift Clinical Platform'),
         med_dom: ''
       }
     };

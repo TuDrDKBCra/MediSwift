@@ -5,8 +5,39 @@
   let _resumenPreviewWin = null;
   let _rmAutosaveTimer = null;
   let _rmAutosaveBound = false;
+  function resolveResumenBrand() {
+    try {
+      if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
+        const inst = global.AcheInstituciones.getActive();
+        if (inst) {
+          return {
+            name: inst.name || 'MediSwift Clinical Platform',
+            logoUrl: inst.logoUrl || './logo-mediswift.png',
+            address: inst.address || '',
+            phone: inst.phone || '',
+            tagline: inst.tagline || 'Expediente Clínico Oficial',
+            clues: inst.clues || '',
+            accentColor: inst.accentColor || '#1F4E79'
+          };
+        }
+      }
+      if (typeof global.getAcheBootBranding === 'function') {
+        return global.getAcheBootBranding();
+      }
+    } catch (e) {}
+    return {
+      name: 'MediSwift Clinical Platform',
+      logoUrl: './logo-mediswift.png',
+      address: '',
+      phone: '',
+      tagline: 'Expediente Clínico Oficial',
+      clues: '',
+      accentColor: '#1F4E79'
+    };
+  }
+
   const RM_BLANK_TEMPLATE = [
-    'Se elabora el presente resumen médico de atención en Hospital Médica de la Ciudad (Mexicali, B.C.) a solicitud del interesado.',
+    'Se elabora el presente resumen médico de atención en [institucion] a solicitud del interesado.',
     'Identificación del paciente: [nombre], de [edad] años, género [femenino/masculino]. Fecha de atención: [fecha].',
     'Motivo de consulta y padecimiento actual: [describir].',
     'Antecedentes de importancia: [describir o "negados"].',
@@ -236,8 +267,9 @@
     }
 
     // Baseline formal: cuando no hay redacción previa personalizada del médico
+    const activeInstLabel = resolveResumenBrand().name || 'la unidad médica';
     const p1 = 'Se presenta paciente ' + genero.toLowerCase() + ' de ' + edad +
-      ' de edad en el servicio de atención médica de Hospital Médica de la Ciudad en Mexicali, B.C., el ' + fecha +
+      ' de edad en el servicio de atención médica de ' + activeInstLabel + ', el ' + fecha +
       '. Motivo de consulta y padecimiento actual: ' +
       endsWithPeriodLocal(padecimiento || motivo || 'Atención médica general').replace(/\.$/, '') +
       '. Antecedentes de relevancia: ' + endsWithPeriodLocal(app);
@@ -273,7 +305,11 @@
   }
 
   function draftStorageKey(pk) {
-    return 'hc_resumen_draft_v2_' + (pk || currentResumenPatientKey() || 'general');
+    const base = 'hc_resumen_draft_v2_' + (pk || currentResumenPatientKey() || 'general');
+    return typeof global.getAcheClinicContext === 'function' ? global.getAcheClinicContext().lsKey(base) : base;
+  }
+  function legacyDraftStorageKey() {
+    return typeof global.getAcheClinicContext === 'function' ? global.getAcheClinicContext().lsKey('hc_resumen_borrador') : 'hc_resumen_borrador';
   }
 
   function setAutosaveStatus(msg, kind) {
@@ -293,8 +329,8 @@
     };
     try {
       localStorage.setItem(draftStorageKey(pk), JSON.stringify(payload));
-      // legacy key for compatibility
-      localStorage.setItem('hc_resumen_borrador', payload.text);
+      // legacy key for compatibility (scoped por clínica)
+      localStorage.setItem(legacyDraftStorageKey(), payload.text);
       const hh = new Date(payload.t);
       const stamp = hh.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setAutosaveStatus('Autoguardado · ' + stamp, 'saved');
@@ -329,7 +365,7 @@
         const data = JSON.parse(raw);
         if (data && typeof data.text === 'string' && data.text.trim()) return data;
       }
-      const legacy = localStorage.getItem('hc_resumen_borrador');
+      const legacy = localStorage.getItem(legacyDraftStorageKey());
       if (legacy && legacy.trim()) return { text: legacy, t: 0, patientKey: pk };
     } catch (e) {}
     return null;
@@ -431,7 +467,7 @@
       const edad = getResumenField('edad') || '';
       const gen = getResumenField('genero') || '';
       const fecha = getResumenField('fecha_hc') || new Date().toISOString().slice(0, 10);
-      let tpl = RM_BLANK_TEMPLATE;
+      let tpl = RM_BLANK_TEMPLATE.replace('[institucion]', resolveResumenBrand().name || 'MediSwift Clinical Platform');
       if (nombre) tpl = tpl.replace('[nombre]', nombre);
       if (edad) tpl = tpl.replace('[edad]', edad.replace(/\s*años?/i, ''));
       if (gen) tpl = tpl.replace('[femenino/masculino]', gen.toLowerCase());
@@ -704,21 +740,25 @@
 
   function openResumenPreviewWindow(texto) {
     const meta = metaResumenPaciente();
+    const brand = resolveResumenBrand();
+    const accentColor = brand.accentColor || '#1F4E79';
     const bodyHtml = resumenExportBodyHtml(texto);
-    let logoSrc = '';
-    try {
-      const src = document.querySelector('#doc_hc .header img, #print-area .header img');
-      if (src) logoSrc = src.getAttribute('src') || '';
-    } catch (e) {}
+    let logoSrc = brand.logoUrl || '';
+    if (!logoSrc) {
+      try {
+        const src = document.querySelector('#doc_hc .header img, #print-area .header img');
+        if (src) logoSrc = src.getAttribute('src') || '';
+      } catch (e) {}
+    }
     const logoBlock = logoSrc
-      ? '<img src="' + logoSrc.replace(/"/g, '') + '" alt="Médica de la Ciudad" style="height:52px;margin-bottom:6px;" />'
+      ? '<img src="' + logoSrc.replace(/"/g, '') + '" alt="' + escapeHtmlLocal(brand.name) + '" style="height:64px;max-height:72px;width:auto;object-fit:contain;background:transparent;" />'
       : '';
     const signBlock = meta.medNombre
-      ? ('<div class="signature-block"><div class="sign-space"></div><div class="sign-rule"></div>' +
-        '<div class="sign-name">' + escapeHtmlLocal(meta.medNombre) + '</div>' +
-        (meta.medCed ? '<div class="sign-cedula">Cédula profesional: ' + escapeHtmlLocal(meta.medCed) + '</div>' : '') +
-        '<div class="sign-specialty">' + escapeHtmlLocal(meta.medEsp) + '</div></div>')
+      ? ('<div class="as-firma-container"><div class="as-firma-box">' +
+        '<div class="as-firma-name">' + escapeHtmlLocal(meta.medNombre) + '</div>' +
+        '<div class="as-firma-meta">' + (meta.medCed ? 'Cédula profesional: ' + escapeHtmlLocal(meta.medCed) + ' · ' : '') + escapeHtmlLocal(meta.medEsp) + '</div></div></div>')
       : '';
+    const footerAddr = [brand.address, brand.phone ? ('Tel. ' + brand.phone) : ''].filter(Boolean).join(' · ');
 
     const w = window.open('', '_blank');
     if (!w) {
@@ -730,52 +770,65 @@
     const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
 <title>Resumen médico — ${escapeHtmlLocal(meta.nombre)}</title>
 <style>
-  @page { margin: 1.4cm; size: letter; }
+  @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
   * { box-sizing: border-box; }
-  body { font-family: 'Times New Roman', Times, serif; color: #1a2e4a; margin: 0; padding: 28px 32px; font-size: 12pt; line-height: 1.55; }
-  .rm-prose, .rm-prose p, .prose { font-family: 'Times New Roman', Times, serif; font-size: 12pt; text-align: justify; }
-  .rm-prose p { margin: 0 0 12px; }
-  .bar { position: sticky; top: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; background: #1F4E79; color: #fff; z-index: 5; margin: -28px -32px 18px; font-family: 'Segoe UI', Arial, sans-serif; }
-  .bar button { min-height: 36px; padding: 8px 14px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; }
-  .header { border-bottom: 2px solid #0077b6; padding-bottom: 10px; margin-bottom: 18px; text-align: center; }
-  .hospital { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #0077b6; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; margin-top: 4px; }
-  .doc-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13pt; font-weight: 700; color: #1a2e4a; margin: 10px 0 2px; }
-  .doc-subtitle { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #64748b; font-style: italic; }
-  .patient-block { font-family: 'Segoe UI', Arial, sans-serif; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 12px 16px; margin-bottom: 20px; font-size: 11pt; }
-  .patient-row { display: flex; gap: 8px; margin: 3px 0; flex-wrap: wrap; }
-  .patient-label { color: #64748b; min-width: 130px; font-weight: 600; }
-  .patient-value { font-weight: 700; color: #1a2e4a; }
-  .prose { margin: 0 0 14px; text-align: justify; text-indent: 1.5em; }
-  .prose:first-of-type { text-indent: 0; }
-  .signature-block { margin-top: 36px; page-break-inside: avoid; }
-  .sign-space { height: 40px; }
-  .sign-rule { border-top: 1px solid #1a2e4a; width: 300px; margin: 0 auto; }
-  .sign-name { text-align: center; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11pt; font-weight: 700; margin-top: 6px; }
-  .sign-cedula { text-align: center; font-family: 'Segoe UI', Arial, monospace; font-size: 10pt; color: #334155; margin-top: 3px; }
-  .sign-specialty { text-align: center; font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #64748b; margin-top: 2px; }
-  .footer-note { margin-top: 20px; text-align: center; font-family: 'Segoe UI', Arial, sans-serif; font-size: 8pt; color: #94a3b8; }
-  @media print { .bar { display: none !important; } body { padding: 0; } }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.45; background: #f1f5f9; }
+  .bar { position: sticky; top: 0; z-index: 99999; background: #0f172a; color: #f8fafc; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 8px; margin: 0 auto 14px; max-width: 860px; box-shadow: 0 4px 14px rgba(0,0,0,0.28); }
+  .bar-badge { background: #0284c7; color: #fff; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: .5px; }
+  .bar button { padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; border: none; }
+  .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
+  .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
+  .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
+  .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
+  .as-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0; border: 1px solid ${accentColor}; border-top: none; }
+  .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
+  .as-field:last-child { border-right: none; }
+  .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
+  .as-field .val { padding: 4px 6px; min-height: 20px; font-weight: 600; }
+  .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 10px 12px; min-height: 80px; line-height: 1.55; }
+  .rm-prose p, .prose { margin: 0 0 10px; text-align: justify; font-size: 11.5px; }
+  .as-firma-container { margin-top: 28px; display: flex; justify-content: space-around; text-align: center; page-break-inside: avoid; }
+  .as-firma-box { width: 260px; border-top: 1.5px solid ${accentColor}; padding-top: 6px; }
+  .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
+  .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
+  .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; }
+  @media print { .bar, .no-print { display: none !important; } body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } }
 </style></head><body>
 <div class="bar no-print">
-  <button type="button" id="btnPrintRm" style="background:#fff;color:#1F4E79;">Imprimir</button>
-  <button type="button" id="btnAiRm" style="background:#059669;color:#fff;">Sintetizar con IA</button>
-  <button type="button" id="btnEditRm" style="background:#0ea5e9;color:#fff;">Editar en app</button>
-  <button type="button" id="btnCloseRm" style="background:rgba(255,255,255,.2);color:#fff">Cerrar</button>
-  <span style="margin-left:auto;font-size:13px;opacity:.9">Resumen médico</span>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span class="bar-badge">Documento Oficial</span>
+    <span style="font-size:12.5px;font-weight:700;">Resumen Médico de Atención</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <button type="button" id="btnAiRm" style="background:#059669;color:#fff;">Sintetizar con IA</button>
+    <button type="button" id="btnEditRm" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;">Editar en app</button>
+    <button type="button" id="btnPrintRm" style="background:#0284c7;color:#fff;">Imprimir</button>
+    <button type="button" id="btnCloseRm" style="background:#334155;color:#f1f5f9;">Cerrar</button>
+  </div>
 </div>
-<div class="header">
-  ${logoBlock}
-  <div class="hospital">Médica de la Ciudad — Mexicali, B.C.</div>
-  <div class="doc-title">Resumen médico de atención</div>
+<div class="doc-container">
+  <div class="as-header">
+    <div style="display:flex;align-items:center;gap:12px;">
+      ${logoBlock}
+      <div>
+        <h2>RESUMEN MÉDICO DE ATENCIÓN</h2>
+        <p>${escapeHtmlLocal(brand.name)}${brand.tagline ? ' — ' + escapeHtmlLocal(brand.tagline) : ''}</p>
+      </div>
+    </div>
+    ${brand.clues ? '<div style="font-size:9px;color:#64748b;font-weight:700;">CLUES: ' + escapeHtmlLocal(brand.clues) + '</div>' : ''}
+  </div>
+  <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
+  <div class="as-grid">
+    <div class="as-field"><label>Nombre completo</label><div class="val">${escapeHtmlLocal(meta.nombre)}</div></div>
+    <div class="as-field"><label>Edad</label><div class="val">${escapeHtmlLocal(meta.edad)} años</div></div>
+    <div class="as-field"><label>Fecha de atención</label><div class="val">${escapeHtmlLocal(meta.fechaAt)}</div></div>
+  </div>
+  <div class="as-sec">2. SÍNTESIS CLÍNICA Y EVOLUCIÓN</div>
+  <div id="rm_preview_body" class="as-block-body">${bodyHtml}</div>
+  ${signBlock}
+  <div class="as-footer"><strong>${escapeHtmlLocal(brand.name)}</strong>${footerAddr ? ' · ' + escapeHtmlLocal(footerAddr) : ''}</div>
 </div>
-<div class="patient-block">
-  <div class="patient-row"><span class="patient-label">Nombre completo:</span><span class="patient-value">${escapeHtmlLocal(meta.nombre)}</span></div>
-  <div class="patient-row"><span class="patient-label">Edad:</span><span class="patient-value">${escapeHtmlLocal(meta.edad)} años</span></div>
-  <div class="patient-row"><span class="patient-label">Fecha de atención:</span><span class="patient-value">${escapeHtmlLocal(meta.fechaAt)}</span></div>
-</div>
-<div id="rm_preview_body">${bodyHtml}</div>
-${signBlock}
-<div class="footer-note">Cuidamos la vida — Urgencias 24 hrs · Av. Fco. I. Madero #714, Primera, Mexicali</div>
 <script>
   window.__applyResumenText = function(t) {
     var el = document.getElementById('rm_preview_body');
@@ -895,27 +948,31 @@ ${signBlock}
         const rm = document.getElementById('rm_logo');
         if (src && rm && src.getAttribute('src')) rm.src = src.getAttribute('src');
       } catch (e) {}
+      const brand = resolveResumenBrand();
+      const accent = brand.accentColor || '#1F4E79';
+      const logoExport = brand.logoUrl || (document.getElementById('rm_logo') && document.getElementById('rm_logo').src) || '';
+      const footerExport = [brand.address, brand.phone ? ('Tel. ' + brand.phone) : ''].filter(Boolean).join(' · ');
       target.innerHTML =
-        '<div style="font-family:\'Times New Roman\',Times,serif;color:#1a2e4a;">' +
-        '<div style="text-align:center;border-bottom:2px solid #0077b6;padding-bottom:10px;margin-bottom:14px;">' +
-        (document.getElementById('rm_logo') && document.getElementById('rm_logo').src
-          ? '<img src="' + document.getElementById('rm_logo').src + '" alt="Logo" style="height:52px;margin-bottom:6px;">'
-          : '') +
-        '<div style="font-family:\'Times New Roman\',Times,serif;font-size:9pt;color:#0077b6;font-weight:700;letter-spacing:.4px;text-transform:uppercase;">Médica de la Ciudad — Mexicali, B.C.</div>' +
-        '<div style="font-family:\'Times New Roman\',Times,serif;font-size:13pt;font-weight:700;color:#1a2e4a;margin:10px 0 2px;">Resumen médico de atención</div></div>' +
-        '<div style="font-family:\'Times New Roman\',Times,serif;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;padding:12px 16px;margin-bottom:16px;font-size:11pt;">' +
-        '<div><span style="color:#64748b;font-weight:600;">Nombre completo: </span><b>' + escapeHtmlLocal(nombre) + '</b></div>' +
-        '<div><span style="color:#64748b;font-weight:600;">Edad: </span><b>' + escapeHtmlLocal(edad) + ' años</b></div>' +
-        '<div><span style="color:#64748b;font-weight:600;">Fecha de atención: </span><b>' + escapeHtmlLocal(fechaAt) + '</b></div></div>' +
-        '<div style="font-family:\'Times New Roman\',Times,serif;font-size:12pt;line-height:1.55;text-align:justify;">' +
+        '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Arial,sans-serif;color:#0f172a;font-size:11.5px;line-height:1.45;">' +
+        '<div style="border-bottom:2px solid ' + accent + ';padding-bottom:8px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+        '<div style="display:flex;align-items:center;gap:12px;">' +
+        (logoExport ? '<img src="' + logoExport + '" alt="Logo" style="height:60px;width:auto;object-fit:contain;background:transparent;">' : '') +
+        '<div><div style="color:' + accent + ';font-size:15px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">RESUMEN MÉDICO DE ATENCIÓN</div>' +
+        '<div style="color:#555;font-size:10px;font-weight:600;margin-top:2px;">' + escapeHtmlLocal(brand.name) + '</div></div></div></div>' +
+        '<div style="background:' + accent + ';color:#fff;font-weight:700;font-size:10px;padding:4px 8px;text-transform:uppercase;">1. IDENTIFICACIÓN DEL PACIENTE</div>' +
+        '<div style="display:grid;grid-template-columns:2fr 1fr 1fr;border:1px solid ' + accent + ';border-top:none;">' +
+        '<div style="border-right:1px solid #bcd;"><div style="background:#D6E3F0;font-weight:700;font-size:8.5px;padding:2.5px 6px;color:#1a3a5c;text-transform:uppercase;">Nombre completo</div><div style="padding:4px 6px;font-weight:600;">' + escapeHtmlLocal(nombre) + '</div></div>' +
+        '<div style="border-right:1px solid #bcd;"><div style="background:#D6E3F0;font-weight:700;font-size:8.5px;padding:2.5px 6px;color:#1a3a5c;text-transform:uppercase;">Edad</div><div style="padding:4px 6px;font-weight:600;">' + escapeHtmlLocal(edad) + ' años</div></div>' +
+        '<div><div style="background:#D6E3F0;font-weight:700;font-size:8.5px;padding:2.5px 6px;color:#1a3a5c;text-transform:uppercase;">Fecha de atención</div><div style="padding:4px 6px;font-weight:600;">' + escapeHtmlLocal(fechaAt) + '</div></div></div>' +
+        '<div style="background:' + accent + ';color:#fff;font-weight:700;font-size:10px;padding:4px 8px;margin-top:8px;text-transform:uppercase;">2. SÍNTESIS CLÍNICA Y EVOLUCIÓN</div>' +
+        '<div style="border:1px solid ' + accent + ';border-top:none;padding:10px 12px;text-align:justify;">' +
         resumenExportBodyHtml(texto) + '</div>' +
         (medNombre
-          ? ('<div style="margin-top:36px;text-align:center;"><div style="border-top:1px solid #1a2e4a;width:300px;margin:40px auto 0;"></div>' +
-            '<div style="font-weight:700;margin-top:6px;">' + escapeHtmlLocal(medNombre) + '</div>' +
-            (medCed ? '<div style="font-size:10pt;color:#334155;">Cédula: ' + escapeHtmlLocal(medCed) + '</div>' : '') +
-            '<div style="font-size:9pt;color:#64748b;">' + escapeHtmlLocal(medEsp) + '</div></div>')
+          ? ('<div style="margin-top:28px;text-align:center;"><div style="border-top:1.5px solid ' + accent + ';width:250px;margin:0 auto;padding-top:5px;">' +
+            '<div style="font-weight:800;font-size:11px;">' + escapeHtmlLocal(medNombre) + '</div>' +
+            '<div style="font-size:9px;color:#475569;margin-top:2px;">' + (medCed ? 'Cédula Profesional: ' + escapeHtmlLocal(medCed) + ' · ' : '') + escapeHtmlLocal(medEsp) + '</div></div></div>')
           : '') +
-        '<div style="margin-top:20px;text-align:center;font-size:8pt;color:#94a3b8;">Cuidamos la vida — Urgencias 24 hrs · Av. Fco. I. Madero #714, Primera, Mexicali</div></div>';
+        '<div style="margin-top:18px;padding-top:8px;border-top:1.5px solid ' + accent + ';text-align:center;font-size:9px;color:#475569;"><strong>' + escapeHtmlLocal(brand.name) + '</strong>' + (footerExport ? ' · ' + escapeHtmlLocal(footerExport) : '') + '</div></div>';
     }
     if (host) host.hidden = false;
 
@@ -954,7 +1011,8 @@ ${signBlock}
           let hist = global.getHistorial();
           hist.unshift(entry);
           if (hist.length > 80) hist = hist.slice(0, 80);
-          localStorage.setItem('hc_historial', JSON.stringify(hist));
+          if (typeof global.setHistorialActivo === 'function') global.setHistorialActivo(hist);
+          else localStorage.setItem(typeof global.getAcheClinicContext === 'function' ? global.getAcheClinicContext().lsKey('hc_historial') : 'hc_historial', JSON.stringify(hist));
           if (typeof global.refreshPatientPanel === 'function') global.refreshPatientPanel();
         }
       } catch (e) {}

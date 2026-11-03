@@ -19,36 +19,168 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="MediSwift" />
-    <meta name="description" content="MediSwift Hospital — Sistema HIS Urgencias" />
+    <meta name="description" content="Sistema HIS y Expediente Clínico Electrónico" />
     <meta name="theme-color" content="#f8fafc" />
     <meta name="application-name" content="MediSwift" />
-    <title>MediSwift HIS</title>
+    <title>HIS Clínico</title>
     <script src="/vendor/pdfjs/pdf.min.js"></script>
     <script>
-      /* Primera visita: claro. Oscuro solo si el hospital activo ya lo eligió. */
+      /* Hidratación síncrona en 0ms antes del primer pintado: resuelve sesión de clínica, paleta y logo sin mostrar jamás otra interfaz */
       (function () {
+        function normTenant(raw) {
+          var c = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          if (!c || c === 'mediswift' || c === 'mediswift-general' || c === 'mediswift-flagship') return 'mediswift-flagship';
+          if (c === 'medicaciudad' || c === 'medica-ciudad' || c === 'medica-de-la-ciudad') return 'medicaciudad';
+          return c;
+        }
+        function isCustomLogo(u) {
+          if (!u) return false;
+          var s = String(u).trim();
+          return Boolean(
+            s &&
+            s !== '/logo-mediswift.png' &&
+            s !== './logo-mediswift.png' &&
+            s !== '/mediswift-logo.png' &&
+            s !== '/mediswift-logo-white.png' &&
+            s !== '/mediswift-logo-dark.png' &&
+            s.indexOf('mediswift-logo') === -1 &&
+            s.indexOf('logo-medicaciudad') === -1
+          );
+        }
         try {
           var params = new URLSearchParams(window.location.search);
-          var activeTenantId = params.get('tenant') || params.get('hospital') || localStorage.getItem('mediswift_active_tenant_id') || 'mediswift-flagship';
+          var urlT = params.get('tenant') || params.get('clinic') || params.get('hospital');
+          var activeTenantId = 'mediswift-flagship';
+          if (urlT) {
+            activeTenantId = normTenant(urlT);
+            try {
+              sessionStorage.setItem('mediswift_session_tenant_id', activeTenantId);
+              localStorage.setItem('mediswift_active_tenant_id', activeTenantId);
+            } catch (_) {}
+          } else {
+            var sessT = sessionStorage.getItem('mediswift_session_tenant_id');
+            var locT = localStorage.getItem('mediswift_active_tenant_id');
+            activeTenantId = normTenant(sessT || locT || 'mediswift-flagship');
+            if (!sessT && locT) {
+              try { sessionStorage.setItem('mediswift_session_tenant_id', activeTenantId); } catch (_) {}
+            }
+          }
+
           var KEY = 'mediswift-theme:' + activeTenantId;
           var LEGACY = 'mediswift-theme';
           var stored = localStorage.getItem(KEY) || localStorage.getItem(LEGACY);
           var mode = stored === 'dark' ? 'dark' : 'light';
-          function apply(resolved) {
-            document.documentElement.setAttribute('data-theme', resolved);
-            document.documentElement.classList.toggle('dark', resolved === 'dark');
-            var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', resolved === 'dark' ? '#060e18' : '#f8fafc');
-            var splash = document.getElementById('boot-splash');
-            if (splash) {
-              splash.style.background = resolved === 'dark' ? '#0f1f33' : '#f8fafc';
-              splash.style.color = resolved === 'dark' ? '#f8fafc' : '#0B1F3A';
-            }
-          }
-          apply(mode);
+          document.documentElement.setAttribute('data-theme', mode);
+          document.documentElement.setAttribute('data-tenant', activeTenantId);
+          document.documentElement.classList.toggle('dark', mode === 'dark');
           if (!stored) {
             try { localStorage.setItem(KEY, 'light'); } catch (_) {}
           }
+
+          // Resolver snapshot síncrono de marca del hospital activo antes del primer frame
+          var bootSnap = null;
+          try {
+            var mapRaw = localStorage.getItem('mediswift_boot_branding_v1');
+            if (mapRaw) {
+              var mapObj = JSON.parse(mapRaw);
+              if (mapObj && mapObj[activeTenantId]) bootSnap = mapObj[activeTenantId];
+            }
+          } catch (_) {}
+
+          var uiPref = null;
+          try {
+            var prefRaw = localStorage.getItem('mediswift_user_ui_preferences:' + activeTenantId) ||
+              (activeTenantId === 'medicaciudad' ? localStorage.getItem('mediswift_user_ui_preferences') : null);
+            if (prefRaw) uiPref = JSON.parse(prefRaw);
+          } catch (_) {}
+
+          var fleetMatch = null;
+          try {
+            var fleetRaw = localStorage.getItem('mediswift_tenant_fleet_registry_v1');
+            if (fleetRaw) {
+              var fArr = JSON.parse(fleetRaw);
+              if (Array.isArray(fArr)) {
+                for (var fi = 0; fi < fArr.length; fi++) {
+                  if (fArr[fi] && normTenant(fArr[fi].id) === activeTenantId) { fleetMatch = fArr[fi]; break; }
+                }
+              }
+            }
+          } catch (_) {}
+
+          var instMatch = null;
+          try {
+            var instRaw = localStorage.getItem('ache_swift_institutions_v1');
+            if (instRaw) {
+              var iArr = JSON.parse(instRaw);
+              if (Array.isArray(iArr)) {
+                for (var ii = 0; ii < iArr.length; ii++) {
+                  if (iArr[ii] && normTenant(iArr[ii].id) === activeTenantId) { instMatch = iArr[ii]; break; }
+                }
+              }
+            }
+          } catch (_) {}
+
+          var printCfg = null;
+          try {
+            var pRaw = localStorage.getItem('mediswift_print_config_' + activeTenantId);
+            if (pRaw) printCfg = JSON.parse(pRaw);
+          } catch (_) {}
+
+          var fTheme = (fleetMatch && fleetMatch.theme) || {};
+          var primary = (bootSnap && bootSnap.primary) || (uiPref && uiPref.shellPrimary) || fTheme.primary || (instMatch && instMatch.primaryColor) || '#0B1F3A';
+          var navy = (bootSnap && bootSnap.navy) || (uiPref && uiPref.shellNavy) || fTheme.navy || primary || '#071527';
+          var accent = (bootSnap && bootSnap.accent) || (uiPref && uiPref.shellAccent) || fTheme.accent || (activeTenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7');
+          var bgLight = (bootSnap && bootSnap.bgLight) || (uiPref && uiPref.shellBgLight) || fTheme.bgLight || '#f8fafc';
+          var bgDark = (bootSnap && bootSnap.bgDark) || (uiPref && uiPref.shellBgDark) || fTheme.bgDark || '#060e18';
+
+          var root = document.documentElement;
+          root.style.setProperty('--swift-primary', primary);
+          root.style.setProperty('--mdc-blue', primary);
+          root.style.setProperty('--md-sys-color-primary', primary);
+          root.style.setProperty('--swift-navy', navy);
+          root.style.setProperty('--mdc-navy', navy);
+          root.style.setProperty('--swift-accent', accent);
+          root.style.setProperty('--mdc-teal', accent);
+          root.style.setProperty('--app-bg-light', bgLight);
+          root.style.setProperty('--app-bg-dark', bgDark);
+
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', mode === 'dark' ? navy : bgLight);
+
+          var candidates = [
+            bootSnap && bootSnap.isCustomLogo ? bootSnap.logoUrl : '',
+            uiPref && uiPref.hospitalLogoUrl,
+            printCfg && printCfg.logoUrl,
+            fleetMatch && fleetMatch.logoUrl,
+            instMatch && instMatch.logoUrl
+          ];
+          var resolvedCustomLogo = '';
+          for (var ci = 0; ci < candidates.length; ci++) {
+            if (isCustomLogo(candidates[ci])) { resolvedCustomLogo = String(candidates[ci]).trim(); break; }
+          }
+
+          var resolvedName = (bootSnap && bootSnap.displayName) ||
+            (uiPref && uiPref.hospitalDisplayName) ||
+            (printCfg && printCfg.institutionName) ||
+            (fleetMatch && fleetMatch.name) ||
+            (instMatch && instMatch.name) ||
+            '';
+          if (resolvedName) {
+            document.title = resolvedName;
+          }
+
+          window.__MEDISWIFT_BOOT_BRAND__ = {
+            tenantId: activeTenantId,
+            mode: mode,
+            primary: primary,
+            navy: navy,
+            accent: accent,
+            bgLight: bgLight,
+            bgDark: bgDark,
+            customLogo: resolvedCustomLogo,
+            displayName: resolvedName,
+            isFlagship: activeTenantId === 'mediswift-flagship'
+          };
 
           var fontMap = {
             'plus-jakarta': "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
@@ -87,7 +219,7 @@
     <script src="https://unpkg.com/cornerstone-wado-image-loader@4.13.2/dist/cornerstoneWADOImageLoader.bundle.min.js"></script>
   </head>
   <body>
-    <div id="boot-splash" role="status" aria-live="polite" aria-label="Iniciando MediSwift">
+    <div id="boot-splash" role="status" aria-live="polite" aria-label="Iniciando sistema">
       <style>
         #boot-splash {
           position: fixed;
@@ -96,110 +228,96 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          background: #f8fafc;
-          color: #0B1F3A;
-          font-family: system-ui, sans-serif;
+          background: var(--swift-navy, #0f1f33);
+          color: #f8fafc;
+          font-family: system-ui, -apple-system, sans-serif;
         }
         #boot-splash .boot-inner {
           display: flex; flex-direction: column; align-items: center;
-          animation: splash-enter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: splash-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         #boot-splash .boot-mark {
           margin-bottom: 20px;
           background: transparent;
+          min-height: 96px;
           display: flex; align-items: center; justify-content: center;
-          animation: splash-breathe 1.5s ease-in-out 1 both;
         }
-        #boot-splash .boot-mark img { height: 96px; width: auto; max-width: min(86vw, 22rem); object-fit: contain; background: transparent; }
-        #boot-splash h1 { font-size: 1.5rem; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
-        #boot-splash p { margin: 8px 0 0; color: #0369a1; font-weight: 500; }
+        #boot-splash .boot-mark img {
+          height: 96px;
+          width: auto;
+          max-width: min(86vw, 22rem);
+          object-fit: contain;
+          background: transparent;
+        }
+        #boot-splash p {
+          margin: 8px 0 0;
+          color: #cbd5e1;
+          font-size: 0.95rem;
+          font-weight: 500;
+        }
         #boot-splash .boot-bar-track {
-          margin-top: 24px; height: 4px; width: 160px;
-          overflow: hidden; border-radius: 9999px; background: rgba(11,31,58,0.12);
+          margin-top: 22px; height: 4px; width: 160px;
+          overflow: hidden; border-radius: 9999px; background: rgba(255,255,255,0.14);
         }
         #boot-splash .boot-bar {
-          height: 100%; width: 100%; border-radius: 9999px; background: #0369a1;
-          transform-origin: left; animation: splash-bar 1.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+          height: 100%; width: 100%; border-radius: 9999px;
+          background: var(--swift-accent, #0284c7);
+          transform-origin: left; animation: splash-bar 1.2s cubic-bezier(0.4, 0, 0.2, 1) both;
         }
         @keyframes splash-enter {
-          from { opacity: 0; transform: translateY(12px) scale(0.92); }
+          from { opacity: 0; transform: translateY(8px) scale(0.96); }
           to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        @keyframes splash-breathe {
-          0%, 100% { transform: scale(1); }
-          45% { transform: scale(1.06); }
         }
         @keyframes splash-bar {
           from { transform: scaleX(0); }
           to { transform: scaleX(1); }
         }
-        #boot-splash .boot-powered {
-          margin-top: 40px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          opacity: 0;
-          animation: splash-slide-up 1s 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        #boot-splash .boot-powered span {
-          font-size: 10px;
-          text-transform: uppercase;
-          letter-spacing: 1px;
-          color: #64748b;
-          margin-bottom: 8px;
-        }
-        #boot-splash .boot-powered img {
-          height: 32px;
-          width: auto;
-          background: transparent;
-          padding: 0;
-          animation: splash-glow 2.5s ease-in-out infinite 1.5s;
-        }
-        @keyframes splash-slide-up {
-          from { opacity: 0; transform: translateY(24px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes splash-glow {
-          0%, 100% { filter: drop-shadow(0 0 0 rgba(3,105,161,0)); }
-          50% { filter: drop-shadow(0 0 12px rgba(3,105,161,0.35)); }
-        }
       </style>
       <div class="boot-inner">
         <div class="boot-mark">
-          <img id="boot-splash-logo" src="/mediswift-logo.png" alt="MediSwift" />
+          <img id="boot-splash-logo" alt="" style="display:none;background:transparent;" />
         </div>
-        <p>Iniciando plataforma clínica…</p>
+        <p id="boot-splash-label">Iniciando sesión segura…</p>
         <div class="boot-bar-track" role="progressbar" aria-label="Cargando">
           <div class="boot-bar"></div>
-        </div>
-        <div class="boot-powered">
-          <span>MediSwift Clinical Platform</span>
         </div>
       </div>
       <script>
         (function() {
-          var path = window.location.pathname;
-          var search = window.location.search;
-          var hash = window.location.hash;
-          var isPortal = path.startsWith('/portal') || hash.includes('/portal') || search.includes('modulo=portal');
-          
-          if (isPortal) {
-            var p = document.querySelector('#boot-splash p');
-            if (p) p.textContent = 'Abriendo Portal de Resultados…';
-          } else {
-            try {
-              var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-              var splashEl = document.getElementById('boot-splash');
-              var splashLogo = document.getElementById('boot-splash-logo');
-              if (splashEl && isDark) {
-                splashEl.style.background = '#0f1f33';
-                splashEl.style.color = '#f8fafc';
+          try {
+            var path = window.location.pathname;
+            var search = window.location.search;
+            var hash = window.location.hash;
+            var isPortal = path.indexOf('/portal') === 0 || hash.indexOf('/portal') !== -1 || search.indexOf('modulo=portal') !== -1;
+            var p = document.getElementById('boot-splash-label');
+            if (isPortal && p) {
+              p.textContent = 'Abriendo Portal de Resultados…';
+            }
+            var boot = window.__MEDISWIFT_BOOT_BRAND__ || null;
+            var splashEl = document.getElementById('boot-splash');
+            var splashLogo = document.getElementById('boot-splash-logo');
+            if (splashEl && boot) {
+              var isDark = boot.mode === 'dark';
+              splashEl.style.background = isDark ? (boot.navy || '#0f1f33') : (boot.bgLight || '#f8fafc');
+              splashEl.style.color = isDark ? '#f8fafc' : (boot.primary || '#0B1F3A');
+              if (p) p.style.color = isDark ? '#cbd5e1' : '#475569';
+            }
+            if (splashLogo && boot) {
+              if (boot.customLogo) {
+                splashLogo.src = boot.customLogo;
+                splashLogo.alt = boot.displayName || 'Logo institucional';
+                splashLogo.style.display = 'block';
+              } else if (boot.isFlagship) {
+                // Solo mostrar marca neutral si y solo si la sesión activa confirmada es flagship y sin logo personalizado
+                splashLogo.src = boot.mode === 'dark' ? '/mediswift-logo-white.png' : '/mediswift-logo.png';
+                splashLogo.alt = 'MediSwift';
+                splashLogo.style.display = 'block';
+              } else {
+                // Sede personalizada hidratando en frío: jamás mostrar otro logo ni por 1ms
+                splashLogo.style.display = 'none';
               }
-              if (splashLogo) {
-                splashLogo.src = isDark ? '/mediswift-logo-white.png' : '/mediswift-logo.png';
-              }
-            } catch (_) {}
-          }
+            }
+          } catch (_) {}
         })();
       </script>
     </div>

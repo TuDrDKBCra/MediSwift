@@ -3,6 +3,11 @@ import { getContrastTextColor, getNightShiftTint } from '../utils/contrast';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { cleanFirestoreData, idbGetSetting, idbSetSetting } from './persistentSettingsService';
+import {
+  normalizeSwiftTenantId,
+  persistBootBrandingSnapshot,
+  SESSION_TENANT_STORAGE_KEY,
+} from '../utils/bootBrandingSync';
 
 export const FLAGSHIP_TENANT: TenantProfile = {
   id: 'mediswift-flagship',
@@ -113,11 +118,34 @@ const FIRESTORE_FLEET_DOC_ID = 'tenant_fleet_registry';
 class TenantService {
   private activeTenant: TenantProfile | null = null;
   private listeners: Array<(tenant: TenantProfile) => void> = [];
+  private hydrationListeners: Array<() => void> = [];
+  private hydrated = false;
   private cloudInitStarted = false;
 
   constructor() {
     this.ensureDefaults();
     this.initPersistentSync();
+  }
+
+  public isHydrated(): boolean {
+    return this.hydrated;
+  }
+
+  public subscribeHydration(callback: () => void): () => void {
+    this.hydrationListeners.push(callback);
+    return () => {
+      this.hydrationListeners = this.hydrationListeners.filter((cb) => cb !== callback);
+    };
+  }
+
+  private markHydrated(): void {
+    if (this.hydrated) return;
+    this.hydrated = true;
+    this.hydrationListeners.forEach((cb) => {
+      try {
+        cb();
+      } catch {}
+    });
   }
 
   private ensureDefaults(): void {
@@ -164,8 +192,9 @@ class TenantService {
           }
         }
 
-        if (idbActiveId && !localStorage.getItem(STORAGE_KEY_ACTIVE_ID)) {
+        if (idbActiveId && !localStorage.getItem(STORAGE_KEY_ACTIVE_ID) && !sessionStorage.getItem(SESSION_TENANT_STORAGE_KEY)) {
           localStorage.setItem(STORAGE_KEY_ACTIVE_ID, idbActiveId);
+          sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, normalizeSwiftTenantId(idbActiveId));
         }
 
         const refreshed = this.resolveActiveFromStorage();
@@ -174,7 +203,10 @@ class TenantService {
           this.applyThemeToDOM(refreshed);
           this.notify(refreshed);
         }
-      } catch {}
+        this.markHydrated();
+      } catch {
+        this.markHydrated();
+      }
     })();
 
     // 2. Suscribirse a Firestore (`settings/tenant_fleet_registry`) para recuperar la flota tras purgar caché
@@ -183,7 +215,10 @@ class TenantService {
       onSnapshot(
         ref,
         (snap) => {
-          if (!snap.exists()) return;
+          if (!snap.exists()) {
+            this.markHydrated();
+            return;
+          }
           const data = snap.data() as {
             registry?: TenantProfile[];
             lastActiveId?: string;
@@ -200,8 +235,6 @@ class TenantService {
               } else {
                 const cloudTime = cloudItem.updatedAt ? new Date(cloudItem.updatedAt).getTime() : 0;
                 const localTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
-                // Si el registro local está en blanco (recién inicializado tras borrar caché) o el de la nube es más reciente
-                // Sanitizar cloudItem de posibles valores obsoletos
                 if (cloudItem.logoUrl && cloudItem.logoUrl.includes('logo-medicaciudad')) {
                   cloudItem.logoUrl = '/logo-mediswift.png';
                 }
@@ -211,7 +244,6 @@ class TenantService {
                 if (!cloudItem.shortName) {
                   cloudItem.shortName = cloudItem.id === 'medicaciudad' ? 'Sede Hospitalaria' : cloudItem.id;
                 }
-                // Preservar siempre cambios locales más recientes
                 if (cloudTime > localTime) {
                   map.set(cloudItem.id, { ...existing, ...cloudItem });
                 }
@@ -223,32 +255,37 @@ class TenantService {
             } catch {}
             void idbSetSetting(STORAGE_KEY_REGISTRY, merged);
 
-            if (data.lastActiveId && !localStorage.getItem(STORAGE_KEY_ACTIVE_ID)) {
-              try {
-                localStorage.setItem(STORAGE_KEY_ACTIVE_ID, data.lastActiveId);
-              } catch {}
-              void idbSetSetting(STORAGE_KEY_ACTIVE_ID, data.lastActiveId);
-            }
-
-            const activeId = this.activeTenant?.id || localStorage.getItem(STORAGE_KEY_ACTIVE_ID) || 'mediswift-flagship';
-            const updatedActive = merged.find((t) => t.id === activeId) || this.activeTenant || MEDICA_CIUDAD_TENANT;
+            // P0 AISLAMIENTO DE SESIÓN: Jamás forzar `data.lastActiveId` global sobre una sesión limpia
+            // (eso exponía `medicaciudad` en otros equipos/sesiones). Cada sesión conserva su clínica propia o neutral.
+            const sessionId =
+              (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(SESSION_TENANT_STORAGE_KEY)) ||
+              this.activeTenant?.id ||
+              localStorage.getItem(STORAGE_KEY_ACTIVE_ID) ||
+              'mediswift-flagship';
+            const updatedActive = merged.find((t) => t.id === sessionId) || this.activeTenant || FLAGSHIP_TENANT;
             this.activeTenant = updatedActive;
             this.applyThemeToDOM(updatedActive);
             this.notify(updatedActive);
           }
+          this.markHydrated();
         },
         () => {
-          // Ignorar error de lectura si aún no inicia sesión
+          this.markHydrated();
         }
       );
-    } catch {}
+    } catch {
+      this.markHydrated();
+    }
   }
 
   private resolveActiveFromStorage(): TenantProfile | null {
     try {
-      const activeId = localStorage.getItem(STORAGE_KEY_ACTIVE_ID);
+      const sessionId =
+        typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_TENANT_STORAGE_KEY) : null;
+      const activeId = sessionId || localStorage.getItem(STORAGE_KEY_ACTIVE_ID);
       if (activeId) {
-        const found = this.getRegistry().find((t) => t.id === activeId);
+        const normalized = normalizeSwiftTenantId(activeId);
+        const found = this.getRegistry().find((t) => t.id === activeId || t.id === normalized);
         if (found) return found;
       }
     } catch {}
@@ -329,36 +366,50 @@ class TenantService {
   public getActiveTenant(): TenantProfile {
     if (this.activeTenant) return this.activeTenant;
 
-    // Verificar si viene especificado por URL (?tenant=xyz)
+    // 1. Verificar si viene especificado por URL (?tenant=xyz o ?clinic=xyz)
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      const urlTenant = params.get('tenant') || params.get('hospital');
+      const urlTenant = params.get('tenant') || params.get('clinic') || params.get('hospital');
       if (urlTenant) {
-        const found = this.getRegistry().find((t) => t.id === urlTenant);
+        const normalizedUrl = normalizeSwiftTenantId(urlTenant);
+        const found = this.getRegistry().find((t) => t.id === urlTenant || t.id === normalizedUrl);
         if (found) {
           this.activeTenant = found;
+          try {
+            sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, found.id);
+            sessionStorage.setItem(
+              'ache_swift_session_clinic_id',
+              found.id === 'mediswift-flagship' ? 'mediswift-general' : found.id,
+            );
+          } catch {}
           this.applyThemeToDOM(found);
           return found;
         }
       }
     }
 
-    // Verificar en localStorage
+    // 2. Verificar sesión aislada por pestaña (`sessionStorage`) y luego estación (`localStorage`)
     try {
-      const activeId = localStorage.getItem(STORAGE_KEY_ACTIVE_ID);
+      const sessionId =
+        typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_TENANT_STORAGE_KEY) : null;
+      const activeId = sessionId || localStorage.getItem(STORAGE_KEY_ACTIVE_ID);
       if (activeId) {
-        const found = this.getRegistry().find((t) => t.id === activeId);
+        const normalized = normalizeSwiftTenantId(activeId);
+        const found = this.getRegistry().find((t) => t.id === activeId || t.id === normalized);
         if (found) {
           this.activeTenant = found;
+          if (!sessionId && typeof sessionStorage !== 'undefined') {
+            try {
+              sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, found.id);
+            } catch {}
+          }
           this.applyThemeToDOM(found);
           return found;
         }
       }
     } catch {}
 
-    // Fallback del entorno operativo de este hospital (Fase 0):
-    // Preserva las colecciones históricas ('patients') para que la lista de pacientes
-    // cargue sin errores de permisos ni pantallas vacías cuando no hay tenant previo.
+    // 3. Fallback neutral estricto: MediSwift Flagship (jamás exponer otra sede por defecto)
     const defaultTenant = this.getRegistry().find((t) => t.id === 'mediswift-flagship') || FLAGSHIP_TENANT;
     this.activeTenant = defaultTenant;
     this.applyThemeToDOM(defaultTenant);
@@ -367,8 +418,22 @@ class TenantService {
 
   public setActiveTenant(tenantId: string): TenantProfile {
     const registry = this.getRegistry();
-    const found = registry.find((t) => t.id === tenantId) || FLAGSHIP_TENANT;
+    const normalized = normalizeSwiftTenantId(tenantId);
+    const found = registry.find((t) => t.id === tenantId || t.id === normalized) || FLAGSHIP_TENANT;
     this.activeTenant = found;
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, found.id);
+        sessionStorage.setItem(
+          'ache_swift_session_clinic_id',
+          found.id === 'mediswift-flagship' ? 'mediswift-general' : found.id,
+        );
+        localStorage.setItem(
+          'ache_swift_active_institution_id',
+          found.id === 'mediswift-flagship' ? 'mediswift-general' : found.id,
+        );
+      } catch {}
+    }
     void this.persistRegistryEverywhere(registry, found.id);
     this.applyThemeToDOM(found);
     this.notify(found);
@@ -539,6 +604,22 @@ class TenantService {
     } else {
       document.title = `${tenant.shortName} — MediSwift HIS`;
     }
+
+    persistBootBrandingSnapshot(tenant.id, {
+      logoUrl: tenant.logoUrl,
+      displayName: tenant.name,
+      shortName: tenant.shortName,
+      tagline: tenant.tagline,
+      address: tenant.address,
+      phone: tenant.phone,
+      clues: tenant.clues,
+      primary: tenant.theme.primary,
+      navy: navyColor,
+      accent: tenant.theme.accent,
+      bgLight: tenant.theme.bgLight,
+      bgDark: tenant.theme.bgDark,
+      hydrated: true,
+    });
   }
 
   public subscribe(callback: (tenant: TenantProfile) => void): () => void {

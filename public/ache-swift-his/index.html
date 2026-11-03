@@ -89,15 +89,153 @@
     }
   }
 </style>
+<style id="ache-boot-zero-flash">
+  html.ache-boot-pending-logo .print-running-header img,
+  html.ache-boot-pending-logo #doc_hc .logo-box img,
+  html.ache-boot-pending-logo #ne_logo_img,
+  html.ache-boot-pending-logo #ic_logo_img,
+  html.ache-boot-pending-logo #rx_logo_img,
+  html.ache-boot-pending-logo #rm_logo {
+    opacity: 0 !important;
+  }
+</style>
 <script>
-  try {
-    if (new URLSearchParams(location.search).get('embed') === '1') {
-      document.documentElement.classList.add('embed-hc');
-      document.addEventListener('DOMContentLoaded', function () {
-        document.body.classList.add('embed-hc');
-      });
+  (function initAcheBootClinicIsolation() {
+    function normalizeClinicId(raw) {
+      var clean = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (!clean || clean === 'mediswift-general' || clean === 'mediswift-flagship' || clean === 'mediswift') {
+        return 'mediswift-flagship';
+      }
+      if (clean === 'medicaciudad' || clean === 'medica-ciudad' || clean === 'medica-de-la-ciudad') {
+        return 'medicaciudad';
+      }
+      return clean;
     }
-  } catch (e) {}
+
+    try {
+      var sp = new URLSearchParams(location.search);
+      if (sp.get('embed') === '1') {
+        document.documentElement.classList.add('embed-hc');
+        document.addEventListener('DOMContentLoaded', function () {
+          document.body.classList.add('embed-hc');
+        });
+      }
+      var urlClinic = sp.get('clinic') || sp.get('tenant') || sp.get('inst');
+      if (urlClinic) {
+        sessionStorage.setItem('ache_swift_session_clinic_id', String(urlClinic).trim());
+        localStorage.setItem('ache_swift_active_institution_id', String(urlClinic).trim());
+      } else if (!sessionStorage.getItem('ache_swift_session_clinic_id')) {
+        var storedActive = localStorage.getItem('ache_swift_active_institution_id');
+        if (storedActive) {
+          sessionStorage.setItem('ache_swift_session_clinic_id', storedActive);
+        }
+      }
+    } catch (e) {}
+
+    window.getAcheClinicContext = function () {
+      var rawId = '';
+      try {
+        rawId = sessionStorage.getItem('ache_swift_session_clinic_id') ||
+          localStorage.getItem('ache_swift_active_institution_id') ||
+          'mediswift-general';
+      } catch (e) {
+        rawId = 'mediswift-general';
+      }
+      var clinicId = normalizeClinicId(rawId);
+      var isMedicaCiudad = clinicId === 'medicaciudad';
+      var isFlagship = clinicId === 'mediswift-flagship';
+      return {
+        rawId: rawId,
+        clinicId: clinicId,
+        isMedicaCiudad: isMedicaCiudad,
+        isFlagship: isFlagship,
+        pacientesGlobalCol: isMedicaCiudad
+          ? 'hc_pacientes_global'
+          : (isFlagship ? 'mediswift_hc_pacientes_global' : ('hosp_' + clinicId + '_hc_pacientes_global')),
+        patientsCol: isMedicaCiudad
+          ? 'patients'
+          : (isFlagship ? 'mediswift_patients' : ('hosp_' + clinicId + '_patients')),
+        colaCol: isMedicaCiudad
+          ? 'cola_recepcion'
+          : (isFlagship ? 'mediswift_cola_recepcion' : ('hosp_' + clinicId + '_cola_recepcion')),
+        medicosDocId: isMedicaCiudad
+          ? 'hc_medicos_catalog'
+          : ('hc_medicos_catalog_' + clinicId),
+        farmaciaMirrorDocId: isMedicaCiudad
+          ? 'farmacia_stock_mirror_medicaciudad'
+          : ('farmacia_stock_mirror_' + clinicId),
+        lsKey: function (baseKey) {
+          if (isMedicaCiudad) return baseKey;
+          return baseKey + ':' + clinicId;
+        }
+      };
+    };
+
+    window.getAcheBootBranding = function () {
+      var ctx = window.getAcheClinicContext();
+      try {
+        var rawList = localStorage.getItem('ache_swift_institutions_v1');
+        if (rawList) {
+          var parsed = JSON.parse(rawList);
+          if (Array.isArray(parsed) && parsed.length) {
+            var found = parsed.find(function (x) {
+              return x && (x.id === ctx.rawId || normalizeClinicId(x.id) === ctx.clinicId);
+            });
+            if (found) {
+              return {
+                name: found.name || 'MediSwift Clinical Platform',
+                logoUrl: found.logoUrl || './logo-mediswift.png',
+                address: found.address || '',
+                phone: found.phone || '',
+                tagline: found.tagline || 'Expediente Clínico Oficial',
+                clues: found.clues || '',
+                accentColor: found.accentColor || '#1F4E79',
+                hydrated: true
+              };
+            }
+          }
+        }
+        var rawBoot = localStorage.getItem('mediswift_boot_branding_v1');
+        if (rawBoot) {
+          var bootMap = JSON.parse(rawBoot);
+          var snap = bootMap && (bootMap[ctx.clinicId] || bootMap[ctx.rawId]);
+          if (snap && snap.logoUrl) {
+            return {
+              name: snap.displayName || 'MediSwift Clinical Platform',
+              logoUrl: snap.logoUrl,
+              address: snap.address || '',
+              phone: snap.phone || '',
+              tagline: 'Expediente Clínico Oficial',
+              clues: snap.clues || '',
+              accentColor: snap.primary || '#1F4E79',
+              hydrated: true
+            };
+          }
+        }
+      } catch (e) {}
+      return {
+        name: 'MediSwift Clinical Platform',
+        logoUrl: ctx.isFlagship ? './logo-mediswift.png' : '',
+        address: '',
+        phone: '',
+        tagline: 'Expediente Clínico Oficial',
+        clues: '',
+        accentColor: '#1F4E79',
+        hydrated: ctx.isFlagship
+      };
+    };
+
+    try {
+      var bootBrand = window.getAcheBootBranding();
+      if (!bootBrand.hydrated) {
+        document.documentElement.classList.add('ache-boot-pending-logo');
+        setTimeout(function () {
+          document.documentElement.classList.remove('ache-boot-pending-logo');
+        }, 900);
+      }
+    } catch (e) {}
+  })();
+
   try {
     sessionStorage.setItem('hc_staff_authenticated', 'true');
     localStorage.setItem('hc_staff_authenticated', 'true');
@@ -108,23 +246,13 @@
   });
 </script>
 
-<script src="./his-system.js"></script>
-<script src="./resumen-engine.js"></script>
-<script src="./consulta-flow.js"></script>
-<script src="./session-profile.js"></script>
-<script src="./hc-ped-rn.js"></script>
-<script src="./medicos-catalog.js"></script>
-<script src="./expediente-hub.js"></script>
-<script src="./instituciones-manager.js"></script>
-<script src="./farmacia-rx-engine.js"></script>
-<script src="./clinical-print-suite.js"></script>
-<script src="./quality-suite.js" defer></script>
 <script src="./boot-idle.js" defer></script>
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
-<link id="ache_google_fonts_bundle" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@400;500;600;700&family=Open+Sans:wght@400;600;700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Poppins:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link id="ache_google_fonts_bundle" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <style>
   :root {
     --blue: #006a6a;
@@ -4714,7 +4842,7 @@
 
     <div class="lr-menu" id="lr_menu_config" data-view="config">
       <div class="lr-menu-group-title">Ajustes</div>
-      <p class="lr-hint-mini">Use las tarjetas del panel central (nube, prefill, calidad, aseguradoras…).</p>
+      <p class="lr-hint-mini">Clínica y membrete, médicos firmantes, aseguradoras y sincronización.</p>
     </div>
   </div>
   <div class="lr-foot">
@@ -4723,8 +4851,7 @@
       · <span class="his-sync-badge ok" id="his_sync_badge" title="Sincronización multi-PC" style="display:inline;padding:0;border:none;background:transparent;">sync</span>
     </div>
     <div class="lr-foot-row">
-      <button type="button" class="his-btn ghost" onclick="abrirCommandPalette()" title="Ctrl+K">Comandos</button>
-      <button type="button" class="his-btn ghost span2" onclick="bloquearSesionHospital()" title="Bloquear sesión">Bloquear pantalla</button>
+      <button type="button" class="his-btn ghost" style="grid-column:1 / -1;" onclick="abrirCommandPalette()" title="Ctrl+K">Comandos rápidos (Ctrl+K)</button>
     </div>
   </div>
 </aside>
@@ -5017,196 +5144,6 @@
   </div>
 </div>
 
-<!-- MODAL PERSONALIZADOR ESTÉTICO (Simulador de Paletas de Colores y Tipografía) -->
-<div class="publish-modal-backdrop" id="theme_customizer_modal" role="dialog" aria-modal="true" aria-labelledby="theme_modal_title" hidden>
-  <div class="publish-modal" style="width:min(680px, 96vw);max-height:90vh;display:flex;flex-direction:column;padding:22px;box-sizing:border-box;">
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
-      <div>
-        <h3 id="theme_modal_title" style="margin:0;color:#1F4E79;font-size:17px;font-weight:800;">PERSONALIZADOR DE DISEÑO Y TEMAS</h3>
-        <div style="font-size:11px;color:#64748b;margin-top:2px;">Simulación en vivo de paletas de colores y tipografías médicas institucionales</div>
-      </div>
-      <button type="button" class="btn-ui muted" onclick="cerrarCustomizadorTema()" style="font-size:14px;padding:4px 10px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cerrar</button>
-    </div>
-
-    <div style="flex:1;overflow-y:auto;padding-right:4px;">
-      <!-- SECCIÓN 1: PALETAS DE COLORES -->
-      <h4 style="margin:0 0 10px;font-size:13px;color:#1e293b;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">
-        1. Paletas de Colores Sugeridas
-      </h4>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:10px;margin-bottom:18px;">
-        
-        <!-- Tema 1: Azul Clínico Hospitalario -->
-        <div class="theme-card-option" onclick="simularTema('azul')" id="theme_opt_azul" style="border:2px solid #1F4E79;background:#f8fafc;border-radius:8px;padding:12px;cursor:pointer;transition:transform 0.15s ease, box-shadow 0.15s ease;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-weight:800;font-size:12.5px;color:#1F4E79;">Azul Clínico Hospitalario</span>
-            <span style="font-size:10px;background:#dbeafe;color:#1e40af;padding:2px 6px;border-radius:4px;font-weight:700;">Oficial</span>
-          </div>
-          <div style="display:flex;gap:6px;margin-bottom:6px;">
-            <div style="width:24px;height:24px;border-radius:4px;background:#1F4E79;" title="Navy #1F4E79"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#2E75B6;" title="Blue #2E75B6"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#f1f5f9;border:1px solid #cbd5e1;" title="BG #f1f5f9"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#ffffff;border:1px solid #cbd5e1;" title="Card #fff"></div>
-          </div>
-          <div style="font-size:11px;color:#475569;">Tradicional, sobrio y de alta confianza médica institucional.</div>
-        </div>
-
-        <!-- Tema 2: Teal & Esmeralda -->
-        <div class="theme-card-option" onclick="simularTema('teal')" id="theme_opt_teal" style="border:1px solid #cbd5e1;background:#ffffff;border-radius:8px;padding:12px;cursor:pointer;transition:transform 0.15s ease, box-shadow 0.15s ease;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-weight:800;font-size:12.5px;color:#0f766e;">Verde Teal & Esmeralda</span>
-            <span style="font-size:10px;background:#ccfbf1;color:#0f766e;padding:2px 6px;border-radius:4px;font-weight:700;">Contemporáneo</span>
-          </div>
-          <div style="display:flex;gap:6px;margin-bottom:6px;">
-            <div style="width:24px;height:24px;border-radius:4px;background:#0f766e;" title="Teal #0f766e"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#0d9488;" title="Teal #0d9488"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#f0fdf4;border:1px solid #cbd5e1;" title="BG #f0fdf4"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#ffffff;border:1px solid #cbd5e1;" title="Card #fff"></div>
-          </div>
-          <div style="font-size:11px;color:#475569;">Calmante, moderno y reduce la fatiga visual en jornadas largas.</div>
-        </div>
-
-        <!-- Tema 3: Slate & Zafiro -->
-        <div class="theme-card-option" onclick="simularTema('slate')" id="theme_opt_slate" style="border:1px solid #cbd5e1;background:#ffffff;border-radius:8px;padding:12px;cursor:pointer;transition:transform 0.15s ease, box-shadow 0.15s ease;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-weight:800;font-size:12.5px;color:#0f172a;">Slate & Zafiro Ejecutivo</span>
-            <span style="font-size:10px;background:#e0e7ff;color:#3730a3;padding:2px 6px;border-radius:4px;font-weight:700;">Premium</span>
-          </div>
-          <div style="display:flex;gap:6px;margin-bottom:6px;">
-            <div style="width:24px;height:24px;border-radius:4px;background:#0f172a;" title="Slate #0f172a"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#2563eb;" title="Blue #2563eb"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#f8fafc;border:1px solid #cbd5e1;" title="BG #f8fafc"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#ffffff;border:1px solid #cbd5e1;" title="Card #fff"></div>
-          </div>
-          <div style="font-size:11px;color:#475569;">Elegante, de contraste quirúrgico limpio y lectura ejecutiva.</div>
-        </div>
-
-        <!-- Tema 4: Modo Oscuro Nocturno -->
-        <div class="theme-card-option" onclick="simularTema('dark')" id="theme_opt_dark" style="border:1px solid #cbd5e1;background:#ffffff;border-radius:8px;padding:12px;cursor:pointer;transition:transform 0.15s ease, box-shadow 0.15s ease;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-weight:800;font-size:12.5px;color:#312e81;">Modo Oscuro Nocturno</span>
-            <span style="font-size:10px;background:#312e81;color:#e0e7ff;padding:2px 6px;border-radius:4px;font-weight:700;">Nocturno</span>
-          </div>
-          <div style="display:flex;gap:6px;margin-bottom:6px;">
-            <div style="width:24px;height:24px;border-radius:4px;background:#0f172a;" title="Dark #0f172a"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#1e1b4b;" title="Indigo #1e1b4b"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#6366f1;" title="Accent #6366f1"></div>
-            <div style="width:24px;height:24px;border-radius:4px;background:#1e293b;border:1px solid #475569;" title="Card #1e293b"></div>
-          </div>
-          <div style="font-size:11px;color:#475569;">Ideal para turnos de guardia o ambientes con poca iluminación.</div>
-        </div>
-
-      </div>
-
-      <!-- SECCIÓN 2: TIPOGRAFÍA -->
-      <h4 style="margin:0 0 10px;font-size:13px;color:#1e293b;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">
-        2. Combinaciones Tipográficas
-      </h4>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
-        
-        <!-- Font 1: Inter + Outfit -->
-        <label style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;cursor:pointer;background:#f8fafc;">
-          <input type="radio" name="font_choice" value="inter_outfit" checked onchange="simularTipografia('inter_outfit')">
-          <div>
-            <div style="font-family:'Outfit', sans-serif;font-weight:700;font-size:13px;color:#0f172a;">Outfit (Encabezados) + Inter (Cuerpo)</div>
-            <div style="font-family:'Inter', sans-serif;font-size:11px;color:#64748b;margin-top:2px;">Recomendada: Apariencia limpia, tecnológica y óptima para sistemas hospitalarios modernos.</div>
-          </div>
-        </label>
-
-        <!-- Font 2: Montserrat + Roboto -->
-        <label style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;cursor:pointer;background:#ffffff;">
-          <input type="radio" name="font_choice" value="montserrat_roboto" onchange="simularTipografia('montserrat_roboto')">
-          <div>
-            <div style="font-family:'Montserrat', sans-serif;font-weight:700;font-size:13px;color:#0f172a;">Montserrat (Encabezados) + Roboto (Cuerpo)</div>
-            <div style="font-family:'Roboto', sans-serif;font-size:11px;color:#64748b;margin-top:2px;">Corporativa: Robusta, formal y de estándar institucional.</div>
-          </div>
-        </label>
-
-      </div>
-
-      <!-- SECCIÓN 3: DISEÑADOR DE FORMATOS DE IMPRESIÓN POR HOSPITAL -->
-      <h4 style="margin:16px 0 10px;font-size:13px;color:#0B2F64;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;font-weight:800;">
-        3. Diseñador de Formatos de Impresión por Hospital
-      </h4>
-      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:16px;display:flex;flex-direction:column;gap:10px;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div>
-            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Tipo de Margen y Papel</label>
-            <select id="designer_paper_margin" onchange="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
-              <option value="normal">Estándar / Clínico (14mm)</option>
-              <option value="compact">Compacto / Económico (8mm)</option>
-              <option value="preprinted">Papel Membretado Oficial (Reserva superior)</option>
-            </select>
-          </div>
-          <div>
-            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Margen Superior Membrete (mm)</label>
-            <input type="number" id="designer_top_margin" value="35" min="0" max="80" oninput="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div>
-            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Nombre Institucional</label>
-            <input type="text" id="designer_inst_name" placeholder="Ej. MediSwift Clinical Platform" oninput="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">
-          </div>
-          <div>
-            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Color de Acento del Hospital</label>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <input type="color" id="designer_accent_color" value="#0B2F64" onchange="actualizarPreviaFormatoHospital()" style="width:36px;height:32px;border:none;cursor:pointer;background:none;">
-              <input type="text" id="designer_accent_hex" value="#0B2F64" oninput="document.getElementById('designer_accent_color').value=this.value;actualizarPreviaFormatoHospital();" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;">
-            </div>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div>
-            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Domicilio / Ciudad</label>
-            <input type="text" id="designer_inst_address" placeholder="Av. Principal #100, Mexicali, B.C." oninput="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">
-          </div>
-          <div>
-            <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Código CLUES / Registro SSA</label>
-            <input type="text" id="designer_inst_clues" placeholder="BCSMS000720" oninput="actualizarPreviaFormatoHospital()" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">
-          </div>
-        </div>
-
-        <div>
-          <label style="display:block;font-size:10.5px;font-weight:700;color:#334155;text-transform:uppercase;margin-bottom:3px;">Logotipo Institucional (URL o archivo transparente PNG/SVG)</label>
-          <div style="display:flex;gap:6px;">
-            <input type="text" id="designer_logo_url" placeholder="./logo-mediswift.png" oninput="actualizarPreviaFormatoHospital()" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
-            <input type="file" id="designer_logo_file" accept="image/*" onchange="cargarLogoArchivo(this)" style="display:none;">
-            <button type="button" class="btn-ui muted" onclick="document.getElementById('designer_logo_file').click()" style="padding:4px 8px;font-size:11px;">Subir archivo</button>
-          </div>
-        </div>
-
-        <!-- Vista Previa en Vivo del Encabezado -->
-        <div style="margin-top:4px;">
-          <label style="display:block;font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Vista Previa de Impresión del Hospital</label>
-          <div id="designer_preview_box" style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:12px;min-height:75px;display:flex;justify-content:space-between;align-items:center;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <img id="designer_pv_logo" src="./logo-mediswift.png" style="height:44px;width:auto;max-width:120px;object-fit:contain;" alt="Logo">
-              <div>
-                <div id="designer_pv_name" style="font-weight:800;color:#0B2F64;font-size:13px;">MediSwift Clinical Platform</div>
-                <div id="designer_pv_subtitle" style="font-size:9.5px;color:#2E75B6;font-weight:700;">Expediente Clínico Oficial</div>
-                <div id="designer_pv_addr" style="font-size:8.5px;color:#64748b;">Mexicali, B.C. · CLUES: BCSMS000720</div>
-              </div>
-            </div>
-            <div style="text-align:right;font-size:8.5px;color:#64748b;border-left:1px solid #cbd5e1;padding-left:8px;">
-              <div style="font-weight:700;color:#0B2F64;">DOCUMENTO MÉDICO</div>
-              <div>Folio: EXP-XXXXX</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="actions" style="margin-top:14px;padding-top:10px;border-top:1px solid #cbd5e1;justify-content:space-between;align-items:center;">
-      <button type="button" class="btn-ui muted" onclick="restablecerTemaPredeterminado()">Restablecer Predeterminado</button>
-      <div style="display:flex;gap:8px;">
-        <button type="button" class="btn-ui muted" onclick="cerrarCustomizadorTema()">Cancelar</button>
-        <button type="button" class="btn-ui primary" onclick="guardarTemaSeleccionado()">Aplicar a la Interfaz Real</button>
-      </div>
-    </div>
-  </div>
-</div>
 
 <!-- MODAL GESTOR DE ASEGURADORAS Y PLANTILLAS DE INFORMES -->
 <div class="publish-modal-backdrop" id="gestor_aseguradoras_modal" role="dialog" aria-modal="true" aria-labelledby="gestor_aseg_title" hidden>
@@ -5235,7 +5172,7 @@
       <!-- FORMULARIO NUEVA ASEGURADORA (collapsible) -->
       <div id="form_nueva_aseguradora" style="display:none;background:#f0f9ff;border:1.5px solid #0284c7;border-radius:10px;padding:14px;margin-bottom:16px;">
         <h4 style="margin:0 0 10px;color:#0369a1;font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px;">
-          ✨ Registro de Nueva Aseguradora y Plantilla
+          Registro de Nueva Aseguradora y Plantilla
         </h4>
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;margin-bottom:12px;">
           <div>
@@ -5287,214 +5224,6 @@
   </div>
 </div>
 
-<!-- Modal Configurar nube Firebase (admin con contraseña) -->
-<div class="cloud-modal-backdrop" id="cloud_modal" role="dialog" aria-modal="true" aria-label="Configuración de nube" hidden>
-  <div class="cloud-modal">
-
-    <!-- Gate: recepción (estado mínimo; admin solo con contraseña) -->
-    <div id="cloud_gate_recepcion" style="display:none;">
-      <h3 id="cloud_modal_title">Nube</h3>
-      <div id="cloud_status_readonly" style="font-size:13px;color:#333;padding:8px 0;"></div>
-      <div class="actions">
-        <button type="button" class="btn-ui muted" onclick="cerrarConfigNube()">Cerrar</button>
-        <button type="button" class="btn-ui primary" onclick="abrirLoginAdminDesdeRecepcion()">Administrador</button>
-      </div>
-    </div>
-
-    <!-- Gate: contraseña admin -->
-    <div id="cloud_gate_login" style="display:none;">
-      <h3>🔐 Admin nube (solo médico)</h3>
-      <p style="font-size:12px;color:#555;margin-bottom:8px;">
-        Ver y editar la configuración de Firebase requiere tu contraseña de administrador.
-        Recepción no tiene acceso a esta pantalla.
-      </p>
-      <div id="cloud_gate_setup" style="display:none;">
-        <div class="help-box">
-          <b>Una sola vez.</b> Cree la contraseña de administrador. Se guardará en este equipo y en la nube del proyecto
-          (hash, no el texto en claro). Después solo se pedirá al entrar a configuración avanzada — no cada vez que abra la app.
-        </div>
-        <label class="field-lbl">Nueva contraseña admin</label>
-        <input type="password" id="cloud_admin_pass_new" autocomplete="new-password" placeholder="Mín. 6 caracteres">
-        <label class="field-lbl">Confirmar contraseña</label>
-        <input type="password" id="cloud_admin_pass_new2" autocomplete="new-password" onkeydown="if(event.key==='Enter'){event.preventDefault();crearCloudAdminPass();}">
-        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:#334155;cursor:pointer;">
-          <input type="checkbox" id="cloud_admin_remember_setup" checked>
-          Recordar desbloqueo en este equipo (30 días)
-        </label>
-        <p id="cloud_setup_err" style="color:#b71c1c;font-size:12px;margin-top:6px;display:none;"></p>
-        <div class="actions">
-          <button type="button" style="background:#eee;color:#333;" onclick="cerrarConfigNube()">Cancelar</button>
-          <button type="button" style="background:#2e7d32;color:#fff;" onclick="crearCloudAdminPass()">Guardar contraseña y continuar</button>
-        </div>
-      </div>
-      <div id="cloud_gate_unlock" style="display:none;">
-        <div class="help-box" style="margin-bottom:10px;">
-          Contraseña ya configurada. Ingrese solo si va a cambiar la nube, plantillas o rol de este equipo.
-        </div>
-        <label class="field-lbl">Contraseña admin nube</label>
-        <input type="password" id="cloud_admin_pass_in" autocomplete="current-password" placeholder="Su contraseña admin" onkeydown="if(event.key==='Enter'){event.preventDefault();desbloquearCloudAdmin();}">
-        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:#334155;cursor:pointer;">
-          <input type="checkbox" id="cloud_admin_remember_login" checked>
-          No volver a pedir en este equipo por 30 días
-        </label>
-        <p id="cloud_gate_err" style="color:#b71c1c;font-size:12px;margin-top:6px;display:none;"></p>
-        <div class="actions">
-          <button type="button" style="background:#eee;color:#333;" onclick="cerrarConfigNube()">Cancelar</button>
-          <button type="button" style="background:#1565c0;color:#fff;" onclick="desbloquearCloudAdmin()">Entrar como admin</button>
-        </div>
-        <p style="font-size:11px;color:#888;margin-top:10px;">
-          ¿Olvidó la contraseña?
-          <button type="button" onclick="resetCloudAdminPassUI()" style="background:none;border:none;color:#1565c0;text-decoration:underline;cursor:pointer;font-size:11px;padding:0;">Restablecer en este equipo</button>
-        </p>
-      </div>
-    </div>
-
-    <!-- Panel admin desbloqueado -->
-    <div id="cloud_admin_panel" style="display:none;">
-      <h3>☁ Admin nube (Firebase) <span style="font-size:11px;font-weight:600;color:#2e7d32;">🔓 desbloqueado</span></h3>
-      <p style="font-size:12px;color:#555;">Vista exclusiva de administración. Sincroniza la cola entre médico y recepción.</p>
-
-      <div class="warn-box">
-        <b>Privacidad:</b> datos clínicos → Firebase (Google). Usa proyecto del hospital en producción.
-        Config solo en este navegador. <b>No compartas tu contraseña admin</b> con recepción.
-      </div>
-
-      <!-- Resumen de estado / API -->
-      <div id="cloud_api_dashboard" class="help-box" style="margin-bottom:12px;">
-        <b style="display:block;margin-bottom:6px;">Estado y datos del proyecto</b>
-        <div id="cloud_api_summary" style="font-family:Consolas,monospace;font-size:11.5px;line-height:1.55;word-break:break-all;"></div>
-        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn-sm" style="background:#fff;color:#1565c0;border:1px solid #90caf9;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="toggleMostrarSecrets()">Mostrar / ocultar secretos</button>
-          <button type="button" class="btn-sm" style="background:#fff;color:#455a64;border:1px solid #b0bec5;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="copiarResumenNube()">Copiar resumen (sin secretos)</button>
-          <button type="button" class="btn-sm" style="background:#fff;color:#c62828;border:1px solid #ef9a9a;padding:4px 8px;border-radius:4px;font-weight:700;cursor:pointer;font-size:11px;" onclick="bloquearCloudAdmin()">Bloquear panel</button>
-        </div>
-      </div>
-
-      <details style="margin-bottom:10px;">
-        <summary>Pasos rápidos Firebase</summary>
-        <div class="help-box" style="margin-top:6px;">
-          1. console.firebase.google.com → proyecto<br>
-          2. App Web → copiar firebaseConfig<br>
-          3. Firestore Database<br>
-          4. Auth Anonymous (o Email)<br>
-          5. Misma config en PC médico y recepción (recepción solo cola, sin ver keys aquí)
-        </div>
-      </details>
-
-      <label class="field-lbl">Config Firebase (JSON opcional)</label>
-      <textarea id="fb_config_json" placeholder="Opcional. Si no estás seguro, déjalo vacío y llena los campos."></textarea>
-
-      <div class="row-2">
-        <div>
-          <label class="field-lbl">apiKey</label>
-          <input type="password" id="fb_apiKey" autocomplete="off" class="fb-secret">
-        </div>
-        <div>
-          <label class="field-lbl">projectId</label>
-          <input type="text" id="fb_projectId" autocomplete="off">
-        </div>
-      </div>
-      <div class="row-2">
-        <div>
-          <label class="field-lbl">authDomain</label>
-          <input type="text" id="fb_authDomain" autocomplete="off">
-        </div>
-        <div>
-          <label class="field-lbl">appId</label>
-          <input type="password" id="fb_appId" autocomplete="off" class="fb-secret">
-        </div>
-      </div>
-      <div class="row-2">
-        <div>
-          <label class="field-lbl">storageBucket</label>
-          <input type="text" id="fb_storageBucket" autocomplete="off">
-        </div>
-        <div>
-          <label class="field-lbl">messagingSenderId</label>
-          <input type="text" id="fb_messagingSenderId" autocomplete="off">
-        </div>
-      </div>
-
-      <label class="field-lbl">Autenticación Firebase</label>
-      <select id="fb_auth_mode" onchange="toggleFbAuthFields()">
-        <option value="anon">Anónima (recomendada — simple en clínica)</option>
-        <option value="email">Usuario compartido (email + contraseña)</option>
-        <option value="none">Sin login (solo desarrollo; reglas abiertas)</option>
-      </select>
-      <div id="fb_email_fields" style="display:none;">
-        <div class="row-2">
-          <div>
-            <label class="field-lbl">Email</label>
-            <input type="email" id="fb_email" autocomplete="username">
-          </div>
-          <div>
-            <label class="field-lbl">Contraseña Firebase Auth</label>
-            <input type="password" id="fb_password" autocomplete="current-password" class="fb-secret">
-          </div>
-        </div>
-      </div>
-
-      <details>
-        <summary>Reglas Firestore recomendadas</summary>
-        <pre id="fb_rules_prod" style="margin-top:6px;">rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /cola_recepcion/{docId} {
-      allow read, write: if request.auth != null;
-    }
-    // Plantillas PDF por defecto (Quálitas/CHUBB)
-    match /hc_pacientes_global/{docId} {
-      allow read, write: if request.auth != null;
-    }
-    match /plantillas_pdf/{docId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
-    }
-  }
-}
-// Storage (si usa bucket):
-// match /plantillas_hc/{fileName} {
-//   allow read, write: if request.auth != null;
-// }</pre>
-      </details>
-
-      <details style="margin-top:8px;">
-        <summary>Cambiar contraseña admin de este panel</summary>
-        <label class="field-lbl">Contraseña actual</label>
-        <input type="password" id="cloud_admin_pass_old" autocomplete="current-password">
-        <label class="field-lbl">Nueva contraseña</label>
-        <input type="password" id="cloud_admin_pass_chg" autocomplete="new-password">
-        <div class="actions" style="justify-content:flex-start;">
-          <button type="button" style="background:#1565c0;color:#fff;" onclick="cambiarCloudAdminPass()">Actualizar contraseña</button>
-        </div>
-      </details>
-
-      <div id="admin_rol_box" class="help-box" style="display:none;">
-        <b>Rol de este equipo</b>
-        <div id="admin_rol_status" style="margin:6px 0 10px;font-size:12.5px;"></div>
-        <button type="button" class="btn-ui primary" id="btn_admin_liberar_rec" onclick="liberarPcRecepcion()">Liberar modo recepción</button>
-        <button type="button" class="btn-ui muted" id="btn_admin_fijar_rec" onclick="fijarPcRecepcion()" style="margin-left:6px;">Fijar modo recepción</button>
-      </div>
-
-      <div class="help-box">
-        <b>Plantillas PDF (Quálitas / CHUBB)</b>
-        <p style="margin:6px 0;font-size:12px;">Cárguelas una vez en el PC médico y publíquelas a la nube. Recepción las descarga sola al generar informes.</p>
-        <button type="button" class="btn-ui soft-green" onclick="cargarPlantillas()">Cargar plantillas en este PC</button>
-        <button type="button" class="btn-ui soft-blue" onclick="publicarPlantillasANube()" style="margin-left:6px;">Publicar plantillas a la nube</button>
-        <button type="button" class="btn-ui muted" onclick="syncPlantillasDesdeNube(false)" style="margin-left:6px;">Descargar de la nube</button>
-      </div>
-
-      <div class="actions">
-        <button type="button" style="background:#ffcdd2;color:#b71c1c;margin-right:auto;" onclick="borrarConfigNube()">Quitar config</button>
-        <button type="button" style="background:#eee;color:#333;" onclick="cerrarConfigNube()">Cerrar</button>
-        <button type="button" style="background:#1565c0;color:#fff;" onclick="probarConexionNube()">Probar conexión</button>
-        <button type="button" style="background:#2e7d32;color:#fff;" onclick="guardarConfigNube()">Guardar y conectar</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-
 
 <div class="his-search-backdrop no-print" id="his_search_backdrop" role="dialog" aria-modal="true" aria-label="Busqueda global">
   <div class="his-search-box">
@@ -5503,15 +5232,13 @@ service cloud.firestore {
   </div>
 </div>
 
-<!-- Panel Configuración -->
-<!-- Panel Configuración (Diseño MediSwift Clinical HIS) -->
+<!-- Panel Configuración Unificado y Ligero -->
 <section class="config-panel no-print" id="config_panel" aria-label="Configuración del sistema" hidden>
   <div class="config-wrap">
-    <!-- Header institucional estilo MediSwift -->
     <div class="as-cfg-header">
       <div class="as-cfg-header-left">
-        <h2>Configuración de la Plataforma Clínica</h2>
-        <p>Ajustes de estación, médicos firmantes, aseguradoras, sincronización en la nube y preferencias institucionales.</p>
+        <h2>Configuración de la Estación Clínica</h2>
+        <p>Identidad por clínica, formato de impresión, médicos firmantes, aseguradoras y respaldo en la nube.</p>
       </div>
       <div class="as-cfg-header-right">
         <button type="button" class="as-cfg-btn" onclick="irADocumentoActivo()" title="Regresar al expediente o historia clínica" style="display:inline-flex;align-items:center;gap:6px;">
@@ -5520,7 +5247,6 @@ service cloud.firestore {
       </div>
     </div>
 
-    <!-- Barra de Métricas y Estado General -->
     <div class="config-stats" id="config_stats">
       <div class="config-stat">
         <b id="cfg_stat_exp">—</b>
@@ -5528,7 +5254,7 @@ service cloud.firestore {
       </div>
       <div class="config-stat">
         <b id="cfg_stat_pac">—</b>
-        <span>Pacientes activos</span>
+        <span>Pacientes en clínica</span>
       </div>
       <div class="config-stat">
         <b id="cfg_stat_prefill">—</b>
@@ -5540,199 +5266,163 @@ service cloud.firestore {
       </div>
     </div>
 
-    <!-- Navegación por Pestañas Estilo MediSwift -->
     <nav class="as-cfg-tabs-nav" role="tablist" aria-label="Secciones de configuración">
-      <button type="button" class="as-cfg-tab-btn active" data-tab="medico" onclick="switchConfigTab('medico')" role="tab" aria-selected="true">
-        Médico y Firmantes
+      <button type="button" class="as-cfg-tab-btn active" data-tab="hospital" onclick="switchConfigTab('hospital')" role="tab" aria-selected="true">
+        Clínica y Formato
       </button>
-      <button type="button" class="as-cfg-tab-btn" data-tab="hospital" onclick="switchConfigTab('hospital')" role="tab" aria-selected="false">
-        Hospital y Marca
+      <button type="button" class="as-cfg-tab-btn" data-tab="medico" onclick="switchConfigTab('medico')" role="tab" aria-selected="false">
+        Médicos y Prefill
       </button>
       <button type="button" class="as-cfg-tab-btn" data-tab="catalogos" onclick="switchConfigTab('catalogos')" role="tab" aria-selected="false">
-        Aseguradoras y Catálogos
-      </button>
-      <button type="button" class="as-cfg-tab-btn" data-tab="nube" onclick="switchConfigTab('nube')" role="tab" aria-selected="false">
-        Sincronización y Respaldos
+        Aseguradoras
       </button>
       <button type="button" class="as-cfg-tab-btn" data-tab="sistema" onclick="switchConfigTab('sistema')" role="tab" aria-selected="false">
-        Estación y Sistema
+        Nube y Estación
       </button>
     </nav>
 
-    <!-- PESTAÑA 1: Médico y Firmantes -->
-    <div class="as-cfg-tab-pane" id="as_cfg_pane_medico" style="display:block;">
+    <!-- PESTAÑA 1: Clínica y Formato -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_hospital" style="display:block;">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Clínica o Sede Activa en esta Sesión</div>
+          <p class="as-cfg-card-desc">Cada clínica mantiene sus pacientes, médicos firmantes, membrete y preferencias de forma independiente por pestaña y sesión.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin:4px 0 8px;">
+            <label for="cfg_inst_select" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Clínica activa:</label>
+            <select id="cfg_inst_select" onchange="if(this.value==='__new__'){window.crearNuevaClinicaAche&&window.crearNuevaClinicaAche();}else if(window.AcheInstituciones){window.AcheInstituciones.setActiveInstitutionById(this.value,true);}" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12.5px;background:#fff;"></select>
+          </div>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="window.crearNuevaClinicaAche&&window.crearNuevaClinicaAche()">Registrar nueva clínica</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Membrete, Papel e Impresión Oficial</div>
+          <p class="as-cfg-card-desc">Ajuste en un solo lugar el logotipo transparente, CLUES, domicilio, márgenes de papel membretado, tipografía y densidad de recuadros.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('logo')">Identidad y logotipo</button>
+            <button type="button" class="as-cfg-btn" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('typo')">Papel y tipografía</button>
+            <button type="button" class="as-cfg-btn" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('boxes')">Densidad de cuadrícula</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card" style="grid-column: 1 / -1;">
+          <div class="as-cfg-card-title">Tema Visual del Marco de Trabajo</div>
+          <p class="as-cfg-card-desc">Cambia los tonos del menú lateral y encabezados de la aplicación. La hoja clínica y los formatos impresos permanecen siempre blancos.</p>
+          <div class="as-cfg-btn-grid" id="cfg_theme_palette_btns">
+            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="azul" onclick="aplicarYGuardarTemaMarco('azul')">Azul Clínico (Oficial)</button>
+            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="teal" onclick="aplicarYGuardarTemaMarco('teal')">Verde Teal</button>
+            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="slate" onclick="aplicarYGuardarTemaMarco('slate')">Slate Ejecutivo</button>
+            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="dark" onclick="aplicarYGuardarTemaMarco('dark')">Modo Nocturno</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 2: Médicos y Prefill -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_medico" style="display:none;">
       <div class="as-cfg-section-grid">
         <article class="as-cfg-card">
           <div class="as-cfg-card-title">Catálogo de Médicos Firmantes</div>
-          <p class="as-cfg-card-desc">Registre y administre los médicos y médicas que firman recetas, notas de evolución e historias clínicas en esta unidad, con su nombre completo, cédula profesional y universidad.</p>
+          <p class="as-cfg-card-desc">Administre los médicos y médicas que firman recetas, notas de evolución e historias clínicas en esta clínica (nombre, especialidad, cédula y universidad).</p>
           <p id="cfg_medicos_count" style="font-size:11.5px;font-weight:700;color:#0B2F64;margin:4px 0 0;">Cargando catálogo…</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorMedicos&&abrirGestorMedicos()">
-              Administrar médicos firmantes
-            </button>
+            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorMedicos&&abrirGestorMedicos()">Administrar médicos firmantes</button>
           </div>
         </article>
 
         <article class="as-cfg-card">
           <div class="as-cfg-card-title">Textos por Defecto (Prefill Clínico)</div>
-          <p class="as-cfg-card-desc">Configure datos predeterminados (sello del médico, habitus exterior normal, plan estándar, pronóstico) para acelerar el llenado de notas y formatos médicos.</p>
+          <p class="as-cfg-card-desc">Configure textos base (exploración normal, habitus exterior, indicaciones frecuentes) para agilizar la captura médica sin repetir escritura.</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn" onclick="iniciarPrefillDesdeConfig()">Configurar prefill clínico</button>
-            <button type="button" class="as-cfg-btn primary" onclick="irADocumentoActivo(); aplicarDefaults();">Aplicar prefill al expediente actual</button>
+            <button type="button" class="as-cfg-btn" onclick="iniciarPrefillDesdeConfig()">Editar prefill clínico</button>
+            <button type="button" class="as-cfg-btn primary" onclick="irADocumentoActivo(); aplicarDefaults();">Aplicar al documento actual</button>
           </div>
         </article>
 
         <article class="as-cfg-card" id="cfg_c4_card" style="grid-column: 1 / -1;">
-          <div class="as-cfg-card-title">Perfiles de Usuario y Sesión Local</div>
-          <p class="as-cfg-card-desc">Su configuración personal (prefill, atajos de teclado y preferencias) se guarda de forma independiente de la configuración por defecto del hospital, que utilizarán los nuevos usuarios.</p>
+          <div class="as-cfg-card-title">Perfil de Usuario en esta Estación</div>
+          <p class="as-cfg-card-desc">Guarde su prefill personal y atajos por separado de la plantilla base de la clínica.</p>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:4px 0;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Usuario activo en esta estación:</label>
+            <label for="c4_user_select" style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Usuario activo:</label>
             <select id="c4_user_select" style="display:block;width:100%;max-width:380px;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12.5px;background:#fff;" onchange="AcheSession&&AcheSession.switchUser(this.value)"></select>
             <div id="cfg_c4_status" style="font-size:11px;color:#64748b;margin-top:8px;line-height:1.5;"></div>
           </div>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="AcheSession&&AcheSession.saveMySession();AcheSession.refreshConfigUi();">Guardar mi sesión</button>
-            <button type="button" class="as-cfg-btn" onclick="AcheSession&&AcheSession.promptCreateUser();">Crear nuevo usuario</button>
-            <button type="button" class="as-cfg-btn" onclick="if(confirm('¿Publicar configuración por defecto del hospital?\n\nSe copiará lo actual SIN su nombre, cédula, firma ni sello. Los usuarios nuevos partirán de ahí.')){AcheSession&&AcheSession.publishHospitalDefault();AcheSession.refreshConfigUi();}">Publicar como default del hospital</button>
+            <button type="button" class="as-cfg-btn primary" onclick="AcheSession&&AcheSession.saveMySession();AcheSession.refreshConfigUi();">Guardar mi perfil</button>
+            <button type="button" class="as-cfg-btn" onclick="AcheSession&&AcheSession.promptCreateUser();">Nuevo usuario</button>
+            <button type="button" class="as-cfg-btn" onclick="if(confirm('¿Guardar como base predeterminada de la clínica sin datos personales de firma?')){AcheSession&&AcheSession.publishHospitalDefault();AcheSession.refreshConfigUi();}">Guardar base de clínica</button>
           </div>
         </article>
       </div>
     </div>
 
-    <!-- PESTAÑA 2: Hospital y Marca -->
-    <div class="as-cfg-tab-pane" id="as_cfg_pane_hospital">
+    <!-- PESTAÑA 3: Aseguradoras -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_catalogos" style="display:none;">
       <div class="as-cfg-section-grid">
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Identidad, Membrete y Logotipos</div>
-          <p class="as-cfg-card-desc">Personalice el logotipo oficial del hospital, el nombre institucional, subtítulo, CLUES, altura del membrete y tipografías para la impresión y exportación en PDF.</p>
+          <div class="as-cfg-card-title">Catálogo Vigente de Aseguradoras</div>
+          <p class="as-cfg-card-desc">Active o registre las compañías aseguradoras con convenio en esta clínica (Quálitas, CHUBB, GNP, AXA, Atlas) y sus colores distintivos.</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="if(window.abrirCentroFormato)window.abrirCentroFormato('logo');else abrirCustomizadorTema();">
-              Diseñador de logotipo y membrete
-            </button>
-            <button type="button" class="as-cfg-btn" onclick="abrirCustomizadorTema()">Tema visual y tipografía</button>
+            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorAseguradoras()">Administrar aseguradoras</button>
           </div>
         </article>
 
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Seguridad y Bloqueo de Pantalla</div>
-          <p class="as-cfg-card-desc">Controle el PIN de seguridad del personal para acceso administrativo o bloquee la pantalla para proteger los datos médicos del paciente.</p>
+          <div class="as-cfg-card-title">Plantillas Oficiales PDF (Quálitas / CHUBB)</div>
+          <p class="as-cfg-card-desc">Cargue los formatos PDF oficiales de aseguradora o sincronícelos con la nube para llenado directo desde el expediente.</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="abrirConfigPINHospital()">Cambiar PIN de acceso</button>
-            <button type="button" class="as-cfg-btn" onclick="bloquearSesionHospital()">Bloquear pantalla ahora</button>
-          </div>
-        </article>
-
-        <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Directorio de Instituciones y Sedes</div>
-          <p class="as-cfg-card-desc">Administre los establecimientos médicos, clínicas asociadas y domicilios disponibles para emitir formatos de referencia y traslados.</p>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorInstituciones()">Gestionar instituciones</button>
-          </div>
-        </article>
-      </div>
-    </div>
-
-    <!-- PESTAÑA 3: Aseguradoras y Catálogos -->
-    <div class="as-cfg-tab-pane" id="as_cfg_pane_catalogos">
-      <div class="as-cfg-section-grid">
-        <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Catálogo Oficial de Aseguradoras y Convenios</div>
-          <p class="as-cfg-card-desc">Agregue o desactive las compañías aseguradoras que maneja su hospital (Quálitas, CHUBB, Atlas, GNP, etc.) y asigne sus colores oficiales y plantillas de informe.</p>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorAseguradoras()">
-              Abrir gestor de aseguradoras
-            </button>
-          </div>
-        </article>
-
-        <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Plantillas Oficiales de Informes Médicos (PDF / Word)</div>
-          <p class="as-cfg-card-desc">Cargue los formatos oficiales de las aseguradoras en este equipo o publíquelos a la nube para que el área de recepción y admisión los descargue automáticamente.</p>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn" onclick="cargarPlantillas()">Cargar plantillas en este PC</button>
-            <button type="button" class="as-cfg-btn primary" onclick="publicarPlantillasANube()">Publicar plantillas a la nube</button>
+            <button type="button" class="as-cfg-btn" onclick="cargarPlantillas()">Cargar PDF en este equipo</button>
+            <button type="button" class="as-cfg-btn primary" onclick="publicarPlantillasANube()">Publicar a la nube</button>
             <button type="button" class="as-cfg-btn" onclick="syncPlantillasDesdeNube(false)">Descargar de la nube</button>
           </div>
         </article>
       </div>
     </div>
 
-    <!-- PESTAÑA 4: Sincronización y Respaldos -->
-    <div class="as-cfg-tab-pane" id="as_cfg_pane_nube">
+    <!-- PESTAÑA 4: Nube y Estación -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_sistema" style="display:none;">
       <div class="as-cfg-section-grid">
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Nube Firebase y Sincronización Multi-PC</div>
-          <p class="as-cfg-card-desc">Conexión en tiempo real con Firestore y sincronización con MediSwift Clinical Platform. Permite compartir expedientes y recepción entre consultorios.</p>
+          <div class="as-cfg-card-title">Sincronización en la Nube y Cola Offline</div>
+          <p class="as-cfg-card-desc">Sincronización automática por clínica con MediSwift y respaldo inmediato fuera de línea cuando no hay internet.</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary cloud-status cloud-sin" id="cloud_status" onclick="abrirConfigNube()">Nube: verificar conexión</button>
-            <button type="button" class="as-cfg-btn" onclick="sincronizarYRecuperarNubeHistorial()">Recuperar expedientes desde la nube</button>
+            <button type="button" class="as-cfg-btn primary cloud-status cloud-sin" id="cloud_status" onclick="sincronizarYRecuperarNubeHistorial()">Sincronizar ahora con la nube</button>
+            <button type="button" class="as-cfg-btn" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' pendientes en cola':'Cola offline sincronizada'))">Procesar cola sin conexión</button>
           </div>
         </article>
 
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Respaldos de Seguridad e Importación (JSON)</div>
-          <p class="as-cfg-card-desc">Exporte un archivo de respaldo con todos los expedientes clínicos y preferencias locales para resguardar la información o migrar a una computadora nueva.</p>
+          <div class="as-cfg-card-title">Respaldo Local e Importación (JSON)</div>
+          <p class="as-cfg-card-desc">Descargue una copia local de los expedientes de la clínica activa o restaure un archivo de respaldo previo.</p>
           <div class="as-cfg-btn-grid">
             <button type="button" class="as-cfg-btn primary" onclick="exportarBackup()">Descargar respaldo JSON</button>
             <button type="button" class="as-cfg-btn" onclick="importarBackup()">Importar respaldo JSON</button>
-            <button type="button" class="as-cfg-btn success" onclick="restaurarExpedientesRecuperados()">Restaurar expedientes recuperados</button>
           </div>
         </article>
 
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Sincronización Fuera de Línea (Offline Outbox)</div>
-          <p class="as-cfg-card-desc">AcheSwift trabaja 100% offline-first. Los expedientes se guardan inmediatamente en este equipo y se sincronizan al restablecerse la red.</p>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' en cola':'Sync OK'))">Procesar cola offline</button>
-          </div>
-        </article>
-      </div>
-    </div>
-
-    <!-- PESTAÑA 5: Estación y Sistema -->
-    <div class="as-cfg-tab-pane" id="as_cfg_pane_sistema">
-      <div class="as-cfg-section-grid">
-        <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Rol Operativo de la Estación</div>
-          <p class="as-cfg-card-desc">Define qué permisos aplican en esta computadora: emisión médica con firma, recepción de admisiones o módulo de consulta.</p>
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:4px 0;">
-            <label style="font-size:11.5px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Rol activo de la estación:</label>
+          <div class="as-cfg-card-title">Rol Operativo de esta Computadora</div>
+          <p class="as-cfg-card-desc">Ajuste la vista operativa según el puesto de trabajo de esta estación.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin:4px 0;">
+            <label for="his_role_select" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Rol activo:</label>
             <select id="his_role_select" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12.5px;width:100%;max-width:320px;background:#fff;">
               <option value="medico">Médico (Edición y Firma)</option>
-              <option value="recepcion">Recepción (Admisión y Citas)</option>
-              <option value="admin">Administrador General</option>
-              <option value="lectura">Solo Lectura / Consulta</option>
+              <option value="recepcion">Recepción (Admisión y Sala de Espera)</option>
+              <option value="admin">Administración</option>
+              <option value="lectura">Solo Consulta</option>
             </select>
           </div>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="AcheHIS&&AcheHIS.openSearch()">Búsqueda global en el HIS</button>
-          </div>
         </article>
 
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Comandos Rápidos y Atajos de Teclado</div>
-          <p class="as-cfg-card-desc">Paleta de acciones rápidas con Ctrl+K. Asigne combinaciones de teclas personalizadas a cualquier función frecuente del expediente.</p>
+          <div class="as-cfg-card-title">Comandos Rápidos y Atajos (Ctrl+K)</div>
+          <p class="as-cfg-card-desc">Ejecute acciones frecuentes desde el teclado o asigne combinaciones rápidas personalizadas.</p>
           <p id="cfg_shortcuts_preview" style="font-size:11px;color:#64748b;margin:4px 0 8px;line-height:1.45;"></p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="abrirCommandPalette()">Abrir paleta de comandos (Ctrl+K)</button>
+            <button type="button" class="as-cfg-btn primary" onclick="abrirCommandPalette()">Paleta de comandos (Ctrl+K)</button>
             <button type="button" class="as-cfg-btn" onclick="abrirAsignarComandos()">Personalizar atajos</button>
-            <button type="button" class="as-cfg-btn" onclick="restaurarAtajosPorDefecto()">Restaurar atajos predeterminados</button>
-          </div>
-        </article>
-
-        <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Métricas de la Estación Clínica</div>
-          <p class="as-cfg-card-desc">Indicadores de actividad en este dispositivo clínico (documentos creados, firmas emitidas y estado de sincronización local).</p>
-          <div id="his_metrics" class="config-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"></div>
-        </article>
-
-        <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Verificación de Integridad del Sistema</div>
-          <p class="as-cfg-card-desc">Ejecuta pruebas automáticas de navegación, guardado, renderizado de membretes y velocidad para validar la estabilidad de la estación antes de la consulta.</p>
-          <p id="cfg_quality_last" style="font-size:11px;color:#64748b;margin:4px 0 8px;"></p>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="abrirQualitySuite()">Abrir verificador del sistema</button>
-            <button type="button" class="as-cfg-btn" onclick="ejecutarQualitySuiteFull()">Ejecutar verificación completa</button>
+            <button type="button" class="as-cfg-btn" onclick="restaurarAtajosPorDefecto()">Restaurar predeterminados</button>
           </div>
         </article>
       </div>
@@ -5781,24 +5471,6 @@ service cloud.firestore {
   </div>
 </div>
 
-<!-- Suite de calidad Oferta E -->
-<div class="qsuite-backdrop no-print" id="qsuite_backdrop" role="dialog" aria-modal="true" aria-labelledby="qsuite_title" aria-hidden="true" onclick="if(event.target===this)cerrarQualitySuite()">
-  <div class="qsuite-modal">
-    <header>
-      <h2 id="qsuite_title">Suite de calidad · Oferta E</h2>
-      <button type="button" onclick="cerrarQualitySuite()" aria-label="Cerrar suite de calidad">Cerrar</button>
-    </header>
-    <div class="qs-body">
-      <div class="qsuite-actions">
-        <button type="button" class="primary" onclick="ejecutarQualitySuiteFull()">Ejecutar todo</button>
-        <button type="button" onclick="ejecutarQualityPart('smoke')">Solo E2E smoke</button>
-        <button type="button" onclick="ejecutarQualityPart('a11y')">Solo a11y</button>
-        <button type="button" onclick="ejecutarQualityPart('perf')">Solo rendimiento</button>
-      </div>
-      <div id="qsuite_report" aria-live="polite"><p style="color:#64748b;font-size:13px;">Ejecute las pruebas para validar: buscar/navegar → documento → informe → atajos, accesibilidad y velocidad en este PC/tablet.</p></div>
-    </div>
-  </div>
-</div>
 
 <div class="historial-panel menu-section" id="historial_panel" data-menu-section="pacientes">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -5979,19 +5651,18 @@ service cloud.firestore {
 
   <!-- Se repiten en cada página al imprimir / PDF -->
   <div class="print-running-header">
-    <img src="./logo-mediswift.png" alt="MediSwift">
+    <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional">
     <div class="htitle" id="print_running_title">HISTORIA CLÍNICA</div>
   </div>
   <div class="print-running-footer">
-    <strong>Hospital Médica de la Ciudad</strong><br>
-    Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C. · Tel. 686 552 5220<br>
-    Confidencial
+    <strong>MediSwift Clinical Platform</strong><br>
+    Confidencial · Expediente Clínico
   </div>
 
 <div id="doc_hc" class="doc-panel">
   
   <div class="header">
-    <div class="logo-box"><img src="./logo-mediswift.png" alt="Logo Institucional MediSwift" style="height:98px;max-height:105px;width:auto;max-width:380px;object-fit:contain;"></div>
+    <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" style="height:98px;max-height:105px;width:auto;max-width:380px;object-fit:contain;background:transparent;"></div>
     <h2>HISTORIA CLÍNICA</h2>
   </div>
 
@@ -6526,10 +6197,8 @@ service cloud.firestore {
 
 
   <div class="doc-footer-static" style="margin-top:18px; padding-top:10px; border-top:1.5px solid #1F4E79; text-align:center; font-size:11px; color:#555;">
-    <div style="font-weight:700; margin-bottom:3px;">Hospital Médica de la Ciudad</div>
-    <div>Dirección: Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
-    <div>Teléfono: 686 552 5220</div>
-    <div style="margin-top:4px; font-size:10px; color:#777;">Confidencial</div>
+    <div style="font-weight:700; margin-bottom:3px;">MediSwift Clinical Platform</div>
+    <div style="margin-top:4px; font-size:10px; color:#777;">Confidencial · Expediente Clínico</div>
   </div>
 
 </div><!-- /doc_hc -->
@@ -6538,7 +6207,7 @@ service cloud.firestore {
 <div id="doc_evol" class="doc-panel" hidden>
 
   <div class="header">
-    <div class="logo-box"><img src="./logo-mediswift.png" alt="Logo Institucional MediSwift" id="ne_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;"></div>
+    <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="ne_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;background:transparent;"></div>
     <h2 class="ne-title">NOTA DE EVOLUCIÓN</h2>
   </div>
 
@@ -6656,9 +6325,8 @@ service cloud.firestore {
   </div>
 
   <div class="doc-footer-static">
-    <div style="font-weight:700;">Hospital Médica de la Ciudad</div>
-    <div>Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C. · Tel. 686 552 5220</div>
-    <div style="font-size:9px;color:#777;">Confidencial</div>
+    <div style="font-weight:700;">MediSwift Clinical Platform</div>
+    <div style="font-size:9px;color:#777;">Confidencial · Expediente Clínico</div>
   </div>
 
 </div><!-- /doc_evol -->
@@ -6666,9 +6334,9 @@ service cloud.firestore {
 <!-- DOCUMENTO: INTERCONSULTA MÉDICA (Formato Oficial) -->
 <div id="doc_interconsulta" class="doc-panel" hidden>
   <div class="header" style="text-align:center;border-bottom:2.5px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
-    <div class="logo-box"><img src="./logo-mediswift.png" alt="Logo Institucional MediSwift" id="ic_logo_img" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;"></div>
+    <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="ic_logo_img" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;background:transparent;"></div>
     <h2 style="color:#1F4E79;font-size:18px;letter-spacing:1px;margin:6px 0 2px;font-weight:800;text-transform:uppercase;">SOLICITUD FORMAL DE INTERCONSULTA</h2>
-    <div style="font-size:11px;color:#555;font-weight:600;">HOSPITAL MÉDICA DE LA CIUDAD — MEXICALI, B.C.</div>
+    <div style="font-size:11px;color:#555;font-weight:600;">MEDISWIFT CLINICAL PLATFORM</div>
   </div>
 
   <!-- SECCIÓN 1: DATOS GENERALES DEL PACIENTE Y LA CONSULTA -->
@@ -6809,8 +6477,7 @@ service cloud.firestore {
   </div>
 
   <div class="doc-footer-static" style="margin-top:16px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:10px;color:#555;">
-    <div style="font-weight:700;">Hospital Médica de la Ciudad — Mexicali, B.C.</div>
-    <div>Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C. · Teléfono: 686 552 5220</div>
+    <div style="font-weight:700;">MediSwift Clinical Platform</div>
     <div style="font-size:9px;color:#777;margin-top:2px;">SOLICITUD FORMAL DE INTERCONSULTA MÉDICA</div>
   </div>
 </div><!-- /doc_interconsulta -->
@@ -6820,11 +6487,11 @@ service cloud.firestore {
 <div id="doc_receta" class="doc-panel" hidden>
   <div class="header" style="text-align:center;border-bottom:2.5px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
     <div class="logo-box">
-      <img src="./logo-mediswift.png" alt="Logo Institucional MediSwift" id="rx_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;">
+      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="rx_logo_img" height="96" style="height:96px;max-height:102px;width:auto;max-width:360px;object-fit:contain;background:transparent;">
     </div>
     <div class="hospital-info" id="rx_hospital_info">
-      <h2 class="h-name" style="margin:4px 0 0;font-size:16pt;font-weight:700;color:#1F4E79;">HOSPITAL MÉDICA DE LA CIUDAD</h2>
-      <p class="h-sub" style="margin:2px 0 0;font-size:9.5pt;color:#555;">Mexicali, B.C. · Tel. 686 552 5220</p>
+      <h2 class="h-name" style="margin:4px 0 0;font-size:16pt;font-weight:700;color:#1F4E79;">MEDISWIFT CLINICAL PLATFORM</h2>
+      <p class="h-sub" style="margin:2px 0 0;font-size:9.5pt;color:#555;">Expediente Clínico Oficial</p>
     </div>
     <h2 class="ne-title" style="margin-top:10px;text-align:center;font-size:15pt;font-weight:800;color:#1F4E79;letter-spacing:1px;border-top:1px dashed #cbd5e1;padding-top:8px;">RECETA MÉDICA</h2>
   </div>
@@ -6913,9 +6580,8 @@ service cloud.firestore {
   </div>
 
   <div class="doc-footer-static" style="margin-top:20px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:9.5px;color:#555;">
-    <div style="font-weight:700;">Hospital Médica de la Ciudad — Mexicali, B.C.</div>
-    <div>Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C. · Teléfono: 686 552 5220</div>
-    <div style="font-size:8.5px;color:#777;margin-top:2px;">EXPEDIENTE CLÍNICO OFICIAL · RECETA MÉDICA CONFORME A ART. 28 COFEPRIS</div>
+    <div style="font-weight:700;">MediSwift Clinical Platform</div>
+    <div style="font-size:8.5px;color:#777;margin-top:2px;">EXPEDIENTE CLÍNICO OFICIAL · RECETA MÉDICA</div>
   </div>
 </div><!-- /doc_receta -->
 
@@ -7265,19 +6931,46 @@ service cloud.firestore {
 <div id="resumen_export_host" hidden aria-hidden="true" style="position:absolute;left:-9999px;top:0;width:800px;background:#fff;">
   <div id="print-area-resumen" style="padding:16px 18px;font-family:Arial,Helvetica,sans-serif;color:#222;font-size:12.5px;line-height:1.45;">
     <div class="header" style="text-align:center;border-bottom:2px solid #1F4E79;padding-bottom:8px;margin-bottom:12px;">
-      <div class="logo-box"><img id="rm_logo" src="./logo-mediswift.png" alt="Logo Institucional MediSwift" style="height:90px;max-height:98px;width:auto;max-width:340px;object-fit:contain;"></div>
+      <div class="logo-box"><img id="rm_logo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" style="height:90px;max-height:98px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
       <h2 style="color:#1F4E79;font-size:16px;letter-spacing:1px;margin:4px 0 0;">RESUMEN MÉDICO</h2>
     </div>
     <div id="rm_body" style="white-space:pre-wrap;"></div>
     <div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">
-      <div style="font-weight:700;margin-bottom:3px;">Hospital Médica de la Ciudad</div>
-      <div>Dirección: Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
-      <div>Teléfono: 686 552 5220</div>
+      <div style="font-weight:700;margin-bottom:3px;">MediSwift Clinical Platform</div>
       <div style="margin-top:4px;font-size:10px;color:#777;">Confidencial · SE OTORGA RESUMEN PARA LOS FINES QUE EL INTERESADO DISPONGA.</div>
     </div>
   </div>
 </div>
-
+<script>
+  // Hidratación síncrona en 0ms antes del primer pintado para que jamás parpadee otro logotipo o clínica
+  (function hydrateAcheBrandBeforePaint() {
+    try {
+      var b = typeof window.getAcheBootBranding === 'function' ? window.getAcheBootBranding() : null;
+      if (!b || !b.logoUrl) return;
+      var imgs = document.querySelectorAll('.print-running-header img, #doc_hc .logo-box img, #ne_logo_img, #ic_logo_img, #rx_logo_img, #rm_logo');
+      imgs.forEach(function (img) {
+        img.src = b.logoUrl;
+        img.alt = 'Logo ' + (b.name || 'Institucional');
+      });
+      var rxName = document.querySelector('#rx_hospital_info .h-name');
+      if (rxName && b.name) rxName.textContent = b.name.toUpperCase();
+      var rxSub = document.querySelector('#rx_hospital_info .h-sub');
+      if (rxSub) rxSub.textContent = [b.address, b.phone ? ('Tel. ' + b.phone) : ''].filter(Boolean).join(' · ') || 'Expediente Clínico Oficial';
+      var icSub = document.querySelector('#doc_interconsulta .header div[style*="font-size:11px"]');
+      if (icSub && b.name) icSub.textContent = [b.name.toUpperCase(), b.address].filter(Boolean).join(' — ');
+    } catch (e) {}
+  })();
+</script>
+<script src="./his-system.js"></script>
+<script src="./resumen-engine.js"></script>
+<script src="./consulta-flow.js"></script>
+<script src="./session-profile.js"></script>
+<script src="./hc-ped-rn.js"></script>
+<script src="./medicos-catalog.js"></script>
+<script src="./expediente-hub.js"></script>
+<script src="./instituciones-manager.js"></script>
+<script src="./farmacia-rx-engine.js"></script>
+<script src="./clinical-print-suite.js"></script>
 
 <script>
 /* ===== Menús desplegables del encabezado v1.4 ===== */
@@ -7640,7 +7333,9 @@ function updateNavChrome() {
 }
 
 function switchConfigTab(tabId) {
-  tabId = tabId || 'medico';
+  if (tabId === 'nube') tabId = 'sistema';
+  var validTabs = { hospital: 1, medico: 1, catalogos: 1, sistema: 1 };
+  if (!tabId || !validTabs[tabId]) tabId = 'hospital';
   document.querySelectorAll('.as-cfg-tab-btn').forEach(function(b) {
     var active = b.getAttribute('data-tab') === tabId;
     b.classList.toggle('active', active);
@@ -7658,11 +7353,12 @@ function irAConfiguracion() {
   try { cerrarPublicar(); } catch (e) {}
   try { cerrarNuevoDocumento(); } catch (e) {}
   if (setAppView('config')) {
-    toast('Configuración del sistema');
     try { if (typeof refreshConfigStats === 'function') refreshConfigStats(); } catch (e) {}
+    try { if (window.AcheInstituciones && typeof AcheInstituciones.refreshUI === 'function') AcheInstituciones.refreshUI(false); } catch (e) {}
+    try { if (typeof syncActiveThemeButtons === 'function') syncActiveThemeButtons(); } catch (e) {}
     try { if (window.AcheSession && typeof AcheSession.refreshConfigUi === 'function') AcheSession.refreshConfigUi(); } catch (e) {}
     try { if (window.AcheMedicos && typeof AcheMedicos.refreshConfigSummary === 'function') AcheMedicos.refreshConfigSummary(); } catch (e) {}
-    try { switchConfigTab(localStorage.getItem('ache_cfg_active_tab') || 'medico'); } catch (e) {}
+    try { switchConfigTab(localStorage.getItem('ache_cfg_active_tab') || 'hospital'); } catch (e) {}
   }
 }
 
@@ -8402,7 +8098,7 @@ function getMedicoSesion() {
     med_cedula: g('med_cedula') || '',
     med_caracter: g('med_caracter') || 'Médico General',
     med_firma: g('med_firma') || '',
-    med_estab: g('med_estab') || 'Hospital Médica de la Ciudad',
+    med_estab: g('med_estab') || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform'),
     med_dom: g('med_dom') || '',
     med_sello: g('med_sello') || '',
     med_fecha: g('med_fecha') || '',
@@ -9621,11 +9317,17 @@ function reiniciar() {
   toast(applied ? 'Paciente limpiado. Prellenados conservados.' : 'Formato reiniciado.');
 }
 
+function getUltimoFormKey() {
+  return typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().lsKey('hc_nom004_ultimo')
+    : 'hc_nom004_ultimo';
+}
+
 async function guardarLocal() {
   try {
     syncNombreCompleto();
-    storageSet('hc_nom004_ultimo', JSON.stringify(getFormData()));
-    // Siempre: historial local + Firebase hc_pacientes_global
+    storageSet(getUltimoFormKey(), JSON.stringify(getFormData()));
+    // Siempre: historial local + Firebase de la clínica activa
     await guardarYSincronizarNube({ silent: false });
   } catch (e) {
     alert('No se pudo guardar: ' + (e.message || e));
@@ -9635,7 +9337,7 @@ async function guardarLocal() {
 async function guardarLocalSilencioso() {
   try {
     syncNombreCompleto();
-    storageSet('hc_nom004_ultimo', JSON.stringify(getFormData()));
+    storageSet(getUltimoFormKey(), JSON.stringify(getFormData()));
     if (typeof guardarYSincronizarNube === 'function') {
       await guardarYSincronizarNube({ silent: true });
     }
@@ -9647,7 +9349,7 @@ window.guardarLocalSilencioso = guardarLocalSilencioso;
 
 function cargarLocal() {
   try {
-    const raw = storageGet('hc_nom004_ultimo');
+    const raw = storageGet(getUltimoFormKey());
     if (!raw) { toast('No hay guardado previo.'); return; }
     setFormData(JSON.parse(raw));
     if (typeof syncCIEFromTextarea === 'function') syncCIEFromTextarea();
@@ -10636,9 +10338,11 @@ async function buildCaratulaPdfBytes(meta = {}) {
   const darkTextColor = rgb(26 / 255, 26 / 255, 26 / 255);
   const mutedTextColor = rgb(100 / 255, 116 / 255, 139 / 255);
 
+  const activeBrandCaratula = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()) || { name: 'MediSwift Clinical Platform', address: '', phone: '' };
+  const caratulaSub = [activeBrandCaratula.address, activeBrandCaratula.phone ? ('Tel. ' + activeBrandCaratula.phone) : ''].filter(Boolean).join(' · ') || 'Expediente Clínico Oficial';
   page.drawRectangle({ x: 36, y: 720, width: 540, height: 3, color: primaryColor });
-  page.drawText('HOSPITAL MÉDICA DE LA CIUDAD', { x: 36, y: 735, size: 15, font: fontBold, color: primaryColor });
-  page.drawText('Mexicali, B.C. · Tel. 686 552 5220', { x: 36, y: 705, size: 9, font: fontRegular, color: mutedTextColor });
+  page.drawText(String(activeBrandCaratula.name || 'MediSwift Clinical Platform').toUpperCase().slice(0, 60), { x: 36, y: 735, size: 15, font: fontBold, color: primaryColor });
+  page.drawText(caratulaSub.slice(0, 90), { x: 36, y: 705, size: 9, font: fontRegular, color: mutedTextColor });
 
   page.drawText('PAQUETE DE ENTREGA DE EXPEDIENTE CLÍNICO', { x: 36, y: 650, size: 13, font: fontBold, color: primaryColor });
   page.drawRectangle({ x: 36, y: 638, width: 540, height: 1, color: primaryColor });
@@ -10756,7 +10460,7 @@ function exportarBackup() {
     const data = {
       version: 1,
       exportedAt: new Date().toISOString(),
-      hospital: 'Médica de la Ciudad',
+      hospital: (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform',
       historial: getHistorial(),
       cola: getColaRecepcion(),
       defaults: {
@@ -11740,10 +11444,14 @@ async function syncCloudHistorial() {
   let errors = 0;
   const entriesToMerge = [];
 
-  // 1. Obtener de hc_pacientes_global
+  const clinicCtx = typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext()
+    : { clinicId: 'mediswift-flagship', isMedicaCiudad: false, pacientesGlobalCol: 'mediswift_hc_pacientes_global', patientsCol: 'mediswift_patients', lsKey: (k) => k + ':mediswift-flagship' };
+
+  // 1. Obtener de colección global aislada por clínica
   try {
     const qGlobal = ctx.mods.query(
-      ctx.mods.collection(ctx.db, 'hc_pacientes_global'),
+      ctx.mods.collection(ctx.db, clinicCtx.pacientesGlobalCol),
       ctx.mods.orderBy('actualizado_server', 'desc'),
       ctx.mods.limit(400)
     );
@@ -11760,7 +11468,7 @@ async function syncCloudHistorial() {
     });
   } catch (e1) {
     try {
-      const snapGlobalAll = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, 'hc_pacientes_global'));
+      const snapGlobalAll = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, clinicCtx.pacientesGlobalCol));
       snapGlobalAll.forEach(d => {
         const raw = d.data() || {};
         if (!raw.id) raw.id = d.id;
@@ -11771,10 +11479,10 @@ async function syncCloudHistorial() {
     }
   }
 
-  // 2. Obtener de patients (Colección principal de MediSwift — requiere sesión autenticada no anónima)
+  // 2. Obtener de colección MediSwift aislada por clínica (requiere sesión autenticada no anónima)
   if (ctx.auth && ctx.auth.currentUser && !ctx.auth.currentUser.isAnonymous) {
   try {
-    const snapMedi = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, 'patients'));
+    const snapMedi = await ctx.mods.getDocs(ctx.mods.collection(ctx.db, clinicCtx.patientsCol));
     snapMedi.forEach(d => {
       try {
         const raw = d.data() || {};
@@ -11787,9 +11495,12 @@ async function syncCloudHistorial() {
   }
   }
 
-  // 3. Fusionar también expedientes del localStorage hc_historial_v1 y mediswift_patients si existen
+  // 3. Fusionar expedientes del localStorage ESTRICTAMENTE de la clínica activa (jamás cruzar otra clínica)
   try {
-    ['hc_historial_v1', 'hc_historial', 'mediswift_patients'].forEach(key => {
+    const scopedLocalKeys = clinicCtx.isMedicaCiudad
+      ? ['hc_historial_v1', 'hc_historial', 'mediswift_patients:medicaciudad']
+      : [clinicCtx.lsKey('hc_historial'), 'mediswift_patients:' + clinicCtx.clinicId];
+    scopedLocalKeys.forEach(key => {
       const stored = localStorage.getItem(key);
       if (stored) {
         const parsed = JSON.parse(stored);
@@ -12560,7 +12271,7 @@ async function generarInformeAseg(opts = {}) {
             INFORME MÉDICO OFICIAL DE ATENCIÓN Y RESUMEN CLÍNICO
           </div>
           <div style="font-size:9pt;color:#64748b;font-style:italic;">
-            Hospital Médica de la Ciudad · Mexicali, B.C.
+            ${escapeHtml((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform')}
           </div>
         </div>
 
@@ -12785,24 +12496,40 @@ let _cachedHistorial = null;
 function invalidateHistorialCache() {
   _cachedHistorial = null;
 }
+function getHistorialStorageKey() {
+  return typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().lsKey('hc_historial')
+    : 'hc_historial';
+}
+function getPapeleraStorageKey() {
+  return typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().lsKey('hc_papelera_v1')
+    : 'hc_papelera_v1';
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (!e || e.key === 'hc_historial') _cachedHistorial = null;
+    if (!e || !e.key || e.key.indexOf('hc_historial') === 0) _cachedHistorial = null;
   });
 }
 
 function getHistorial(forceRefresh) {
-  if (_cachedHistorial !== null && !forceRefresh) {
+  const clinicKey = getHistorialStorageKey();
+  if (_cachedHistorial !== null && _cachedHistorial._clinicKey === clinicKey && !forceRefresh) {
     return _cachedHistorial;
   }
+  const isMedica = typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().isMedicaCiudad
+    : false;
   try {
-    const raw = (typeof storageGet === 'function' ? storageGet('hc_historial') : null) ||
-      localStorage.getItem('hc_historial') ||
-      localStorage.getItem('hc_historial_v1') ||
-      (typeof storageGet === 'function' ? storageGet('hc_historial_v1') : null);
+    let raw = (typeof storageGet === 'function' ? storageGet(clinicKey) : null) || localStorage.getItem(clinicKey);
+    if (!raw && isMedica) {
+      raw = localStorage.getItem('hc_historial_v1') || (typeof storageGet === 'function' ? storageGet('hc_historial_v1') : null);
+    }
     if (raw) {
       const arr = JSON.parse(raw);
       if (Array.isArray(arr)) {
+        arr._clinicKey = clinicKey;
         _cachedHistorial = arr;
         return _cachedHistorial;
       }
@@ -12810,18 +12537,21 @@ function getHistorial(forceRefresh) {
   } catch (e) {
     console.warn('getHistorial parse error', e);
   }
-  if (!_cachedHistorial) _cachedHistorial = [];
+  const empty = [];
+  empty._clinicKey = clinicKey;
+  _cachedHistorial = empty;
   return _cachedHistorial;
 }
 
-/* ===== Papelera de expedientes (30 días, restaurable) ===== */
+/* ===== Papelera de expedientes (30 días, restaurable, aislada por clínica) ===== */
 const PAPELERA_KEY = 'hc_papelera_v1';
 const PAPELERA_DIAS = 30;
 const PAPELERA_MS = PAPELERA_DIAS * 24 * 60 * 60 * 1000;
 
 function getPapelera() {
   try {
-    const raw = (typeof storageGet === 'function' ? storageGet(PAPELERA_KEY) : null) || localStorage.getItem(PAPELERA_KEY);
+    const key = getPapeleraStorageKey();
+    const raw = (typeof storageGet === 'function' ? storageGet(key) : null) || localStorage.getItem(key);
     const arr = JSON.parse(raw || '[]');
     return Array.isArray(arr) ? arr : [];
   } catch (e) { return []; }
@@ -12829,34 +12559,36 @@ function getPapelera() {
 
 function setPapelera(arr) {
   try {
+    const key = getPapeleraStorageKey();
     const payload = JSON.stringify(Array.isArray(arr) ? arr : []);
-    if (typeof storageSet === 'function') storageSet(PAPELERA_KEY, payload);
-    else localStorage.setItem(PAPELERA_KEY, payload);
+    if (typeof storageSet === 'function') storageSet(key, payload);
+    else localStorage.setItem(key, payload);
   } catch (e) {
     console.warn('setPapelera', e);
   }
 }
 
 function setHistorialActivo(hist) {
-  _cachedHistorial = Array.isArray(hist) ? hist : [];
-  const payloadStr = JSON.stringify(_cachedHistorial);
-  let saved = false;
+  const clinicKey = getHistorialStorageKey();
+  const isMedica = typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().isMedicaCiudad
+    : false;
+  const cleanArr = Array.isArray(hist) ? hist.slice() : [];
+  cleanArr._clinicKey = clinicKey;
+  _cachedHistorial = cleanArr;
+  const payloadStr = JSON.stringify(cleanArr);
   try {
-    localStorage.removeItem('hc_historial_v1');
-    localStorage.setItem('hc_historial', payloadStr);
-    saved = true;
+    if (isMedica) localStorage.removeItem('hc_historial_v1');
+    localStorage.setItem(clinicKey, payloadStr);
   } catch (e) {
-    // Si excede la cuota de 5MB de localStorage, guardar los 120 expedientes más recientes sin duplicar clave
     try {
-      localStorage.removeItem('hc_historial_v1');
-      const compact = _cachedHistorial.slice(0, 120);
-      localStorage.setItem('hc_historial', JSON.stringify(compact));
-      saved = true;
+      if (isMedica) localStorage.removeItem('hc_historial_v1');
+      const compact = cleanArr.slice(0, 120);
+      localStorage.setItem(clinicKey, JSON.stringify(compact));
     } catch (e2) {
       try {
-        const ultraCompact = _cachedHistorial.slice(0, 50);
-        localStorage.setItem('hc_historial', JSON.stringify(ultraCompact));
-        saved = true;
+        const ultraCompact = cleanArr.slice(0, 50);
+        localStorage.setItem(clinicKey, JSON.stringify(ultraCompact));
       } catch (e3) {}
     }
   }
@@ -13504,7 +13236,7 @@ async function guardarYSincronizarNube(opts) {
     return { ok: false, reason: 'sin_nombre' };
   }
   try {
-    storageSet('hc_nom004_ultimo', JSON.stringify(entry.data || getFormData()));
+    storageSet(getUltimoFormKey(), JSON.stringify(entry.data || getFormData()));
   } catch (e) {}
 
   if (!silent) toast('☁ Guardando paciente en la nube…');
@@ -14372,7 +14104,8 @@ function generateSoapSummaryFromForm() {
   const cie = g('cie10') || g('cie') || '';
 
   // 1) Identificación + motivo
-  let intro = nombre + ', de ' + edadRaw + ' años de edad, acudió al servicio de urgencias de Médica de la Ciudad el ' + fecha;
+  const activeEstabSoap = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'la unidad médica';
+  let intro = nombre + ', de ' + edadRaw + ' años de edad, acudió al servicio de atención médica de ' + activeEstabSoap + ' el ' + fecha;
   if (motivo) intro += ' por ' + motivo.replace(/\.$/, '');
   intro += '.';
   paragraphs.push(intro);
@@ -14475,27 +14208,29 @@ function generarResumenMedico(mode) {
     // rellenar host con layout MediSwift simplificado
     const target = document.getElementById('print-area-resumen');
     const host = document.getElementById('resumen_export_host');
+    const instExport = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function') ? window.AcheInstituciones.getActive() : null;
+    const exportHospName = instExport ? (instExport.name || 'MediSwift Clinical Platform') : 'MediSwift Clinical Platform';
+    const exportFooter = instExport ? [instExport.address, instExport.phone ? ('Tel. ' + instExport.phone) : ''].filter(Boolean).join(' · ') : '';
     if (target) {
       target.innerHTML =
-        '<div style="text-align:center;border-bottom:2px solid #0077b6;padding-bottom:10px;margin-bottom:14px;">' +
+        '<div style="text-align:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">' +
         (document.getElementById('rm_logo') && document.getElementById('rm_logo').src
-          ? '<img src="' + document.getElementById('rm_logo').src + '" alt="Logo" style="height:52px;margin-bottom:6px;">'
+          ? '<img src="' + document.getElementById('rm_logo').src + '" alt="Logo" style="height:56px;margin-bottom:6px;background:transparent;object-fit:contain;">'
           : '') +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#0077b6;font-weight:700;letter-spacing:.4px;text-transform:uppercase;">Médica de la Ciudad — Mexicali, B.C.</div>' +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:13pt;font-weight:700;color:#1a2e4a;margin:10px 0 2px;">Resumen médico de atención</div>' +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#64748b;font-style:italic;">A quien corresponda</div></div>' +
+        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#1F4E79;font-weight:700;letter-spacing:.4px;text-transform:uppercase;">' + escapeHtml(exportHospName) + '</div>' +
+        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:13pt;font-weight:700;color:#0f172a;margin:8px 0 2px;">RESUMEN MÉDICO DE ATENCIÓN</div></div>' +
         '<div style="font-family:Segoe UI,Arial,sans-serif;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;padding:12px 16px;margin-bottom:16px;font-size:11pt;">' +
         '<div><span style="color:#64748b;font-weight:600;">Nombre completo: </span><b>' + escapeHtml(nombre) + '</b></div>' +
         '<div><span style="color:#64748b;font-weight:600;">Edad: </span><b>' + escapeHtml(edad) + ' años</b></div>' +
         '<div><span style="color:#64748b;font-weight:600;">Fecha de atención: </span><b>' + escapeHtml(fechaAt) + '</b></div></div>' +
         soapSummaryToHtml(paragraphs) +
         (medNombre
-          ? ('<div style="margin-top:36px;text-align:center;"><div style="border-top:1px solid #1a2e4a;width:300px;margin:40px auto 0;"></div>' +
+          ? ('<div style="margin-top:36px;text-align:center;"><div style="border-top:1.5px solid #1F4E79;width:260px;margin:40px auto 0;"></div>' +
             '<div style="font-weight:700;margin-top:6px;">' + escapeHtml(medNombre) + '</div>' +
             (medCed ? '<div style="font-size:10pt;color:#334155;">Cédula: ' + escapeHtml(medCed) + '</div>' : '') +
             '<div style="font-size:9pt;color:#64748b;">' + escapeHtml(medEsp) + '</div></div>')
           : '') +
-        '<div style="margin-top:20px;text-align:center;font-size:8pt;color:#94a3b8;">Cuidamos la vida — Urgencias 24 hrs · Av. Fco. I. Madero #714, Primera, Mexicali</div>';
+        '<div style="margin-top:20px;text-align:center;font-size:8pt;color:#64748b;">' + escapeHtml(exportHospName) + (exportFooter ? ' · ' + escapeHtml(exportFooter) : '') + '</div>';
     }
     if (host) host.hidden = false;
     const opt = {
@@ -15232,92 +14967,42 @@ let currentThemeConfig = {
   font: 'inter_outfit'
 };
 
-function abrirCustomizadorTema() {
-  setOverlayOpen('theme_customizer_modal', true);
-  inicializarDisenadorHospital();
+function abrirCustomizadorTema(tab) {
+  if (typeof window.abrirCentroFormato === 'function') {
+    window.abrirCentroFormato(tab || 'logo');
+  }
 }
 
 function cerrarCustomizadorTema() {
-  setOverlayOpen('theme_customizer_modal', false);
-}
-
-function inicializarDisenadorHospital() {
-  try {
-    const inst = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function')
-      ? window.AcheInstituciones.getActive()
-      : null;
-    if (inst) {
-      const nameEl = document.getElementById('designer_inst_name');
-      if (nameEl) nameEl.value = inst.name || '';
-      const addrEl = document.getElementById('designer_inst_address');
-      if (addrEl) addrEl.value = inst.address || '';
-      const cluesEl = document.getElementById('designer_inst_clues');
-      if (cluesEl) cluesEl.value = inst.clues || 'BCSMS000720';
-      const logoEl = document.getElementById('designer_logo_url');
-      if (logoEl) logoEl.value = inst.logoUrl || '';
-      const colorEl = document.getElementById('designer_accent_color');
-      if (colorEl) colorEl.value = inst.accentColor || '#0B2F64';
-      const hexEl = document.getElementById('designer_accent_hex');
-      if (hexEl) hexEl.value = inst.accentColor || '#0B2F64';
-      const marginEl = document.getElementById('designer_paper_margin');
-      if (marginEl) marginEl.value = inst.paperMargin || 'normal';
-      const topEl = document.getElementById('designer_top_margin');
-      if (topEl) topEl.value = inst.topMarginMm || 35;
-      actualizarPreviaFormatoHospital();
-    }
-  } catch (e) {}
-}
-
-function actualizarPreviaFormatoHospital() {
-  const name = document.getElementById('designer_inst_name')?.value || 'MediSwift Clinical Platform';
-  const color = document.getElementById('designer_accent_color')?.value || '#0B2F64';
-  const hex = document.getElementById('designer_accent_hex');
-  if (hex && hex.value !== color) hex.value = color;
-  const addr = document.getElementById('designer_inst_address')?.value || '';
-  const clues = document.getElementById('designer_inst_clues')?.value || 'BCSMS000720';
-  const logo = document.getElementById('designer_logo_url')?.value || './logo-mediswift.png';
-
-  const pvName = document.getElementById('designer_pv_name');
-  if (pvName) {
-    pvName.textContent = name;
-    pvName.style.color = color;
+  if (typeof window.closeFormatModal === 'function') {
+    window.closeFormatModal();
   }
-  const pvLogo = document.getElementById('designer_pv_logo');
-  if (pvLogo && logo) pvLogo.src = logo;
-  const pvAddr = document.getElementById('designer_pv_addr');
-  if (pvAddr) pvAddr.textContent = (addr ? addr + ' · ' : '') + 'CLUES: ' + clues;
 }
 
-function cargarLogoArchivo(input) {
-  if (input.files && input.files[0]) {
-    const reader = new FileReader();
-    reader.onload = function (e) {
-      const urlBox = document.getElementById('designer_logo_url');
-      if (urlBox) urlBox.value = e.target.result;
-      actualizarPreviaFormatoHospital();
-    };
-    reader.readAsDataURL(input.files[0]);
-  }
+function syncActiveThemeButtons() {
+  const activeKey = (currentThemeConfig && currentThemeConfig.palette) || 'azul';
+  document.querySelectorAll('.cfg-theme-btn').forEach(btn => {
+    const isAct = btn.getAttribute('data-palette') === activeKey;
+    btn.classList.toggle('primary', isAct);
+  });
 }
 
 function simularTema(paletteKey) {
-  currentThemeConfig.palette = paletteKey;
-  aplicarEstilosTema(paletteKey, currentThemeConfig.font);
-  document.querySelectorAll('.theme-card-option').forEach(el => {
-    el.style.border = '1px solid #cbd5e1';
-  });
-  const sel = document.getElementById('theme_opt_' + paletteKey);
-  if (sel) sel.style.border = '2px solid #1F4E79';
+  currentThemeConfig.palette = paletteKey || 'azul';
+  aplicarEstilosTema(currentThemeConfig.palette, currentThemeConfig.font || 'inter_outfit');
+  syncActiveThemeButtons();
 }
 
-function simularTipografia(fontKey) {
-  currentThemeConfig.font = fontKey;
-  aplicarEstilosTema(currentThemeConfig.palette, fontKey);
+function aplicarYGuardarTemaMarco(paletteKey) {
+  simularTema(paletteKey);
+  try { localStorage.setItem('hc_theme_config', JSON.stringify(currentThemeConfig)); } catch (e) {}
+  toast('Tema visual aplicado');
 }
+window.aplicarYGuardarTemaMarco = aplicarYGuardarTemaMarco;
+window.syncActiveThemeButtons = syncActiveThemeButtons;
 
 function aplicarEstilosTema(paletteKey, fontKey) {
   const root = document.documentElement;
-
   if (paletteKey === 'teal') {
     root.style.setProperty('--blue', '#0f766e');
     root.style.setProperty('--blue2', '#0d9488');
@@ -15343,61 +15028,13 @@ function aplicarEstilosTema(paletteKey, fontKey) {
     document.body.style.background = '#f1f5f9';
     document.body.style.color = '#0f172a';
   }
-
-  if (fontKey === 'montserrat_roboto') {
-    document.body.style.fontFamily = "'Roboto', sans-serif";
-    document.querySelectorAll('h1, h2, h3, .toolbar-brand h1').forEach(el => {
-      el.style.fontFamily = "'Montserrat', sans-serif";
-    });
-  } else if (fontKey === 'jakarta') {
-    document.body.style.fontFamily = "'Plus Jakarta Sans', sans-serif";
-    document.querySelectorAll('h1, h2, h3, .toolbar-brand h1').forEach(el => {
-      el.style.fontFamily = "'Plus Jakarta Sans', sans-serif";
-    });
-  } else {
-    document.body.style.fontFamily = "'Inter', sans-serif";
-    document.querySelectorAll('h1, h2, h3, .toolbar-brand h1').forEach(el => {
-      el.style.fontFamily = "'Outfit', sans-serif";
-    });
-  }
-}
-
-function guardarTemaSeleccionado() {
-  localStorage.setItem('hc_theme_config', JSON.stringify(currentThemeConfig));
-
-  // Guardar configuración del diseñador de formatos por hospital
-  try {
-    const instName = document.getElementById('designer_inst_name')?.value;
-    if (instName && window.AcheInstituciones && typeof window.AcheInstituciones.getInstitutions === 'function') {
-      const list = window.AcheInstituciones.getInstitutions();
-      const activeRef = window.AcheInstituciones.getActive();
-      const active = (activeRef && list.find(x => x.id === activeRef.id)) || list[0];
-      if (active) {
-        active.name = instName;
-        active.address = document.getElementById('designer_inst_address')?.value || active.address;
-        active.clues = document.getElementById('designer_inst_clues')?.value || active.clues;
-        active.logoUrl = document.getElementById('designer_logo_url')?.value || active.logoUrl;
-        active.accentColor = document.getElementById('designer_accent_color')?.value || '#0B2F64';
-        active.paperMargin = document.getElementById('designer_paper_margin')?.value || 'normal';
-        active.topMarginMm = Number(document.getElementById('designer_top_margin')?.value) || 0;
-        localStorage.setItem('ache_swift_institutions_v1', JSON.stringify(list));
-        if (typeof window.AcheInstituciones.refreshUI === 'function') {
-          window.AcheInstituciones.refreshUI(false);
-        }
-      }
-    }
-  } catch (e) {
-    console.error(e);
-  }
-
-  cerrarCustomizadorTema();
-  toast('Tema, tipografía y formato de impresión institucional guardados');
+  syncActiveThemeButtons();
 }
 
 function restablecerTemaPredeterminado() {
   currentThemeConfig = { palette: 'azul', font: 'inter_outfit' };
   aplicarEstilosTema('azul', 'inter_outfit');
-  localStorage.removeItem('hc_theme_config');
+  try { localStorage.removeItem('hc_theme_config'); } catch (e) {}
   toast('Tema restablecido al predeterminado');
 }
 
@@ -15492,7 +15129,7 @@ function programarAutoguardado() {
     try {
       syncNombreCompleto();
       const data = getFormData();
-      storageSet('hc_nom004_ultimo', JSON.stringify(data));
+      storageSet(getUltimoFormKey(), JSON.stringify(data));
       // Multi-PC: cada cambio del formulario sube a la nube (si hay nombre)
       const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ')).trim();
       if (nombre && nombre.length >= 3) {
@@ -15536,7 +15173,7 @@ function flushAutoguardado() {
   try {
     syncNombreCompleto();
     const data = getFormData();
-    storageSet('hc_nom004_ultimo', JSON.stringify(data));
+    storageSet(getUltimoFormKey(), JSON.stringify(data));
     const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ')).trim();
     if (nombre && nombre.length >= 3 && typeof saveToHistorial === 'function') {
       const entry = saveToHistorial();
@@ -15713,7 +15350,7 @@ function iniciarAutoguardado() {
       // Belt-and-suspenders local snapshot when flush did not error
       if (flushResult !== 'error') {
         syncNombreCompleto();
-        storageSet('hc_nom004_ultimo', JSON.stringify(getFormData()));
+        storageSet(getUltimoFormKey(), JSON.stringify(getFormData()));
       }
       // Warn ONLY when local flush failed
       if (flushResult === 'error') {
@@ -15855,6 +15492,16 @@ const FB_AUTH_KEY = 'hc_firebase_auth';
 const COLA_LIMIT = 100;
 const FB_VERSION = '10.14.1';
 const FB_COLLECTION = 'cola_recepcion';
+function getColaStorageKey() {
+  return typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().lsKey(COLA_KEY)
+    : COLA_KEY;
+}
+function getColaCloudCollection() {
+  return typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().colaCol
+    : FB_COLLECTION;
+}
 
 /** @type {'sin_config'|'offline'|'conectado'|'error'|'conectando'} */
 let cloudStatus = 'sin_config';
@@ -15867,12 +15514,12 @@ let cloudColaCache = null; // última cola desde Firestore (si conectado)
 let cloudReadyPromise = null;
 
 function getColaRecepcion() {
-  try { return JSON.parse(localStorage.getItem(COLA_KEY) || '[]'); }
+  try { return JSON.parse(localStorage.getItem(getColaStorageKey()) || '[]'); }
   catch (e) { return []; }
 }
 function setColaRecepcion(arr) {
   const limited = Array.isArray(arr) ? arr.slice(0, COLA_LIMIT) : [];
-  localStorage.setItem(COLA_KEY, JSON.stringify(limited));
+  localStorage.setItem(getColaStorageKey(), JSON.stringify(limited));
 }
 
 function sameColaId(a, b) {
@@ -16380,8 +16027,11 @@ function startSettingsListenerIfNeeded() {
       } catch (e) { console.warn(e); }
     }, (err) => console.warn('settings aseg listener', err));
 
-    // Catálogo médicos firmantes
-    const unsubMed = mods.onSnapshot(mods.doc(db, 'settings', 'hc_medicos_catalog'), (snap) => {
+    // Catálogo médicos firmantes (aislado por clínica activa)
+    const medDocId = typeof window.getAcheClinicContext === 'function'
+      ? window.getAcheClinicContext().medicosDocId
+      : 'hc_medicos_catalog';
+    const unsubMed = mods.onSnapshot(mods.doc(db, 'settings', medDocId), (snap) => {
       try {
         const exists = snap && (typeof snap.exists === 'function' ? snap.exists() : snap.exists);
         if (!exists) return;
@@ -16509,7 +16159,7 @@ function refreshCloudApiDashboard() {
   const show = cloudSecretsVisible;
   const lines = [
     'Estado UI: ' + (cloudStatus || '—') + (navigator.onLine ? ' · online' : ' · offline'),
-    'Colección: ' + (typeof FB_COLLECTION !== 'undefined' ? FB_COLLECTION : 'cola_recepcion'),
+    'Colección: ' + getColaCloudCollection(),
     'SDK Firebase: ' + (typeof FB_VERSION !== 'undefined' ? FB_VERSION : '—'),
     'projectId: ' + (cfg.projectId || '— no configurado —'),
     'authDomain: ' + (cfg.authDomain || '—'),
@@ -16549,7 +16199,7 @@ function copiarResumenNube() {
   const cfg = getFirebaseConfigStored() || {};
   const auth = getFirebaseAuthStored();
   const txt = [
-    'HC Médica de la Ciudad — resumen nube (sin secretos)',
+    ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform') + ' — resumen nube (sin secretos)',
     'projectId: ' + (cfg.projectId || '—'),
     'authDomain: ' + (cfg.authDomain || '—'),
     'colección: cola_recepcion',
@@ -16666,48 +16316,16 @@ function openCloudAdminPanel() {
 }
 
 async function abrirConfigNube() {
-  setOverlayOpen('cloud_modal', true);
-
-  // Si ya está desbloqueado (sesión o “recordar 30 días”), ir directo al panel admin
-  if (isCloudAdminUnlocked()) {
-    openCloudAdminPanel();
-    return;
-  }
-
-  // Recepción sin sesión admin: solo estado + acceso administrador
-  if (esPcRecepcion()) {
-    const cfg = getFirebaseConfigStored();
-    const box = document.getElementById('cloud_status_readonly');
-    if (box) {
-      const st = cloudStatus === 'conectado' ? 'Conectado' : (cloudStatus === 'sin_config' ? 'Sin configurar' : (cloudStatus || '—'));
-      box.textContent = st + (cfg && cfg.projectId ? ' · ' + cfg.projectId : '');
+  try {
+    if (typeof sincronizarYRecuperarNubeHistorial === 'function') {
+      await sincronizarYRecuperarNubeHistorial();
+      return;
     }
-    showCloudModalPanels('recepcion');
-    return;
-  }
-
-  // Si no hay hash local, intentar recuperar de la nube (misma contraseña del proyecto)
-  if (!hasCloudAdminPass() && getFirebaseConfigStored()) {
-    toast('Sincronizando credencial admin…');
-    await pullAdminPassHashFromCloud();
-  }
-
-  if (!hasCloudAdminPass()) {
-    // Primera vez en todo el proyecto / este equipo
-    showCloudModalPanels('setup');
-    setTimeout(() => document.getElementById('cloud_admin_pass_new')?.focus(), 50);
-  } else {
-    // Ya existe contraseña: solo desbloquear para cambios de admin
-    showCloudModalPanels('login');
-    const err = document.getElementById('cloud_gate_err');
-    if (err) err.style.display = 'none';
-    setTimeout(() => document.getElementById('cloud_admin_pass_in')?.focus(), 50);
-  }
+  } catch (e) {}
+  toast(navigator.onLine ? 'Nube Firebase activa y sincronizada' : 'Modo sin conexión activo · los cambios se guardan localmente');
 }
 
-function cerrarConfigNube() {
-  setOverlayOpen('cloud_modal', false);
-}
+function cerrarConfigNube() {}
 window.cerrarConfigNube = cerrarConfigNube;
 
 function borrarConfigNube() {
@@ -16841,7 +16459,7 @@ function normalizeColaDoc(raw, docId) {
     export_data: raw.export_data || null,
     informe_tipo: raw.informe_tipo || '',
     medico: raw.medico || '',
-    hospital: raw.hospital || 'Médica de la Ciudad',
+    hospital: raw.hospital || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform'),
     nota: raw.nota || '',
     _fromCloud: true
   };
@@ -17004,7 +16622,7 @@ async function probarConexionNube() {
         }
       }
       // lectura simple de la colección (vacía también es OK)
-      const q = mods.query(mods.collection(db, FB_COLLECTION), mods.limit(1));
+      const q = mods.query(mods.collection(db, getColaCloudCollection()), mods.limit(1));
       await mods.getDocs(q);
       toast('✅ Conexión OK a proyecto “' + cfg.projectId + '”. Ya puedes Guardar y conectar.');
     } finally {
@@ -17082,11 +16700,14 @@ function startPacientesListenerIfNeeded() {
         try { setCloudStatus('conectado'); } catch (e) {}
       }
     };
+    const clinicCtx = typeof window.getAcheClinicContext === 'function'
+      ? window.getAcheClinicContext()
+      : { pacientesGlobalCol: 'mediswift_hc_pacientes_global', patientsCol: 'mediswift_patients' };
     const onErr = (err) => {
       console.warn('pacientesUnsub error', err);
       try {
         pacientesUnsub = mods.onSnapshot(
-          mods.collection(db, 'hc_pacientes_global'),
+          mods.collection(db, clinicCtx.pacientesGlobalCol),
           applySnap,
           (e2) => console.warn('pacientesUnsub fallback', e2)
         );
@@ -17094,7 +16715,7 @@ function startPacientesListenerIfNeeded() {
     };
     try {
       const q = mods.query(
-        mods.collection(db, 'hc_pacientes_global'),
+        mods.collection(db, clinicCtx.pacientesGlobalCol),
         mods.orderBy('actualizado_server', 'desc'),
         mods.limit(400)
       );
@@ -17103,11 +16724,11 @@ function startPacientesListenerIfNeeded() {
       onErr(e);
     }
 
-    // Listener en tiempo real para MediSwift (/patients — solo usuario autenticado no anónimo)
+    // Listener en tiempo real para MediSwift aislado por clínica (solo usuario autenticado no anónimo)
     if (typeof fbAuth !== 'undefined' && fbAuth && fbAuth.currentUser && !fbAuth.currentUser.isAnonymous) {
     try {
       pacientesMediUnsub = mods.onSnapshot(
-        mods.collection(db, 'patients'),
+        mods.collection(db, clinicCtx.patientsCol),
         (snap) => {
           const mediEntries = [];
           snap.forEach(d => {
@@ -17220,7 +16841,11 @@ async function syncPatientToCloud(entry, opts) {
       actualizado_server: mods.serverTimestamp(),
       guardado_local: entry.guardado_local || new Date().toISOString()
     };
-    await mods.setDoc(mods.doc(db, 'hc_pacientes_global', docId), payload, { merge: true });
+    const clinicCtxSync = typeof window.getAcheClinicContext === 'function'
+      ? window.getAcheClinicContext()
+      : { clinicId: 'mediswift-flagship', pacientesGlobalCol: 'mediswift_hc_pacientes_global', patientsCol: 'mediswift_patients' };
+    payload.clinicId = clinicCtxSync.clinicId;
+    await mods.setDoc(mods.doc(db, clinicCtxSync.pacientesGlobalCol, docId), payload, { merge: true });
 
     if (document.documentElement.classList.contains('embed-hc')) {
       return { ok: true, embed: true };
@@ -17279,7 +16904,7 @@ async function syncPatientToCloud(entry, opts) {
         lastModifiedAt: new Date().toISOString()
       };
       if (typeof fbAuth !== 'undefined' && fbAuth && fbAuth.currentUser && !fbAuth.currentUser.isAnonymous) {
-        await mods.setDoc(mods.doc(db, 'patients', docId), mediDoc, { merge: true });
+        await mods.setDoc(mods.doc(db, clinicCtxSync.patientsCol, docId), mediDoc, { merge: true });
       }
     } catch (eMed) {
       // Silenciar cuando la sesión es local/anónima y usa hc_workspaces
@@ -17307,7 +16932,7 @@ function startColaListenerIfNeeded() {
   // Listener activo siempre que haya config (sirve a médico y recepción)
   ensureFirebase().then(({ db, mods }) => {
     const q = mods.query(
-      mods.collection(db, FB_COLLECTION),
+      mods.collection(db, getColaCloudCollection()),
       mods.orderBy('publicado', 'desc'),
       mods.limit(COLA_LIMIT)
     );
@@ -17364,11 +16989,12 @@ async function publishToFirestore(entry) {
     export_data: entry.export_data || null,
     informe_tipo: entry.informe_tipo || '',
     medico: entry.medico || '',
-    hospital: entry.hospital || 'Médica de la Ciudad',
+    hospital: entry.hospital || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform'),
+    clinicId: typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : 'mediswift-flagship',
     nota: entry.nota || '',
     publicado_server: mods.serverTimestamp()
   };
-  await mods.setDoc(mods.doc(db, FB_COLLECTION, id), payload, { merge: true });
+  await mods.setDoc(mods.doc(db, getColaCloudCollection(), id), payload, { merge: true });
   return true;
 }
 
@@ -17376,7 +17002,7 @@ async function updateEstadoFirestore(id, estado) {
   const ctx = await ensureFirebase();
   if (!ctx) return false;
   const { db, mods } = ctx;
-  await mods.updateDoc(mods.doc(db, FB_COLLECTION, String(id)), {
+  await mods.updateDoc(mods.doc(db, getColaCloudCollection(), String(id)), {
     estado: estado,
     actualizado_server: mods.serverTimestamp()
   });
@@ -17687,7 +17313,7 @@ async function confirmarPublicar() {
       entry.informe_tipo = informeTipo;
     }
     entry.medico = medNombre || entry.medico || '';
-    entry.hospital = entry.hospital || 'Médica de la Ciudad';
+    entry.hospital = entry.hospital || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform');
     entry.nota = listo ? 'HC/informe terminado por médico' : (entry.nota || '');
     if (entry.estado === 'entregado' || entry.estado === 'impreso') entry.estado = 'pendiente';
     else if (!entry.estado) entry.estado = 'pendiente';
@@ -17706,7 +17332,7 @@ async function confirmarPublicar() {
       export_data: exportData,
       informe_tipo: informeTipo,
       medico: medNombre,
-      hospital: 'Médica de la Ciudad',
+      hospital: (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform',
       nota: listo ? 'HC/informe terminado por médico' : ''
     };
   }
@@ -18548,6 +18174,8 @@ function initMediSwiftBridge() {
       mediSwiftBridgeChannel.onmessage = (event) => {
         const msg = event.data;
         if (msg && msg.type === 'MEDISWIFT_PATIENT_UPDATED' && msg.payload) {
+          const activeCid = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : '';
+          if (msg.tenantId && activeCid && msg.tenantId !== activeCid) return;
           cargarPayloadMediSwift(msg.payload, { silent: true, source: 'broadcast' });
         }
       };
@@ -18757,6 +18385,59 @@ function emitirSincronizacionMediSwift(opts) {
   }
 }
 
+window.onAcheClinicSessionSwitched = function (newRawId, prevRawId) {
+  try {
+    _cachedHistorial = null;
+    cloudColaCache = null;
+    currentDocHistorialId = null;
+    selectedPatientKey = null;
+    if (typeof settingsUnsub === 'function') {
+      try { settingsUnsub(); } catch (e) {}
+      settingsUnsub = null;
+    }
+    if (typeof stopColaListener === 'function') stopColaListener();
+
+    // Limpiar la hoja clínica actual y cargar progreso de la nueva clínica (si existe) para no dejar pacientes previos en pantalla
+    const savedClinicRaw = storageGet(getUltimoFormKey());
+    if (savedClinicRaw) {
+      try { setFormData(JSON.parse(savedClinicRaw)); } catch (e) {}
+    } else {
+      document.querySelectorAll('#print-area input:not([name="med_estab"]):not([name="med_dom"]):not([name="med_caracter"]), #print-area textarea').forEach((el) => {
+        if (el.type === 'checkbox' || el.type === 'radio') el.checked = false;
+        else el.value = '';
+      });
+      const fh = document.querySelector('[name="fecha_hc"]');
+      if (fh && typeof localISODate === 'function') fh.value = localISODate();
+    }
+
+    if (window.AcheMedicos && typeof window.AcheMedicos.reloadForActiveClinic === 'function') {
+      window.AcheMedicos.reloadForActiveClinic();
+    }
+    if (window.AcheFarmacia && typeof window.AcheFarmacia.reloadForActiveClinic === 'function') {
+      window.AcheFarmacia.reloadForActiveClinic();
+    }
+    if (window.AcheHIS && typeof window.AcheHIS.refresh === 'function') {
+      window.AcheHIS.refresh();
+    }
+    try { renderHistorialPanel(); } catch (e) {}
+    try { refreshPatientPanel(); } catch (e) {}
+    try { renderColaRecepcion(); } catch (e) {}
+
+    // Reconectar listeners en tiempo real hacia las colecciones aisladas de la nueva clínica
+    try { startSettingsListenerIfNeeded(); } catch (e) {}
+    try { startColaListenerIfNeeded(); } catch (e) {}
+    if (typeof syncCloudHistorial === 'function' && navigator.onLine) {
+      syncCloudHistorial().then((n) => {
+        if (n > 0) {
+          try { renderHistorialPanel(); } catch (e) {}
+        }
+      }).catch(() => {});
+    }
+  } catch (errSw) {
+    console.warn('[Ache-Swift onAcheClinicSessionSwitched]', errSw);
+  }
+};
+
 window.initMediSwiftBridge = initMediSwiftBridge;
 window.cargarPayloadMediSwift = cargarPayloadMediSwift;
 window.emitirSincronizacionMediSwift = emitirSincronizacionMediSwift;
@@ -18781,20 +18462,19 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     scheduleIdle(() => {
       try {
+        ensureAcheSwiftFirebaseConfig();
+        const isMedica = typeof window.getAcheClinicContext === 'function' && window.getAcheClinicContext().isMedicaCiudad;
         const localN = (typeof getHistorial === 'function' ? getHistorial() : []).length;
-        if (localN === 0) {
+        if (isMedica && localN === 0) {
           fetchRecoveredBackup().then(emb => {
             if (emb && emb.historial && emb.historial.length) {
               const currentN = (typeof getHistorial === 'function' ? getHistorial() : []).length;
-              if (currentN === 0) {
+              if (currentN === 0 && window.getAcheClinicContext().isMedicaCiudad) {
                 applyHistorialBackupData(emb, 'reemplazar');
-                ensureAcheSwiftFirebaseConfig();
                 try { if (typeof renderHistorial === 'function') renderHistorial(); } catch(e){}
               }
             }
           }).catch(e => console.warn('auto recover fetch', e));
-        } else {
-          ensureAcheSwiftFirebaseConfig();
         }
       } catch (e) { console.warn('auto recover', e); }
     });
@@ -19115,22 +18795,17 @@ function getCommandDefs() {
     { id: 'apply-prefill', label: 'Aplicar prefill guardado', assignable: true, run: () => { irADocumentoActivo(); aplicarDefaults(); toast('Prefill aplicado'); } },
     { id: 'lang', label: 'Mejorar redacción (IA discreta)', assignable: true, run: () => { if (typeof mejorarRedaccionDiscreta === 'function') mejorarRedaccionDiscreta(); } },
     { id: 'neg', label: 'Rellenar NEG en vacíos', assignable: true, run: () => { irADocumentoActivo(); rellenarVacios(); } },
-    { id: 'nube', label: 'Configuración de nube', assignable: true, run: () => abrirConfigNube() },
-    { id: 'sync', label: 'Recuperar expedientes (nube)', assignable: true, run: () => sincronizarYRecuperarNubeHistorial() },
-    { id: 'pin', label: 'Cambiar PIN de acceso', assignable: true, run: () => abrirConfigPINHospital() },
-    { id: 'tema', label: 'Tema y tipografías', assignable: true, run: () => abrirCustomizadorTema() },
-    { id: 'aseg', label: 'Aseguradoras y plantillas', assignable: true, run: () => abrirGestorAseguradoras() },
-    { id: 'pdf', label: 'Cargar plantillas PDF', assignable: true, run: () => cargarPlantillas() },
-    { id: 'bak', label: 'Exportar respaldo JSON', assignable: true, run: () => exportarBackup() },
-    { id: 'lock', label: 'Bloquear pantalla', assignable: true, run: () => bloquearSesionHospital() },
+    { id: 'sync', label: 'Sincronizar expedientes con la nube', assignable: true, run: () => sincronizarYRecuperarNubeHistorial() },
+    { id: 'tema', label: 'Identidad, logotipo y formato de impresión', assignable: true, run: () => { if (window.abrirCentroFormato) window.abrirCentroFormato('logo'); } },
+    { id: 'aseg', label: 'Aseguradoras y plantillas oficiales', assignable: true, run: () => abrirGestorAseguradoras() },
+    { id: 'pdf', label: 'Cargar plantillas PDF (Quálitas / CHUBB)', assignable: true, run: () => cargarPlantillas() },
+    { id: 'bak', label: 'Descargar respaldo JSON de la clínica', assignable: true, run: () => exportarBackup() },
     { id: 'modo', label: 'Alternar consulta rápida / completa', assignable: true, run: () => { irADocumentoActivo(); toggleModoClinico(); } },
     { id: 'clean', label: 'Limpiar campos del documento', assignable: true, run: () => { irADocumentoActivo(); reiniciar(); } },
     { id: 'undo', label: 'Deshacer edición', assignable: true, run: () => { if (typeof undoEdit === 'function') undoEdit(); } },
     { id: 'redo', label: 'Rehacer edición', assignable: true, run: () => { if (typeof redoEdit === 'function') redoEdit(); } },
-    { id: 'assign', label: 'Asignar / personalizar atajos', assignable: true, run: () => abrirAsignarComandos() },
-    { id: 'quality', label: 'Suite de calidad (E2E / a11y / perf)', assignable: true, run: () => abrirQualitySuite() },
-    { id: 'c4_session', label: 'Guardar mi sesión (perfil C4)', assignable: true, run: () => { if (window.AcheSession) { AcheSession.saveMySession(); AcheSession.refreshConfigUi(); } } },
-    { id: 'c4_aseg', label: 'Aseguradoras vigentes', assignable: true, run: () => abrirGestorAseguradoras() }
+    { id: 'assign', label: 'Personalizar atajos de teclado', assignable: true, run: () => abrirAsignarComandos() },
+    { id: 'c4_session', label: 'Guardar mi perfil en esta estación', assignable: true, run: () => { if (window.AcheSession) { AcheSession.saveMySession(); AcheSession.refreshConfigUi(); } } }
   ];
 }
 
@@ -20087,7 +19762,8 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
   };
 })();
 </script>
-<script src="./ipas-engine.js">
+<script src="./ipas-engine.js"></script>
+<script>
 // Funciones globales para Solicitudes en pantalla (sin formato de impresión rígido hasta guardar)
 function agregarEstudioLabRapido(estudio) {
   var el = document.querySelector('#doc_lab [name="lab_estudios"]');
@@ -20257,7 +19933,7 @@ function guardarYEmitirSolicitudImagen() {
     </svg>
     <span>Guardar</span>
   </button>
-  <button type="button" class="mobile-bottom-btn" onclick="window.print()" title="Imprimir">
+  <button type="button" class="mobile-bottom-btn" onclick="if(typeof vistaPreviaHC==='function')vistaPreviaHC();else window.print();" title="Imprimir">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <polyline points="6 9 6 2 18 2 18 9"></polyline>
       <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
@@ -20324,7 +20000,14 @@ function guardarYEmitirSolicitudImagen() {
         mobTitle.textContent = patName ? `· ${patName} (${docName})` : `· ${docName}`;
       }
     }
-    setInterval(updateMobileDocTitle, 2000);
+    let _mobTitleTimer = null;
+    const scheduleMobileDocTitle = function() {
+      if (window.innerWidth > 768) return;
+      clearTimeout(_mobTitleTimer);
+      _mobTitleTimer = setTimeout(updateMobileDocTitle, 180);
+    };
+    document.addEventListener('input', scheduleMobileDocTitle, { passive: true });
+    document.addEventListener('change', scheduleMobileDocTitle, { passive: true });
     updateMobileDocTitle();
   });
 </script>

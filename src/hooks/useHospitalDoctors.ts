@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import { useTenant } from './useTenant';
 import { tenantService } from '../services/tenantService';
 
@@ -190,6 +191,11 @@ export function useHospitalDoctors(targetTenantId?: string) {
 
         const docId = getHospitalDoctorsFirestoreDocId(tenantId);
         await setDoc(doc(db, 'settings', docId), { list: nextList }, { merge: true });
+        void getAcheSwiftBridge().then((bridge) => {
+          if (bridge?.db) {
+            void setDoc(doc(bridge.db, 'settings', docId), { list: nextList }, { merge: true }).catch(() => {});
+          }
+        });
 
         if (broadcastChannel) {
           broadcastChannel.postMessage({

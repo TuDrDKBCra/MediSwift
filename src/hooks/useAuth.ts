@@ -23,6 +23,7 @@ import {
 } from '../constants/institution';
 import { isDemoEmail } from '../constants/demo';
 import { stripUndefined } from '../utils/firestore';
+import { tenantService } from '../services/tenantService';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'error';
 
@@ -46,15 +47,30 @@ function broadcastAuthEvent(type: 'LOGIN' | 'LOGOUT', data?: unknown) {
   }
 }
 
+function applyProfileTenantIsolation(profile: UserProfile): void {
+  if (profile.isDemoAccount) {
+    tenantService.setActiveTenant('mediswift-flagship');
+    return;
+  }
+  if (profile.tenantId && profile.tenantId.trim()) {
+    const currentId = tenantService.getActiveTenant().id;
+    if (currentId !== profile.tenantId.trim()) {
+      tenantService.setActiveTenant(profile.tenantId.trim());
+    }
+  }
+}
+
 function persistSharedSession(profile: UserProfile | null, updateActivity = true) {
   try {
     if (profile) {
+      const activeClinicId = tenantService.getActiveTenant().id;
       const sessionData = {
         uid: profile.uid,
         username: profile.username,
         nombre: profile.nombre,
         role: profile.role,
         email: profile.email,
+        tenantId: activeClinicId,
         cedula: profile.cedulaProfesional || '',
         especialidad: profile.especialidad || '',
         timestamp: Date.now(),
@@ -62,10 +78,15 @@ function persistSharedSession(profile: UserProfile | null, updateActivity = true
       const json = JSON.stringify(sessionData);
       sessionStorage.setItem('mediswift_auth_user', json);
       sessionStorage.setItem('hc_staff_authenticated', 'true');
+      sessionStorage.setItem('mediswift_session_tenant_id', activeClinicId);
+      sessionStorage.setItem(
+        'ache_swift_session_clinic_id',
+        activeClinicId === 'mediswift-flagship' ? 'mediswift-general' : activeClinicId,
+      );
       if (updateActivity) {
         sessionStorage.setItem('mediswift_last_activity', String(Date.now()));
       }
-      
+
       localStorage.setItem('mediswift_auth_user', json);
       localStorage.setItem('hc_staff_authenticated', 'true');
       if (updateActivity) {
@@ -103,6 +124,7 @@ async function createProfile(
     role,
     activo: true,
     isDemoAccount: !!isDemoAccount,
+    ...(isDemoAccount ? { tenantId: 'mediswift-flagship' } : {}),
     createdAt: new Date().toISOString(),
   };
   await setDoc(ref, stripUndefined({ ...profile, updatedAt: serverTimestamp() }), { merge: true });
@@ -172,7 +194,6 @@ export function useAuth() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    // Persistencia local permanente
     void setPersistence(auth, browserLocalPersistence).catch(console.warn);
 
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -186,8 +207,6 @@ export function useAuth() {
         return;
       }
 
-      // Seguridad NOM-024 / NOM-004: Verificar si la sesión previa ya superó el tiempo máximo de inactividad
-      // (por ejemplo, después de horas cerrado, noche, o suspensión del equipo)
       const SESSION_TIMEOUT_MS = 20 * 60 * 1000;
       const lastRaw =
         localStorage.getItem('mediswift_last_activity') ||
@@ -197,25 +216,26 @@ export function useAuth() {
 
       if (lastTime > 0 && now - lastTime >= SESSION_TIMEOUT_MS) {
         console.warn(
-          `[useAuth] Sesión expirada por inactividad prolongada (${Math.round((now - lastTime) / 60000)} min transcurridos). Cerrando sesión automáticamente...`
+          `[useAuth] Sesión expirada por inactividad prolongada (${Math.round((now - lastTime) / 60000)} min transcurridos). Cerrando sesión automáticamente...`,
         );
         try {
           sessionStorage.setItem(
             'mediswift_session_expired_message',
-            'Su sesión ha expirado por inactividad. Por seguridad hospitalaria, ingrese nuevamente.'
+            'Su sesión ha expirado por inactividad. Por seguridad hospitalaria, ingrese nuevamente.',
           );
         } catch {}
-        await signOut(auth);
         setUser(null);
         setProfile(null);
         persistSharedSession(null);
+        await signOut(auth);
         setStatus('connected');
         setProfileError(null);
         setAuthReady(true);
         return;
       }
 
-      setUser(firebaseUser);
+      // P0 AISLAMIENTO DE SESIÓN (0ms DATA LEAK):
+      // Jamás exponer `user` a los hooks de datos antes de validar `profile` y fijar la clínica activa.
       setStatus('connecting');
       setProfileError(null);
 
@@ -223,25 +243,30 @@ export function useAuth() {
         const loaded = await loadOrCreateProfile(firebaseUser);
         if (!loaded) {
           setProfile(null);
+          setUser(null);
           persistSharedSession(null);
           setProfileError(
             'Su cuenta no tiene rol asignado. Pida a administración que lo registre en el módulo Usuarios.',
           );
           await signOut(auth);
-          setUser(null);
           setStatus('connected');
           setAuthReady(true);
           return;
         }
-        setProfile(loaded);
-        // Si no había marca previa registrada, inicializarla; si ya había, preservarla
+
+        // Aplicar candado de clínica de sesión ANTES de exponer user/profile
+        applyProfileTenantIsolation(loaded);
+
         const hasExistingActivity = !!lastRaw && !isNaN(lastTime) && lastTime > 0;
         persistSharedSession(loaded, !hasExistingActivity);
+        setProfile(loaded);
+        setUser(firebaseUser);
         setStatus('connected');
         setError(null);
       } catch (err) {
         console.error('Perfil de usuario:', err);
         setProfile(null);
+        setUser(null);
         persistSharedSession(null);
         const code = (err as { code?: string }).code;
         if (code === 'permission-denied') {
@@ -252,7 +277,6 @@ export function useAuth() {
           setProfileError('No se pudo cargar su perfil. Verifique conexión a internet y Firebase.');
         }
         await signOut(auth);
-        setUser(null);
         setStatus('error');
       } finally {
         setAuthReady(true);
@@ -269,12 +293,12 @@ export function useAuth() {
       ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
       ch.onmessage = (ev) => {
         if (ev.data?.type === 'LOGOUT') {
-          if (auth.currentUser) {
-            signOut(auth).catch(console.warn);
-          }
           setProfile(null);
           setUser(null);
           persistSharedSession(null);
+          if (auth.currentUser) {
+            signOut(auth).catch(console.warn);
+          }
         }
       };
     }
@@ -305,7 +329,6 @@ export function useAuth() {
       try {
         userCred = await signInWithEmailAndPassword(auth, targetEmail, password);
       } catch (signInErr: unknown) {
-        // En móviles, el teclado o autocompletado suele agregar un espacio al final de la contraseña
         if (password !== password.trim()) {
           try {
             userCred = await signInWithEmailAndPassword(auth, targetEmail, password.trim());
@@ -315,7 +338,6 @@ export function useAuth() {
         }
         if (!userCred) {
           const code = (signInErr as { code?: string }).code;
-          // Si es el usuario bootstrap inicial (admin) y aún no existe en Auth, crearlo en el momento
           if (isBootstrap && (code === 'auth/user-not-found' || code === 'auth/invalid-credential')) {
             try {
               userCred = await createUserWithEmailAndPassword(auth, targetEmail, password.trim());
@@ -335,10 +357,11 @@ export function useAuth() {
         console.warn('[useAuth] loadOrCreateProfile durante login falló, onAuthStateChanged reintentará:', profileErr);
       }
 
-      setUser(userCred.user);
       if (loaded) {
-        setProfile(loaded);
+        applyProfileTenantIsolation(loaded);
         persistSharedSession(loaded);
+        setProfile(loaded);
+        setUser(userCred.user);
         setStatus('connected');
       }
       return loaded;
@@ -378,11 +401,11 @@ export function useAuth() {
   }, []);
 
   const logout = useCallback(async () => {
+    setProfile(null);
+    setUser(null);
     broadcastAuthEvent('LOGOUT');
     persistSharedSession(null);
     await signOut(auth);
-    setProfile(null);
-    setUser(null);
   }, []);
 
   const changePassword = useCallback(

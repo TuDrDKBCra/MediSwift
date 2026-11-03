@@ -2,44 +2,48 @@ import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import type { InsuranceTemplate } from '../types/insuranceTemplate';
-import { HOSPITAL_ADDRESS, HOSPITAL_NAME, HOSPITAL_PHONE } from '../constants/hospitalBranding';
 import { fillTemplateField } from './resolveMappedHcValue';
-import { printViaHiddenIframe } from './printWindowHelper';
+import {
+  asBlock,
+  asField,
+  asFooter,
+  asHeader,
+  asPatientId,
+  asPhysicianSignature,
+  openAsDocWin,
+  physicianFromProfile,
+} from './printOfficialClinical';
 
-function esc(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-/** Imprime la hoja hospitalaria con los campos mapeados, un solo diálogo de impresión. */
+/** Imprime la hoja hospitalaria con los campos mapeados usando el formato oficial global. */
 export function printMappedInsuranceSheet(
   template: InsuranceTemplate,
   patient: Patient,
   profile?: UserProfile | null,
   nota?: NotaMedicaNom004 | null,
 ): void {
+  const docTitle = template.name || 'Informe Médico';
   const blocks = template.fields
     .map((field) => {
       const value = fillTemplateField(field, patient, profile, nota) || '—';
-      return `<section><h2>${esc(field.label)}</h2><p>${esc(value).replace(/\n/g, '<br>')}</p></section>`;
+      return asBlock(field.label, value);
     })
     .join('');
-  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(template.name)}</title>
-<style>
-  body { font-family: "Times New Roman", Times, serif; color: #111; margin: 18mm; }
-  h1 { font-size: 16px; text-align: center; margin: 0 0 4px; }
-  .sub { text-align: center; font-size: 11px; color: #334; margin-bottom: 16px; }
-  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #1F4E79; margin: 12px 0 2px; }
-  p { font-size: 12.5px; margin: 0; white-space: pre-wrap; }
-  footer { margin-top: 28px; font-size: 9px; text-align: center; color: #555; }
-</style></head><body>
-<h1>${esc(template.name || 'Informe médico')}</h1>
-<p class="sub">${esc(HOSPITAL_NAME)}</p>
-${blocks || '<p>Sin campos.</p>'}
-<footer>${esc(HOSPITAL_NAME)} · ${esc(HOSPITAL_ADDRESS)} · ${esc(HOSPITAL_PHONE)}</footer>
-</body></html>`;
-  printViaHiddenIframe(html, true);
+
+  const coverageSection = `<div class="as-sec">Cobertura y referencia de póliza</div>
+    <div class="as-grid g3">
+      ${asField('Aseguradora / Formato', patient.aseguradora || docTitle)}
+      ${asField('Número de póliza', patient.poliza || '—')}
+      ${asField('Siniestro / Autorización', patient.siniestro || '—')}
+    </div>`;
+
+  const body = `
+    ${asHeader(docTitle)}
+    ${asPatientId(patient)}
+    ${coverageSection}
+    ${blocks || asBlock('Contenido del informe', 'Sin campos configurados.')}
+    ${asPhysicianSignature(physicianFromProfile(profile), 'Médico Tratante')}
+    ${asFooter()}
+  `;
+
+  openAsDocWin(`${docTitle} — ${patient.nombre || 'Paciente'}`, body);
 }

@@ -14,6 +14,7 @@ import {
   type BrandingSaveStatus,
   type BrandingCloudErrorKind,
 } from '../services/brandingStorageService';
+import { persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
 
 export function useBrandingAssets(enabled: boolean) {
   const [catalog, setCatalogState] = useState<BrandingCatalog>(EMPTY_BRANDING_CATALOG);
@@ -128,6 +129,21 @@ export function useBrandingAssets(enabled: boolean) {
         alt,
       });
       setCatalog(next);
+      const uploadedUrl = next.hospitalLogos.find((h) => h.hospitalId === hospitalId)?.logo?.url;
+      if (uploadedUrl && !uploadedUrl.startsWith('blob:')) {
+        persistBootBrandingSnapshot(hospitalId, {
+          logoUrl: uploadedUrl,
+          displayName: hospitalName,
+          hydrated: true,
+        });
+      }
+      if (typeof window !== 'undefined' && uploadedUrl) {
+        window.dispatchEvent(
+          new CustomEvent('mediswift_branding_updated', {
+            detail: { id: hospitalId, name: hospitalName, logoUrl: uploadedUrl },
+          }),
+        );
+      }
       if (persist === 'pending') {
         setPendingCount((n) => n + 1);
         setPersistStatus('pending');
@@ -231,6 +247,20 @@ export function useBrandingAssets(enabled: boolean) {
       try {
         const { catalog: next } = await saveUrlReferenceAsset({ catalog: catalogRef.current, ...opts });
         setCatalog(next);
+        if (opts.kind === 'logo' && opts.hospitalId && opts.url && !opts.url.startsWith('blob:')) {
+          persistBootBrandingSnapshot(opts.hospitalId, {
+            logoUrl: opts.url,
+            displayName: opts.hospitalName,
+            hydrated: true,
+          });
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('mediswift_branding_updated', {
+                detail: { id: opts.hospitalId, name: opts.hospitalName, logoUrl: opts.url },
+              }),
+            );
+          }
+        }
         announce('Referencia URL guardada en metadatos.', 'success');
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
