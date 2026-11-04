@@ -7,6 +7,7 @@ import {
   HOSPITAL_LOGO_BASE64,
 } from '../constants/hospitalBranding';
 import { escapeHtml } from './print';
+import { resolveClinicalDoctor } from './resolveClinicalDoctor';
 import { openHtmlInPrintWindow } from './printWindowHelper';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
@@ -49,24 +50,135 @@ const ACHE_SWIFT_IC_CSS = `
     border-radius: 4px;
   }
   @media print {
-    body {
-      background: #fff;
-      padding: 0;
+    @page {
+      size: letter portrait;
+      margin: 8mm 10mm 10mm 10mm;
     }
-    .doc-container {
-      max-width: 100%;
-      box-shadow: none;
-      padding: 0;
-      margin: 0;
+    html, body {
+      background: #fff !important;
+      color: #0f172a !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
     }
-    .no-print {
+    .doc-container, .as-doc, .hc-sheet, #print-area, .wrap {
+      max-width: 100% !important;
+      width: 100% !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border: none !important;
+      background: #fff !important;
+    }
+    .no-print, .bar {
       display: none !important;
     }
-    .sec, .as-sec, .as-block-label, h3, h4 {
+    /* Estructura fija de cuadrículas en impresión (no colapsar a 1 columna) */
+    .grid.g2, .as-g2, .g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+    .grid.g3, .as-g3, .g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
+    .grid.g4, .as-g4, .g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
+    .grid.g6, .as-g6, .g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+    .grid.g8, .as-g8, .g8 { display: grid !important; grid-template-columns: repeat(8, 1fr) !important; }
+    .as-sv, .ne-sv-grid { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; }
+    .row-sys { display: flex !important; flex-direction: row !important; }
+
+    .header, .as-header {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      border-bottom: 1.5pt solid var(--blue, #1F4E79) !important;
+      padding-bottom: 2mm !important;
+      margin-bottom: 2.5mm !important;
+    }
+    .header .logo-box img, .as-header img, .logo-box img {
+      height: 18mm !important;
+      max-height: 20mm !important;
+      max-width: 65mm !important;
+      width: auto !important;
+      object-fit: contain !important;
+      margin: 0 !important;
+    }
+    .header h2, .as-header h2 {
+      font-size: 13pt !important;
+      letter-spacing: 0.8px !important;
+      margin: 0 !important;
+      text-align: right !important;
+      color: var(--blue, #1F4E79) !important;
+      font-weight: 800 !important;
+      text-transform: uppercase !important;
+    }
+    .header p, .as-header p {
+      font-size: 8pt !important;
+      margin: 1mm 0 0 !important;
+      text-align: right !important;
+      color: #555 !important;
+    }
+
+    .sec, .as-sec {
+      background: var(--blue, #1F4E79) !important;
+      color: #fff !important;
+      font-size: 8.5pt !important;
+      font-weight: 700 !important;
+      padding: 1mm 2mm !important;
+      margin-top: 2mm !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .sub, .as-sub {
+      background: #2E75B6 !important;
+      color: #fff !important;
+      font-size: 7.5pt !important;
+      padding: 0.8mm 1.5mm !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .field, .as-field {
+      min-height: 0 !important;
+      padding: 0 !important;
+      border-right: 0.5pt solid var(--border, #bcd) !important;
+      border-bottom: 0.5pt solid var(--border, #bcd) !important;
+    }
+    .field label, .as-field label {
+      background: #E8F0F7 !important;
+      color: #1a3a5c !important;
+      font-size: 6.8pt !important;
+      padding: 1.5px 3.5px !important;
+      line-height: 1.15 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .field .val, .as-field .val, .val, .print-val, .ne-block-body {
+      font-size: 8.5pt !important;
+      min-height: 17px !important;
+      padding: 2px 4px !important;
+      line-height: 1.25 !important;
+      color: #0f172a !important;
+      word-break: break-word !important;
+    }
+
+    /* Paginación fluida: permite dividir la cuadrícula y evita saltos de página con espacios vacíos gigantes */
+    .grid, .as-grid, table {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+    }
+    .field, .as-field, .row-sys, tr, .firma-box, .as-firma-box, .prognostico-box {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+    .sec, .as-sec, .as-block-label, h2, h3, h4 {
       break-after: avoid !important;
       page-break-after: avoid !important;
     }
-    .grid, .as-grid, .row-sys, .field, .as-field, .firma-box, .as-firma-box, .prognostico-box, .ne-block-body, table, tr {
+    .as-footer, .doc-footer-static, .msw-configurable-footer {
+      border-top: 0.8pt solid var(--blue, #1F4E79) !important;
+      text-align: center !important;
+      font-size: 7.5pt !important;
+      margin-top: 2.5mm !important;
+      padding-top: 1.2mm !important;
+      color: #555 !important;
       break-inside: avoid !important;
       page-break-inside: avoid !important;
     }
@@ -192,9 +304,17 @@ export function printAcheSwiftNotaInterconsulta(
   const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || (acheData.genero as string) || '—';
   const expediente = patient.aseguradora || (acheData.expediente as string) || 'Particular';
 
-  const medNombre = profile?.nombre || patient.notaFirma?.nombre || (acheData.med_nombre as string) || 'Médico de guardia';
-  const medCedula = profile?.cedulaProfesional || patient.notaFirma?.cedula || (acheData.med_cedula as string) || '—';
-  const medEspecialidad = profile?.especialidad || (acheData.med_universidad as string) || 'Medicina General';
+  const docFirmante = resolveClinicalDoctor({
+    patient,
+    nota: null, vals,
+    acheData,
+    profile,
+  });
+  const medNombre = docFirmante.nombre;
+  const medCedula = docFirmante.cedula;
+  const medEspecialidad = docFirmante.especialidad && docFirmante.especialidad !== 'Medicina General' ? docFirmante.especialidad : 'Medicina General';
+  const medUniversidad = docFirmante.universidad;
+  const medFecha = docFirmante.fecha;
   
   const prio = (vals.prioridadConsulta || 'URGENTE').toUpperCase();
   const b = resolveActivePrintBranding();

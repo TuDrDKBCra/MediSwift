@@ -113,7 +113,7 @@ const SUGGESTED_NOM004_PREFILL: MedicoPrefill = {
   med_cedula: '',
   med_universidad: '',
   med_caracter: 'Médico General',
-  med_sello: '(espacio para sello digital)',
+  med_sello: '',
   med_estab: HOSPITAL_NAME,
   med_dom: HOSPITAL_ADDRESS,
   habitus: 'Edad aparente igual a cronológica, marcha normal, actitud libre, cooperador, orientado en tiempo, persona y espacio. Estado general bueno.',

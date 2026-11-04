@@ -19,6 +19,7 @@ import {
 } from './hydrateAcheSwiftSheet';
 import { openHtmlInPrintWindow } from './printWindowHelper';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
+import { resolveClinicalDoctor } from './resolveClinicalDoctor';
 import {
   resolveActivePrintBranding,
   buildConfigurableWatermarkHtml,
@@ -651,11 +652,18 @@ export function printAcheSwiftHistoriaClinica(
   const temp = firstNonEmpty(sv.temp, acheData.temp);
   const sato2 = firstNonEmpty(sv.satO2, acheData.sato2);
 
-  // Médico
-  const medNombre = profile?.nombre || patient.notaFirma?.nombre || (acheData.med_nombre as string) || 'Médico de guardia';
-  const medCedula = profile?.cedulaProfesional || patient.notaFirma?.cedula || (acheData.med_cedula as string) || '—';
-  const medEspecialidad = profile?.especialidad || (acheData.med_caracter as string) || 'Medicina General';
-  const medFecha = patient.notaFirma?.at ? new Date(patient.notaFirma.at).toLocaleString('es-MX') : new Date().toLocaleString('es-MX');
+  // Médico tratante resuelto fielmente según documento guardado / paciente / catálogo
+  const docFirmante = resolveClinicalDoctor({
+    patient,
+    nota,
+    acheData,
+    profile,
+  });
+  const medNombre = docFirmante.nombre;
+  const medCedula = docFirmante.cedula;
+  const medEspecialidad = docFirmante.especialidad;
+  const medUniversidad = docFirmante.universidad;
+  const medFecha = docFirmante.fecha;
 
   // Si el médico capturó la exploración en el editor de formatos (un solo cuadro), se imprime
   // ese texto como un único bloque «Exploración física» y NO los textos normales por defecto

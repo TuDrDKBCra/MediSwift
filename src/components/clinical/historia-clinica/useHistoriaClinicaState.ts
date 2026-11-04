@@ -25,6 +25,7 @@ import {
   firstVitalText,
 } from '../../../utils/hydrateAcheSwiftSheet';
 import { clinicalNameParts } from '../../../utils/pdfFormHelpers';
+import { resolveClinicalDoctor } from '../../../utils/resolveClinicalDoctor';
 
 
 export const CLINICAL_SMART_PHRASES: Record<string, { title: string; text: string; targetField: keyof NotaMedicaNom004 }> = {
@@ -311,6 +312,14 @@ export function useHistoriaClinicaState(
       } catch {}
     }
 
+    const docFirmante = resolveClinicalDoctor({
+      patient,
+      nota,
+      acheData: (patient.acheSwift?.data || {}) as Record<string, unknown>,
+      profile,
+      defaultDate: new Date().toISOString().slice(0, 16),
+    });
+
     const mapped: AcheSwiftHistoriaClinicaData = {
       // Sección 1
       apellido_paterno: apPat,
@@ -532,17 +541,17 @@ export function useHistoriaClinicaState(
       // Sección 13
       plan: nota.tratamientoPlan || nom004Defaults.plan || '',
 
-      // Sección 14
-      med_firmante_id: nota.acheSwiftData?.med_firmante_id || profile?.uid || nom004Defaults.med_firmante_id || '',
-      med_nombre: nota.acheSwiftData?.med_nombre || (profile?.nombre ? `Dr(a). ${profile.nombre}` : '') || nom004Defaults.med_nombre || '',
-      med_cedula: nota.acheSwiftData?.med_cedula || profile?.cedulaProfesional || nom004Defaults.med_cedula || '',
-      med_universidad: nota.acheSwiftData?.med_universidad || (profile as any)?.universidad || nom004Defaults.med_universidad || '',
-      med_caracter: nota.acheSwiftData?.med_caracter || profile?.especialidad || nom004Defaults.med_caracter || 'Médico General',
+      // Sección 14: Médico tratante (paridad con AcheSwift)
+      med_firmante_id: (nota.acheSwiftData?.med_firmante_id as string) || docFirmante.id || nom004Defaults.med_firmante_id || '',
+      med_nombre: (nota.acheSwiftData?.med_nombre as string) || (docFirmante.nombre !== 'Médico Tratante' ? docFirmante.nombre : '') || nom004Defaults.med_nombre || '',
+      med_cedula: (nota.acheSwiftData?.med_cedula as string) || (docFirmante.cedula !== '—' ? docFirmante.cedula : '') || nom004Defaults.med_cedula || '',
+      med_universidad: (nota.acheSwiftData?.med_universidad as string) || docFirmante.universidad || nom004Defaults.med_universidad || '',
+      med_caracter: (nota.acheSwiftData?.med_caracter as string) || docFirmante.especialidad || nom004Defaults.med_caracter || 'Médico General',
       med_firma: nota.acheSwiftData?.med_firma || nom004Defaults.med_firma || '________________________',
       med_fecha: nota.acheSwiftData?.med_fecha || new Date().toISOString().slice(0, 16),
       med_estab: nota.acheSwiftData?.med_estab || nom004Defaults.med_estab || HOSPITAL_NAME,
       med_dom: nota.acheSwiftData?.med_dom || nom004Defaults.med_dom || HOSPITAL_ADDRESS,
-      med_sello: nota.acheSwiftData?.med_sello || nom004Defaults.med_sello || '(espacio para sello)',
+      med_sello: (nota.acheSwiftData?.med_sello && !nota.acheSwiftData.med_sello.toLowerCase().includes('espacio para sello')) ? nota.acheSwiftData.med_sello : (nom004Defaults.med_sello && !nom004Defaults.med_sello.toLowerCase().includes('espacio para sello') ? nom004Defaults.med_sello : ''),
     };
 
     return applyAcheSwiftIdentityGuards(
@@ -966,7 +975,9 @@ export function useHistoriaClinicaState(
 
       // Sincronizar datos sociodemográficos en `patient`
       if (onSavePatient) {
-        if (key === 'curp') onSavePatient({ curp: value });
+        if (key === 'med_nombre' && typeof value === 'string' && value.trim()) {
+          onSavePatient({ medicoAtencion: value.trim(), medicoTratante: value.trim() });
+        } else if (key === 'curp') onSavePatient({ curp: value });
         else if (key === 'tel') onSavePatient({ telefono: value });
         else if (key === 'direccion') onSavePatient({ direccion: value });
         else if (key === 'correo') onSavePatient({ correo: value });

@@ -734,6 +734,8 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     notaMedica: finalNotaMedica,
     historiaClinicaCompleta: Boolean(existing?.historiaClinicaCompleta || !isEvolution),
     receta: recetaParsed,
+    medicoAtencion: (asData.med_nombre ? String(asData.med_nombre).trim() : undefined) || existing?.medicoAtencion,
+    medicoTratante: (asData.med_nombre ? String(asData.med_nombre).trim() : undefined) || existing?.medicoTratante,
     esAmbulatorio: stay.esAmbulatorio,
     hospitalizado: stay.hospitalizado,
     eventosClinicos: eventosClinicos.length > 0 ? eventosClinicos : undefined,
@@ -864,6 +866,17 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     plan: keep(hc.tratamientoPlan, preserved.plan),
     tratamientoPlan: keep(hc.tratamientoPlan, preserved.tratamientoPlan),
     receta: recetaAs || preserved.receta,
+
+    // Sección 14: Médico tratante (paridad con AcheSwift)
+    med_firmante_id: keep(hc.acheSwiftData?.med_firmante_id, preserved.med_firmante_id),
+    med_nombre: keep(hc.acheSwiftData?.med_nombre || patient.medicoAtencion || patient.medicoTratante, preserved.med_nombre),
+    med_cedula: keep(hc.acheSwiftData?.med_cedula, preserved.med_cedula),
+    med_universidad: keep(hc.acheSwiftData?.med_universidad, preserved.med_universidad),
+    med_caracter: keep(hc.acheSwiftData?.med_caracter, preserved.med_caracter),
+    med_firma: keep(hc.acheSwiftData?.med_firma, preserved.med_firma),
+    med_fecha: keep(hc.acheSwiftData?.med_fecha, preserved.med_fecha),
+    med_estab: keep(hc.acheSwiftData?.med_estab, preserved.med_estab),
+    med_dom: keep(hc.acheSwiftData?.med_dom, preserved.med_dom),
 
     // Pediátrico / RN
     tipoModalidad: hc.tipoModalidad,

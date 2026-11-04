@@ -16,11 +16,20 @@
       "**/recovered-hc-backup.json",
       "**/node_modules/**",
       "README.md",
+      "AGENTS.md",
       "package.json",
       "package-lock.json",
       "playwright.config.js",
       "scripts/**",
-      "tests/**"
+      "tests/**",
+      "*.bak*",
+      "*.tsx",
+      "*.ps1",
+      "*.gdoc",
+      "ache_form.html",
+      "ai-preview.html",
+      "recovered-hc-backup.json",
+      "quality-suite.js"
     ],
     "headers": [
       {

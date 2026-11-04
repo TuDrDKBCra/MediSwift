@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Lightbulb, Pin } from 'lucide-react';
+import { useHospitalDoctors } from '../../hooks/useHospitalDoctors';
 import { getActiveAseguradoras, addActiveAseguradora } from '../../constants/catalogs';
 import './HistoriaClinicaAcheSwift.css';
 
@@ -9,6 +10,7 @@ export interface AcheSwiftFormProps {
 }
 
 export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, onChange }) => {
+  const { doctors } = useHospitalDoctors();
   const [localData, setLocalData] = useState<Record<string, string>>(data);
   const [aseguradorasList, setAseguradorasList] = useState<string[]>(getActiveAseguradoras);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -594,8 +596,29 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     <div>
       <h4>DATOS DEL MÉDICO</h4>
       <label style={{ fontSize: '10px', fontWeight: '800', color: '#1e3a8a' }}>Médico / Médica que firma</label>
-      <select name="med_firmante_id" className="med-firmante-select" style={{ width: '100%', padding: '8px 10px', border: '1.5px solid #93c5fd', borderRadius: '8px', fontSize: '12.5px', fontWeight: '700', background: '#f0f9ff', marginBottom: '4px', boxSizing: 'border-box' }} value={localData.med_firmante_id || ''} onChange={e => handleLocalChange('med_firmante_id', e.target.value)}>
-        <option defaultValue="">— Seleccione médico firmante —</option>
+      <select
+        name="med_firmante_id"
+        className="med-firmante-select"
+        style={{ width: '100%', padding: '8px 10px', border: '1.5px solid #93c5fd', borderRadius: '8px', fontSize: '12.5px', fontWeight: '700', background: '#f0f9ff', color: '#0f172a', marginBottom: '4px', boxSizing: 'border-box' }}
+        value={localData.med_firmante_id || ''}
+        onChange={(e) => {
+          const id = e.target.value;
+          handleLocalChange('med_firmante_id', id);
+          const doc = doctors.find((d) => d.id === id);
+          if (doc) {
+            handleLocalChange('med_nombre', doc.nombre);
+            if (doc.cedula) handleLocalChange('med_cedula', doc.cedula);
+            if (doc.caracter) handleLocalChange('med_caracter', doc.caracter);
+            if (doc.universidad) handleLocalChange('med_universidad', doc.universidad);
+          }
+        }}
+      >
+        <option value="">— Seleccione médico firmante —</option>
+        {doctors.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.nombre}{d.cedula ? ` · Céd. ${d.cedula}` : ''}{d.caracter ? ` (${d.caracter})` : ''}
+          </option>
+        ))}
       </select>
       <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '8px', lineHeight: '1.35' }}>Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Nombre completo</label>
@@ -618,15 +641,17 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Domicilio del establecimiento</label>
       <input name="med_dom" type="text"  value={localData.med_dom || ''} onChange={e => handleLocalChange('med_dom', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Sello (si aplica)</label>
-      <input name="med_sello" type="text" placeholder="(espacio para sello)"  value={localData.med_sello || ''} onChange={e => handleLocalChange('med_sello', e.target.value)} />
+      <input name="med_sello" type="text" placeholder=""  value={localData.med_sello || ''} onChange={e => handleLocalChange('med_sello', e.target.value)} />
     </div>
   </div>
 
 
   <div className="doc-footer-static" style={{ marginTop: '18px', paddingTop: '10px', borderTop: '1.5px solid #1F4E79', textAlign: 'center', fontSize: '11px', color: '#555' }}>
-    <div style={{ fontWeight: '700', marginBottom: '3px' }}>{localData.med_estab || 'Expediente Clínico Oficial'}</div>
-    {localData.med_dom && <div>Dirección: {localData.med_dom}</div>}
-    <div style={{ marginTop: '4px', fontSize: '10px', color: '#777' }}>Confidencial · Expediente Clínico Oficial</div>
+    <div style={{ fontWeight: '700', marginBottom: '2px', textTransform: 'uppercase' }}>Hospital Médica de la Ciudad Mexicali</div>
+    <div style={{ fontWeight: '600', color: '#334155', marginBottom: '2px' }}>Cuidamos la vida</div>
+    <div style={{ fontSize: '10px', color: '#64748b' }}>Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+
+
   </div>
 
 </div>

@@ -10,6 +10,7 @@ import { printAcheSwiftNotaInterconsulta } from './printAcheSwiftInterconsulta';
 import { printAcheSwiftHcPed } from './printAcheSwiftHcPed';
 import { printAcheSwiftHcRn } from './printAcheSwiftHcRn';
 import { openHtmlInPrintWindow } from './printWindowHelper';
+import { resolveClinicalDoctor } from './resolveClinicalDoctor';
 import { sanitizeClinicalText } from './sanitizer';
 import {
   HOSPITAL_ADDRESS,
@@ -159,28 +160,123 @@ export const AS_PRINT_CSS = `
     border-radius: 4px;
   }
   @media print {
-    body {
-      background: #ffffff !important;
-      padding: 0 !important;
+    @page {
+      size: letter portrait;
+      margin: 8mm 10mm 10mm 10mm;
     }
-    .doc-container {
+    html, body {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+    }
+    .doc-container, .as-doc, .hc-sheet, #print-area, .wrap {
       max-width: 100% !important;
+      width: 100% !important;
       box-shadow: none !important;
       padding: 0 !important;
       margin: 0 !important;
+      border: none !important;
+      background: #fff !important;
     }
-    .no-print {
+    .no-print, .bar {
       display: none !important;
+    }
+    /* Estructura fija de cuadrículas en impresión */
+    .as-g2, .grid.g2, .g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+    .as-g3, .grid.g3, .g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
+    .as-g4, .grid.g4, .g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
+    .as-g6, .grid.g6, .g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+    .as-sv, .ne-sv-grid { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; }
+
+    .as-header, .header {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      border-bottom: 1.5pt solid #1F4E79 !important;
+      padding-bottom: 2mm !important;
+      margin-bottom: 2.5mm !important;
+    }
+    .as-header img, .header .logo-box img {
+      height: 18mm !important;
+      max-height: 20mm !important;
+      max-width: 65mm !important;
+      width: auto !important;
+      object-fit: contain !important;
+      margin: 0 !important;
+    }
+    .as-header h2, .header h2 {
+      font-size: 13pt !important;
+      letter-spacing: 0.8px !important;
+      margin: 0 !important;
+      text-align: right !important;
+      color: #1F4E79 !important;
+      font-weight: 800 !important;
+    }
+    .as-header p, .header p {
+      font-size: 8pt !important;
+      margin: 1mm 0 0 !important;
+      text-align: right !important;
+      color: #555 !important;
+    }
+
+    .as-sec {
+      background: #1F4E79 !important;
+      color: #fff !important;
+      font-size: 8.5pt !important;
+      font-weight: 700 !important;
+      padding: 1mm 2mm !important;
+      margin-top: 2mm !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .as-field label {
+      background: #E8F0F7 !important;
+      color: #1a3a5c !important;
+      font-size: 6.8pt !important;
+      padding: 1.5px 3.5px !important;
+      line-height: 1.15 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .as-field .val, .val, .print-val, .as-block-body {
+      font-size: 8.5pt !important;
+      min-height: 17px !important;
+      padding: 2px 4px !important;
+      line-height: 1.25 !important;
+      color: #0f172a !important;
+      word-break: break-word !important;
+    }
+
+    /* Paginación fluida: permite dividir la cuadrícula y evita saltos con espacios vacíos */
+    .as-grid, .grid, table {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+    }
+    .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
     }
     .as-sec, .as-block-label, h2, h3, h4 {
       break-after: avoid !important;
       page-break-after: avoid !important;
     }
-    .as-grid, .as-field, .as-block-body, .as-sv, .as-firma-container, .as-firma-box, table, tr {
+    .as-footer, .doc-footer-static, .msw-configurable-footer {
+      border-top: 0.8pt solid #1F4E79 !important;
+      text-align: center !important;
+      font-size: 7.5pt !important;
+      margin-top: 2.5mm !important;
+      padding-top: 1.2mm !important;
+      color: #555 !important;
       break-inside: avoid !important;
       page-break-inside: avoid !important;
     }
   }
+
   .as-header {
     border-bottom: 2px solid #1F4E79;
     padding-bottom: 8px;
@@ -990,7 +1086,17 @@ export function printOfficialByTemplateId(
   vals: Record<string, string>,
   opts?: { profile?: UserProfile | PrintPhysicianProfile | null; nota?: ReturnType<typeof parseNotaFromPatient> },
 ): boolean {
-  const physician = physicianFromProfile(opts?.profile) || (opts?.profile as PrintPhysicianProfile);
+  const resolvedDoc = resolveClinicalDoctor({
+    patient,
+    nota: opts?.nota,
+    profile: (opts?.profile as UserProfile) || null,
+    vals,
+  });
+  const physician: PrintPhysician = {
+    nombre: resolvedDoc.nombre,
+    cedulaProfesional: resolvedDoc.cedula !== '—' ? resolvedDoc.cedula : undefined,
+    especialidad: resolvedDoc.especialidad,
+  };
   const nota = opts?.nota || notaFromPatient(patient);
 
   switch (templateId) {
@@ -1026,11 +1132,22 @@ export function printOfficialByEventType(
     body?: string;
   },
 ): void {
-  const physician = physicianFromProfile(opts?.profile) || (opts?.profile as PrintPhysicianProfile);
   const nota = notaFromPatient(patient);
   const rawBody = (opts?.body || opts?.event?.body || '').trim();
   const parsedVals = tryParseJsonVals(rawBody);
   const inferredTpl = inferTemplateIdFromEvent(type, opts?.event?.title, parsedVals);
+
+  const resolvedDoc = resolveClinicalDoctor({
+    patient,
+    nota,
+    profile: (opts?.profile as UserProfile) || null,
+    vals: parsedVals || undefined,
+  });
+  const physician: PrintPhysician = {
+    nombre: resolvedDoc.nombre,
+    cedulaProfesional: resolvedDoc.cedula !== '—' ? resolvedDoc.cedula : undefined,
+    especialidad: resolvedDoc.especialidad,
+  };
 
   if (parsedVals && inferredTpl) {
     const handled = printOfficialByTemplateId(patient, inferredTpl, parsedVals, {

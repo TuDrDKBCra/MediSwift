@@ -132,8 +132,8 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
       isCompact: config.paperMargin === 'compact',
       topMarginMm: Number(config.topMarginMm) || 0,
       footerLegalText: config.footerLegalText || '',
-      showDigitalSeal: config.showDigitalSeal !== false,
-      showValidationQr: config.showValidationQr !== false,
+      showDigitalSeal: Boolean(config.showDigitalSeal),
+      showValidationQr: Boolean(config.showValidationQr),
       showWatermark: Boolean(config.showWatermark),
       watermarkText: config.watermarkText || config.institutionName || 'CONFIDENCIAL',
     };

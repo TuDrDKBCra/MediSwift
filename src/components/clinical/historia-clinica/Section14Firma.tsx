@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { BaseSectionProps } from './types';
+import { useHospitalDoctors } from '../../../hooks/useHospitalDoctors';
 import {
   HOSPITAL_NAME,
   HOSPITAL_ADDRESS,
@@ -20,6 +21,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
   const [inst, setInst] = useState<ClinicalInstitution>(() =>
     clinicalInstitutionService.getActiveInstitution(),
   );
+  const { doctors } = useHospitalDoctors();
 
   useEffect(() => {
     const onUpdate = () => {
@@ -50,6 +52,53 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
         <div className="as-firma-col">
           <h4>DATOS DEL MÉDICO</h4>
 
+          {!printPreviewMode && (
+            <div className="med-firmante-wrap no-print mb-2.5">
+              <label style={{ fontSize: '10px', fontWeight: 800, color: '#1e3a8a', display: 'block', marginBottom: '4px' }}>
+                Médico / Médica que firma
+              </label>
+              <select
+                name="med_firmante_id"
+                className="med-firmante-select"
+                style={{
+                  width: '100%',
+                  padding: '8px 10px',
+                  border: '1.5px solid #93c5fd',
+                  borderRadius: '8px',
+                  fontSize: '12.5px',
+                  fontWeight: 700,
+                  background: '#f0f9ff',
+                  color: '#0f172a',
+                  marginBottom: '4px',
+                  boxSizing: 'border-box',
+                }}
+                value={data.med_firmante_id || ''}
+                disabled={readOnly}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  onChangeField('med_firmante_id', id);
+                  const doc = doctors.find((d) => d.id === id);
+                  if (doc) {
+                    onChangeField('med_nombre', doc.nombre);
+                    if (doc.cedula) onChangeField('med_cedula', doc.cedula);
+                    if (doc.caracter) onChangeField('med_caracter', doc.caracter);
+                    if (doc.universidad) onChangeField('med_universidad', doc.universidad);
+                  }
+                }}
+              >
+                <option value="">— Seleccione médico firmante —</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.nombre}{d.cedula ? ` · Céd. ${d.cedula}` : ''}{d.caracter ? ` (${d.caracter})` : ''}
+                  </option>
+                ))}
+              </select>
+              <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '8px', lineHeight: '1.35' }}>
+                Catálogo en Configuración → Médicos firmantes. Rellena automáticamente nombre, cédula y universidad.
+              </div>
+            </div>
+          )}
+
           <label>Médico(a) que firma</label>
           {printPreviewMode ? (
             <div className="as-val font-semibold text-slate-900">{data.med_nombre || '—'}</div>
@@ -57,7 +106,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
             <input
               type="text"
               name="med_nombre"
-              placeholder="Dr. / Dra. (médico en sesión)"
+              placeholder="Dr. / Dra. Nombre Completo"
               value={data.med_nombre || ''}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_nombre', e.target.value)}
@@ -174,24 +223,22 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
 
           <label>Sello (si aplica)</label>
           <div className="h-16 border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400 bg-white">
-            {data.med_sello || '(espacio para sello)'}
+            {data.med_sello && !data.med_sello.toLowerCase().includes('espacio para sello') ? data.med_sello : ''}
           </div>
         </div>
       </div>
 
       {/* Pie de página institucional */}
-      <div className="as-footer">
-        <div className="font-bold">
-          {estabName}
-          {estabClues ? ` · CLUES: ${estabClues}` : ''}
+      <div className="as-footer text-center" style={{ marginTop: '14px', paddingTop: '8px', borderTop: '1.5px solid #1F4E79' }}>
+        <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">
+          Hospital Médica de la Ciudad Mexicali
         </div>
-        <div>
-          {estabAddress ? `Dirección: ${estabAddress}` : ''}
-          {estabAddress && estabPhone ? ' · ' : ''}
-          {estabPhone}
+        <div className="font-semibold text-slate-700 text-[10px] mt-0.5">
+          Cuidamos la vida
         </div>
-        <div className="text-[9px] text-slate-500 mt-1">
-          Documento Médico Confidencial y Oficial · NOM-004-SSA3-2012 / NOM-024-SSA3-2012
+        <div className="text-[9px] text-slate-500 mt-0.5">
+          {estabPhone ? `${estabPhone} · ` : 'Tel. 686 552 5220 · '}
+          {estabAddress ? `Dirección: ${estabAddress}` : 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.'}
         </div>
       </div>
     </div>

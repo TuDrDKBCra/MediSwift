@@ -24,6 +24,7 @@ import { ageLabel } from '../../utils/patientAge';
 import { displayFolio } from '../../utils/patientFolio';
 import { formatReceptionDateTime } from '../../utils/datetime';
 import { parseNotaFromPatient } from '../../types/nom004';
+import { resolveClinicalDoctor } from '../../utils/resolveClinicalDoctor';
 
 function useActiveInstitution(): ClinicalInstitution {
   const [inst, setInst] = useState<ClinicalInstitution>(() =>
@@ -228,63 +229,64 @@ function Block({
 }
 
 function Signs({
+  patient,
+  values,
   profile,
   left,
   right,
   sealSha256,
 }: {
+  patient?: Patient;
+  values?: Record<string, string>;
   profile?: UserProfile | null;
   left: string;
   right: string;
   sealSha256?: string;
 }) {
+  const doc = patient
+    ? resolveClinicalDoctor({
+        patient,
+        profile,
+        vals: values,
+      })
+    : null;
+
+  const doctorName = doc?.nombre && doc.nombre !== 'Médico Tratante' ? doc.nombre : (profile?.nombre || doc?.nombre || 'Médico Tratante');
+  const doctorCedula = doc?.cedula && doc.cedula !== '—' ? doc.cedula : profile?.cedulaProfesional;
+
   return (
     <div>
       <div className="as-grid as-g2" style={{ border: 'none', marginTop: 22 }}>
         <div className="text-center pt-6">
           <div className="border-t border-slate-800 w-[80%] mx-auto" />
-          {profile?.nombre ? <div className="mt-1 font-bold text-[12px]">{profile.nombre}</div> : null}
-          {profile?.cedulaProfesional ? (
-            <div className="text-[10px] text-slate-600">Cédula: {profile.cedulaProfesional}</div>
+          {doctorName ? <div className="mt-1 font-bold text-[12px]">{doctorName}</div> : null}
+          {doctorCedula ? (
+            <div className="text-[10px] text-slate-600">Cédula: {doctorCedula}</div>
           ) : null}
           <div className="text-[11px] text-slate-600 mt-0.5">{left}</div>
         </div>
         <div className="text-center pt-6">
           <div className="border-t border-slate-800 w-[80%] mx-auto" />
-          <div className="text-[11px] text-slate-600 mt-1.5">{right}</div>
+          <div className="text-[11px] text-slate-600 mt-1.5">{right && !right.toLowerCase().includes("sello") ? right : ""}</div>
         </div>
       </div>
-      {sealSha256 ? (
-        <div className="mt-3 pt-2 border-t border-slate-200 text-center font-mono text-[8.5px] text-slate-500 break-all">
-          <span className="font-bold text-slate-700">SELLO DIGITAL NOM-024 (SHA-256): </span>
-          {sealSha256}
-        </div>
-      ) : null}
+
     </div>
   );
 }
 
 function Footer() {
   const inst = useActiveInstitution();
-  const name = inst.name || HOSPITAL_NAME;
   const address = inst.address ?? HOSPITAL_ADDRESS;
   const phone = inst.phone ?? HOSPITAL_PHONE;
-  const clues = inst.clues || 'MSW-SSA-01';
-  const oid = inst.oid || '';
   return (
-    <div className="as-footer">
-      <div className="font-bold text-slate-800">{name}</div>
-      <div>
-        {address}
-        {address && phone ? ' · ' : ''}
-        {phone}
-        {clues ? ` · CLUES: ${clues}` : ''}
-        {oid ? ` · OID: ${oid}` : ''}
+    <div className="as-footer text-center" style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid #cbd5e1' }}>
+      <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">Hospital Médica de la Ciudad Mexicali</div>
+      <div className="font-semibold text-slate-700 text-[10px] mt-0.5">Cuidamos la vida</div>
+      <div className="text-[9px] text-slate-500 mt-0.5">
+        {phone ? `${phone} · ` : 'Tel. 686 552 5220 · '}
+        {address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.'}
       </div>
-      <div className="text-[9.5px] text-slate-500 mt-0.5">
-        Documento oficial integrante del Expediente Clínico Electrónico conforme a NOM-004-SSA3-2012 y NOM-024-SSA3-2012.
-      </div>
-      <div className="text-[9px] text-slate-400 font-mono">Confidencial · Sello Digital Criptográfico Verificado</div>
     </div>
   );
 }
@@ -405,21 +407,36 @@ function NomFilled({
 }
 
 function NomSigns({
+  patient,
+  values,
   profile,
   left,
   right,
 }: {
+  patient?: Patient;
+  values?: Record<string, string>;
   profile?: UserProfile | null;
   left: string;
   right: string;
 }) {
+  const doc = patient
+    ? resolveClinicalDoctor({
+        patient,
+        profile,
+        vals: values,
+      })
+    : null;
+
+  const doctorName = doc?.nombre && doc.nombre !== 'Médico Tratante' ? doc.nombre : (profile?.nombre || doc?.nombre || 'Médico Tratante');
+  const doctorCedula = doc?.cedula && doc.cedula !== '—' ? doc.cedula : profile?.cedulaProfesional;
+
   return (
     <div className="nom-sign-row">
       <div>
         <div className="nom-sign-rule" />
-        {profile?.nombre ? <div className="nom-sign-name">{profile.nombre}</div> : null}
-        {profile?.cedulaProfesional ? (
-          <div className="nom-sign-hint">Cédula Prof.: {profile.cedulaProfesional}</div>
+        {doctorName ? <div className="nom-sign-name">{doctorName}</div> : null}
+        {doctorCedula ? (
+          <div className="nom-sign-hint">Cédula Prof.: {doctorCedula}</div>
         ) : null}
         <div className="nom-sign-hint">{left}</div>
       </div>
@@ -433,14 +450,16 @@ function NomSigns({
 
 function NomFooter() {
   const inst = useActiveInstitution();
-  const name = inst.name || HOSPITAL_NAME;
-  const tagline = inst.tagline || HOSPITAL_TAGLINE;
+  const address = inst.address ?? HOSPITAL_ADDRESS;
+  const phone = inst.phone ?? HOSPITAL_PHONE;
   return (
-    <div className="nom-footer">
-      <div>
-        <strong>{name}</strong> · {tagline}
+    <div className="nom-footer text-center" style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid #cbd5e1' }}>
+      <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">Hospital Médica de la Ciudad Mexicali</div>
+      <div className="font-semibold text-slate-700 text-[10px] mt-0.5">Cuidamos la vida</div>
+      <div className="text-[9px] text-slate-500 mt-0.5">
+        {phone ? `${phone} · ` : 'Tel. 686 552 5220 · '}
+        {address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.'}
       </div>
-      <div className="text-[9px] text-slate-400 uppercase mt-0.5">{HOSPITAL_LEGAL_NOTE}</div>
     </div>
   );
 }
@@ -541,6 +560,8 @@ function LabImagenSheet({
           rows={3}
         />
         <NomSigns
+          patient={patient}
+          values={values}
           profile={profile}
           left="Nombre, firma y cédula del médico"
           right={isLab ? 'Recibido laboratorio' : 'Recibido imagenología'}
@@ -1283,7 +1304,7 @@ export function AcheSwiftDocumentSheet({
             onChange={onChange}
             readOnly={readOnly}
           />
-          <Signs profile={profile} left="Médico tratante" right="Firma de conformidad del paciente" />
+          <Signs patient={patient} values={values} profile={profile} left="Médico tratante" right="Firma de conformidad del paciente" />
         </>
       )}
 
@@ -1333,7 +1354,7 @@ export function AcheSwiftDocumentSheet({
             readOnly={readOnly}
             rows={1}
           />
-          <Signs profile={profile} left="Triage / médico" right="Sello" />
+          <Signs patient={patient} values={values} profile={profile} left="Triage / médico" right="Sello" />
         </>
       )}
 
@@ -1355,7 +1376,7 @@ export function AcheSwiftDocumentSheet({
                 rows={f.isMultiline ? 4 : 2}
               />
             ))}
-          <Signs profile={profile} left="Médico tratante" right="Sello" />
+          <Signs patient={patient} values={values} profile={profile} left="Médico tratante" right="Sello" />
         </>
       )}
 

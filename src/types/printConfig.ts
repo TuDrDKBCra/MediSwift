@@ -132,9 +132,9 @@ export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrint
     logoUrl: logo,
     footerLegalText:
       HOSPITAL_LEGAL_NOTE ||
-      'Documento clínico confidencial integrante del Expediente Clínico Electrónico conforme a la NOM-004-SSA3-2012 y NOM-024-SSA3-2012.',
-    showDigitalSeal: true,
-    showValidationQr: true,
+      'Hospital Médica de la Ciudad Mexicali · Cuidamos la vida · Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
+    showDigitalSeal: false,
+    showValidationQr: false,
     showWatermark: false,
     watermarkText: name,
     updatedAt: new Date().toISOString(),
@@ -284,9 +284,9 @@ export function resolveActivePrintBranding(tenantId?: string): ResolvedPrintBran
     footerLegalText:
       cfg.footerLegalText ||
       defaults.footerLegalText ||
-      'Documento clínico confidencial integrante del Expediente Clínico Electrónico (NOM-004-SSA3-2012).',
-    showDigitalSeal: cfg.showDigitalSeal !== false,
-    showValidationQr: cfg.showValidationQr !== false,
+      'Hospital Médica de la Ciudad Mexicali · Cuidamos la vida · Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
+    showDigitalSeal: false,
+    showValidationQr: false,
     showWatermark: Boolean(cfg.showWatermark),
     watermarkText: (cfg.watermarkText || name).trim(),
   };
@@ -405,35 +405,20 @@ export function buildConfigurableFooterHtml(options?: {
   branding?: ResolvedPrintBranding;
 }): string {
   const b = options?.branding || resolveActivePrintBranding(options?.tenantId);
-  const seed = (options?.stampSeed || `${b.clues || 'MSW'}-${Date.now().toString(36).toUpperCase()}`).slice(0, 36);
-  const pseudoSeal = `||2.0|${b.clues || 'MSW'}|${seed}|NOM024-SHA256||`;
-
-  const sealBlock = b.showDigitalSeal
-    ? `<div style="flex:1;min-width:0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:4px 7px;font-family:monospace;font-size:6.5pt;color:#475569;word-break:break-all;line-height:1.25;">
-        <strong style="color:${escHtml(b.accentColor)};text-transform:uppercase;">Sello Digital NOM-024:</strong> ${escHtml(pseudoSeal)}
-      </div>`
-    : '';
-
-  const qrBlock = b.showValidationQr
-    ? `<div style="flex-shrink:0;display:flex;align-items:center;gap:5px;border:1px solid #cbd5e1;border-radius:4px;padding:3px 6px;background:#ffffff;">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${escHtml(b.accentColor)}" stroke-width="2">
-          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-          <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2v2h-2zM19 14h2v2h-2z"/>
-        </svg>
-        <div style="font-size:6pt;line-height:1.15;color:#475569;">
-          <div style="font-weight:800;color:#0f172a;">QR VALIDACIÓN</div>
-          <div>${escHtml(b.clues || 'NOM-004')}</div>
-        </div>
-      </div>`
-    : '';
+  const hospName = 'Hospital Médica de la Ciudad Mexicali';
+  const hospTagline = 'Cuidamos la vida';
+  const phone = (b.phone || 'Tel. 686 552 5220').trim();
+  const address = (b.address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.').trim();
+  const contact = [
+    phone.toLowerCase().startsWith('tel') ? phone : `Tel. ${phone}`,
+    address.toLowerCase().startsWith('dir') || address.toLowerCase().startsWith('av') || address.toLowerCase().startsWith('calle') ? address : `Dirección: ${address}`,
+  ].filter(Boolean).join(' · ');
 
   return `
-    <div class="msw-configurable-footer" style="margin-top:10px;padding-top:6px;border-top:1.5px solid ${escHtml(b.accentColor)};page-break-inside:avoid;">
-      ${sealBlock || qrBlock ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">${sealBlock}${qrBlock}</div>` : ''}
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:6.8pt;color:#64748b;line-height:1.25;">
-        <div>${escHtml(options?.extraLegalNote || b.footerLegalText)}</div>
-        <div style="flex-shrink:0;font-weight:700;color:${escHtml(b.accentColor)};">${escHtml(b.name)}</div>
-      </div>
+    <div class="msw-configurable-footer as-footer" style="margin-top:14px;padding-top:8px;border-top:1.5px solid ${escHtml(b.accentColor)};page-break-inside:avoid;text-align:center;font-family:inherit;">
+      <div style="font-weight:800;font-size:9.5pt;color:${escHtml(b.accentColor)};text-transform:uppercase;letter-spacing:0.5px;">${escHtml(hospName)}</div>
+      <div style="font-weight:700;font-size:8.5pt;color:#1e293b;margin-top:2px;">${escHtml(hospTagline)}</div>
+      <div style="font-size:7.5pt;color:#64748b;margin-top:2px;">${escHtml(contact)}</div>
     </div>
   `;
 }
