@@ -14,6 +14,7 @@ import {
   X,
   MessageCircle,
 } from '../../constants/icons';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 interface Props {
   theme: Theme;
@@ -26,6 +27,8 @@ interface Props {
   onCancel?: (request: PharmacyRequest, notes?: string) => Promise<void>;
   onDispatch: (request: PharmacyRequest, options?: { adminOverride?: boolean }) => Promise<void>;
   userRole?: string;
+  collapsible?: boolean;
+  defaultCollapsed?: boolean;
 }
 
 type FilterTab = 'todas' | 'pendientes' | 'aceptadas' | 'rechazadas';
@@ -295,8 +298,28 @@ export function PharmacyRequestsPanel({
   onCancel,
   onDispatch,
   userRole,
+  collapsible = false,
+  defaultCollapsed = false,
 }: Props) {
   const [processingId, setProcessingId] = useState<string | null>(null);
+
+  // Estado colapsable para optimizar espacio en pantalla
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (!collapsible) return false;
+    const saved = localStorage.getItem('mediswift_pharmacy_reqs_collapsed');
+    if (saved !== null) {
+      return saved === 'true';
+    }
+    return defaultCollapsed;
+  });
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('mediswift_pharmacy_reqs_collapsed', String(next));
+      return next;
+    });
+  };
 
   // Modal para agregar nota al aceptar o dar negativa
   const [actionModal, setActionModal] = useState<{
@@ -395,106 +418,146 @@ export function PharmacyRequestsPanel({
 
   return (
     <>
-      <div className={`rounded-xl border ${theme.border} overflow-hidden`}>
-        {/* Cabecera del Panel */}
-        <div className={`px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2 ${theme.border} ${theme.panelAlt}`}>
+      <div className={`rounded-xl border ${theme.border} overflow-hidden shadow-2xs transition-all`}>
+        {/* Cabecera del Panel (colapsable para optimizar espacio) */}
+        <div
+          className={`px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 ${theme.panelAlt} ${
+            collapsible ? 'cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/60 select-none' : ''
+          }`}
+          onClick={collapsible ? toggleCollapsed : undefined}
+          title={collapsible ? (collapsed ? 'Clic para mostrar solicitudes' : 'Clic para colapsar solicitudes') : undefined}
+        >
           <div className="flex items-center gap-2">
-            <Package className="w-5 h-5 text-mdc-teal" strokeWidth={1.75} />
+            <Package className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
             <h3 className={`font-bold text-sm ${theme.text}`}>Solicitudes de medicamentos e insumos</h3>
           </div>
 
-          {/* Badges de conteo rápido */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {pending.length > 0 && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500 text-white">
-                {pending.length} por aceptar
-              </span>
-            )}
-            {accepted.length > 0 && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-mdc-teal text-white">
-                {accepted.length} por despachar
-              </span>
-            )}
-            {rejected.length > 0 && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-500 text-white">
-                {rejected.length} rechazadas
-              </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Badges de conteo rápido */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {pending.length > 0 && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500 text-white animate-pulse">
+                  {pending.length} por aceptar
+                </span>
+              )}
+              {accepted.length > 0 && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-mdc-teal text-white">
+                  {accepted.length} por despachar
+                </span>
+              )}
+              {rejected.length > 0 && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-500 text-white">
+                  {rejected.length} rechazadas
+                </span>
+              )}
+              {pending.length === 0 && accepted.length === 0 && rejected.length === 0 && (
+                <span className={`text-[11px] ${theme.muted}`}>Sin solicitudes pendientes</span>
+              )}
+            </div>
+
+            {collapsible && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleCollapsed();
+                }}
+                className="his-btn-secondary text-xs px-2.5 py-1 min-h-0 flex items-center gap-1 font-semibold"
+                aria-expanded={!collapsed}
+              >
+                {collapsed ? (
+                  <>
+                    <span>Mostrar ({pending.length + accepted.length})</span>
+                    <ChevronDown className="w-3.5 h-3.5 text-mdc-teal" />
+                  </>
+                ) : (
+                  <>
+                    <span>Ocultar</span>
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
             )}
           </div>
         </div>
 
-        {/* Pestañas de filtrado */}
-        <div className={`px-4 py-2 border-b flex items-center gap-1.5 overflow-x-auto text-xs ${theme.border} bg-slate-50 dark:bg-slate-900/40`}>
-          <button
-            type="button"
-            onClick={() => handleTabSelect('todas')}
-            className={`px-2.5 py-1 rounded-lg font-bold transition ${
-              filterTab === 'todas'
-                ? 'bg-mdc-blue text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Todas ({requests.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabSelect('pendientes')}
-            className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
-              filterTab === 'pendientes'
-                ? 'bg-amber-500 text-slate-950 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Por aceptar ({pending.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabSelect('aceptadas')}
-            className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
-              filterTab === 'aceptadas'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Por despachar ({accepted.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabSelect('rechazadas')}
-            className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
-              filterTab === 'rechazadas'
-                ? 'bg-red-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Rechazadas ({rejected.length})
-          </button>
-        </div>
+        {/* Contenido expandible (pestañas y lista con scroll compacto max-h-[280px]) */}
+        {!collapsed && (
+          <div className={`border-t ${theme.border}`}>
+            {/* Pestañas de filtrado */}
+            <div className={`px-4 py-2 border-b flex items-center gap-1.5 overflow-x-auto text-xs ${theme.border} bg-slate-50 dark:bg-slate-900/40`}>
+              <button
+                type="button"
+                onClick={() => handleTabSelect('todas')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                  filterTab === 'todas'
+                    ? 'bg-mdc-blue text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Todas ({requests.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabSelect('pendientes')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
+                  filterTab === 'pendientes'
+                    ? 'bg-amber-500 text-slate-950 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Por aceptar ({pending.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabSelect('aceptadas')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
+                  filterTab === 'aceptadas'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Por despachar ({accepted.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabSelect('rechazadas')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1 ${
+                  filterTab === 'rechazadas'
+                    ? 'bg-red-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Rechazadas ({rejected.length})
+              </button>
+            </div>
 
-        {/* Lista de solicitudes */}
-        {displayedRequests.length === 0 ? (
-          <p className={`p-6 text-sm text-center ${theme.muted}`}>
-            {filterTab === 'todas'
-              ? 'No hay solicitudes de farmacia registradas.'
-              : `No hay solicitudes en la pestaña "${filterTab}".`}
-          </p>
-        ) : (
-          <div className="max-h-[540px] overflow-y-auto">
-            <ul className="divide-y divide-slate-200 dark:divide-slate-700">
-              {displayedRequests.map((req) => (
-                <RequestCard
-                  key={req.id}
-                  req={req}
-                  theme={theme}
-                  medStock={medStock}
-                  readOnly={readOnly}
-                  busy={processingId === req.id}
-                  userRole={userRole}
-                  onOpenActionModal={handleOpenActionModal}
-                  onDispatch={handleDispatch}
-                />
-              ))}
-            </ul>
+            {/* Lista de solicitudes con scroll compacto */}
+            {displayedRequests.length === 0 ? (
+              <p className={`p-5 text-sm text-center ${theme.muted}`}>
+                {filterTab === 'todas'
+                  ? 'No hay solicitudes de farmacia registradas.'
+                  : `No hay solicitudes en la pestaña "${filterTab}".`}
+              </p>
+            ) : (
+              <div className="max-h-[280px] overflow-y-auto">
+                <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+                  {displayedRequests.map((req) => (
+                    <RequestCard
+                      key={req.id}
+                      req={req}
+                      theme={theme}
+                      medStock={medStock}
+                      readOnly={readOnly}
+                      busy={processingId === req.id}
+                      userRole={userRole}
+                      onOpenActionModal={handleOpenActionModal}
+                      onDispatch={handleDispatch}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </div>
