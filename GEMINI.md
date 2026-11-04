@@ -7,6 +7,7 @@ Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwi
 - **Término "Swifts" / "Los Swifts" / "Swift"**: Hace referencia unificada a **ambos programas (MediSwift y AcheSwift)** para todas las ediciones sobre elementos, lógicas o componentes compartidos.
 - **AcheSwift-First**: AcheSwift es la interfaz principal para el diseño, estructura y funciones de la historia clínica. Todo cambio se prioriza e implementa primero en AcheSwift y después se adapta a MediSwift.
 - **Paridad Total con AcheSwift Independiente (`ache-swift.web.app`)**: Los cambios de AcheSwift dentro de MediSwift deben replicarse fielmente en AcheSwift independiente (`c:\Users\Jose\OneDrive\Desktop\ache-swift\`) y desplegarse a `ache-swift.web.app`.
+- **Sincronización Bidireccional Total (MediSwift ↔ AcheSwift)**: Todo paciente nuevo creado en MediSwift o Ache-Swift DEBE aparecer inmediatamente en la otra aplicación con exactamente los mismos datos. La historia clínica y notas médicas deben estar 1:1 en ambas plataformas, sincronizando también anulación a papelera y restauración.
 
 ## 1. Diseño de Interfaz (UI), Branding y AcheSwift
 - **Marca Oficial por Defecto**: La marca y producto maestro es **MediSwift** / **MediSwift Clinical Platform**. Nunca usar por defecto el nombre "Hospital Médica de la Ciudad" en ejemplos, consolas o maquetas a menos que José lo pida explícitamente.

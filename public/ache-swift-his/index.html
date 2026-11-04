@@ -6197,8 +6197,10 @@
 
 
   <div class="doc-footer-static" style="margin-top:18px; padding-top:10px; border-top:1.5px solid #1F4E79; text-align:center; font-size:11px; color:#555;">
-    <div style="font-weight:700; margin-bottom:3px;">MediSwift Clinical Platform</div>
-    <div style="margin-top:4px; font-size:10px; color:#777;">Confidencial · Expediente Clínico</div>
+    <div style="font-weight:700; margin-bottom:2px; text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
+    <div style="font-weight:600; color:#334155; margin-bottom:2px;">Cuidamos la vida</div>
+    <div style="font-size:10px; color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+
   </div>
 
 </div><!-- /doc_hc -->
@@ -6325,8 +6327,10 @@
   </div>
 
   <div class="doc-footer-static">
-    <div style="font-weight:700;">MediSwift Clinical Platform</div>
-    <div style="font-size:9px;color:#777;">Confidencial · Expediente Clínico</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
+    <div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>
+    <div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+
   </div>
 
 </div><!-- /doc_evol -->
@@ -6477,8 +6481,10 @@
   </div>
 
   <div class="doc-footer-static" style="margin-top:16px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:10px;color:#555;">
-    <div style="font-weight:700;">MediSwift Clinical Platform</div>
-    <div style="font-size:9px;color:#777;margin-top:2px;">SOLICITUD FORMAL DE INTERCONSULTA MÉDICA</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
+    <div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>
+    <div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+
   </div>
 </div><!-- /doc_interconsulta -->
 
@@ -6580,8 +6586,10 @@
   </div>
 
   <div class="doc-footer-static" style="margin-top:20px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:9.5px;color:#555;">
-    <div style="font-weight:700;">MediSwift Clinical Platform</div>
-    <div style="font-size:8.5px;color:#777;margin-top:2px;">EXPEDIENTE CLÍNICO OFICIAL · RECETA MÉDICA</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
+    <div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>
+    <div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+
   </div>
 </div><!-- /doc_receta -->
 
@@ -6936,8 +6944,10 @@
     </div>
     <div id="rm_body" style="white-space:pre-wrap;"></div>
     <div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">
-      <div style="font-weight:700;margin-bottom:3px;">MediSwift Clinical Platform</div>
-      <div style="margin-top:4px;font-size:10px;color:#777;">Confidencial · SE OTORGA RESUMEN PARA LOS FINES QUE EL INTERESADO DISPONGA.</div>
+      <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
+      <div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>
+      <div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+
     </div>
   </div>
 </div>
@@ -11421,7 +11431,8 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     data: d,
     rev: mDoc.rev || Date.now(),
     guardado_local: mDoc.lastModifiedAt || new Date().toISOString(),
-    papelera: false
+    papelera: !!(mDoc.anulado || mDoc.deleted),
+    deletedAt: mDoc.anuladoAt || ((mDoc.anulado || mDoc.deleted) ? (mDoc.lastModifiedAt || new Date().toISOString()) : null)
   };
 }
 window.convertMediSwiftDocToAcheEntry = convertMediSwiftDocToAcheEntry;
@@ -17213,6 +17224,14 @@ function vistaPreviaHC(opts) {
         .field input, .field textarea, .field select { border: none !important; box-shadow: none !important; font-size: 9pt !important; background: transparent !important; color: #111 !important; line-height: 1.25 !important; }
         textarea { height: auto !important; max-height: none !important; overflow: visible !important; white-space: pre-wrap !important; line-height: 1.25 !important; }
         .grid, .ne-sv-grid { border: 0.5pt solid #1F4E79 !important; border-top: none !important; }
+        .grid, .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
+        .as-g2, .grid.g2, .g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+        .as-g3, .grid.g3, .g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
+        .as-g4, .grid.g4, .g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
+        .as-g6, .grid.g6, .g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+        .as-g8, .grid.g8, .g8 { display: grid !important; grid-template-columns: repeat(8, 1fr) !important; }
+        .as-sv { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; }
+        .row-sys { display: flex !important; flex-direction: row !important; }
         .his-patient-bar, .doc-sidebar, .toolbar, button:not(.keep-print) { display: none !important; }
         img { max-width: 100% !important; object-fit: contain !important; }
         .firma-box { break-inside: avoid; page-break-inside: avoid; margin-top: 3mm !important; }

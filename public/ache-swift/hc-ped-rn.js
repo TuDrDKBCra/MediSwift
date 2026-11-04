@@ -35,9 +35,11 @@
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const addrLine = [b.address, b.phone ? ('Tel. ' + b.phone) : ''].filter(Boolean).join(' · ');
     return '<div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">' +
-      '<div style="font-weight:700;margin-bottom:3px;">' + esc(b.name) + '</div>' +
-      (addrLine ? '<div>' + esc(addrLine) + '</div>' : '') +
-      '<div style="margin-top:4px;font-size:10px;color:#777;">Confidencial · Expediente Clínico</div></div>';
+      '<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>' +
+      '<div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>' +
+      '<div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div></div>';
+
+
   }
   const FOOTER = buildDynamicFooterHtml();
 

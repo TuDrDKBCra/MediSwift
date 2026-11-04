@@ -7,6 +7,13 @@
     "ignore": [
       "firebase.json",
       "**/.*",
+      "**/.*/**",
+      "**/.git/**",
+      "**/*.rules",
+      "**/*.gdoc",
+      "**/firestore.indexes.json",
+      "**/AGENTS.md",
+      "**/recovered-hc-backup.json",
       "**/node_modules/**",
       "README.md",
       "package.json",

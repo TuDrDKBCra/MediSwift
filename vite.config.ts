@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
+
+const resolvedRoot = fs.realpathSync(process.cwd());
 
 // https://vite.dev/config/
 export default defineConfig({
+  root: resolvedRoot,
   plugins: [react()],
   define: {
     __webpack_public_path__: '""',

@@ -528,6 +528,12 @@ export function usePatients(user: User | null) {
         if (existing.camaId || existing.hospitalizado) {
           void releaseBedForDischargedPatient(id, existing.camaId, actorNombre);
         }
+        // Sincronización bidireccional con Ache-Swift (papelera)
+        void AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+          actorNombre,
+          motivo: meta?.motivo,
+        });
+
         const merged = { ...existing, ...patch } as Patient;
         patientMapRef.current.set(id, merged);
         setScopedState((prev) =>
@@ -590,6 +596,11 @@ export function usePatients(user: User | null) {
         },
         { merge: true },
       );
+      // Sincronización bidireccional con Ache-Swift (restauración)
+      void AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, false, tenant.id, {
+        actorNombre,
+      });
+
       const merged = { ...existing, ...patch, anulado: false } as Patient;
       delete merged.anuladoAt;
       delete merged.anuladoPor;
@@ -652,6 +663,13 @@ export function usePatients(user: User | null) {
           );
         }
         await batch.commit();
+        // Sincronización bidireccional con Ache-Swift (papelera masiva)
+        chunk.forEach((id) => {
+          void AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+            actorNombre: user.email || 'Personal',
+            motivo: 'Anulación masiva',
+          });
+        });
       }
 
       const atDone = new Date().toISOString();

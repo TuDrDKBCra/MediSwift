@@ -12,6 +12,10 @@ Abre Grok desde esta carpeta (`C:\Users\Jose\Desktop\Proyectos\MedicaCiudad`) pa
 - **Paridad y Despliegue Dual con AcheSwift Independiente (`ache-swift.web.app`)**: Los mismos cambios aplicados a AcheSwift dentro de MediSwift deben existir siempre en AcheSwift independiente (`c:\Users\Jose\OneDrive\Desktop\ache-swift\`). Al desplegar o finalizar una tarea que involucre AcheSwift, se DEBE publicar en ambos hosting de Firebase:
   1. `mediswift-hospital` (https://mediswift-hospital.web.app)
   2. `ache-swift` (https://ache-swift.web.app) ejecutando `npx firebase deploy --only hosting` en `c:\Users\Jose\OneDrive\Desktop\ache-swift\`.
+- **Sincronización Bidireccional Total de Pacientes e Historia Clínica (Regla Inquebrantable)**:
+  1. **Paridad Absoluta**: Todo paciente registrado o admitido en MediSwift o Ache-Swift DEBE aparecer de inmediato en el otro sistema con los mismos datos.
+  2. **Historia Clínica 1:1**: Toda nota, antecedente, signo vital o receta se refleja bidireccionalmente sin pérdida de datos (`acheSwiftSyncService.ts`, Firestore `patients` / `hc_pacientes_global` y `BroadcastChannel`).
+  3. **Ciclo de Vida y Papelera**: La anulación lógica (envío a papelera) y restauración se sincronizan de forma inmediata entre ambas plataformas.
 
 ## Cómo leer una orden
 

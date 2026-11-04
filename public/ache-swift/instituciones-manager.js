@@ -465,11 +465,9 @@
     document.querySelectorAll('.doc-footer-static').forEach(function (foot) {
       var addrLine = [address, phone].filter(Boolean).join(' · ');
       foot.innerHTML =
-        '<div style="font-weight:700;margin-bottom:2px;">' +
-        escapeHtml(name) +
-        '</div>' +
-        (addrLine ? '<div>' + escapeHtml(addrLine) + '</div>' : '') +
-        '<div style="font-size:9px;color:#64748b;margin-top:2px;">Confidencial · ' + escapeHtml(tagline) + '</div>';
+        '<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>' +
+        '<div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>' +
+        '<div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>';
     });
 
     if (applyTemplate && inst.templateId) {

@@ -324,6 +324,67 @@ export class AcheSwiftSyncService {
     }
   }
 
+  public static async syncPatientPapeleraToAcheSwiftCloud(
+    db: Firestore,
+    patientId: string,
+    isPapelera: boolean,
+    rawTenantId?: string,
+    meta?: { actorNombre?: string; motivo?: string },
+  ): Promise<void> {
+    if (!db || !patientId) return;
+    const ns = getAcheClinicNamespace(rawTenantId);
+    const revision = Date.now();
+    this.markPatientRevSeen(patientId, revision, ns.tenantId);
+
+    const cloudPayload = stripUndefined({
+      id: patientId,
+      folio: patientId,
+      clinicId: ns.tenantId,
+      papelera: isPapelera,
+      deletedAt: isPapelera ? new Date().toISOString() : null,
+      deletedReason: isPapelera ? (meta?.motivo || 'Anulación lógica desde MediSwift') : null,
+      deletedBy: meta?.actorNombre || '',
+      actualizado_server: serverTimestamp(),
+      guardado_local: new Date().toISOString(),
+      syncedFrom: 'medi-swift',
+      rev: revision,
+    });
+
+    try {
+      await setDoc(doc(db, ns.pacientesGlobalCol, patientId), cloudPayload, { merge: true });
+      const bridge = await getAcheSwiftBridge();
+      if (bridge?.db) {
+        await setDoc(doc(bridge.db, ns.pacientesGlobalCol, patientId), cloudPayload, { merge: true });
+      }
+    } catch (err) {
+      console.warn(`Error syncing patient papelera to ${ns.pacientesGlobalCol}:`, err);
+    }
+
+    const msg: AcheSwiftSyncMessage = {
+      type: 'ACHE_SWIFT_DATA_SAVED',
+      patientId,
+      tenantId: ns.tenantId,
+      payload: { id: patientId, folio: patientId, papelera: isPapelera, rev: revision } as any,
+      timestamp: Date.now(),
+      rev: revision,
+      syncedFrom: 'medi-swift',
+    };
+
+    const lanMsg = {
+      type: 'SYNC_PATIENT_ENTRY',
+      folio: patientId,
+      tenantId: ns.tenantId,
+      clinicId: ns.tenantId,
+      payload: { id: patientId, folio: patientId, papelera: isPapelera, rev: revision },
+      timestamp: Date.now(),
+      rev: revision,
+    };
+
+    try { this.channel?.postMessage(msg); } catch {}
+    try { this.lanChannel?.postMessage(lanMsg); } catch {}
+    try { this.altChannel?.postMessage(msg); } catch {}
+  }
+
   public static parseAcheSwiftCloudDoc(
     docId: string,
     raw: Record<string, unknown>,
@@ -372,9 +433,38 @@ export class AcheSwiftSyncService {
         /* lectura previa opcional */
       }
     }
-    if (current?.anulado) return null;
+
     const asFormData = this.parseAcheSwiftCloudDoc(docId, raw);
     const incomingRev = Number(asFormData.rev || 0);
+
+    // Paridad Bidireccional de Papelera: Si en Ache-Swift se manda a papelera, marcar anulado en MediSwift
+    const isIncomingPapelera = raw.papelera === true || raw.deleted === true;
+    if (isIncomingPapelera) {
+      if (current && !current.anulado) {
+        const deletedPatient: Patient = {
+          ...current,
+          anulado: true,
+          anuladoAt: (raw.deletedAt as string) || new Date().toISOString(),
+          anuladoMotivo: (raw.deletedReason as string) || 'Eliminado desde Ache-Swift (papelera)',
+          rev: incomingRev || Date.now(),
+        };
+        try {
+          await setDoc(doc(db, ns.patientsCol, docId), stripUndefined(deletedPatient), { merge: true });
+        } catch {}
+        return deletedPatient;
+      }
+      return null;
+    }
+
+    // Si el paciente estaba anulado en MediSwift pero viene restaurado en la nube con mayor rev, restaurar
+    if (current?.anulado) {
+      if (!isIncomingPapelera && incomingRev && incomingRev > Number(current.rev || 0)) {
+        // Permitir continuación para restaurar el expediente activo
+      } else {
+        return null;
+      }
+    }
+
     if (raw.syncedFrom === 'medi-swift' && incomingRev && this.hasSeenPatientRev(docId, incomingRev, ns.tenantId)) return null;
     if (this.hasSeenPatientRev(docId, incomingRev, ns.tenantId)) return null;
     if (this.incomingRevIsStale(incomingRev, current)) return null;

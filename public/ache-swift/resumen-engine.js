@@ -827,7 +827,11 @@
   <div class="as-sec">2. SÍNTESIS CLÍNICA Y EVOLUCIÓN</div>
   <div id="rm_preview_body" class="as-block-body">${bodyHtml}</div>
   ${signBlock}
-  <div class="as-footer"><strong>${escapeHtmlLocal(brand.name)}</strong>${footerAddr ? ' · ' + escapeHtmlLocal(footerAddr) : ''}</div>
+  <div class="as-footer">
+    <strong style="text-transform:uppercase;">${escapeHtmlLocal(brand.name || 'Hospital Médica de la Ciudad Mexicali')}</strong>
+    <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
+    <div style="font-size:9px;color:#64748b;margin-top:2px;">${footerAddr ? escapeHtmlLocal(footerAddr) : 'Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.'}</div>
+  </div>
 </div>
 <script>
   window.__applyResumenText = function(t) {

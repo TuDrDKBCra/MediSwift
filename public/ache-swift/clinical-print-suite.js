@@ -620,7 +620,16 @@
           .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
           .no-print { display: none !important; }
           .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
-          .as-grid, .as-field, .as-block-body, .as-firma-container, .as-firma-box, table, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
+          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
+          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
+          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
+          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
+          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
+          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
         }
       `;
     };
@@ -670,7 +679,9 @@
         </div>
       </div>
       <div class="as-footer">
-        <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
+        <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
+        <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
+        <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
       </div>
     `;
 
@@ -788,7 +799,9 @@
         </div>
       </div>
       <div class="as-footer">
-        <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
+        <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
+        <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
+        <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
       </div>
     `;
 
@@ -819,7 +832,22 @@
         .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
         .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
         .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
-        @media print { body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } .no-print { display: none !important; } }
+        @media print {
+          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
+          body { background: #ffffff !important; padding: 0 !important; }
+          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+          .no-print { display: none !important; }
+          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
+          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
+          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
+          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
+          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
+          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
+          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
+        }
       </style>
     </head>
     <body>
@@ -894,7 +922,22 @@
         .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
         .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
         .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
-        @media print { body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } .no-print { display: none !important; } }
+        @media print {
+          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
+          body { background: #ffffff !important; padding: 0 !important; }
+          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+          .no-print { display: none !important; }
+          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
+          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
+          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
+          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
+          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
+          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
+          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
+        }
       </style>
     </head>
     <body>
@@ -944,7 +987,9 @@
         </div>
 
         <div class="as-footer">
-          <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
+          <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
+          <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
+          <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
         </div>
       </div>
     </body>
@@ -1004,7 +1049,22 @@
         .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
         .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
         .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
-        @media print { body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } .no-print { display: none !important; } }
+        @media print {
+          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
+          body { background: #ffffff !important; padding: 0 !important; }
+          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+          .no-print { display: none !important; }
+          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
+          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
+          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
+          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
+          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
+          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
+          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
+        }
       </style>
     </head>
     <body>
@@ -1057,7 +1117,9 @@
         </div>
 
         <div class="as-footer">
-          <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
+          <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
+          <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
+          <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
         </div>
       </div>
     </body>
@@ -1116,7 +1178,22 @@
         .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
         .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
         .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
-        @media print { body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } .no-print { display: none !important; } }
+        @media print {
+          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
+          body { background: #ffffff !important; padding: 0 !important; }
+          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+          .no-print { display: none !important; }
+          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
+          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
+          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
+          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
+          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
+          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
+          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
+        }
       </style>
     </head>
     <body>
@@ -1165,7 +1242,9 @@
         </div>
 
         <div class="as-footer">
-          <strong>${esc(hospitalName)}</strong>${address ? ` · ${esc(address)}` : ''}${phone ? ` · Tel. ${esc(phone)}` : ''}
+          <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
+          <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
+          <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
         </div>
       </div>
     </body>

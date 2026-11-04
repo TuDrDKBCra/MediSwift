@@ -509,16 +509,16 @@
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Domicilio del establecimiento</label>
       <input name="med_dom" type="text"  value={data.med_dom || ''} onChange={e => onChange('med_dom', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Sello (si aplica)</label>
-      <input name="med_sello" type="text" placeholder="(espacio para sello)"  value={data.med_sello || ''} onChange={e => onChange('med_sello', e.target.value)} />
+      <input name="med_sello" type="text" placeholder=""  value={data.med_sello || ''} onChange={e => onChange('med_sello', e.target.value)} />
     </div>
   </div>
 
 
   <div className="doc-footer-static" style={{ marginTop: '18px', paddingTop: '10px', borderTop: '1.5px solid #1F4E79', textAlign: 'center', fontSize: '11px', color: '#555' }}>
-    <div style={{ fontWeight: '700', marginBottom: '3px' }}>Hospital Médica de la Ciudad</div>
-    <div>Dirección: Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
-    <div>Teléfono: 686 552 5220</div>
-    <div style={{ marginTop: '4px', fontSize: '10px', color: '#777' }}>Confidencial</div>
+    <div style={{ fontWeight: '700', marginBottom: '2px', textTransform: 'uppercase' }}>Hospital Médica de la Ciudad Mexicali</div>
+    <div style={{ fontWeight: '600', color: '#334155', marginBottom: '2px' }}>Cuidamos la vida</div>
+    <div style={{ fontSize: '10px', color: '#64748b' }}>Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+
   </div>
 
 </div>
