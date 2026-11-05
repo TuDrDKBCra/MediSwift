@@ -14,31 +14,69 @@ import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import type { PharmacyRequest, PharmacyRequestItem, RequestArea } from '../types/pharmacy';
 import type { UserRole } from '../types/auth';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 
 export function usePharmacyRequests(user: User | null, enabled: boolean) {
-  const [requests, setRequests] = useState<PharmacyRequest[]>([]);
+  const [scopedRequests, setScopedRequests] = useState<{
+    uid: string;
+    tenantId: string;
+    items: PharmacyRequest[];
+  }>({
+    uid: '',
+    tenantId: '',
+    items: [],
+  });
   const [loading, setLoading] = useState(true);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
+
+  // Escuchar cambios síncronos de inquilino/hospital para re-aislar al instante (0.00 ms)
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(t.id));
+  }, []);
 
   useEffect(() => {
     if (!user || !enabled) {
-      setRequests([]);
+      setScopedRequests({ uid: '', tenantId: '', items: [] });
       setLoading(false);
       return;
     }
 
-    const q = query(collection(db, 'pharmacy_requests'), orderBy('createdAt', 'desc'));
+    const currentUid = user.uid;
+    const tenant = tenantService.getActiveTenant();
+    const currentTenantId = tenant.id;
+    const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+
+    // Limpieza inmediata en render para evitar cualquier fuga de solicitudes entre hospitales
+    setScopedRequests({ uid: currentUid, tenantId: currentTenantId, items: [] });
+    setLoading(true);
+
+    const q = query(collection(db, colName), orderBy('createdAt', 'desc'));
     const unsub = onSnapshot(
       q,
       (snap) => {
+        // Garantizar que no hubo cambio de hospital en vuelo
+        if (currentTenantId !== tenantService.getActiveTenant().id) return;
+
         const list: PharmacyRequest[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as PharmacyRequest));
-        setRequests(list);
+        snap.forEach((d) => {
+          const data = d.data() as PharmacyRequest;
+          // Doble filtro de seguridad: si el documento tiene tenantId o clinicId, verificar que coincida
+          if (data.tenantId && data.tenantId !== currentTenantId) return;
+          if (data.clinicId && data.clinicId !== currentTenantId) return;
+          list.push({ ...data, id: d.id });
+        });
+
+        setScopedRequests({ uid: currentUid, tenantId: currentTenantId, items: list });
         setLoading(false);
       },
-      () => setLoading(false),
+      (err) => {
+        console.warn(`[usePharmacyRequests] Error en snapshot (${colName}):`, err);
+        setLoading(false);
+      },
     );
     return unsub;
-  }, [user, enabled]);
+  }, [user, enabled, activeTenantId]);
 
   const createRequest = useCallback(
     async (data: {
@@ -52,8 +90,13 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       requesterRole: UserRole;
     }) => {
       if (!user || !data.items.length) return;
-      await addDoc(collection(db, 'pharmacy_requests'), {
+      const tenant = tenantService.getActiveTenant();
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+
+      await addDoc(collection(db, colName), {
         ...data,
+        tenantId: tenant.id,
+        clinicId: tenant.id,
         status: 'pendiente',
         createdAt: new Date().toISOString(),
         sentAt: serverTimestamp(),
@@ -64,6 +107,8 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
 
   const markDispatched = useCallback(
     async (requestId: string, dispatchedBy: string) => {
+      const tenant = tenantService.getActiveTenant();
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
       const payload = {
         status: 'despachado' as const,
         dispatchedAt: new Date().toISOString(),
@@ -71,19 +116,22 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
         updatedAt: serverTimestamp(),
       };
       try {
-        await updateDoc(doc(db, 'pharmacy_requests', requestId), payload);
+        await updateDoc(doc(db, colName, requestId), payload);
       } catch {
-        await setDoc(doc(db, 'pharmacy_requests', requestId), payload, { merge: true });
+        await setDoc(doc(db, colName, requestId), payload, { merge: true });
       }
-      setRequests((prev) =>
-        prev.map((r) => (r.id === requestId ? { ...r, ...payload } : r)),
-      );
+      setScopedRequests((prev) => ({
+        ...prev,
+        items: prev.items.map((r) => (r.id === requestId ? { ...r, ...payload } : r)),
+      }));
     },
     [],
   );
 
   const markAccepted = useCallback(
     async (requestId: string, acceptedBy: string, notes?: string) => {
+      const tenant = tenantService.getActiveTenant();
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
         status: 'aceptada',
@@ -94,14 +142,15 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       if (notes !== undefined) payload.notes = notes;
 
       try {
-        await updateDoc(doc(db, 'pharmacy_requests', requestId), payload);
+        await updateDoc(doc(db, colName, requestId), payload);
       } catch (err) {
         console.warn('updateDoc failed, attempting setDoc merge:', err);
-        await setDoc(doc(db, 'pharmacy_requests', requestId), payload, { merge: true });
+        await setDoc(doc(db, colName, requestId), payload, { merge: true });
       }
 
-      setRequests((prev) =>
-        prev.map((r) =>
+      setScopedRequests((prev) => ({
+        ...prev,
+        items: prev.items.map((r) =>
           r.id === requestId
             ? {
                 ...r,
@@ -112,13 +161,15 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
               }
             : r,
         ),
-      );
+      }));
     },
     [],
   );
 
   const markRejected = useCallback(
     async (requestId: string, rejectedBy: string, notes?: string) => {
+      const tenant = tenantService.getActiveTenant();
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
         status: 'rechazada',
@@ -129,14 +180,15 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       if (notes !== undefined) payload.notes = notes;
 
       try {
-        await updateDoc(doc(db, 'pharmacy_requests', requestId), payload);
+        await updateDoc(doc(db, colName, requestId), payload);
       } catch (err) {
         console.warn('updateDoc failed, attempting setDoc merge for rejection:', err);
-        await setDoc(doc(db, 'pharmacy_requests', requestId), payload, { merge: true });
+        await setDoc(doc(db, colName, requestId), payload, { merge: true });
       }
 
-      setRequests((prev) =>
-        prev.map((r) =>
+      setScopedRequests((prev) => ({
+        ...prev,
+        items: prev.items.map((r) =>
           r.id === requestId
             ? {
                 ...r,
@@ -147,13 +199,15 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
               }
             : r,
         ),
-      );
+      }));
     },
     [],
   );
 
   const markCancelled = useCallback(
     async (requestId: string, cancelledBy: string, notes?: string) => {
+      const tenant = tenantService.getActiveTenant();
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
         status: 'cancelado',
@@ -164,14 +218,15 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       if (notes !== undefined) payload.notes = notes;
 
       try {
-        await updateDoc(doc(db, 'pharmacy_requests', requestId), payload);
+        await updateDoc(doc(db, colName, requestId), payload);
       } catch (err) {
         console.warn('updateDoc failed, attempting setDoc merge for cancellation:', err);
-        await setDoc(doc(db, 'pharmacy_requests', requestId), payload, { merge: true });
+        await setDoc(doc(db, colName, requestId), payload, { merge: true });
       }
 
-      setRequests((prev) =>
-        prev.map((r) =>
+      setScopedRequests((prev) => ({
+        ...prev,
+        items: prev.items.map((r) =>
           r.id === requestId
             ? {
                 ...r,
@@ -182,10 +237,16 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
               }
             : r,
         ),
-      );
+      }));
     },
     [],
   );
+
+  // Aislamiento estricto: solo retornar solicitudes si coinciden síncronamente con usuario y hospital activo
+  const requests =
+    user && scopedRequests.uid === user.uid && scopedRequests.tenantId === activeTenantId
+      ? scopedRequests.items
+      : [];
 
   const pendingCount = requests.filter((r) => r.status === 'pendiente').length;
   const acceptedCount = requests.filter((r) => r.status === 'aceptada').length;

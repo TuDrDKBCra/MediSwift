@@ -7,9 +7,15 @@ import { DEFAULT_BED_SEED } from '../constants/bedSeed';
 import type { Patient } from '../types';
 import { stripUndefined, firestoreErrorMessage } from '../utils/firestore';
 import { makeClinicalEvent, appendClinicalEvent } from '../utils/clinicalEvents';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 
 export const BEDS_LOCAL_STORAGE_KEY = 'mediswift_hospital_beds_v2';
 export const BED_SYNC_CHANNEL_NAME = 'mediswift_bed_sync';
+
+function getBedsStorageKey(tenantId: string) {
+  return tenantId === 'medicaciudad' ? BEDS_LOCAL_STORAGE_KEY : `${BEDS_LOCAL_STORAGE_KEY}:${tenantId}`;
+}
 
 export interface CensusStats {
   totalBeds: number;
@@ -22,6 +28,11 @@ export interface CensusStats {
 }
 
 export function useBeds() {
+  const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
+
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(t.id));
+  }, []);
   // Initialize state from LocalStorage cache for instant zero-latency rendering
   const [beds, setBeds] = useState<HospitalBed[]>(() => {
     try {
@@ -76,7 +87,8 @@ export function useBeds() {
 
   const broadcastBeds = useCallback((updatedBeds: HospitalBed[]) => {
     try {
-      localStorage.setItem(BEDS_LOCAL_STORAGE_KEY, JSON.stringify(updatedBeds));
+      const tenant = tenantService.getActiveTenant();
+    localStorage.setItem(getBedsStorageKey(tenant.id), JSON.stringify(updatedBeds));
       broadcastChannelRef.current?.postMessage({
         type: 'BEDS_UPDATED',
         beds: updatedBeds,
@@ -102,9 +114,12 @@ export function useBeds() {
         if (snapshot.empty) {
           // If Firestore /beds is empty on initial boot, auto-seed default beds
           try {
-            const batch = writeBatch(db);
+            const tenant = tenantService.getActiveTenant();
+        const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+        const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+        const batch = writeBatch(db);
             DEFAULT_BED_SEED.forEach((seedBed) => {
-              const bedDocRef = doc(db, 'beds', seedBed.id);
+              const bedDocRef = doc(db, bedsCol, seedBed.id);
               batch.set(bedDocRef, stripUndefined({
                 ...seedBed,
                 updatedAt: new Date().toISOString(),
@@ -159,7 +174,7 @@ export function useBeds() {
       isMounted = false;
       unsubscribe();
     };
-  }, [broadcastBeds]);
+  }, [broadcastBeds, activeTenantId]);
 
   // CRUD Actions
   const addBed = useCallback(
@@ -188,7 +203,9 @@ export function useBeds() {
       });
 
       try {
-        await setDoc(doc(db, 'beds', id), stripUndefined(newBed), { merge: true });
+        const tenant = tenantService.getActiveTenant();
+        const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+        await setDoc(doc(db, bedsCol, id), stripUndefined(newBed), { merge: true });
       } catch (err) {
         console.error('Error adding bed to Firestore:', err);
         throw err;
@@ -211,7 +228,9 @@ export function useBeds() {
       });
 
       try {
-        await setDoc(doc(db, 'beds', id), stripUndefined({ ...updates, updatedAt }), { merge: true });
+        const tenant = tenantService.getActiveTenant();
+        const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+        await setDoc(doc(db, bedsCol, id), stripUndefined({ ...updates, updatedAt }), { merge: true });
       } catch (err) {
         console.error('Error updating bed in Firestore:', err);
         throw err;
@@ -229,7 +248,9 @@ export function useBeds() {
       });
 
       try {
-        await deleteDoc(doc(db, 'beds', id));
+        const tenant = tenantService.getActiveTenant();
+        const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+        await deleteDoc(doc(db, bedsCol, id));
       } catch (err) {
         console.error('Error deleting bed in Firestore:', err);
         throw err;
@@ -254,7 +275,9 @@ export function useBeds() {
         for (let i = 0; i < ids.length; i += BATCH_SIZE) {
           const chunk = ids.slice(i, i + BATCH_SIZE);
           const batch = writeBatch(db);
-          chunk.forEach((id) => batch.delete(doc(db, 'beds', id)));
+          const tenant = tenantService.getActiveTenant();
+          const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+          chunk.forEach((id) => batch.delete(doc(db, bedsCol, id)));
           await batch.commit();
         }
       } catch (err) {
@@ -330,7 +353,9 @@ export function useBeds() {
               payload.patientEstado = null;
               payload.assignedAt = null;
             }
-            batch.set(doc(db, 'beds', id), stripUndefined(payload), { merge: true });
+            const tenant = tenantService.getActiveTenant();
+            const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+            batch.set(doc(db, bedsCol, id), stripUndefined(payload), { merge: true });
           });
           await batch.commit();
         }
@@ -371,10 +396,13 @@ export function useBeds() {
       });
 
       try {
+        const tenant = tenantService.getActiveTenant();
+        const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+        const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
         const batch = writeBatch(db);
         bedsToUnassign.forEach((b) => {
           batch.set(
-            doc(db, 'beds', b.id),
+            doc(db, bedsCol, b.id),
             stripUndefined({
               status: nextStatus,
               patientId: null,
@@ -391,7 +419,7 @@ export function useBeds() {
 
           if (b.patientId) {
             batch.set(
-              doc(db, 'patients', b.patientId),
+              doc(db, patientsCol, b.patientId),
               stripUndefined({
                 camaId: null,
                 camaLabel: null,
@@ -435,7 +463,9 @@ export function useBeds() {
 
       // 2. Update Patient document in Firestore with bed attribution
       try {
-        const patientDocRef = doc(db, 'patients', patient.id);
+        const tenant = tenantService.getActiveTenant();
+        const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+        const patientDocRef = doc(db, patientsCol, patient.id);
         const event = makeClinicalEvent({
           type: 'otro',
           title: `Asignación de Cama: ${targetBed.label} (${targetBed.room})`,
@@ -506,7 +536,9 @@ export function useBeds() {
 
       // 3. Update Patient record and record clinical transfer event
       try {
-        const patientDocRef = doc(db, 'patients', patient.id);
+        const tenant = tenantService.getActiveTenant();
+        const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+        const patientDocRef = doc(db, patientsCol, patient.id);
         const fromLabel = fromBed ? fromBed.label : 'Cama previa';
         const event = makeClinicalEvent({
           type: 'otro',
@@ -564,7 +596,9 @@ export function useBeds() {
       // 2. Remove bed attribution from Patient if present
       if (patientId) {
         try {
-          const patientDocRef = doc(db, 'patients', patientId);
+          const tenant = tenantService.getActiveTenant();
+          const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+          const patientDocRef = doc(db, patientsCol, patientId);
           await setDoc(
             patientDocRef,
             stripUndefined({
@@ -586,11 +620,13 @@ export function useBeds() {
 
   const resetToDefaultBeds = useCallback(async (): Promise<void> => {
     try {
-      const snapshot = await getDocs(collection(db, 'beds'));
+      const tenant = tenantService.getActiveTenant();
+      const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+      const snapshot = await getDocs(collection(db, bedsCol));
       const batch = writeBatch(db);
       snapshot.forEach((d) => batch.delete(d.ref));
       DEFAULT_BED_SEED.forEach((b) => {
-        batch.set(doc(db, 'beds', b.id), stripUndefined({ ...b, updatedAt: new Date().toISOString() }));
+        batch.set(doc(db, bedsCol, b.id), stripUndefined({ ...b, updatedAt: new Date().toISOString() }));
       });
       await batch.commit();
       setBeds(DEFAULT_BED_SEED);

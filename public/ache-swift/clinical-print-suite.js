@@ -381,6 +381,7 @@
               patientId: patientId,
               docType: docType,
               payload: collected,
+              clinicId: typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : undefined,
               timestamp: Date.now()
             });
           }

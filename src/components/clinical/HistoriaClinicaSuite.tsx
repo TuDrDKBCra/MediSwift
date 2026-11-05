@@ -1,5 +1,7 @@
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { Patient, Theme, RecetaItem } from '../../types';
 import type { UserProfile } from '../../types/auth';
@@ -1562,7 +1564,11 @@ export function HistoriaClinicaSuite(props: Props) {
       if (activeDocumentId === 'sol_lab' || activeDocumentId === 'sol_imagen') {
         const cleanList = parseCleanStudiesArray(currentVals.estudios);
         const reqId = crypto.randomUUID();
-        setDoc(doc(db, 'auxiliary_requests', reqId), {
+        const tenant = tenantService.getActiveTenant();
+        const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
+        setDoc(doc(db, colName, reqId), {
+          tenantId: tenant.id,
+          clinicId: tenant.id,
           patientId: patient.id,
           patientNombre: patient.nombreCompleto || patient.nombre,
           type: activeDocumentId === 'sol_lab' ? 'laboratorio' : 'imagenologia',

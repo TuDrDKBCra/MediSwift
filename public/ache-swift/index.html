@@ -164,6 +164,18 @@
         farmaciaMirrorDocId: isMedicaCiudad
           ? 'farmacia_stock_mirror_medicaciudad'
           : ('farmacia_stock_mirror_' + clinicId),
+        auxiliaryCol: isMedicaCiudad
+          ? 'auxiliary_requests'
+          : (isFlagship ? 'mediswift_auxiliary_requests' : ('hosp_' + clinicId + '_auxiliary_requests')),
+        pharmacyCol: isMedicaCiudad
+          ? 'pharmacy_requests'
+          : (isFlagship ? 'mediswift_pharmacy_requests' : ('hosp_' + clinicId + '_pharmacy_requests')),
+        purchaseOrdersCol: isMedicaCiudad
+          ? 'purchase_orders'
+          : (isFlagship ? 'mediswift_purchase_orders' : ('hosp_' + clinicId + '_purchase_orders')),
+        bedsCol: isMedicaCiudad
+          ? 'beds'
+          : (isFlagship ? 'mediswift_beds' : ('hosp_' + clinicId + '_beds')),
         lsKey: function (baseKey) {
           if (isMedicaCiudad) return baseKey;
           return baseKey + ':' + clinicId;

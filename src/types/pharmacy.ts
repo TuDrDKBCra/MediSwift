@@ -27,6 +27,8 @@ export interface PharmacyRequest {
   requestedStaffId?: string | null;
   requesterRole: UserRole;
   status: 'pendiente' | 'aceptada' | 'despachado' | 'cancelado' | 'rechazada';
+  tenantId?: string;
+  clinicId?: string;
   createdAt: string;
   acceptedAt?: string;
   acceptedBy?: string;

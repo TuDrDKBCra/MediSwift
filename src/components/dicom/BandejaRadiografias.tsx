@@ -7,6 +7,8 @@ import { getDownloadURL, ref } from 'firebase/storage';
 import { Image as ImageIcon } from 'lucide-react';
 import type { Theme } from '../../types';
 import { db, storage } from '../../lib/firebase';
+import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 import { RadiografiaViewer } from './RadiografiaViewer';
 
 type Placa = {

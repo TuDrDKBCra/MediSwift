@@ -30,6 +30,8 @@ import {
 import { printLaboratorioResult } from '../../utils/printLaboratorioResult';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db, storage } from '../../lib/firebase';
+import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 interface Props {
@@ -343,7 +345,11 @@ export function LaboratorioCaptureModal({
         Object.entries(payload).filter(([_, v]) => v !== undefined)
       );
 
-      await setDoc(doc(db, 'auxiliary_requests', reqId), {
+      const tenant = tenantService.getActiveTenant();
+      const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
+      await setDoc(doc(db, colName, reqId), {
+        tenantId: tenant.id,
+        clinicId: tenant.id,
         ...sanitizedPayload,
         updatedAt: serverTimestamp(),
       });

@@ -18,6 +18,8 @@ import {
   appendClinicalEvent,
   parseCleanStudiesArray,
 } from '../utils/clinicalEvents';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 
 export interface SolicitudPrintSyncPayload {
   estudios?: string;
@@ -113,13 +115,15 @@ export function useSolicitudPrintSync(
         detalle: `Edición de campos en vista de impresión (${docLabel}) dentro de ventana de 15 min`,
       });
 
-      // Sincronización en auxiliary_requests (órdenes de servicio en tiempo real)
+      // Sincronización en auxiliary_requests aislada por hospital
       if (isLab || isImg) {
         const cleanList = parseCleanStudiesArray(payload.estudios);
         const reqType = isLab ? 'laboratorio' : 'imagenologia';
+        const tenant = tenantService.getActiveTenant();
+        const targetCol = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
         try {
           const q = query(
-            collection(db, 'auxiliary_requests'),
+            collection(db, targetCol),
             where('patientId', '==', patientId),
             where('type', '==', reqType),
             where('status', '==', 'pendiente'),
@@ -135,13 +139,15 @@ export function useSolicitudPrintSync(
             });
           } else if (cleanList.length > 0) {
             const reqId = crypto.randomUUID();
-            await setDoc(doc(db, 'auxiliary_requests', reqId), {
+            await setDoc(doc(db, targetCol, reqId), {
               patientId: patientId,
               patientNombre: currentPatient.nombreCompleto || currentPatient.nombre,
               type: reqType,
               studies: cleanList,
               priority: 'rutina',
               status: 'pendiente',
+              tenantId: tenant.id,
+              clinicId: tenant.id,
               requestedBy: actor.actorNombre,
               requestedAt: new Date().toISOString(),
               updatedAt: serverTimestamp(),
@@ -149,7 +155,7 @@ export function useSolicitudPrintSync(
             });
           }
         } catch (err) {
-          console.warn('[SolicitudPrintSync] Error al actualizar auxiliary_requests:', err);
+          console.warn(`[SolicitudPrintSync] Error al actualizar ${targetCol}:`, err);
         }
       }
 

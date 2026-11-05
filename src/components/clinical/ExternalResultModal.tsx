@@ -5,6 +5,8 @@ import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { uploadBytes, getDownloadURL, ref } from 'firebase/storage';
 import { storage } from '../../lib/firebase';
+import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 
 interface Props {
   patientId: string;
@@ -49,7 +51,11 @@ export function ExternalResultModal({ patientId, patientName, actorName, theme, 
       if (params.length === 0) resultsText = 'Resultado adjunto o sin parámetros discretos.';
 
       const reqId = crypto.randomUUID();
-      await setDoc(doc(db, 'auxiliary_requests', reqId), {
+      const tenant = tenantService.getActiveTenant();
+      const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
+      await setDoc(doc(db, colName, reqId), {
+        tenantId: tenant.id,
+        clinicId: tenant.id,
         patientId,
         patientNombre: patientName,
         type,

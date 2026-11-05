@@ -30,6 +30,8 @@ export interface AuxiliaryRequest {
   type: AuxiliaryRequestType;
   studies: string[];
   status: AuxiliaryRequestStatus;
+  tenantId?: string;
+  clinicId?: string;
   
   requestedBy: string;
   requestedAt: string; // ISO date

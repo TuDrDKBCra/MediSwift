@@ -32,6 +32,8 @@ import {
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 
 export const FORMATOS_CATALOG: ClinicalTemplateDef[] = ALL_CLINICAL_TEMPLATES;
 
@@ -312,7 +314,11 @@ export function FormatoEditorModal({
       if (currentDef.id === 'sol_lab' || currentDef.id === 'sol_imagen') {
         const cleanList = parseCleanStudiesArray(currentValues.estudios);
         const reqId = crypto.randomUUID();
-        setDoc(doc(db, 'auxiliary_requests', reqId), {
+        const tenant = tenantService.getActiveTenant();
+        const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
+        setDoc(doc(db, colName, reqId), {
+          tenantId: tenant.id,
+          clinicId: tenant.id,
           patientId: patient.id,
           patientNombre: patient.nombreCompleto || patient.nombre,
           type: currentDef.id === 'sol_lab' ? 'laboratorio' : 'imagenologia',

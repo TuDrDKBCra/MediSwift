@@ -15,6 +15,8 @@ import {
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 
 interface Props {
   patient: Patient;
@@ -91,7 +93,11 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
     const cleanStudies = parseCleanStudiesArray(updatedSolicitudes.lab);
     if (cleanStudies.length > 0) {
       const reqId = crypto.randomUUID();
-      setDoc(doc(db, 'auxiliary_requests', reqId), {
+      const tenant = tenantService.getActiveTenant();
+      const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
+      setDoc(doc(db, colName, reqId), {
+        tenantId: tenant.id,
+        clinicId: tenant.id,
         patientId: patient.id,
         patientNombre: patient.nombreCompleto || patient.nombre,
         type: 'laboratorio',
