@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../core/layout/adaptive_breakpoints.dart';
 
+/// Sección Oficial de Signos Vitales y Somatometría
+///
+/// Implementado según [flutter-build-responsive-layout] y [flutter-fix-layout-issues]:
+/// Adapta el número de columnas (2 en móvil, 4 en tablet/desktop) y previene
+/// RenderFlex overflow mediante contención flexible y escalado tipográfico inteligente.
 class SignosVitalesSection extends StatelessWidget {
   const SignosVitalesSection({super.key});
 
@@ -52,12 +57,12 @@ class SignosVitalesSection extends StatelessWidget {
                   crossAxisCount: crossAxisCount,
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,
-                  childAspectRatio: formFactor == DisplayFormFactor.compact ? 2.3 : 2.5,
+                  childAspectRatio: formFactor == DisplayFormFactor.compact ? 2.4 : 2.6,
                 ),
                 itemBuilder: (context, index) {
                   final s = signs[index];
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(6),
@@ -79,26 +84,32 @@ class SignosVitalesSection extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   color: Color(0xFF64748B),
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              RichText(
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: s.value,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF0F172A),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: RichText(
+                                  text: TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: s.value,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0F172A),
+                                        ),
                                       ),
-                                    ),
-                                    TextSpan(
-                                      text: ' ${s.unit}',
-                                      style: const TextStyle(
-                                        fontSize: 9,
-                                        color: Color(0xFF94A3B8),
+                                      TextSpan(
+                                        text: ' ${s.unit}',
+                                        style: const TextStyle(
+                                          fontSize: 9,
+                                          color: Color(0xFF94A3B8),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
@@ -122,5 +133,6 @@ class _VitalSign {
   final String value;
   final String unit;
   final IconData icon;
+
   _VitalSign(this.label, this.value, this.unit, this.icon);
 }

@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 import 'adaptive_breakpoints.dart';
 import '../theme/zero_box_branding.dart';
 
+/// Andamiaje adaptable y responsivo para MediSwift
+///
+/// Implementado según [flutter-build-responsive-layout] y [flutter-fix-layout-issues]:
+/// - Modo Compacto (< 600 dp): Vista unificada con barra de navegación inferior y transición fluida lista -> detalle.
+/// - Modo Mediano / Tablet (600..840 dp): NavigationRail + Split-View con divisor y anchos balanceados.
+/// - Modo Expandido / Desktop (> 840 dp): Barra lateral permanente + Master de pacientes + Hoja clínica carta centrada (NOM-004).
 class ResponsiveScaffold extends StatelessWidget {
   final Widget master;
   final Widget detail;
@@ -9,6 +15,8 @@ class ResponsiveScaffold extends StatelessWidget {
   final ValueChanged<int> onNavChanged;
   final String hospitalName;
   final VoidCallback? onNewPatient;
+  final bool showDetailOnMobile;
+  final VoidCallback? onBackToMasterOnMobile;
 
   const ResponsiveScaffold({
     super.key,
@@ -18,6 +26,8 @@ class ResponsiveScaffold extends StatelessWidget {
     required this.onNavChanged,
     this.hospitalName = 'MediSwift Clinical HIS',
     this.onNewPatient,
+    this.showDetailOnMobile = false,
+    this.onBackToMasterOnMobile,
   });
 
   @override
@@ -28,9 +38,11 @@ class ResponsiveScaffold extends StatelessWidget {
 
         // CASO 1: Móvil (< 600 dp)
         if (formFactor == DisplayFormFactor.compact) {
+          final isViewingDetail = showDetailOnMobile && selectedNavIndex == 1;
+
           return Scaffold(
-            appBar: _buildMobileAppBar(context),
-            body: selectedNavIndex == 0 ? master : detail,
+            appBar: _buildMobileAppBar(context, isViewingDetail: isViewingDetail),
+            body: isViewingDetail ? detail : (selectedNavIndex == 0 ? master : detail),
             bottomNavigationBar: NavigationBar(
               selectedIndex: selectedNavIndex,
               onDestinationSelected: onNavChanged,
@@ -52,7 +64,7 @@ class ResponsiveScaffold extends StatelessWidget {
                 ),
               ],
             ),
-            floatingActionButton: selectedNavIndex == 0 && onNewPatient != null
+            floatingActionButton: (!isViewingDetail && selectedNavIndex == 0 && onNewPatient != null)
                 ? FloatingActionButton(
                     onPressed: onNewPatient,
                     backgroundColor: const Color(0xFF0284C7),
@@ -177,19 +189,41 @@ class ResponsiveScaffold extends StatelessWidget {
     );
   }
 
-  PreferredSizeWidget _buildMobileAppBar(BuildContext context) {
+  PreferredSizeWidget _buildMobileAppBar(BuildContext context, {required bool isViewingDetail}) {
     return AppBar(
+      leading: isViewingDetail && onBackToMasterOnMobile != null
+          ? IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: 'Volver a la cola',
+              onPressed: onBackToMasterOnMobile,
+            )
+          : null,
       title: const ZeroBoxLogo(height: 24, isDarkBackground: true),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.search, size: 20),
-          tooltip: 'Buscar paciente',
-          onPressed: () {},
-        ),
-        IconButton(
-          icon: const Icon(Icons.account_circle_outlined, size: 22),
-          tooltip: 'Perfil médico',
-          onPressed: () {},
+        if (onNewPatient != null && !isViewingDetail)
+          IconButton(
+            icon: const Icon(Icons.person_add_alt_1_outlined, size: 21),
+            tooltip: 'Nuevo ingreso',
+            onPressed: onNewPatient,
+          ),
+        Container(
+          margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_done, size: 12, color: Color(0xFF10B981)),
+              SizedBox(width: 4),
+              Text(
+                '1:1',
+                style: TextStyle(fontSize: 10, color: Color(0xFF10B981), fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
         ),
       ],
     );

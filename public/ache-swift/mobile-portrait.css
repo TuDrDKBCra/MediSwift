@@ -413,4 +413,73 @@
   .header h2 {
     font-size: 14px !important;
   }
+
+  /* Contenedores de documento oficial carta elásticos y libres de desbordamiento [flutter-fix-layout-issues] */
+  .as-doc,
+  .as-doc *,
+  #print-area,
+  #print-area * {
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+  }
+
+  .as-doc {
+    width: 100% !important;
+    padding: 10px 8px !important;
+    overflow-x: hidden !important;
+  }
+
+  .as-grid {
+    display: grid !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .as-grid.cols-3,
+  .as-grid.cols-4,
+  .as-grid.cols-2,
+  .as-grid[class*="cols-"] {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+
+  .as-field {
+    min-width: 0 !important;
+    width: 100% !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+  }
+
+  .as-val,
+  .as-val-text {
+    width: 100% !important;
+    min-width: 0 !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: break-word !important;
+  }
+
+  /* Firma y sello del médico tratante: apilamiento responsivo vertical */
+  .firma-box,
+  .as-sec-firmas,
+  #doctor_select_container {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    gap: 12px !important;
+    padding: 8px 0 !important;
+  }
+
+  .firma-linea {
+    width: 100% !important;
+    max-width: 280px !important;
+  }
+
+  #as_doctor_select {
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 14px !important;
+  }
 }
