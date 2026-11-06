@@ -16,6 +16,8 @@ interface Props {
   plain?: boolean;
   /** Mostrar solo el isotipo compacto (la primera letra / pico) */
   iconOnly?: boolean;
+  /** Forzar siempre la marca oficial MediSwift ignorando logos de sedes/hospitales */
+  forceMediSwift?: boolean;
   /** Estilos en línea opcionales */
   style?: React.CSSProperties;
 }
@@ -27,6 +29,7 @@ export function BrandLogo({
   bg,
   plain = false,
   iconOnly = false,
+  forceMediSwift = false,
   style,
 }: Props) {
   const { config } = useAppConfig();
@@ -85,10 +88,11 @@ export function BrandLogo({
     );
   }
 
-  // 1. Logotipo personalizado de la franquicia/hospital si existe
-  const customLogoUrl = config.hospitalLogoUrl || activeTenant.logoUrl;
+  // 1. Logotipo personalizado de la franquicia/hospital si existe (solo si no se fuerza MediSwift)
+  const customLogoUrl = !forceMediSwift ? (config.hospitalLogoUrl || activeTenant.logoUrl) : undefined;
   const isCustomLogo = Boolean(
-    customLogoUrl &&
+    !forceMediSwift &&
+      customLogoUrl &&
       customLogoUrl !== '/logo-mediswift.png' &&
       customLogoUrl !== '/mediswift-logo.png' &&
       !customLogoUrl.includes('mediswift-logo')

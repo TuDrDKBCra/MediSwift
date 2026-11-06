@@ -348,9 +348,9 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             </div>
           )}
 
-          {/* MediSwift oficial en el interior del login */}
+          {/* MediSwift oficial en el interior del login (siempre el logotipo con letras completas) */}
           <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center">
-            <MediSwiftLogo height={22} onDark />
+            <MediSwiftLogo height={26} onDark variant="full" alt="MediSwift Clinical Platform" />
           </div>
         </div>
       </main>
