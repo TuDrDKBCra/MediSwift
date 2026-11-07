@@ -714,7 +714,7 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     primerNombre: primerNombre || undefined,
     segundoNombre: segundoNombre || undefined,
     apellidoPaterno: apellidoPaterno || undefined,
-    apellidoMaterno: apellidoMaterno || undefined,
+    apellidoMaterno: apellidoMaterno !== undefined ? (apellidoMaterno.trim() || '') : (existing?.apellidoMaterno || ''),
     nombre: assembledNombre,
     edad: edadNum,
     sexo: sexoVal || existing?.sexo || undefined,

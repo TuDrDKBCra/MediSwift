@@ -302,11 +302,9 @@ export const ReceptionModal: FC<Props> = ({
   };
 
   const handleMatchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // NOM-024 / NOM-004: Jamás auto-seleccionar ni vincular a otro paciente al pulsar Enter.
+    // La vinculación de expedientes existentes debe ser una acción explícita y consciente del usuario.
     if (e.key === 'Enter') {
-      e.preventDefault();
-      if (matches[highlightIndex] && !linkedPatient) {
-        applyExisting(matches[highlightIndex].patient);
-      }
       return;
     }
     if (matches.length === 0) return;
@@ -330,12 +328,9 @@ export const ReceptionModal: FC<Props> = ({
 
     const liveMatches = findAdmissionDuplicates(patients, { nombre, fechaNacimiento, poliza, siniestro, curp });
     const liveBlocking = !linkedPatient && !confirmDifferentPerson && hasBlockingDuplicate(liveMatches);
-    const liveNeedsReview = !linkedPatient && !confirmDifferentPerson && liveMatches.length > 0;
-    if (liveNeedsReview) {
+    if (liveBlocking) {
       setSubmitError(
-        liveBlocking
-          ? 'Ya existe un expediente con el mismo nombre y fecha de nacimiento. Ábralo para no duplicar folio, o confirme que es otra persona.'
-          : 'Hay expedientes coincidentes. Use el folio existente o confirme que es otra persona.',
+        'Ya existe un expediente con el mismo nombre y fecha de nacimiento. Ábralo para no duplicar folio, o confirme que es otra persona.',
       );
       return;
     }
@@ -368,7 +363,7 @@ export const ReceptionModal: FC<Props> = ({
       primerNombre: primerNombre.trim() || undefined,
       segundoNombre: segundoNombre.trim() || undefined,
       apellidoPaterno: apellidoPaterno.trim() || undefined,
-      apellidoMaterno: apellidoMaterno.trim() || undefined,
+      apellidoMaterno: apellidoMaterno.trim() || '',
       nombre: canonicalNombre,
       fechaIngreso: new Date().toISOString(),
       horaRecepcion,

@@ -11046,12 +11046,59 @@ function splitDateJS(s) {
   return ['', '', ''];
 }
 
+const COMMON_GIVEN_NAMES_JS = new Set([
+  'juan', 'jose', 'maria', 'jesus', 'francisco', 'carlos', 'luis', 'antonio',
+  'jorge', 'alejandro', 'manuel', 'miguel', 'pedro', 'angel', 'fernando',
+  'david', 'daniel', 'victor', 'arturo', 'roberto', 'mario', 'eduardo',
+  'javier', 'sergio', 'ricardo', 'raul', 'enrique', 'guadalupe', 'ana',
+  'rosa', 'carmen', 'patricia', 'laura', 'teresa', 'adriana', 'veronica',
+  'claudia', 'martha', 'elizabeth', 'monica', 'gabriela', 'silvia', 'yolanda',
+  'alejandra', 'elena', 'hector', 'ramon', 'rafael', 'martin', 'salvador',
+  'guillermo', 'cesar', 'oscar', 'ignacio', 'marcos', 'julio', 'alberto',
+  'humberto', 'felipe', 'gonzalo', 'alfonso', 'gustavo', 'esteban', 'jaime',
+  'bernardo', 'ernesto', 'hugo', 'rodolfo', 'rodrigo', 'adolfo', 'joaquin'
+]);
+
+function isGivenNameJS(token) {
+  if (!token) return false;
+  const clean = token.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return COMMON_GIVEN_NAMES_JS.has(clean);
+}
+
 function splitNameJS(full) {
   if (!full) return ['', '', ''];
-  const parts = full.trim().split(/\s+/);
-  if (parts.length >= 3) return [parts[0], parts[1], parts.slice(2).join(' ')];
-  if (parts.length === 2) return [parts[0], '', parts[1]];
-  return ['', '', full];
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return ['', '', parts[0]];
+  if (parts.length === 2) {
+    if (!isGivenNameJS(parts[0]) && isGivenNameJS(parts[1])) {
+      return [parts[0], '', parts[1]];
+    }
+    return [parts[1], '', parts[0]];
+  }
+  if (parts.length === 3) {
+    const is0 = isGivenNameJS(parts[0]);
+    const is1 = isGivenNameJS(parts[1]);
+    const is2 = isGivenNameJS(parts[2]);
+    // 2 nombres de pila + 1 solo apellido (NOM-024: sin apellido materno)
+    if (is0 && is1 && !is2) return [parts[2], '', parts[0] + ' ' + parts[1]];
+    // Orden clínico 1 solo apellido + 2 nombres
+    if (!is0 && is1 && is2) return [parts[0], '', parts[1] + ' ' + parts[2]];
+    // Orden clínico 2 apellidos + 1 nombre
+    if (!is0 && !is1 && is2) return [parts[0], parts[1], parts[2]];
+    // Estándar 1 nombre + 2 apellidos
+    return [parts[1], parts[2], parts[0]];
+  }
+  if (parts.length === 4) {
+    const is0 = isGivenNameJS(parts[0]);
+    const is1 = isGivenNameJS(parts[1]);
+    const is2 = isGivenNameJS(parts[2]);
+    const is3 = isGivenNameJS(parts[3]);
+    // Orden clínico: [Paterno, Materno, Nombre1, Nombre2]
+    if ((!is0 || !is1) && (is2 && is3)) return [parts[0], parts[1], parts[2] + ' ' + parts[3]];
+    // Orden estándar: [Nombre1, Nombre2, Paterno, Materno]
+    if ((is0 && is1) && (!is2 || !is3)) return [parts[2], parts[3], parts[0] + ' ' + parts[1]];
+  }
+  return [parts[0], parts[1], parts.slice(2).join(' ')];
 }
 
 async function setField(form, name, value) {

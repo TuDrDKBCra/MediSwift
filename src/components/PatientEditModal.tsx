@@ -194,7 +194,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
       primerNombre: primerNombre.trim() || undefined,
       segundoNombre: segundoNombre.trim() || undefined,
       apellidoPaterno: apellidoPaterno.trim() || undefined,
-      apellidoMaterno: apellidoMaterno.trim() || undefined,
+      apellidoMaterno: apellidoMaterno.trim() || '',
       nombre: canonicalNombre,
       fechaNacimiento: fechaNacimiento || undefined,
       sexo: sexo || undefined,

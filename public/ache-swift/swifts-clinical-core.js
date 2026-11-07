@@ -371,8 +371,8 @@
         var h = hist[i];
         if (!h || h.papelera) continue;
         if (curId && String(h.id) === curId) continue;
-        var hName = String(h.nombre || '').trim().toLowerCase();
-        if (hName && (hName === fullName || hName.indexOf(fullName) !== -1 || fullName.indexOf(hName) !== -1)) {
+        // NOM-024: Coincidencia exacta obligatoria. Prohibido préstamo de datos por substring entre homónimos o pacientes con 1 apellido.
+        if (hName && hName === fullName) {
           return h.data || null;
         }
       }

@@ -12,6 +12,7 @@ import { printAcheSwiftHcRn } from './printAcheSwiftHcRn';
 import { openHtmlInPrintWindow } from './printWindowHelper';
 import { resolveClinicalDoctor } from './resolveClinicalDoctor';
 import { sanitizeClinicalText } from './sanitizer';
+import { clinicalNameParts } from './pdfFormHelpers';
 import {
   HOSPITAL_ADDRESS,
   HOSPITAL_LEGAL_NOTE,
@@ -460,9 +461,10 @@ export function asFooter(): string {
 
 export function asPatientId(patient: Patient): string {
   const sexo = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—';
-  const apPaterno = patient.apellidoPaterno || (patient.nombre ? patient.nombre.split(' ')[1] : '') || '—';
-  const apMaterno = patient.apellidoMaterno || (patient.nombre ? patient.nombre.split(' ')[2] : '') || '—';
-  const nombres = patient.primerNombre || (patient.nombre ? patient.nombre.split(' ')[0] : '') || patient.nombre || '—';
+  const parts = clinicalNameParts(patient);
+  const apPaterno = parts.apellidoPaterno || '—';
+  const apMaterno = parts.apellidoMaterno || '—';
+  const nombres = parts.nombres || patient.nombre || '—';
   const cama = patient.camaLabel || patient.habitacion || (patient.isAmbulatorio ? 'Ambulatorio' : 'Hospitalización');
   const fecha = patient.fechaIngreso || new Date().toISOString().slice(0, 10);
   const hora = patient.horaRecepcion || new Date().toTimeString().slice(0, 5);

@@ -49,7 +49,13 @@ function dobKey(value?: string | null): string {
   return String(value || '').trim().slice(0, 10);
 }
 
-function allTokensMatch(queryTokens: string[], patientTokens: string[]): boolean {
+function exactTokensMatch(queryTokens: string[], patientTokens: string[]): boolean {
+  if (queryTokens.length === 0 || patientTokens.length === 0) return false;
+  if (queryTokens.length !== patientTokens.length) return false;
+  return queryTokens.every((qt) => patientTokens.some((pt) => pt === qt));
+}
+
+function partialTokensSubset(queryTokens: string[], patientTokens: string[]): boolean {
   if (queryTokens.length === 0 || patientTokens.length === 0) return false;
   return queryTokens.every((qt) => patientTokens.some((pt) => pt.startsWith(qt) || qt.startsWith(pt)));
 }
@@ -127,14 +133,26 @@ export function findAdmissionDuplicates(
         score -= 8;
         reasons.push('Fecha de nacimiento distinta');
       }
-    } else if (qTokens.length >= 2 && allTokensMatch(qTokens, pTokens)) {
+    } else if (qTokens.length >= 2 && exactTokensMatch(qTokens, pTokens)) {
+      // Todos los tokens coinciden exactamente (mismo número de nombres y apellidos, ej. orden invertido)
       kind = 'name_tokens';
-      score = 72 + Math.min(10, qTokens.length * 2);
-      reasons.push('Apellidos y nombre coinciden');
+      score = 76 + Math.min(10, qTokens.length * 2);
+      reasons.push('Apellidos y nombres coinciden exactamente');
       if (sameDob) {
         kind = 'name_dob';
-        score = 96;
+        score = 98;
         reasons.push('Misma fecha de nacimiento');
+      }
+    } else if (qTokens.length >= 2 && partialTokensSubset(qTokens, pTokens)) {
+      // Subconjunto de tokens (ej. un paciente con 1 apellido frente a otro con 2 apellidos)
+      // NOM-024: NO tratar como duplicado probable; son personas distintas (homónimos con diferente filiación).
+      kind = 'name_partial';
+      score = 48 + Math.min(6, qTokens.length * 2);
+      reasons.push('Coincidencia parcial (estructura de apellidos distinta)');
+      if (sameDob && sameCurp) {
+        kind = 'name_dob';
+        score = 95;
+        reasons.push('Misma CURP y fecha de nacimiento');
       }
     } else if (qCompact.length >= 5 && pName.includes(qName)) {
       kind = 'name_partial';

@@ -69,6 +69,29 @@ export function tokenizeCompound(str: unknown): string[] {
   return result;
 }
 
+function foldNameToken(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+const COMMON_MEXICAN_GIVEN_NAMES = new Set([
+  'juan', 'jose', 'maria', 'jesus', 'francisco', 'carlos', 'luis', 'antonio',
+  'jorge', 'alejandro', 'manuel', 'miguel', 'pedro', 'angel', 'fernando',
+  'david', 'daniel', 'victor', 'arturo', 'roberto', 'mario', 'eduardo',
+  'javier', 'sergio', 'ricardo', 'raul', 'enrique', 'guadalupe', 'ana',
+  'rosa', 'carmen', 'patricia', 'laura', 'teresa', 'adriana', 'veronica',
+  'claudia', 'martha', 'elizabeth', 'monica', 'gabriela', 'silvia', 'yolanda',
+  'alejandra', 'elena', 'hector', 'ramon', 'rafael', 'martin', 'salvador',
+  'guillermo', 'cesar', 'oscar', 'ignacio', 'marcos', 'julio', 'alberto',
+  'humberto', 'felipe', 'gonzalo', 'alfonso', 'gustavo', 'esteban', 'jaime',
+  'bernardo', 'ernesto', 'hugo', 'rodolfo', 'rodrigo', 'adolfo', 'joaquin',
+  'paola', 'diana', 'karla', 'valeria', 'vanessa', 'daniela', 'andrea', 'fatima'
+]);
+
+function isGivenName(token: string): boolean {
+  if (!token) return false;
+  return COMMON_MEXICAN_GIVEN_NAMES.has(foldNameToken(token));
+}
+
 export function parseMexicanFullName(input: unknown): StructuredName {
   const raw = typeof input === 'string' ? input : (input ? String(input) : '');
   const clean = raw.trim().replace(/\s+/g, ' ');
@@ -134,7 +157,22 @@ export function parseMexicanFullName(input: unknown): StructuredName {
   }
 
   if (tokens.length === 2) {
-    // [Nombre, ApellidoPaterno]
+    const is0Given = isGivenName(tokens[0]);
+    const is1Given = isGivenName(tokens[1]);
+
+    if (!is0Given && is1Given) {
+      // Orden clínico: [ApellidoPaterno, Nombre] (ej. "Pérez Juan")
+      return {
+        primerNombre: tokens[1],
+        segundoNombre: '',
+        apellidoPaterno: tokens[0],
+        apellidoMaterno: '',
+        nombres: tokens[1],
+        nombreCompleto: `${tokens[1]} ${tokens[0]}`,
+      };
+    }
+
+    // Orden estándar: [Nombre, ApellidoPaterno] (ej. "Juan Pérez")
     const primerNombre = tokens[0];
     const apellidoPaterno = tokens[1];
     return {
@@ -148,7 +186,48 @@ export function parseMexicanFullName(input: unknown): StructuredName {
   }
 
   if (tokens.length === 3) {
-    // [Nombre, ApellidoPaterno, ApellidoMaterno]
+    const is0Given = isGivenName(tokens[0]);
+    const is1Given = isGivenName(tokens[1]);
+    const is2Given = isGivenName(tokens[2]);
+
+    // Caso 1: Dos nombres de pila + 1 solo apellido (ej. "Jorge Francisco Avilés" o "Juan Carlos Pérez")
+    // NOM-024: Paciente sin apellido materno. Jamás rellenar ni inventar materno.
+    if (is0Given && is1Given && !is2Given) {
+      return {
+        primerNombre: tokens[0],
+        segundoNombre: tokens[1],
+        apellidoPaterno: tokens[2],
+        apellidoMaterno: '',
+        nombres: `${tokens[0]} ${tokens[1]}`,
+        nombreCompleto: `${tokens[0]} ${tokens[1]} ${tokens[2]}`,
+      };
+    }
+
+    // Caso 2: Orden clínico con 1 solo apellido (ej. "Avilés Jorge Francisco")
+    if (!is0Given && is1Given && is2Given) {
+      return {
+        primerNombre: tokens[1],
+        segundoNombre: tokens[2],
+        apellidoPaterno: tokens[0],
+        apellidoMaterno: '',
+        nombres: `${tokens[1]} ${tokens[2]}`,
+        nombreCompleto: `${tokens[1]} ${tokens[2]} ${tokens[0]}`,
+      };
+    }
+
+    // Caso 3: Orden clínico con dos apellidos + 1 nombre (ej. "Pérez Gómez Juan")
+    if (!is0Given && !is1Given && is2Given) {
+      return {
+        primerNombre: tokens[2],
+        segundoNombre: '',
+        apellidoPaterno: tokens[0],
+        apellidoMaterno: tokens[1],
+        nombres: tokens[2],
+        nombreCompleto: `${tokens[2]} ${tokens[0]} ${tokens[1]}`,
+      };
+    }
+
+    // Caso 4 estándar: [Nombre, ApellidoPaterno, ApellidoMaterno] (ej. "Juan Pérez Gómez")
     const primerNombre = tokens[0];
     const apellidoPaterno = tokens[1];
     const apellidoMaterno = tokens[2];
@@ -160,6 +239,37 @@ export function parseMexicanFullName(input: unknown): StructuredName {
       nombres: primerNombre,
       nombreCompleto: `${primerNombre} ${apellidoPaterno} ${apellidoMaterno}`,
     };
+  }
+
+  if (tokens.length === 4) {
+    const is0Given = isGivenName(tokens[0]);
+    const is1Given = isGivenName(tokens[1]);
+    const is2Given = isGivenName(tokens[2]);
+    const is3Given = isGivenName(tokens[3]);
+
+    // Orden clínico: [Paterno, Materno, PrimerNombre, SegundoNombre] (ej. "Avilés Zepeda Jorge Francisco")
+    if ((!is0Given || !is1Given) && (is2Given && is3Given)) {
+      return {
+        primerNombre: tokens[2],
+        segundoNombre: tokens[3],
+        apellidoPaterno: tokens[0],
+        apellidoMaterno: tokens[1],
+        nombres: `${tokens[2]} ${tokens[3]}`,
+        nombreCompleto: `${tokens[2]} ${tokens[3]} ${tokens[0]} ${tokens[1]}`,
+      };
+    }
+
+    // Orden estándar: [PrimerNombre, SegundoNombre, Paterno, Materno] (ej. "Jorge Francisco Avilés Zepeda")
+    if ((is0Given && is1Given) && (!is2Given || !is3Given)) {
+      return {
+        primerNombre: tokens[0],
+        segundoNombre: tokens[1],
+        apellidoPaterno: tokens[2],
+        apellidoMaterno: tokens[3],
+        nombres: `${tokens[0]} ${tokens[1]}`,
+        nombreCompleto: `${tokens[0]} ${tokens[1]} ${tokens[2]} ${tokens[3]}`,
+      };
+    }
   }
 
   // 4+ tokens: Los dos últimos son Paterno y Materno; los previos son Nombres
@@ -191,10 +301,6 @@ export function splitPatientName(fullName: unknown): {
     apellidoPaterno: parsed.apellidoPaterno,
     apellidoMaterno: parsed.apellidoMaterno,
   };
-}
-
-function foldNameToken(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
 function nameTokens(value: string): string[] {

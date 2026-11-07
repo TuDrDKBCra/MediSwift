@@ -17,7 +17,7 @@ class PatientRepositoryImpl implements PatientRepository {
     _cache.addAll([
       const PatientItem(
         id: 'MC-20261103-1118-091',
-        nombreCompleto: 'Avilés Zepeda Jorge Francisco',
+        nombreCompleto: 'Avilés Jorge Francisco',
         edad: 32,
         genero: 'Masculino',
         expediente: 'QU-882194',
