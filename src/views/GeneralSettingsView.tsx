@@ -189,13 +189,20 @@ const loadMedicosCatalog = (tenantId?: string): MedicoCatalogItem[] => {
   return [];
 };
 
-type SettingsTab = 'apariencia' | 'formatos' | 'identidad' | 'medico' | 'catalogos' | 'auditoria' | 'nube';
+type SettingsTab =
+  | 'identidad'
+  | 'medico'
+  | 'formatos'
+  | 'camas'
+  | 'apariencia'
+  | 'auditoria'
+  | 'nube';
 
 interface Props {
   theme: Theme;
   onNotify: (msg: string, type: 'success' | 'error' | 'warning') => void;
   isAdmin?: boolean;
-  initialTab?: SettingsTab | 'avisos';
+  initialTab?: SettingsTab | 'avisos' | 'catalogos';
   onOpenUsers?: () => void;
 }
 
@@ -212,24 +219,30 @@ export function GeneralSettingsView({
   const [local, setLocal] = useState<AppConfig>(globalConfig);
   const [saving, setSaving] = useState(false);
 
-  // Mapeo seguro de pestaña inicial (soporta navegación directa desde Centro de Formato)
+  // Mapeo seguro de pestaña inicial (soporta navegación directa desde Centro de Formato o enlaces legados)
   const [currentTab, setCurrentTab] = useState<SettingsTab>(() => {
     try {
-      const requested = sessionStorage.getItem('mediswift_settings_initial_tab') as SettingsTab | null;
-      if (requested && ['apariencia', 'formatos', 'identidad', 'medico', 'catalogos', 'auditoria', 'nube'].includes(requested)) {
+      const requested = sessionStorage.getItem('mediswift_settings_initial_tab') as string | null;
+      if (requested) {
         sessionStorage.removeItem('mediswift_settings_initial_tab');
-        return requested;
+        if (requested === 'catalogos') return 'camas';
+        if (['identidad', 'medico', 'formatos', 'camas', 'apariencia', 'auditoria', 'nube'].includes(requested)) {
+          return requested as SettingsTab;
+        }
       }
     } catch {}
-    return initialTab === 'avisos' ? 'identidad' : (initialTab as SettingsTab);
+    if (initialTab === 'avisos') return 'identidad';
+    if (initialTab === 'catalogos') return 'camas';
+    return (initialTab as SettingsTab) || 'identidad';
   });
 
   useEffect(() => {
     const onNav = (e: Event) => {
       const ce = e as CustomEvent<{ settingsTab?: string }>;
-      const tab = ce.detail?.settingsTab as SettingsTab | undefined;
-      if (tab && ['apariencia', 'formatos', 'identidad', 'medico', 'catalogos', 'auditoria', 'nube'].includes(tab)) {
-        setCurrentTab(tab);
+      let tab = ce.detail?.settingsTab;
+      if (tab === 'catalogos') tab = 'camas';
+      if (tab && ['identidad', 'medico', 'formatos', 'camas', 'apariencia', 'auditoria', 'nube'].includes(tab)) {
+        setCurrentTab(tab as SettingsTab);
       }
     };
     window.addEventListener('mediswift:navigate', onNav);
@@ -429,6 +442,11 @@ export function GeneralSettingsView({
         responsableSanitario: cleanedLocal.hospitalResponsableSanitario !== undefined ? cleanedLocal.hospitalResponsableSanitario : '',
         cedulaResponsable: cleanedLocal.hospitalCedulaResponsable !== undefined ? cleanedLocal.hospitalCedulaResponsable : '',
         rfc: cleanedLocal.hospitalRfc !== undefined ? cleanedLocal.hospitalRfc : '',
+        razonSocial: cleanedLocal.hospitalRazonSocial !== undefined ? cleanedLocal.hospitalRazonSocial : '',
+        emailContacto: cleanedLocal.hospitalEmail !== undefined ? cleanedLocal.hospitalEmail : '',
+        emergencyPhone: cleanedLocal.hospitalEmergencyPhone !== undefined ? cleanedLocal.hospitalEmergencyPhone : '',
+        folioPrefix: cleanedLocal.recipeFolioPrefix !== undefined ? cleanedLocal.recipeFolioPrefix : '',
+        rentNotice: cleanedLocal.hospitalRentNotice !== undefined ? cleanedLocal.hospitalRentNotice : '',
         logoUrl: cleanedLocal.hospitalLogoUrl || currentTenant.logoUrl,
         theme: {
           ...currentTenant.theme,
@@ -857,34 +875,8 @@ export function GeneralSettingsView({
         </p>
       )}
 
-      {/* Selector de Pestañas de Configuración y Personalización Reorganizado */}
+      {/* Selector de Pestañas de Configuración Reorganizado y Accesible (1 a 7) */}
       <div className={`flex flex-wrap gap-1.5 p-1.5 rounded-2xl border ${theme.panel} ${theme.border}`}>
-        <button
-          type="button"
-          onClick={() => setCurrentTab('apariencia')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-            currentTab === 'apariencia'
-              ? 'bg-mdc-teal text-white shadow-sm'
-              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
-          }`}
-        >
-          <Palette className="w-4 h-4" />
-          <span>1. Tema Visual</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setCurrentTab('formatos')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-            currentTab === 'formatos'
-              ? 'bg-mdc-teal text-white shadow-sm'
-              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
-          }`}
-        >
-          <Printer className="w-4 h-4" />
-          <span>2. Formatos de Impresión</span>
-        </button>
-
         <button
           type="button"
           onClick={() => setCurrentTab('identidad')}
@@ -895,7 +887,7 @@ export function GeneralSettingsView({
           }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>3. Institución</span>
+          <span>1. Identidad y Membrete</span>
         </button>
 
         <button
@@ -908,20 +900,46 @@ export function GeneralSettingsView({
           }`}
         >
           <Stethoscope className="w-4 h-4" />
-          <span>4. Médicos & Firmas</span>
+          <span>2. Médicos y Personal</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setCurrentTab('catalogos')}
+          onClick={() => setCurrentTab('formatos')}
           className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-            currentTab === 'catalogos'
+            currentTab === 'formatos'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <Printer className="w-4 h-4" />
+          <span>3. Formatos y Seguros</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('camas')}
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            currentTab === 'camas'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
           }`}
         >
           <Bed className="w-4 h-4" />
-          <span>5. Camas & Censo</span>
+          <span>4. Camas y Censo</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('apariencia')}
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            currentTab === 'apariencia'
+              ? 'bg-mdc-teal text-white shadow-sm'
+              : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+          }`}
+        >
+          <Palette className="w-4 h-4" />
+          <span>5. Apariencia y Ergonomía</span>
         </button>
 
         <button
@@ -934,7 +952,7 @@ export function GeneralSettingsView({
           }`}
         >
           <ShieldCheck className="w-4 h-4" />
-          <span>6. Auditoría</span>
+          <span>6. Permisos y Auditoría</span>
         </button>
 
         <button
@@ -947,19 +965,12 @@ export function GeneralSettingsView({
           }`}
         >
           <RefreshCw className="w-4 h-4" />
-          <span>7. Nube & Respaldo</span>
+          <span>7. Nube y Respaldo</span>
         </button>
       </div>
 
       {/* =========================================================================
-          PESTAÑA: FORMATOS DE IMPRESIÓN Y DIGITALIZADOR DE CLIENTES
-         ========================================================================= */}
-      {currentTab === 'formatos' && (
-        <HospitalPrintFormatDesigner theme={theme} onNotify={onNotify} />
-      )}
-
-      {/* =========================================================================
-          PESTAÑA: INSTITUCIÓN, POLÍTICAS Y CERTIFICACIÓN
+          PESTAÑA 1: IDENTIDAD Y MEMBRETE CLÍNICO
          ========================================================================= */}
       {currentTab === 'identidad' && (
         <div className="space-y-6">
@@ -1015,7 +1026,7 @@ export function GeneralSettingsView({
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <label className="block">
                   <span className={`text-xs font-bold uppercase ${theme.muted}`}>Teléfono de Contacto y Conmutador</span>
                   <input
@@ -1026,6 +1037,27 @@ export function GeneralSettingsView({
                     placeholder=""
                   />
                 </label>
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Teléfono de Urgencias 24h</span>
+                  <input
+                    type="text"
+                    value={local.hospitalEmergencyPhone || ''}
+                    onChange={(e) => patch({ hospitalEmergencyPhone: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                    placeholder=""
+                  />
+                </label>
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>Correo Electrónico Institucional</span>
+                  <input
+                    type="email"
+                    value={local.hospitalEmail || ''}
+                    onChange={(e) => patch({ hospitalEmail: e.target.value })}
+                    className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                    placeholder=""
+                  />
+                </label>
+              </div>
                 <div className="md:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -1175,7 +1207,6 @@ export function GeneralSettingsView({
                     </div>
                   </div>
                 </div>
-              </div>
 
               {/* Certificaciones Oficiales NOM-024 / COFEPRIS / DGIS */}
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-4">
@@ -1267,8 +1298,35 @@ export function GeneralSettingsView({
                   </label>
                 </div>
 
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <label className="block">
+                    <span className={`text-xs font-bold uppercase ${theme.muted}`}>
+                      Razón Social (Facturación y Representación Legal)
+                    </span>
+                    <input
+                      type="text"
+                      value={local.hospitalRazonSocial || ''}
+                      onChange={(e) => patch({ hospitalRazonSocial: e.target.value })}
+                      className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm ${theme.input}`}
+                      placeholder=""
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={`text-xs font-bold uppercase ${theme.muted}`}>
+                      Prefijo de Folio para Recetas y Consultas
+                    </span>
+                    <input
+                      type="text"
+                      value={local.recipeFolioPrefix || ''}
+                      onChange={(e) => patch({ recipeFolioPrefix: e.target.value.toUpperCase() })}
+                      className={`mt-1.5 w-full px-3 py-2.5 border rounded-lg text-sm font-mono tracking-wider ${theme.input}`}
+                      placeholder=""
+                    />
+                  </label>
+                </div>
+
                 {/* Tarjeta de Gobernanza de Renta SaaS */}
-                <div className="p-4 rounded-xl border border-teal-500/30 bg-teal-500/5 dark:bg-teal-950/20 space-y-2">
+                <div className="p-4 rounded-xl border border-teal-500/30 bg-teal-500/5 dark:bg-teal-950/20 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
@@ -1283,6 +1341,21 @@ export function GeneralSettingsView({
                   <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     Instancia hospitalaria en modo multi-tenant aislado. El nombre, CLUES, Licencia Sanitaria y cédula del Responsable Sanitario se estampan con validez jurídica en las notas médicas, recetas de farmacia, expedientes XML DGIS y reclamaciones a aseguradoras.
                   </p>
+                  <label className="block pt-1">
+                    <span className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">
+                      Leyenda de Operación / Aviso de Renta
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={local.hospitalRentNotice || ''}
+                      onChange={(e) => patch({ hospitalRentNotice: e.target.value })}
+                      className={`mt-1.5 w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                      placeholder=""
+                    />
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
+                      Aviso legal al pie de recetas e informes cuando las instalaciones o consultorios operan bajo arrendamiento.
+                    </span>
+                  </label>
                 </div>
               </div>
             </div>
@@ -1698,9 +1771,36 @@ export function GeneralSettingsView({
       )}
 
       {/* =========================================================================
-          PESTAÑA 3: CAMAS, CENSO Y CATÁLOGOS CLÍNICOS
+          PESTAÑA 3: FORMATOS MÉDICOS, ASEGURADORAS Y ESPECIALIDADES
          ========================================================================= */}
-      {currentTab === 'catalogos' && (
+      {currentTab === 'formatos' && (
+        <div className="space-y-6">
+          <HospitalPrintFormatDesigner theme={theme} onNotify={onNotify} />
+          <EspecialidadesAdminPanel theme={theme} onNotify={onNotify} />
+          {isAdmin && (
+            <section id="plantillas-aseguradoras" className="space-y-3">
+              <header className={`rounded-xl border px-4 py-3 flex items-center gap-2 ${theme.panel}`}>
+                <Shield className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                <div>
+                  <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Plantillas de Aseguradoras y Convenios</h3>
+                  <p className={`text-xs ${theme.muted}`}>
+                    Mapeo a la historia clínica y formatos oficiales de aseguradoras.
+                  </p>
+                </div>
+              </header>
+              <AseguradorasAdminView
+                theme={theme}
+                onNotify={(msg, type) => onNotify(msg, type ?? 'success')}
+              />
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* =========================================================================
+          PESTAÑA 4: CAMAS Y CENSO HOSPITALARIO
+         ========================================================================= */}
+      {currentTab === 'camas' && (
         <div className="space-y-6">
           {/* Censo y Camas Hospitalarias con Métricas en Vivo */}
           <section id="gestion-camas" className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} space-y-4 shadow-xs`}>
@@ -1811,7 +1911,7 @@ export function GeneralSettingsView({
                   </div>
                   {b.patientNombre && (
                     <div className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold truncate">
-                      👤 {b.patientNombre}
+                      {b.patientNombre}
                     </div>
                   )}
                   {isAdmin && (
@@ -1834,85 +1934,6 @@ export function GeneralSettingsView({
                 </div>
               ))}
             </div>
-          </section>
-
-          {/* Panel de Especialidades Médicas */}
-          <EspecialidadesAdminPanel theme={theme} onNotify={onNotify} />
-
-          {/* Plantillas de Aseguradoras */}
-          {isAdmin && (
-            <section id="plantillas-aseguradoras" className="space-y-3">
-              <header className={`rounded-xl border px-4 py-3 flex items-center gap-2 ${theme.panel}`}>
-                <Shield className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-                <div>
-                  <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Plantillas de Aseguradoras y Convenios</h3>
-                  <p className={`text-xs ${theme.muted}`}>
-                    Mapeo a la historia clínica y formatos oficiales de aseguradoras.
-                  </p>
-                </div>
-              </header>
-              <AseguradorasAdminView
-                theme={theme}
-                onNotify={(msg, type) => onNotify(msg, type ?? 'success')}
-              />
-            </section>
-          )}
-
-          {/* Vistas por Rol y Matriz RBAC */}
-          {isAdmin && (
-            <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border}`}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className={`font-bold text-base ${theme.text}`}>Vistas y Módulos por Rol</h3>
-                  <p className={`text-xs mt-1 ${theme.muted}`}>
-                    Personalice qué secciones son visibles para cada perfil operativo del hospital.
-                  </p>
-                </div>
-                {onOpenUsers && (
-                  <button type="button" onClick={onOpenUsers} className="his-btn-secondary min-h-10 px-3.5 text-xs">
-                    Gestionar Usuarios del Hospital
-                  </button>
-                )}
-              </div>
-              <div className="space-y-4">
-                {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
-                  <fieldset key={role} className="border border-slate-200 dark:border-slate-700 rounded-xl p-3">
-                    <legend className={`px-1 text-xs font-black uppercase ${theme.text}`}>{ROLE_LABELS[role]}</legend>
-                    <div className="flex flex-wrap gap-2">
-                      {CONFIGURABLE_SECTIONS.map((section) => {
-                        const label = APP_SECTIONS.find((item) => item.id === section)?.shortLabel || section;
-                        const checked = sectionsForRole(role).includes(section);
-                        return (
-                          <label
-                            key={section}
-                            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${theme.border} hover:bg-slate-50 dark:hover:bg-slate-800`}
-                          >
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 accent-[var(--mdc-teal)]"
-                              checked={checked}
-                              onChange={() => toggleRoleModule(role, section)}
-                            />
-                            {label}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Matriz RBAC */}
-          <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border} shadow-xs`}>
-            <div className="border-b pb-3 border-slate-200 dark:border-slate-800">
-              <h3 className={`font-bold text-base ${theme.text}`}>Matriz de Permisos y Control de Acceso (RBAC)</h3>
-              <p className={`text-xs mt-1 ${theme.muted}`}>
-                Auditoría detallada de capacidades operativas y permisos específicos por rol institucional.
-              </p>
-            </div>
-            <RoleAccessMatrix theme={theme} />
           </section>
         </div>
       )}
@@ -2113,10 +2134,69 @@ export function GeneralSettingsView({
       )}
 
       {/* =========================================================================
-          PESTAÑA: BITÁCORA Y AUDITORÍA OFICIAL NOM-024-SSA3-2012 / COFEPRIS
+          PESTAÑA 6: PERMISOS Y AUDITORÍA OFICIAL NOM-024-SSA3-2012 / RBAC
          ========================================================================= */}
       {currentTab === 'auditoria' && (
-        <Nom024AuditViewer theme={theme} onNotify={onNotify} />
+        <div className="space-y-6">
+          <Nom024AuditViewer theme={theme} onNotify={onNotify} />
+
+          {/* Vistas por Rol y Matriz RBAC */}
+          {isAdmin && (
+            <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border}`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className={`font-bold text-base ${theme.text}`}>Vistas y Módulos por Rol</h3>
+                  <p className={`text-xs mt-1 ${theme.muted}`}>
+                    Personalice qué secciones son visibles para cada perfil operativo del hospital.
+                  </p>
+                </div>
+                {onOpenUsers && (
+                  <button type="button" onClick={onOpenUsers} className="his-btn-secondary min-h-10 px-3.5 text-xs">
+                    Gestionar Usuarios del Hospital
+                  </button>
+                )}
+              </div>
+              <div className="space-y-4">
+                {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
+                  <fieldset key={role} className="border border-slate-200 dark:border-slate-700 rounded-xl p-3">
+                    <legend className={`px-1 text-xs font-black uppercase ${theme.text}`}>{ROLE_LABELS[role]}</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {CONFIGURABLE_SECTIONS.map((section) => {
+                        const label = APP_SECTIONS.find((item) => item.id === section)?.shortLabel || section;
+                        const checked = sectionsForRole(role).includes(section);
+                        return (
+                          <label
+                            key={section}
+                            className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${theme.border} hover:bg-slate-50 dark:hover:bg-slate-800`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-[var(--mdc-teal)]"
+                              checked={checked}
+                              onChange={() => toggleRoleModule(role, section)}
+                            />
+                            {label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Matriz RBAC */}
+          <section className={`p-6 rounded-2xl border space-y-4 ${theme.panel} ${theme.border} shadow-xs`}>
+            <div className="border-b pb-3 border-slate-200 dark:border-slate-800">
+              <h3 className={`font-bold text-base ${theme.text}`}>Matriz de Permisos y Control de Acceso (RBAC)</h3>
+              <p className={`text-xs mt-1 ${theme.muted}`}>
+                Auditoría detallada de capacidades operativas y permisos específicos por rol institucional.
+              </p>
+            </div>
+            <RoleAccessMatrix theme={theme} />
+          </section>
+        </div>
       )}
 
       {/* =========================================================================
@@ -2473,23 +2553,8 @@ export function GeneralSettingsView({
           onClick={() => {
             const tenantDefaults = getDefaultConfigForTenant(activeTenantId);
             setLocal({
-              ...local,
-              hospitalDisplayName: tenantDefaults.hospitalDisplayName,
-              hospitalTagline: tenantDefaults.hospitalTagline,
-              defaultLanding: tenantDefaults.defaultLanding,
-              showPatientCounter: tenantDefaults.showPatientCounter,
-              compactHeader: tenantDefaults.compactHeader,
-              soundNotifications: tenantDefaults.soundNotifications,
-              autoLockReminders: tenantDefaults.autoLockReminders,
-              uiScale: tenantDefaults.uiScale,
-              animationsEnabled: tenantDefaults.animationsEnabled,
-              shellPrimary: tenantDefaults.shellPrimary,
-              shellNavy: tenantDefaults.shellNavy,
-              shellAccent: tenantDefaults.shellAccent,
-              shellBgLight: tenantDefaults.shellBgLight,
-              shellBgDark: tenantDefaults.shellBgDark,
-              shellSurfaceLight: tenantDefaults.shellSurfaceLight,
-              shellSurfaceDark: tenantDefaults.shellSurfaceDark,
+              ...tenantDefaults,
+              roleModules: local.roleModules,
             });
             onNotify('Valores por defecto del hospital restablecidos en el formulario.', 'warning');
           }}

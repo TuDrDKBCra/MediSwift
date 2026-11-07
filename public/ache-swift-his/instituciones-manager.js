@@ -653,7 +653,7 @@
         '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">Nombre de la Clínica u Hospital</label>' +
         '<button type="button" id="ache_hub_btn_new_inst" style="padding:2px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">+ Nueva Clínica</button>' +
         '</div>' +
-        '<input type="text" id="ache_hub_inst_name" placeholder="Ej. Clínica Santa María" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box;">' +
+        '<input type="text" id="ache_hub_inst_name" placeholder="Nombre oficial de la institución o sede" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
         '<label style="font-size:11.5px;font-weight:700;color:#1e293b;display:block;margin-bottom:4px;">Formato Inicial</label>' +

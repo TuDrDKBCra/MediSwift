@@ -23,6 +23,11 @@ export const FLAGSHIP_TENANT: TenantProfile = {
   responsableSanitario: '',
   cedulaResponsable: '',
   rfc: '',
+  razonSocial: '',
+  emailContacto: '',
+  emergencyPhone: '',
+  folioPrefix: '',
+  rentNotice: '',
   logoUrl: '/mediswift-logo.png',
   isNeutral: true,
   theme: {

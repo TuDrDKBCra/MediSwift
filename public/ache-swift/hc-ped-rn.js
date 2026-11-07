@@ -73,7 +73,7 @@
       '<div class="field"><label>Sexo</label><select name="genero"><option value="">—</option><option>Femenino</option><option>Masculino</option><option>Indeterminado</option><option>Otro</option></select></div>' +
       '<div class="field"><label>CURP / ID</label><input name="curp" type="text" style="text-transform:uppercase"></div>' +
       '<div class="field"><label>Alergias</label><input name="alergias_lista" type="text" placeholder="Medicamentos / alimentos / otras"></div>' +
-      '<div class="field"><label>Grupo sanguíneo / Rh</label><input name="hemotipo" type="text" placeholder="Ej. O+"></div>' +
+      '<div class="field"><label>Grupo sanguíneo / Rh</label><input name="hemotipo" type="text" placeholder="Grupo y Rh"></div>' +
       '<div class="field"><label>Teléfono (tutor)</label><input name="tel" type="tel"></div>' +
       '<div class="field" style="grid-column:span 2;"><label>Dirección</label><input name="direccion" type="text"></div>' +
       '<div class="field"><label>Grupo étnico</label><input name="etnico" type="text"></div>' +
@@ -109,7 +109,7 @@
       '<option value="">— Seleccione médico firmante —</option></select>' +
       '<label style="font-size:10px;font-weight:700;">Nombre completo</label><input name="med_nombre" type="text">' +
       '<label style="font-size:10px;font-weight:700;">Cédula profesional</label><input name="med_cedula" type="text">' +
-      '<label style="font-size:10px;font-weight:700;">Universidad de egreso (opcional)</label><input name="med_universidad" type="text" placeholder="Ej. UABC">' +
+      '<label style="font-size:10px;font-weight:700;">Universidad de egreso (opcional)</label><input name="med_universidad" type="text" placeholder="Universidad">' +
       '<label style="font-size:10px;font-weight:700;">Carácter</label><input name="med_caracter" type="text" value="Médico Pediatra">' +
       '<label style="font-size:10px;font-weight:700;">Firma</label><input name="med_firma" type="text" placeholder="________________________">' +
       '</div><div><h4>DATOS DEL ESTABLECIMIENTO</h4>' +
@@ -161,7 +161,7 @@
       '<div class="grid g3">' +
       '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="ped_gesta" type="text" placeholder="G P A C"></div>' +
       '<div class="field"><label>Control prenatal</label><select name="ped_cpn"><option value="">—</option><option>Adecuado</option><option>Inadecuado</option><option>Ninguno</option><option>Desconocido</option></select></div>' +
-      '<div class="field"><label>Edad gestacional al nacer (sem)</label><input name="ped_eg_sem" type="text" placeholder="Ej. 38"></div>' +
+      '<div class="field"><label>Edad gestacional al nacer (sem)</label><input name="ped_eg_sem" type="text" placeholder="Semanas de gestación"></div>' +
       '<div class="field"><label>Tipo de parto</label><select name="ped_parto"><option value="">—</option><option>Vaginal</option><option>Cesárea</option><option>Instrumentado</option><option>Desconocido</option></select></div>' +
       '<div class="field"><label>Peso al nacer (g)</label><input name="ped_peso_nacer" type="text"></div>' +
       '<div class="field"><label>APGAR (1 / 5 min)</label><input name="ped_apgar" type="text" placeholder="8/9"></div>' +

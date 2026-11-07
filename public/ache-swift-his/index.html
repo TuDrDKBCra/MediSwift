@@ -5279,22 +5279,31 @@
     </div>
 
     <nav class="as-cfg-tabs-nav" role="tablist" aria-label="Secciones de configuración">
-      <button type="button" class="as-cfg-tab-btn active" data-tab="hospital" onclick="switchConfigTab('hospital')" role="tab" aria-selected="true">
-        Clínica y Formato
+      <button type="button" class="as-cfg-tab-btn active" data-tab="identidad" onclick="switchConfigTab('identidad')" role="tab" aria-selected="true">
+        1. Clínica y Membrete
       </button>
       <button type="button" class="as-cfg-tab-btn" data-tab="medico" onclick="switchConfigTab('medico')" role="tab" aria-selected="false">
-        Médicos y Prefill
+        2. Médicos y Prefill
       </button>
-      <button type="button" class="as-cfg-tab-btn" data-tab="catalogos" onclick="switchConfigTab('catalogos')" role="tab" aria-selected="false">
-        Aseguradoras
+      <button type="button" class="as-cfg-tab-btn" data-tab="formatos" onclick="switchConfigTab('formatos')" role="tab" aria-selected="false">
+        3. Formatos y Seguros
       </button>
-      <button type="button" class="as-cfg-tab-btn" data-tab="sistema" onclick="switchConfigTab('sistema')" role="tab" aria-selected="false">
-        Nube y Estación
+      <button type="button" class="as-cfg-tab-btn" data-tab="camas" onclick="switchConfigTab('camas')" role="tab" aria-selected="false">
+        4. Camas y Censo
+      </button>
+      <button type="button" class="as-cfg-tab-btn" data-tab="apariencia" onclick="switchConfigTab('apariencia')" role="tab" aria-selected="false">
+        5. Apariencia y Atajos
+      </button>
+      <button type="button" class="as-cfg-tab-btn" data-tab="auditoria" onclick="switchConfigTab('auditoria')" role="tab" aria-selected="false">
+        6. Permisos y Auditoría
+      </button>
+      <button type="button" class="as-cfg-tab-btn" data-tab="nube" onclick="switchConfigTab('nube')" role="tab" aria-selected="false">
+        7. Nube y Respaldo
       </button>
     </nav>
 
-    <!-- PESTAÑA 1: Clínica y Formato -->
-    <div class="as-cfg-tab-pane" id="as_cfg_pane_hospital" style="display:block;">
+    <!-- PESTAÑA 1: Clínica y Membrete Oficial -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_identidad" style="display:block;">
       <div class="as-cfg-section-grid">
         <article class="as-cfg-card">
           <div class="as-cfg-card-title">Clínica o Sede Activa en esta Sesión</div>
@@ -5309,23 +5318,19 @@
         </article>
 
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Membrete, Papel e Impresión Oficial</div>
-          <p class="as-cfg-card-desc">Ajuste en un solo lugar el logotipo transparente, CLUES, domicilio, márgenes de papel membretado, tipografía y densidad de recuadros.</p>
+          <div class="as-cfg-card-title">Datos Oficiales y Registro Sanitario</div>
+          <p class="as-cfg-card-desc">Razón Social, CLUES, Licencia Sanitaria, RFC institucional y teléfonos de conmutador y urgencias 24h para recetas y notas.</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('logo')">Identidad y logotipo</button>
-            <button type="button" class="as-cfg-btn" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('typo')">Papel y tipografía</button>
-            <button type="button" class="as-cfg-btn" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('boxes')">Densidad de cuadrícula</button>
+            <button type="button" class="as-cfg-btn primary" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('logo')">Identidad y membrete oficial</button>
           </div>
         </article>
 
         <article class="as-cfg-card" style="grid-column: 1 / -1;">
-          <div class="as-cfg-card-title">Tema Visual del Marco de Trabajo</div>
-          <p class="as-cfg-card-desc">Cambia los tonos del menú lateral y encabezados de la aplicación. La hoja clínica y los formatos impresos permanecen siempre blancos.</p>
-          <div class="as-cfg-btn-grid" id="cfg_theme_palette_btns">
-            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="azul" onclick="aplicarYGuardarTemaMarco('azul')">Azul Clínico (Oficial)</button>
-            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="teal" onclick="aplicarYGuardarTemaMarco('teal')">Verde Teal</button>
-            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="slate" onclick="aplicarYGuardarTemaMarco('slate')">Slate Ejecutivo</button>
-            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="dark" onclick="aplicarYGuardarTemaMarco('dark')">Modo Nocturno</button>
+          <div class="as-cfg-card-title">Aviso de Operación y Régimen de Renta de Instalaciones</div>
+          <p class="as-cfg-card-desc">Configuración para consultorios o clínicas operadas bajo régimen de arrendamiento. Las leyendas oficiales se estampan al pie de recetas e informes de aseguradoras.</p>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 14px;color:#166534;font-size:12px;display:flex;align-items:center;justify-content:space-between;">
+            <span><strong>Multi-Tenant Clínico Aislado:</strong> Suscripción activa y sincronizada con MediSwift Cloud.</span>
+            <span style="font-size:10px;font-weight:800;background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:12px;border:1px solid #86efac;">LICENCIA ACTIVA</span>
           </div>
         </article>
       </div>
@@ -5369,9 +5374,19 @@
       </div>
     </div>
 
-    <!-- PESTAÑA 3: Aseguradoras -->
-    <div class="as-cfg-tab-pane" id="as_cfg_pane_catalogos" style="display:none;">
+    <!-- PESTAÑA 3: Formatos y Seguros -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_formatos" style="display:none;">
       <div class="as-cfg-section-grid">
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Membrete, Papel e Impresión Oficial</div>
+          <p class="as-cfg-card-desc">Ajuste en un solo lugar el logotipo transparente, CLUES, domicilio, márgenes de papel membretado, tipografía y densidad de recuadros.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('logo')">Identidad y logotipo</button>
+            <button type="button" class="as-cfg-btn" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('typo')">Papel y tipografía</button>
+            <button type="button" class="as-cfg-btn" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('boxes')">Densidad de cuadrícula</button>
+          </div>
+        </article>
+
         <article class="as-cfg-card">
           <div class="as-cfg-card-title">Catálogo Vigente de Aseguradoras</div>
           <p class="as-cfg-card-desc">Active o registre las compañías aseguradoras con convenio en esta clínica (Quálitas, CHUBB, convenios) y sus colores distintivos.</p>
@@ -5380,7 +5395,7 @@
           </div>
         </article>
 
-        <article class="as-cfg-card">
+        <article class="as-cfg-card" style="grid-column: 1 / -1;">
           <div class="as-cfg-card-title">Plantillas Oficiales PDF (Quálitas / CHUBB)</div>
           <p class="as-cfg-card-desc">Cargue los formatos PDF oficiales de aseguradora o sincronícelos con la nube para llenado directo desde el expediente.</p>
           <div class="as-cfg-btn-grid">
@@ -5392,30 +5407,73 @@
       </div>
     </div>
 
-    <!-- PESTAÑA 4: Nube y Estación -->
-    <div class="as-cfg-tab-pane" id="as_cfg_pane_sistema" style="display:none;">
+    <!-- PESTAÑA 4: Camas y Censo -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_camas" style="display:none;">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card" style="grid-column: 1 / -1;">
+          <div class="as-cfg-card-title">Capacidad Hospitalaria y Monitoreo de Camas</div>
+          <p class="as-cfg-card-desc">Control de ocupación en tiempo real para camas de Urgencias, Choque, Observación Adultos/Pediátricos, Hospitalización y Terapia Intensiva.</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:12px 0;">
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center;">
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">Urgencias</div>
+              <div style="font-size:18px;font-weight:900;color:#0B2F64;margin-top:2px;">C-01 a C-06</div>
+            </div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center;">
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">Choque</div>
+              <div style="font-size:18px;font-weight:900;color:#e11d48;margin-top:2px;">CH-01 / CH-02</div>
+            </div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center;">
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">Observación</div>
+              <div style="font-size:18px;font-weight:900;color:#0284c7;margin-top:2px;">OB-01 a OB-04</div>
+            </div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;text-align:center;">
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">Piso Clínico</div>
+              <div style="font-size:18px;font-weight:900;color:#10b981;margin-top:2px;">H-101 a H-110</div>
+            </div>
+          </div>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="if(window.AcheHIS&&typeof AcheHIS.abrirCensoRapido==='function'){AcheHIS.abrirCensoRapido();}else{irADocumentoActivo();}">Ver censo en sala de espera</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 5: Apariencia y Atajos -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_apariencia" style="display:none;">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card" style="grid-column: 1 / -1;">
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;color:#1e40af;font-size:12px;line-height:1.45;margin-bottom:12px;">
+            <strong>Invariante Institucional:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong>. Los temas modifican únicamente el marco y barra superior de la aplicación.
+          </div>
+          <div class="as-cfg-card-title">Tema Visual del Marco de Trabajo</div>
+          <p class="as-cfg-card-desc">Cambia los tonos del menú lateral y encabezados de la aplicación.</p>
+          <div class="as-cfg-btn-grid" id="cfg_theme_palette_btns">
+            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="azul" onclick="aplicarYGuardarTemaMarco('azul')">Azul Clínico (Oficial)</button>
+            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="teal" onclick="aplicarYGuardarTemaMarco('teal')">Verde Teal</button>
+            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="slate" onclick="aplicarYGuardarTemaMarco('slate')">Slate Ejecutivo</button>
+            <button type="button" class="as-cfg-btn cfg-theme-btn" data-palette="dark" onclick="aplicarYGuardarTemaMarco('dark')">Modo Nocturno</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card" style="grid-column: 1 / -1;">
+          <div class="as-cfg-card-title">Comandos Rápidos y Atajos de Teclado (Ctrl+K)</div>
+          <p class="as-cfg-card-desc">Ejecute acciones frecuentes desde el teclado o asigne combinaciones rápidas personalizadas para agilizar la consulta médica.</p>
+          <p id="cfg_shortcuts_preview" style="font-size:11px;color:#64748b;margin:4px 0 8px;line-height:1.45;"></p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="abrirCommandPalette()">Paleta de comandos (Ctrl+K)</button>
+            <button type="button" class="as-cfg-btn" onclick="abrirAsignarComandos()">Personalizar atajos</button>
+            <button type="button" class="as-cfg-btn" onclick="restaurarAtajosPorDefecto()">Restaurar predeterminados</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 6: Permisos y Auditoría -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_auditoria" style="display:none;">
       <div class="as-cfg-section-grid">
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Sincronización en la Nube y Cola Offline</div>
-          <p class="as-cfg-card-desc">Sincronización automática por clínica con MediSwift y respaldo inmediato fuera de línea cuando no hay internet.</p>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary cloud-status cloud-sin" id="cloud_status" onclick="sincronizarYRecuperarNubeHistorial()">Sincronizar ahora con la nube</button>
-            <button type="button" class="as-cfg-btn" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' pendientes en cola':'Cola offline sincronizada'))">Procesar cola sin conexión</button>
-          </div>
-        </article>
-
-        <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Respaldo Local e Importación (JSON)</div>
-          <p class="as-cfg-card-desc">Descargue una copia local de los expedientes de la clínica activa o restaure un archivo de respaldo previo.</p>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="exportarBackup()">Descargar respaldo JSON</button>
-            <button type="button" class="as-cfg-btn" onclick="importarBackup()">Importar respaldo JSON</button>
-          </div>
-        </article>
-
-        <article class="as-cfg-card">
           <div class="as-cfg-card-title">Rol Operativo de esta Computadora</div>
-          <p class="as-cfg-card-desc">Ajuste la vista operativa según el puesto de trabajo de esta estación.</p>
+          <p class="as-cfg-card-desc">Ajuste la vista operativa y restricciones según el puesto de trabajo de esta terminal (NOM-024).</p>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin:4px 0;">
             <label for="his_role_select" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Rol activo:</label>
             <select id="his_role_select" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12.5px;width:100%;max-width:320px;background:#fff;">
@@ -5428,13 +5486,33 @@
         </article>
 
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Comandos Rápidos y Atajos (Ctrl+K)</div>
-          <p class="as-cfg-card-desc">Ejecute acciones frecuentes desde el teclado o asigne combinaciones rápidas personalizadas.</p>
-          <p id="cfg_shortcuts_preview" style="font-size:11px;color:#64748b;margin:4px 0 8px;line-height:1.45;"></p>
+          <div class="as-cfg-card-title">Trazabilidad y Bloqueo de Seguridad (NOM-024)</div>
+          <p class="as-cfg-card-desc">Aseguramiento de terminal al desatender el consultorio y bitácora inviolable de acceso a expedientes clínicos.</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary" onclick="abrirCommandPalette()">Paleta de comandos (Ctrl+K)</button>
-            <button type="button" class="as-cfg-btn" onclick="abrirAsignarComandos()">Personalizar atajos</button>
-            <button type="button" class="as-cfg-btn" onclick="restaurarAtajosPorDefecto()">Restaurar predeterminados</button>
+            <button type="button" class="as-cfg-btn" onclick="localStorage.setItem('mediswift_station_locked','true');window.dispatchEvent(new Event('mediswift_lock_station'));toast('Terminal asegurada')">Bloquear terminal ahora</button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 7: Nube y Respaldo -->
+    <div class="as-cfg-tab-pane" id="as_cfg_pane_nube" style="display:none;">
+      <div class="as-cfg-section-grid">
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Sincronización en la Nube y Cola Offline</div>
+          <p class="as-cfg-card-desc">Sincronización automática por clínica con MediSwift (Firestore) y respaldo inmediato fuera de línea cuando no hay internet.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary cloud-status cloud-sin" id="cloud_status" onclick="sincronizarYRecuperarNubeHistorial()">Sincronizar ahora con la nube</button>
+            <button type="button" class="as-cfg-btn" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' pendientes en cola':'Cola offline sincronizada'))">Procesar cola sin conexión</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card">
+          <div class="as-cfg-card-title">Respaldo Local e Importación (JSON)</div>
+          <p class="as-cfg-card-desc">Descargue una copia local de los expedientes de la clínica activa o restaure un archivo de respaldo previo.</p>
+          <div class="as-cfg-btn-grid">
+            <button type="button" class="as-cfg-btn primary" onclick="exportarBackup()">Descargar respaldo JSON</button>
+            <button type="button" class="as-cfg-btn" onclick="importarBackup()">Importar respaldo JSON</button>
           </div>
         </article>
       </div>
@@ -7355,16 +7433,37 @@ function updateNavChrome() {
 }
 
 function switchConfigTab(tabId) {
-  if (tabId === 'nube') tabId = 'sistema';
-  var validTabs = { hospital: 1, medico: 1, catalogos: 1, sistema: 1 };
-  if (!tabId || !validTabs[tabId]) tabId = 'hospital';
+  // Mapeos de compatibilidad hacia atrás
+  if (tabId === 'hospital') tabId = 'identidad';
+  if (tabId === 'catalogos') tabId = 'formatos';
+  if (tabId === 'sistema') tabId = 'nube';
+
+  var validTabs = {
+    identidad: 1,
+    medico: 1,
+    formatos: 1,
+    camas: 1,
+    apariencia: 1,
+    auditoria: 1,
+    nube: 1
+  };
+  if (!tabId || !validTabs[tabId]) tabId = 'identidad';
+
   document.querySelectorAll('.as-cfg-tab-btn').forEach(function(b) {
-    var active = b.getAttribute('data-tab') === tabId;
+    var target = b.getAttribute('data-tab');
+    if (target === 'hospital') target = 'identidad';
+    if (target === 'catalogos') target = 'formatos';
+    if (target === 'sistema') target = 'nube';
+    var active = target === tabId;
     b.classList.toggle('active', active);
     b.setAttribute('aria-selected', active ? 'true' : 'false');
   });
   document.querySelectorAll('.as-cfg-tab-pane').forEach(function(p) {
-    p.style.display = p.id === 'as_cfg_pane_' + tabId ? 'block' : 'none';
+    var paneTarget = p.id.replace(/^as_cfg_pane_/, '');
+    if (paneTarget === 'hospital') paneTarget = 'identidad';
+    if (paneTarget === 'catalogos') paneTarget = 'formatos';
+    if (paneTarget === 'sistema') paneTarget = 'nube';
+    p.style.display = paneTarget === tabId ? 'block' : 'none';
   });
   try { localStorage.setItem('ache_cfg_active_tab', tabId); } catch (e) {}
 }
@@ -7380,7 +7479,7 @@ function irAConfiguracion() {
     try { if (typeof syncActiveThemeButtons === 'function') syncActiveThemeButtons(); } catch (e) {}
     try { if (window.AcheSession && typeof AcheSession.refreshConfigUi === 'function') AcheSession.refreshConfigUi(); } catch (e) {}
     try { if (window.AcheMedicos && typeof AcheMedicos.refreshConfigSummary === 'function') AcheMedicos.refreshConfigSummary(); } catch (e) {}
-    try { switchConfigTab(localStorage.getItem('ache_cfg_active_tab') || 'hospital'); } catch (e) {}
+    try { switchConfigTab(localStorage.getItem('ache_cfg_active_tab') || 'identidad'); } catch (e) {}
   }
 }
 
@@ -11047,12 +11146,59 @@ function splitDateJS(s) {
   return ['', '', ''];
 }
 
+const COMMON_GIVEN_NAMES_JS = new Set([
+  'juan', 'jose', 'maria', 'jesus', 'francisco', 'carlos', 'luis', 'antonio',
+  'jorge', 'alejandro', 'manuel', 'miguel', 'pedro', 'angel', 'fernando',
+  'david', 'daniel', 'victor', 'arturo', 'roberto', 'mario', 'eduardo',
+  'javier', 'sergio', 'ricardo', 'raul', 'enrique', 'guadalupe', 'ana',
+  'rosa', 'carmen', 'patricia', 'laura', 'teresa', 'adriana', 'veronica',
+  'claudia', 'martha', 'elizabeth', 'monica', 'gabriela', 'silvia', 'yolanda',
+  'alejandra', 'elena', 'hector', 'ramon', 'rafael', 'martin', 'salvador',
+  'guillermo', 'cesar', 'oscar', 'ignacio', 'marcos', 'julio', 'alberto',
+  'humberto', 'felipe', 'gonzalo', 'alfonso', 'gustavo', 'esteban', 'jaime',
+  'bernardo', 'ernesto', 'hugo', 'rodolfo', 'rodrigo', 'adolfo', 'joaquin'
+]);
+
+function isGivenNameJS(token) {
+  if (!token) return false;
+  const clean = token.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return COMMON_GIVEN_NAMES_JS.has(clean);
+}
+
 function splitNameJS(full) {
   if (!full) return ['', '', ''];
-  const parts = full.trim().split(/\s+/);
-  if (parts.length >= 3) return [parts[0], parts[1], parts.slice(2).join(' ')];
-  if (parts.length === 2) return [parts[0], '', parts[1]];
-  return ['', '', full];
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return ['', '', parts[0]];
+  if (parts.length === 2) {
+    if (!isGivenNameJS(parts[0]) && isGivenNameJS(parts[1])) {
+      return [parts[0], '', parts[1]];
+    }
+    return [parts[1], '', parts[0]];
+  }
+  if (parts.length === 3) {
+    const is0 = isGivenNameJS(parts[0]);
+    const is1 = isGivenNameJS(parts[1]);
+    const is2 = isGivenNameJS(parts[2]);
+    // 2 nombres de pila + 1 solo apellido (NOM-024: sin apellido materno)
+    if (is0 && is1 && !is2) return [parts[2], '', parts[0] + ' ' + parts[1]];
+    // Orden clínico 1 solo apellido + 2 nombres
+    if (!is0 && is1 && is2) return [parts[0], '', parts[1] + ' ' + parts[2]];
+    // Orden clínico 2 apellidos + 1 nombre
+    if (!is0 && !is1 && is2) return [parts[0], parts[1], parts[2]];
+    // Estándar 1 nombre + 2 apellidos
+    return [parts[1], parts[2], parts[0]];
+  }
+  if (parts.length === 4) {
+    const is0 = isGivenNameJS(parts[0]);
+    const is1 = isGivenNameJS(parts[1]);
+    const is2 = isGivenNameJS(parts[2]);
+    const is3 = isGivenNameJS(parts[3]);
+    // Orden clínico: [Paterno, Materno, Nombre1, Nombre2]
+    if ((!is0 || !is1) && (is2 && is3)) return [parts[0], parts[1], parts[2] + ' ' + parts[3]];
+    // Orden estándar: [Nombre1, Nombre2, Paterno, Materno]
+    if ((is0 && is1) && (!is2 || !is3)) return [parts[2], parts[3], parts[0] + ' ' + parts[1]];
+  }
+  return [parts[0], parts[1], parts.slice(2).join(' ')];
 }
 
 async function setField(form, name, value) {
@@ -12401,8 +12547,8 @@ function actualizarEstadoCampoEdad() {
         ed.readOnly = false;
         ed.style.background = '';
         ed.style.cursor = '';
-        ed.title = 'Sin fecha de nacimiento: escriba la edad (ej. 45 o 45 años)';
-        ed.placeholder = 'Ej. 45 años (editable)';
+        ed.title = 'Sin fecha de nacimiento: capture la edad';
+        ed.placeholder = 'Edad (editable)';
       }
     });
   });

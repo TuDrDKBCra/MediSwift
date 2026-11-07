@@ -38,7 +38,6 @@ import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
 import { HospitalBrandingModal } from './components/modals/HospitalBrandingModal';
-import { ExecutivePresentationModal } from './components/layout/ExecutivePresentationModal';
 import { PlatformStatusModal } from './components/layout/PlatformStatusModal';
 import { NotificationHistoryModal } from './components/NotificationHistoryModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
@@ -193,7 +192,6 @@ export default function App() {
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
   const [isHospitalBrandingOpen, setIsHospitalBrandingOpen] = useState(false);
   const [isNotificationHistoryOpen, setIsNotificationHistoryOpen] = useState(false);
-  const [isPresentationOpen, setIsPresentationOpen] = useState(false);
   const [isPlatformStatusOpen, setIsPlatformStatusOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [activeSegurosTab, setActiveSegurosTab] = useState<SegurosSubTab>(() => {
@@ -675,7 +673,6 @@ export default function App() {
           onOpenHospitalBranding={() => setIsHospitalBrandingOpen(true)}
           onOpenGeneralSettings={() => setActiveSection('configuracion')}
           onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
-          onOpenPresentation={() => setIsPresentationOpen(true)}
           onOpenStatus={() => setIsPlatformStatusOpen(true)}
           showPatientCount={appConfig.showPatientCounter}
           attentionItems={attention.visible}
@@ -869,11 +866,6 @@ export default function App() {
           triggerNotification={triggerNotification}
         />
 
-        <ExecutivePresentationModal
-          isOpen={isPresentationOpen}
-          theme={theme}
-          onClose={() => setIsPresentationOpen(false)}
-        />
         <PlatformStatusModal
           isOpen={isPlatformStatusOpen}
           theme={theme}

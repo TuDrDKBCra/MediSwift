@@ -98,18 +98,19 @@ export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrint
   const name =
     tenant.name ||
     inst?.name ||
-    (isMedica ? 'Hospital Médica de la Ciudad' : HOSPITAL_NAME || 'MediSwift Clinical Platform');
+    HOSPITAL_NAME ||
+    'MediSwift Clinical Platform';
   const address =
     tenant.address ||
     inst?.address ||
-    (isMedica
-      ? HOSPITAL_ADDRESS || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.'
-      : 'Av. Principal #100, Col. Centro');
+    HOSPITAL_ADDRESS ||
+    '';
   const phone =
     tenant.phone ||
     inst?.phone ||
-    (isMedica ? HOSPITAL_PHONE || 'Tel. 686 552 5220' : 'Tel. (686) 500-0000');
-  const clues = tenant.clues || (isMedica ? 'BCSMS000720' : 'MSW-CLINIC-01');
+    HOSPITAL_PHONE ||
+    '';
+  const clues = tenant.clues || (inst as any)?.clues || '';
   const logo =
     (tenant.logoUrl && !tenant.logoUrl.includes('logo-medicaciudad') ? tenant.logoUrl : '') ||
     (inst?.logoUrl && !inst.logoUrl.includes('logo-medicaciudad') ? inst.logoUrl : '') ||
@@ -132,7 +133,7 @@ export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrint
     logoUrl: logo,
     footerLegalText:
       HOSPITAL_LEGAL_NOTE ||
-      'Hospital Médica de la Ciudad Mexicali · Cuidamos la vida · Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
+      'MediSwift Clinical Platform · Documento Oficial de Consulta y Expediente Clínico',
     showDigitalSeal: false,
     showValidationQr: false,
     showWatermark: false,

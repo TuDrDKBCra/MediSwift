@@ -380,7 +380,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         type="text"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Ej. Hospital Médica de la Ciudad"
+                        placeholder="Nombre de la clínica u hospital"
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                         required
                       />
@@ -519,7 +519,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         type="text"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="Ej. Tel. 686 552 5220"
+                        placeholder="Teléfono institucional de contacto"
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </div>

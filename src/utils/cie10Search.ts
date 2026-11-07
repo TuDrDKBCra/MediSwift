@@ -20,16 +20,20 @@ export function formatDiagnosticoCie10(code: string, desc: string): string {
   return `${code} — ${desc}`;
 }
 
+const NFD_REGEX = /[\u0300-\u036f]/g;
+const NON_ALPHANUM_REGEX = /[^a-z0-9]/g;
+const WHITESPACE_REGEX = /\s+/;
+
 export function norm(value: string): string {
   return value
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(NFD_REGEX, '')
     .trim();
 }
 
 export function cleanAlphanumeric(value: string): string {
-  return norm(value).replace(/[^a-z0-9]/g, '');
+  return norm(value).replace(NON_ALPHANUM_REGEX, '');
 }
 
 const CIE_FRECUENTES_KEY = 'hc_cie_frecuentes';
@@ -69,9 +73,15 @@ export function indexCie10Catalog(catalog: Cie10Entry[]): IndexedCie10Entry[] {
   for (let i = 0; i < catalog.length; i++) {
     const entry = catalog[i];
     const normCode = entry.code.toLowerCase();
-    const cleanCode = cleanAlphanumeric(entry.code);
+    const cleanCode = normCode.replace(NON_ALPHANUM_REGEX, '');
     const normDesc = norm(entry.desc);
-    const tokens = normDesc.split(/\s+/).filter((t) => t.length >= 2);
+    const rawTokens = normDesc.split(WHITESPACE_REGEX);
+    const tokens: string[] = [];
+
+    for (let j = 0; j < rawTokens.length; j++) {
+      const tok = rawTokens[j];
+      if (tok.length >= 2) tokens.push(tok);
+    }
 
     const indexedItem: IndexedCie10Entry = {
       code: entry.code,
@@ -138,8 +148,11 @@ export function searchCie10Catalog(
   }
 
   const cleanQ = cleanAlphanumeric(q);
-  const words = q.split(/\s+/).filter((w) => w.length >= 2);
-  if (cleanQ.length < 2 && words.length === 0) return [];
+  if (cleanQ.length < 2) return [];
+  const words = q
+    .split(/\s+/)
+    .map((w) => cleanAlphanumeric(w))
+    .filter((w) => w.length >= 2);
   const frecuencias = getCieFrecuencias();
 
   if (searchIndex) {

@@ -53,6 +53,10 @@ export interface TenantProfile {
   rfc?: string;                  // RFC del establecimiento
   regimenFiscal?: string;        // Régimen fiscal
   emailContacto?: string;        // Correo oficial de la clínica
+  razonSocial?: string;          // Razón social o denominación del arrendatario
+  emergencyPhone?: string;       // Teléfono de urgencias 24h
+  folioPrefix?: string;          // Prefijo de folios clínicos (ej. REC, EXP)
+  rentNotice?: string;           // Leyenda de operación de clínica en renta
   subscription?: {               // Control de renta SaaS multi-clínica
     plan: 'trial' | 'profesional' | 'hospital' | 'enterprise';
     vigenciaHasta?: string;      // Fecha de vencimiento de renta

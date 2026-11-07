@@ -57,7 +57,6 @@ interface Props {
   onOpenHospitalBranding?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
-  onOpenPresentation?: () => void;
   onOpenStatus?: () => void;
   onOpenUniversalSearch?: () => void;
   showPatientCount?: boolean;
@@ -107,7 +106,6 @@ export function Header({
   onOpenHospitalBranding,
   onOpenGeneralSettings,
   onOpenShortcuts,
-  onOpenPresentation,
   onOpenStatus,
   onOpenUniversalSearch,
   showPatientCount = true,
@@ -535,7 +533,6 @@ export function Header({
           onOpenHospitalBranding={onOpenHospitalBranding}
           onOpenGeneralSettings={onOpenGeneralSettings}
           onOpenShortcuts={onOpenShortcuts}
-          onOpenPresentation={onOpenPresentation}
           onOpenStatus={onOpenStatus}
           allowedSections={allowedSections}
           onOpenModule={onSectionChange}

@@ -44,7 +44,6 @@ interface Props {
   onOpenHospitalBranding?: () => void;
   onOpenGeneralSettings?: () => void;
   onOpenShortcuts?: () => void;
-  onOpenPresentation?: () => void;
   onOpenStatus?: () => void;
   allowedSections?: AppSection[];
   onOpenModule?: (section: AppSection) => void;
@@ -69,7 +68,6 @@ export function UserAccountMenu({
   onOpenHospitalBranding,
   onOpenGeneralSettings,
   onOpenShortcuts,
-  onOpenPresentation,
   onOpenStatus,
   allowedSections = [],
   onOpenModule,
@@ -310,60 +308,22 @@ export function UserAccountMenu({
               );
             })}
 
-          <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Ayuda</p>
-
-          {onOpenPresentation ? (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close();
-                onOpenPresentation();
-              }}
-              className="account-menu-item text-teal-300 font-semibold"
-            >
-              <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
-              Presentaciones Ejecutivas (MS / AS)
-            </button>
-          ) : (
-            <a
-              role="menuitem"
-              href="/docs/presentacion-mediswift.html"
-              target="_blank"
-              rel="noreferrer"
-              onClick={close}
-              className="account-menu-item text-teal-300 font-semibold"
-            >
-              <Monitor className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
-              Presentaciones Ejecutivas (MS / AS)
-            </a>
-          )}
-
-          <a
-            role="menuitem"
-            href="/docs/tutorial-mediswift.html"
-            target="_blank"
-            rel="noreferrer"
-            onClick={close}
-            className="account-menu-item text-emerald-300 font-semibold"
-          >
-            <FileText className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
-            Tutorial en Diapositivas (Paso a Paso)
-          </a>
-
           {onOpenStatus && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close();
-                onOpenStatus();
-              }}
-              className="account-menu-item text-sky-300"
-            >
-              <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
-              Estado de Plataforma & Roadmap
-            </button>
+            <>
+              <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Sistema</p>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  onOpenStatus();
+                }}
+                className="account-menu-item text-sky-300"
+              >
+                <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
+                Estado de Plataforma
+              </button>
+            </>
           )}
 
           <div className="border-t border-slate-600 mt-1 pt-1">

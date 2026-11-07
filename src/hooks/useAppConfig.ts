@@ -63,6 +63,12 @@ export interface AppConfig {
   hospitalResponsableSanitario?: string;
   hospitalCedulaResponsable?: string;
   hospitalRfc?: string;
+  /** Campos específicos para clínicas arrendadas / sedes externas */
+  hospitalRazonSocial?: string;
+  hospitalEmail?: string;
+  hospitalEmergencyPhone?: string;
+  recipeFolioPrefix?: string;
+  hospitalRentNotice?: string;
   defaultLanding: DefaultLanding;
   showPatientCounter: boolean;
   compactHeader: boolean;
@@ -223,6 +229,11 @@ export const DEFAULT_CONFIG: AppConfig = {
   hospitalResponsableSanitario: '',
   hospitalCedulaResponsable: '',
   hospitalRfc: '',
+  hospitalRazonSocial: '',
+  hospitalEmail: '',
+  hospitalEmergencyPhone: '',
+  recipeFolioPrefix: '',
+  hospitalRentNotice: '',
   defaultLanding: 'inicio',
   showPatientCounter: true,
   compactHeader: false,
@@ -269,6 +280,11 @@ export function getDefaultConfigForTenant(tenantId?: string): AppConfig {
     hospitalResponsableSanitario: sanitizeLegacy(tenant.responsableSanitario),
     hospitalCedulaResponsable: sanitizeLegacy(tenant.cedulaResponsable),
     hospitalRfc: sanitizeLegacy(tenant.rfc),
+    hospitalRazonSocial: sanitizeLegacy(tenant.razonSocial),
+    hospitalEmail: sanitizeLegacy(tenant.emailContacto),
+    hospitalEmergencyPhone: sanitizeLegacy(tenant.emergencyPhone),
+    recipeFolioPrefix: sanitizeLegacy(tenant.folioPrefix),
+    hospitalRentNotice: sanitizeLegacy(tenant.rentNotice),
     shellPrimary: tenant.theme.primary || '',
     shellNavy: tenant.theme.navy || '',
     shellAccent: tenant.theme.accent || '',
