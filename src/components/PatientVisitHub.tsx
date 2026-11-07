@@ -369,28 +369,34 @@ export function PatientVisitHub({
           <button
             type="button"
             onClick={() => handleOpenFormatModal('sol_lab')}
-            className="p-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
           >
-            <FlaskConical className="w-5 h-5 text-emerald-200" />
-            <span className="text-xs font-black">Laboratorio</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 transition-colors">
+              <FlaskConical className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-bold">Laboratorio</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleOpenFormatModal('sol_imagen')}
-            className="p-3 rounded-2xl bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
           >
-            <Activity className="w-5 h-5 text-sky-200" />
-            <span className="text-xs font-black">Imagenología</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-sky-50 dark:group-hover:bg-sky-950/60 flex items-center justify-center text-sky-600 dark:text-sky-400 transition-colors">
+              <Activity className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-bold">Imagenología</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleOpenFormatModal('nota_receta')}
-            className="p-3 rounded-2xl bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
           >
-            <Pill className="w-5 h-5 text-purple-200" />
-            <span className="text-xs font-black">Receta Médica</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-cyan-50 dark:group-hover:bg-cyan-950/60 flex items-center justify-center text-cyan-600 dark:text-cyan-300 transition-colors">
+              <Pill className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-bold">Receta Médica</span>
           </button>
 
           <button
@@ -408,29 +414,35 @@ export function PatientVisitHub({
                 );
               }, 60);
             }}
-            className="p-3 rounded-2xl bg-[#0B2F64] hover:bg-blue-900 active:bg-blue-950 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
             title="Abrir visor en vivo del Informe Médico de Aseguradora"
           >
-            <Shield className="w-5 h-5 text-cyan-300" />
-            <span className="text-xs font-black">Informe Médico</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/60 flex items-center justify-center text-blue-600 dark:text-blue-400 transition-colors">
+              <Shield className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-bold">Informe Médico</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleOpenFormatModal('nota_evolucion')}
-            className="p-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
           >
-            <FileText className="w-5 h-5 text-blue-200" />
-            <span className="text-xs font-black">Nota Evolución</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-indigo-50 dark:group-hover:bg-indigo-950/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 transition-colors">
+              <FileText className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-bold">Nota Evolución</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowOtherFormatsPicker(true)}
-            className="p-3 rounded-2xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
           >
-            <Folder className="w-5 h-5 text-slate-300" />
-            <span className="text-xs font-black">Otros Formatos</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-200 dark:group-hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors">
+              <Folder className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-bold">Otros Formatos</span>
           </button>
 
           <button

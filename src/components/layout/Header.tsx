@@ -344,28 +344,39 @@ export function Header({
         </div>
       </div>
 
-      {/* Buscador global central (⌘K / Ctrl+K) — visible y usable en móvil */}
+      {/* Buscador global central (⌘K / Ctrl+K) */}
       {onOpenUniversalSearch ? (
-        <div className="flex-1 max-w-xl mx-1 sm:mx-2 flex items-center min-w-0">
+        <>
+          {/* Versión móvil: icono compacto que no compite por espacio */}
           <button
             type="button"
             onClick={onOpenUniversalSearch}
-            className="w-full flex items-center justify-between gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[44px] touch-manipulation"
-            title="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
-            aria-label="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
+            className="sm:hidden w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition flex items-center justify-center shrink-0 shadow-xs touch-manipulation cursor-pointer"
+            title="Buscar (Ctrl+K)"
+            aria-label="Buscar pacientes o módulos"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <Search className="w-4 h-4 text-cyan-300 shrink-0" />
-              <span className="truncate text-slate-200 font-medium">
-                <span className="sm:hidden">Buscar…</span>
-                <span className="hidden sm:inline">Buscar nombre o folio…</span>
-              </span>
-            </div>
-            <kbd className="hidden md:inline-flex items-center font-mono text-[10px] bg-black/40 border border-white/20 px-2 py-0.5 rounded text-cyan-200 font-bold shrink-0">
-              ⌘K / Ctrl+K
-            </kbd>
+            <Search className="w-4 h-4 text-cyan-300" />
           </button>
-        </div>
+
+          {/* Versión escritorio: barra completa de búsqueda */}
+          <div className="hidden sm:flex flex-1 max-w-xl mx-2 items-center min-w-0">
+            <button
+              type="button"
+              onClick={onOpenUniversalSearch}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition text-xs font-semibold shadow-xs min-h-[44px] touch-manipulation cursor-pointer"
+              title="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
+              aria-label="Búsqueda global: pacientes, módulos y acciones (⌘K / Ctrl+K)"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Search className="w-4 h-4 text-cyan-300 shrink-0" />
+                <span className="truncate text-slate-200 font-medium">Buscar nombre o folio…</span>
+              </div>
+              <kbd className="inline-flex items-center font-mono text-[10px] bg-black/40 border border-white/20 px-2 py-0.5 rounded text-cyan-200 font-bold shrink-0">
+                ⌘K / Ctrl+K
+              </kbd>
+            </button>
+          </div>
+        </>
       ) : (
         <div className="flex-1" />
       )}
@@ -495,7 +506,7 @@ export function Header({
           <button
             type="button"
             onClick={() => onSectionChange('ceo_console')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition min-h-[40px] shrink-0 cursor-pointer ${
+            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition min-h-[40px] shrink-0 cursor-pointer ${
               activeSection === 'ceo_console'
                 ? 'bg-[#7CB342] text-slate-950 border-[#7CB342] shadow-sm'
                 : 'bg-white/10 hover:bg-white/15 text-white border-white/15'
@@ -508,15 +519,17 @@ export function Header({
                 activeSection === 'ceo_console' ? 'text-slate-950' : 'text-[#7CB342]'
               }`}
             />
-            <span className="hidden md:inline font-extrabold tracking-tight">CEO</span>
+            <span className="font-extrabold tracking-tight">CEO</span>
           </button>
         )}
 
-        <ThemeToggle
-          mode={themeMode}
-          onChange={(m: ThemeMode) => (onSetThemeMode ? onSetThemeMode(m) : onToggleTheme())}
-          compact
-        />
+        <div className="hidden sm:block">
+          <ThemeToggle
+            mode={themeMode}
+            onChange={(m: ThemeMode) => (onSetThemeMode ? onSetThemeMode(m) : onToggleTheme())}
+            compact
+          />
+        </div>
 
         <UserAccountMenu
           profile={profile}

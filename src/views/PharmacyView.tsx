@@ -322,20 +322,7 @@ export function PharmacyView({
 
   return (
     <div className="space-y-4 max-w-7xl mx-auto">
-      <PharmacyRequestsPanel
-        theme={theme}
-        requests={pharmacyRequests}
-        loading={requestsLoading}
-        medStock={medStock}
-        readOnly={readOnly || (!onAcceptRequest && !onDispatchRequest && !onRejectRequest && !onCancelRequest)}
-        onAccept={onAcceptRequest ?? (async () => {})}
-        onReject={onRejectRequest}
-        onCancel={onCancelRequest}
-        onDispatch={onDispatchRequest ?? (async () => {})}
-        userRole={userRole}
-      />
-
-      {/* Stat cards con alertas de caducidad y stock */}
+      {/* Stat cards con alertas de caducidad y stock en la cabecera */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="his-panel p-4 flex items-center gap-3">
           <Package className="w-8 h-8 text-mdc-blue" strokeWidth={1.5} />
@@ -377,6 +364,19 @@ export function PharmacyView({
           </div>
         </div>
       </div>
+
+      <PharmacyRequestsPanel
+        theme={theme}
+        requests={pharmacyRequests}
+        loading={requestsLoading}
+        medStock={medStock}
+        readOnly={readOnly || (!onAcceptRequest && !onDispatchRequest && !onRejectRequest && !onCancelRequest)}
+        onAccept={onAcceptRequest ?? (async () => {})}
+        onReject={onRejectRequest}
+        onCancel={onCancelRequest}
+        onDispatch={onDispatchRequest ?? (async () => {})}
+        userRole={userRole}
+      />
 
       <HisPanel
         title="Inventario farmacia hospitalaria"
