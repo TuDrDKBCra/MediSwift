@@ -10,7 +10,7 @@ export interface IndexedCie10Entry extends Cie10Entry {
 export interface CatalogSearchIndex {
   entries: IndexedCie10Entry[];
   codeMap: Map<string, number>;
-  cleanCodeMap: Map<string, number[]>;
+  cleanCodeMap: Map<string, number | number[]>;
   tokenMap: Map<string, number[]>;
 }
 
@@ -24,12 +24,22 @@ const NFD_REGEX = /[\u0300-\u036f]/g;
 const NON_ALPHANUM_REGEX = /[^a-z0-9]/g;
 const WHITESPACE_REGEX = /\s+/;
 
+const ACCENT_MAP: Record<string, string> = {
+  'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'ã': 'a',
+  'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e',
+  'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i',
+  'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o', 'õ': 'o',
+  'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u',
+  'ñ': 'n', 'ç': 'c',
+};
+const ACCENT_REGEX = /[áàäâãéèëêíìïîóòöôõúùüûñç]/g;
+const HAS_ACCENT_REGEX = /[áàäâãéèëêíìïîóòöôõúùüûñç\u0300-\u036f]/;
+
 export function norm(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(NFD_REGEX, '')
-    .trim();
+  if (!value) return '';
+  const lower = value.toLowerCase().trim();
+  if (!HAS_ACCENT_REGEX.test(lower)) return lower;
+  return lower.replace(ACCENT_REGEX, (m) => ACCENT_MAP[m] || m);
 }
 
 export function cleanAlphanumeric(value: string): string {
@@ -65,53 +75,57 @@ export function registrarFrecuenciaCie(codigo: string): void {
  */
 export function indexCie10Catalog(catalog: Cie10Entry[]): IndexedCie10Entry[] {
   const codeMap = new Map<string, number>();
-  const cleanCodeMap = new Map<string, number[]>();
+  const cleanCodeMap = new Map<string, number | number[]>();
   const tokenMap = new Map<string, number[]>();
 
-  const indexedEntries: IndexedCie10Entry[] = new Array(catalog.length);
+  const n = catalog.length;
+  const indexedEntries: IndexedCie10Entry[] = new Array(n);
 
-  for (let i = 0; i < catalog.length; i++) {
+  for (let i = 0; i < n; i++) {
     const entry = catalog[i];
     const normCode = entry.code.toLowerCase();
-    const cleanCode = normCode.replace(NON_ALPHANUM_REGEX, '');
+    const cleanCode = normCode.includes('.') || normCode.includes('-')
+      ? normCode.replace(NON_ALPHANUM_REGEX, '')
+      : normCode;
     const normDesc = norm(entry.desc);
-    const rawTokens = normDesc.split(WHITESPACE_REGEX);
     const tokens: string[] = [];
+    const len = normDesc.length;
+    let start = 0;
 
-    for (let j = 0; j < rawTokens.length; j++) {
-      const tok = rawTokens[j];
-      if (tok.length >= 2) tokens.push(tok);
+    while (start < len) {
+      while (start < len && normDesc.charCodeAt(start) === 32) start++;
+      if (start >= len) break;
+      let end = start;
+      while (end < len && normDesc.charCodeAt(end) !== 32) end++;
+      if (end - start >= 2) {
+        const tok = normDesc.substring(start, end);
+        tokens.push(tok);
+        const tokList = tokenMap.get(tok);
+        if (!tokList) {
+          tokenMap.set(tok, [i]);
+        } else if (tokList[tokList.length - 1] !== i) {
+          tokList.push(i);
+        }
+      }
+      start = end;
     }
 
-    const indexedItem: IndexedCie10Entry = {
-      code: entry.code,
-      desc: entry.desc,
-      _normCode: normCode,
-      _cleanCode: cleanCode,
-      _normDesc: normDesc,
-      _tokens: tokens,
-    };
+    const item = entry as IndexedCie10Entry;
+    item._normCode = normCode;
+    item._cleanCode = cleanCode;
+    item._normDesc = normDesc;
+    item._tokens = tokens;
+    indexedEntries[i] = item;
 
-    indexedEntries[i] = indexedItem;
     codeMap.set(normCode, i);
 
-    const existingClean = cleanCodeMap.get(cleanCode);
-    if (existingClean) {
-      existingClean.push(i);
+    const prevClean = cleanCodeMap.get(cleanCode);
+    if (prevClean === undefined) {
+      cleanCodeMap.set(cleanCode, i);
+    } else if (typeof prevClean === 'number') {
+      cleanCodeMap.set(cleanCode, [prevClean, i]);
     } else {
-      cleanCodeMap.set(cleanCode, [i]);
-    }
-
-    for (let j = 0; j < tokens.length; j++) {
-      const tok = tokens[j];
-      const existingTok = tokenMap.get(tok);
-      if (existingTok) {
-        if (existingTok[existingTok.length - 1] !== i) {
-          existingTok.push(i);
-        }
-      } else {
-        tokenMap.set(tok, [i]);
-      }
+      prevClean.push(i);
     }
   }
 
@@ -164,7 +178,9 @@ export function searchCie10Catalog(
     if (exactCodeIdx !== undefined) candidateSet.add(exactCodeIdx);
 
     const cleanCodeMatches = cleanCodeMap.get(cleanQ);
-    if (cleanCodeMatches) {
+    if (typeof cleanCodeMatches === 'number') {
+      candidateSet.add(cleanCodeMatches);
+    } else if (Array.isArray(cleanCodeMatches)) {
       for (let k = 0; k < cleanCodeMatches.length; k++) {
         candidateSet.add(cleanCodeMatches[k]);
       }

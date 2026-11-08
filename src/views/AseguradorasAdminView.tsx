@@ -8,6 +8,7 @@ import { PdfFormFieldEditor } from '../components/insurance/PdfFormFieldEditor';
 import { InsuranceTemplateAdminView } from '../components/insurance/InsuranceTemplateAdminView';
 import { InsurerEnginePanel } from '../components/insurance/engine/InsurerEnginePanel';
 import { Shield, Plus, Upload, Download, Trash2, Pencil, FileText, Settings2 } from '../constants/icons';
+import { Check } from 'lucide-react';
 import { getBlob, ref as storageRef } from 'firebase/storage';
 import { storage } from '../lib/firebase';
 import { FOCUS_RING } from '../components/insurance/engine/focus';
@@ -112,7 +113,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           <FileText className="w-4 h-4 text-emerald-400" aria-hidden="true" />
           <span className="sm:hidden" aria-hidden="true">Formatos</span>
           <span className="sr-only sm:not-sr-only">Aseguradoras y Formatos Oficiales</span>
-          {subTab === 'formats' ? <span aria-hidden="true" className="font-black">✓</span> : null}
+          {subTab === 'formats' ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : null}
         </button>
         <button
           type="button"
@@ -127,7 +128,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           <Settings2 className="w-4 h-4 text-cyan-400" aria-hidden="true" />
           <span className="sm:hidden" aria-hidden="true">Editor</span>
           <span className="sr-only sm:not-sr-only">Editor de Plantillas y Mapeos Dinámicos</span>
-          {subTab === 'dynamic' ? <span aria-hidden="true" className="font-black">✓</span> : null}
+          {subTab === 'dynamic' ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : null}
         </button>
         <button
           type="button"
@@ -142,7 +143,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
           <Shield className="w-4 h-4 text-amber-400" aria-hidden="true" />
           <span className="sm:hidden" aria-hidden="true">Motor</span>
           <span className="sr-only sm:not-sr-only">Motor Quálitas y Chubb</span>
-          {subTab === 'engine' ? <span aria-hidden="true" className="font-black">✓</span> : null}
+          {subTab === 'engine' ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : null}
         </button>
       </div>
 
@@ -267,7 +268,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                   }`}
                 >
                   <Shield className="w-4 h-4 text-mdc-blue mb-1" strokeWidth={1.75} aria-hidden="true" />
-                  <div className="font-bold">{selected?.id === a.id ? '✓ ' : ''}{a.nombre}</div>
+                  <div className="font-bold flex items-center gap-1.5">{selected?.id === a.id ? <Check className="w-3.5 h-3.5 text-mdc-blue shrink-0" aria-hidden="true" /> : null}<span>{a.nombre}</span></div>
                   <div className={`text-[10px] ${theme.muted}`}>{a.formatos.length} formatos</div>
                 </button>
               ))}

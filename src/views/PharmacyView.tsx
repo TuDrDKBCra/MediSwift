@@ -1234,9 +1234,10 @@ export function PharmacyView({
                             <button
                               type="button"
                               onClick={() => setEditingId(null)}
-                              className="his-btn-secondary text-xs px-2.5 py-1.5 min-h-[40px]"
+                              aria-label="Cancelar edición de stock"
+                              className="his-btn-secondary text-xs px-2.5 py-1.5 min-h-[40px] inline-flex items-center justify-center"
                             >
-                              ✕
+                              <X className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         ) : (
@@ -1456,9 +1457,10 @@ export function PharmacyView({
                                 <button
                                   type="button"
                                   onClick={() => setEditingId(null)}
-                                  className="his-btn-secondary text-xs px-2 py-1 min-h-0"
+                                  aria-label="Cancelar edición de stock"
+                                  className="his-btn-secondary text-xs px-2 py-1 min-h-0 inline-flex items-center justify-center"
                                 >
-                                  ✕
+                                  <X className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             ) : (

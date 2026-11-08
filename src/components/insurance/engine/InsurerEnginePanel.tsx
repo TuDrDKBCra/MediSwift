@@ -1,5 +1,6 @@
 import { FOCUS_RING } from './focus';
 import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { Check } from 'lucide-react';
 import type { Theme } from '../../../types';
 import { useAuth } from '../../../hooks/useAuth';
 import { useFormatVersions, useInsurerFormatsDocs, useInsurers } from '../../../hooks/useInsurers';
@@ -215,7 +216,7 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
             <button key={i.id} type="button" aria-pressed={sel}
               onClick={() => { setInsurerId(i.id); setFormatId(null); setVersionN(null); setNewDraft(null); }}
               className={`p-3 rounded-lg border-2 text-left text-sm min-h-[44px] ${FOCUS_RING} ${sel ? 'border-mdc-blue bg-blue-50 dark:bg-slate-700' : `border-transparent ${theme.panel}`}`}>
-              <div className="font-bold">{sel ? <span aria-hidden="true">✓ </span> : null}{i.sortOrder}. {i.nombre}{sel ? <span className="sr-only"> (seleccionada)</span> : null}</div>
+              <div className="font-bold flex items-center gap-1.5">{sel ? <Check className="w-3.5 h-3.5 text-mdc-blue shrink-0" aria-hidden="true" /> : null}<span>{i.sortOrder}. {i.nombre}</span>{sel ? <span className="sr-only"> (seleccionada)</span> : null}</div>
               <span className={`inline-block mt-1 text-xs px-1.5 py-0.5 rounded font-bold ${STATUS_BADGE[i.integrationStatus]}`}>{E.INTEGRATION_STATUS_LABEL[i.integrationStatus]}</span>
             </button>
           );

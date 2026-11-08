@@ -667,7 +667,7 @@
             '<label class="apm-label">Posología sugerida (haga clic para seleccionar o edite libremente):</label>' +
             '<div class="apm-chips" id="apm_posology_chips"></div>' +
             '<label class="apm-label" style="margin-top:10px;">Instrucciones / Posología final:</label>' +
-            '<textarea id="apm_posology_text" rows="2" class="apm-textarea" placeholder="Ej: 1 tableta vía oral cada 8 horas por 5 días"></textarea>' +
+            '<textarea id="apm_posology_text" rows="2" class="apm-textarea" placeholder="Dosis, vía de administración, frecuencia y duración"></textarea>' +
           '</div>' +
           '<div id="apm_supply_group" style="display:none;">' +
             '<label class="apm-label">Indicación o destino del insumo / material:</label>' +

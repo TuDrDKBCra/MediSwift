@@ -263,8 +263,8 @@
 
       div.innerHTML =
         '<div class="sys-pos-lbl">Refiere ' + c.label.toLowerCase() + '</div>' +
-        '<input type="text" name="' + c.name + '_evol" placeholder="Tiempo (ej. 3 días, 2 sem)" class="sys-input-evol" value="' + evolVal.replace(/"/g, '&quot;') + '">' +
-        '<input type="text" name="' + c.name + '_det" placeholder="Detalle (ej. punzante, matutino)" class="sys-input-det" value="' + detVal.replace(/"/g, '&quot;') + '">';
+        '<input type="text" name="' + c.name + '_evol" placeholder="Tiempo de evolución" class="sys-input-evol" value="' + evolVal.replace(/"/g, '&quot;') + '">' +
+        '<input type="text" name="' + c.name + '_det" placeholder="Detalle y características clínicas" class="sys-input-det" value="' + detVal.replace(/"/g, '&quot;') + '">';
 
       // Event listeners para actualizar narrativa
       div.querySelectorAll('input').forEach(function (input) {

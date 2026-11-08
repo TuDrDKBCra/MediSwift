@@ -128,7 +128,7 @@ export function AgendaEventModal({
               value={draft.title}
               onChange={(e) => patch({ title: e.target.value })}
               placeholder={
-                draft.kind === 'cirugia' ? 'Ej. Colecistectomía laparoscópica' : 'Ej. Control postoperatorio'
+                draft.kind === 'cirugia' ? 'Procedimiento quirúrgico' : 'Motivo de cita médica'
               }
             />
           </label>

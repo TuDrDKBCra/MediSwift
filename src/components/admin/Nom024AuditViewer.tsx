@@ -16,6 +16,7 @@ import {
   Eye,
   KeyRound,
   FileCheck2,
+  X,
 } from 'lucide-react';
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -562,9 +563,10 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
               <button
                 type="button"
                 onClick={() => setSelectedEntry(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-white text-sm font-bold"
+                aria-label="Cerrar certificado"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-md transition"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 

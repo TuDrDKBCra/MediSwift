@@ -37,7 +37,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
           label="Peso (kg)"
           name="peso"
           inputMode="decimal"
-          placeholder="Ej. 14.5"
+          placeholder="kg"
           value={data.peso}
           onChange={handlePesoChange}
           readOnly={readOnly}
@@ -47,7 +47,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
           label="Talla / Longitud (cm)"
           name="talla"
           inputMode="decimal"
-          placeholder="Ej. 95"
+          placeholder="cm"
           value={data.talla}
           onChange={handleTallaChange}
           readOnly={readOnly}
@@ -57,7 +57,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
           label="Perímetro cefálico (cm)"
           name="ped_pc"
           inputMode="decimal"
-          placeholder="Ej. 48.5"
+          placeholder="cm"
           value={data.ped_pc}
           onChange={(v) => onChangeField('ped_pc', v)}
           readOnly={readOnly}
@@ -75,7 +75,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="FC (lpm)"
           name="fc"
-          placeholder="Ej. 100"
+          placeholder="lpm"
           value={data.fc}
           onChange={(v) => onChangeField('fc', v)}
           readOnly={readOnly}
@@ -84,7 +84,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="FR (rpm)"
           name="fr"
-          placeholder="Ej. 24"
+          placeholder="rpm"
           value={data.fr}
           onChange={(v) => onChangeField('fr', v)}
           readOnly={readOnly}
@@ -93,7 +93,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Temp (°C)"
           name="temp"
-          placeholder="Ej. 36.6"
+          placeholder="°C"
           value={data.temp}
           onChange={(v) => onChangeField('temp', v)}
           readOnly={readOnly}
@@ -102,7 +102,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="SatO₂ (%)"
           name="sato2"
-          placeholder="Ej. 98"
+          placeholder="%"
           value={data.sato2}
           onChange={(v) => onChangeField('sato2', v)}
           readOnly={readOnly}

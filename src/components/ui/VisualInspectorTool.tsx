@@ -357,7 +357,7 @@ export function VisualInspectorTool() {
                 className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 flex items-center gap-1.5 transition"
               >
                 <MapPin className="w-3.5 h-3.5 text-rose-400" />
-                <span>Dejar Pin 📍</span>
+                <span>Dejar Pin</span>
               </button>
 
               <button

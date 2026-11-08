@@ -16,6 +16,7 @@ import {
   Trash2,
   X,
 } from '../../constants/icons';
+import { Check } from 'lucide-react';
 import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
 import { openPatientWristbandPrint } from '../../utils/wristbandPrint';
 import { useBedContext } from '../../contexts/BedContext';
@@ -357,7 +358,9 @@ export function PatientQuickToolsRail({
                       <p className="text-xs font-bold mt-1 truncate">{bed.label}</p>
                       <span className="text-[11px] text-slate-400">{bed.room}</span>
                       <div className="mt-2 pt-1 border-t border-slate-700/60 flex items-center justify-between text-[11px]">
-                        <span className={isSelected ? 'text-teal-300 font-bold' : 'text-slate-400'}>{isSelected ? '✓ Asignada' : 'Seleccionar'}</span>
+                        <span className={isSelected ? 'text-teal-300 font-bold flex items-center gap-1' : 'text-slate-400'}>
+                          {isSelected ? <><Check className="w-3.5 h-3.5" /> Asignada</> : 'Seleccionar'}
+                        </span>
                       </div>
                     </button>
                   );

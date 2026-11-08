@@ -118,7 +118,7 @@ const upgradedJsCode = `/**
         address: 'Consultorio y Hospital General',
         phone: '',
         tagline: 'Expediente Clínico Oficial NOM-004-SSA3-2012',
-        clues: 'BCSMS000720',
+        clues: '',
         accentColor: '#0B2F64',
         paperMargin: 'normal',
         topMarginMm: 0,

@@ -631,8 +631,8 @@ export function PharmacyRequestsPanel({
                 rows={3}
                 placeholder={
                   actionModal.type === 'accept'
-                    ? 'Ej. Se autoriza entrega de genérico intercambiable; disponible en bodega...'
-                    : 'Ej. Medicamento agotado temporalmente en almacén; requiere cambio de principio activo...'
+                    ? 'Observación sobre el despacho o entrega autorizada...'
+                    : 'Motivo del rechazo o indicación de cambio terapéutico...'
                 }
                 className={`w-full p-2.5 text-xs rounded-xl border ${theme.input} focus:outline-none focus:ring-2 focus:ring-mdc-teal`}
                 autoFocus

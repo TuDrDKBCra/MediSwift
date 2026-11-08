@@ -45,7 +45,7 @@ export const SectionRn01bMadre: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Grupo y Rh materno"
           name="rn_madre_grupo"
-          placeholder="Ej. O positivo"
+          placeholder="Grupo y Rh"
           value={data.rn_madre_grupo}
           onChange={(v) => onChangeField('rn_madre_grupo', v)}
           readOnly={readOnly}

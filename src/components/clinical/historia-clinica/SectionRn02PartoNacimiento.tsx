@@ -71,7 +71,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Edad gestacional (sem + días)"
           name="rn_eg"
-          placeholder="Ej. 39 + 2 sem"
+          placeholder="Semanas + días"
           value={data.rn_eg}
           onChange={(v) => onChangeField('rn_eg', v)}
           readOnly={readOnly}
@@ -80,7 +80,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Peso al nacer (g)"
           name="rn_peso"
-          placeholder="Ej. 3150"
+          placeholder="Gramos"
           value={data.rn_peso}
           onChange={(v) => onChangeField('rn_peso', v)}
           readOnly={readOnly}
@@ -89,7 +89,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Longitud al nacer (cm)"
           name="rn_talla"
-          placeholder="Ej. 50"
+          placeholder="cm"
           value={data.rn_talla}
           onChange={(v) => onChangeField('rn_talla', v)}
           readOnly={readOnly}
@@ -98,7 +98,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Perímetro cefálico (cm)"
           name="rn_pc"
-          placeholder="Ej. 34.5"
+          placeholder="cm"
           value={data.rn_pc}
           onChange={(v) => onChangeField('rn_pc', v)}
           readOnly={readOnly}

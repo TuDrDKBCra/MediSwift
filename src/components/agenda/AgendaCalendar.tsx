@@ -150,7 +150,7 @@ export function AgendaCalendar({
           id: e.id,
           title:
             e.status === 'cancelada'
-              ? `✕ ${name}`
+              ? `[Cancelada] ${name}`
               : proc
                 ? `${SURGERY_PROCEDURE_LABEL[proc]} · ${name}`
                 : `${AGENDA_KIND_LABEL[e.kind]} · ${name}`,

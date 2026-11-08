@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Med, Theme } from '../../types';
 import { getStockLevel } from '../../utils/stockLevel';
 import { PosologyCombobox } from './PosologyCombobox';
-import { Plus, Search, X, Shield, Pill, Sparkles } from '../../constants/icons';
+import { Plus, Search, X, Shield, Pill, Sparkles, AlertTriangle, CheckCircle } from '../../constants/icons';
 
 function rankMed(med: Med, query: string): number {
   const q = query.toLowerCase().trim();
@@ -294,12 +294,12 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
             </div>
           ) : selected.stock < 10 ? (
             <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5 font-bold">
-              <span>⚠️</span>
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>Stock crítico en farmacia: Solo quedan {selected.stock} unidades.</span>
             </div>
           ) : (
             <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 font-semibold">
-              <span>✓</span>
+              <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>Stock disponible en farmacia: {selected.stock} {selected.unidad ?? 'unidades'}.</span>
             </div>
           )}

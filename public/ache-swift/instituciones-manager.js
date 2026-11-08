@@ -507,7 +507,22 @@
   function startNewInstitutionFlow() {
     isCreatingNewInstitution = true;
     openFormatModal('logo');
-    var idsToClear = ['ache_hub_inst_name', 'ache_hub_logo_url', 'ache_hub_inst_phone', 'ache_hub_inst_addr', 'ache_hub_inst_clues'];
+    var idsToClear = [
+      'ache_hub_inst_name',
+      'ache_hub_logo_url',
+      'ache_hub_inst_phone',
+      'ache_hub_inst_addr',
+      'ache_hub_inst_clues',
+      'ache_hub_inst_emerg',
+      'ache_hub_inst_email',
+      'ache_hub_inst_lic',
+      'ache_hub_inst_resp',
+      'ache_hub_inst_ced_resp',
+      'ache_hub_inst_rfc',
+      'ache_hub_inst_razon',
+      'ache_hub_inst_folio',
+      'ache_hub_inst_rent'
+    ];
     idsToClear.forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.value = '';
@@ -671,11 +686,11 @@
         '<div style="display:grid;grid-template-columns:1fr 0.8fr 0.8fr;gap:12px;margin-bottom:12px;">' +
         '<div>' +
         '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Subtítulo / Leyenda Oficial</label>' +
-        '<input type="text" id="ache_hub_inst_tagline" placeholder="Expediente Clínico Oficial" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
+        '<input type="text" id="ache_hub_inst_tagline" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
         '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Código CLUES / Registro SSA</label>' +
-        '<input type="text" id="ache_hub_inst_clues" placeholder="MSW-CORP-001" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
+        '<input type="text" id="ache_hub_inst_clues" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
         '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Color Institucional</label>' +
@@ -686,14 +701,67 @@
         '</div>' +
         '</div>' +
 
-        '<div style="display:grid;grid-template-columns:0.8fr 1.2fr;gap:12px;margin-bottom:14px;">' +
+        '<div style="display:grid;grid-template-columns:0.8fr 1.2fr;gap:12px;margin-bottom:12px;">' +
         '<div>' +
         '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Teléfono de Contacto</label>' +
-        '<input type="text" id="ache_hub_inst_phone" placeholder="686 552 5220" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
+        '<input type="text" id="ache_hub_inst_phone" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
         '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Domicilio Institucional</label>' +
-        '<input type="text" id="ache_hub_inst_addr" placeholder="Av. Principal #100, Ciudad" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
+        '<input type="text" id="ache_hub_inst_addr" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
+        '</div>' +
+        '</div>' +
+
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">' +
+        '<div>' +
+        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Teléfono de Urgencias 24h</label>' +
+        '<input type="text" id="ache_hub_inst_emerg" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
+        '</div>' +
+        '<div>' +
+        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Correo Electrónico Institucional</label>' +
+        '<input type="email" id="ache_hub_inst_email" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
+        '</div>' +
+        '</div>' +
+
+        '<div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;margin-bottom:12px;">' +
+        '<div style="font-size:11px;font-weight:800;color:#1e293b;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Registro Sanitario Oficial (COFEPRIS / LGS)</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">' +
+        '<div>' +
+        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Licencia Sanitaria</label>' +
+        '<input type="text" id="ache_hub_inst_lic" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;">' +
+        '</div>' +
+        '<div>' +
+        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">RFC Establecimiento</label>' +
+        '<input type="text" id="ache_hub_inst_rfc" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;">' +
+        '</div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:10px;">' +
+        '<div>' +
+        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Médico Responsable Sanitario (Art. 132 LGS)</label>' +
+        '<input type="text" id="ache_hub_inst_resp" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;box-sizing:border-box;">' +
+        '</div>' +
+        '<div>' +
+        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Cédula del Responsable</label>' +
+        '<input type="text" id="ache_hub_inst_ced_resp" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;">' +
+        '</div>' +
+        '</div>' +
+        '</div>' +
+
+        '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;margin-bottom:12px;">' +
+        '<div style="font-size:11px;font-weight:800;color:#0f766e;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Operación Arrendada y Facturación</div>' +
+        '<div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:10px;margin-bottom:8px;">' +
+        '<div>' +
+        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Razón Social</label>' +
+        '<input type="text" id="ache_hub_inst_razon" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;box-sizing:border-box;">' +
+        '</div>' +
+        '<div>' +
+        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Prefijo de Folio (Recetas)</label>' +
+        '<input type="text" id="ache_hub_inst_folio" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;">' +
+        '</div>' +
+        '</div>' +
+        '<div>' +
+        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Aviso de Operación / Leyenda de Renta</label>' +
+        '<input type="text" id="ache_hub_inst_rent" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
 
@@ -1027,6 +1095,19 @@
         var newAccent = document.getElementById('ache_hub_accent_hex').value.trim() || '#0B2F64';
         var newPhone = document.getElementById('ache_hub_inst_phone').value.trim();
         var newAddr = document.getElementById('ache_hub_inst_addr').value.trim();
+        var getFieldVal = function (id) {
+          var el = document.getElementById(id);
+          return el ? el.value.trim() : '';
+        };
+        var newEmerg = getFieldVal('ache_hub_inst_emerg');
+        var newEmail = getFieldVal('ache_hub_inst_email');
+        var newLic = getFieldVal('ache_hub_inst_lic');
+        var newResp = getFieldVal('ache_hub_inst_resp');
+        var newCedResp = getFieldVal('ache_hub_inst_ced_resp');
+        var newRfc = getFieldVal('ache_hub_inst_rfc').toUpperCase();
+        var newRazon = getFieldVal('ache_hub_inst_razon');
+        var newFolio = getFieldVal('ache_hub_inst_folio').toUpperCase();
+        var newRent = getFieldVal('ache_hub_inst_rent');
         var newPaperMargin = document.getElementById('ache_hub_paper_margin').value || 'normal';
         var newTopMargin = Number(document.getElementById('ache_hub_top_margin').value) || 0;
 
@@ -1063,6 +1144,23 @@
           accentColor: newAccent,
           phone: newPhone,
           address: newAddr,
+          emergencyPhone: newEmerg,
+          hospitalEmergencyPhone: newEmerg,
+          email: newEmail,
+          hospitalEmail: newEmail,
+          licenciaSanitaria: newLic,
+          hospitalLicenciaSanitaria: newLic,
+          responsableSanitario: newResp,
+          hospitalResponsableSanitario: newResp,
+          cedulaResponsable: newCedResp,
+          hospitalCedulaResponsable: newCedResp,
+          rfc: newRfc,
+          hospitalRfc: newRfc,
+          razonSocial: newRazon,
+          hospitalRazonSocial: newRazon,
+          recipeFolioPrefix: newFolio,
+          rentNotice: newRent,
+          hospitalRentNotice: newRent,
           paperMargin: newPaperMargin,
           topMarginMm: newTopMargin,
           fontFamily: selectedFont,
@@ -1166,6 +1264,19 @@
     document.getElementById('ache_hub_logo_url').value = inst.logoUrl || '';
     document.getElementById('ache_hub_inst_phone').value = inst.phone || '';
     document.getElementById('ache_hub_inst_addr').value = inst.address || '';
+    var setElVal = function (id, v) {
+      var el = document.getElementById(id);
+      if (el) el.value = v || '';
+    };
+    setElVal('ache_hub_inst_emerg', inst.emergencyPhone || inst.hospitalEmergencyPhone || '');
+    setElVal('ache_hub_inst_email', inst.email || inst.hospitalEmail || '');
+    setElVal('ache_hub_inst_lic', inst.licenciaSanitaria || inst.hospitalLicenciaSanitaria || '');
+    setElVal('ache_hub_inst_resp', inst.responsableSanitario || inst.hospitalResponsableSanitario || '');
+    setElVal('ache_hub_inst_ced_resp', inst.cedulaResponsable || inst.hospitalCedulaResponsable || '');
+    setElVal('ache_hub_inst_rfc', inst.rfc || inst.hospitalRfc || '');
+    setElVal('ache_hub_inst_razon', inst.razonSocial || inst.hospitalRazonSocial || '');
+    setElVal('ache_hub_inst_folio', inst.recipeFolioPrefix || '');
+    setElVal('ache_hub_inst_rent', inst.rentNotice || inst.hospitalRentNotice || '');
     document.getElementById('ache_hub_paper_margin').value = inst.paperMargin || 'normal';
     document.getElementById('ache_hub_top_margin').value = Number(inst.topMarginMm || 0);
 
