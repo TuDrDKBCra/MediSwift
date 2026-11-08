@@ -888,6 +888,34 @@
     padding: 6px 12px; font-size: 12px; font-weight: 650; cursor: pointer; color: #1e3a8a;
   }
   .recent-chip:hover { background: #eff6ff; border-color: #93c5fd; }
+  /* Contenedor y tabla de pacientes (AcheSwift) */
+  .hist-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    background: #ffffff;
+  }
+  .hist-table-responsive {
+    width: 100%;
+    min-width: 960px;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    text-align: left;
+    background: #ffffff;
+    table-layout: auto;
+  }
+  .hist-table-responsive th, .hist-table-responsive td {
+    box-sizing: border-box;
+  }
+  .hist-table-responsive .hist-pac-name {
+    font-weight: 800;
+    color: #1e3a8a;
+    font-size: 13.5px;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
   /* ===== Rail izquierdo — altura = área visible real ===== */
   :root {
     --patient-w: 248px;
@@ -6812,7 +6840,7 @@
   <div class="sec" style="margin-top:14px;">3. REGIÓN ANATÓMICA Y PROYECCIONES DE INTERÉS</div>
   <div class="grid">
     <div class="field full">
-      <input name="img_region" placeholder="Especifique región anatómica (ej. Tórax, abdomen superior, cráneo, rodilla derecha)...">
+      <input name="img_region" placeholder="Especifique región anatómica y proyecciones requeridas...">
     </div>
   </div>
 
@@ -14955,19 +14983,19 @@ function renderHistorial() {
   }
 
   let html = `
-    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:8px;border:1px solid #cbd5e1;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-      <table style="width:100%;min-width:760px;border-collapse:collapse;font-size:12.5px;text-align:left;background:#ffffff;word-break:break-word;">
+    <div class="hist-table-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;border:1px solid #cbd5e1;box-shadow:0 1px 3px rgba(0,0,0,0.05);background:#ffffff;">
+      <table class="hist-table-responsive" style="width:100%;min-width:960px;border-collapse:collapse;font-size:12.5px;text-align:left;background:#ffffff;table-layout:auto;">
         <thead>
           <tr style="background:#1F4E79;color:#ffffff;font-size:12px;letter-spacing:0.3px;">
-            <th style="padding:10px 8px;text-align:center;width:40px;">
+            <th class="hist-th-chk" style="padding:10px 8px;text-align:center;width:40px;min-width:40px;">
               <input type="checkbox" id="chk_hist_master" onclick="toggleSeleccionarTodosHistorial(this)" title="Seleccionar/Deseleccionar todos los pacientes">
             </th>
-            <th style="padding:10px 12px;font-weight:700;white-space:nowrap;">Última Atención</th>
-            <th style="padding:10px 12px;font-weight:700;">Paciente (Expedientes)</th>
-            <th style="padding:10px 12px;font-weight:700;">Edad / Sexo</th>
-            <th style="padding:10px 12px;font-weight:700;">Aseguradora</th>
-            <th style="padding:10px 12px;font-weight:700;">Último Diagnóstico</th>
-            <th style="padding:10px 12px;font-weight:700;text-align:center;">Acciones / Historial</th>
+            <th class="hist-th-fecha" style="padding:10px 12px;font-weight:700;white-space:nowrap;min-width:140px;">Última Atención</th>
+            <th class="hist-th-paciente" style="padding:10px 12px;font-weight:700;min-width:220px;">Paciente (Expedientes)</th>
+            <th class="hist-th-demog" style="padding:10px 12px;font-weight:700;white-space:nowrap;min-width:110px;">Edad / Sexo</th>
+            <th class="hist-th-aseg" style="padding:10px 12px;font-weight:700;min-width:110px;">Aseguradora</th>
+            <th class="hist-th-dx" style="padding:10px 12px;font-weight:700;min-width:180px;">Último Diagnóstico</th>
+            <th class="hist-th-actions" style="padding:10px 12px;font-weight:700;text-align:center;min-width:220px;white-space:nowrap;">Acciones / Historial</th>
           </tr>
         </thead>
         <tbody>`;
@@ -14988,32 +15016,32 @@ function renderHistorial() {
         data-patient-key="${escapeHtml(String(g.key || ''))}"
         title="Clic para abrir el expediente del paciente"
         style="background:${rowBg};border-bottom:1px solid #e2e8f0;transition:background 0.15s ease;">
-        <td class="hist-no-row-open" style="padding:10px 8px;text-align:center;" onclick="event.stopPropagation()">
+        <td class="hist-cell-checkbox hist-no-row-open" style="padding:10px 8px;text-align:center;width:40px;min-width:40px;" onclick="event.stopPropagation()">
           <input type="checkbox" class="chk-hist-row" value="${allIds}" onchange="updateMultiDeleteButtonState()" title="Seleccionar para papelera">
         </td>
-        <td style="padding:10px 12px;font-weight:600;color:#0f172a;white-space:nowrap;">
+        <td class="hist-cell-fecha" style="padding:10px 12px;font-weight:600;color:#0f172a;white-space:nowrap;min-width:140px;">
           ${escapeHtml(dateFormatted)}
         </td>
-        <td style="padding:10px 12px;">
-          <div style="font-weight:800;color:#1e3a8a;font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            ${escapeHtml(g.nombre)}
-            <span style="font-weight:700;font-size:10.5px;padding:2px 7px;border-radius:12px;background:#dcfce7;color:#166534;border:1px solid #86efac;" title="Atención(es) previa(s) en esta unidad">
+        <td class="hist-cell-paciente" style="padding:10px 12px;min-width:220px;word-break:normal;overflow-wrap:break-word;">
+          <div class="hist-pac-name-row" style="font-weight:800;color:#1e3a8a;font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="hist-pac-name">${escapeHtml(g.nombre)}</span>
+            <span class="hist-pac-badge" style="font-weight:700;font-size:10.5px;padding:2px 7px;border-radius:12px;background:#dcfce7;color:#166534;border:1px solid #86efac;white-space:nowrap;" title="Atención(es) previa(s) en esta unidad">
               ✓ Previa · ${g.items.length} doc(s)
             </span>
           </div>
         </td>
-        <td style="padding:10px 12px;color:#475569;white-space:nowrap;">
+        <td class="hist-cell-demog" style="padding:10px 12px;color:#475569;white-space:nowrap;min-width:110px;">
           ${escapeHtml([latest.edad ? latest.edad + ' años' : '', latest.genero].filter(Boolean).join(' · ') || '—')}
         </td>
-        <td style="padding:10px 12px;">
-          <span style="font-weight:700;font-size:11px;padding:2px 8px;border-radius:12px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">
+        <td class="hist-cell-aseg" style="padding:10px 12px;min-width:110px;">
+          <span class="hist-aseg-badge" style="font-weight:700;font-size:11px;padding:2px 8px;border-radius:12px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;white-space:nowrap;">
             ${escapeHtml(aseg)}
           </span>
         </td>
-        <td style="padding:10px 12px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155;" title="${escapeHtml(dxText)}">
+        <td class="hist-cell-dx" style="padding:10px 12px;min-width:180px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155;" title="${escapeHtml(dxText)}">
           ${escapeHtml(dxText)}
         </td>
-        <td class="hist-no-row-open" style="padding:10px 12px;text-align:center;white-space:nowrap;">
+        <td class="hist-cell-actions hist-no-row-open" style="padding:10px 12px;text-align:center;white-space:nowrap;min-width:220px;">
           <div class="hist-row-actions" style="display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:center;">
             <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Consultar última atención">
               Abrir
