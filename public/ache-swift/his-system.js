@@ -906,6 +906,12 @@
   }
 
   function refreshHisChrome() {
+    if (typeof document !== 'undefined' && document.body) {
+      if (document.body.classList.contains('app-view-menu') || document.body.classList.contains('app-view-config')) {
+        try { updateSyncBadge(); } catch (e) {}
+        return;
+      }
+    }
     try { renderPatientBar(); } catch (e) {}
     try { renderChecklist(); } catch (e) {}
     try { renderTimeline(); } catch (e) {}

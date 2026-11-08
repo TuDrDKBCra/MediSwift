@@ -37,10 +37,27 @@
     ]
   };
 
-  /* ========== Storage helpers ========== */
+  /* ========== Storage helpers (aislados por clínica/institución activa) ========== */
+  const CLINIC_SCOPED_HIS_KEYS = {
+    hc_his_episodios_v1: true,
+    hc_his_audit_v1: true,
+    hc_his_outbox_v1: true,
+    hc_his_metrics_v1: true,
+    hc_his_alergias_v1: true,
+    hc_his_meds_v1: true,
+    hc_historial: true
+  };
+  function resolveHisStorageKey(key) {
+    if (CLINIC_SCOPED_HIS_KEYS[key] && typeof global.getAcheClinicContext === 'function') {
+      try {
+        return global.getAcheClinicContext().lsKey(key);
+      } catch (e) {}
+    }
+    return key;
+  }
   function lsGet(key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(resolveHisStorageKey(key));
       if (raw == null || raw === '') return fallback;
       return JSON.parse(raw);
     } catch (e) {
@@ -49,7 +66,7 @@
   }
   function lsSet(key, val) {
     try {
-      localStorage.setItem(key, JSON.stringify(val));
+      localStorage.setItem(resolveHisStorageKey(key), JSON.stringify(val));
       return true;
     } catch (e) {
       console.warn('[HIS] storage', e);
@@ -187,7 +204,7 @@
     if (typeof global.setHistorialActivo === 'function') {
       global.setHistorialActivo(hist);
     } else {
-      localStorage.setItem('hc_historial', JSON.stringify(hist));
+      lsSet('hc_historial', hist);
     }
   }
 
@@ -576,10 +593,14 @@
       });
     });
 
+    const activeInstName = (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function' && global.AcheInstituciones.getActive() && global.AcheInstituciones.getActive().name)
+      ? global.AcheInstituciones.getActive().name
+      : 'MediSwift Clinical Platform';
     const blob = new Blob([JSON.stringify({
       version: 1,
       exportedAt: new Date().toISOString(),
-      hospital: 'Médica de la Ciudad',
+      hospital: activeInstName,
+      clinicId: typeof global.getAcheClinicContext === 'function' ? global.getAcheClinicContext().clinicId : 'mediswift-flagship',
       patientKey,
       nombre,
       episodios: getEpisodios().filter(e => e.patientKey === patientKey),
@@ -885,6 +906,12 @@
   }
 
   function refreshHisChrome() {
+    if (typeof document !== 'undefined' && document.body) {
+      if (document.body.classList.contains('app-view-menu') || document.body.classList.contains('app-view-config')) {
+        try { updateSyncBadge(); } catch (e) {}
+        return;
+      }
+    }
     try { renderPatientBar(); } catch (e) {}
     try { renderChecklist(); } catch (e) {}
     try { renderTimeline(); } catch (e) {}
@@ -1113,7 +1140,7 @@
   function installPdfEditablePreference() {
     // Override form.flatten on PDFDocument prototypes is too invasive.
     // Instead wrap fillQualitasPdf / fillChubbPdf if present after load.
-    ['fillQualitasPdf', 'fillChubbPdf'].forEach(fnName => {
+    ['fillQualitasPdf', 'fillChubbPdf', 'fillPemexPdf'].forEach(fnName => {
       const fn = global[fnName];
       if (typeof fn !== 'function' || fn._hisEditable) return;
       // Can't easily re-run without source. Patch via intercept PDFDocument.load? skip.
@@ -1139,13 +1166,18 @@
     if (estSel) {
       estSel.onchange = () => {
         const id = global.currentDocHistorialId;
-        if (!id) {
-          toastHis('Guarde el documento primero');
+        const st = estSel.value;
+        if (st === 'firmado' || st === 'publicado' || st === 'impreso') {
+          toastHis('Ese estado lo ponen Firmar o Publicar, no esta lista.');
+          updateEstadoSelect();
           return;
         }
-        const st = estSel.value;
-        if (st === 'firmado') firmarDocumentoActual();
-        else setDocEstado(id, st, { forceAdmin: getRole() === 'admin' });
+        if (!id) {
+          toastHis('Guarde el documento primero');
+          updateEstadoSelect();
+          return;
+        }
+        setDocEstado(id, st, { forceAdmin: getRole() === 'admin' });
       };
     }
     const serv = document.getElementById('his_servicio_select');

@@ -470,6 +470,8 @@
     width: 100% !important;
     box-sizing: border-box !important;
     transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+    content-visibility: auto;
+    contain-intrinsic-size: 0 160px;
   }
 
   .historial-panel table.hist-table-responsive tr.hist-row-clickable:hover,
