@@ -48,7 +48,7 @@ export const SectionRn04TamizajesProfilaxis: React.FC<BaseSectionProps> = ({
         <AcheField
           label="BCG / Hep B (si aplica)"
           name="rn_vacunas_nac"
-          placeholder="Aplicadas / pendientes"
+          placeholder=""
           value={data.rn_vacunas_nac}
           onChange={(v) => onChangeField('rn_vacunas_nac', v)}
           readOnly={readOnly}
@@ -106,7 +106,7 @@ export const SectionRn04TamizajesProfilaxis: React.FC<BaseSectionProps> = ({
           name="rn_tamiz_obs"
           type="textarea"
           minRows={1}
-          placeholder="Folio de tarjeta de tamiz, centro de procesamiento, observaciones…"
+          placeholder=""
           value={data.rn_tamiz_obs}
           onChange={(v) => onChangeField('rn_tamiz_obs', v)}
           readOnly={readOnly}

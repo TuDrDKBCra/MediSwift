@@ -459,7 +459,7 @@ export function ReportsView({
             <div className="relative">
               <input
                 type="text"
-                placeholder="Nombre, folio, póliza, aseguradora…"
+                placeholder=""
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs rounded-xl pl-8 pr-3 py-2 focus:ring-2 focus:ring-mdc-teal placeholder-slate-500"

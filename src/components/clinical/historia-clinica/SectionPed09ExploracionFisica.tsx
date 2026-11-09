@@ -37,7 +37,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
           label="Peso (kg)"
           name="peso"
           inputMode="decimal"
-          placeholder="kg"
+          placeholder=""
           value={data.peso}
           onChange={handlePesoChange}
           readOnly={readOnly}
@@ -47,7 +47,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
           label="Talla / Longitud (cm)"
           name="talla"
           inputMode="decimal"
-          placeholder="cm"
+          placeholder=""
           value={data.talla}
           onChange={handleTallaChange}
           readOnly={readOnly}
@@ -57,7 +57,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
           label="Perímetro cefálico (cm)"
           name="ped_pc"
           inputMode="decimal"
-          placeholder="cm"
+          placeholder=""
           value={data.ped_pc}
           onChange={(v) => onChangeField('ped_pc', v)}
           readOnly={readOnly}
@@ -66,7 +66,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="IMC / Estado nutricional"
           name="imc"
-          placeholder="Calculado"
+          placeholder=""
           value={data.imc}
           onChange={(v) => onChangeField('imc', v)}
           readOnly={readOnly}
@@ -75,7 +75,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="FC (lpm)"
           name="fc"
-          placeholder="lpm"
+          placeholder=""
           value={data.fc}
           onChange={(v) => onChangeField('fc', v)}
           readOnly={readOnly}
@@ -84,7 +84,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="FR (rpm)"
           name="fr"
-          placeholder="rpm"
+          placeholder=""
           value={data.fr}
           onChange={(v) => onChangeField('fr', v)}
           readOnly={readOnly}
@@ -93,7 +93,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Temp (°C)"
           name="temp"
-          placeholder="°C"
+          placeholder=""
           value={data.temp}
           onChange={(v) => onChangeField('temp', v)}
           readOnly={readOnly}
@@ -102,7 +102,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="SatO₂ (%)"
           name="sato2"
-          placeholder="%"
+          placeholder=""
           value={data.sato2}
           onChange={(v) => onChangeField('sato2', v)}
           readOnly={readOnly}
@@ -111,7 +111,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="PA (si aplica)"
           name="pa"
-          placeholder="mmHg"
+          placeholder=""
           value={data.pa}
           onChange={(v) => onChangeField('pa', v)}
           readOnly={readOnly}
@@ -120,7 +120,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Percentil peso / talla / PC"
           name="ped_percentiles"
-          placeholder="P50 / P75…"
+          placeholder=""
           value={data.ped_percentiles}
           onChange={(v) => onChangeField('ped_percentiles', v)}
           readOnly={readOnly}

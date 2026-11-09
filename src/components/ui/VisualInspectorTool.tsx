@@ -343,7 +343,7 @@ export function VisualInspectorTool() {
               <textarea
                 value={userNote}
                 onChange={(e) => setUserNote(e.target.value)}
-                placeholder="Escribe aquí la indicación de cambio visual o de diseño..."
+                placeholder=""
                 rows={3}
                 className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-400"
               />

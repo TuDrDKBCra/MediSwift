@@ -331,7 +331,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
             id="dx_textarea"
             type="textarea"
             minRows={2}
-            placeholder="Diagnósticos clínicos codificados"
+            placeholder=""
             value={data.dx}
             onChange={(v) => onChangeField('dx', v)}
             readOnly={readOnly}

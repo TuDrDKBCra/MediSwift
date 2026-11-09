@@ -155,7 +155,7 @@ export function EspecialidadesAdminPanel({ theme, onNotify }: Props) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar especialidad médica por nombre..."
+            placeholder=""
             className={`w-full pl-9 pr-3 py-2 border rounded-xl text-xs ${theme.input}`}
           />
         </div>

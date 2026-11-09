@@ -688,7 +688,7 @@ export function DiagnosticOrderConfigurator({
                 type="text"
                 value={pkgName}
                 onChange={(e) => setPkgName(e.target.value)}
-                placeholder="Nombre del panel, perfil o paquete de estudios"
+                placeholder=""
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
               />
             </div>
@@ -700,7 +700,7 @@ export function DiagnosticOrderConfigurator({
                 type="text"
                 value={pkgDesc}
                 onChange={(e) => setPkgDesc(e.target.value)}
-                placeholder="Indicación clínica o justificación diagnóstica"
+                placeholder=""
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>

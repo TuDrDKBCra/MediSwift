@@ -370,7 +370,7 @@ export function AccountSettingsModal({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Buscar por nombre, cédula profesional, especialidad o área…"
+                      placeholder=""
                       className={`w-full pl-9 pr-3.5 py-2 rounded-xl border text-xs ${theme.input}`}
                     />
                   </div>
@@ -626,7 +626,7 @@ export function AccountSettingsModal({
                       type="text"
                       value={nombre}
                       onChange={(e) => setNombre(e.target.value)}
-                      placeholder="Nombre completo"
+                      placeholder=""
                       className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       required
                     />
@@ -641,7 +641,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={cedulaProfesional}
                         onChange={(e) => setCedulaProfesional(e.target.value)}
-                        placeholder="Número oficial de cédula profesional"
+                        placeholder=""
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -654,7 +654,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={especialidad}
                         onChange={(e) => setEspecialidad(e.target.value)}
-                        placeholder="Especialidad médica o área clínica"
+                        placeholder=""
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -669,7 +669,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={telefono}
                         onChange={(e) => setTelefono(e.target.value)}
-                        placeholder="Número telefónico a 10 dígitos"
+                        placeholder=""
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -682,7 +682,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={area}
                         onChange={(e) => setArea(e.target.value)}
-                        placeholder="Servicio o área hospitalaria asignada"
+                        placeholder=""
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -756,7 +756,7 @@ export function AccountSettingsModal({
                     <textarea
                       value={suspendMsg}
                       onChange={(e) => setSuspendMsg(e.target.value)}
-                      placeholder="Motivo del aviso de suspensión o mantenimiento del sistema…"
+                      placeholder=""
                       className={`w-full px-3 py-2 rounded-lg border text-xs ${theme.input}`}
                       rows={2}
                     />

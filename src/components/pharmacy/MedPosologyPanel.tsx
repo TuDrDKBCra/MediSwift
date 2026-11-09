@@ -78,7 +78,7 @@ export function MedPosologyPanel({ med, theme, readOnly, onConfirm, onCancel }: 
           value={customText}
           onChange={(e) => setCustomText(e.target.value)}
           disabled={readOnly}
-          placeholder="Escriba dosis, vía, frecuencia y duración…"
+          placeholder=""
           className={`w-full px-3 py-2 border rounded-lg text-sm min-h-[44px] mb-3 ${theme.input}`}
         />
       )}

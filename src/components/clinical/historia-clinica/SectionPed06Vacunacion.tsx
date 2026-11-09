@@ -22,7 +22,7 @@ export const SectionPed06Vacunacion: React.FC<BaseSectionProps> = ({
           name="ped_vacunas"
           type="textarea"
           minRows={2}
-          placeholder="BCG, Hepatitis B, Hexavalente acelular, Neumococo conjugada, Rotavirus, SRP, DPT, Influenza, COVID-19…"
+          placeholder=""
           value={data.ped_vacunas}
           onChange={(v) => onChangeField('ped_vacunas', v)}
           readOnly={readOnly}

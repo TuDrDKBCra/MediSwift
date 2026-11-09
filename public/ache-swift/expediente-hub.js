@@ -775,7 +775,7 @@
       '<div class="field"><label>Sexo</label><input name="genero" type="text"></div>' +
       '</div>' +
       '<div class="field full"><label>Procedimiento / acto médico autorizado</label>' +
-      '<textarea name="ci_procedimiento" rows="3" class="auto-grow" placeholder="Describa el procedimiento o intervención"></textarea></div>' +
+      '<textarea name="ci_procedimiento" rows="3" class="auto-grow" placeholder=""></textarea></div>' +
       '<div class="field full"><label>Riesgos, beneficios y alternativas explicados</label>' +
       '<textarea name="ci_riesgos" rows="3" class="auto-grow"></textarea></div>' +
       '<div class="field full"><label>Declaración del paciente</label>' +
@@ -787,11 +787,11 @@
       '<div>' +
       '<h4>PACIENTE O REPRESENTANTE</h4>' +
       '<label style="font-size:10px;font-weight:700;">Nombre</label>' +
-      '<input name="ci_firma_paciente_nombre" type="text" placeholder="Nombre completo">' +
+      '<input name="ci_firma_paciente_nombre" type="text" placeholder="">' +
       '<label style="font-size:10px;font-weight:700;">Firma</label>' +
-      '<input name="ci_firma_paciente" type="text" placeholder="________________________">' +
+      '<input name="ci_firma_paciente" type="text" placeholder="">' +
       '<label style="font-size:10px;font-weight:700;">Parentesco (si aplica)</label>' +
-      '<input name="ci_parentesco" type="text" placeholder="Paciente / tutor / familiar">' +
+      '<input name="ci_parentesco" type="text" placeholder="">' +
       '</div>' +
       '<div>' +
       '<h4>MÉDICO QUE INFORMA</h4>' +
@@ -800,11 +800,11 @@
       '<label style="font-size:10px;font-weight:700;">Cédula</label>' +
       '<input name="med_cedula" type="text">' +
       '<label style="font-size:10px;font-weight:700;">Firma</label>' +
-      '<input name="med_firma" type="text" placeholder="________________________">' +
+      '<input name="med_firma" type="text" placeholder="">' +
       '</div>' +
       '</div>' +
       '<div class="field full" style="margin-top:10px;"><label>Testigo (opcional)</label>' +
-      '<input name="ci_testigo" type="text" placeholder="Nombre y firma del testigo ________________"></div>' +
+      '<input name="ci_testigo" type="text" placeholder=""></div>' +
       '<p style="font-size:11px;color:#64748b;margin-top:8px;">El VoBo de dirección se registra como estatus en el expediente del paciente, no como firma impresa en este formato.</p>';
     printArea.appendChild(panel);
     return panel;

@@ -261,7 +261,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                   value={apellidoPaterno}
                   onChange={(e) => handleDiscreteNameChange({ apellidoPaterno: e.target.value })}
                   required
-                  placeholder="Primer apellido"
+                  placeholder=""
                   autoComplete="family-name"
                   className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
                 />
@@ -276,7 +276,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                   type="text"
                   value={apellidoMaterno}
                   onChange={(e) => handleDiscreteNameChange({ apellidoMaterno: e.target.value })}
-                  placeholder="Segundo apellido (opcional)"
+                  placeholder=""
                   className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
                 />
               </div>
@@ -294,7 +294,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                   value={primerNombre}
                   onChange={(e) => handleDiscreteNameChange({ primerNombre: e.target.value })}
                   required
-                  placeholder="Nombre de pila"
+                  placeholder=""
                   autoComplete="given-name"
                   className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
                 />
@@ -309,7 +309,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                   type="text"
                   value={segundoNombre}
                   onChange={(e) => handleDiscreteNameChange({ segundoNombre: e.target.value })}
-                  placeholder="Segundo nombre (opcional)"
+                  placeholder=""
                   autoComplete="additional-name"
                   className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
                 />
@@ -327,7 +327,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                 value={nombre}
                 onChange={(e) => handleNombreChange(e.target.value)}
                 required
-                placeholder="Nombre completo..."
+                placeholder=""
                 className={`mt-1 block w-full rounded-lg border min-h-[40px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
               />
             </div>
@@ -361,7 +361,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
               maxLength={18}
               value={curp}
               onChange={(e) => handleCurpChange(e.target.value)}
-              placeholder="18 caracteres alfanuméricos en mayúsculas"
+              placeholder=""
               autoComplete="off"
               spellCheck={false}
               className={`mt-1 font-mono uppercase tracking-wider block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}

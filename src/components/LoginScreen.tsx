@@ -207,7 +207,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition min-h-[46px]"
-                  placeholder="Usuario en minúsculas sin espacios"
+                  placeholder=""
                 />
               </div>
             </div>
@@ -242,7 +242,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   onKeyDown={handleKeyDown}
                   onKeyUp={handleKeyDown}
                   className="w-full pl-10 pr-12 py-3 text-sm sm:text-base bg-slate-800/90 border border-slate-600 text-white placeholder:text-slate-500 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition min-h-[46px]"
-                  placeholder="Contraseña de acceso"
+                  placeholder=""
                 />
                 <button
                   type="button"

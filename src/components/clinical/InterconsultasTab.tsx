@@ -132,7 +132,7 @@ export function InterconsultasTab({ patient, onSave, theme, readOnly, profile }:
             onChange={handleChange}
             theme={theme}
             rows={4}
-            placeholder="Describa el motivo por el cual solicita la interconsulta y un breve resumen clínico..."
+            placeholder=""
             readOnly={fieldsLocked}
           />
         </div>

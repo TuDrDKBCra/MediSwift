@@ -1103,7 +1103,7 @@ export function PharmacyView({
                     handleBarcodeScan(search.trim());
                   }
                 }}
-                placeholder="Buscar o escanear código de barras…"
+                placeholder=""
                 className={`w-full pl-10 pr-10 py-2.5 text-sm border rounded-lg ${theme.input}`}
               />
               {search && (

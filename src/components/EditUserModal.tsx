@@ -89,7 +89,7 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
         <div className="grid gap-3 sm:grid-cols-2">
           <input
             required
-            placeholder="Nombre completo"
+            placeholder=""
             value={form.nombre}
             onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))}
             className={`px-3 py-2 border rounded min-h-[44px] sm:col-span-2 ${theme.input}`}
@@ -116,7 +116,7 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
 
           <input
             type="tel"
-            placeholder="Teléfono / extensión"
+            placeholder=""
             value={form.telefono}
             onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
             className={`px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
@@ -124,7 +124,7 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
 
           <input
             list="areas-hospital"
-            placeholder="Área o departamento"
+            placeholder=""
             value={form.area}
             onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
             className={`px-3 py-2 border rounded min-h-[44px] sm:col-span-2 ${theme.input}`}
@@ -138,7 +138,7 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
           {needsCedula && (
             <input
               required
-              placeholder="Cédula profesional"
+              placeholder=""
               value={form.cedulaProfesional}
               onChange={(e) => setForm((f) => ({ ...f, cedulaProfesional: e.target.value }))}
               className={`px-3 py-2 border rounded min-h-[44px] sm:col-span-2 font-mono ${theme.input}`}
@@ -147,7 +147,7 @@ export function EditUserModal({ user, theme, isSuperAdmin = true, onClose, onSav
 
           {needsEspecialidad && (
             <input
-              placeholder="Especialidad médica"
+              placeholder=""
               value={form.especialidad}
               onChange={(e) => setForm((f) => ({ ...f, especialidad: e.target.value }))}
               className={`px-3 py-2 border rounded min-h-[44px] sm:col-span-2 ${theme.input}`}

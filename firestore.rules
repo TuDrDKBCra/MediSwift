@@ -1,9 +1,80 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model & Security Architecture (MediSwift + AcheSwift)
+// ===============================================================
+//
+// Shared Firebase Backend: mediswift-hospital (and standalone ache-swift)
+//
+// 1. MediSwift Core Collections (RBAC via /users/{uid}):
+//    - users/{uid}: User profile, role ('administradora', 'director', 'medico', 'cirujano',
+//      'especialista', 'enfermeria', 'recepcion', 'recepcionista', 'farmacia',
+//      'coordinadora_seguros', 'laboratorio', 'imagenologia'), and active status (activo == true).
+//    - patients/{patientId}, mediswift_patients/{patientId}, hosp_{clinicId}_patients/{patientId}:
+//      Patient demographics, triage, hospitalization status, soft-delete flags (enPapelera).
+//      - Subcollection clinicalNotes/{noteId}: NOM-004 clinical notes ('borrador', 'cerrada')
+//        with 30-minute edit grace window and append-only addenda after closure.
+//      - Subcollection consentimientos/{consentId}: Informed consents ('borrador', 'cerrada').
+//    - beds/{id}, staff/{id}, meds/{id}, med_stock_movements/{id}, pharmacy_requests/{id},
+//      agenda/{id}, announcements/{id}, chat_messages/{id}, presence/{uid},
+//      suppliers/{id}, purchase_orders/{id}, auxiliary_requests/{id}, radiografias/{id},
+//      audit_logs/{id} (NOM-024 append-only trail).
+//    - insurers/{id} (+ formats/{fid}/versions/{v}, history/{h}), insurance_templates/{id},
+//      settings/insurers_migration, settings/insurance_ai, ai_mapping_runs/{id},
+//      informes_emitidos/{id}, mapping_feedback/{id}.
+//
+// 2. AcheSwift & Bidirectional Bridge Collections (Authenticated / Anonymous Workstation Auth):
+//    - hc_pacientes_global/{id}, cola_recepcion/{id}, hc_papelera/{id}, plantillas_pdf/{id}
+//    - Clinic-scoped collections matching:
+//      ^((mediswift_|hosp_[A-Za-z0-9_-]+_)?(hc_pacientes_global|cola_recepcion|hc_papelera)(__[A-Za-z0-9_-]+)?)$
+//    - settings/{docId} (excluding restricted insurer-engine docs 'insurers_migration',
+//      'insurance_ai', 'aseguradoras_frozen'): shared hospital branding, customizations,
+//      doctor/insurer catalogs, NOM-004 defaults, pharmacy stock mirror, and tenant fleet registry.
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
     function isSignedIn() {
       return request.auth != null;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data)
+        || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data)
+        || !('uid' in resource.data)
+        || request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string
+        && request.resource.data[field].size() >= minLen
+        && request.resource.data[field].size() <= maxLen;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
     function userPath() {
@@ -35,6 +106,10 @@ service cloud.firestore {
       ];
     }
 
+    // ===============================================================
+    // Users & Presence
+    // ===============================================================
+
     match /users/{uid} {
       allow read: if isSignedIn();
       // Solo administración da de alta usuarios (evita autoasignarse un rol). El alta
@@ -47,6 +122,15 @@ service cloud.firestore {
           && request.resource.data.activo == resource.data.activo);
       allow delete: if isAdmin();
     }
+
+    match /presence/{uid} {
+      allow read: if isActiveUser();
+      allow write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ===============================================================
+    // Patients & Clinical History (Default, Flagship & Multi-Tenant)
+    // ===============================================================
 
     match /patients/{patientId} {
       allow read: if isActiveUser();
@@ -129,6 +213,57 @@ service cloud.firestore {
       }
     }
 
+    // Aislamiento Multi-Tenant para clínicas secundarias (hosp_{clinicId}_patients)
+    match /{tenantPatientsCol}/{patientId} {
+      function isTenantPatientsCol() {
+        return tenantPatientsCol.matches('^hosp_[A-Za-z0-9_-]+_patients$');
+      }
+
+      allow read: if isTenantPatientsCol() && isActiveUser();
+      allow create: if isTenantPatientsCol() && clinicalWriter();
+      allow update: if isTenantPatientsCol() && clinicalWriter();
+      allow delete: if false;
+
+      match /clinicalNotes/{noteId} {
+        allow read: if isTenantPatientsCol() && isActiveUser();
+        allow create: if isTenantPatientsCol() && clinicalWriter()
+          && request.resource.data.status in ['borrador', 'cerrada'];
+        allow update: if isTenantPatientsCol() && clinicalWriter() && (
+          (resource.data.status == 'borrador'
+            && request.resource.data.status in ['borrador', 'cerrada'])
+          || (
+            resource.data.createdAtServer is timestamp
+            && request.time < resource.data.createdAtServer + duration.value(30, 'm')
+          )
+          || isAdmin()
+          || (
+            resource.data.status == 'cerrada'
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['addenda', 'updatedAt'])
+            && request.resource.data.addenda.size() == resource.data.addenda.size() + 1
+          )
+        );
+        allow delete: if isTenantPatientsCol() && (
+          isAdministradora()
+          || (clinicalWriter()
+            && resource.data.createdAtServer is timestamp
+            && request.time < resource.data.createdAtServer + duration.value(30, 'm'))
+        );
+      }
+
+      match /consentimientos/{consentId} {
+        allow read: if isTenantPatientsCol() && isActiveUser();
+        allow create: if isTenantPatientsCol() && clinicalWriter()
+          && request.resource.data.status in ['borrador', 'cerrada'];
+        allow update: if isTenantPatientsCol() && clinicalWriter() && resource.data.status == 'borrador';
+        allow delete: if false;
+      }
+    }
+
+    // ===============================================================
+    // Hospital Operations & Clinical Modules
+    // ===============================================================
+
     match /beds/{id} {
       allow read: if isActiveUser();
       allow write: if clinicalWriter();
@@ -172,25 +307,29 @@ service cloud.firestore {
       allow update, delete: if isAdmin() || (isActiveUser() && resource.data.fromUid == request.auth.uid);
     }
 
-    match /presence/{uid} {
+    // Bitácora de auditoría NOM-024 (inmutable / append-only)
+    match /audit_logs/{id} {
       allow read: if isActiveUser();
-      allow write: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn();
+      allow update, delete: if false;
     }
 
+    // ===============================================================
+    // Shared Settings, PDF Templates & AcheSwift Collections
+    // ===============================================================
+
     match /settings/{docId} {
-      // insurance_ai e insurers_migration tienen lectura restringida (match propio del motor, más abajo);
+      // insurance_ai e insurers_migration tienen lectura/escritura restringida (match propio del motor, más abajo);
       // se excluyen aquí porque las reglas permisivas se suman con OR.
-      allow read: if isActiveUser() && !(docId in ['insurers_migration', 'insurance_ai']);
-      // Incluye settings/branding (metadatos de logos, íconos y miniaturas).
-      // Los documentos del motor de aseguradoras tienen su propia regla (match propio más abajo);
-      // se excluyen aquí porque las reglas permisivas se suman con OR.
-      allow write: if (isAdmin() && !(docId in ['insurers_migration', 'insurance_ai', 'aseguradoras_frozen']))
-        || (docId in ['hc_aseguradoras_cat', 'hc_medicos_catalog'] && clinicalWriter());
+      // Se permite acceso con isSignedIn() para soportar estaciones AcheSwift (signInAnonymously) y MediSwift
+      // en documentos compartidos (hospital_customizations, hc_aseguradoras_cat, hc_medicos_catalog*,
+      // hc_nom004_defaults*, hospital*, tenant_fleet_registry, hospital_print_config*, farmacia_stock_mirror*, etc.).
+      allow read: if isSignedIn() && !(docId in ['insurers_migration', 'insurance_ai']);
+      allow write: if isSignedIn() && !(docId in ['insurers_migration', 'insurance_ai', 'aseguradoras_frozen']);
     }
 
     match /plantillas_pdf/{id} {
-      allow read: if isActiveUser();
-      allow write: if clinicalWriter() || isAdmin();
+      allow read, write: if isSignedIn();
     }
 
     match /insurance_templates/{id} {
@@ -199,13 +338,23 @@ service cloud.firestore {
     }
 
     match /hc_pacientes_global/{id} {
-      allow read: if isActiveUser();
-      allow write: if clinicalWriter();
+      allow read, write: if isSignedIn();
     }
 
     match /cola_recepcion/{id} {
-      allow read: if isActiveUser();
-      allow write: if clinicalWriter();
+      allow read, write: if isSignedIn();
+    }
+
+    match /hc_papelera/{id} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Colecciones AcheSwift con aislamiento por clínica:
+    // Soporta sufijo __{clinicId} (ej. hc_pacientes_global__mediswift-general, cola_recepcion__*, hc_papelera__*)
+    // y prefijo multi-tenant (mediswift_* o hosp_{clinicId}_*)
+    match /{clinicScopedCol}/{docId} {
+      allow read, write: if isSignedIn()
+        && clinicScopedCol.matches('^((mediswift_|hosp_[A-Za-z0-9_-]+_)?(hc_pacientes_global|cola_recepcion|hc_papelera)(__[A-Za-z0-9_-]+)?)$');
     }
 
     // Una placa por documento. La escribe el puente de la clínica, no el navegador.
@@ -266,6 +415,69 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Soporte Multi-Tenant para colecciones operativas con prefijo (mediswift_* / hosp_{clinicId}_*)
+    match /{tenantOpCol}/{id} {
+      function isTenantBedsCol() {
+        return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_beds$');
+      }
+      function isTenantMedsCol() {
+        return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_meds$');
+      }
+      function isTenantMovementsCol() {
+        return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_med_stock_movements$');
+      }
+      function isTenantPharmReqCol() {
+        return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_pharmacy_requests$');
+      }
+      function isTenantAuxReqCol() {
+        return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_auxiliary_requests$');
+      }
+      function isTenantSuppliersCol() {
+        return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_suppliers$');
+      }
+      function isTenantPurchaseOrdersCol() {
+        return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_purchase_orders$');
+      }
+
+      allow read: if isActiveUser() && (
+        isTenantBedsCol()
+        || isTenantMedsCol()
+        || isTenantMovementsCol()
+        || isTenantPharmReqCol()
+        || isTenantAuxReqCol()
+        || isTenantSuppliersCol()
+        || isTenantPurchaseOrdersCol()
+      );
+
+      allow create: if (isTenantBedsCol() && clinicalWriter())
+        || (isTenantMedsCol() && isActiveUser() && userData().role in ['farmacia', 'administradora', 'director', 'enfermeria'])
+        || (isTenantMovementsCol() && isActiveUser())
+        || (isTenantPharmReqCol() && clinicalWriter())
+        || (isTenantAuxReqCol() && auxStaff()
+            && request.resource.data.type in ['laboratorio', 'imagenologia']
+            && request.resource.data.status in ['pendiente', 'completado'])
+        || (isTenantSuppliersCol() && purchasesWriter() && request.resource.data.nombre is string)
+        || (isTenantPurchaseOrdersCol() && purchasesWriter()
+            && request.resource.data.status in ['Borrador', 'Enviada', 'Recibida Parcial', 'Completada', 'Cancelada']
+            && request.resource.data.requestedByUid == request.auth.uid);
+
+      allow update: if (isTenantBedsCol() && clinicalWriter())
+        || (isTenantMedsCol() && isActiveUser() && userData().role in ['farmacia', 'administradora', 'director', 'enfermeria'])
+        || (isTenantMovementsCol() && isAdmin())
+        || (isTenantPharmReqCol() && clinicalWriter())
+        || (isTenantAuxReqCol() && (auxStaff() || isAdmin())
+            && request.resource.data.status in ['pendiente', 'completado', 'cancelado']
+            && request.resource.data.patientId == resource.data.patientId
+            && request.resource.data.type == resource.data.type)
+        || (isTenantSuppliersCol() && purchasesWriter() && request.resource.data.nombre is string)
+        || (isTenantPurchaseOrdersCol() && purchasesWriter()
+            && request.resource.data.status in ['Borrador', 'Enviada', 'Recibida Parcial', 'Completada', 'Cancelada']);
+
+      allow delete: if (isTenantBedsCol() && clinicalWriter())
+        || (isTenantMedsCol() && isActiveUser() && userData().role in ['farmacia', 'administradora', 'director', 'enfermeria'])
+        || ((isTenantMovementsCol() || isTenantPharmReqCol() || isTenantAuxReqCol() || isTenantSuppliersCol() || isTenantPurchaseOrdersCol()) && isAdmin());
+    }
+
     // ───────────────────────────────────────────────────────────────────────────────────────
     // Motor de aseguradoras (Hito A). Fuente: docs/insurer-engine/firestore.rules.draft + cierres de DE.
     // ───────────────────────────────────────────────────────────────────────────────────────
@@ -304,8 +516,8 @@ service cloud.firestore {
           allow update: if (isCoordSeguros()
               && (resource.data.status != 'published'
                   || (request.resource.data.status == 'archived'
-                      && request.resource.data.diff(resource.data).affectedKeys()
-                           .hasOnly(['status', 'archivedBy', 'archivedAt']))))
+                       && request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['status', 'archivedBy', 'archivedAt']))))
             || (isAdminA() && resource.data.status in ['draft', 'proposed']
                 && request.resource.data.status in ['draft', 'proposed']);   // la administradora edita y propone; nunca publica
           allow delete: if false;                                            // las versiones son append-only

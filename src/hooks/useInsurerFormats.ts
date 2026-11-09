@@ -14,6 +14,46 @@ import {
 } from '../utils/insurerFormatOps';
 
 const REF = doc(db, 'settings', 'hc_aseguradoras_cat');
+const DELETED_IDS_STORAGE_KEY = 'hc_aseguradoras_deleted_ids';
+
+const UNWANTED_IDS = new Set([
+  'qualitas-salud',
+  'axa',
+  'banorte',
+  'metlife',
+  'gnp',
+  'seguros-monterrey',
+  'monterrey',
+  'inbursa',
+]);
+
+function isBannedInsurer(a: { id?: string; nombre?: string }): boolean {
+  const id = String(a?.id || '').toLowerCase().trim();
+  const nom = String(a?.nombre || '').toLowerCase();
+  if (UNWANTED_IDS.has(id)) return true;
+  return ['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some(
+    (k) => nom.includes(k) || id.includes(k),
+  );
+}
+
+function getLocalDeletedIds(): string[] {
+  try {
+    const raw = localStorage.getItem(DELETED_IDS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setLocalDeletedIds(ids: string[]): void {
+  try {
+    localStorage.setItem(DELETED_IDS_STORAGE_KEY, JSON.stringify(Array.from(new Set(ids))));
+  } catch {
+    // ignore
+  }
+}
 
 function seedInsurers(): InsurerConfig[] {
   return ASEGURADORAS_CON_FORMATOS.map((a) => ({
@@ -42,18 +82,15 @@ export function useInsurerFormats(enabled: boolean) {
       async (snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          const unwantedIds = new Set([
-            'qualitas-salud',
-            'axa',
-            'banorte',
-            'metlife',
-            'gnp',
-            'seguros-monterrey',
-            'monterrey',
-            'inbursa',
-          ]);
+          const cloudDeleted: string[] = Array.isArray(data.deletedIds)
+            ? data.deletedIds.map(String)
+            : [];
+          const mergedDeleted = Array.from(new Set([...getLocalDeletedIds(), ...cloudDeleted]));
+          setLocalDeletedIds(mergedDeleted);
+          const deletedSet = new Set(mergedDeleted);
 
           let loaded: InsurerConfig[] = [];
+          const hasExplicitArray = Array.isArray(data.insurers) || Array.isArray(data.list);
           if (Array.isArray(data.insurers) && data.insurers.length > 0) {
             loaded = data.insurers as InsurerConfig[];
           } else if (Array.isArray(data.list) && data.list.length > 0) {
@@ -64,25 +101,24 @@ export function useInsurerFormats(enabled: boolean) {
             }));
           }
 
-          // Filtrar no deseadas permanentemente
           const filtered = loaded.filter(
-            (a) =>
-              !unwantedIds.has(a.id) &&
-              !['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some((k) =>
-                (a.nombre || '').toLowerCase().includes(k),
-              ),
+            (a) => !isBannedInsurer(a) && !deletedSet.has(a.id),
           );
 
-          if (filtered.length === 0 && !data.seeded) {
+          if (filtered.length === 0 && !data.seeded && !hasExplicitArray && mergedDeleted.length === 0) {
             const seed = seedInsurers();
             const acheList = seed.map((item) => ({
               id: item.id,
               nombre: item.nombre,
               alias: item.nombre,
               color: '#0284c7',
-              isDefault: false,
+              isDefault: true,
             }));
-            await setDoc(REF, { insurers: seed, list: acheList, seeded: true, updatedAt: serverTimestamp() }, { merge: true });
+            await setDoc(
+              REF,
+              { insurers: seed, list: acheList, deletedIds: [], seeded: true, updatedAt: serverTimestamp() },
+              { merge: true },
+            );
             setInsurers(seed);
             saveActiveAseguradoras(seed.map((s) => s.nombre));
           } else {
@@ -94,21 +130,30 @@ export function useInsurerFormats(enabled: boolean) {
                 color: '#0284c7',
                 isDefault: false,
               }));
-              await setDoc(REF, { insurers: filtered, list: acheList, seeded: true, updatedAt: serverTimestamp() }, { merge: true });
+              await setDoc(
+                REF,
+                { insurers: filtered, list: acheList, deletedIds: mergedDeleted, seeded: true, updatedAt: serverTimestamp() },
+                { merge: true },
+              );
             }
             setInsurers(filtered);
             saveActiveAseguradoras(filtered.map((f) => f.nombre));
           }
         } else {
-          const seed = seedInsurers();
+          const deletedSet = new Set(getLocalDeletedIds());
+          const seed = seedInsurers().filter((s) => !deletedSet.has(s.id));
           const acheList = seed.map((item) => ({
             id: item.id,
             nombre: item.nombre,
             alias: item.nombre,
             color: '#0284c7',
-            isDefault: false,
+            isDefault: true,
           }));
-          await setDoc(REF, { insurers: seed, list: acheList, seeded: true, updatedAt: serverTimestamp() }, { merge: true });
+          await setDoc(
+            REF,
+            { insurers: seed, list: acheList, deletedIds: Array.from(deletedSet), seeded: true, updatedAt: serverTimestamp() },
+            { merge: true },
+          );
           setInsurers(seed);
           saveActiveAseguradoras(seed.map((s) => s.nombre));
         }
@@ -120,24 +165,11 @@ export function useInsurerFormats(enabled: boolean) {
     return unsub;
   }, [enabled]);
 
-  const saveInsurers = useCallback(async (list: InsurerConfig[]) => {
-    const unwantedIds = new Set([
-      'qualitas-salud',
-      'axa',
-      'banorte',
-      'metlife',
-      'gnp',
-      'seguros-monterrey',
-      'monterrey',
-      'inbursa',
-    ]);
-    const cleanList = list.filter(
-      (a) =>
-        !unwantedIds.has(a.id) &&
-        !['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some((k) =>
-          (a.nombre || '').toLowerCase().includes(k),
-        ),
-    );
+  const saveInsurers = useCallback(async (list: InsurerConfig[], explicitDeletedIds?: string[]) => {
+    const deletedIds = explicitDeletedIds ?? getLocalDeletedIds();
+    setLocalDeletedIds(deletedIds);
+    const deletedSet = new Set(deletedIds);
+    const cleanList = list.filter((a) => !isBannedInsurer(a) && !deletedSet.has(a.id));
     const acheList = cleanList.map((item) => ({
       id: item.id,
       nombre: item.nombre,
@@ -145,7 +177,16 @@ export function useInsurerFormats(enabled: boolean) {
       color: '#0284c7',
       isDefault: false,
     }));
-    await setDoc(REF, { insurers: cleanList, list: acheList, seeded: true, updatedAt: serverTimestamp() }, { merge: true });
+    try {
+      localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(acheList));
+    } catch {
+      // ignore
+    }
+    await setDoc(
+      REF,
+      { insurers: cleanList, list: acheList, deletedIds, seeded: true, updatedAt: serverTimestamp() },
+      { merge: true },
+    );
     setInsurers(cleanList);
     saveActiveAseguradoras(cleanList.map((f) => f.nombre));
   }, []);
@@ -333,6 +374,7 @@ export function useInsurerFormats(enabled: boolean) {
         throw new Error(`La aseguradora o convenio "${cleanName}" ya está registrado.`);
       }
 
+      const nextDeleted = getLocalDeletedIds().filter((d) => d !== id);
       const newEntry: InsurerConfig = {
         id,
         nombre: cleanName,
@@ -345,7 +387,7 @@ export function useInsurerFormats(enabled: boolean) {
       };
 
       const next = [...insurers, newEntry];
-      await saveInsurers(next);
+      await saveInsurers(next, nextDeleted);
       setInsurers(next);
       saveActiveAseguradoras(next.map((i) => i.nombre));
     },
@@ -354,16 +396,26 @@ export function useInsurerFormats(enabled: boolean) {
 
   const removeInsurer = useCallback(
     async (insurerId: string) => {
-      if (insurerId === 'particular') {
-        throw new Error('No se puede eliminar la opción Particular.');
-      }
+      const nextDeleted = Array.from(new Set([...getLocalDeletedIds(), insurerId]));
       const next = insurers.filter((i) => i.id !== insurerId);
-      await saveInsurers(next);
+      await saveInsurers(next, nextDeleted);
       setInsurers(next);
       saveActiveAseguradoras(next.map((i) => i.nombre));
     },
     [insurers, saveInsurers],
   );
+
+  const restoreDefaultInsurers = useCallback(async () => {
+    const seed = seedInsurers();
+    const byId = new Map<string, InsurerConfig>(insurers.map((i) => [i.id, i]));
+    for (const def of seed) {
+      if (!byId.has(def.id)) {
+        byId.set(def.id, def);
+      }
+    }
+    const merged = Array.from(byId.values());
+    await saveInsurers(merged, []);
+  }, [insurers, saveInsurers]);
 
   return {
     insurers,
@@ -371,6 +423,7 @@ export function useInsurerFormats(enabled: boolean) {
     saveInsurers,
     addInsurer,
     removeInsurer,
+    restoreDefaultInsurers,
     updateFormatName,
     addFormat,
     removeFormat,

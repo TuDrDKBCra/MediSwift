@@ -372,7 +372,7 @@ export function HomeDailyItinerary({ theme, patients, onSelectPatient, selectedD
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Buscar por paciente, médico, cama o motivo..."
+            placeholder=""
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-8 pr-7 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-mdc-teal"

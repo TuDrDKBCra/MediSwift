@@ -19,7 +19,7 @@ export interface InsuranceTemplateField {
 export interface InsuranceTemplate {
   id: string;
   name: string;
-  /** Clave corta de aseguradora: `gnp`, `qualitas`, `chubb`, `mapfre`, … */
+  /** Clave corta de aseguradora: `qualitas`, `chubb`, `general-seguros`, `mapfre`, … */
   insurerKey: string;
   kind: InsuranceTemplateKind;
   fields: InsuranceTemplateField[];

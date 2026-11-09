@@ -145,7 +145,7 @@ export function UsersAdminView({
             </label>
             <input
               required
-              placeholder="Identificador en minúsculas sin espacios"
+              placeholder=""
               value={form.username}
               onChange={(e) =>
                 setForm((f) => ({
@@ -168,7 +168,7 @@ export function UsersAdminView({
               required
               type="password"
               minLength={6}
-              placeholder="Mínimo 6 caracteres"
+              placeholder=""
               value={form.password}
               onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] text-sm ${theme.input}`}
@@ -184,7 +184,7 @@ export function UsersAdminView({
             </label>
             <input
               required
-              placeholder="Nombre y Apellidos del profesional o empleado"
+              placeholder=""
               value={form.nombre}
               onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))}
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
@@ -222,7 +222,7 @@ export function UsersAdminView({
               Especialidad (Opcional)
             </label>
             <input
-              placeholder="Nombre de la especialidad médica"
+              placeholder=""
               value={form.especialidad}
               onChange={(e) => setForm((f) => ({ ...f, especialidad: e.target.value }))}
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
@@ -238,7 +238,7 @@ export function UsersAdminView({
             </div>
             <input
               required={needsCedula}
-              placeholder="Número oficial de cédula profesional"
+              placeholder=""
               value={form.cedulaProfesional}
               onChange={(e) => setForm((f) => ({ ...f, cedulaProfesional: e.target.value }))}
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
@@ -251,7 +251,7 @@ export function UsersAdminView({
             </label>
             <input
               type="tel"
-              placeholder="Número telefónico a 10 dígitos"
+              placeholder=""
               value={form.telefono}
               onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))}
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}
@@ -263,7 +263,7 @@ export function UsersAdminView({
               Área asignada (Opcional)
             </label>
             <input
-              placeholder="Servicio, consultorio o departamento asignado"
+              placeholder=""
               value={form.area}
               onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}

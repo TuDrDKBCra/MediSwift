@@ -35,9 +35,9 @@
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const addrLine = [b.address, b.phone ? ('Tel. ' + b.phone) : ''].filter(Boolean).join(' · ');
     return '<div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">' +
-      '<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>' +
-      '<div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>' +
-      '<div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div></div>';
+      '<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">' + esc(b.name || 'MediSwift Clinical Platform') + '</div>' +
+      (addrLine ? '<div style="font-size:10px;color:#64748b;">' + esc(addrLine) + '</div>' : '') +
+      '</div>';
 
 
   }
@@ -69,16 +69,16 @@
       '<option value="">— Seleccione —</option></select></div>' +
       '<div class="field"><label>Fecha HC</label><input name="' + prefixFecha + '" type="date"></div>' +
       '<div class="field"><label>Fecha de nacimiento</label><input name="fnac" type="date" onchange="calcularEdad()" oninput="calcularEdad()"></div>' +
-      '<div class="field"><label>Edad</label><input name="edad" type="text" placeholder="años / meses / días"></div>' +
+      '<div class="field"><label>Edad</label><input name="edad" type="text" placeholder=""></div>' +
       '<div class="field"><label>Sexo</label><select name="genero"><option value="">—</option><option>Femenino</option><option>Masculino</option><option>Indeterminado</option><option>Otro</option></select></div>' +
       '<div class="field"><label>CURP / ID</label><input name="curp" type="text" style="text-transform:uppercase"></div>' +
-      '<div class="field"><label>Alergias</label><input name="alergias_lista" type="text" placeholder="Medicamentos / alimentos / otras"></div>' +
-      '<div class="field"><label>Grupo sanguíneo / Rh</label><input name="hemotipo" type="text" placeholder="Grupo y Rh"></div>' +
+      '<div class="field"><label>Alergias</label><input name="alergias_lista" type="text" placeholder=""></div>' +
+      '<div class="field"><label>Grupo sanguíneo / Rh</label><input name="hemotipo" type="text" placeholder=""></div>' +
       '<div class="field"><label>Teléfono (tutor)</label><input name="tel" type="tel"></div>' +
       '<div class="field" style="grid-column:span 2;"><label>Dirección</label><input name="direccion" type="text"></div>' +
       '<div class="field"><label>Grupo étnico</label><input name="etnico" type="text"></div>' +
-      '<div class="field"><label>Servicio / Cuarto</label><input name="servicio" type="text" placeholder="Pediatría / UCIN / Cunero…"></div>' +
-      '<div class="field"><label>Fuente de información</label><input name="fuente" type="text" placeholder="Madre / Padre / Tutor / Expediente"></div>' +
+      '<div class="field"><label>Servicio / Cuarto</label><input name="servicio" type="text" placeholder=""></div>' +
+      '<div class="field"><label>Fuente de información</label><input name="fuente" type="text" placeholder=""></div>' +
       '</div>' +
       '<input type="hidden" name="nombre" value="">'
     );
@@ -90,7 +90,7 @@
       '<div class="sub">Identificación del responsable legal (práctica pediátrica / consentimiento)</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Nombre del tutor</label><input name="tutor_nombre" type="text"></div>' +
-      '<div class="field"><label>Parentesco</label><input name="tutor_parentesco" type="text" placeholder="Madre / Padre / Abuelo(a)…"></div>' +
+      '<div class="field"><label>Parentesco</label><input name="tutor_parentesco" type="text" placeholder=""></div>' +
       '<div class="field"><label>Edad del tutor</label><input name="tutor_edad" type="text"></div>' +
       '<div class="field"><label>Ocupación</label><input name="tutor_ocupacion" type="text"></div>' +
       '<div class="field"><label>Escolaridad</label><input name="tutor_escolaridad" type="text"></div>' +
@@ -109,9 +109,9 @@
       '<option value="">— Seleccione médico firmante —</option></select>' +
       '<label style="font-size:10px;font-weight:700;">Nombre completo</label><input name="med_nombre" type="text">' +
       '<label style="font-size:10px;font-weight:700;">Cédula profesional</label><input name="med_cedula" type="text">' +
-      '<label style="font-size:10px;font-weight:700;">Universidad de egreso (opcional)</label><input name="med_universidad" type="text" placeholder="Universidad">' +
+      '<label style="font-size:10px;font-weight:700;">Universidad de egreso (opcional)</label><input name="med_universidad" type="text" placeholder="">' +
       '<label style="font-size:10px;font-weight:700;">Carácter</label><input name="med_caracter" type="text" value="Médico Pediatra">' +
-      '<label style="font-size:10px;font-weight:700;">Firma</label><input name="med_firma" type="text" placeholder="________________________">' +
+      '<label style="font-size:10px;font-weight:700;">Firma</label><input name="med_firma" type="text" placeholder="">' +
       '</div><div><h4>DATOS DEL ESTABLECIMIENTO</h4>' +
       '<label style="font-size:10px;font-weight:700;">Fecha y hora</label><input name="med_fecha" type="datetime-local">' +
       '<label style="font-size:10px;font-weight:700;">Establecimiento</label><input name="med_estab" type="text">' +
@@ -125,7 +125,7 @@
     return (
       '<div class="sec">DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>' +
       '<div class="grid"><div class="field full"><label>Diagnóstico(s)</label>' +
-      '<textarea name="dx" rows="2" placeholder="Problemas clínicos / CIE-10 si aplica"></textarea></div></div>' +
+      '<textarea name="dx" rows="2" placeholder=""></textarea></div></div>' +
       '<div class="sec">PRONÓSTICO</div>' +
       '<div class="prognostico-box"><div class="label-title">Pronóstico</div>' +
       '<div class="prognostico-opts">' +
@@ -135,7 +135,7 @@
       '<label><input type="radio" name="pronostico" value="Reservado"> Reservado</label>' +
       '<label><input type="radio" name="pronostico" value="Grave"> Grave</label>' +
       '</div>' +
-      '<input name="pronostico_fund" type="text" placeholder="Fundamento" style="background:#fff;border:1px solid #bcd;padding:6px 8px;width:100%;border-radius:4px;box-sizing:border-box;">' +
+      '<input name="pronostico_fund" type="text" placeholder="" style="background:#fff;border:1px solid #bcd;padding:6px 8px;width:100%;border-radius:4px;box-sizing:border-box;">' +
       '</div>' +
       '<div class="sec">PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>' +
       '<div class="grid"><div class="field full"><label>Plan (farmacológico, no farmacológico, interconsultas, cita)</label>' +
@@ -159,30 +159,30 @@
       '<div class="sec">4. ANTECEDENTES PERINATALES</div>' +
       '<div class="sub">Relevantes en pediatría (gestación, parto, periodo neonatal)</div>' +
       '<div class="grid g3">' +
-      '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="ped_gesta" type="text" placeholder="G P A C"></div>' +
+      '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="ped_gesta" type="text" placeholder=""></div>' +
       '<div class="field"><label>Control prenatal</label><select name="ped_cpn"><option value="">—</option><option>Adecuado</option><option>Inadecuado</option><option>Ninguno</option><option>Desconocido</option></select></div>' +
-      '<div class="field"><label>Edad gestacional al nacer (sem)</label><input name="ped_eg_sem" type="text" placeholder="Semanas de gestación"></div>' +
+      '<div class="field"><label>Edad gestacional al nacer (sem)</label><input name="ped_eg_sem" type="text" placeholder=""></div>' +
       '<div class="field"><label>Tipo de parto</label><select name="ped_parto"><option value="">—</option><option>Vaginal</option><option>Cesárea</option><option>Instrumentado</option><option>Desconocido</option></select></div>' +
       '<div class="field"><label>Peso al nacer (g)</label><input name="ped_peso_nacer" type="text"></div>' +
-      '<div class="field"><label>APGAR (1 / 5 min)</label><input name="ped_apgar" type="text" placeholder="8/9"></div>' +
+      '<div class="field"><label>APGAR (1 / 5 min)</label><input name="ped_apgar" type="text" placeholder=""></div>' +
       '<div class="field full"><label>Complicaciones perinatales / UCIN</label><input name="ped_perinatal_comp" type="text"></div>' +
       '</div>' +
       '<div class="sec">5. ALIMENTACIÓN Y DESARROLLO</div>' +
       '<div class="grid g2">' +
-      '<div class="field"><label>Alimentación actual</label><input name="ped_alimentacion" type="text" placeholder="Seno materno / Fórmula / Mixta / Sólidos"></div>' +
+      '<div class="field"><label>Alimentación actual</label><input name="ped_alimentacion" type="text" placeholder=""></div>' +
       '<div class="field"><label>Destete / ablactación</label><input name="ped_ablactacion" type="text"></div>' +
-      '<div class="field full"><label>Desarrollo psicomotor (hitos)</label><textarea name="ped_desarrollo" rows="1" placeholder="Sostén cefálico, sedestación, marcha, lenguaje…"></textarea></div>' +
+      '<div class="field full"><label>Desarrollo psicomotor (hitos)</label><textarea name="ped_desarrollo" rows="1" placeholder=""></textarea></div>' +
       '<div class="field"><label>Escolaridad / guardería</label><input name="ped_escuela" type="text"></div>' +
       '<div class="field"><label>Sueño / conducta</label><input name="ped_sueno" type="text"></div>' +
       '</div>' +
       '<div class="sec">6. ESQUEMA DE VACUNACIÓN</div>' +
       '<div class="sub">Cartilla Nacional de Salud / esquema vigente</div>' +
       '<div class="grid">' +
-      '<div class="field full"><label>Vacunas (completas / incompletas / pendientes)</label><textarea name="ped_vacunas" rows="2" placeholder="BCG, Hepatitis B, Hexavalente, Neumococo, Rotavirus, SRP, DPT, COVID…"></textarea></div>' +
+      '<div class="field full"><label>Vacunas (completas / incompletas / pendientes)</label><textarea name="ped_vacunas" rows="2" placeholder=""></textarea></div>' +
       '</div>' +
       '<div class="sec">7. ANTECEDENTES HEREDOFAMILIARES</div>' +
       '<div class="grid g3">' +
-      '<div class="field"><label>Diabetes / HTA / Cardiopatías</label><input name="ahf_dm" type="text" placeholder="NEG / Quién"></div>' +
+      '<div class="field"><label>Diabetes / HTA / Cardiopatías</label><input name="ahf_dm" type="text" placeholder=""></div>' +
       '<div class="field"><label>Asma / Alergias / Atopia</label><input name="ahf_asma" type="text"></div>' +
       '<div class="field"><label>Convulsiones / Neurológicos</label><input name="ahf_mental" type="text"></div>' +
       '<div class="field full"><label>Otros</label><input name="ahf_otros" type="text"></div>' +
@@ -205,8 +205,8 @@
       '<div class="field"><label>FR (rpm)</label><input name="fr" type="text"></div>' +
       '<div class="field"><label>Temp (°C)</label><input name="temp" type="text"></div>' +
       '<div class="field"><label>SatO₂ (%)</label><input name="sato2" type="text"></div>' +
-      '<div class="field"><label>PA (si aplica)</label><input name="pa" type="text" placeholder="mmHg"></div>' +
-      '<div class="field"><label>Percentil peso / talla / PC</label><input name="ped_percentiles" type="text" placeholder="P50 / P25…"></div>' +
+      '<div class="field"><label>PA (si aplica)</label><input name="pa" type="text" placeholder=""></div>' +
+      '<div class="field"><label>Percentil peso / talla / PC</label><input name="ped_percentiles" type="text" placeholder=""></div>' +
       '</div>' +
       '<div class="grid">' +
       '<div class="field full"><label>Habitus / estado general</label><textarea name="habitus" rows="1"></textarea></div>' +
@@ -239,20 +239,20 @@
       '<div class="grid g3">' +
       '<div class="field"><label>Nombre de la madre</label><input name="rn_madre_nombre" type="text"></div>' +
       '<div class="field"><label>Edad materna</label><input name="rn_madre_edad" type="text"></div>' +
-      '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="rn_gesta" type="text" placeholder="G P A C"></div>' +
+      '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="rn_gesta" type="text" placeholder=""></div>' +
       '<div class="field"><label>Grupo y Rh materno</label><input name="rn_madre_grupo" type="text"></div>' +
       '<div class="field"><label>Control prenatal</label><select name="rn_cpn"><option value="">—</option><option>Adecuado</option><option>Inadecuado</option><option>Ninguno</option></select></div>' +
-      '<div class="field"><label>Patologías maternas</label><input name="rn_madre_pat" type="text" placeholder="DMG, preeclampsia, ITU…"></div>' +
+      '<div class="field"><label>Patologías maternas</label><input name="rn_madre_pat" type="text" placeholder=""></div>' +
       '<div class="field full"><label>Medicamentos / exposiciones en el embarazo</label><input name="rn_madre_meds" type="text"></div>' +
       '</div>' +
       '<div class="sec">2. DATOS DEL PARTO Y NACIMIENTO</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Fecha y hora de nacimiento</label><input name="rn_fecha_nac" type="datetime-local"></div>' +
-      '<div class="field"><label>Lugar del nacimiento</label><input name="rn_lugar" type="text" placeholder="Hospital / Domicilio"></div>' +
+      '<div class="field"><label>Lugar del nacimiento</label><input name="rn_lugar" type="text" placeholder=""></div>' +
       '<div class="field"><label>Tipo de parto</label><select name="rn_parto"><option value="">—</option><option>Vaginal eutócico</option><option>Vaginal distócico</option><option>Cesárea</option><option>Fórceps / vacuum</option></select></div>' +
-      '<div class="field"><label>Presentación</label><input name="rn_presentacion" type="text" placeholder="Cefálica / Podálica…"></div>' +
-      '<div class="field"><label>Líquido amniótico</label><input name="rn_la" type="text" placeholder="Claro / Meconial / …"></div>' +
-      '<div class="field"><label>Edad gestacional (sem + días)</label><input name="rn_eg" type="text" placeholder="39 + 2"></div>' +
+      '<div class="field"><label>Presentación</label><input name="rn_presentacion" type="text" placeholder=""></div>' +
+      '<div class="field"><label>Líquido amniótico</label><input name="rn_la" type="text" placeholder=""></div>' +
+      '<div class="field"><label>Edad gestacional (sem + días)</label><input name="rn_eg" type="text" placeholder=""></div>' +
       '<div class="field"><label>Peso al nacer (g)</label><input name="rn_peso" type="text"></div>' +
       '<div class="field"><label>Longitud (cm)</label><input name="rn_talla" type="text"></div>' +
       '<div class="field"><label>Perímetro cefálico (cm)</label><input name="rn_pc" type="text"></div>' +
@@ -261,10 +261,10 @@
       '<div class="sec">3. VALORACIÓN INMEDIATA DEL RN</div>' +
       '<div class="sub">APGAR y dificultad respiratoria (Silverman-Andersen) — práctica neonatal / NOM-007</div>' +
       '<div class="grid g3">' +
-      '<div class="field"><label>APGAR 1 min</label><input name="rn_apgar1" type="text" placeholder="0–10"></div>' +
-      '<div class="field"><label>APGAR 5 min</label><input name="rn_apgar5" type="text" placeholder="0–10"></div>' +
+      '<div class="field"><label>APGAR 1 min</label><input name="rn_apgar1" type="text" placeholder=""></div>' +
+      '<div class="field"><label>APGAR 5 min</label><input name="rn_apgar5" type="text" placeholder=""></div>' +
       '<div class="field"><label>APGAR 10 min (si aplica)</label><input name="rn_apgar10" type="text"></div>' +
-      '<div class="field"><label>Silverman-Andersen</label><input name="rn_silverman" type="text" placeholder="0–10"></div>' +
+      '<div class="field"><label>Silverman-Andersen</label><input name="rn_silverman" type="text" placeholder=""></div>' +
       '<div class="field"><label>Reanimación</label><select name="rn_reanim"><option value="">No</option><option>Estímulos</option><option>VPP</option><option>Intubación</option><option>Masaje / fármacos</option></select></div>' +
       '<div class="field"><label>Método EG clínica</label><select name="rn_metodo_eg"><option value="">—</option><option>Capurro</option><option>Ballard</option><option>USG obstétrico</option><option>FUM</option></select></div>' +
       '<div class="field full"><label>Observaciones del reanimación / transición</label><textarea name="rn_reanim_obs" rows="1"></textarea></div>' +
@@ -282,11 +282,11 @@
       '<div class="sec">5. ALIMENTACIÓN Y CUIDADOS</div>' +
       '<div class="grid g2">' +
       '<div class="field"><label>Lactancia / alimentación</label><select name="rn_lactancia"><option value="">—</option><option>Seno materno exclusivo</option><option>Mixta</option><option>Fórmula</option><option>Ayuno / NP</option></select></div>' +
-      '<div class="field"><label>Primera orina / meconio</label><input name="rn_orina_mec" type="text" placeholder="Sí/No · horas de vida"></div>' +
+      '<div class="field"><label>Primera orina / meconio</label><input name="rn_orina_mec" type="text" placeholder=""></div>' +
       '<div class="field full"><label>Cuidados / alojamiento conjunto / incubadora</label><textarea name="rn_cuidados" rows="1"></textarea></div>' +
       '</div>' +
       '<div class="sec">6. MOTIVO DE ATENCIÓN / PADECIMIENTO ACTUAL</div>' +
-      '<div class="grid"><div class="field full"><textarea name="padecimiento" rows="2" placeholder="Motivo de valoración del RN o problema actual"></textarea></div></div>' +
+      '<div class="grid"><div class="field full"><textarea name="padecimiento" rows="2" placeholder=""></textarea></div></div>' +
       '<div class="sec">7. EXPLORACIÓN FÍSICA DEL RECIÉN NACIDO</div>' +
       '<div class="grid g4">' +
       '<div class="field"><label>Peso actual (g o kg)</label><input name="peso" type="text"></div>' +
@@ -296,7 +296,7 @@
       '<div class="field"><label>FC (lpm)</label><input name="fc" type="text"></div>' +
       '<div class="field"><label>FR (rpm)</label><input name="fr" type="text"></div>' +
       '<div class="field"><label>SatO₂ (%)</label><input name="sato2" type="text"></div>' +
-      '<div class="field"><label>Color / ictericia</label><input name="rn_ictericia" type="text" placeholder="Kramer / no"></div>' +
+      '<div class="field"><label>Color / ictericia</label><input name="rn_ictericia" type="text" placeholder=""></div>' +
       '</div>' +
       '<div class="grid">' +
       '<div class="field full"><label>Aspecto general / tono / actividad</label><textarea name="habitus" rows="1"></textarea></div>' +
@@ -306,10 +306,10 @@
       '<div class="field full"><label>Genitales / ano</label><textarea name="ef_gen" rows="1"></textarea></div>' +
       '<div class="field full"><label>Caderas (Ortolani/Barlow) / extremidades</label><textarea name="ef_ext" rows="1"></textarea></div>' +
       '<div class="field full"><label>Piel (eritema tóxico, mancha mongólica…)</label><textarea name="ef_piel" rows="1"></textarea></div>' +
-      '<div class="field full"><label>Neurológico / reflejos primitivos</label><textarea name="ef_neuro" rows="1" placeholder="Moro, succión, prensión, marcha automática…"></textarea></div>' +
+      '<div class="field full"><label>Neurológico / reflejos primitivos</label><textarea name="ef_neuro" rows="1" placeholder=""></textarea></div>' +
       '</div>' +
       '<div class="sec">8. ESTUDIOS</div>' +
-      '<div class="grid"><div class="field full"><textarea name="estudios" rows="1" placeholder="BH, bilirrubinas, gases, RX, eco…"></textarea></div></div>' +
+      '<div class="grid"><div class="field full"><textarea name="estudios" rows="1" placeholder=""></textarea></div></div>' +
       dxPlanPronostico() +
       medicoBlock().replace('Médico Pediatra', 'Médico Neonatólogo / Pediatra') +
       FOOTER +

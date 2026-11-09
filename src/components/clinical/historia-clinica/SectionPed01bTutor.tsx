@@ -27,7 +27,7 @@ export const SectionPed01bTutor: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Parentesco"
           name="tutor_parentesco"
-          placeholder="Madre / Padre / Abuelo(a)…"
+          placeholder=""
           value={data.tutor_parentesco}
           onChange={(v) => onChangeField('tutor_parentesco', v)}
           readOnly={readOnly}

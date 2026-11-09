@@ -532,7 +532,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
             onChange={handleChange}
             theme={theme}
             rows={4}
-            placeholder="Sintomatología de ingreso, estado neurológico, factores de riesgo, mecanismo de lesión..."
+            placeholder=""
             readOnly={fieldsLocked}
           />
         </div>

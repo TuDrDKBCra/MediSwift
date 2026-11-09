@@ -112,7 +112,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Nombre o folio"
+                placeholder=""
                 aria-label="Buscar paciente por nombre o folio"
                 className="w-56 sm:w-72 pl-9 pr-4 py-2 min-h-11 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
               />

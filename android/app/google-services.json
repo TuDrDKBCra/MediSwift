@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "286501352631",
+    "project_id": "mediswift-hospital",
+    "storage_bucket": "mediswift-hospital.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:286501352631:android:51536d3ee4a148fab2c932",
+        "android_client_info": {
+          "package_name": "com.mediswift.hospital"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "286501352631-ou8g02k9f2ub7g7k9b3vpqo5rhhedlll.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCR6LsK2uXtEGRZCGmDlRwPabdXrG2VQsQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "286501352631-ou8g02k9f2ub7g7k9b3vpqo5rhhedlll.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:286501352631:android:b7dde2e593788347b2c932",
+        "android_client_info": {
+          "package_name": "com.sires.swift"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "286501352631-ou8g02k9f2ub7g7k9b3vpqo5rhhedlll.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCR6LsK2uXtEGRZCGmDlRwPabdXrG2VQsQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "286501352631-ou8g02k9f2ub7g7k9b3vpqo5rhhedlll.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

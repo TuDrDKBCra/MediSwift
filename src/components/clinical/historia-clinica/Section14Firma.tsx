@@ -106,7 +106,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
             <input
               type="text"
               name="med_nombre"
-              placeholder="Dr. / Dra. Nombre Completo"
+              placeholder=""
               value={data.med_nombre || ''}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_nombre', e.target.value)}
@@ -120,7 +120,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
             <input
               type="text"
               name="med_cedula"
-              placeholder="Cédula del firmante"
+              placeholder=""
               value={data.med_cedula || ''}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_cedula', e.target.value)}
@@ -134,7 +134,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
             <input
               type="text"
               name="med_universidad"
-              placeholder="Institución educativa de egreso"
+              placeholder=""
               value={data.med_universidad || ''}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_universidad', e.target.value)}
@@ -148,7 +148,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
             <input
               type="text"
               name="med_caracter"
-              placeholder="Médico General"
+              placeholder=""
               value={data.med_caracter || ''}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_caracter', e.target.value)}
@@ -201,7 +201,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
             <input
               type="text"
               name="med_clues"
-              placeholder="Clave CLUES (11 caracteres)"
+              placeholder=""
               value={data.med_clues || estabClues}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_clues', e.target.value)}
@@ -231,15 +231,13 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
       {/* Pie de página institucional */}
       <div className="as-footer text-center" style={{ marginTop: '14px', paddingTop: '8px', borderTop: '1.5px solid #1F4E79' }}>
         <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">
-          Hospital Médica de la Ciudad Mexicali
+          {estabName || 'MediSwift Clinical Platform'}
         </div>
-        <div className="font-semibold text-slate-700 text-[10px] mt-0.5">
-          Cuidamos la vida
-        </div>
-        <div className="text-[9px] text-slate-500 mt-0.5">
-          {estabPhone ? `${estabPhone} · ` : 'Tel. 686 552 5220 · '}
-          {estabAddress ? `Dirección: ${estabAddress}` : 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.'}
-        </div>
+        {(estabPhone || estabAddress) && (
+          <div className="text-[9px] text-slate-500 mt-0.5">
+            {[estabPhone, estabAddress ? `Dirección: ${estabAddress}` : ''].filter(Boolean).join(' · ')}
+          </div>
+        )}
       </div>
     </div>
   );

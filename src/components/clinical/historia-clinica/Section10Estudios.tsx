@@ -50,7 +50,7 @@ export const Section10Estudios: React.FC<BaseSectionProps> = ({
           name="estudios"
           type="textarea"
           minRows={2}
-          placeholder="Estudios de laboratorio, gabinete u otros hallazgos clínicos relevantes"
+          placeholder=""
           value={data.estudios}
           onChange={(v) => onChangeField('estudios', v)}
           readOnly={readOnly}

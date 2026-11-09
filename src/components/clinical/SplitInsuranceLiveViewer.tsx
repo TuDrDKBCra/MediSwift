@@ -609,7 +609,7 @@ export function SplitInsuranceLiveViewer({
                   readOnly
                   value={nReporte}
                   className="w-full font-mono font-bold text-purple-950 bg-transparent outline-none truncate"
-                  placeholder="—"
+                  placeholder=""
                 />
               </div>
               <div className="border border-slate-400 p-1 bg-slate-50">
@@ -619,7 +619,7 @@ export function SplitInsuranceLiveViewer({
                   readOnly
                   value={nSiniestro}
                   className="w-full font-mono font-bold text-purple-950 bg-transparent outline-none truncate"
-                  placeholder="—"
+                  placeholder=""
                 />
               </div>
               <div className="border border-slate-400 p-1 bg-slate-50">
@@ -629,7 +629,7 @@ export function SplitInsuranceLiveViewer({
                   readOnly
                   value={nPoliza}
                   className="w-full font-mono font-bold text-purple-950 bg-transparent outline-none truncate"
-                  placeholder="—"
+                  placeholder=""
                 />
               </div>
               <div className="border border-slate-400 p-1 bg-slate-50">
@@ -639,7 +639,7 @@ export function SplitInsuranceLiveViewer({
                   readOnly
                   value={nInciso}
                   className="w-full font-mono font-bold text-purple-950 bg-transparent outline-none truncate"
-                  placeholder="—"
+                  placeholder=""
                 />
               </div>
             </div>

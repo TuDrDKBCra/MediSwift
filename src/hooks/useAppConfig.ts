@@ -8,7 +8,7 @@ import { ACCESSIBILITY_FONT_OPTIONS } from '../types/accessibility';
 import { getContrastTextColor } from '../utils/contrast';
 import { tenantService } from '../services/tenantService';
 import { idbGetSetting, idbSetSetting } from '../services/persistentSettingsService';
-import { persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
+import { normalizeSwiftTenantId, persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
 
 export type ThemePreset =
   | 'classic'
@@ -251,16 +251,35 @@ export const DEFAULT_CONFIG: AppConfig = {
   roleModules: {},
 };
 
+const FAKE_SAMPLE_VALUES = new Set([
+  'MSW-CORP-001',
+  'BCMS00042',
+  '26-AM-01-001-0002',
+  'Responsable Sanitario',
+  'MSW230101ABC',
+  '2.16.840.1.113883.3.215.100',
+  '2.16.840.1.113883.3.215.1',
+  'Consultorio y Hospital General',
+  'Consultorio Médico Especializado',
+  'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
+  'Tel. 686 552 5220',
+  'Cuidamos la vida',
+]);
+
+export function sanitizeHospitalField(val: unknown): string {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  if (FAKE_SAMPLE_VALUES.has(trimmed)) return '';
+  return trimmed;
+}
+
 export function getDefaultConfigForTenant(tenantId?: string): AppConfig {
   const activeTenant = tenantService.getActiveTenant();
-  const targetId = tenantId || activeTenant.id;
+  const targetId = normalizeSwiftTenantId(tenantId || activeTenant.id);
   const tenant =
-    tenantService.getRegistry().find((t) => t.id === targetId) || activeTenant;
+    tenantService.getRegistry().find((t) => t.id === targetId || normalizeSwiftTenantId(t.id) === targetId) || activeTenant;
 
-  const sanitizeLegacy = (str: string | undefined): string => {
-    if (!str) return '';
-    return str.trim();
-  };
+  const sanitizeLegacy = (str: string | undefined): string => sanitizeHospitalField(str);
 
   return {
     ...DEFAULT_CONFIG,
@@ -396,10 +415,7 @@ export function normalizeAppConfig(
   const defaultLanding = LANDINGS.includes(raw?.defaultLanding as DefaultLanding)
     ? (raw!.defaultLanding as DefaultLanding)
     : baseDefaults.defaultLanding;
-  const sanitizeVal = (val: unknown): string => {
-    if (typeof val !== 'string') return '';
-    return val.trim();
-  };
+  const sanitizeVal = (val: unknown): string => sanitizeHospitalField(val);
 
   const hospitalDisplayName =
     raw?.hospitalDisplayName !== undefined
@@ -449,6 +465,26 @@ export function normalizeAppConfig(
     raw?.hospitalRfc !== undefined
       ? sanitizeVal(raw.hospitalRfc)
       : baseDefaults.hospitalRfc;
+  const hospitalRazonSocial =
+    raw?.hospitalRazonSocial !== undefined
+      ? sanitizeVal(raw.hospitalRazonSocial)
+      : baseDefaults.hospitalRazonSocial;
+  const hospitalEmail =
+    raw?.hospitalEmail !== undefined
+      ? sanitizeVal(raw.hospitalEmail)
+      : baseDefaults.hospitalEmail;
+  const hospitalEmergencyPhone =
+    raw?.hospitalEmergencyPhone !== undefined
+      ? sanitizeVal(raw.hospitalEmergencyPhone)
+      : baseDefaults.hospitalEmergencyPhone;
+  const recipeFolioPrefix =
+    raw?.recipeFolioPrefix !== undefined
+      ? sanitizeVal(raw.recipeFolioPrefix)
+      : baseDefaults.recipeFolioPrefix;
+  const hospitalRentNotice =
+    raw?.hospitalRentNotice !== undefined
+      ? sanitizeVal(raw.hospitalRentNotice)
+      : baseDefaults.hospitalRentNotice;
 
   return {
     themePreset,
@@ -469,6 +505,11 @@ export function normalizeAppConfig(
     hospitalResponsableSanitario,
     hospitalCedulaResponsable,
     hospitalRfc,
+    hospitalRazonSocial,
+    hospitalEmail,
+    hospitalEmergencyPhone,
+    recipeFolioPrefix,
+    hospitalRentNotice,
     defaultLanding,
     showPatientCounter: raw?.showPatientCounter !== false,
     compactHeader: raw?.compactHeader === true,
@@ -621,17 +662,17 @@ export function applyAppConfigToDom(config: AppConfig): void {
 export const UI_PREFERENCES_KEY = 'mediswift_user_ui_preferences';
 
 export function getTenantPreferencesKey(tenantId?: string): string {
-  const id = tenantId || tenantService.getActiveTenant().id;
+  const id = normalizeSwiftTenantId(tenantId || tenantService.getActiveTenant().id);
   return `${UI_PREFERENCES_KEY}:${id}`;
 }
 
 export function getTenantFirestoreDocId(tenantId?: string): string {
-  const id = tenantId || tenantService.getActiveTenant().id;
+  const id = normalizeSwiftTenantId(tenantId || tenantService.getActiveTenant().id);
   return id === 'medicaciudad' ? 'hospital' : `hospital_${id}`;
 }
 
 export function loadCachedConfig(tenantId?: string): AppConfig {
-  const id = tenantId || tenantService.getActiveTenant().id;
+  const id = normalizeSwiftTenantId(tenantId || tenantService.getActiveTenant().id);
   if (typeof window === 'undefined') return getDefaultConfigForTenant(id);
   try {
     const scoped = localStorage.getItem(getTenantPreferencesKey(id));
@@ -732,18 +773,29 @@ export function useAppConfig() {
     const handleBrandingUpdate = (e: Event) => {
       const detail = (e as CustomEvent<any>).detail;
       if (!detail) return;
-      const activeId = detail.id || tenantService.getActiveTenant().id;
+      const activeId = normalizeSwiftTenantId(detail.id || tenantService.getActiveTenant().id);
       setTenantId(activeId);
       setConfig((prev) => {
         const next = normalizeAppConfig(
           {
             ...prev,
-            hospitalDisplayName: detail.name ?? detail.hospitalDisplayName ?? prev.hospitalDisplayName,
-            hospitalTagline: detail.tagline ?? detail.hospitalTagline ?? prev.hospitalTagline,
-            hospitalAddress: detail.address ?? detail.hospitalAddress ?? prev.hospitalAddress,
-            hospitalPhone: detail.phone ?? detail.hospitalPhone ?? prev.hospitalPhone,
-            hospitalLocation: detail.location ?? detail.hospitalLocation ?? prev.hospitalLocation,
-            hospitalLogoUrl: detail.logoUrl ?? detail.hospitalLogoUrl ?? prev.hospitalLogoUrl,
+            hospitalDisplayName: detail.hospitalDisplayName ?? detail.name ?? prev.hospitalDisplayName,
+            hospitalTagline: detail.hospitalTagline ?? detail.tagline ?? prev.hospitalTagline,
+            hospitalAddress: detail.hospitalAddress ?? detail.address ?? prev.hospitalAddress,
+            hospitalPhone: detail.hospitalPhone ?? detail.phone ?? prev.hospitalPhone,
+            hospitalLocation: detail.hospitalLocation ?? detail.location ?? prev.hospitalLocation,
+            hospitalLogoUrl: detail.hospitalLogoUrl ?? detail.logoUrl ?? prev.hospitalLogoUrl,
+            hospitalClues: detail.hospitalClues ?? detail.clues ?? prev.hospitalClues,
+            hospitalOid: detail.hospitalOid ?? detail.oid ?? prev.hospitalOid,
+            hospitalLicenciaSanitaria: detail.hospitalLicenciaSanitaria ?? detail.licenciaSanitaria ?? prev.hospitalLicenciaSanitaria,
+            hospitalResponsableSanitario: detail.hospitalResponsableSanitario ?? detail.responsableSanitario ?? prev.hospitalResponsableSanitario,
+            hospitalCedulaResponsable: detail.hospitalCedulaResponsable ?? detail.cedulaResponsable ?? prev.hospitalCedulaResponsable,
+            hospitalRfc: detail.hospitalRfc ?? detail.rfc ?? prev.hospitalRfc,
+            hospitalRazonSocial: detail.hospitalRazonSocial ?? detail.razonSocial ?? prev.hospitalRazonSocial,
+            hospitalEmail: detail.hospitalEmail ?? detail.emailContacto ?? prev.hospitalEmail,
+            hospitalEmergencyPhone: detail.hospitalEmergencyPhone ?? detail.emergencyPhone ?? prev.hospitalEmergencyPhone,
+            recipeFolioPrefix: detail.recipeFolioPrefix ?? detail.folioPrefix ?? prev.recipeFolioPrefix,
+            hospitalRentNotice: detail.hospitalRentNotice ?? detail.rentNotice ?? prev.hospitalRentNotice,
             shellPrimary: detail.theme?.primary ?? detail.shellPrimary ?? prev.shellPrimary,
             shellNavy: detail.theme?.navy ?? detail.shellNavy ?? prev.shellNavy,
             shellAccent: detail.theme?.accent ?? detail.shellAccent ?? prev.shellAccent,

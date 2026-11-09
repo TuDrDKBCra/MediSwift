@@ -426,7 +426,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por médico, cédula, folio o hash..."
+            placeholder=""
             className={`w-full pl-9 pr-3 py-2 text-xs rounded-lg border ${theme.input} focus:ring-2 focus:ring-teal-500`}
           />
         </div>

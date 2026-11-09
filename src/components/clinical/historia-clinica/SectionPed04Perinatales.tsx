@@ -19,7 +19,7 @@ export const SectionPed04Perinatales: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Gesta / Para / Abortos / Cesáreas"
           name="ped_gesta"
-          placeholder="G P A C"
+          placeholder=""
           value={data.ped_gesta}
           onChange={(v) => onChangeField('ped_gesta', v)}
           readOnly={readOnly}
@@ -44,7 +44,7 @@ export const SectionPed04Perinatales: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Edad gestacional al nacer (sem)"
           name="ped_eg_sem"
-          placeholder="Semanas"
+          placeholder=""
           value={data.ped_eg_sem}
           onChange={(v) => onChangeField('ped_eg_sem', v)}
           readOnly={readOnly}
@@ -69,7 +69,7 @@ export const SectionPed04Perinatales: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Peso al nacer (g)"
           name="ped_peso_nacer"
-          placeholder="Gramos"
+          placeholder=""
           value={data.ped_peso_nacer}
           onChange={(v) => onChangeField('ped_peso_nacer', v)}
           readOnly={readOnly}
@@ -78,7 +78,7 @@ export const SectionPed04Perinatales: React.FC<BaseSectionProps> = ({
         <AcheField
           label="APGAR (1 / 5 min)"
           name="ped_apgar"
-          placeholder="1 min / 5 min"
+          placeholder=""
           value={data.ped_apgar}
           onChange={(v) => onChangeField('ped_apgar', v)}
           readOnly={readOnly}
@@ -88,7 +88,7 @@ export const SectionPed04Perinatales: React.FC<BaseSectionProps> = ({
           full
           label="Complicaciones perinatales / UCIN"
           name="ped_perinatal_comp"
-          placeholder="Sin complicaciones / fototerapia / estancia en UCIN…"
+          placeholder=""
           value={data.ped_perinatal_comp}
           onChange={(v) => onChangeField('ped_perinatal_comp', v)}
           readOnly={readOnly}

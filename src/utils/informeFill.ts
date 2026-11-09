@@ -262,7 +262,7 @@ export async function generateInformeMedicoPdf(
 
     drawParagraph(
       ctx,
-      'Cuidamos la vida — Urgencias 24 hrs · Av. Fco. I. Madero #714, Primera, Mexicali',
+      'MediSwift Clinical Platform',
       { size: 8, center: true, color: ctx.colors.muted, gapAfter: 4 },
     );
 

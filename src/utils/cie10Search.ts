@@ -12,6 +12,7 @@ export interface CatalogSearchIndex {
   codeMap: Map<string, number>;
   cleanCodeMap: Map<string, number | number[]>;
   tokenMap: Map<string, number[]>;
+  mapsBuilt?: boolean;
 }
 
 const catalogIndexWeakMap = new WeakMap<Cie10Entry[], CatalogSearchIndex>();
@@ -82,16 +83,55 @@ export function indexCie10Catalog(catalog: Cie10Entry[]): IndexedCie10Entry[] {
   const indexedEntries: IndexedCie10Entry[] = new Array(n);
 
   for (let i = 0; i < n; i++) {
-    const entry = catalog[i];
+    const entry = catalog[i] as IndexedCie10Entry;
     const normCode = entry.code.toLowerCase();
     const cleanCode = normCode.includes('.') || normCode.includes('-')
       ? normCode.replace(NON_ALPHANUM_REGEX, '')
       : normCode;
     const normDesc = norm(entry.desc);
-    const tokens: string[] = [];
+
+    entry._normCode = normCode;
+    entry._cleanCode = cleanCode;
+    entry._normDesc = normDesc;
+    indexedEntries[i] = entry;
+  }
+
+  const idxObj: CatalogSearchIndex = {
+    entries: indexedEntries,
+    codeMap,
+    cleanCodeMap,
+    tokenMap,
+    mapsBuilt: false,
+  };
+
+  catalogIndexWeakMap.set(catalog, idxObj);
+  catalogIndexWeakMap.set(indexedEntries, idxObj);
+
+  return indexedEntries;
+}
+
+function ensureSearchMaps(searchIndex: CatalogSearchIndex): void {
+  if (searchIndex.mapsBuilt) return;
+  const { entries, codeMap, cleanCodeMap, tokenMap } = searchIndex;
+  const n = entries.length;
+  for (let i = 0; i < n; i++) {
+    const item = entries[i];
+    const normCode = item._normCode!;
+    const cleanCode = item._cleanCode!;
+    const normDesc = item._normDesc!;
+
+    codeMap.set(normCode, i);
+    const prevClean = cleanCodeMap.get(cleanCode);
+    if (prevClean === undefined) {
+      cleanCodeMap.set(cleanCode, i);
+    } else if (typeof prevClean === 'number') {
+      cleanCodeMap.set(cleanCode, [prevClean, i]);
+    } else {
+      prevClean.push(i);
+    }
+
     const len = normDesc.length;
     let start = 0;
-
     while (start < len) {
       while (start < len && normDesc.charCodeAt(start) === 32) start++;
       if (start >= len) break;
@@ -99,7 +139,6 @@ export function indexCie10Catalog(catalog: Cie10Entry[]): IndexedCie10Entry[] {
       while (end < len && normDesc.charCodeAt(end) !== 32) end++;
       if (end - start >= 2) {
         const tok = normDesc.substring(start, end);
-        tokens.push(tok);
         const tokList = tokenMap.get(tok);
         if (!tokList) {
           tokenMap.set(tok, [i]);
@@ -109,34 +148,8 @@ export function indexCie10Catalog(catalog: Cie10Entry[]): IndexedCie10Entry[] {
       }
       start = end;
     }
-
-    const item = entry as IndexedCie10Entry;
-    item._normCode = normCode;
-    item._cleanCode = cleanCode;
-    item._normDesc = normDesc;
-    item._tokens = tokens;
-    indexedEntries[i] = item;
-
-    codeMap.set(normCode, i);
-
-    const prevClean = cleanCodeMap.get(cleanCode);
-    if (prevClean === undefined) {
-      cleanCodeMap.set(cleanCode, i);
-    } else if (typeof prevClean === 'number') {
-      cleanCodeMap.set(cleanCode, [prevClean, i]);
-    } else {
-      prevClean.push(i);
-    }
   }
-
-  catalogIndexWeakMap.set(catalog, {
-    entries: indexedEntries,
-    codeMap,
-    cleanCodeMap,
-    tokenMap,
-  });
-
-  return indexedEntries;
+  searchIndex.mapsBuilt = true;
 }
 
 export function searchCie10Rapido(
@@ -170,6 +183,7 @@ export function searchCie10Catalog(
   const frecuencias = getCieFrecuencias();
 
   if (searchIndex) {
+    ensureSearchMaps(searchIndex);
     const { entries, codeMap, cleanCodeMap, tokenMap } = searchIndex;
     const candidateSet = new Set<number>();
 

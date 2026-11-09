@@ -101,7 +101,7 @@ export function ExternalResultModal({ patientId, patientName, actorName, theme, 
             </div>
             <div>
               <label className={`block text-xs font-bold mb-1 ${theme.muted}`}>Nombre del Estudio</label>
-              <input required value={studyName} onChange={e => setStudyName(e.target.value)} placeholder="Nombre del estudio o análisis" className={`w-full border rounded-lg p-2 text-sm ${theme.panelAlt} ${theme.border} ${theme.text}`} />
+              <input required value={studyName} onChange={e => setStudyName(e.target.value)} placeholder="" className={`w-full border rounded-lg p-2 text-sm ${theme.panelAlt} ${theme.border} ${theme.text}`} />
             </div>
           </div>
 
@@ -112,9 +112,9 @@ export function ExternalResultModal({ patientId, patientName, actorName, theme, 
             </div>
             {params.map((p, i) => (
               <div key={i} className="flex gap-2 mb-2 items-center">
-                <input placeholder="Nombre del parámetro analítico" value={p.name} onChange={e => updateParam(i, 'name', e.target.value)} className={`flex-1 border rounded-lg p-2 text-sm ${theme.panelAlt} ${theme.border} ${theme.text}`} />
-                <input placeholder="Resultado" value={p.value} onChange={e => updateParam(i, 'value', e.target.value)} className={`w-24 border rounded-lg p-2 text-sm ${theme.panelAlt} ${theme.border} ${theme.text}`} />
-                <input placeholder="Referencia" value={p.ref} onChange={e => updateParam(i, 'ref', e.target.value)} className={`w-32 border rounded-lg p-2 text-sm hidden md:block ${theme.panelAlt} ${theme.border} ${theme.text}`} />
+                <input placeholder="" value={p.name} onChange={e => updateParam(i, 'name', e.target.value)} className={`flex-1 border rounded-lg p-2 text-sm ${theme.panelAlt} ${theme.border} ${theme.text}`} />
+                <input placeholder="" value={p.value} onChange={e => updateParam(i, 'value', e.target.value)} className={`w-24 border rounded-lg p-2 text-sm ${theme.panelAlt} ${theme.border} ${theme.text}`} />
+                <input placeholder="" value={p.ref} onChange={e => updateParam(i, 'ref', e.target.value)} className={`w-32 border rounded-lg p-2 text-sm hidden md:block ${theme.panelAlt} ${theme.border} ${theme.text}`} />
                 <button type="button" onClick={() => removeParam(i)} className="text-red-500 hover:text-red-700 p-1"><X className="w-4 h-4"/></button>
               </div>
             ))}

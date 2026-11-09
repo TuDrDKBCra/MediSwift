@@ -413,7 +413,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por folio, paciente o área hospitalaria..."
+                placeholder=""
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-11 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
               />
             </div>

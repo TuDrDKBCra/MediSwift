@@ -75,7 +75,7 @@ export function PharmacyInventory({ medStock, loading, theme, onSelect, selected
             value={search}
             onChange={(e) => handleSearchChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Código ATC/internacional, lector de barras, nombre…"
+            placeholder=""
             className={`w-full pl-10 pr-3 py-2 text-sm border rounded-lg ${theme.input} min-h-[44px]`}
             autoComplete="off"
           />

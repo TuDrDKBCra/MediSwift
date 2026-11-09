@@ -284,8 +284,8 @@ export function GeneralSettingsView({
   } | null>(null);
 
   useEffect(() => {
-    if (!loading) setLocal(globalConfig);
-  }, [globalConfig, loading]);
+    if (!loading && !saving) setLocal(globalConfig);
+  }, [globalConfig, loading, saving]);
 
   useEffect(() => {
     const syncTenant = () => {
@@ -424,10 +424,14 @@ export function GeneralSettingsView({
       try { await idbSetSetting(prefKey, cleanedLocal); } catch {}
 
       const presetPalette = THEME_PRESET_PALETTES[cleanedLocal.themePreset] || THEME_PRESET_PALETTES.clinical;
-      const displayName = cleanedLocal.hospitalDisplayName?.trim() || currentTenant.name;
+      const displayName =
+        cleanedLocal.hospitalDisplayName !== undefined
+          ? cleanedLocal.hospitalDisplayName.trim()
+          : currentTenant.name;
+      const effectiveName = displayName || 'MediSwift Clinical Platform';
       const updatedTenant = cleanFirestoreData({
         ...currentTenant,
-        name: displayName,
+        name: effectiveName,
         shortName:
           displayName && displayName !== currentTenant.name
             ? displayName.replace(/^Hospital\s+/i, '').trim() || displayName
@@ -471,21 +475,33 @@ export function GeneralSettingsView({
         await saveHospitalPrintConfig(targetTenantId, {
           ...currentPrintCfg,
           tenantId: targetTenantId,
-          institutionName: displayName,
-          subtitle: cleanedLocal.hospitalTagline ?? currentPrintCfg.subtitle,
-          address: cleanedLocal.hospitalAddress ?? currentPrintCfg.address,
-          phone: cleanedLocal.hospitalPhone ?? currentPrintCfg.phone,
-          clues: cleanedLocal.hospitalClues || currentPrintCfg.clues,
-          sanitaryRegistry: cleanedLocal.hospitalOid || currentPrintCfg.sanitaryRegistry,
+          institutionName: effectiveName,
+          subtitle: cleanedLocal.hospitalTagline ?? '',
+          address: cleanedLocal.hospitalAddress ?? '',
+          phone: cleanedLocal.hospitalPhone ?? '',
+          clues: cleanedLocal.hospitalClues ?? '',
+          sanitaryRegistry: cleanedLocal.hospitalOid ?? '',
+          licenciaSanitaria: cleanedLocal.hospitalLicenciaSanitaria ?? '',
+          responsableSanitario: cleanedLocal.hospitalResponsableSanitario ?? '',
+          cedulaResponsable: cleanedLocal.hospitalCedulaResponsable ?? '',
+          rfc: cleanedLocal.hospitalRfc ?? '',
+          oid: cleanedLocal.hospitalOid ?? '',
           logoUrl: cleanedLocal.hospitalLogoUrl || currentPrintCfg.logoUrl,
         });
         clinicalInstitutionService.saveInstitution({
           id: targetTenantId === 'mediswift-flagship' ? 'mediswift-general' : targetTenantId,
-          name: displayName,
+          name: effectiveName,
           logoUrl: cleanedLocal.hospitalLogoUrl || updatedTenant.logoUrl || '',
           address: cleanedLocal.hospitalAddress ?? '',
           phone: cleanedLocal.hospitalPhone ?? '',
           tagline: cleanedLocal.hospitalTagline ?? '',
+          clues: cleanedLocal.hospitalClues ?? '',
+          oid: cleanedLocal.hospitalOid ?? '',
+          licenciaSanitaria: cleanedLocal.hospitalLicenciaSanitaria ?? '',
+          responsableSanitario: cleanedLocal.hospitalResponsableSanitario ?? '',
+          cedulaResponsable: cleanedLocal.hospitalCedulaResponsable ?? '',
+          rfc: cleanedLocal.hospitalRfc ?? '',
+          emailContacto: cleanedLocal.hospitalEmail ?? '',
           primaryColor: updatedTenant.theme.primary,
         });
       } catch (syncErr) {
@@ -647,8 +663,8 @@ export function GeneralSettingsView({
           app: 'MediSwift HIS',
           schema: '2.0-nom004-nom024',
           hospital: local.hospitalDisplayName,
-          clues: local.hospitalClues || 'BCMS00042',
-          oid: local.hospitalOid || '2.16.840.1.113883.3.215.1',
+          clues: local.hospitalClues || '',
+          oid: local.hospitalOid || '',
           exportedAt: new Date().toISOString(),
           totalPatients: patients.length,
           totalBeds: beds.length,
@@ -1652,36 +1668,48 @@ export function GeneralSettingsView({
                     Dar de alta nuevo médico firmante
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                    <input
-                      type="text"
-                      required
-                      placeholder=""
-                      value={newDoctor.nombre}
-                      onChange={(e) => setNewDoctor({ ...newDoctor, nombre: e.target.value })}
-                      className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
-                    />
-                    <input
-                      type="text"
-                      required
-                      placeholder=""
-                      value={newDoctor.cedula}
-                      onChange={(e) => setNewDoctor({ ...newDoctor, cedula: e.target.value })}
-                      className="px-3 py-1.5 border rounded-lg text-xs font-mono bg-white dark:bg-slate-800"
-                    />
-                    <input
-                      type="text"
-                      placeholder=""
-                      value={newDoctor.universidad}
-                      onChange={(e) => setNewDoctor({ ...newDoctor, universidad: e.target.value })}
-                      className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
-                    />
-                    <input
-                      type="text"
-                      placeholder=""
-                      value={newDoctor.caracter}
-                      onChange={(e) => setNewDoctor({ ...newDoctor, caracter: e.target.value })}
-                      className="px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
-                    />
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">Nombre completo *</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder=""
+                        value={newDoctor.nombre}
+                        onChange={(e) => setNewDoctor({ ...newDoctor, nombre: e.target.value })}
+                        className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">Cédula profesional *</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder=""
+                        value={newDoctor.cedula}
+                        onChange={(e) => setNewDoctor({ ...newDoctor, cedula: e.target.value })}
+                        className="w-full px-3 py-1.5 border rounded-lg text-xs font-mono bg-white dark:bg-slate-800"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">Universidad de egreso</span>
+                      <input
+                        type="text"
+                        placeholder=""
+                        value={newDoctor.universidad}
+                        onChange={(e) => setNewDoctor({ ...newDoctor, universidad: e.target.value })}
+                        className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300 block mb-1">Especialidad / Carácter</span>
+                      <input
+                        type="text"
+                        placeholder=""
+                        value={newDoctor.caracter}
+                        onChange={(e) => setNewDoctor({ ...newDoctor, caracter: e.target.value })}
+                        className="w-full px-3 py-1.5 border rounded-lg text-xs bg-white dark:bg-slate-800"
+                      />
+                    </label>
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
                     <button

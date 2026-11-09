@@ -56,15 +56,15 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="grid g3">
     <div className="field">
       <label>Apellido paterno</label>
-      <input name="apellido_paterno" type="text" placeholder="Apellido paterno" autoComplete="family-name"  value={localData.apellido_paterno || ''} onChange={e => handleLocalChange('apellido_paterno', e.target.value)} />
+      <input name="apellido_paterno" type="text" placeholder="" autoComplete="family-name"  value={localData.apellido_paterno || ''} onChange={e => handleLocalChange('apellido_paterno', e.target.value)} />
     </div>
     <div className="field">
       <label>Apellido materno</label>
-      <input name="apellido_materno" type="text" placeholder="Apellido materno"  value={localData.apellido_materno || ''} onChange={e => handleLocalChange('apellido_materno', e.target.value)} />
+      <input name="apellido_materno" type="text" placeholder=""  value={localData.apellido_materno || ''} onChange={e => handleLocalChange('apellido_materno', e.target.value)} />
     </div>
     <div className="field">
       <label>Nombre(s)</label>
-      <input name="nombres" type="text" placeholder="Nombre(s)" autoComplete="given-name"  value={localData.nombres || ''} onChange={e => handleLocalChange('nombres', e.target.value)} />
+      <input name="nombres" type="text" placeholder="" autoComplete="given-name"  value={localData.nombres || ''} onChange={e => handleLocalChange('nombres', e.target.value)} />
     </div>
     <div className="field">
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
@@ -123,15 +123,15 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     </div>
     <div className="field">
       <label>Edad</label>
-      <input name="edad" type="text" placeholder="Auto si hay F. nac. · o escriba aquí" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla"  value={localData.edad || ''} onChange={e => handleLocalChange('edad', e.target.value)} />
+      <input name="edad" type="text" placeholder="" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla"  value={localData.edad || ''} onChange={e => handleLocalChange('edad', e.target.value)} />
     </div>
     <div className="field">
       <label>CURP / ID paciente</label>
-      <input name="curp" type="text" placeholder="CURP u otro identificador" autoComplete="off" style={{ textTransform: 'uppercase' }}  value={localData.curp || ''} onChange={e => handleLocalChange('curp', e.target.value)} />
+      <input name="curp" type="text" placeholder="" autoComplete="off" style={{ textTransform: 'uppercase' }}  value={localData.curp || ''} onChange={e => handleLocalChange('curp', e.target.value)} />
     </div>
     <div className="field">
       <label>Alergias (lista)</label>
-      <input name="alergias_lista" type="text" placeholder="Sustancias o fármacos separados por punto y coma" title="Separar con punto y coma"  value={localData.alergias_lista || ''} onChange={e => handleLocalChange('alergias_lista', e.target.value)} />
+      <input name="alergias_lista" type="text" placeholder="" title="Separar con punto y coma"  value={localData.alergias_lista || ''} onChange={e => handleLocalChange('alergias_lista', e.target.value)} />
     </div>
   </div>
   
@@ -182,13 +182,13 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
             </select>
           </div>
           <div className="field"><label>Referido por otro médico</label><input name="referido" type="text" value={localData.referido || ''} onChange={e => handleLocalChange('referido', e.target.value)} /></div>
-          <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="Código CIE-10" value={localData.cie10 || ''} onChange={e => handleLocalChange('cie10', e.target.value)} /></div>
+          <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="" value={localData.cie10 || ''} onChange={e => handleLocalChange('cie10', e.target.value)} /></div>
           <div className="field"><label>Relacionado con otro padecimiento</label>
             <select name="relacionado_otro" value={localData.relacionado_otro || ''} onChange={e => handleLocalChange('relacionado_otro', e.target.value)}><option value="No">No</option><option value="si">Sí</option></select>
           </div>
         </div>
         <div className="grid g3" id="pemex_extra" style={{ display: isPemex ? 'grid' : 'none', marginTop: '6px' }}>
-          <div className="field"><label>Clave de Afiliación</label><input name="clave_afiliacion" type="text" placeholder="Clave PEMEX" value={localData.clave_afiliacion || ''} onChange={e => handleLocalChange('clave_afiliacion', e.target.value)} /></div>
+          <div className="field"><label>Clave de Afiliación</label><input name="clave_afiliacion" type="text" placeholder="" value={localData.clave_afiliacion || ''} onChange={e => handleLocalChange('clave_afiliacion', e.target.value)} /></div>
           <div className="field"><label>Derechohabiente</label>
             <select name="derechohabiente" value={localData.derechohabiente || ''} onChange={e => handleLocalChange('derechohabiente', e.target.value)}>
               <option value="titular">Titular</option>
@@ -207,9 +207,9 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
               <option value="accidente">Accidente</option>
             </select>
           </div>
-          <div className="field"><label>Familiar Responsable</label><input name="familiar_responsable" type="text" placeholder="Nombre familiar" value={localData.familiar_responsable || ''} onChange={e => handleLocalChange('familiar_responsable', e.target.value)} /></div>
-          <div className="field"><label>Teléfono Familiar</label><input name="familiar_telefono" type="text" placeholder="Teléfono familiar" value={localData.familiar_telefono || ''} onChange={e => handleLocalChange('familiar_telefono', e.target.value)} /></div>
-          <div className="field"><label>Referido por (Médico/Unidad)</label><input name="referido_unidad" type="text" placeholder="Médico o unidad" value={localData.referido_unidad || ''} onChange={e => handleLocalChange('referido_unidad', e.target.value)} /></div>
+          <div className="field"><label>Familiar Responsable</label><input name="familiar_responsable" type="text" placeholder="" value={localData.familiar_responsable || ''} onChange={e => handleLocalChange('familiar_responsable', e.target.value)} /></div>
+          <div className="field"><label>Teléfono Familiar</label><input name="familiar_telefono" type="text" placeholder="" value={localData.familiar_telefono || ''} onChange={e => handleLocalChange('familiar_telefono', e.target.value)} /></div>
+          <div className="field"><label>Referido por (Médico/Unidad)</label><input name="referido_unidad" type="text" placeholder="" value={localData.referido_unidad || ''} onChange={e => handleLocalChange('referido_unidad', e.target.value)} /></div>
         </div>
 
       </div>
@@ -264,11 +264,11 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     </div>
     <div className="field">
       <label>Fuente de información</label>
-      <input name="fuente" type="text" placeholder="Directa / Familiar / ..."  value={localData.fuente || ''} onChange={e => handleLocalChange('fuente', e.target.value)} />
+      <input name="fuente" type="text" placeholder=""  value={localData.fuente || ''} onChange={e => handleLocalChange('fuente', e.target.value)} />
     </div>
     <div className="field">
       <label>Servicio / Cuarto</label>
-      <input name="servicio" type="text" placeholder="Urgencias / Consulta / ..."  value={localData.servicio || ''} onChange={e => handleLocalChange('servicio', e.target.value)} />
+      <input name="servicio" type="text" placeholder=""  value={localData.servicio || ''} onChange={e => handleLocalChange('servicio', e.target.value)} />
     </div>
   </div>
 
@@ -294,7 +294,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   
   <div className="sec">4. ANTECEDENTES HEREDOFAMILIARES</div>
   <div className="grid g3">
-    <div className="field"><label>Diabetes mellitus</label><input name="ahf_dm" type="text" placeholder="NEG / Quién"  value={localData.ahf_dm || ''} onChange={e => handleLocalChange('ahf_dm', e.target.value)} /></div>
+    <div className="field"><label>Diabetes mellitus</label><input name="ahf_dm" type="text" placeholder=""  value={localData.ahf_dm || ''} onChange={e => handleLocalChange('ahf_dm', e.target.value)} /></div>
     <div className="field"><label>Hipertensión arterial</label><input name="ahf_hta" type="text"  value={localData.ahf_hta || ''} onChange={e => handleLocalChange('ahf_hta', e.target.value)} /></div>
     <div className="field"><label>Cardiopatías</label><input name="ahf_cardio" type="text"  value={localData.ahf_cardio || ''} onChange={e => handleLocalChange('ahf_cardio', e.target.value)} /></div>
     <div className="field"><label>Tiroidopatías</label><input name="ahf_tiroides" type="text"  value={localData.ahf_tiroides || ''} onChange={e => handleLocalChange('ahf_tiroides', e.target.value)} /></div>
@@ -311,7 +311,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="grid g2">
     <div className="field"><label>Hábitos higiénicos</label><input name="apnp_higiene" type="text"  value={localData.apnp_higiene || ''} onChange={e => handleLocalChange('apnp_higiene', e.target.value)} /></div>
     <div className="field"><label>Alimentación adecuada</label><input name="apnp_alim" type="text"  value={localData.apnp_alim || ''} onChange={e => handleLocalChange('apnp_alim', e.target.value)} /></div>
-    <div className="field"><label>Baño diario</label><input name="apnp_bano" type="text" placeholder="Sí / No"  value={localData.apnp_bano || ''} onChange={e => handleLocalChange('apnp_bano', e.target.value)} /></div>
+    <div className="field"><label>Baño diario</label><input name="apnp_bano" type="text" placeholder=""  value={localData.apnp_bano || ''} onChange={e => handleLocalChange('apnp_bano', e.target.value)} /></div>
     <div className="field"><label>Lavado dental diario</label><input name="apnp_dientes" type="text"  value={localData.apnp_dientes || ''} onChange={e => handleLocalChange('apnp_dientes', e.target.value)} /></div>
     <div className="field"><label>Cambio de ropa diario</label><input name="apnp_ropa" type="text"  value={localData.apnp_ropa || ''} onChange={e => handleLocalChange('apnp_ropa', e.target.value)} /></div>
     <div className="field"><label>Vivienda (tipo / servicios)</label><input name="apnp_vivienda" type="text"  value={localData.apnp_vivienda || ''} onChange={e => handleLocalChange('apnp_vivienda', e.target.value)} /></div>
@@ -326,7 +326,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   
   <div className="sec">6. ANTECEDENTES PERSONALES PATOLÓGICOS</div>
   <div className="grid g2">
-    <div className="field"><label>Cirugías previas</label><input name="app_cirugias" type="text" placeholder="NEGADAS / cuáles"  value={localData.app_cirugias || ''} onChange={e => handleLocalChange('app_cirugias', e.target.value)} /></div>
+    <div className="field"><label>Cirugías previas</label><input name="app_cirugias" type="text" placeholder=""  value={localData.app_cirugias || ''} onChange={e => handleLocalChange('app_cirugias', e.target.value)} /></div>
     <div className="field"><label>Hospitalizaciones</label><input name="app_hosp" type="text"  value={localData.app_hosp || ''} onChange={e => handleLocalChange('app_hosp', e.target.value)} /></div>
     <div className="field"><label>Diabetes mellitus</label><input name="app_dm" type="text"  value={localData.app_dm || ''} onChange={e => handleLocalChange('app_dm', e.target.value)} /></div>
     <div className="field"><label>Hipertensión arterial</label><input name="app_hta" type="text"  value={localData.app_hta || ''} onChange={e => handleLocalChange('app_hta', e.target.value)} /></div>
@@ -383,7 +383,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="dig_mel"  checked={!!localData.dig_mel} onChange={e => handleLocalChange('dig_mel', e.target.checked)} /> Melena</label>
         <label><input type="checkbox" name="dig_hem"  checked={!!localData.dig_hem} onChange={e => handleLocalChange('dig_hem', e.target.checked)} /> Hematemesis</label>
       </div>
-      <textarea name="dig_det" placeholder="Detalle / NEGADO" value={localData.dig_det || ''} onChange={e => handleLocalChange('dig_det', e.target.value)} />
+      <textarea name="dig_det" placeholder="" value={localData.dig_det || ''} onChange={e => handleLocalChange('dig_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
@@ -397,7 +397,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="resp_hem"  checked={!!localData.resp_hem} onChange={e => handleLocalChange('resp_hem', e.target.checked)} /> Hemoptisis</label>
         <label><input type="checkbox" name="resp_sib"  checked={!!localData.resp_sib} onChange={e => handleLocalChange('resp_sib', e.target.checked)} /> Sibilancias</label>
       </div>
-      <textarea name="resp_det" placeholder="Detalle / NEGADO" value={localData.resp_det || ''} onChange={e => handleLocalChange('resp_det', e.target.value)} />
+      <textarea name="resp_det" placeholder="" value={localData.resp_det || ''} onChange={e => handleLocalChange('resp_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
@@ -411,7 +411,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="cv_sinc"  checked={!!localData.cv_sinc} onChange={e => handleLocalChange('cv_sinc', e.target.checked)} /> Síncope</label>
         <label><input type="checkbox" name="cv_clau"  checked={!!localData.cv_clau} onChange={e => handleLocalChange('cv_clau', e.target.checked)} /> Claudicación</label>
       </div>
-      <textarea name="cv_det" placeholder="Detalle / NEGADO" value={localData.cv_det || ''} onChange={e => handleLocalChange('cv_det', e.target.value)} />
+      <textarea name="cv_det" placeholder="" value={localData.cv_det || ''} onChange={e => handleLocalChange('cv_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
@@ -426,7 +426,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="gu_lumb"  checked={!!localData.gu_lumb} onChange={e => handleLocalChange('gu_lumb', e.target.checked)} /> Dolor lumbar</label>
         <label><input type="checkbox" name="gu_disp"  checked={!!localData.gu_disp} onChange={e => handleLocalChange('gu_disp', e.target.checked)} /> Dispareunia</label>
       </div>
-      <textarea name="gu_det" placeholder="Detalle / NEGADO" value={localData.gu_det || ''} onChange={e => handleLocalChange('gu_det', e.target.value)} />
+      <textarea name="gu_det" placeholder="" value={localData.gu_det || ''} onChange={e => handleLocalChange('gu_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
@@ -441,7 +441,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="sn_deb"  checked={!!localData.sn_deb} onChange={e => handleLocalChange('sn_deb', e.target.checked)} /> Debilidad</label>
         <label><input type="checkbox" name="sn_vis"  checked={!!localData.sn_vis} onChange={e => handleLocalChange('sn_vis', e.target.checked)} /> Alt. visión/audición/olfato</label>
       </div>
-      <textarea name="sn_det" placeholder="Detalle / NEGADO" value={localData.sn_det || ''} onChange={e => handleLocalChange('sn_det', e.target.value)} />
+      <textarea name="sn_det" placeholder="" value={localData.sn_det || ''} onChange={e => handleLocalChange('sn_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
@@ -455,7 +455,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="me_con"  checked={!!localData.me_con} onChange={e => handleLocalChange('me_con', e.target.checked)} /> Contractura</label>
         <label><input type="checkbox" name="me_dol"  checked={!!localData.me_dol} onChange={e => handleLocalChange('me_dol', e.target.checked)} /> Dolor cervical/dorsal/lumbar</label>
       </div>
-      <textarea name="me_det" placeholder="Detalle / NEGADO" value={localData.me_det || ''} onChange={e => handleLocalChange('me_det', e.target.value)} />
+      <textarea name="me_det" placeholder="" value={localData.me_det || ''} onChange={e => handleLocalChange('me_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
@@ -468,7 +468,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="en_peso"  checked={!!localData.en_peso} onChange={e => handleLocalChange('en_peso', e.target.checked)} /> Pérdida/ganancia peso</label>
         <label><input type="checkbox" name="en_temp"  checked={!!localData.en_temp} onChange={e => handleLocalChange('en_temp', e.target.checked)} /> Intol. calor/frío</label>
       </div>
-      <textarea name="en_det" placeholder="Detalle / NEGADO" value={localData.en_det || ''} onChange={e => handleLocalChange('en_det', e.target.value)} />
+      <textarea name="en_det" placeholder="" value={localData.en_det || ''} onChange={e => handleLocalChange('en_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
@@ -481,7 +481,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="piel_col"  checked={!!localData.piel_col} onChange={e => handleLocalChange('piel_col', e.target.checked)} /> Cambio coloración</label>
         <label><input type="checkbox" name="piel_cab"  checked={!!localData.piel_cab} onChange={e => handleLocalChange('piel_cab', e.target.checked)} /> Caída cabello</label>
       </div>
-      <textarea name="piel_det" placeholder="Detalle / NEGADO" value={localData.piel_det || ''} onChange={e => handleLocalChange('piel_det', e.target.value)} />
+      <textarea name="piel_det" placeholder="" value={localData.piel_det || ''} onChange={e => handleLocalChange('piel_det', e.target.value)} />
     </div>
   </div>
   <div className="row-sys">
@@ -493,7 +493,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         <label><input type="checkbox" name="hem_pet"  checked={!!localData.hem_pet} onChange={e => handleLocalChange('hem_pet', e.target.checked)} /> Petequias</label>
         <label><input type="checkbox" name="hem_ade"  checked={!!localData.hem_ade} onChange={e => handleLocalChange('hem_ade', e.target.checked)} /> Adenopatías</label>
       </div>
-      <textarea name="hem_det" placeholder="Detalle / NEGADO" value={localData.hem_det || ''} onChange={e => handleLocalChange('hem_det', e.target.value)} />
+      <textarea name="hem_det" placeholder="" value={localData.hem_det || ''} onChange={e => handleLocalChange('hem_det', e.target.value)} />
     </div>
   </div>
 
@@ -501,14 +501,14 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   <div className="sec">9. EXPLORACIÓN FÍSICA</div>
   <div className="sub">SIGNOS VITALES Y SOMATOMETRÍA</div>
   <div className="grid g4">
-    <div className="field"><label>Peso (kg)</label><div className="sv-field-wrap"><input name="peso" type="text" inputMode="decimal" placeholder="70"  value={localData.peso || ''} onChange={e => handleLocalChange('peso', e.target.value)} /><span className="sv-unit-suffix">kg</span></div></div>
-    <div className="field"><label>Talla (cm)</label><div className="sv-field-wrap"><input name="talla" type="text" inputMode="decimal" placeholder="170"  value={localData.talla || ''} onChange={e => handleLocalChange('talla', e.target.value)} /><span className="sv-unit-suffix">cm</span></div></div>
-    <div className="field"><label>IMC</label><div className="sv-field-wrap"><input name="imc" type="text" placeholder="se calcula solo" readOnly tabIndex={-1} style={{ background: '#eef2f7', cursor: 'default' }} title="Calculado automáticamente: peso (kg) ÷ talla² (m)"  value={localData.imc || ''} onChange={e => handleLocalChange('imc', e.target.value)} /><span className="sv-unit-suffix">kg/m²</span></div></div>
-    <div className="field"><label>PA (mmHg)</label><div className="sv-field-wrap"><input name="pa" type="text" placeholder="120/80"  value={localData.pa || ''} onChange={e => handleLocalChange('pa', e.target.value)} /><span className="sv-unit-suffix">mmHg</span></div></div>
-    <div className="field"><label>FC (lpm)</label><div className="sv-field-wrap"><input name="fc" type="text" placeholder="80"  value={localData.fc || ''} onChange={e => handleLocalChange('fc', e.target.value)} /><span className="sv-unit-suffix">lpm</span></div></div>
-    <div className="field"><label>FR (rpm)</label><div className="sv-field-wrap"><input name="fr" type="text" placeholder="16"  value={localData.fr || ''} onChange={e => handleLocalChange('fr', e.target.value)} /><span className="sv-unit-suffix">rpm</span></div></div>
-    <div className="field"><label>Temp (°C)</label><div className="sv-field-wrap"><input name="temp" type="text" placeholder="36.5"  value={localData.temp || ''} onChange={e => handleLocalChange('temp', e.target.value)} /><span className="sv-unit-suffix">°C</span></div></div>
-    <div className="field"><label>SatO₂ (%)</label><div className="sv-field-wrap"><input name="sato2" type="text" placeholder="98"  value={localData.sato2 || ''} onChange={e => handleLocalChange('sato2', e.target.value)} /><span className="sv-unit-suffix">%</span></div></div>
+    <div className="field"><label>Peso (kg)</label><div className="sv-field-wrap"><input name="peso" type="text" inputMode="decimal" placeholder=""  value={localData.peso || ''} onChange={e => handleLocalChange('peso', e.target.value)} /><span className="sv-unit-suffix">kg</span></div></div>
+    <div className="field"><label>Talla (cm)</label><div className="sv-field-wrap"><input name="talla" type="text" inputMode="decimal" placeholder=""  value={localData.talla || ''} onChange={e => handleLocalChange('talla', e.target.value)} /><span className="sv-unit-suffix">cm</span></div></div>
+    <div className="field"><label>IMC</label><div className="sv-field-wrap"><input name="imc" type="text" placeholder="" readOnly tabIndex={-1} style={{ background: '#eef2f7', cursor: 'default' }} title="Calculado automáticamente: peso (kg) ÷ talla² (m)"  value={localData.imc || ''} onChange={e => handleLocalChange('imc', e.target.value)} /><span className="sv-unit-suffix">kg/m²</span></div></div>
+    <div className="field"><label>PA (mmHg)</label><div className="sv-field-wrap"><input name="pa" type="text" placeholder=""  value={localData.pa || ''} onChange={e => handleLocalChange('pa', e.target.value)} /><span className="sv-unit-suffix">mmHg</span></div></div>
+    <div className="field"><label>FC (lpm)</label><div className="sv-field-wrap"><input name="fc" type="text" placeholder=""  value={localData.fc || ''} onChange={e => handleLocalChange('fc', e.target.value)} /><span className="sv-unit-suffix">lpm</span></div></div>
+    <div className="field"><label>FR (rpm)</label><div className="sv-field-wrap"><input name="fr" type="text" placeholder=""  value={localData.fr || ''} onChange={e => handleLocalChange('fr', e.target.value)} /><span className="sv-unit-suffix">rpm</span></div></div>
+    <div className="field"><label>Temp (°C)</label><div className="sv-field-wrap"><input name="temp" type="text" placeholder=""  value={localData.temp || ''} onChange={e => handleLocalChange('temp', e.target.value)} /><span className="sv-unit-suffix">°C</span></div></div>
+    <div className="field"><label>SatO₂ (%)</label><div className="sv-field-wrap"><input name="sato2" type="text" placeholder=""  value={localData.sato2 || ''} onChange={e => handleLocalChange('sato2', e.target.value)} /><span className="sv-unit-suffix">%</span></div></div>
   </div>
   <div className="grid">
     <div className="field full"><label>Habitus exterior (edad aparente, marcha, actitud, cooperador, orientación ×3, Glasgow, estado general)</label><textarea name="habitus" rows={1} value={localData.habitus || ''} onChange={e => handleLocalChange('habitus', e.target.value)} /></div>
@@ -545,7 +545,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         </label>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div style={{ flex: '1', minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <input type="search" id="cie_search" placeholder="Escriba código CIE o descripción diagnóstica…" style={{ width: '100%', background: '#fff', border: '1px solid #cbd5e1', padding: '8px 10px', borderRadius: '6px', fontSize: '12px', boxSizing: 'border-box' }} />
+            <input type="search" id="cie_search" placeholder="" style={{ width: '100%', background: '#fff', border: '1px solid #cbd5e1', padding: '8px 10px', borderRadius: '6px', fontSize: '12px', boxSizing: 'border-box' }} />
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
               <button type="button" style={{ padding: '6px 12px', background: '#1F4E79', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '700', fontSize: '12px' }}>Agregar seleccionado</button>
               <button type="button" style={{ padding: '6px 10px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', fontSize: '11px' }} title="Recargar catálogo completo CIE-10 en español">Actualizar catálogo ES</button>
@@ -560,7 +560,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         </div>
         <div id="cie_tags" style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}></div>
       </div>
-      <div className="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows={1} placeholder="Se llenan al agregar de la lista (también puedes escribir libremente)" value={localData.dx || ''} onChange={e => handleLocalChange('dx', e.target.value)} /></div>
+      <div className="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows={1} placeholder="" value={localData.dx || ''} onChange={e => handleLocalChange('dx', e.target.value)} /></div>
     </div>
   </div>
 
@@ -576,7 +576,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
       <label><input type="radio" name="pronostico" value="Grave"  checked={localData.pronostico === 'Grave'} onChange={() => handleLocalChange('pronostico', 'Grave')} /> Grave</label>
       <label><input type="radio" name="pronostico" value="Otro"  checked={localData.pronostico === 'Otro'} onChange={() => handleLocalChange('pronostico', 'Otro')} /> Otro</label>
     </div>
-    <input name="pronostico_fund" type="text" placeholder="Fundamento del pronóstico" style={{ background: '#fff', border: '1px solid #bcd', padding: '6px 8px', width: '100%', borderRadius: '4px', boxSizing: 'border-box' }}  value={localData.pronostico_fund || ''} onChange={e => handleLocalChange('pronostico_fund', e.target.value)} />
+    <input name="pronostico_fund" type="text" placeholder="" style={{ background: '#fff', border: '1px solid #bcd', padding: '6px 8px', width: '100%', borderRadius: '4px', boxSizing: 'border-box' }}  value={localData.pronostico_fund || ''} onChange={e => handleLocalChange('pronostico_fund', e.target.value)} />
   </div>
 
   
@@ -622,15 +622,15 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
       </select>
       <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '8px', lineHeight: '1.35' }}>Por defecto: médico en sesión. Puede elegir otro del catálogo (Configuración → Médicos firmantes).</div>
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Nombre completo</label>
-      <input name="med_nombre" type="text" placeholder="Título y nombre completo"  value={localData.med_nombre || ''} onChange={e => handleLocalChange('med_nombre', e.target.value)} />
+      <input name="med_nombre" type="text" placeholder=""  value={localData.med_nombre || ''} onChange={e => handleLocalChange('med_nombre', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Cédula profesional</label>
-      <input name="med_cedula" type="text" placeholder="Cédula del firmante"  value={localData.med_cedula || ''} onChange={e => handleLocalChange('med_cedula', e.target.value)} />
+      <input name="med_cedula" type="text" placeholder=""  value={localData.med_cedula || ''} onChange={e => handleLocalChange('med_cedula', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Universidad de egreso (opcional)</label>
-      <input name="med_universidad" type="text" placeholder="Institución educativa de egreso"  value={localData.med_universidad || ''} onChange={e => handleLocalChange('med_universidad', e.target.value)} />
+      <input name="med_universidad" type="text" placeholder=""  value={localData.med_universidad || ''} onChange={e => handleLocalChange('med_universidad', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Carácter</label>
       <input name="med_caracter" type="text"   value={localData.med_caracter || ''} onChange={e => handleLocalChange('med_caracter', e.target.value)} />
       <label style={{ fontSize: '10px', fontWeight: '700' }}>Firma</label>
-      <input name="med_firma" type="text" placeholder="________________________"  value={localData.med_firma || ''} onChange={e => handleLocalChange('med_firma', e.target.value)} />
+      <input name="med_firma" type="text" placeholder=""  value={localData.med_firma || ''} onChange={e => handleLocalChange('med_firma', e.target.value)} />
     </div>
     <div>
       <h4>DATOS DEL ESTABLECIMIENTO</h4>
@@ -647,11 +647,8 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
 
 
   <div className="doc-footer-static" style={{ marginTop: '18px', paddingTop: '10px', borderTop: '1.5px solid #1F4E79', textAlign: 'center', fontSize: '11px', color: '#555' }}>
-    <div style={{ fontWeight: '700', marginBottom: '2px', textTransform: 'uppercase' }}>Hospital Médica de la Ciudad Mexicali</div>
-    <div style={{ fontWeight: '600', color: '#334155', marginBottom: '2px' }}>Cuidamos la vida</div>
-    <div style={{ fontSize: '10px', color: '#64748b' }}>Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
-
-
+    <div style={{ fontWeight: '700', marginBottom: '2px', textTransform: 'uppercase' }}>{localData.med_estab || 'MediSwift Clinical Platform'}</div>
+    {localData.med_dom ? <div style={{ fontSize: '10px', color: '#64748b' }}>{localData.med_dom}</div> : null}
   </div>
 
 </div>

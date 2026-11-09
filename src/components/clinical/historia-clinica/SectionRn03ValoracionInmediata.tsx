@@ -80,7 +80,7 @@ export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
           <AcheField
             label="APGAR 1 min"
             name="rn_apgar1"
-            placeholder="0–10"
+            placeholder=""
             value={data.rn_apgar1}
             onChange={(v) => onChangeField('rn_apgar1', v)}
             readOnly={readOnly}
@@ -95,7 +95,7 @@ export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
           <AcheField
             label="APGAR 5 min"
             name="rn_apgar5"
-            placeholder="0–10"
+            placeholder=""
             value={data.rn_apgar5}
             onChange={(v) => onChangeField('rn_apgar5', v)}
             readOnly={readOnly}
@@ -109,7 +109,7 @@ export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
         <AcheField
           label="APGAR 10 min (si aplica)"
           name="rn_apgar10"
-          placeholder="0–10"
+          placeholder=""
           value={data.rn_apgar10}
           onChange={(v) => onChangeField('rn_apgar10', v)}
           readOnly={readOnly}
@@ -120,7 +120,7 @@ export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
           <AcheField
             label="Silverman-Andersen"
             name="rn_silverman"
-            placeholder="0–10 (menor es mejor)"
+            placeholder=""
             value={data.rn_silverman}
             onChange={(v) => onChangeField('rn_silverman', v)}
             readOnly={readOnly}
@@ -171,7 +171,7 @@ export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
           name="rn_reanim_obs"
           type="textarea"
           minRows={1}
-          placeholder="Respuesta a maniobras iniciales, esfuerzo respiratorio, permeabilidad de vía aérea…"
+          placeholder=""
           value={data.rn_reanim_obs}
           onChange={(v) => onChangeField('rn_reanim_obs', v)}
           readOnly={readOnly}

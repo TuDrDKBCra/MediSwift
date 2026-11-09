@@ -62,7 +62,7 @@ export function CanonicalPicker({ theme, value, def, groups, disabled, ariaLabel
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar dato…"
+            placeholder=""
             aria-label="Buscar dato por nombre, clave o sinónimo"
             className={`w-full min-h-[44px] px-2 rounded border ${theme.input} ${FOCUS_RING}`}
           />

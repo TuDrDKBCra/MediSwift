@@ -690,9 +690,8 @@
         </div>
       </div>
       <div class="as-footer">
-        <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
-        <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
-        <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
+        <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
+        <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
       </div>
     `;
 
@@ -810,9 +809,8 @@
         </div>
       </div>
       <div class="as-footer">
-        <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
-        <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
-        <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
+        <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
+        <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
       </div>
     `;
 
@@ -998,9 +996,8 @@
         </div>
 
         <div class="as-footer">
-          <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
-          <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
-          <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
+          <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
+          <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
         </div>
       </div>
     </body>
@@ -1128,9 +1125,8 @@
         </div>
 
         <div class="as-footer">
-          <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
-          <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
-          <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
+          <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
+          <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
         </div>
       </div>
     </body>
@@ -1253,9 +1249,8 @@
         </div>
 
         <div class="as-footer">
-          <strong style="text-transform:uppercase;">${esc(hospitalName || 'Hospital Médica de la Ciudad Mexicali')}</strong>
-          <div style="font-weight:600;color:#334155;margin-top:2px;">Cuidamos la vida</div>
-          <div style="font-size:9px;color:#64748b;margin-top:2px;">${phone ? `Tel. ${esc(phone)} · ` : 'Tel. 686 552 5220 · '}${esc(address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.')}</div>
+          <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
+          <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
         </div>
       </div>
     </body>

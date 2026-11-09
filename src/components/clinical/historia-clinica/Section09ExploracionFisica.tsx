@@ -38,7 +38,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           inputMode="decimal"
           value={data.peso}
           onChange={(v) => onChangeField('peso', v)}
-          placeholder="70"
+          placeholder=""
           suffix="kg"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -49,7 +49,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           inputMode="decimal"
           value={data.talla}
           onChange={(v) => onChangeField('talla', v)}
-          placeholder="170"
+          placeholder=""
           suffix="cm"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -59,7 +59,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           name="imc"
           value={data.imc}
           onChange={(v) => onChangeField('imc', v)}
-          placeholder="Auto"
+          placeholder=""
           suffix="kg/m²"
           title="Calculado automáticamente: peso (kg) ÷ talla² (m)"
           readOnly
@@ -72,7 +72,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           inputMode="text"
           value={data.pa}
           onChange={(v) => onChangeField('pa', v)}
-          placeholder="120/80"
+          placeholder=""
           suffix="mmHg"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -83,7 +83,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           inputMode="numeric"
           value={data.fc}
           onChange={(v) => onChangeField('fc', v)}
-          placeholder="80"
+          placeholder=""
           suffix="lpm"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -94,7 +94,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           inputMode="numeric"
           value={data.fr}
           onChange={(v) => onChangeField('fr', v)}
-          placeholder="16"
+          placeholder=""
           suffix="rpm"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -105,7 +105,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           inputMode="decimal"
           value={data.temp}
           onChange={(v) => onChangeField('temp', v)}
-          placeholder="36.5"
+          placeholder=""
           suffix="°C"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -116,7 +116,7 @@ export const Section09ExploracionFisica: React.FC<BaseSectionProps> = ({
           inputMode="numeric"
           value={data.sato2}
           onChange={(v) => onChangeField('sato2', v)}
-          placeholder="98"
+          placeholder=""
           suffix="%"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}

@@ -4957,7 +4957,7 @@
   </div>
 
   <div class="filter-bar rec-filter-bar" role="search" aria-label="Filtros de cola">
-    <input type="search" id="q_filter_cola" placeholder="Buscar paciente / médico / diagnóstico…" oninput="onColaFilterChange()" style="flex:1;min-width:180px;">
+    <input type="search" id="q_filter_cola" placeholder="" oninput="onColaFilterChange()" style="flex:1;min-width:180px;">
     <select id="estado_filter_cola" onchange="onColaFilterChange()">
       <option value="all">Todos los estados</option>
       <option value="pendiente">Pendiente</option>
@@ -5058,7 +5058,7 @@
     <div style="display:flex;gap:10px;margin-bottom:12px;align-items:center;background:#f8fafc;padding:10px;border-radius:6px;border:1px solid #cbd5e1;flex-wrap:wrap;">
       <div style="flex:1;min-width:180px;">
         <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Buscar por Nombre</label>
-        <input type="search" id="modal_buscar_paciente" placeholder="Nombre o apellido..." oninput="onModalBuscarPaciente()" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;">
+        <input type="search" id="modal_buscar_paciente" placeholder="" oninput="onModalBuscarPaciente()" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;">
       </div>
       <div style="flex:1.4;min-width:220px;">
         <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Lista de Pacientes Atendidos</label>
@@ -5136,22 +5136,22 @@
 
         <div>
           <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:3px;">Padecimiento Actual</label>
-          <textarea id="informe_padecimiento_hc" rows="4" style="width:100%;min-height:75px;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font:inherit;font-size:11.5px;box-sizing:border-box;line-height:1.45;" placeholder="Padecimiento actual del paciente..."></textarea>
+          <textarea id="informe_padecimiento_hc" rows="4" style="width:100%;min-height:75px;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font:inherit;font-size:11.5px;box-sizing:border-box;line-height:1.45;" placeholder=""></textarea>
         </div>
 
         <div>
           <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:3px;">Impresión Diagnóstica / CIE-10</label>
-          <input type="text" id="informe_dx_hc" style="width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;font:inherit;font-size:11.5px;box-sizing:border-box;" placeholder="Diagnóstico o código CIE-10...">
+          <input type="text" id="informe_dx_hc" style="width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;font:inherit;font-size:11.5px;box-sizing:border-box;" placeholder="">
         </div>
 
         <div>
           <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:3px;">Plan Terapéutico y Manejo</label>
-          <textarea id="informe_plan_hc" rows="3" style="width:100%;min-height:65px;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font:inherit;font-size:11.5px;box-sizing:border-box;line-height:1.45;" placeholder="Plan terapéutico prescrito..."></textarea>
+          <textarea id="informe_plan_hc" rows="3" style="width:100%;min-height:65px;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font:inherit;font-size:11.5px;box-sizing:border-box;line-height:1.45;" placeholder=""></textarea>
         </div>
 
         <div>
           <label style="display:block;font-size:11px;font-weight:700;color:#1e3a8a;margin-bottom:3px;">Estudios de Laboratorio e Imagen Solicitados</label>
-          <input type="text" id="informe_estudios_hc" style="width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;font:inherit;font-size:11.5px;box-sizing:border-box;" placeholder="Estudios auxiliares...">
+          <input type="text" id="informe_estudios_hc" style="width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;font:inherit;font-size:11.5px;box-sizing:border-box;" placeholder="">
         </div>
 
         <div style="margin-top:auto;padding-top:8px;font-size:10.5px;color:#64748b;line-height:1.4;">
@@ -5269,7 +5269,7 @@
 
 <div class="his-search-backdrop no-print" id="his_search_backdrop" role="dialog" aria-modal="true" aria-label="Busqueda global">
   <div class="his-search-box">
-    <input type="search" id="his_search_input" placeholder="Buscar paciente, diagnostico, CURP, fecha, tipo…" autocomplete="off">
+    <input type="search" id="his_search_input" placeholder="" autocomplete="off">
     <div class="his-search-list" id="his_search_list"></div>
   </div>
 </div>
@@ -5560,7 +5560,7 @@
 <!-- Paleta de comandos -->
 <div class="cmd-palette-backdrop no-print" id="cmd_palette_backdrop" role="dialog" aria-modal="true" aria-label="Paleta de comandos" onclick="if(event.target===this)cerrarCommandPalette()">
   <div class="cmd-palette">
-    <input type="search" id="cmd_palette_input" placeholder="Escriba una acción… (pacientes, guardar, prefill, nube…)" autocomplete="off" aria-label="Buscar comando">
+    <input type="search" id="cmd_palette_input" placeholder="" autocomplete="off" aria-label="Buscar comando">
     <div class="cmd-palette-list" id="cmd_palette_list"></div>
     <div class="cmd-hint-bar">
       <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
@@ -5633,7 +5633,7 @@
   <div class="filter-bar" role="search" aria-label="Filtros del registro" style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
     <div style="flex:1.4;min-width:200px;">
       <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Buscar Paciente / CIE-10</label>
-      <input type="search" id="q_filter_hist" placeholder="Nombre, apellido o diagnóstico..." oninput="onHistorialFilterChange()" onkeydown="if(event.key==='Enter'){event.preventDefault();onHistorialFilterChange(true);}" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;">
+      <input type="search" id="q_filter_hist" placeholder="" oninput="onHistorialFilterChange()" onkeydown="if(event.key==='Enter'){event.preventDefault();onHistorialFilterChange(true);}" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;">
     </div>
     <div style="flex:1;min-width:150px;">
       <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Aseguradora</label>
@@ -5825,7 +5825,7 @@
     </div>
     <div class="field">
       <label>Edad</label>
-      <input name="edad" type="text" placeholder="Auto si hay F. nac. · o escriba aquí" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla">
+      <input name="edad" type="text" placeholder="" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla">
     </div>
     <div class="field">
       <label>CURP / ID paciente</label>
@@ -5939,11 +5939,11 @@
     </div>
     <div class="field">
       <label>Fuente de información</label>
-      <input name="fuente" type="text" placeholder="Directa / Familiar / ...">
+      <input name="fuente" type="text" placeholder="">
     </div>
     <div class="field">
       <label>Servicio / Cuarto</label>
-      <input name="servicio" type="text" placeholder="Urgencias / Consulta / ...">
+      <input name="servicio" type="text" placeholder="">
     </div>
   </div>
 
@@ -5969,7 +5969,7 @@
   <!-- 4. AHF -->
   <div class="sec" id="as_sec_antecedentes">4. ANTECEDENTES HEREDOFAMILIARES</div>
   <div class="grid g3">
-    <div class="field"><label>Diabetes mellitus</label><input name="ahf_dm" type="text" placeholder="NEG / Quién"></div>
+    <div class="field"><label>Diabetes mellitus</label><input name="ahf_dm" type="text" placeholder=""></div>
     <div class="field"><label>Hipertensión arterial</label><input name="ahf_hta" type="text"></div>
     <div class="field"><label>Cardiopatías</label><input name="ahf_cardio" type="text"></div>
     <div class="field"><label>Tiroidopatías</label><input name="ahf_tiroides" type="text"></div>
@@ -5986,7 +5986,7 @@
   <div class="grid g2">
     <div class="field"><label>Hábitos higiénicos</label><input name="apnp_higiene" type="text"></div>
     <div class="field"><label>Alimentación adecuada</label><input name="apnp_alim" type="text"></div>
-    <div class="field"><label>Baño diario</label><input name="apnp_bano" type="text" placeholder="Sí / No"></div>
+    <div class="field"><label>Baño diario</label><input name="apnp_bano" type="text" placeholder=""></div>
     <div class="field"><label>Lavado dental diario</label><input name="apnp_dientes" type="text"></div>
     <div class="field"><label>Cambio de ropa diario</label><input name="apnp_ropa" type="text"></div>
     <div class="field"><label>Vivienda (tipo / servicios)</label><input name="apnp_vivienda" type="text"></div>
@@ -6001,7 +6001,7 @@
   <!-- 6. APP -->
   <div class="sec">6. ANTECEDENTES PERSONALES PATOLÓGICOS</div>
   <div class="grid g2">
-    <div class="field"><label>Cirugías previas</label><input name="app_cirugias" type="text" placeholder="NEGADAS / cuáles"></div>
+    <div class="field"><label>Cirugías previas</label><input name="app_cirugias" type="text" placeholder=""></div>
     <div class="field"><label>Hospitalizaciones</label><input name="app_hosp" type="text"></div>
     <div class="field"><label>Diabetes mellitus</label><input name="app_dm" type="text"></div>
     <div class="field"><label>Hipertensión arterial</label><input name="app_hta" type="text"></div>
@@ -6064,7 +6064,7 @@
             <label><input type="checkbox" name="dig_hem"> Hematemesis</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="dig_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="dig_det" placeholder=""></textarea>
         </div>
       </div>
       <div class="row-sys" data-sys-id="resp">
@@ -6079,7 +6079,7 @@
             <label><input type="checkbox" name="resp_sib"> Sibilancias</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="resp_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="resp_det" placeholder=""></textarea>
         </div>
       </div>
       <div class="row-sys" data-sys-id="cv">
@@ -6094,7 +6094,7 @@
             <label><input type="checkbox" name="cv_clau"> Claudicación</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="cv_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="cv_det" placeholder=""></textarea>
         </div>
       </div>
       <div class="row-sys" data-sys-id="gu">
@@ -6110,7 +6110,7 @@
             <label><input type="checkbox" name="gu_disp"> Dispareunia</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="gu_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="gu_det" placeholder=""></textarea>
         </div>
       </div>
       <div class="row-sys" data-sys-id="sn">
@@ -6126,7 +6126,7 @@
             <label><input type="checkbox" name="sn_vis"> Alt. visión/audición/olfato</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="sn_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="sn_det" placeholder=""></textarea>
         </div>
       </div>
       <div class="row-sys" data-sys-id="me">
@@ -6141,7 +6141,7 @@
             <label><input type="checkbox" name="me_dol"> Dolor cervical/dorsal/lumbar</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="me_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="me_det" placeholder=""></textarea>
         </div>
       </div>
       <div class="row-sys" data-sys-id="en">
@@ -6155,7 +6155,7 @@
             <label><input type="checkbox" name="en_temp"> Intol. calor/frío</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="en_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="en_det" placeholder=""></textarea>
         </div>
       </div>
       <div class="row-sys" data-sys-id="piel">
@@ -6169,7 +6169,7 @@
             <label><input type="checkbox" name="piel_cab"> Caída cabello</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="piel_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="piel_det" placeholder=""></textarea>
         </div>
       </div>
       <div class="row-sys" data-sys-id="hem">
@@ -6182,7 +6182,7 @@
             <label><input type="checkbox" name="hem_ade"> Adenopatías</label>
           </div>
           <div class="sys-positives-panel" style="display:none;"></div>
-          <textarea name="hem_det" placeholder="Detalle / NEGADO"></textarea>
+          <textarea name="hem_det" placeholder=""></textarea>
         </div>
       </div>
     </div><!-- /ipas-rows-container -->
@@ -6195,14 +6195,14 @@
   </div>
   <div class="sub" id="as_sec_signos">SIGNOS VITALES Y SOMATOMETRÍA</div>
   <div class="grid g4">
-    <div class="field"><label>Peso (kg)</label><div class="sv-field-wrap"><input name="peso" type="text" inputmode="decimal" placeholder="70" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">kg</span></div></div>
-    <div class="field"><label>Talla (cm)</label><div class="sv-field-wrap"><input name="talla" type="text" inputmode="decimal" placeholder="170" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">cm</span></div></div>
-    <div class="field"><label>IMC</label><div class="sv-field-wrap"><input name="imc" type="text" placeholder="se calcula solo" readonly tabindex="-1" style="background:#eef2f7;cursor:default;" title="Calculado automáticamente: peso (kg) ÷ talla² (m)"><span class="sv-unit-suffix">kg/m²</span></div></div>
-    <div class="field"><label>PA (mmHg)</label><div class="sv-field-wrap"><input name="pa" type="text" placeholder="120/80"><span class="sv-unit-suffix">mmHg</span></div></div>
-    <div class="field"><label>FC (lpm)</label><div class="sv-field-wrap"><input name="fc" type="text" placeholder="80"><span class="sv-unit-suffix">lpm</span></div></div>
-    <div class="field"><label>FR (rpm)</label><div class="sv-field-wrap"><input name="fr" type="text" placeholder="16"><span class="sv-unit-suffix">rpm</span></div></div>
-    <div class="field"><label>Temp (°C)</label><div class="sv-field-wrap"><input name="temp" type="text" placeholder="36.5"><span class="sv-unit-suffix">°C</span></div></div>
-    <div class="field"><label>SatO₂ (%)</label><div class="sv-field-wrap"><input name="sato2" type="text" placeholder="98"><span class="sv-unit-suffix">%</span></div></div>
+    <div class="field"><label>Peso (kg)</label><div class="sv-field-wrap"><input name="peso" type="text" inputmode="decimal" placeholder="" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">kg</span></div></div>
+    <div class="field"><label>Talla (cm)</label><div class="sv-field-wrap"><input name="talla" type="text" inputmode="decimal" placeholder="" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">cm</span></div></div>
+    <div class="field"><label>IMC</label><div class="sv-field-wrap"><input name="imc" type="text" placeholder="" readonly tabindex="-1" style="background:#eef2f7;cursor:default;" title="Calculado automáticamente: peso (kg) ÷ talla² (m)"><span class="sv-unit-suffix">kg/m²</span></div></div>
+    <div class="field"><label>PA (mmHg)</label><div class="sv-field-wrap"><input name="pa" type="text" placeholder=""><span class="sv-unit-suffix">mmHg</span></div></div>
+    <div class="field"><label>FC (lpm)</label><div class="sv-field-wrap"><input name="fc" type="text" placeholder=""><span class="sv-unit-suffix">lpm</span></div></div>
+    <div class="field"><label>FR (rpm)</label><div class="sv-field-wrap"><input name="fr" type="text" placeholder=""><span class="sv-unit-suffix">rpm</span></div></div>
+    <div class="field"><label>Temp (°C)</label><div class="sv-field-wrap"><input name="temp" type="text" placeholder=""><span class="sv-unit-suffix">°C</span></div></div>
+    <div class="field"><label>SatO₂ (%)</label><div class="sv-field-wrap"><input name="sato2" type="text" placeholder=""><span class="sv-unit-suffix">%</span></div></div>
   </div>
   <div class="grid">
     <div class="field full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>Habitus exterior (edad aparente, marcha, actitud, cooperador, orientación ×3, Glasgow, estado general)</span> <button type="button" class="no-print" onclick="prellenarEF('habitus')" style="font-size:10px;padding:2px 6px;background:#e5e7eb;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;color:#374151;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Normal</button></label><textarea name="habitus" rows="1"></textarea></div>
@@ -6239,7 +6239,7 @@
         </label>
         <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">
           <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;">
-            <input type="search" id="cie_search" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}" placeholder="Buscar en español: código o diagnóstico clínico…" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
+            <input type="search" id="cie_search" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}" placeholder="" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <button type="button" onclick="agregarCIESeleccionado()" style="padding:6px 12px;background:#1F4E79;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Agregar seleccionado</button>
               <button type="button" onclick="cargarCatalogoCIE10Espanol(true).then(()=>{depurarCIE10ListaEspanol();filtrarCIE(true);toast('Catálogo CIE-10 en español actualizado');});" style="padding:6px 10px;background:#0f766e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;" title="Recargar catálogo completo CIE-10 en español">Actualizar catálogo ES</button>
@@ -6253,7 +6253,7 @@
         </div>
         <div id="cie_tags" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;"></div>
       </div>
-      <div class="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows="1" placeholder="Se llenan al agregar de la lista (también puedes escribir libremente)"></textarea></div>
+      <div class="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows="1" placeholder=""></textarea></div>
     </div>
   </div>
 
@@ -6269,7 +6269,7 @@
       <label><input type="radio" name="pronostico" value="Grave"> Grave</label>
       <label><input type="radio" name="pronostico" value="Otro"> Otro</label>
     </div>
-    <input name="pronostico_fund" type="text" placeholder="Fundamento del pronóstico" style="background:#fff;border:1px solid #bcd;padding:6px 8px;width:100%;border-radius:4px;box-sizing:border-box;">
+    <input name="pronostico_fund" type="text" placeholder="" style="background:#fff;border:1px solid #bcd;padding:6px 8px;width:100%;border-radius:4px;box-sizing:border-box;">
   </div>
 
   <!-- 13. PLAN -->
@@ -6317,9 +6317,7 @@
 
 
   <div class="doc-footer-static" style="margin-top:18px; padding-top:10px; border-top:1.5px solid #1F4E79; text-align:center; font-size:11px; color:#555;">
-    <div style="font-weight:700; margin-bottom:2px; text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
-    <div style="font-weight:600; color:#334155; margin-bottom:2px;">Cuidamos la vida</div>
-    <div style="font-size:10px; color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
 
   </div>
 
@@ -6363,7 +6361,7 @@
     </div>
     <div class="field">
       <label>Edad</label>
-      <input name="edad" type="text" placeholder="Auto si hay F. nac. · o escriba aquí" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla">
+      <input name="edad" type="text" placeholder="" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla">
     </div>
     <div class="field">
       <label>Sexo</label>
@@ -6371,45 +6369,45 @@
     </div>
     <div class="field">
       <label>Cuarto</label>
-      <input name="ne_cuarto" type="text" placeholder="Servicio / cuarto">
+      <input name="ne_cuarto" type="text" placeholder="">
     </div>
   </div>
 
   <div class="sec">SIGNOS VITALES</div>
   <div class="ne-sv-grid">
-    <div class="field"><label>Peso</label><div class="sv-field-wrap"><input name="peso" type="text" inputmode="decimal" placeholder="70" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">kg</span></div></div>
-    <div class="field"><label>Talla</label><div class="sv-field-wrap"><input name="talla" type="text" inputmode="decimal" placeholder="170" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">cm</span></div></div>
-    <div class="field"><label>IMC</label><div class="sv-field-wrap"><input name="imc" type="text" placeholder="auto" readonly tabindex="-1" style="background:#eef2f7;cursor:default;" title="Calculado con peso y talla"><span class="sv-unit-suffix">kg/m²</span></div></div>
-    <div class="field"><label>TA</label><div class="sv-field-wrap"><input name="pa" type="text" placeholder="120/80"><span class="sv-unit-suffix">mmHg</span></div></div>
-    <div class="field"><label>FC</label><div class="sv-field-wrap"><input name="fc" type="text" placeholder="80"><span class="sv-unit-suffix">lpm</span></div></div>
-    <div class="field"><label>FR</label><div class="sv-field-wrap"><input name="fr" type="text" placeholder="16"><span class="sv-unit-suffix">rpm</span></div></div>
-    <div class="field"><label>Temp</label><div class="sv-field-wrap"><input name="temp" type="text" placeholder="36.5"><span class="sv-unit-suffix">°C</span></div></div>
-    <div class="field"><label>SPO2</label><div class="sv-field-wrap"><input name="sato2" type="text" placeholder="98"><span class="sv-unit-suffix">%</span></div></div>
+    <div class="field"><label>Peso</label><div class="sv-field-wrap"><input name="peso" type="text" inputmode="decimal" placeholder="" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">kg</span></div></div>
+    <div class="field"><label>Talla</label><div class="sv-field-wrap"><input name="talla" type="text" inputmode="decimal" placeholder="" oninput="calcularIMC()" onchange="calcularIMC()"><span class="sv-unit-suffix">cm</span></div></div>
+    <div class="field"><label>IMC</label><div class="sv-field-wrap"><input name="imc" type="text" placeholder="" readonly tabindex="-1" style="background:#eef2f7;cursor:default;" title="Calculado con peso y talla"><span class="sv-unit-suffix">kg/m²</span></div></div>
+    <div class="field"><label>TA</label><div class="sv-field-wrap"><input name="pa" type="text" placeholder=""><span class="sv-unit-suffix">mmHg</span></div></div>
+    <div class="field"><label>FC</label><div class="sv-field-wrap"><input name="fc" type="text" placeholder=""><span class="sv-unit-suffix">lpm</span></div></div>
+    <div class="field"><label>FR</label><div class="sv-field-wrap"><input name="fr" type="text" placeholder=""><span class="sv-unit-suffix">rpm</span></div></div>
+    <div class="field"><label>Temp</label><div class="sv-field-wrap"><input name="temp" type="text" placeholder=""><span class="sv-unit-suffix">°C</span></div></div>
+    <div class="field"><label>SPO2</label><div class="sv-field-wrap"><input name="sato2" type="text" placeholder=""><span class="sv-unit-suffix">%</span></div></div>
   </div>
 
   <div class="ne-block-label">Evolución y actualización del cuadro clínico</div>
   <div class="ne-block-body">
-    <textarea name="ne_evolucion" rows="1" class="auto-grow" placeholder="Evolución y actualización del cuadro clínico"></textarea>
+    <textarea name="ne_evolucion" rows="1" class="auto-grow" placeholder=""></textarea>
   </div>
 
   <div class="ne-block-label">Resultados de estudios de laboratorio y gabinete</div>
   <div class="ne-block-body">
-    <textarea name="ne_labs" rows="1" class="auto-grow" placeholder="Resultados de laboratorio y gabinete"></textarea>
+    <textarea name="ne_labs" rows="1" class="auto-grow" placeholder=""></textarea>
   </div>
 
   <div class="ne-block-label">Diagnóstico</div>
   <div class="ne-block-body">
-    <textarea name="ne_dx" rows="1" class="auto-grow" placeholder="Diagnóstico(s)"></textarea>
+    <textarea name="ne_dx" rows="1" class="auto-grow" placeholder=""></textarea>
   </div>
 
   <div class="ne-block-label">Tratamiento e indicaciones médicas</div>
   <div class="ne-block-body">
-    <textarea name="ne_tratamiento" rows="1" class="auto-grow" placeholder="Tratamiento e indicaciones"></textarea>
+    <textarea name="ne_tratamiento" rows="1" class="auto-grow" placeholder=""></textarea>
   </div>
 
   <div class="ne-block-label">Pronóstico</div>
   <div class="ne-block-body">
-    <textarea name="ne_pronostico" rows="1" class="auto-grow" placeholder="Pronóstico"></textarea>
+    <textarea name="ne_pronostico" rows="1" class="auto-grow" placeholder=""></textarea>
   </div>
 
   <div class="sec">MÉDICO TRATANTE</div>
@@ -6447,9 +6445,7 @@
   </div>
 
   <div class="doc-footer-static">
-    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
-    <div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>
-    <div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
 
   </div>
 
@@ -6584,26 +6580,24 @@
   <div class="grid g2" style="background:#fafafa;border:1px solid #e2e8f0;padding:10px 12px;border-radius:4px;margin-bottom:12px;">
     <div class="field">
       <label style="font-size:9.5pt;font-weight:600;">SE PROGRAMA PARA EL DÍA</label>
-      <input name="ic_prog_dia" type="text" placeholder="__________________________">
+      <input name="ic_prog_dia" type="text" placeholder="">
     </div>
     <div class="field">
       <label style="font-size:9.5pt;font-weight:600;">HORA</label>
-      <input name="ic_prog_hora" type="text" placeholder="____________">
+      <input name="ic_prog_hora" type="text" placeholder="">
     </div>
     <div class="field">
       <label style="font-size:9.5pt;font-weight:600;">MÉDICO QUE ATENDERÁ LA CONSULTA</label>
-      <input name="ic_medico_atiende" type="text" placeholder="____________________________________">
+      <input name="ic_medico_atiende" type="text" placeholder="">
     </div>
     <div class="field">
       <label style="font-size:9.5pt;font-weight:600;">PROGRAMÓ</label>
-      <input name="ic_persona_programo" type="text" placeholder="____________________________________">
+      <input name="ic_persona_programo" type="text" placeholder="">
     </div>
   </div>
 
   <div class="doc-footer-static" style="margin-top:16px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:10px;color:#555;">
-    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
-    <div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>
-    <div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
 
   </div>
 </div><!-- /doc_interconsulta -->
@@ -6624,12 +6618,12 @@
 
   <div class="sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
   <div class="grid g3">
-    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder="Paterno"></div>
-    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder="Materno"></div>
-    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder="Nombres"></div>
+    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder=""></div>
+    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder=""></div>
+    <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder=""></div>
   </div>
   <div class="grid g4">
-    <div class="field"><label>Edad</label><input name="edad" placeholder="Edad"></div>
+    <div class="field"><label>Edad</label><input name="edad" placeholder=""></div>
     <div class="field"><label>Género</label>
       <select name="genero">
         <option value="">— Seleccionar —</option>
@@ -6638,26 +6632,26 @@
       </select>
     </div>
     <div class="field"><label>Fecha de emisión</label><input name="rx_fecha" type="date"></div>
-    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder="Folio"></div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder=""></div>
   </div>
 
   <div class="grid g4" style="margin-top:4px;">
-    <div class="field"><label>Peso (kg)</label><input name="peso" placeholder="kg"></div>
-    <div class="field"><label>Talla (cm)</label><input name="talla" placeholder="cm"></div>
-    <div class="field"><label>Presión arterial</label><input name="pa" placeholder="mmHg"></div>
-    <div class="field"><label>Temperatura (°C)</label><input name="temp" placeholder="°C"></div>
+    <div class="field"><label>Peso (kg)</label><input name="peso" placeholder=""></div>
+    <div class="field"><label>Talla (cm)</label><input name="talla" placeholder=""></div>
+    <div class="field"><label>Presión arterial</label><input name="pa" placeholder=""></div>
+    <div class="field"><label>Temperatura (°C)</label><input name="temp" placeholder=""></div>
   </div>
 
   <div class="field full" style="margin-top:4px;">
     <label style="color:#b91c1c;font-weight:700;">Alergias conocidas</label>
-    <input name="alergias_lista" placeholder="Negadas / Ninguna conocida" style="border-color:#fca5a5;background:#fff5f5;font-weight:600;">
+    <input name="alergias_lista" placeholder="" style="border-color:#fca5a5;background:#fff5f5;font-weight:600;">
   </div>
 
   <div class="sec" style="margin-top:14px;">2. DIAGNÓSTICO</div>
   <div class="grid">
     <div class="field full">
       <label>Diagnóstico clínico principal (CIE-10)</label>
-      <input name="rx_diagnostico" placeholder="Diagnóstico de atención">
+      <input name="rx_diagnostico" placeholder="">
     </div>
   </div>
 
@@ -6690,25 +6684,23 @@
   <div class="sec" style="margin-top:16px;">4. INDICACIONES GENERALES, DIETA Y CUIDADOS</div>
   <div class="grid">
     <div class="field full">
-      <textarea name="rx_indicaciones_generales" rows="2" class="auto-grow" placeholder="Medidas higiénico-dietéticas, signos de alarma, reposo y cita de control"></textarea>
+      <textarea name="rx_indicaciones_generales" rows="2" class="auto-grow" placeholder=""></textarea>
     </div>
   </div>
 
   <div class="sec" style="margin-top:16px;">5. MÉDICO TRATANTE</div>
   <div class="grid g3">
-    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder="Dr(a)."></div>
-    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder="Cédula"></div>
-    <div class="field"><label>Universidad / Institución</label><input name="med_universidad" placeholder="Universidad"></div>
+    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder=""></div>
+    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder=""></div>
+    <div class="field"><label>Universidad / Institución</label><input name="med_universidad" placeholder=""></div>
   </div>
   <div class="grid g2" style="margin-top:4px;">
-    <div class="field"><label>Especialidad / Cargo</label><input name="med_caracter" placeholder="Médico tratante / Especialista"></div>
-    <div class="field"><label>Firma / Sello digital</label><input name="med_firma" placeholder="Firma"></div>
+    <div class="field"><label>Especialidad / Cargo</label><input name="med_caracter" placeholder=""></div>
+    <div class="field"><label>Firma / Sello digital</label><input name="med_firma" placeholder=""></div>
   </div>
 
   <div class="doc-footer-static" style="margin-top:20px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:9.5px;color:#555;">
-    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
-    <div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>
-    <div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
 
   </div>
 </div><!-- /doc_receta -->
@@ -6722,12 +6714,12 @@
 
   <div class="sec">1. FICHA DEL PACIENTE</div>
   <div class="grid g3">
-    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder="Paterno"></div>
-    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder="Materno"></div>
+    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder=""></div>
+    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder=""></div>
     <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder=""></div>
   </div>
   <div class="grid g4" style="margin-top:4px;">
-    <div class="field"><label>Edad</label><input name="edad" placeholder="Edad"></div>
+    <div class="field"><label>Edad</label><input name="edad" placeholder=""></div>
     <div class="field"><label>Género</label>
       <select name="genero">
         <option value="">— Seleccionar —</option>
@@ -6735,7 +6727,7 @@
         <option value="F">Femenino</option>
       </select>
     </div>
-    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder="Folio"></div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder=""></div>
     <div class="field"><label>Prioridad</label>
       <select name="lab_prioridad">
         <option value="Ordinaria / Rutina">Ordinaria / Rutina</option>
@@ -6759,29 +6751,29 @@
   </div>
   <div class="grid">
     <div class="field full">
-      <textarea name="lab_estudios" rows="4" class="auto-grow" placeholder="Capture o seleccione los estudios analíticos solicitados (uno por línea o separados por coma)..."></textarea>
+      <textarea name="lab_estudios" rows="4" class="auto-grow" placeholder=""></textarea>
     </div>
   </div>
 
   <div class="sec" style="margin-top:14px;">3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
   <div class="grid">
     <div class="field full">
-      <input name="lab_dx" placeholder="Diagnóstico de presunción médica o motivo clínico...">
+      <input name="lab_dx" placeholder="">
     </div>
   </div>
 
   <div class="sec" style="margin-top:14px;">4. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN</div>
   <div class="grid">
     <div class="field full">
-      <textarea name="lab_indicaciones" rows="2" class="auto-grow" placeholder="Ayuno de 8 a 12 horas, muestra matutina en tubo correspondiente, etc.">Ayuno mínimo de 8 horas. Muestra matutina requerida.</textarea>
+      <textarea name="lab_indicaciones" rows="2" class="auto-grow" placeholder="">Ayuno mínimo de 8 horas. Muestra matutina requerida.</textarea>
     </div>
   </div>
 
   <div class="sec" style="margin-top:14px;">5. MÉDICO SOLICITANTE</div>
   <div class="grid g3">
-    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder="Dr(a)."></div>
-    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder="Cédula"></div>
-    <div class="field"><label>Especialidad / Servicio</label><input name="med_caracter" placeholder="Urgencias / Medicina Interna"></div>
+    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder=""></div>
+    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder=""></div>
+    <div class="field"><label>Especialidad / Servicio</label><input name="med_caracter" placeholder=""></div>
   </div>
 
   <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
@@ -6799,12 +6791,12 @@
 
   <div class="sec">1. FICHA DEL PACIENTE</div>
   <div class="grid g3">
-    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder="Paterno"></div>
-    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder="Materno"></div>
+    <div class="field"><label>Apellido paterno</label><input name="apellido_paterno" placeholder=""></div>
+    <div class="field"><label>Apellido materno</label><input name="apellido_materno" placeholder=""></div>
     <div class="field"><label>Nombre(s)</label><input name="nombres" placeholder=""></div>
   </div>
   <div class="grid g4" style="margin-top:4px;">
-    <div class="field"><label>Edad</label><input name="edad" placeholder="Edad"></div>
+    <div class="field"><label>Edad</label><input name="edad" placeholder=""></div>
     <div class="field"><label>Género</label>
       <select name="genero">
         <option value="">— Seleccionar —</option>
@@ -6812,7 +6804,7 @@
         <option value="F">Femenino</option>
       </select>
     </div>
-    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder="Folio"></div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder=""></div>
     <div class="field"><label>Prioridad</label>
       <select name="img_prioridad">
         <option value="Ordinaria / Rutina">Ordinaria / Rutina</option>
@@ -6835,36 +6827,36 @@
   </div>
   <div class="grid">
     <div class="field full">
-      <textarea name="img_estudios" rows="3" class="auto-grow" placeholder="Capture los estudios radiológicos o de gabinete solicitados..."></textarea>
+      <textarea name="img_estudios" rows="3" class="auto-grow" placeholder=""></textarea>
     </div>
   </div>
 
   <div class="sec" style="margin-top:14px;">3. REGIÓN ANATÓMICA Y PROYECCIONES DE INTERÉS</div>
   <div class="grid">
     <div class="field full">
-      <input name="img_region" placeholder="Especifique región anatómica y proyecciones requeridas...">
+      <input name="img_region" placeholder="">
     </div>
   </div>
 
   <div class="sec" style="margin-top:14px;">4. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
   <div class="grid">
     <div class="field full">
-      <input name="img_dx" placeholder="Diagnóstico de presunción médica o sospecha clínica...">
+      <input name="img_dx" placeholder="">
     </div>
   </div>
 
   <div class="sec" style="margin-top:14px;">5. INDICACIONES Y PREPARACIÓN DEL PACIENTE</div>
   <div class="grid">
     <div class="field full">
-      <textarea name="img_indicaciones" rows="2" class="auto-grow" placeholder="Ayuno de 6 horas, vejiga llena para USG pélvico, creatinina previa si requiere medio de contraste..."></textarea>
+      <textarea name="img_indicaciones" rows="2" class="auto-grow" placeholder=""></textarea>
     </div>
   </div>
 
   <div class="sec" style="margin-top:14px;">6. MÉDICO SOLICITANTE</div>
   <div class="grid g3">
-    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder="Dr(a)."></div>
-    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder="Cédula"></div>
-    <div class="field"><label>Especialidad / Servicio</label><input name="med_caracter" placeholder="Urgencias / Medicina Interna"></div>
+    <div class="field"><label>Nombre del médico</label><input name="med_nombre" placeholder=""></div>
+    <div class="field"><label>Cédula profesional</label><input name="med_cedula" placeholder=""></div>
+    <div class="field"><label>Especialidad / Servicio</label><input name="med_caracter" placeholder=""></div>
   </div>
 
   <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
@@ -6891,7 +6883,7 @@
     <div class="sb-block" style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:6px;">
       <h3 class="sb-section-title">Paciente</h3>
       <div style="position:relative;">
-        <input type="search" id="buscar_paciente" placeholder="Buscar…" oninput="onSidebarBuscarPaciente()" onfocus="onSidebarBuscarPaciente()" autocomplete="off" style="width:100%;padding:5px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;margin-bottom:0;">
+        <input type="search" id="buscar_paciente" placeholder="" oninput="onSidebarBuscarPaciente()" onfocus="onSidebarBuscarPaciente()" autocomplete="off" style="width:100%;padding:5px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;margin-bottom:0;">
         <div id="buscar_paciente_results" style="position:absolute;top:100%;left:0;right:0;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,0.12);z-index:90;max-height:180px;overflow-y:auto;display:none;margin-top:4px;"></div>
       </div>
       <div id="paciente_activo_meta" class="notes-empty" style="margin-top:4px;cursor:pointer;" onclick="verHistorialPacienteActivo()" title="Documentos del paciente">Sin paciente</div>
@@ -7042,7 +7034,7 @@
         </select>
       </label>
     </div>
-    <div id="rm_editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto del resumen médico" data-placeholder="Escriba o genere el resumen médico… se guarda solo."></div>
+    <div id="rm_editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto del resumen médico" data-placeholder=""></div>
     <div id="rm_ai_status" role="status"></div>
     <div class="rdp-foot">
       <button type="button" class="btn-ui soft-green" onclick="vistaPreviaResumenDesdeEditor()" title="Imprime el resumen, no la historia clínica">Imprimir resumen</button>
@@ -7064,9 +7056,7 @@
     </div>
     <div id="rm_body" style="white-space:pre-wrap;"></div>
     <div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">
-      <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>
-      <div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>
-      <div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>
+      <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
 
     </div>
   </div>
@@ -11381,8 +11371,8 @@ async function fillChubbPdf(data, pdfBytes) {
     'Tratamiento': (clin.plan || '').slice(0, 500),
     'Código CPT-4': aseg.cpt || '',
     'Complicaciones': aseg.complicaciones || 'Ninguna',
-    'Nombre del Hospital': 'Medica de la Ciudad',
-    'Dirección': 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
+    'Nombre del Hospital': (window.AcheInstituciones && window.AcheInstituciones.getActive && window.AcheInstituciones.getActive().name) || 'MediSwift Clinical Platform',
+    'Dirección': (window.AcheInstituciones && window.AcheInstituciones.getActive && window.AcheInstituciones.getActive().address) || '',
     'Apellido Paterno, Materno y Nombre': med.nombre || 'Dr. Jose Luis Beltran Hernandez',
     'Especialidad': med.especialidad || 'Medico General',
     'Código Profesional': med.cedula || '',
@@ -11390,7 +11380,7 @@ async function fillChubbPdf(data, pdfBytes) {
     'Celular': med.celular || '',
     'Email': med.email || '',
     'RFC': med.rfc || '',
-    'Lugar y Fecha': 'Mexicali, B.C.  ' + new Date().toLocaleDateString('es-MX'),
+    'Lugar y Fecha': new Date().toLocaleDateString('es-MX'),
     'Firma del médico tratante': med.nombre || 'Dr. Jose Luis Beltran Hernandez',
   };
   for (const [k, v] of Object.entries(textMap)) {
@@ -11934,19 +11924,38 @@ function isBannedAseg(a) {
   return ['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some(k => nom.includes(k) || id.includes(k));
 }
 
+function getDeletedAsegIds() {
+  try {
+    const raw = localStorage.getItem('hc_aseguradoras_deleted_ids');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function setDeletedAsegIds(ids) {
+  try {
+    const unique = Array.from(new Set((ids || []).map(String)));
+    storageSet('hc_aseguradoras_deleted_ids', JSON.stringify(unique));
+  } catch (e) {}
+}
+
 let nuevaAsegSelectedFile = null;
 
 function getAseguradorasList() {
   try {
+    const deletedSet = new Set(getDeletedAsegIds());
     const raw = localStorage.getItem('hc_aseguradoras_cat');
     if (!raw) {
-      // Primera vez en este navegador: catálogo base completo
-      localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(DEFAULT_ASEGURADORAS));
-      return DEFAULT_ASEGURADORAS.slice();
+      const initial = DEFAULT_ASEGURADORAS.filter(a => !deletedSet.has(a.id));
+      localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(initial));
+      return initial;
     }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return DEFAULT_ASEGURADORAS.slice();
-    const cleanList = parsed.filter(a => typeof isBannedAseg === 'function' ? !isBannedAseg(a) : true);
+    if (!Array.isArray(parsed)) return DEFAULT_ASEGURADORAS.filter(a => !deletedSet.has(a.id));
+    const cleanList = parsed.filter(a => (!isBannedAseg(a)) && !deletedSet.has(String(a.id)));
     if (cleanList.length !== parsed.length) {
       try { localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(cleanList)); } catch(e){}
     }
@@ -11956,9 +11965,14 @@ function getAseguradorasList() {
   }
 }
 
-function saveAseguradorasList(list) {
+function saveAseguradorasList(list, explicitDeletedIds) {
   try {
-    const cleanList = (Array.isArray(list) ? list : []).filter(a => typeof isBannedAseg === 'function' ? !isBannedAseg(a) : true);
+    if (Array.isArray(explicitDeletedIds)) {
+      setDeletedAsegIds(explicitDeletedIds);
+    }
+    const deletedIds = getDeletedAsegIds();
+    const deletedSet = new Set(deletedIds);
+    const cleanList = (Array.isArray(list) ? list : []).filter(a => !isBannedAseg(a) && !deletedSet.has(String(a.id)));
     storageSet('hc_aseguradoras_cat', JSON.stringify(cleanList));
     actualizarDropdownsAseguradoras();
     if (typeof pushSharedSetting === 'function') {
@@ -11967,7 +11981,7 @@ function saveAseguradorasList(list) {
         nombre: item.alias || item.nombre,
         formatos: [{ id: 'fmt_' + item.id, nombre: 'Informe médico' }]
       }));
-      pushSharedSetting('hc_aseguradoras_cat', { list: cleanList, insurers: mappedInsurers }).catch(() => {});
+      pushSharedSetting('hc_aseguradoras_cat', { list: cleanList, insurers: mappedInsurers, deletedIds, seeded: true }).catch(() => {});
     }
   } catch (e) {
     console.error('Error al guardar lista de aseguradoras', e);
@@ -12138,7 +12152,7 @@ async function renderGestorAseguradoras() {
             </span>
           </label>
           <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;white-space:nowrap;background:${hasTemplate ? '#dcfce7' : '#fef3c7'};color:${hasTemplate ? '#166534' : '#92400e'};">
-            ${hasTemplate ? '✅ Plantilla' : '⚠️ Sin plantilla'}
+            ${hasTemplate ? 'Con plantilla' : 'Sin plantilla'}
           </span>
         </div>
         <div style="font-size:11px;color:#475569;">
@@ -12309,8 +12323,9 @@ async function eliminarAseguradora(id) {
     await deleteTpl(id);
   } catch (e) { console.warn(e); }
 
+  const nextDeleted = Array.from(new Set([...getDeletedAsegIds(), String(id)]));
   const filtered = list.filter(a => a.id !== id);
-  saveAseguradorasList(filtered);
+  saveAseguradorasList(filtered, nextDeleted);
 
   // Si el selector del formulario tenía esta opción, limpiarlo
   try {
@@ -12348,8 +12363,9 @@ async function eliminarAseguradorasSeleccionadas() {
   for (const id of ids) {
     try { await deleteTpl(id); } catch (e) { console.warn(e); }
   }
+  const nextDeleted = Array.from(new Set([...getDeletedAsegIds(), ...ids.map(String)]));
   const filtered = list.filter(a => !ids.includes(a.id));
-  saveAseguradorasList(filtered);
+  saveAseguradorasList(filtered, nextDeleted);
 
   try {
     const sel = document.getElementById('sel_aseg');
@@ -12398,7 +12414,7 @@ async function restaurarAseguradorasPredeterminadas() {
     if (ib >= 0) return 1;
     return String(a.alias || a.nombre).localeCompare(String(b.alias || b.nombre), 'es');
   });
-  saveAseguradorasList(merged);
+  saveAseguradorasList(merged, []);
   await renderGestorAseguradoras();
   toast('Catálogo predeterminado restaurado (' + merged.length + ' aseguradoras)');
 }
@@ -12590,13 +12606,13 @@ function actualizarEstadoCampoEdad() {
         ed.style.background = '#eef2f7';
         ed.style.cursor = 'default';
         ed.title = 'Calculada desde la fecha de nacimiento. Borre la F. nac. si desea capturar la edad a mano.';
-        ed.placeholder = 'calculada automáticamente';
+        ed.placeholder = '';
       } else {
         ed.readOnly = false;
         ed.style.background = '';
         ed.style.cursor = '';
         ed.title = 'Sin fecha de nacimiento: capture la edad';
-        ed.placeholder = 'Edad (editable)';
+        ed.placeholder = '';
       }
     });
   });
@@ -16516,9 +16532,14 @@ function startSettingsListenerIfNeeded() {
         const data = snap.data() || {};
         if (data.deviceId && data.deviceId === getDeviceId()) return;
         // Permitir lista vacía o recortada (usuario eliminó aseguradoras que no manejan)
+        if (Array.isArray(data.deletedIds)) {
+          setDeletedAsegIds(Array.from(new Set([...getDeletedAsegIds(), ...data.deletedIds.map(String)])));
+        }
         if (Array.isArray(data.list)) {
           try {
-            storageSet('hc_aseguradoras_cat', JSON.stringify(data.list));
+            const delSet = new Set(getDeletedAsegIds());
+            const cleanIncoming = data.list.filter(a => !isBannedAseg(a) && !delSet.has(String(a.id)));
+            storageSet('hc_aseguradoras_cat', JSON.stringify(cleanIncoming));
             if (typeof actualizarDropdownsAseguradoras === 'function') actualizarDropdownsAseguradoras();
             if (window.AcheSession && typeof AcheSession.refreshConfigUi === 'function') {
               try { AcheSession.refreshConfigUi(); } catch (e2) {}

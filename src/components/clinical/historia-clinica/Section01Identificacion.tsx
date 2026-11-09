@@ -109,7 +109,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="apellido_paterno"
           value={data.apellido_paterno}
           onChange={(v) => onChangeField('apellido_paterno', v)}
-          placeholder="Apellido paterno"
+          placeholder=""
           autoComplete="family-name"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -119,7 +119,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="apellido_materno"
           value={data.apellido_materno}
           onChange={(v) => onChangeField('apellido_materno', v)}
-          placeholder="Apellido materno"
+          placeholder=""
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
         />
@@ -128,7 +128,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="nombres"
           value={data.nombres}
           onChange={(v) => onChangeField('nombres', v)}
-          placeholder="Nombre(s)"
+          placeholder=""
           autoComplete="given-name"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -209,7 +209,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                     type="text"
                     value={newInsurerName}
                     onChange={(e) => setNewInsurerName(e.target.value)}
-                    placeholder="Razón social o denominación de la aseguradora o convenio"
+                    placeholder=""
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500"
                     autoFocus
                   />
@@ -278,7 +278,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="edad"
           value={data.edad}
           onChange={(v) => onChangeField('edad', v)}
-          placeholder="Auto si hay F. nac. · o escriba aquí"
+          placeholder=""
           title="Se calcula con la fecha de nacimiento"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -289,7 +289,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="curp"
           value={data.curp}
           onChange={(v) => onChangeField('curp', v.toUpperCase())}
-          placeholder="CURP u otro identificador"
+          placeholder=""
           style={{ textTransform: 'uppercase' }}
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -300,7 +300,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="alergias_lista"
           value={data.alergias_lista}
           onChange={(v) => onChangeField('alergias_lista', v)}
-          placeholder="Sustancias o fármacos separados por punto y coma"
+          placeholder=""
           title="Separar con punto y coma"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
@@ -403,7 +403,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
               minRows={3}
               value={data.padecimiento_informe}
               onChange={(v) => onChangeField('padecimiento_informe', v)}
-              placeholder="Describa el padecimiento en el informe; se guarda también en la HC."
+              placeholder=""
               readOnly={readOnly}
               printPreviewMode={printPreviewMode}
             />
@@ -440,7 +440,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                 name="cie10"
                 value={data.cie10}
                 onChange={(v) => onChangeField('cie10', v)}
-                placeholder="Código CIE-10 oficial"
+                placeholder=""
                 readOnly={readOnly}
                 printPreviewMode={printPreviewMode}
               />
@@ -567,7 +567,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="fuente"
           value={data.fuente}
           onChange={(v) => onChangeField('fuente', v)}
-          placeholder="Directa / Familiar / ..."
+          placeholder=""
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
         />
@@ -576,7 +576,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="servicio"
           value={data.servicio}
           onChange={(v) => onChangeField('servicio', v)}
-          placeholder="Urgencias / Consulta / ..."
+          placeholder=""
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
         />

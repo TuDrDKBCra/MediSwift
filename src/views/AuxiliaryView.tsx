@@ -181,7 +181,7 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
                       name="resultsText"
                       value={resultsText}
                       onChange={(e) => setResultsText(e.target.value)}
-                      placeholder="Escriba los resultados de los estudios aquí..."
+                      placeholder=""
                       theme={theme}
                       rows={6}
                     />

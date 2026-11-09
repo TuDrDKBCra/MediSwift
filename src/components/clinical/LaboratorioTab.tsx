@@ -175,7 +175,7 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
             onChange={handleChange}
             theme={theme}
             rows={3}
-            placeholder="Estudios adicionales o indicaciones para el laboratorista..."
+            placeholder=""
             readOnly={fieldsLocked}
           />
 

@@ -178,6 +178,29 @@
     return './logo-mediswift.png';
   }
 
+  var FAKE_INST_VALUES = {
+    'MSW-CORP-001': 1,
+    'BCMS00042': 1,
+    '26-AM-01-001-0002': 1,
+    'Responsable Sanitario': 1,
+    'MSW230101ABC': 1,
+    '2.16.840.1.113883.3.215.100': 1,
+    '2.16.840.1.113883.3.215.1': 1,
+    'Consultorio y Hospital General': 1,
+    'Consultorio Médico Especializado': 1
+  };
+
+  function sanitizeInstFields(inst) {
+    if (!inst || typeof inst !== 'object') return inst;
+    var copy = sanitizeInstFields(inst);
+    ['address', 'clues', 'licenciaSanitaria', 'hospitalLicenciaSanitaria', 'responsableSanitario', 'hospitalResponsableSanitario', 'rfc', 'hospitalRfc', 'oid'].forEach(function (k) {
+      if (copy[k] && FAKE_INST_VALUES[String(copy[k]).trim()]) {
+        copy[k] = '';
+      }
+    });
+    return copy;
+  }
+
   function getDefaults() {
     return [
       {
@@ -185,15 +208,15 @@
         name: 'MediSwift Clinical Platform',
         logoUrl: './logo-mediswift.png',
         templateId: 'hc',
-        address: 'Consultorio y Hospital General',
+        address: '',
         phone: '',
-        tagline: 'Expediente Clínico Oficial',
-        clues: 'MSW-CORP-001',
-        licenciaSanitaria: '26-AM-01-001-0002',
-        responsableSanitario: 'Responsable Sanitario',
+        tagline: '',
+        clues: '',
+        licenciaSanitaria: '',
+        responsableSanitario: '',
         cedulaResponsable: '',
-        rfc: 'MSW230101ABC',
-        oid: '2.16.840.1.113883.3.215.100',
+        rfc: '',
+        oid: '',
         accentColor: '#0B2F64',
         paperMargin: 'normal',
         topMarginMm: 0,
@@ -207,7 +230,7 @@
       if (raw) {
         var parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return parsed.map(sanitizeInstFields);
         }
       }
     } catch (e) {}
@@ -463,11 +486,11 @@
     domInputs.forEach(function (inp) { if (address) inp.value = address; });
 
     document.querySelectorAll('.doc-footer-static').forEach(function (foot) {
-      var addrLine = [address, phone].filter(Boolean).join(' · ');
+      var addrLine = [address, phone ? ('Tel. ' + phone) : ''].filter(Boolean).join(' · ');
       foot.innerHTML =
-        '<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">Hospital Médica de la Ciudad Mexicali</div>' +
-        '<div style="font-weight:600;color:#334155;margin-bottom:2px;">Cuidamos la vida</div>' +
-        '<div style="font-size:10px;color:#64748b;">Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.</div>';
+        '<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">' + escapeHtml(name) + '</div>' +
+        (tagline ? '<div style="font-weight:600;color:#334155;margin-bottom:2px;">' + escapeHtml(tagline) + '</div>' : '') +
+        (addrLine ? '<div style="font-size:10px;color:#64748b;">' + escapeHtml(addrLine) + '</div>' : '');
     });
 
     if (applyTemplate && inst.templateId) {
@@ -528,10 +551,10 @@
       if (el) el.value = '';
     });
     var tagInp = document.getElementById('ache_hub_inst_tagline');
-    if (tagInp) tagInp.value = 'Expediente Clínico Oficial';
+    if (tagInp) tagInp.value = '';
     var nInp = document.getElementById('ache_hub_inst_name');
     if (nInp) {
-      nInp.placeholder = 'Nombre de la nueva clínica u hospital...';
+      nInp.placeholder = '';
       nInp.focus();
     }
     var pv = document.getElementById('ache_hub_pv_img');
@@ -668,7 +691,7 @@
         '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">Nombre de la Clínica u Hospital</label>' +
         '<button type="button" id="ache_hub_btn_new_inst" style="padding:2px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">+ Nueva Clínica</button>' +
         '</div>' +
-        '<input type="text" id="ache_hub_inst_name" placeholder="Nombre oficial de la institución o sede" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box;">' +
+        '<input type="text" id="ache_hub_inst_name" placeholder="" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
         '<label style="font-size:11.5px;font-weight:700;color:#1e293b;display:block;margin-bottom:4px;">Formato Inicial</label>' +
@@ -773,7 +796,7 @@
         '<label style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">Subir imagen<input type="file" id="ache_hub_file_in" accept="image/*" style="display:none;"></label>' +
         '</div>' +
         '</div>' +
-        '<input type="text" id="ache_hub_logo_url" placeholder="./logo-mediswift.png" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
+        '<input type="text" id="ache_hub_logo_url" placeholder="" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">' +
@@ -1090,7 +1113,7 @@
         var newInstName = rawName || (isCreatingNewInstitution ? 'Nueva Clínica' : (activeInst.name || 'Clínica'));
         var newLogoUrl = cleanImageUrlOrPath(document.getElementById('ache_hub_logo_url').value) || (isCreatingNewInstitution ? './logo-mediswift.png' : activeInst.logoUrl);
         var newTpl = document.getElementById('ache_hub_inst_tpl').value.trim() || activeInst.templateId || 'hc';
-        var newTagline = document.getElementById('ache_hub_inst_tagline').value.trim() || 'Expediente Clínico Oficial';
+        var newTagline = document.getElementById('ache_hub_inst_tagline').value.trim();
         var newClues = document.getElementById('ache_hub_inst_clues').value.trim();
         var newAccent = document.getElementById('ache_hub_accent_hex').value.trim() || '#0B2F64';
         var newPhone = document.getElementById('ache_hub_inst_phone').value.trim();
@@ -1256,7 +1279,7 @@
     document.getElementById('ache_hub_inst_name').value = inst.name || '';
     var tplSel = document.getElementById('ache_hub_inst_tpl');
     if (tplSel) tplSel.value = inst.templateId || 'hc';
-    document.getElementById('ache_hub_inst_tagline').value = inst.tagline || 'Expediente Clínico Oficial';
+    document.getElementById('ache_hub_inst_tagline').value = inst.tagline || '';
     document.getElementById('ache_hub_inst_clues').value = inst.clues || '';
     var accent = inst.accentColor || '#0B2F64';
     document.getElementById('ache_hub_accent_color').value = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : '#0B2F64';

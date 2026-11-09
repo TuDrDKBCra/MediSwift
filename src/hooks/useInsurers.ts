@@ -26,8 +26,11 @@ export function useInsurers(enabled = true) {
 
   const source = E.resolveReadSource(status, insurers.length > 0);
   const view = useMemo<E.InsurerDoc[]>(() => {
+    const banned = new Set(['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey', 'seguros-monterrey', 'qualitas-salud']);
     if (source === 'legacy') return E.INSURER_CATALOG.map((c) => E.insurerFromCatalog(c, 0));
-    return [...insurers].sort((a, b) => a.sortOrder - b.sortOrder);
+    return [...insurers]
+      .filter((i) => !banned.has(String(i.id || '').toLowerCase()))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
   }, [insurers, source]);
 
   return { insurers: view, collectionsCount: insurers.length, migrationStatus: status, source, loading: enabled && loading, error };

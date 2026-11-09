@@ -141,7 +141,7 @@ export function AgendaEventModal({
                   className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
                   value={draft.clinicianName || ''}
                   onChange={(e) => patch({ clinicianName: e.target.value })}
-                  placeholder="Dr. / Dra. que atiende la consulta"
+                  placeholder=""
                 />
               </label>
               <label className="block text-xs font-bold uppercase tracking-wide">
@@ -151,7 +151,7 @@ export function AgendaEventModal({
                   className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
                   value={draft.clinicianSpecialty || ''}
                   onChange={(e) => patch({ clinicianSpecialty: e.target.value })}
-                  placeholder="Medicina general o especialidad"
+                  placeholder=""
                 />
                 <datalist id="cita-especialidades">
                   <option value="Medicina general" />
@@ -172,7 +172,7 @@ export function AgendaEventModal({
                   className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
                   value={draft.interventionName || draft.title}
                   onChange={(e) => patch({ interventionName: e.target.value, title: e.target.value || draft.title })}
-                  placeholder="Nombre del procedimiento o técnica quirúrgica"
+                  placeholder=""
                 />
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -182,7 +182,7 @@ export function AgendaEventModal({
                     className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
                     value={draft.surgeonName || ''}
                     onChange={(e) => patch({ surgeonName: e.target.value })}
-                    placeholder="Nombre del médico que opera"
+                    placeholder=""
                   />
                 </label>
                 <label className="block text-xs font-bold uppercase tracking-wide">
@@ -192,7 +192,7 @@ export function AgendaEventModal({
                     className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
                     value={draft.surgeonSpecialty || ''}
                     onChange={(e) => patch({ surgeonSpecialty: e.target.value })}
-                    placeholder="Cirugía General"
+                    placeholder=""
                   />
                   <datalist id="cirugia-especialidades">
                     {ESPECIALIDADES.map((s) => (
@@ -248,7 +248,7 @@ export function AgendaEventModal({
                   setPatientQuery(e.target.value);
                   patch({ patientNombre: e.target.value, patientId: undefined });
                 }}
-                placeholder="Buscar en el directorio o escribir nombre"
+                placeholder=""
               />
             </label>
             {matches.length > 0 && (
@@ -344,7 +344,7 @@ export function AgendaEventModal({
               className={`mt-1 w-full rounded-xl border px-3 py-2 min-h-[72px] ${theme.input}`}
               value={draft.notes || ''}
               onChange={(e) => patch({ notes: e.target.value })}
-              placeholder="Indicaciones, ayuno, material especial…"
+              placeholder=""
             />
           </label>
 

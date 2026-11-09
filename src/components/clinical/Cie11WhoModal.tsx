@@ -112,7 +112,7 @@ export const Cie11WhoModal: React.FC<Cie11WhoModalProps> = ({
                       handleOpenWhoBrowser();
                     }
                   }}
-                  placeholder="Término o condición clínica..."
+                  placeholder=""
                   className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-800"
                 />
               </div>
@@ -141,7 +141,7 @@ export const Cie11WhoModal: React.FC<Cie11WhoModalProps> = ({
                   type="text"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="Código CIE-11"
+                  placeholder=""
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono uppercase text-slate-800"
                 />
               </div>
@@ -153,7 +153,7 @@ export const Cie11WhoModal: React.FC<Cie11WhoModalProps> = ({
                   type="text"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Descripción diagnóstica"
+                  placeholder=""
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-800"
                 />
               </div>

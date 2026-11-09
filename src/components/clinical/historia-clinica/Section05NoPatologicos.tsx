@@ -31,7 +31,7 @@ export const Section05NoPatologicos: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Baño diario"
           name="apnp_bano"
-          placeholder="Sí / No"
+          placeholder=""
           value={data.apnp_bano}
           onChange={(v) => onChangeField('apnp_bano', v)}
           readOnly={readOnly}

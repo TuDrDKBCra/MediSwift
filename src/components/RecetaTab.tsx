@@ -512,7 +512,7 @@ export const RecetaTab = ({
               onChange={(e) => setReceta(e.target.value)}
               theme={theme}
               rows={6}
-              placeholder="Medicamento, dosis, vía, frecuencia, duración y recomendaciones generales..."
+              placeholder=""
               readOnly={fieldsLocked}
             />
 

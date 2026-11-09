@@ -236,7 +236,7 @@ export function ServicePricesView({ theme, onNotify }: Props) {
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Buscar servicio médico…"
+                  placeholder=""
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className={`w-full text-xs rounded-xl pl-8 pr-3 py-2 border ${theme.input}`}

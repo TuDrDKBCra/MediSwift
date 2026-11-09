@@ -51,7 +51,7 @@ export const Section12Pronostico: React.FC<BaseSectionProps> = ({
               type="text"
               name="pronostico_fund"
               className="as-val as-prognostico-fund"
-              placeholder="Fundamento del pronóstico"
+              placeholder=""
               value={data.pronostico_fund || ''}
               disabled={readOnly}
               onChange={(e) => onChangeField('pronostico_fund', e.target.value)}

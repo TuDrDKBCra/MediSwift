@@ -109,7 +109,7 @@ export function FolioSerialFields({
             readOnly={locked}
             disabled={locked || disabled}
             inputMode="numeric"
-            placeholder="Serie consecutiva"
+            placeholder=""
             className={`mt-1 block w-full rounded-lg border min-h-[44px] px-3 font-mono text-sm ${theme.input} ${locked ? 'opacity-80' : ''}`}
           />
         </div>

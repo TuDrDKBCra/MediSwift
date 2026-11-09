@@ -380,7 +380,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         type="text"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Nombre de la clínica u hospital"
+                        placeholder=""
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                         required
                       />
@@ -393,7 +393,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         type="text"
                         value={templateId}
                         onChange={(e) => setTemplateId(e.target.value)}
-                        placeholder="hc, hc_ped, evol, qualitas..."
+                        placeholder=""
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono"
                       />
                     </div>
@@ -434,7 +434,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                       type="text"
                       value={logoUrl}
                       onChange={(e) => setLogoUrl(cleanImageSource(e.target.value))}
-                      placeholder="/logo-mediswift.png o pegue imagen"
+                      placeholder=""
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono text-[11px]"
                     />
                   </div>
@@ -519,7 +519,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         type="text"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="Teléfono institucional de contacto"
+                        placeholder=""
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </div>
@@ -531,7 +531,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         type="text"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Calle, número, colonia, ciudad..."
+                        placeholder=""
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </div>
@@ -780,7 +780,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         </span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
-                        Formatos Quálitas, CHUBB, AXA, informes médicos y tarifarios.
+                        Formatos Quálitas, CHUBB, convenios, informes médicos y tarifarios.
                       </p>
                     </button>
 

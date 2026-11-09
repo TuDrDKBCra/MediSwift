@@ -124,11 +124,11 @@ export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrint
     topMarginMm: 0,
     accentColor: tenant.theme?.primary || inst?.primaryColor || '#0B2F64',
     institutionName: name,
-    subtitle: tenant.tagline || inst?.tagline || 'Atención Médica Integral y Urgencias 24 Horas',
+    subtitle: tenant.tagline || inst?.tagline || '',
     address,
     phone,
     clues,
-    sanitaryRegistry: tenant.oid || '2.16.840.1.113883.3.215.1',
+    sanitaryRegistry: tenant.oid || '',
     showLogo: true,
     logoUrl: logo,
     footerLegalText:
@@ -285,7 +285,7 @@ export function resolveActivePrintBranding(tenantId?: string): ResolvedPrintBran
     footerLegalText:
       cfg.footerLegalText ||
       defaults.footerLegalText ||
-      'Hospital Médica de la Ciudad Mexicali · Cuidamos la vida · Tel. 686 552 5220 · Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
+      name,
     showDigitalSeal: false,
     showValidationQr: false,
     showWatermark: Boolean(cfg.showWatermark),
@@ -406,20 +406,20 @@ export function buildConfigurableFooterHtml(options?: {
   branding?: ResolvedPrintBranding;
 }): string {
   const b = options?.branding || resolveActivePrintBranding(options?.tenantId);
-  const hospName = 'Hospital Médica de la Ciudad Mexicali';
-  const hospTagline = 'Cuidamos la vida';
-  const phone = (b.phone || 'Tel. 686 552 5220').trim();
-  const address = (b.address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.').trim();
+  const hospName = (b.name || 'MediSwift Clinical Platform').trim();
+  const hospTagline = (b.subtitle || '').trim();
+  const phone = (b.phone || '').trim();
+  const address = (b.address || '').trim();
   const contact = [
-    phone.toLowerCase().startsWith('tel') ? phone : `Tel. ${phone}`,
-    address.toLowerCase().startsWith('dir') || address.toLowerCase().startsWith('av') || address.toLowerCase().startsWith('calle') ? address : `Dirección: ${address}`,
+    phone ? (phone.toLowerCase().startsWith('tel') ? phone : `Tel. ${phone}`) : '',
+    address ? (address.toLowerCase().startsWith('dir') || address.toLowerCase().startsWith('av') || address.toLowerCase().startsWith('calle') ? address : `Dirección: ${address}`) : '',
   ].filter(Boolean).join(' · ');
 
   return `
     <div class="msw-configurable-footer as-footer" style="margin-top:14px;padding-top:8px;border-top:1.5px solid ${escHtml(b.accentColor)};page-break-inside:avoid;text-align:center;font-family:inherit;">
       <div style="font-weight:800;font-size:9.5pt;color:${escHtml(b.accentColor)};text-transform:uppercase;letter-spacing:0.5px;">${escHtml(hospName)}</div>
-      <div style="font-weight:700;font-size:8.5pt;color:#1e293b;margin-top:2px;">${escHtml(hospTagline)}</div>
-      <div style="font-size:7.5pt;color:#64748b;margin-top:2px;">${escHtml(contact)}</div>
+      ${hospTagline ? `<div style="font-weight:700;font-size:8.5pt;color:#1e293b;margin-top:2px;">${escHtml(hospTagline)}</div>` : ''}
+      ${contact ? `<div style="font-size:7.5pt;color:#64748b;margin-top:2px;">${escHtml(contact)}</div>` : ''}
     </div>
   `;
 }

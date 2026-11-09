@@ -331,7 +331,7 @@ export function CommandPalette({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar pacientes, módulos o acciones rápidas… (⌘K / Ctrl+K)"
+            placeholder=""
             className="flex-1 bg-transparent border-none outline-hidden text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
           />
           {query && (

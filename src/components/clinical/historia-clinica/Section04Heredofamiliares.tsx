@@ -15,7 +15,7 @@ export const Section04Heredofamiliares: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Diabetes mellitus"
           name="ahf_dm"
-          placeholder="NEG / Quién"
+          placeholder=""
           value={data.ahf_dm}
           onChange={(v) => onChangeField('ahf_dm', v)}
           readOnly={readOnly}

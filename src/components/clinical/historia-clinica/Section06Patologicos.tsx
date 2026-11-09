@@ -15,7 +15,7 @@ export const Section06Patologicos: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Cirugías previas"
           name="app_cirugias"
-          placeholder="NEGADAS / cuáles"
+          placeholder=""
           value={data.app_cirugias}
           onChange={(v) => onChangeField('app_cirugias', v)}
           readOnly={readOnly}

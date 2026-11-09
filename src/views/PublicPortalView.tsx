@@ -111,7 +111,7 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
                 maxLength={6}
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                placeholder="Últimos 4 dígitos del folio o teléfono"
+                placeholder=""
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none transition text-center tracking-[0.5em] font-mono text-lg"
                 autoFocus
               />

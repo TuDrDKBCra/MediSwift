@@ -205,20 +205,26 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                   Registrar nueva aseguradora o convenio
                 </h4>
                 <div className="grid sm:grid-cols-2 gap-2">
-                  <input
-                    value={newInsurerName}
-                    onChange={(e) => setNewInsurerName(e.target.value)}
-                    placeholder=""
-                    className={`px-3 py-2 rounded-lg border text-sm ${theme.input}`}
-                    aria-label="Nombre de la nueva aseguradora"
-                  />
-                  <input
-                    value={newInsurerFormat}
-                    onChange={(e) => setNewInsurerFormat(e.target.value)}
-                    placeholder=""
-                    className={`px-3 py-2 rounded-lg border text-sm ${theme.input}`}
-                    aria-label="Nombre del formato inicial"
-                  />
+                  <label className="block">
+                    <span className={`text-[11px] font-bold uppercase block mb-1 ${theme.muted}`}>Nombre de la aseguradora o convenio *</span>
+                    <input
+                      value={newInsurerName}
+                      onChange={(e) => setNewInsurerName(e.target.value)}
+                      placeholder=""
+                      className={`w-full px-3 py-2 rounded-lg border text-sm ${theme.input}`}
+                      aria-label="Nombre de la nueva aseguradora"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={`text-[11px] font-bold uppercase block mb-1 ${theme.muted}`}>Nombre del formato inicial</span>
+                    <input
+                      value={newInsurerFormat}
+                      onChange={(e) => setNewInsurerFormat(e.target.value)}
+                      placeholder=""
+                      className={`w-full px-3 py-2 rounded-lg border text-sm ${theme.input}`}
+                      aria-label="Nombre del formato inicial"
+                    />
+                  </label>
                 </div>
                 <div className="flex justify-end gap-2">
                   <button
@@ -278,7 +284,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h3 className={`font-bold ${theme.text}`}>Formatos — {selected.nombre}</h3>
-                  {selected.id !== 'particular' && (
+                  {selected && (
                     <button
                       type="button"
                       onClick={async () => {

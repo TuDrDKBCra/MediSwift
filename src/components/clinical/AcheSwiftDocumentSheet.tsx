@@ -277,16 +277,16 @@ function Signs({
 
 function Footer() {
   const inst = useActiveInstitution();
+  const name = inst.name || HOSPITAL_NAME || 'MediSwift Clinical Platform';
+  const tagline = inst.tagline || '';
   const address = inst.address ?? HOSPITAL_ADDRESS;
   const phone = inst.phone ?? HOSPITAL_PHONE;
+  const contact = [phone, address].filter(Boolean).join(' · ');
   return (
     <div className="as-footer text-center" style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid #cbd5e1' }}>
-      <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">Hospital Médica de la Ciudad Mexicali</div>
-      <div className="font-semibold text-slate-700 text-[10px] mt-0.5">Cuidamos la vida</div>
-      <div className="text-[9px] text-slate-500 mt-0.5">
-        {phone ? `${phone} · ` : 'Tel. 686 552 5220 · '}
-        {address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.'}
-      </div>
+      <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">{name}</div>
+      {tagline ? <div className="font-semibold text-slate-700 text-[10px] mt-0.5">{tagline}</div> : null}
+      {contact ? <div className="text-[9px] text-slate-500 mt-0.5">{contact}</div> : null}
     </div>
   );
 }
@@ -450,16 +450,16 @@ function NomSigns({
 
 function NomFooter() {
   const inst = useActiveInstitution();
+  const name = inst.name || HOSPITAL_NAME || 'MediSwift Clinical Platform';
+  const tagline = inst.tagline || '';
   const address = inst.address ?? HOSPITAL_ADDRESS;
   const phone = inst.phone ?? HOSPITAL_PHONE;
+  const contact = [phone, address].filter(Boolean).join(' · ');
   return (
     <div className="nom-footer text-center" style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid #cbd5e1' }}>
-      <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">Hospital Médica de la Ciudad Mexicali</div>
-      <div className="font-semibold text-slate-700 text-[10px] mt-0.5">Cuidamos la vida</div>
-      <div className="text-[9px] text-slate-500 mt-0.5">
-        {phone ? `${phone} · ` : 'Tel. 686 552 5220 · '}
-        {address || 'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.'}
-      </div>
+      <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">{name}</div>
+      {tagline ? <div className="font-semibold text-slate-700 text-[10px] mt-0.5">{tagline}</div> : null}
+      {contact ? <div className="text-[9px] text-slate-500 mt-0.5">{contact}</div> : null}
     </div>
   );
 }

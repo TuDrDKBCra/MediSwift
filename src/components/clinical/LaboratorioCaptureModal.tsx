@@ -485,7 +485,7 @@ export function LaboratorioCaptureModal({
                   type="text"
                   value={studyTitle}
                   onChange={(e) => setStudyTitle(e.target.value)}
-                  placeholder="Nombre del panel o estudio de laboratorio"
+                  placeholder=""
                   className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071527] border border-slate-300 dark:border-slate-600 rounded-lg font-bold text-slate-950 dark:text-white focus:ring-2 focus:ring-sky-500"
                 />
               </div>
@@ -498,7 +498,7 @@ export function LaboratorioCaptureModal({
                   type="text"
                   value={sampleType}
                   onChange={(e) => setSampleType(e.target.value)}
-                  placeholder="Tipo de muestra biológica obtenida"
+                  placeholder=""
                   className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071527] border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-sky-500"
                 />
               </div>
@@ -526,7 +526,7 @@ export function LaboratorioCaptureModal({
                     type="text"
                     value={externalLabName}
                     onChange={(e) => setExternalLabName(e.target.value)}
-                    placeholder="Nombre del laboratorio o gabinete externo"
+                    placeholder=""
                     className="px-2.5 py-1 text-xs border border-amber-400 bg-amber-50 dark:bg-amber-950/60 rounded-md text-amber-950 dark:text-amber-200 font-bold focus:outline-none focus:ring-1 focus:ring-amber-500"
                   />
                 </div>
@@ -624,7 +624,7 @@ export function LaboratorioCaptureModal({
                 rows={4}
                 value={autoText}
                 onChange={(e) => setAutoText(e.target.value)}
-                placeholder="Pegue aquí el texto con parámetros, resultados, unidades e intervalos de referencia por renglón"
+                placeholder=""
                 className="w-full p-2.5 text-xs bg-white dark:bg-[#071527] text-slate-900 dark:text-white border border-indigo-300 dark:border-indigo-600 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
               <div className="flex justify-end gap-2">
@@ -717,7 +717,7 @@ export function LaboratorioCaptureModal({
                               onChange={(e) =>
                                 handleUpdateItem(item.id, 'parametro', e.target.value)
                               }
-                              placeholder="Nombre del parámetro analítico"
+                              placeholder=""
                               className="w-full px-2 py-1 text-xs border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-sky-500 rounded bg-transparent focus:bg-white dark:focus:bg-[#071527] font-bold text-slate-900 dark:text-white"
                             />
                           </td>
@@ -731,7 +731,7 @@ export function LaboratorioCaptureModal({
                                 handleUpdateItem(item.id, 'resultado', e.target.value)
                               }
                               disabled={isLockedRow}
-                              placeholder="Valor numérico o resultado"
+                              placeholder=""
                               className={`w-full px-2 py-1 text-xs font-bold rounded ${
                                 isLockedRow
                                   ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 cursor-not-allowed'
@@ -778,7 +778,7 @@ export function LaboratorioCaptureModal({
                               onChange={(e) =>
                                 handleUpdateItem(item.id, 'unidades', e.target.value)
                               }
-                              placeholder="Unidades"
+                              placeholder=""
                               className="w-full px-2 py-1 text-xs border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-sky-500 rounded bg-transparent focus:bg-white dark:focus:bg-[#071527] text-slate-700 dark:text-slate-300 font-medium"
                             />
                           </td>
@@ -792,7 +792,7 @@ export function LaboratorioCaptureModal({
                                 handleUpdateItem(item.id, 'referencia', e.target.value)
                               }
                               disabled={isReferenceLocked}
-                              placeholder="Rango de referencia"
+                              placeholder=""
                               className={`w-full px-2 py-1 text-xs rounded transition-colors ${
                                 isReferenceLocked
                                   ? 'bg-transparent text-slate-600 dark:text-slate-400 border border-transparent font-medium'
@@ -859,7 +859,7 @@ export function LaboratorioCaptureModal({
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Observaciones de la muestra, hallazgos morfológicos, validación de diluciones..."
+                placeholder=""
                 className="w-full p-2.5 text-xs bg-slate-50 dark:bg-[#071527] border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 font-medium"
               />
             </div>

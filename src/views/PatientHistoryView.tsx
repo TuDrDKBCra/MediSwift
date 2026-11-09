@@ -55,7 +55,7 @@ export function PatientHistoryView({ patients, theme, onSelect }: Props) {
           <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${theme.muted}`} strokeWidth={1.75} />
           <input
             type="search"
-            placeholder="Buscar por nombre, folio, aseguradora, póliza, estado…"
+            placeholder=""
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className={`w-full pl-10 pr-3 py-2.5 border rounded-lg min-h-[44px] ${theme.input}`}

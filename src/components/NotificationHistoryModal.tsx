@@ -191,7 +191,7 @@ export function NotificationHistoryModal({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por texto, paciente o sección..."
+              placeholder=""
               className="w-full pl-9 pr-8 py-1.5 text-xs rounded-xl bg-slate-950/70 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition"
             />
             {search && (

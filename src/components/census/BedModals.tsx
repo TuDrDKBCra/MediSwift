@@ -146,7 +146,7 @@ export function BedFormModal({
               <input id="f_label" type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="Código o identificador de cama"
+                placeholder=""
                 required
                 className={`w-full text-xs font-mono font-bold rounded-xl px-3 py-2 border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
               />
@@ -160,7 +160,7 @@ export function BedFormModal({
                 type="text"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="Nombre descriptivo de la cama"
+                placeholder=""
                 required
                 className={`w-full text-xs font-bold rounded-xl px-3 py-2 border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
               />
@@ -193,7 +193,7 @@ export function BedFormModal({
                 type="text"
                 value={room}
                 onChange={(e) => setRoom(e.target.value)}
-                placeholder="Habitación o cubículo asignado"
+                placeholder=""
                 required
                 className={`w-full text-xs font-medium rounded-xl px-3 py-2 border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
               />
@@ -312,7 +312,7 @@ export function BedFormModal({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Condiciones o precauciones requeridas"
+              placeholder=""
               className={`w-full text-xs rounded-xl px-3 py-2 border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
             />
           </div>
@@ -545,7 +545,7 @@ export function AssignPatientModal({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por nombre, folio o aseguradora…"
+            placeholder=""
             className={`w-full pl-9 pr-4 py-2 text-xs rounded-xl border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
           />
         </div>
@@ -769,7 +769,7 @@ export function TransferBedModal({
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Motivo clínico o administrativo del traslado"
+              placeholder=""
               className={`w-full text-xs rounded-xl p-2.5 border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
             />
           </div>
@@ -900,7 +900,7 @@ export function BedStatusModal({
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Detalle de tareas o mantenimiento"
+            placeholder=""
             className={`w-full text-xs rounded-xl px-3 py-2 border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
           />
         </div>

@@ -33,7 +33,7 @@ export function PatientSearchFilters({ theme, filters, insurers, onChange, compa
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input
           type="search"
-          placeholder="Nombre, folio, aseguradora, póliza, siniestro, autorización, diagnóstico…"
+          placeholder=""
           value={filters.query}
           onChange={(e) => patch({ query: e.target.value })}
           className={`w-full text-xs rounded-xl pl-9 pr-9 py-2.5 border min-h-[44px] ${theme.input} focus:ring-2 focus:ring-mdc-teal`}

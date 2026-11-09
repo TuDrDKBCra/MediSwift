@@ -91,7 +91,7 @@ export function PatientSidebar({
         <input
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Buscar folio, nombre…"
+          placeholder=""
           className={`w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-mdc-teal min-h-[44px] ${theme.input}`}
           aria-label="Buscar paciente por folio o nombre"
         />

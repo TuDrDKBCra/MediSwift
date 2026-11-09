@@ -477,7 +477,7 @@ export const ReceptionModal: FC<Props> = ({
                   value={apellidoPaterno}
                   onChange={(e) => handleDiscreteNameChange({ apellidoPaterno: e.target.value })}
                   required
-                  placeholder="Primer apellido"
+                  placeholder=""
                   autoComplete="family-name"
                   className={`mt-1 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
                 />
@@ -492,7 +492,7 @@ export const ReceptionModal: FC<Props> = ({
                   type="text"
                   value={apellidoMaterno}
                   onChange={(e) => handleDiscreteNameChange({ apellidoMaterno: e.target.value })}
-                  placeholder="Segundo apellido (opcional)"
+                  placeholder=""
                   className={`mt-1 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
                 />
               </div>
@@ -510,7 +510,7 @@ export const ReceptionModal: FC<Props> = ({
                   value={primerNombre}
                   onChange={(e) => handleDiscreteNameChange({ primerNombre: e.target.value })}
                   required
-                  placeholder="Nombre de pila"
+                  placeholder=""
                   autoComplete="given-name"
                   className={`mt-1 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
                 />
@@ -525,7 +525,7 @@ export const ReceptionModal: FC<Props> = ({
                   type="text"
                   value={segundoNombre}
                   onChange={(e) => handleDiscreteNameChange({ segundoNombre: e.target.value })}
-                  placeholder="Segundo nombre (opcional)"
+                  placeholder=""
                   autoComplete="additional-name"
                   className={`mt-1 block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
                 />
@@ -548,7 +548,7 @@ export const ReceptionModal: FC<Props> = ({
                   autoComplete="off"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder="Pegar nombre completo o buscar coincidencias..."
+                  placeholder=""
                   role="combobox"
                   aria-autocomplete="list"
                   aria-expanded={matches.length > 0 && !linkedPatient}
@@ -689,7 +689,7 @@ export const ReceptionModal: FC<Props> = ({
               maxLength={18}
               value={curp}
               onChange={(e) => handleCurpChange(e.target.value)}
-              placeholder="18 caracteres alfanuméricos en mayúsculas"
+              placeholder=""
               autoComplete="off"
               spellCheck={false}
               className={`mt-1 font-mono uppercase tracking-wider block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
@@ -737,7 +737,7 @@ export const ReceptionModal: FC<Props> = ({
                 value={edad}
                 onChange={(e) => setEdad(e.target.value)}
                 theme={theme}
-                placeholder="Años (si no hay fecha de nacimiento)"
+                placeholder=""
               />
             )}
           </div>
@@ -886,7 +886,7 @@ export const ReceptionModal: FC<Props> = ({
             value={mecanismo}
             onChange={(e) => setMecanismo(e.target.value)}
             theme={theme}
-            placeholder="Mecanismo o causa de la lesión…"
+            placeholder=""
           />
 
           <label className="flex items-start gap-3 cursor-pointer" aria-label="Paciente hospitalizado">

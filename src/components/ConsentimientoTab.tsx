@@ -291,7 +291,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             onChange={(e) => patch({ clues: e.target.value })}
             theme={theme}
             readOnly={readOnly}
-            placeholder="Opcional"
+            placeholder=""
           />
         </div>
 
@@ -304,7 +304,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             theme={theme}
             readOnly={readOnly}
             required
-            placeholder="Procedimiento clínico o quirúrgico a autorizar"
+            placeholder=""
           />
         </div>
 
@@ -317,7 +317,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             theme={theme}
             rows={2}
             readOnly={readOnly}
-            placeholder="Beneficios esperados del acto…"
+            placeholder=""
           />
           <TextArea
             label="Riesgos Inherentes y Posibles Complicaciones"
@@ -327,7 +327,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             theme={theme}
             rows={2}
             readOnly={readOnly}
-            placeholder="Riesgos inherentes y posibles complicaciones…"
+            placeholder=""
           />
           <TextArea
             label="Procedimientos Alternativos"
@@ -337,7 +337,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             theme={theme}
             rows={1}
             readOnly={readOnly}
-            placeholder="Opcional: alternativas viables…"
+            placeholder=""
           />
           <TextArea
             label="Plan ante Contingencias o Urgencias Intraoperatorias"
@@ -347,7 +347,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             theme={theme}
             rows={1}
             readOnly={readOnly}
-            placeholder="Opcional: conducta ante contingencias derivadas…"
+            placeholder=""
           />
         </div>
 
@@ -381,7 +381,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             onChange={(e) => patch({ parentesco: e.target.value })}
             theme={theme}
             readOnly={readOnly}
-            placeholder="Vínculo o parentesco legal"
+            placeholder=""
           />
         </div>
 
@@ -393,7 +393,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             onChange={(e) => patch({ testigo1: e.target.value })}
             theme={theme}
             readOnly={readOnly}
-            placeholder="Nombre completo y parentesco"
+            placeholder=""
           />
           <Input
             label="Testigo 2 (opcional)"
@@ -402,7 +402,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             onChange={(e) => patch({ testigo2: e.target.value })}
             theme={theme}
             readOnly={readOnly}
-            placeholder="Nombre completo y parentesco"
+            placeholder=""
           />
         </div>
 

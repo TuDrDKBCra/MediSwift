@@ -2311,7 +2311,7 @@ export function HistoriaClinicaSuite(props: Props) {
                           type="text"
                           value={addendumText}
                           onChange={(e) => setAddendumText(e.target.value)}
-                          placeholder="Escribir adenda clínica (no modifica el texto original cerrado)…"
+                          placeholder=""
                           className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                         />
                         <button

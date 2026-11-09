@@ -132,7 +132,7 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
               if (query.trim().length >= 2) setOpen(true);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Escriba código CIE-10 o descripción clínica…"
+            placeholder=""
             className={`w-full px-4 py-3 pr-10 border rounded-xl text-sm font-medium focus:ring-2 focus:ring-mdc-teal min-h-[44px] ${theme.input}`}
             autoComplete="off"
             aria-autocomplete="list"

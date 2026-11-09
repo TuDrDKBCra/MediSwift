@@ -54,7 +54,7 @@ export function ChangePasswordModal({ theme, onClose, onSubmit }: Props) {
           <input
             required
             type="password"
-            placeholder="Contraseña actual"
+            placeholder=""
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
             className={`w-full px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
@@ -64,7 +64,7 @@ export function ChangePasswordModal({ theme, onClose, onSubmit }: Props) {
             required
             type="password"
             minLength={6}
-            placeholder="Nueva contraseña"
+            placeholder=""
             value={next}
             onChange={(e) => setNext(e.target.value)}
             className={`w-full px-3 py-2 border rounded min-h-[44px] ${theme.input}`}
@@ -74,7 +74,7 @@ export function ChangePasswordModal({ theme, onClose, onSubmit }: Props) {
             required
             type="password"
             minLength={6}
-            placeholder="Confirmar nueva contraseña"
+            placeholder=""
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             className={`w-full px-3 py-2 border rounded min-h-[44px] ${theme.input}`}

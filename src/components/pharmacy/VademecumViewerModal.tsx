@@ -47,7 +47,7 @@ export function VademecumViewerModal({ theme, onClose, onSelectDrug }: Props) {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar fármaco o categoría…"
+                placeholder=""
                 className={`w-full pl-9 pr-3 py-2 text-xs border rounded-xl ${theme.input}`}
               />
             </div>

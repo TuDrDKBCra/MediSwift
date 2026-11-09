@@ -295,7 +295,7 @@ export function PdfFormFieldEditor({
               className={`mt-1 w-full min-h-[36px] rounded-lg border px-2 ${theme.input}`}
               value={add.name}
               onChange={(e) => setAdd((a) => ({ ...a, name: e.target.value }))}
-              placeholder="tratamiento"
+              placeholder=""
             />
           </label>
           <label className="text-[10px] font-bold uppercase">

@@ -1577,7 +1577,7 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                   type="password"
                   value={apiKey}
                   onChange={(e) => handleApiKeyChange(e.target.value)}
-                  placeholder="Gemini API Key..."
+                  placeholder=""
                   className="w-full bg-transparent border-none text-cyan-300 text-xs outline-none placeholder:text-slate-600 font-mono"
                 />
               </div>
@@ -1640,7 +1640,7 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                     type="text"
                     value={obsA}
                     onChange={(e) => setObsA(e.target.value)}
-                    placeholder="Vía aérea: Tráquea central, carina, bronquios..."
+                    placeholder=""
                     className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -1653,7 +1653,7 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                     type="text"
                     value={obsB}
                     onChange={(e) => setObsB(e.target.value)}
-                    placeholder="Pulmones: Parénquima, pleura, senos costofrénicos..."
+                    placeholder=""
                     className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -1666,7 +1666,7 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                     type="text"
                     value={obsC}
                     onChange={(e) => setObsC(e.target.value)}
-                    placeholder="Silueta cardíaca: ICT medido, contornos, aorta..."
+                    placeholder=""
                     className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -1679,7 +1679,7 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                     type="text"
                     value={obsD}
                     onChange={(e) => setObsD(e.target.value)}
-                    placeholder="Marco óseo: Arcos costales, clavículas, columna..."
+                    placeholder=""
                     className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -1692,7 +1692,7 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                     type="text"
                     value={obsE}
                     onChange={(e) => setObsE(e.target.value)}
-                    placeholder="Otros: Dispositivos, catéteres, aire diafragmático..."
+                    placeholder=""
                     className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
@@ -1705,7 +1705,7 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                     rows={2}
                     value={conclusion}
                     onChange={(e) => setConclusion(e.target.value)}
-                    placeholder="Juicio radiológico comparativo vs placa de referencia..."
+                    placeholder=""
                     className="w-full bg-slate-800/90 border border-slate-700 text-slate-100 rounded-lg p-2 text-xs outline-none focus:border-cyan-500 leading-relaxed resize-none"
                   />
                 </div>

@@ -367,7 +367,7 @@
       const uniInput = document.createElement('input');
       uniInput.name = 'med_universidad';
       uniInput.type = 'text';
-      uniInput.placeholder = 'Universidad de egreso';
+      uniInput.placeholder = '';
       uniInput.style.cssText = nameInput.getAttribute('style') || 'width:100%;';
       const afterCed = panel.querySelector('[name="med_cedula"]');
       if (afterCed && afterCed.parentElement) {
@@ -473,11 +473,11 @@
         '<div style="font-weight:800;font-size:12px;color:#0369a1;margin-bottom:8px;">Agregar médico</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
         '<div><label style="font-size:11px;font-weight:700;">Nombre completo *</label>' +
-        '<input id="med_new_nombre" type="text" placeholder="Dr. / Dra. …" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
+        '<input id="med_new_nombre" type="text" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
         '<div><label style="font-size:11px;font-weight:700;">Cédula profesional *</label>' +
-        '<input id="med_new_cedula" type="text" placeholder="Cédula profesional" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
+        '<input id="med_new_cedula" type="text" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
         '<div><label style="font-size:11px;font-weight:700;">Universidad de egreso</label>' +
-        '<input id="med_new_uni" type="text" placeholder="Opcional" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
+        '<input id="med_new_uni" type="text" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
         '<div><label style="font-size:11px;font-weight:700;">Carácter / especialidad</label>' +
         '<input id="med_new_caracter" type="text" value="Médico General" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
         '</div>' +

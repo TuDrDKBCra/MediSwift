@@ -728,7 +728,7 @@ export const FinanzasTab = ({
                     montoInicial: parseFloat(e.target.value) || 0,
                   })
                 }
-                placeholder="0.00"
+                placeholder=""
                 disabled={fieldsLocked}
                 className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
               />
@@ -746,7 +746,7 @@ export const FinanzasTab = ({
                     numeroAutorizacion: e.target.value,
                   })
                 }
-                placeholder="Número o clave de autorización"
+                placeholder=""
                 disabled={fieldsLocked}
                 className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
               />
@@ -820,7 +820,7 @@ export const FinanzasTab = ({
                         descuentoMonto: 0,
                       })
                     }
-                    placeholder="Porcentaje de descuento"
+                    placeholder=""
                     disabled={fieldsLocked}
                     className={`w-full p-2 rounded-lg border text-xs font-bold ${theme.input}`}
                   />
@@ -839,7 +839,7 @@ export const FinanzasTab = ({
                         descuentoPorcentaje: 0,
                       })
                     }
-                    placeholder="Monto en moneda nacional"
+                    placeholder=""
                     disabled={fieldsLocked}
                     className={`w-full p-2 rounded-lg border text-xs font-bold ${theme.input}`}
                   />
@@ -956,7 +956,7 @@ export const FinanzasTab = ({
                       <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
                       <input
                         type="text"
-                        placeholder="Buscar en tabulador oficial..."
+                        placeholder=""
                         value={tabuladorSearch}
                         onChange={(e) => setTabuladorSearch(e.target.value)}
                         className={`w-full pl-8 p-1.5 rounded-lg border text-xs font-medium ${theme.input}`}
@@ -1002,7 +1002,7 @@ export const FinanzasTab = ({
                     <div className="sm:col-span-5 min-w-0">
                       <input
                         type="text"
-                        placeholder="Concepto o descripción..."
+                        placeholder=""
                         value={newCharge.concepto}
                         onChange={(e) => setNewCharge({ ...newCharge, concepto: e.target.value })}
                         onKeyDown={(e) => {
@@ -1018,7 +1018,7 @@ export const FinanzasTab = ({
                       <input
                         type="number"
                         min="1"
-                        placeholder="Cant."
+                        placeholder=""
                         value={newCharge.cantidad}
                         onChange={(e) => setNewCharge({ ...newCharge, cantidad: e.target.value })}
                         className={`w-full p-2 rounded-lg border text-xs text-center ${theme.input}`}
@@ -1028,7 +1028,7 @@ export const FinanzasTab = ({
                       <input
                         type="number"
                         step="any"
-                        placeholder="Precio Unitario $"
+                        placeholder=""
                         value={newCharge.precioUnitario || newCharge.monto}
                         onChange={(e) =>
                           setNewCharge({
@@ -1252,14 +1252,14 @@ export const FinanzasTab = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="text"
-                        placeholder="Referencia o clave de rastreo bancario..."
+                        placeholder=""
                         value={newPayment.concepto}
                         onChange={(e) => setNewPayment({ ...newPayment, concepto: e.target.value })}
                         className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
                       />
                       <input
                         type="text"
-                        placeholder="Nombre de Cajero / Usuario"
+                        placeholder=""
                         value={newPayment.cajero || currentCashier}
                         onChange={(e) => setNewPayment({ ...newPayment, cajero: e.target.value })}
                         className={`w-full p-2 rounded-lg border text-xs ${theme.input}`}
@@ -1272,7 +1272,7 @@ export const FinanzasTab = ({
                         <input
                           type="number"
                           step="any"
-                          placeholder="Monto a abonar $"
+                          placeholder=""
                           value={newPayment.monto}
                           onChange={(e) => setNewPayment({ ...newPayment, monto: e.target.value })}
                           className={`w-full p-2 rounded-lg border text-xs font-bold ${theme.input}`}
@@ -1373,7 +1373,7 @@ export const FinanzasTab = ({
                   min="0"
                   value={finanzas.deducible || ''}
                   onChange={(e) => handleUpdateParameter({ deducible: parseFloat(e.target.value) || 0 })}
-                  placeholder="0.00"
+                  placeholder=""
                   disabled={fieldsLocked}
                   className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
                 />
@@ -1391,7 +1391,7 @@ export const FinanzasTab = ({
                   onChange={(e) =>
                     handleUpdateParameter({ coaseguroPorcentaje: parseFloat(e.target.value) || 0 })
                   }
-                  placeholder="Porcentaje de coaseguro"
+                  placeholder=""
                   disabled={fieldsLocked}
                   className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
                 />
@@ -1408,7 +1408,7 @@ export const FinanzasTab = ({
                   onChange={(e) =>
                     handleUpdateParameter({ topeCoaseguro: parseFloat(e.target.value) || 0 })
                   }
-                  placeholder="Monto tope en moneda nacional"
+                  placeholder=""
                   disabled={fieldsLocked}
                   className={`w-full p-2.5 rounded-lg border text-sm font-bold ${theme.input}`}
                 />
@@ -1650,7 +1650,7 @@ export const FinanzasTab = ({
                       descuento: parseFloat(e.target.value) || 0,
                     })
                   }
-                  placeholder="0.00"
+                  placeholder=""
                   className={`w-full p-2.5 rounded-lg border text-xs font-bold ${theme.input}`}
                 />
               </div>
@@ -1847,7 +1847,7 @@ export const FinanzasTab = ({
                     <input
                       type="number"
                       step="any"
-                      placeholder="Ingrese lo contado..."
+                      placeholder=""
                       value={efectivoContado}
                       onChange={(e) => setEfectivoContado(e.target.value)}
                       className={`w-full p-2 rounded-lg border text-xs font-mono font-black ${theme.input} focus:ring-2 focus:ring-emerald-500`}

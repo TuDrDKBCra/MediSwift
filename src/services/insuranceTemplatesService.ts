@@ -136,16 +136,37 @@ export function subscribeInsuranceTemplates(
   );
 }
 
+const DELETED_TPL_STORAGE_KEY = 'mediswift_deleted_template_ids';
+const SEEDED_TPL_FLAG_KEY = 'mediswift_insurance_templates_seeded';
+
+function getDeletedTemplateIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DELETED_TPL_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
 export async function ensureInsuranceTemplateSeed(): Promise<void> {
   const snap = await getDocs(col());
+  const deletedSet = getDeletedTemplateIds();
+  const alreadySeeded = (() => {
+    try { return localStorage.getItem(SEEDED_TPL_FLAG_KEY) === '1'; } catch { return false; }
+  })();
   if (snap.empty) {
-    const seeds = buildSeedInsuranceTemplates();
+    if (alreadySeeded || deletedSet.size > 0) return;
+    const seeds = buildSeedInsuranceTemplates().filter((t) => !deletedSet.has(t.id));
     await Promise.all(seeds.map((t) => setDoc(doc(db, INSURANCE_TEMPLATES_COLLECTION, t.id), stripUndefined(t))));
+    try { localStorage.setItem(SEEDED_TPL_FLAG_KEY, '1'); } catch {}
     return;
   }
-  // Depurar plantillas no autorizadas que pudieran quedar en Firestore
+  try { localStorage.setItem(SEEDED_TPL_FLAG_KEY, '1'); } catch {}
+  // Depurar plantillas no autorizadas o eliminadas que pudieran quedar en Firestore
   const unwanted = ['banorte_informe', 'metlife_informe', 'axa_informe', 'gnp_gastos_medicos', 'monterrey_informe', 'inbursa_informe', 'pemex_informe'];
-  const toDelete = snap.docs.filter((d) => unwanted.includes(d.id));
+  const toDelete = snap.docs.filter((d) => unwanted.includes(d.id) || deletedSet.has(d.id));
   if (toDelete.length > 0) {
     await Promise.all(toDelete.map((d) => deleteDoc(d.ref)));
   }
@@ -163,6 +184,12 @@ export async function saveInsuranceTemplate(template: InsuranceTemplate): Promis
 }
 
 export async function deleteInsuranceTemplate(id: string): Promise<void> {
+  try {
+    const set = getDeletedTemplateIds();
+    set.add(id);
+    localStorage.setItem(DELETED_TPL_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    localStorage.setItem(SEEDED_TPL_FLAG_KEY, '1');
+  } catch {}
   await deleteDoc(doc(db, INSURANCE_TEMPLATES_COLLECTION, id));
 }
 

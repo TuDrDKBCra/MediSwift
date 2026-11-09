@@ -145,9 +145,9 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
     name: 'MediSwift Clinical Platform',
     logoUrl: '/logo-mediswift.png',
     templateId: 'hc',
-    address: 'Consultorio Médico Especializado',
+    address: '',
     phone: '',
-    tagline: 'Expediente Clínico Oficial',
+    tagline: '',
   },
 ];
 
@@ -613,7 +613,7 @@ class ClinicalInstitutionService {
       templateId: cleanTemplate,
       address: (input.address ?? '').trim(),
       phone: (input.phone ?? '').trim(),
-      tagline: (input.tagline ?? 'Expediente Clínico Oficial').trim(),
+      tagline: (input.tagline ?? '').trim(),
       ...(input.clues !== undefined ? { clues: input.clues.trim() } : {}),
       ...(input.oid !== undefined ? { oid: input.oid.trim() } : {}),
       ...(input.licenciaSanitaria !== undefined ? { licenciaSanitaria: input.licenciaSanitaria.trim() } : {}),
@@ -704,12 +704,18 @@ class ClinicalInstitutionService {
         window.dispatchEvent(
           new CustomEvent('mediswift_branding_updated', {
             detail: {
-              id: activeId,
+              id: normalizeSwiftTenantId(activeId),
               name: activeInst.name,
               logoUrl: activeInst.logoUrl,
               tagline: activeInst.tagline,
               address: activeInst.address,
               phone: activeInst.phone,
+              clues: activeInst.clues,
+              oid: activeInst.oid,
+              licenciaSanitaria: activeInst.licenciaSanitaria,
+              responsableSanitario: activeInst.responsableSanitario,
+              cedulaResponsable: activeInst.cedulaResponsable,
+              rfc: activeInst.rfc,
             },
           }),
         );

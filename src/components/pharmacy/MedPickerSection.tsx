@@ -148,7 +148,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           disabled={readOnly}
-          placeholder="Buscar por nombre genérico/comercial, código o presentación…"
+          placeholder=""
           className={`w-full pl-10 pr-9 py-2.5 border rounded-xl text-sm transition focus:ring-2 focus:ring-mdc-teal focus:border-mdc-teal ${theme.input}`}
         />
         {search && (
@@ -322,7 +322,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
                     type="number"
                     value={pedDoseMgKg}
                     onChange={(e) => setPedDoseMgKg(e.target.value)}
-                    placeholder="Dosis mg/kg/día"
+                    placeholder=""
                     className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                   />
                 </div>
@@ -332,7 +332,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
                     type="number"
                     value={pedConcentrationMg}
                     onChange={(e) => setPedConcentrationMg(e.target.value)}
-                    placeholder="Miligramos"
+                    placeholder=""
                     className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                   />
                 </div>
@@ -342,7 +342,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
                     type="number"
                     value={pedConcentrationMl}
                     onChange={(e) => setPedConcentrationMl(e.target.value)}
-                    placeholder="Mililitros"
+                    placeholder=""
                     className="w-full text-xs p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                   />
                 </div>

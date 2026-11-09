@@ -629,7 +629,7 @@
           '</button>' +
         '</div>' +
         '<div class="afd-search-bar">' +
-          '<input type="text" id="afd_search_input" placeholder="Buscar por medicamento, código, presentación o insumo…" oninput="AcheFarmacia.filterDrawer()">' +
+          '<input type="text" id="afd_search_input" placeholder="" oninput="AcheFarmacia.filterDrawer()">' +
         '</div>' +
         '<div class="afd-categories" id="afd_categories_bar">' +
           // Categorías dinámicas
@@ -667,7 +667,7 @@
             '<label class="apm-label">Posología sugerida (haga clic para seleccionar o edite libremente):</label>' +
             '<div class="apm-chips" id="apm_posology_chips"></div>' +
             '<label class="apm-label" style="margin-top:10px;">Instrucciones / Posología final:</label>' +
-            '<textarea id="apm_posology_text" rows="2" class="apm-textarea" placeholder="Dosis, vía de administración, frecuencia y duración"></textarea>' +
+            '<textarea id="apm_posology_text" rows="2" class="apm-textarea" placeholder=""></textarea>' +
           '</div>' +
           '<div id="apm_supply_group" style="display:none;">' +
             '<label class="apm-label">Indicación o destino del insumo / material:</label>' +
@@ -925,7 +925,7 @@
       bar.innerHTML =
         '<div class="arb-search-box">' +
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-          '<input type="text" class="arb-quick-input" placeholder="🔍 Escriba nombre de medicamento o insumo en stock…" data-target="' + tgt.id + '">' +
+          '<input type="text" class="arb-quick-input" placeholder="" data-target="' + tgt.id + '">' +
           '<div class="arb-dropdown" style="display:none;"></div>' +
         '</div>' +
         '<button type="button" class="arb-btn-drawer" onclick="AcheFarmacia.openDrawer(\'' + tgt.id + '\')">' +

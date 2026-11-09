@@ -223,7 +223,7 @@ export function InterpretacionImagenModal({
                 type="text"
                 value={estudio}
                 onChange={(e) => setEstudio(e.target.value)}
-                placeholder="Nombre del estudio radiológico realizado..."
+                placeholder=""
                 className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-xs"
               />
             </div>
@@ -237,7 +237,7 @@ export function InterpretacionImagenModal({
                 type="text"
                 value={tecnica}
                 onChange={(e) => setTecnica(e.target.value)}
-                placeholder="Proyección, técnica y protocolo de adquisición..."
+                placeholder=""
                 className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium text-xs"
               />
             </div>
@@ -253,7 +253,7 @@ export function InterpretacionImagenModal({
               rows={6}
               value={hallazgos}
               onChange={(e) => setHallazgos(e.target.value)}
-              placeholder="Describa sistemáticamente las estructuras anatómicas exploradas, densidades, simetría, presencia o ausencia de lesiones..."
+              placeholder=""
               className="w-full p-3.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-normal text-xs leading-relaxed focus:ring-2 focus:ring-cyan-500 outline-none"
             />
           </div>
@@ -268,7 +268,7 @@ export function InterpretacionImagenModal({
               rows={3}
               value={conclusion}
               onChange={(e) => setConclusion(e.target.value)}
-              placeholder="Juicio radiológico concluyente e impresión diagnóstica formal."
+              placeholder=""
               className="w-full p-3 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/50 dark:bg-blue-950/20 font-bold text-xs text-blue-950 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
@@ -286,7 +286,7 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoNombre}
                   onChange={(e) => setRadiologoNombre(e.target.value)}
-                  placeholder="Título y nombre completo del médico radiólogo"
+                  placeholder=""
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                 />
               </div>
@@ -296,7 +296,7 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoCedula}
                   onChange={(e) => setRadiologoCedula(e.target.value)}
-                  placeholder="Número oficial de cédula profesional"
+                  placeholder=""
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
                 />
               </div>
@@ -306,7 +306,7 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoEspecialidad}
                   onChange={(e) => setRadiologoEspecialidad(e.target.value)}
-                  placeholder="Especialidad médica y cédula de especialidad"
+                  placeholder=""
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium"
                 />
               </div>

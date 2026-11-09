@@ -1972,7 +1972,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </label>
                 <input
                   type="text"
-                  placeholder="Identificador del proyecto en Google Cloud / Firebase"
+                  placeholder=""
                   value={editingTenant.database.customConfig?.projectId || ''}
                   onChange={(e) =>
                     setEditingTenant({

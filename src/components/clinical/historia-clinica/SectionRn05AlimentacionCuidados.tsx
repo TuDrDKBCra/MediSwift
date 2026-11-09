@@ -35,7 +35,7 @@ export const SectionRn05AlimentacionCuidados: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Primera micción / meconio"
           name="rn_orina_mec"
-          placeholder="Presente / No · horas de vida"
+          placeholder=""
           value={data.rn_orina_mec}
           onChange={(v) => onChangeField('rn_orina_mec', v)}
           readOnly={readOnly}
@@ -47,7 +47,7 @@ export const SectionRn05AlimentacionCuidados: React.FC<BaseSectionProps> = ({
           name="rn_cuidados"
           type="textarea"
           minRows={1}
-          placeholder="Alojamiento conjunto madre-hijo / termorregulación en cuna térmica / cuidados del cordón umbilical…"
+          placeholder=""
           value={data.rn_cuidados}
           onChange={(v) => onChangeField('rn_cuidados', v)}
           readOnly={readOnly}

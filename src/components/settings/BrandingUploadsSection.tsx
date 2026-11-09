@@ -851,7 +851,7 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
               inputMode="url"
               value={webUrl}
               onChange={(e) => setWebUrl(e.target.value)}
-              placeholder="URL web completa de la imagen (HTTPS)"
+              placeholder=""
               className={`w-full min-h-[44px] px-3 rounded-xl border text-sm ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
             />
           </div>
@@ -882,7 +882,7 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
               required={webKind === 'logo'}
               aria-required={webKind === 'logo' ? true : undefined}
               className={`w-full min-h-[44px] px-3 rounded-xl border text-sm ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
-              placeholder="Descripción"
+              placeholder=""
             />
           </div>
           {webKind === 'logo' && hospitals.length > 0 && (
@@ -967,7 +967,7 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
               value={faviconDomain}
               onChange={(e) => setFaviconDomain(e.target.value)}
               disabled={!canEdit}
-              placeholder="Dominio web institucional sin protocolo"
+              placeholder=""
               className={`flex-1 min-h-[44px] px-3 rounded-xl border text-sm ${theme.border} ${theme.panelAlt} ${theme.text} focus:outline-none focus-visible:ring-2 focus-visible:ring-mdc-blue`}
               aria-label="Dominio para favicon"
             />

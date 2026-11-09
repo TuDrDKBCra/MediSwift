@@ -495,7 +495,7 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
                               <div className="sm:col-span-4">
                                 <input
                                   type="text"
-                                  placeholder="Tiempo de evolución"
+                                  placeholder=""
                                   value={evolVal}
                                   disabled={readOnly}
                                   onChange={(e) => handleEvolChange(sys, chk, e.target.value)}
@@ -505,7 +505,7 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
                               <div className="sm:col-span-5">
                                 <input
                                   type="text"
-                                  placeholder="Características y semiología"
+                                  placeholder=""
                                   value={detVal}
                                   disabled={readOnly}
                                   onChange={(e) => handleDetailChange(sys, chk, e.target.value)}
@@ -523,7 +523,7 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
                       <AutoExpandTextarea
                         className="as-val as-sys-textarea flex-1"
                         name={String(sys.detailKey)}
-                        placeholder="Detalle / NEGADO"
+                        placeholder=""
                         value={detailValue}
                         onChange={(e) => onChangeField(sys.detailKey, e.target.value)}
                         minRows={1}

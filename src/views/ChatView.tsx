@@ -283,7 +283,7 @@ export function ChatView({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
-                placeholder="Escriba un mensaje o respuesta…"
+                placeholder=""
                 className={`flex-1 px-3 py-2 rounded-lg border text-sm ${theme.input}`}
               />
               <button
@@ -324,13 +324,13 @@ export function ChatView({
             <input
               value={annTitle}
               onChange={(e) => setAnnTitle(e.target.value)}
-              placeholder="Título del anuncio"
+              placeholder=""
               className={`w-full px-2 py-1.5 border rounded text-sm ${theme.input}`}
             />
             <textarea
               value={annBody}
               onChange={(e) => setAnnBody(e.target.value)}
-              placeholder="Mensaje para todo el hospital…"
+              placeholder=""
               rows={3}
               className={`w-full px-2 py-1.5 border rounded text-sm ${theme.input}`}
             />

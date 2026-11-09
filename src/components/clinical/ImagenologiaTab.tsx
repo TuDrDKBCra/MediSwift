@@ -183,7 +183,7 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
             onChange={handleChange}
             theme={theme}
             rows={3}
-            placeholder="Proyecciones especiales, portátil, medio de contraste o datos clínicos adicionales…"
+            placeholder=""
             readOnly={fieldsLocked}
           />
 

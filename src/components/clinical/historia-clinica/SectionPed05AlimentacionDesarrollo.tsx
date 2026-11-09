@@ -19,7 +19,7 @@ export const SectionPed05AlimentacionDesarrollo: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Alimentación actual"
           name="ped_alimentacion"
-          placeholder="Seno materno / Fórmula / Mixta / Sólidos"
+          placeholder=""
           value={data.ped_alimentacion}
           onChange={(v) => onChangeField('ped_alimentacion', v)}
           readOnly={readOnly}
@@ -28,7 +28,7 @@ export const SectionPed05AlimentacionDesarrollo: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Destete / ablactación"
           name="ped_ablactacion"
-          placeholder="Edad de inicio de sólidos"
+          placeholder=""
           value={data.ped_ablactacion}
           onChange={(v) => onChangeField('ped_ablactacion', v)}
           readOnly={readOnly}
@@ -40,7 +40,7 @@ export const SectionPed05AlimentacionDesarrollo: React.FC<BaseSectionProps> = ({
           name="ped_desarrollo"
           type="textarea"
           minRows={1}
-          placeholder="Sostén cefálico, sedestación, marcha, lenguaje, control de esfínteres…"
+          placeholder=""
           value={data.ped_desarrollo}
           onChange={(v) => onChangeField('ped_desarrollo', v)}
           readOnly={readOnly}
@@ -49,7 +49,7 @@ export const SectionPed05AlimentacionDesarrollo: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Escolaridad / guardería"
           name="ped_escuela"
-          placeholder="Guardería / preescolar / primaria"
+          placeholder=""
           value={data.ped_escuela}
           onChange={(v) => onChangeField('ped_escuela', v)}
           readOnly={readOnly}
@@ -58,7 +58,7 @@ export const SectionPed05AlimentacionDesarrollo: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Sueño / conducta"
           name="ped_sueno"
-          placeholder="Patrón de sueño, conducta habitual"
+          placeholder=""
           value={data.ped_sueno}
           onChange={(v) => onChangeField('ped_sueno', v)}
           readOnly={readOnly}

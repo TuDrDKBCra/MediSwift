@@ -28,7 +28,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Lugar del nacimiento"
           name="rn_lugar"
-          placeholder="Hospital / Quirófano / Toco-cirugía…"
+          placeholder=""
           value={data.rn_lugar}
           onChange={(v) => onChangeField('rn_lugar', v)}
           readOnly={readOnly}
@@ -53,7 +53,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Presentación"
           name="rn_presentacion"
-          placeholder="Cefálica / Podálica / Pélvica…"
+          placeholder=""
           value={data.rn_presentacion}
           onChange={(v) => onChangeField('rn_presentacion', v)}
           readOnly={readOnly}
@@ -62,7 +62,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Líquido amniótico"
           name="rn_la"
-          placeholder="Claro / Meconial fluido / Meconial espeso…"
+          placeholder=""
           value={data.rn_la}
           onChange={(v) => onChangeField('rn_la', v)}
           readOnly={readOnly}
@@ -71,7 +71,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Edad gestacional (sem + días)"
           name="rn_eg"
-          placeholder="Semanas + días"
+          placeholder=""
           value={data.rn_eg}
           onChange={(v) => onChangeField('rn_eg', v)}
           readOnly={readOnly}
@@ -80,7 +80,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Peso al nacer (g)"
           name="rn_peso"
-          placeholder="Gramos"
+          placeholder=""
           value={data.rn_peso}
           onChange={(v) => onChangeField('rn_peso', v)}
           readOnly={readOnly}
@@ -89,7 +89,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Longitud al nacer (cm)"
           name="rn_talla"
-          placeholder="cm"
+          placeholder=""
           value={data.rn_talla}
           onChange={(v) => onChangeField('rn_talla', v)}
           readOnly={readOnly}
@@ -98,7 +98,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Perímetro cefálico (cm)"
           name="rn_pc"
-          placeholder="cm"
+          placeholder=""
           value={data.rn_pc}
           onChange={(v) => onChangeField('rn_pc', v)}
           readOnly={readOnly}

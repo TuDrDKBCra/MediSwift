@@ -316,7 +316,7 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar cama por código, nombre, cubículo o paciente asignado…"
+              placeholder=""
               className={`w-full pl-9 pr-4 py-2 text-xs rounded-xl border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
             />
             {searchQuery && (

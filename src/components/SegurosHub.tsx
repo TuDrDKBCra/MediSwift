@@ -151,7 +151,7 @@ export function SegurosHub({
                   type="search"
                   value={pickerQuery}
                   onChange={(e) => setPickerQuery(e.target.value)}
-                  placeholder="Nombre o folio…"
+                  placeholder=""
                   className={`w-full p-2 rounded-xl border text-xs font-semibold min-h-[40px] ${theme.input}`}
                 />
               </div>

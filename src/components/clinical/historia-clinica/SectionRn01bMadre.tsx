@@ -27,7 +27,7 @@ export const SectionRn01bMadre: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Edad materna"
           name="rn_madre_edad"
-          placeholder="Años"
+          placeholder=""
           value={data.rn_madre_edad}
           onChange={(v) => onChangeField('rn_madre_edad', v)}
           readOnly={readOnly}
@@ -36,7 +36,7 @@ export const SectionRn01bMadre: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Gesta / Para / Abortos / Cesáreas"
           name="rn_gesta"
-          placeholder="G P A C"
+          placeholder=""
           value={data.rn_gesta}
           onChange={(v) => onChangeField('rn_gesta', v)}
           readOnly={readOnly}
@@ -45,7 +45,7 @@ export const SectionRn01bMadre: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Grupo y Rh materno"
           name="rn_madre_grupo"
-          placeholder="Grupo y Rh"
+          placeholder=""
           value={data.rn_madre_grupo}
           onChange={(v) => onChangeField('rn_madre_grupo', v)}
           readOnly={readOnly}
@@ -69,7 +69,7 @@ export const SectionRn01bMadre: React.FC<BaseSectionProps> = ({
         <AcheField
           label="Patologías maternas"
           name="rn_madre_pat"
-          placeholder="DMG, preeclampsia, ITU, corioamnionitis…"
+          placeholder=""
           value={data.rn_madre_pat}
           onChange={(v) => onChangeField('rn_madre_pat', v)}
           readOnly={readOnly}
@@ -79,7 +79,7 @@ export const SectionRn01bMadre: React.FC<BaseSectionProps> = ({
           full
           label="Medicamentos / exposiciones en el embarazo"
           name="rn_madre_meds"
-          placeholder="Inductores de madurez, antibióticos, suplementos…"
+          placeholder=""
           value={data.rn_madre_meds}
           onChange={(v) => onChangeField('rn_madre_meds', v)}
           readOnly={readOnly}

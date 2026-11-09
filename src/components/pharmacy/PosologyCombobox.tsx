@@ -61,7 +61,7 @@ export function PosologyCombobox({ theme, value, onChange, disabled }: Props) {
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        placeholder="Escriba para filtrar o ingrese posología manual…"
+        placeholder=""
         className={`w-full px-3 py-2.5 border rounded-lg text-sm min-h-[44px] ${theme.input}`}
       />
       {open && !disabled && (options.length > 0 || showCustom) && (
