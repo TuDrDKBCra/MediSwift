@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
+import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import type { PharmacyRequest, PharmacyRequestItem, RequestArea } from '../types/pharmacy';
 import type { UserRole } from '../types/auth';
 import { tenantService } from '../services/tenantService';
@@ -46,36 +47,70 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
     const tenant = tenantService.getActiveTenant();
     const currentTenantId = tenant.id;
     const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+    let cancelled = false;
+    let bridgeUnsub: (() => void) | null = null;
+    const mergedMap = new Map<string, PharmacyRequest>();
 
     // Limpieza inmediata en render para evitar cualquier fuga de solicitudes entre hospitales
     setScopedRequests({ uid: currentUid, tenantId: currentTenantId, items: [] });
     setLoading(true);
 
+    const publishMerged = () => {
+      if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
+      const list = Array.from(mergedMap.values()).sort((a, b) =>
+        String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+      );
+      setScopedRequests({ uid: currentUid, tenantId: currentTenantId, items: list });
+      setLoading(false);
+    };
+
     const q = query(collection(db, colName), orderBy('createdAt', 'desc'));
     const unsub = onSnapshot(
       q,
       (snap) => {
-        // Garantizar que no hubo cambio de hospital en vuelo
-        if (currentTenantId !== tenantService.getActiveTenant().id) return;
-
-        const list: PharmacyRequest[] = [];
+        if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
         snap.forEach((d) => {
           const data = d.data() as PharmacyRequest;
-          // Doble filtro de seguridad: si el documento tiene tenantId o clinicId, verificar que coincida
           if (data.tenantId && data.tenantId !== currentTenantId) return;
           if (data.clinicId && data.clinicId !== currentTenantId) return;
-          list.push({ ...data, id: d.id });
+          mergedMap.set(d.id, { ...data, id: d.id });
         });
-
-        setScopedRequests({ uid: currentUid, tenantId: currentTenantId, items: list });
-        setLoading(false);
+        publishMerged();
       },
       (err) => {
         console.warn(`[usePharmacyRequests] Error en snapshot (${colName}):`, err);
         setLoading(false);
       },
     );
-    return unsub;
+
+    // Puente en tiempo real con proyecto AcheSwift para recetas emitidas desde AcheSwift (Web o APK)
+    void getAcheSwiftBridge().then((bridge) => {
+      if (!bridge?.db || cancelled) return;
+      try {
+        bridgeUnsub = onSnapshot(
+          collection(bridge.db, colName),
+          (snap) => {
+            if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
+            snap.forEach((d) => {
+              const data = d.data() as PharmacyRequest;
+              if (data.tenantId && data.tenantId !== currentTenantId) return;
+              if (data.clinicId && data.clinicId !== currentTenantId) return;
+              const prev = mergedMap.get(d.id);
+              if (prev?.status === 'despachado' && data.status !== 'despachado') return;
+              mergedMap.set(d.id, { ...data, id: d.id });
+            });
+            publishMerged();
+          },
+          () => {}
+        );
+      } catch {}
+    });
+
+    return () => {
+      cancelled = true;
+      unsub();
+      try { bridgeUnsub?.(); } catch {}
+    };
   }, [user, enabled, activeTenantId]);
 
   const createRequest = useCallback(
@@ -92,14 +127,27 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       if (!user || !data.items.length) return;
       const tenant = tenantService.getActiveTenant();
       const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+      const createdAt = new Date().toISOString();
 
-      await addDoc(collection(db, colName), {
+      const docRef = await addDoc(collection(db, colName), {
         ...data,
         tenantId: tenant.id,
         clinicId: tenant.id,
         status: 'pendiente',
-        createdAt: new Date().toISOString(),
+        createdAt,
         sentAt: serverTimestamp(),
+      });
+      void getAcheSwiftBridge().then((bridge) => {
+        if (bridge?.db) {
+          setDoc(doc(bridge.db, colName, docRef.id), {
+            ...data,
+            id: docRef.id,
+            tenantId: tenant.id,
+            clinicId: tenant.id,
+            status: 'pendiente',
+            createdAt,
+          }, { merge: true }).catch(() => {});
+        }
       });
     },
     [user],
@@ -109,9 +157,10 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
     async (requestId: string, dispatchedBy: string) => {
       const tenant = tenantService.getActiveTenant();
       const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+      const dispatchedAt = new Date().toISOString();
       const payload = {
         status: 'despachado' as const,
-        dispatchedAt: new Date().toISOString(),
+        dispatchedAt,
         dispatchedBy,
         updatedAt: serverTimestamp(),
       };
@@ -120,6 +169,15 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       } catch {
         await setDoc(doc(db, colName, requestId), payload, { merge: true });
       }
+      void getAcheSwiftBridge().then((bridge) => {
+        if (bridge?.db) {
+          setDoc(doc(bridge.db, colName, requestId), {
+            status: 'despachado',
+            dispatchedAt,
+            dispatchedBy,
+          }, { merge: true }).catch(() => {});
+        }
+      });
       setScopedRequests((prev) => ({
         ...prev,
         items: prev.items.map((r) => (r.id === requestId ? { ...r, ...payload } : r)),

@@ -292,6 +292,15 @@ export class AcheSwiftSyncService {
       const bridge = await getAcheSwiftBridge();
       if (bridge?.db) {
         await setDoc(doc(bridge.db, ns.pacientesGlobalCol, patient.id), cloudPayload, { merge: true });
+        await setDoc(
+          doc(bridge.db, ns.patientsCol, patient.id),
+          stripUndefined({
+            ...patient,
+            rev: revision,
+            lastModifiedAt: new Date().toISOString(),
+          }),
+          { merge: true }
+        ).catch(() => {});
       }
     } catch (err) {
       console.warn(`Error syncing patient to ${ns.pacientesGlobalCol}:`, err);

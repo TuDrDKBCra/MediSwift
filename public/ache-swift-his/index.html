@@ -11571,56 +11571,70 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
   const docId = id || mDoc.id || String(Date.now());
   const hc = mDoc.historiaClinicaNom004 || {};
   const sv = mDoc.signosVitales || {};
+  const preserved = (mDoc.acheSwift && mDoc.acheSwift.data && typeof mDoc.acheSwift.data === 'object') ? mDoc.acheSwift.data : {};
   const givenNames = [mDoc.primerNombre, mDoc.segundoNombre].filter(function (s) {
     return s && String(s).trim();
   }).map(function (s) { return String(s).trim(); }).join(' ');
-  const rawMotivo = String(hc.motivoConsulta || mDoc.motivoConsulta || '').trim();
+  const rawMotivo = String(hc.motivoConsulta || mDoc.motivoConsulta || preserved.motivo || '').trim();
   const nameBag = [mDoc.primerNombre, mDoc.segundoNombre, mDoc.apellidoPaterno, mDoc.apellidoMaterno, mDoc.nombre, givenNames]
     .join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const motivoTokens = rawMotivo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
   const motivoEsNombre = motivoTokens.length > 0 && motivoTokens.length <= 4 && motivoTokens.every(function (t) {
     return nameBag.indexOf(t) !== -1;
   });
-  const d = {
-    apellido_paterno: mDoc.apellidoPaterno || '',
-    apellido_materno: mDoc.apellidoMaterno || '',
-    nombres: givenNames || '',
-    nombre: mDoc.nombre || '',
-    edad: mDoc.edad != null ? String(mDoc.edad) : '',
-    genero: (mDoc.sexo === 'M' || mDoc.sexo === 'Masculino') ? 'Masculino' : ((mDoc.sexo === 'F' || mDoc.sexo === 'Femenino') ? 'Femenino' : (mDoc.sexo || '')),
-    fnac: mDoc.fechaNacimiento || '',
-    expediente: mDoc.aseguradora || '',
-    aseguradora: mDoc.aseguradora || '',
-    dx: mDoc.diagnostico || hc.diagnostico || '',
-    cie10: hc.codigoCie10 || '',
-    motivo: motivoEsNombre ? (mDoc.mecanismo || '') : rawMotivo,
-    padecimiento: hc.padecimientoActual || '',
-    pa: sv.ta || '',
-    fc: sv.fc || '',
-    fr: sv.fr || '',
-    temp: sv.temp || '',
-    sato2: sv.satO2 || '',
-    glucosa: sv.glucosa || '',
-    peso: sv.peso || '',
-    talla: sv.talla || '',
-    imc: sv.imc || '',
-    alergias_lista: hc.alergias || '',
-    estudios: hc.estudiosParaclinicos || '',
-    plan: hc.tratamientoPlan || '',
-    pronostico: hc.pronostico || '',
-    cama: mDoc.cama || '',
-    area: mDoc.area || '',
-    estado: mDoc.estado || ''
-  };
+  const d = Object.assign({}, preserved, {
+    id: docId,
+    folio: docId,
+    apellido_paterno: mDoc.apellidoPaterno || preserved.apellido_paterno || '',
+    apellido_materno: mDoc.apellidoMaterno || preserved.apellido_materno || '',
+    nombres: givenNames || preserved.nombres || '',
+    nombre: mDoc.nombre || preserved.nombre || '',
+    edad: mDoc.edad != null ? String(mDoc.edad) : (preserved.edad || ''),
+    genero: (mDoc.sexo === 'M' || mDoc.sexo === 'Masculino') ? 'Masculino' : ((mDoc.sexo === 'F' || mDoc.sexo === 'Femenino') ? 'Femenino' : (mDoc.sexo || preserved.genero || '')),
+    fnac: mDoc.fechaNacimiento || preserved.fnac || '',
+    expediente: mDoc.aseguradora || preserved.expediente || '',
+    aseguradora: mDoc.aseguradora || preserved.aseguradora || '',
+    n_poliza: mDoc.poliza || mDoc.aseguradoraPoliza || preserved.n_poliza || '',
+    n_siniestro: mDoc.siniestro || mDoc.aseguradoraSiniestro || preserved.n_siniestro || '',
+    dx: mDoc.diagnostico || hc.diagnostico || preserved.dx || '',
+    diagnostico: mDoc.diagnostico || hc.diagnostico || preserved.diagnostico || '',
+    cie10: hc.codigoCie10 || preserved.cie10 || '',
+    motivo: motivoEsNombre ? (mDoc.mecanismo || preserved.motivo || '') : rawMotivo,
+    padecimiento: hc.padecimientoActual || preserved.padecimiento || '',
+    ahf_otros: hc.antecedentesHeredofamiliares || preserved.ahf_otros || '',
+    apnp_otros: hc.antecedentesPersonalesNoPatologicos || preserved.apnp_otros || '',
+    app_otros: hc.antecedentesPersonalesPatologicos || preserved.app_otros || '',
+    ago: hc.antecedentesGinecoObstetricos || preserved.ago || '',
+    interrogatorio: hc.interrogatorioAparatosSistemas || preserved.interrogatorio || '',
+    ef_piel: hc.exploracionFisica || preserved.ef_piel || '',
+    pa: sv.ta || preserved.pa || '',
+    fc: sv.fc || preserved.fc || '',
+    fr: sv.fr || preserved.fr || '',
+    temp: sv.temp || preserved.temp || '',
+    sato2: sv.satO2 || preserved.sato2 || '',
+    glucosa: sv.glucosa || preserved.glucosa || '',
+    peso: sv.peso || preserved.peso || '',
+    talla: sv.talla || preserved.talla || '',
+    imc: sv.imc || preserved.imc || '',
+    alergias_lista: hc.alergias || preserved.alergias_lista || '',
+    estudios: hc.estudiosAuxiliares || hc.estudiosParaclinicos || preserved.estudios || '',
+    plan: hc.tratamientoPlan || preserved.plan || '',
+    plan_tratamiento: hc.tratamientoPlan || preserved.plan_tratamiento || '',
+    pronostico: hc.pronostico || preserved.pronostico || '',
+    med_nombre: mDoc.medicoAtencion || mDoc.medicoTratante || preserved.med_nombre || '',
+    cama: mDoc.cama || mDoc.camaLabel || preserved.cama || '',
+    area: mDoc.area || preserved.area || '',
+    estado: mDoc.estado || preserved.estado || ''
+  });
   return {
     id: docId,
-    fecha: mDoc.fechaIngreso ? String(mDoc.fechaIngreso).slice(0, 10) : localISODate(),
-    nombre: mDoc.nombre || 'Paciente',
+    fecha: mDoc.fechaIngreso ? String(mDoc.fechaIngreso).slice(0, 10) : (preserved.fecha_hc || localISODate()),
+    nombre: mDoc.nombre || preserved.nombre || 'Paciente',
     edad: d.edad,
     genero: d.genero,
     aseguradora: d.aseguradora,
     dx: d.dx,
-    tipo: 'HC',
+    tipo: preserved._doc_tipo === 'nota_evolucion' ? 'Nota evol.' : 'HC',
     patientKey: typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(mDoc.nombre || 'Paciente') : (mDoc.nombre || 'Paciente').toLowerCase(),
     data: d,
     rev: mDoc.rev || Date.now(),
@@ -13245,11 +13259,20 @@ function mergePatientEntriesBatch(entries, opts) {
         !prev.data ||
         opts.force === true;
       if (remoteWins) {
+        const mergedData = Object.assign({}, prev.data || {});
+        if (normalized.data && typeof normalized.data === 'object') {
+          Object.keys(normalized.data).forEach(function (k) {
+            const v = normalized.data[k];
+            if (v !== undefined && v !== null && (v !== '' || !mergedData[k])) {
+              mergedData[k] = v;
+            }
+          });
+        }
         hist[existsIndex] = Object.assign({}, prev, normalized, {
-          data: normalized.data || prev.data
+          data: mergedData
         });
         modifiedCount++;
-        lastNormalized = normalized;
+        lastNormalized = hist[existsIndex];
       }
     } else {
       hist.unshift(normalized);
@@ -17228,8 +17251,7 @@ function startPacientesListenerIfNeeded() {
       onErr(e);
     }
 
-    // Listener en tiempo real para MediSwift aislado por clínica (solo usuario autenticado no anónimo)
-    if (typeof fbAuth !== 'undefined' && fbAuth && fbAuth.currentUser && !fbAuth.currentUser.isAnonymous) {
+    // Listener en tiempo real para MediSwift aislado por clínica (activo en web y APK)
     try {
       pacientesMediUnsub = mods.onSnapshot(
         mods.collection(db, clinicCtx.patientsCol),
@@ -17252,7 +17274,47 @@ function startPacientesListenerIfNeeded() {
     } catch (eMedi) {
       console.warn('startPacientesListener MediSwift /patients:', eMedi);
     }
-    }
+
+    // Listener en tiempo real para resultados de Laboratorio e Imagenología completados desde MediSwift
+    try {
+      if (clinicCtx.auxiliaryCol) {
+        mods.onSnapshot(
+          mods.collection(db, clinicCtx.auxiliaryCol),
+          (snap) => {
+            let changedAux = false;
+            const hist = typeof getHistorial === 'function' ? getHistorial().slice() : [];
+            snap.forEach((docSnap) => {
+              const aux = docSnap.data() || {};
+              if (aux.status !== 'completado') return;
+              const rawId = String(docSnap.id || '');
+              const entryId = rawId.indexOf('aux_') === 0 ? rawId.slice(4) : rawId;
+              const idx = hist.findIndex((h) => String(h.id) === entryId || String(h.id) === String(aux.patientId));
+              if (idx >= 0) {
+                const curD = hist[idx].data || {};
+                if (curD.aux_estado !== 'completado' || curD.aux_resultado_texto !== (aux.resultsText || '')) {
+                  hist[idx].data = Object.assign({}, curD, {
+                    aux_estado: 'completado',
+                    aux_resultado_texto: aux.resultsText || '',
+                    aux_completado_por: aux.completedBy || '',
+                    aux_completado_en: aux.completedAt || ''
+                  });
+                  changedAux = true;
+                }
+              }
+            });
+            if (changedAux) {
+              if (typeof setHistorialActivo === 'function') setHistorialActivo(hist);
+              try { renderHistorialPanel(); } catch (e) {}
+              const hubModal = document.getElementById('paciente_expedientes_modal');
+              if (hubModal && hubModal.classList.contains('show') && hubModal.dataset.activeKey && window.AcheExpediente) {
+                try { window.AcheExpediente.openHub(hubModal.dataset.activeKey, { userInitiated: true }); } catch (e) {}
+              }
+            }
+          },
+          () => {}
+        );
+      }
+    } catch (eAux) {}
   }).catch(err => console.warn('startPacientesListener', err));
 }
 
@@ -17407,9 +17469,7 @@ async function syncPatientToCloud(entry, opts) {
         updatedAt: mods.serverTimestamp(),
         lastModifiedAt: new Date().toISOString()
       };
-      if (typeof fbAuth !== 'undefined' && fbAuth && fbAuth.currentUser && !fbAuth.currentUser.isAnonymous) {
-        await mods.setDoc(mods.doc(db, clinicCtxSync.patientsCol, docId), mediDoc, { merge: true });
-      }
+      await mods.setDoc(mods.doc(db, clinicCtxSync.patientsCol, docId), mediDoc, { merge: true });
     } catch (eMed) {
       // Silenciar cuando la sesión es local/anónima y usa hc_workspaces
     }

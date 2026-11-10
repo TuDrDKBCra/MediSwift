@@ -502,12 +502,16 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
       '',
     exploracionFisica,
     somatometria,
-    estudiosAuxiliares:
+    estudiosAuxiliares: [
       asData.estudios ||
-      asData.estudios_auxiliares ||
-      (asData.estudiosAuxiliares as string) ||
-      (asData.estudiosParaclinicos as string) ||
-      '',
+        asData.estudios_auxiliares ||
+        (asData.estudiosAuxiliares as string) ||
+        (asData.estudiosParaclinicos as string) ||
+        '',
+      asData.aux_resultado_texto ? `Resultado reportado: ${String(asData.aux_resultado_texto).trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
     diagnostico: asData.diagnostico || asData.dx || '',
     codigoCie10: asData.cie10 || (asData.codigoCie10 as string) || '',
     pronostico: asData.pronostico || '',
@@ -595,6 +599,23 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
       createdBy: asData.medico_nombre || asData.medico || 'Médico Tratante',
     });
     eventosClinicos = appendClinicalEvent(existing || { id, nombre, fechaIngreso: '', prioridad: 'Verde', estado: 'En consulta', aseguradora: 'Particular', edad: edadNum }, evoEvent);
+  }
+
+  if (asData.notas_aclaratorias && String(asData.notas_aclaratorias).trim()) {
+    const addendumText = String(asData.notas_aclaratorias).trim();
+    const alreadyLogged = eventosClinicos.some((ev) => ev.body === addendumText);
+    if (!alreadyLogged) {
+      const addEvent = makeClinicalEvent({
+        type: 'nota_evolucion',
+        title: 'Nota Aclaratoria',
+        body: addendumText,
+        createdBy: String(asData.med_nombre || asData.medico_nombre || asData.medico || 'Médico Tratante'),
+      });
+      eventosClinicos = appendClinicalEvent(
+        { ...(existing || { id, nombre, fechaIngreso: '', prioridad: 'Verde', estado: 'En consulta', aseguradora: 'Particular', edad: edadNum }), eventosClinicos },
+        addEvent
+      );
+    }
   }
 
   const isAuxDoc =
@@ -929,6 +950,14 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     // Documentos Cloud Storage
     identificacionScan: patient.identificacionScan,
     paseMedicoScan: patient.paseMedicoScan,
+    notas_aclaratorias: preserved.notas_aclaratorias,
+    cargos_servicios: Array.isArray(patient.finanzas?.cargos) && patient.finanzas.cargos.length > 0
+      ? patient.finanzas.cargos.map((c) => ({
+          id: c.id || `srv_${c.concepto}`,
+          descripcion: c.concepto,
+          precio: c.monto,
+        }))
+      : preserved.cargos_servicios,
   };
 
   return stripUndefined(result);

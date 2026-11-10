@@ -11,6 +11,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import type { AuxiliaryRequest, AuxiliaryRequestType } from '../types/auxiliary';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -35,56 +36,61 @@ export function useAuxiliaryRequests(patientId?: string, type?: AuxiliaryRequest
     const tenant = tenantService.getActiveTenant();
     const currentTenantId = tenant.id;
     const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
+    let cancelled = false;
+    let bridgeUnsub: (() => void) | null = null;
+    const mergedMap = new Map<string, AuxiliaryRequest>();
 
     // Limpieza inmediata en render para evitar cualquier fuga de solicitudes entre hospitales
     setScopedRequests({ tenantId: currentTenantId, items: [] });
     setLoading(true);
 
-    let q = query(collection(db, colName));
+    const publishMerged = () => {
+      if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
+      const items = Array.from(mergedMap.values()).filter((r) => {
+        if (patientId && r.patientId !== patientId) return false;
+        if (type && r.type !== type) return false;
+        return true;
+      });
+      items.sort((a, b) => String(b.requestedAt || '').localeCompare(String(a.requestedAt || '')));
+      setScopedRequests({ tenantId: currentTenantId, items });
+      setLoading(false);
+    };
 
-    if (patientId && type) {
-      q = query(
-        collection(db, colName),
-        where('patientId', '==', patientId),
-        where('type', '==', type),
-        orderBy('requestedAt', 'desc')
-      );
-    } else if (patientId) {
-      q = query(
-        collection(db, colName),
-        where('patientId', '==', patientId),
-        orderBy('requestedAt', 'desc')
-      );
-    } else if (type) {
-      q = query(
-        collection(db, colName),
-        where('type', '==', type),
-        orderBy('requestedAt', 'desc')
-      );
-    } else {
-      q = query(collection(db, colName), orderBy('requestedAt', 'desc'));
-    }
+    const buildQuery = (firestoreInstance: typeof db) => {
+      if (patientId && type) {
+        return query(
+          collection(firestoreInstance, colName),
+          where('patientId', '==', patientId),
+          where('type', '==', type),
+          orderBy('requestedAt', 'desc')
+        );
+      } else if (patientId) {
+        return query(
+          collection(firestoreInstance, colName),
+          where('patientId', '==', patientId),
+          orderBy('requestedAt', 'desc')
+        );
+      } else if (type) {
+        return query(
+          collection(firestoreInstance, colName),
+          where('type', '==', type),
+          orderBy('requestedAt', 'desc')
+        );
+      }
+      return query(collection(firestoreInstance, colName), orderBy('requestedAt', 'desc'));
+    };
 
     const unsubscribe = onSnapshot(
-      q,
+      buildQuery(db),
       (snapshot) => {
-        // Garantizar que no hubo cambio de hospital en vuelo
-        if (currentTenantId !== tenantService.getActiveTenant().id) return;
-
-        const reqs: AuxiliaryRequest[] = [];
+        if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
         snapshot.docs.forEach((docSnap) => {
           const data = docSnap.data() as AuxiliaryRequest;
-          // Doble filtro de seguridad por hospital
           if (data.tenantId && data.tenantId !== currentTenantId) return;
           if (data.clinicId && data.clinicId !== currentTenantId) return;
-          reqs.push({
-            ...data,
-            id: docSnap.id,
-          });
+          mergedMap.set(docSnap.id, { ...data, id: docSnap.id });
         });
-
-        setScopedRequests({ tenantId: currentTenantId, items: reqs });
-        setLoading(false);
+        publishMerged();
       },
       (err) => {
         console.error(`[useAuxiliaryRequests] Error fetching auxiliary requests (${colName}):`, err);
@@ -92,7 +98,35 @@ export function useAuxiliaryRequests(patientId?: string, type?: AuxiliaryRequest
       }
     );
 
-    return () => unsubscribe();
+    // Puente en tiempo real con proyecto AcheSwift para solicitudes de Lab/Imagen emitidas desde AcheSwift (Web o APK)
+    void getAcheSwiftBridge().then((bridge) => {
+      if (!bridge?.db || cancelled) return;
+      try {
+        bridgeUnsub = onSnapshot(
+          collection(bridge.db, colName),
+          (snap) => {
+            if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
+            snap.docs.forEach((docSnap) => {
+              const data = docSnap.data() as AuxiliaryRequest;
+              if (data.tenantId && data.tenantId !== currentTenantId) return;
+              if (data.clinicId && data.clinicId !== currentTenantId) return;
+              const prev = mergedMap.get(docSnap.id);
+              // Conservar completado si uno de los dos espejos ya está completado
+              if (prev?.status === 'completado' && data.status !== 'completado') return;
+              mergedMap.set(docSnap.id, { ...data, id: docSnap.id });
+            });
+            publishMerged();
+          },
+          () => {}
+        );
+      } catch {}
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      try { bridgeUnsub?.(); } catch {}
+    };
   }, [patientId, type, activeTenantId]);
 
   const createRequest = useCallback(
@@ -104,13 +138,19 @@ export function useAuxiliaryRequests(patientId?: string, type?: AuxiliaryRequest
       const id = crypto.randomUUID();
       const payload = {
         ...req,
+        id,
         tenantId: tenant.id,
         clinicId: tenant.id,
         status: 'pendiente',
         requestedAt: new Date().toISOString(),
         updatedAt: serverTimestamp(),
       };
-      await setDoc(doc(db, colName, id), payload);
+      await setDoc(doc(db, colName, id), payload, { merge: true });
+      void getAcheSwiftBridge().then((bridge) => {
+        if (bridge?.db) {
+          setDoc(doc(bridge.db, colName, id), { ...payload, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+        }
+      });
       return id;
     },
     []
@@ -126,33 +166,43 @@ export function useAuxiliaryRequests(patientId?: string, type?: AuxiliaryRequest
       const tenant = tenantService.getActiveTenant();
       const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
       const completedAt = new Date().toISOString();
-      await updateDoc(doc(db, colName, id), {
-        status: 'completado',
+      const patch = {
+        status: 'completado' as const,
         completedBy,
         completedAt,
         resultsText,
         resultAttachments,
+      };
+      await setDoc(doc(db, colName, id), {
+        ...patch,
         updatedAt: serverTimestamp(),
-      });
+      }, { merge: true });
 
-      // Sincronizar resultado de vuelta a la solicitud en hc_pacientes_global (si provino de Ache-Swift)
+      const entryId = id.startsWith('aux_') ? id.slice(4) : id;
+      const hcCol = tenantDatabaseBridge.getCollectionNamespace('hc_pacientes_global', tenant);
+      const hcPatch = {
+        'data.aux_estado': 'completado',
+        'data.aux_resultado_texto': resultsText,
+        'data.aux_completado_por': completedBy,
+        'data.aux_completado_en': completedAt,
+        'data.aux_adjuntos': resultAttachments,
+        rev: Date.now(),
+        guardado_local: completedAt,
+      };
+
+      // Sincronizar resultado tanto en mediswift-hospital como en ache-swift
       try {
-        const entryId = id.startsWith('aux_') ? id.slice(4) : id;
-        const hcCol = tenantDatabaseBridge.getCollectionNamespace('hc_pacientes_global', tenant);
-        const hcRef = doc(db, hcCol, entryId);
-        await updateDoc(hcRef, {
-          'data.aux_estado': 'completado',
-          'data.aux_resultado_texto': resultsText,
-          'data.aux_completado_por': completedBy,
-          'data.aux_completado_en': completedAt,
-          'data.aux_adjuntos': resultAttachments,
-          rev: Date.now(),
-          guardado_local: completedAt,
+        await updateDoc(doc(db, hcCol, entryId), {
+          ...hcPatch,
           actualizado_server: serverTimestamp(),
         }).catch(() => {});
-      } catch {
-        // Ignore if not originated from hc_pacientes_global
-      }
+      } catch {}
+
+      void getAcheSwiftBridge().then((bridge) => {
+        if (!bridge?.db) return;
+        setDoc(doc(bridge.db, colName, id), patch, { merge: true }).catch(() => {});
+        updateDoc(doc(bridge.db, hcCol, entryId), hcPatch).catch(() => {});
+      });
     },
     []
   );
