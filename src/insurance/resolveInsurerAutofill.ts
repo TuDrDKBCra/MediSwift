@@ -214,8 +214,23 @@ export async function generateInsurerAutofillPdf(
     }
   }
 
+  const activeFormatAssigned = (activeFormat?.fieldMap || []).some((b) => Boolean(b.hcKey));
+  const staleActiveChubbMap = Boolean(
+    builtinKey === 'chubb' &&
+    activeFormatAssigned &&
+    !activeFormat?.fieldMap?.some((b) => b.pdfField === 'Apellidos_Paciente'),
+  );
+  const preferExplicitActiveFormatMap = Boolean(
+    activeFormat &&
+    (activeFormat.pdfUrl || activeFormat.pdfStoragePath) &&
+    activeFormatAssigned &&
+    !staleActiveChubbMap &&
+    slugInsurerKey(activeFormat.nombre) !== 'informe-medico' &&
+    activeFormat.id !== 'fmt_chubb',
+  );
+
   // 2) Versión publicada del motor (insurers/{id}/formats/.../versions)
-  if (!filledBytes) {
+  if (!filledBytes && !preferExplicitActiveFormatMap) {
     const published = await loadPublishedFormatForInsurer(
       insurer?.id ?? requestedTemplate?.insurerKey,
       insurerLabel,
@@ -253,7 +268,7 @@ export async function generateInsurerAutofillPdf(
   if (!filledBytes && insurer?.formatos?.length) {
     const chosenFmt =
       (activeFormat && (activeFormat.pdfUrl || activeFormat.pdfStoragePath) ? activeFormat : undefined) ??
-      insurer.formatos.find((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).length > 0) ??
+      insurer.formatos.find((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).some((b) => Boolean(b.hcKey))) ??
       insurer.formatos.find((f) => f.pdfUrl || f.pdfStoragePath);
 
     if (chosenFmt) {
@@ -263,15 +278,16 @@ export async function generateInsurerAutofillPdf(
       });
       const skipLegacyChubbUpload = builtinKey === 'chubb' && !(await is2026ChubbPdf(raw));
       if (!skipLegacyChubbUpload) {
+        const assignedBindings = (chosenFmt.fieldMap || []).filter((b) => Boolean(b.hcKey));
         const staleChubbMap = Boolean(
           builtinKey === 'chubb' &&
-          chosenFmt.fieldMap?.length &&
-          !chosenFmt.fieldMap.some((b) => b.pdfField === 'Apellidos_Paciente'),
+          assignedBindings.length > 0 &&
+          !assignedBindings.some((b) => b.pdfField === 'Apellidos_Paciente'),
         );
-        if (chosenFmt.fieldMap?.length && !staleChubbMap) {
+        if (assignedBindings.length > 0 && !staleChubbMap) {
           filledBytes = await fillLegacyBindings(
             raw,
-            chosenFmt.fieldMap as PdfFieldBinding[],
+            assignedBindings as PdfFieldBinding[],
             effectivePatient,
             profile,
             effectiveNota,

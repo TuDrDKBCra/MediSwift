@@ -21,7 +21,7 @@ export const CHUBB_INFORME_FIELDS: FormatField[] = [
   bind('Causa_Accidente', 'causaAtencionAccidente', { kind: 'mark', onEmpty: 'clear' }),
   bind('Referido_Si', 'referidoSi', { kind: 'mark', onEmpty: 'clear' }),
   bind('Referido_No', 'referidoNo', { kind: 'mark', onEmpty: 'clear' }),
-  bind('Referido_Cual', 'referidoCual', { fontSize: 7.5, onEmpty: 'clear' }),
+  bind('Referido_Cual', 'referidoCual', { fontSize: 6.5, onEmpty: 'clear' }),
   bind('Antecedentes_Patologicos', 'antecedentesPatologicosLinea', { kind: 'multiline', fontSize: 7.5, transforms: [DROP_PH] }),
   bind('Antecedentes_No_Patologicos', 'antecedentesNoPatologicosResumen', { kind: 'multiline', fontSize: 7.5 }),
   bind('Antecedentes_Gineco_Obstetricos', 'antecedentesGinecoObstetricosResumen', { kind: 'multiline', fontSize: 7.5, onEmpty: 'clear' }),

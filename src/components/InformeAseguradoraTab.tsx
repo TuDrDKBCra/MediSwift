@@ -426,7 +426,7 @@ export function InformeAseguradoraTab({
               </div>
             )}
 
-            {(insurer?.formatos.some((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).length > 0) ||
+            {(insurer?.formatos.some((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).some((b) => Boolean(b.hcKey))) ||
               capability.fillableTemplates.length > 0) && (
               <div className="p-4 rounded-lg border mb-4 space-y-2">
                 <p className={`text-xs ${theme.muted}`}>
@@ -434,7 +434,7 @@ export function InformeAseguradoraTab({
                   <strong>{patient.nombre}</strong>.
                 </p>
                 {insurer?.formatos
-                  .filter((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).length > 0)
+                  .filter((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).some((b) => Boolean(b.hcKey)))
                   .map((f) => (
                     <button
                       key={f.id}
@@ -448,9 +448,10 @@ export function InformeAseguradoraTab({
                             storagePath: f.pdfStoragePath,
                             url: f.pdfUrl,
                           });
+                          const assigned = (f.fieldMap || []).filter((b) => Boolean(b.hcKey));
                           const filled = await fillLegacyBindings(
                             buf,
-                            (f.fieldMap || []) as PdfFieldBinding[],
+                            assigned as PdfFieldBinding[],
                             patient,
                             profile,
                           );

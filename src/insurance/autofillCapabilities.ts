@@ -133,7 +133,7 @@ export function hasInsurerAutofillCapability(args: {
   const insurerName = args.insurer?.nombre ?? args.insurerName ?? '';
   const builtinKey = detectBuiltinInsurerKey(args.insurer?.id ?? insurerName);
   const pdfFormats = (args.insurer?.formatos || []).filter((f) => Boolean(f.pdfUrl || f.pdfStoragePath));
-  const mappedFormats = pdfFormats.filter((f) => (f.fieldMap || []).length > 0);
+  const mappedFormats = pdfFormats.filter((f) => (f.fieldMap || []).some((b) => Boolean(b.hcKey)));
   const matchingTemplates = findMatchingTemplatesForInsurer(args.insurer, insurerName, templates);
   const fillableTemplates = matchingTemplates.filter(hasTemplateFillableFields);
   const hasEngine = Boolean(args.hasPublishedEngineFormat);

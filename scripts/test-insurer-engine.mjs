@@ -55,6 +55,7 @@ const NOW = Date.UTC(2026, 9, 2, 17, 0, 0);
 console.log('\n[A1] Núcleo agnóstico y registro canónico');
 await t('el núcleo no importa React/Firebase/tipos de la app', () => {
   const dir = path.join(root, 'src/engine/insurance');
+  const dirNorm = dir.replace(/\\/g, '/');
   const files = [];
   (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) f.isDirectory() ? walk(path.join(d, f.name)) : files.push(path.join(d, f.name)); })(dir);
   const bad = [];
@@ -62,8 +63,8 @@ await t('el núcleo no importa React/Firebase/tipos de la app', () => {
     for (const m of fs.readFileSync(f, 'utf8').matchAll(/from\s+'([^']+)'/g)) {
       const spec = m[1];
       if (spec.startsWith('.') && !spec.startsWith('./') && !spec.startsWith('../') ) bad.push([f, spec]);
-      const resolved = spec.startsWith('.') ? path.resolve(path.dirname(f), spec) : null;
-      if (resolved && !resolved.startsWith(dir) && !resolved.endsWith('constants/hcFieldCatalog.ts')) bad.push([path.relative(root, f), spec]);
+      const resolved = spec.startsWith('.') ? path.resolve(path.dirname(f), spec).replace(/\\/g, '/') : null;
+      if (resolved && !resolved.startsWith(dirNorm) && !resolved.endsWith('constants/hcFieldCatalog.ts')) bad.push([path.relative(root, f), spec]);
       if (/^(react|firebase|firebase\/.*|react-dom)$/.test(spec)) bad.push([path.relative(root, f), spec]);
     }
   }
@@ -114,16 +115,19 @@ await t('concat y enumMap', () => {
 });
 
 console.log('\n[A2] Catálogo único');
-await t('ocho aseguradoras, orden, solo Quálitas y Chubb "listo"', () => {
+await t('ocho aseguradoras/convenios ordenados, listos: qualitas, chubb, particular y consultas-privadas', () => {
   assert.equal(E.INSURER_CATALOG.length, 8);
-  assert.deepEqual(E.sortedCatalog().map((e) => e.id), ['qualitas', 'chubb', 'general-seguros', 'mapfre', 'mms', 'convenio-farms', 'aig', 'integra-salud']);
-  assert.deepEqual(E.sortedCatalog(true).map((e) => e.id), ['qualitas', 'chubb']);
-  assert.equal(E.INSURER_CATALOG.filter((e) => e.integrationStatus === 'listo').length, 2);
+  assert.deepEqual(
+    E.sortedCatalog().map((e) => e.id),
+    ['qualitas', 'chubb', 'general-seguros', 'convenio-laser', 'convenio-farms', 'mapfre', 'particular', 'consultas-privadas'],
+  );
+  assert.deepEqual(E.sortedCatalog(true).map((e) => e.id), ['qualitas', 'chubb', 'particular', 'consultas-privadas']);
+  assert.equal(E.INSURER_CATALOG.filter((e) => e.integrationStatus === 'listo').length, 4);
   assert.equal(E.findCatalogInsurer('QUÁLITAS')?.id, 'qualitas');
   assert.equal(E.findCatalogInsurer('CHUBB Seguros México')?.id, 'chubb');
   assert.equal(E.findCatalogInsurer('MAPFRE')?.id, 'mapfre');
   assert.equal(E.findCatalogInsurer('Quálitas Salud'), undefined);
-  assert.equal(E.INSURER_CATALOG.find((e) => e.id === 'integra-salud').integrationStatus, 'por_agregar');
+  assert.equal(E.INSURER_CATALOG.find((e) => e.id === 'mapfre').integrationStatus, 'pendiente_de_integrar');
 });
 
 console.log('\n[A1/A4] Llenado de Quálitas y Chubb con el motor (igual o mejor que v1)');
@@ -401,17 +405,17 @@ const legacy = [
   { id: 'mapfre', nombre: 'MAPFRE', formatos: [{ id: 'uuid-6', nombre: 'Informe médico' }] },
 ];
 const plan = E.planMigration(legacy, { now: NOW });
-await t('plan: 8 del catálogo + extras inactivos; Quálitas/Chubb publicadas; nada se descarta', () => {
-  assert.equal(plan.insurers.length, 10);
+await t('plan: 8 del catálogo + 1 extra inactivo (qualitas-salud); Quálitas/Chubb publicadas; nada se descarta', () => {
+  assert.equal(plan.insurers.length, 9);
   assert.deepEqual(plan.insurers.slice(0, 2).map((i) => i.id), ['qualitas', 'chubb']);
-  assert.equal(plan.insurers.filter((i) => !i.activa).length, 2);
+  assert.equal(plan.insurers.filter((i) => !i.activa).length, 1);
   const qs = plan.insurers.find((i) => i.id === 'qualitas-salud'); assert.equal(qs.integrationStatus, 'por_agregar');
   assert.equal(plan.insurers.find((i) => i.id === 'consultas-privadas').tipo, 'privado');
   assert.equal(plan.insurers.find((i) => i.id === 'qualitas').legacyExtra.extraLegacy, 'x');
   assert.equal(plan.insurers.find((i) => i.id === 'mapfre').integrationStatus, 'pendiente_de_integrar');
   const qv = plan.versions.find((v) => v.insurerId === 'qualitas' && v.formatId === 'informe-medico');
   assert.equal(qv.version.status, 'published'); assert.equal(qv.version.fields.length, QUALITAS_FIELD_MAP.length);
-  assert.equal(qv.version.migratedFrom.doc, 'settings/aseguradoras');
+  assert.equal(qv.version.migratedFrom.doc, 'settings/hc_aseguradoras_cat');
   const qf = plan.formats.find((f) => f.insurerId === 'qualitas' && f.id === 'informe-medico');
   assert.equal(qf.legacyAssets.pdfStoragePath, 'aseguradoras/qualitas/uuid-1/plantilla.pdf'); assert.equal(qf.legacyExtra.campoRaro, 1); assert.equal(qf.currentVersion, 1);
   assert.equal(plan.report.legacyFields, QUALITAS_FIELD_MAP.length + CHUBB_FIELD_MAP.length);
@@ -419,9 +423,9 @@ await t('plan: 8 del catálogo + extras inactivos; Quálitas/Chubb publicadas; n
   // Chubb sin mapa propio no se da: aquí sí tiene; Quálitas Salud no genera versión
   assert.ok(!plan.versions.some((v) => v.insurerId === 'qualitas-salud'));
 });
-await t('sin mapa guardado: Quálitas/Chubb se siembran con el mapa corregido de fábrica', () => {
+await t('sin mapa guardado: Quálitas/Chubb/PEMEX se siembran con el mapa corregido de fábrica', () => {
   const p2 = E.planMigration([], { now: NOW });
-  assert.equal(p2.insurers.length, 8); assert.deepEqual(p2.report.seededBuiltin.sort(), ['chubb/informe-medico', 'qualitas/informe-medico']);
+  assert.equal(p2.insurers.length, 8); assert.deepEqual(p2.report.seededBuiltin.sort(), ['chubb/informe-medico', 'pemex/informe-medico', 'qualitas/informe-medico']);
   assert.equal(p2.versions.find((v) => v.insurerId === 'chubb').version.fields.length, E.CHUBB_INFORME_FIELDS.length);
   assert.equal(p2.formats.find((f) => f.insurerId === 'chubb').currentVersion, 1);
 });
@@ -945,12 +949,12 @@ await t('aseguradora por paciente elegido: Quálitas → Quálitas, Chubb → Ch
 });
 await t('selectPatientQuiet existe, NO cambia de sección ni de pestaña y se pasa a SegurosHub; selectPatient normal queda para las demás vistas', () => {
   const nav = fs.readFileSync(path.join(root, 'src/hooks/useAppNavigation.ts'), 'utf8');
-  const body = /const selectPatientQuiet = useCallback\(([\s\S]*?)\n  \);/.exec(nav)?.[1] ?? '';
+  const body = /const selectPatientQuiet = useCallback\(([\s\S]*?)\r?\n  \);/.exec(nav)?.[1] ?? '';
   assert.ok(body.includes('setSelectedPatientIdState') && body.includes('rememberRecentPatient') && body.includes('pushHistory({ section: activeSection, tab: activeTab'));
   assert.ok(!/setActiveSectionState|setActiveTabState|setIsSidebarOpen/.test(body), 'cambia de vista');
-  assert.ok(/selectPatientQuiet,\n/.test(nav));
+  assert.ok(/selectPatientQuiet,\r?\n/.test(nav));
   const am = fs.readFileSync(path.join(root, 'src/components/layout/AppMainContent.tsx'), 'utf8');
-  assert.ok(/onGoUrgencias=\{\(\) => onNavigate\('urgencias'\)\}\n\s+onSelectPatient=\{nav\.selectPatientQuiet\}/.test(am));
+  assert.ok(/onGoUrgencias=\{\(\) => onNavigate\('urgencias'\)\}\r?\n\s+onSelectPatient=\{nav\.selectPatientQuiet\}/.test(am));
   assert.equal((am.match(/nav\.selectPatient\b/g) || []).length, 2);
 });
 await t('selector de Informes: label asociado, opción «Elige un paciente» sin paciente, 44 px y anillo de foco', () => {
@@ -1155,9 +1159,11 @@ await t('encabezados del panel «Más» y pista de los atajos de Seguros usan 11
 });
 
 console.log('\n[v41·6a] Pie de impresión legible');
-await t('pie «Confidencial» de impresión: 9 px y #555 (no 8.5 px #777)', () => {
+await t('pie de impresión: asFooter delega al pie configurable legible (#1e293b/#64748b, sin 8.5 px #777)', () => {
   const src = fs.readFileSync(path.join(root, 'src/utils/printOfficialClinical.ts'), 'utf8');
-  assert.ok(/font-size:9px;color:#555">Confidencial/.test(src) && !/font-size:8\.5px;color:#777/.test(src));
+  const cfg = fs.readFileSync(path.join(root, 'src/types/printConfig.ts'), 'utf8');
+  assert.ok(/buildConfigurableFooterHtml\(\{ branding: b \}\)/.test(src) && !/font-size:8\.5px;color:#777/.test(src));
+  assert.ok(/font-size:9\.5pt/.test(cfg) && /#64748b/.test(cfg));
 });
 
 console.log('\n[v41·6b] FOCUS_RING sin anillo ring doble');
@@ -1191,8 +1197,8 @@ await t('SegurosHub monta InformeAseguradoraTab con key=paciente (reinicia la co
 });
 
 console.log('\n[v41·SW] Service worker');
-await t('public/sw.js: caché mediswift-shell-v157', () => {
-  assert.match(fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8'), /const CACHE = 'mediswift-shell-v157';/);
+await t('public/sw.js: caché mediswift-shell-v158', () => {
+  assert.match(fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8'), /const CACHE = 'mediswift-shell-v158';/);
 });
 
 console.log('\n[Universal] Autollenado habilitado para cualquier aseguradora o convenio con campos asignados');
@@ -1360,6 +1366,36 @@ await t('CHUBB 2026 no trunca Tratamiento >200 caracteres y AcheSwift maneja 1:1
   assert.equal(roundtrip.terapias_inicio, '2026-10-16');
   assert.equal(roundtrip.ped_gesta, '1');
   assert.equal(roundtrip.ped_cpn, '7');
+});
+
+await t('fieldMap con entradas sin asignar (hcKey vacío) no se considera mapped_pdf ni genera PDF vacío', () => {
+  const capUnassigned = hasInsurerAutofillCapability({
+    insurer: {
+      id: 'otra-aseg',
+      nombre: 'Aseguradora Nueva',
+      formatos: [{
+        id: 'fmt-empty',
+        nombre: 'Formato Nuevo',
+        pdfUrl: 'https://example.test/nuevo.pdf',
+        fieldMap: [{ pdfField: 'Campo1', hcKey: '' }, { pdfField: 'Campo2', hcKey: '' }],
+      }],
+    },
+  });
+  assert.equal(capUnassigned.hasMappedFormat, false);
+  assert.equal(capUnassigned.sourceKind, 'acroform_pdf');
+  const { fields } = E.legacyFieldMapToFields([{ pdfField: 'Campo1', hcKey: '' }]);
+  assert.equal(fields.length, 0);
+  const resSrc = fs.readFileSync(path.join(root, 'src/insurance/resolveInsurerAutofill.ts'), 'utf8');
+  assert.ok(/preferExplicitActiveFormatMap/.test(resSrc) && /assignedBindings/.test(resSrc));
+});
+
+await t('CHUBB Referido_Cual usa fuente de 6.5 pt en MediSwift y AcheSwift, y SegurosHub expone selector de subpestañas', () => {
+  const refField = E.CHUBB_INFORME_FIELDS.find((f) => f.pdfField === 'Referido_Cual');
+  assert.equal(refField?.fontSize, 6.5);
+  const acheHtml = fs.readFileSync(path.join(root, 'public/ache-swift/index.html'), 'utf8');
+  assert.match(acheHtml, /\['Referido_Cual', refSi \? refRaw : '', 6\.5\]/);
+  const hub = fs.readFileSync(path.join(root, 'src/components/SegurosHub.tsx'), 'utf8');
+  assert.ok(/aria-label="Vistas de Seguros y Finanzas"/.test(hub) && /handleSubTabSelect/.test(hub));
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);

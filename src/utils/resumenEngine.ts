@@ -205,7 +205,7 @@ export function buildSoapNarrativeParagraphs(
   const padecimiento = hc?.padecimientoActual?.trim() || (typeof patient.notaMedica === 'string' ? patient.notaMedica.trim() : '') || '';
   const mecanismo = patient.mecanismo?.trim() || '';
 
-  let p1 = `Se presenta a valoración médica en el servicio de urgencias de ${hospital} (${location}) paciente ${generoWord} de ${edadStr} años de edad, atendido(a) el día ${fechaAtencion}.`;
+  let p1 = `Se presenta a valoración médica en el servicio de urgencias de ${hospital}${location ? ` (${location})` : ''} paciente ${generoWord} de ${edadStr} años de edad, atendido(a) el día ${fechaAtencion}.`;
   
   if (motivo) {
     p1 += ` Motivo de atención: ${ensurePeriod(motivo).replace(/\.$/, '')}.`;

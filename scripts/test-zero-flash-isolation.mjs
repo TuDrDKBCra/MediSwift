@@ -192,3 +192,4 @@ test('Static guardrails verify 0ms boot flash & synchronous patient isolation in
 });
 
 console.log(`\nAll ${passed} Zero-Flash & Clinic Isolation checks PASSED.\n`);
+process.exit(0);

@@ -340,7 +340,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                {BRAND_LOCATION} · Sala de Espera y Trazabilidad en Tiempo Real
+                {[BRAND_LOCATION, 'Sala de Espera y Trazabilidad en Tiempo Real'].filter(Boolean).join(' · ')}
               </p>
             </div>
           </div>

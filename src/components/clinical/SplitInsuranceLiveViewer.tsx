@@ -231,7 +231,7 @@ export function SplitInsuranceLiveViewer({
     }
     return (
       chosen ??
-      selectableItems.find((it) => it.format && (it.format.fieldMap || []).length > 0) ??
+      selectableItems.find((it) => it.format && (it.format.fieldMap || []).some((b) => Boolean(b.hcKey))) ??
       selectableItems.find((it) => Boolean(it.format || it.template || it.builtinKey)) ??
       selectableItems[0] ??
       null
@@ -864,7 +864,7 @@ export function SplitInsuranceLiveViewer({
               </div>
               <div className="border border-slate-400 p-1">
                 <span className="text-[8px] text-slate-500 uppercase block font-bold">LUGAR DE RESIDENCIA</span>
-                <span className="font-bold text-slate-900 uppercase text-[10px] truncate block">{BRAND_LOCATION}</span>
+                <span className="font-bold text-slate-900 uppercase text-[10px] truncate block">{BRAND_LOCATION || '—'}</span>
               </div>
             </div>
 
@@ -964,7 +964,7 @@ export function SplitInsuranceLiveViewer({
               </div>
               <div className="border-t border-slate-300 pt-2 mt-2 flex items-center justify-between">
                 <div className="text-[8.5px] text-slate-600">
-                  <div>LUGAR: {BRAND_LOCATION}</div>
+                  {BRAND_LOCATION ? <div>LUGAR: {BRAND_LOCATION}</div> : null}
                   <div>FECHA: {new Date().toLocaleDateString('es-MX')}</div>
                 </div>
                 <div className="w-48 text-center border-t border-slate-400 pt-0.5 flex flex-col items-center">
@@ -1307,7 +1307,7 @@ export function SplitInsuranceLiveViewer({
               <div className="text-[9px] text-slate-700 space-y-0.5">
                 <div className="font-bold uppercase">{medico.nombre || 'Médico Tratante'}</div>
                 <div>{medico.especialidad || 'Médico General'} · Cédula: {medico.cedula || '—'}</div>
-                <div className="text-[8px] text-slate-500">{BRAND_LOCATION}</div>
+                {BRAND_LOCATION ? <div className="text-[8px] text-slate-500">{BRAND_LOCATION}</div> : null}
               </div>
               <div className="w-44 text-center border-t border-slate-400 pt-1 flex flex-col items-center">
                 {capturedSignature ? (

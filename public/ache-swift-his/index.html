@@ -10623,8 +10623,8 @@ async function generarPaqueteEntrega() {
         let infBytes;
         if (tipoLowPkg === 'qualitas' && tpl) infBytes = await fillQualitasPdf(data, tpl);
         else if ((tipoLowPkg === 'chubb' || tipoLowPkg.includes('chubb')) && tpl) infBytes = await fillChubbPdf(data, tpl);
-        else if (typeof window.fillUniversalInsurerPdf === 'function' && tpl) {
-          infBytes = await window.fillUniversalInsurerPdf(data, tpl, asegObjPkg);
+        else if (typeof window.fillUniversalInsurerPdf === 'function') {
+          infBytes = await window.fillUniversalInsurerPdf(data, tpl || null, asegObjPkg);
         }
         if (infBytes) parts.push(infBytes);
       } catch (eInf) {
@@ -11942,7 +11942,7 @@ async function fillChubbPdf(data, pdfBytes) {
     ['Nombres_Paciente', nom || (ap_pat ? '' : nombre), 8],
     ['Edad', pac.edad != null ? String(pac.edad).trim() : '', 8.5],
     ['Ocupacion', cleanAuto(pac.ocupacion || raw.ocupacion || ''), 7.5],
-    ['Referido_Cual', refSi ? refRaw : '', 7.5],
+    ['Referido_Cual', refSi ? refRaw : '', 6.5],
     ['Antecedentes_Patologicos', cleanAuto(clin.app) || '', 7.5],
     ['Antecedentes_No_Patologicos', cleanAuto(clin.apnp) || '', 7.5],
     ['Antecedentes_Gineco_Obstetricos', sexo.startsWith('m') ? '' : cleanAuto(clin.go), 7.5],

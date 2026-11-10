@@ -22,7 +22,8 @@ import {
 import type { ClinicalTabId } from '../../types/auth';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
-import type { SegurosSubTab } from '../../constants/catalogs';
+import { MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
+import { Wallet, DollarSign, FileText } from 'lucide-react';
 
 interface Props {
   activeSection: AppSection;
@@ -53,6 +54,9 @@ export function AppSidebar({
   sectionAlerts = {},
   onSectionChange,
   isDark = true,
+  activeSegurosTab = 'cobranza',
+  onSegurosTabChange,
+  segurosTabs = ['cobranza', 'informes', 'tarifario'],
 }: Props) {
   const [isExpanded, setIsExpanded] = useState<boolean>(() => {
     try {
@@ -470,9 +474,45 @@ export function AppSidebar({
               {/* Sub-items desplegados */}
               {isExpanded && openAccordions.gestion && (
                 <div className="space-y-0.5 pt-0.5 border-l border-white/10 ml-3.5 my-0.5">
-                  {managementItems.map((s) =>
-                    renderItemButton(s.id, s.label, s.icon, activeSection === s.id, undefined, s.alert, true)
-                  )}
+                  {managementItems.map((s) => (
+                    <div key={s.id} className="space-y-0.5">
+                      {renderItemButton(s.id, s.label, s.icon, activeSection === s.id, undefined, s.alert, true)}
+                      {s.id === 'aseguradoras' && activeSection === 'aseguradoras' && (
+                        <div className="space-y-0.5 pl-3 border-l border-cyan-400/30 ml-4 my-0.5">
+                          {MODULOS_SEGUROS.filter((st) => segurosTabs.includes(st.id)).map((st) => {
+                            const SubIcon =
+                              st.id === 'cobranza'
+                                ? Wallet
+                                : st.id === 'tarifario'
+                                  ? DollarSign
+                                  : st.id === 'plantillas'
+                                    ? FileText
+                                    : ShieldCheck;
+                            const subActive = activeSegurosTab === st.id;
+                            return (
+                              <button
+                                key={st.id}
+                                type="button"
+                                onClick={() => {
+                                  onSectionChange('aseguradoras');
+                                  onSegurosTabChange?.(st.id);
+                                }}
+                                aria-current={subActive ? 'page' : undefined}
+                                className={`w-full flex items-center gap-2 pl-4 pr-2.5 py-2 rounded-xl text-[11px] font-semibold transition min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
+                                  subActive
+                                    ? 'bg-cyan-500/20 text-cyan-200 font-bold ring-1 ring-cyan-400/40'
+                                    : 'text-slate-300 hover:text-white hover:bg-white/10'
+                                }`}
+                              >
+                                <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-90" strokeWidth={subActive ? 2.25 : 1.85} aria-hidden />
+                                <span className="truncate text-left">{st.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

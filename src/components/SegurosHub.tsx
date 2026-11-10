@@ -7,7 +7,10 @@ import {
   Shield,
   Users,
   Building2,
+  FileText,
+  MODULE_ICONS,
 } from '../constants/icons';
+import { MODULOS_SEGUROS } from '../constants/catalogs';
 import { PatientSearchFilters } from './patients/PatientSearchFilters';
 import {
   applyPatientFilters,
@@ -25,7 +28,7 @@ import { HospitalReceiptPanel } from './insurance/HospitalReceiptPanel';
 import { InformeAseguradoraTab } from './InformeAseguradoraTab';
 import { ServicePricesView } from '../views/ServicePricesView';
 import { syncPatientFinanzas } from '../services/billingEngine';
-import { isSegurosSubTabAllowed } from '../engine/insurance/access';
+import { isSegurosSubTabAllowed, segurosSubTabsForRole } from '../engine/insurance/access';
 import { InsurerEnginePanel } from './insurance/engine/InsurerEnginePanel';
 
 export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario' | 'plantillas';
@@ -68,10 +71,21 @@ export function SegurosHub({
   profile,
   onNotify,
   activeSubTab: activeSubTabProp,
-  onSubTabChange: _onSubTabChange,
+  onSubTabChange,
 }: SegurosHubProps) {
-  const [internalSubTab] = useState<SegurosSubTab>('cobranza');
-  const activeSubTab = activeSubTabProp ?? internalSubTab;
+  const allowedSubTabs = useMemo(
+    () => segurosSubTabsForRole(profile?.role),
+    [profile?.role],
+  );
+  const [internalSubTab, setInternalSubTab] = useState<SegurosSubTab>('cobranza');
+  const rawSubTab = activeSubTabProp ?? internalSubTab;
+  const activeSubTab: SegurosSubTab = allowedSubTabs.includes(rawSubTab)
+    ? rawSubTab
+    : (allowedSubTabs[0] ?? 'cobranza');
+  const handleSubTabSelect = (tab: SegurosSubTab) => {
+    setInternalSubTab(tab);
+    onSubTabChange?.(tab);
+  };
   // Valor inicial: el paciente activo de la app. Sin paciente activo queda vacío («Elige un paciente»); nunca el primero de la lista.
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(patient?.id ?? null);
   useEffect(() => {
@@ -122,6 +136,32 @@ export function SegurosHub({
 
   return (
     <div className="w-full min-w-0 overflow-x-hidden max-w-7xl mx-auto space-y-4">
+      <nav
+        aria-label="Vistas de Seguros y Finanzas"
+        className={`flex flex-wrap items-center gap-2 p-2 rounded-2xl border ${theme.panel} ${theme.border}`}
+      >
+        {MODULOS_SEGUROS.filter((st) => allowedSubTabs.includes(st.id)).map((st) => {
+          const isActive = activeSubTab === st.id;
+          const SubIcon = st.id === 'plantillas' ? FileText : (MODULE_ICONS[st.iconKey] ?? Shield);
+          return (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => handleSubTabSelect(st.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition min-h-[44px] cursor-pointer ${FOCUS_RING} ${
+                isActive
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : `${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+              }`}
+            >
+              <SubIcon className="w-4 h-4 shrink-0" strokeWidth={isActive ? 2.25 : 1.85} aria-hidden />
+              <span>{st.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Sub-Pestaña 1: Cobranza y Cuentas de Pacientes con Live HospitalReceiptPanel */}
       {activeSubTab === 'cobranza' && (
         <div className="space-y-4">

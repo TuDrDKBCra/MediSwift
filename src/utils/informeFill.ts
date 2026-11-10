@@ -173,7 +173,7 @@ export async function generateInformeMedicoPdf(
       ctx.y -= h + 10;
     }
 
-    drawParagraph(ctx, `${BRAND_NAME} — ${BRAND_LOCATION}`.toUpperCase(), {
+    drawParagraph(ctx, [BRAND_NAME, BRAND_LOCATION].filter(Boolean).join(' — ').toUpperCase(), {
       size: 9,
       bold: true,
       center: true,
