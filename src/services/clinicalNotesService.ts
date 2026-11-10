@@ -217,7 +217,7 @@ export async function updateNoteInGrace(input: {
   if (snap.exists()) {
     const data = snap.data();
     if (data?.status === 'cerrada' || data?.isLocked) {
-      throw new Error('INMUTABILIDAD: La nota clínica está cerrada y sellada. No se permite edición directa; agregue una Adenda.');
+      throw new Error('La nota clínica ya fue firmada. Para registrar información adicional utilice una nota aclaratoria.');
     }
   }
 
@@ -255,7 +255,7 @@ export async function softDeleteNoteInGrace(input: {
   if (snap.exists()) {
     const data = snap.data();
     if (data?.status === 'cerrada' || data?.isLocked) {
-      throw new Error('INMUTABILIDAD: La nota clínica está cerrada y sellada. No se permite anulación directa; registre una Adenda explicativa.');
+      throw new Error('La nota clínica ya fue firmada. Para registrar una corrección utilice una nota aclaratoria.');
     }
   }
 
@@ -289,7 +289,7 @@ export async function hardDeleteNote(patientId: string, noteId: string): Promise
   if (snap.exists()) {
     const data = snap.data();
     if (data?.status === 'cerrada' || data?.isLocked) {
-      throw new Error('INMUTABILIDAD: Imposible eliminar una nota clínica cerrada y sellada de forma permanente.');
+      throw new Error('Las notas clínicas firmadas no pueden eliminarse de forma permanente.');
     }
   }
   await deleteDoc(ref);

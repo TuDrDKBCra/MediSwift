@@ -806,7 +806,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         </span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
-                        Conexión bidireccional con Firestore y respaldo seguro.
+                        Datos sincronizados con la nube en tiempo real.
                       </p>
                     </button>
 

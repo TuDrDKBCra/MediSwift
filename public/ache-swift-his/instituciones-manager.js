@@ -712,7 +712,7 @@
         '<input type="text" id="ache_hub_inst_tagline" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Código CLUES / Registro SSA</label>' +
+        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Clave de Institución / Registro</label>' +
         '<input type="text" id="ache_hub_inst_clues" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
@@ -747,7 +747,7 @@
         '</div>' +
 
         '<div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;margin-bottom:12px;">' +
-        '<div style="font-size:11px;font-weight:800;color:#1e293b;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Registro Sanitario Oficial (COFEPRIS / LGS)</div>' +
+        '<div style="font-size:11px;font-weight:800;color:#1e293b;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Clave de registro institucional (COFEPRIS / LGS)</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">' +
         '<div>' +
         '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Licencia Sanitaria</label>' +

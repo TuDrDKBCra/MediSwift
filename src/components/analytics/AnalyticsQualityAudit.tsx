@@ -136,7 +136,7 @@ export function AnalyticsQualityAudit({
               Distribución de Niveles de Calidad de Expediente Clínico
             </h3>
             <p className={`text-xs ${theme.muted}`}>
-              Clasificación de expedientes según exhaustividad semiológica y normativa
+              Clasificación de expedientes según los campos clínicos registrados
             </p>
           </div>
         </div>

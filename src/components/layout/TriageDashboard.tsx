@@ -67,7 +67,7 @@ export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }:
               <Stethoscope className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
               Sala de Espera y Triage
             </h1>
-            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Clasificación NOM-027 y asignación a cubículos</p>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Clasificación de prioridad clínica y asignación de cubículos</p>
           </div>
           <div className="flex items-center gap-3">
             <button

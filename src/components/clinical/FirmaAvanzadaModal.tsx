@@ -241,7 +241,7 @@ export function FirmaAvanzadaModal({
           {step === 3 && (
             <div className="space-y-4">
               <p className={`text-xs ${theme.muted}`}>
-                Revise el resumen del acto médico a firmar electrónicamente. Una vez firmado, la nota quedará bloqueada contra modificaciones (inmutable).
+                Revise el resumen del documento antes de firmar. Una vez firmado, quedará protegido contra edición directa.
               </p>
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
                 <div className="flex justify-between">
@@ -293,7 +293,7 @@ export function FirmaAvanzadaModal({
                   Documento Sellado y Firmado Exitosamente
                 </h4>
                 <p className="text-xs text-slate-500 mt-1">
-                  Se ha generado el sello digital NOM-024 correspondiente a la nota médica.
+                  Se ha registrado la firma electrónica de la nota médica.
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border text-left font-mono text-[10px] break-all text-slate-600 dark:text-slate-300">

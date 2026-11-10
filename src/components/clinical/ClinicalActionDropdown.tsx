@@ -205,12 +205,12 @@ export function ClinicalActionDropdown({
           ))}
 
           <div className="p-2 space-y-1 bg-slate-50/60 dark:bg-slate-800/40">
-            <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Exportación DGIS</div>
+            <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Reportes Estadísticos</div>
             <div className="grid grid-cols-1 gap-1">
               {[
-                { type: 'GIIS-B014' as DgisPackageType, label: 'Urgencias y Triage (GIIS-B014)', desc: 'Dataset de triage Manchester y estabilización' },
-                { type: 'GIIS-B001' as DgisPackageType, label: 'Consulta Externa (GIIS-B001)', desc: 'Dataset de atención ambulatoria y valoración' },
-                { type: 'GIIS-B002' as DgisPackageType, label: 'Egreso Hospitalario (GIIS-B002)', desc: 'Dataset de cama, alta y estancia hospitalaria' },
+                { type: 'GIIS-B014' as DgisPackageType, label: 'Reporte de Urgencias y Triage', desc: 'Dataset de triage Manchester y estabilización' },
+                { type: 'GIIS-B001' as DgisPackageType, label: 'Reporte de Consulta Externa', desc: 'Dataset de atención ambulatoria y valoración' },
+                { type: 'GIIS-B002' as DgisPackageType, label: 'Reporte de Egreso Hospitalario', desc: 'Dataset de cama, alta y estancia hospitalaria' },
               ].map((pkg) => (
                 <button key={pkg.type} type="button" onClick={() => { setIsOpen(false); DgisXmlService.downloadXml(pkg.type, patient, nota); }} className="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2 transition">
                   <div className="p-1 rounded bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 shrink-0"><Download className="w-3.5 h-3.5" /></div>

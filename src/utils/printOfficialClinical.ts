@@ -705,8 +705,8 @@ export function printAcheMirror(
     const procedimiento = vals.procedimiento || 'Atención médica integral, procedimientos diagnósticos y terapéuticos hospitalarios';
     const respNombre = vals.nombreResponsable || patient.nombre;
     openAsDocWin(
-      'Consentimiento Informado (NOM-004)',
-      `${asHeader('Consentimiento Informado (NOM-004-SSA3-2012)')}
+      'Consentimiento Informado ',
+      `${asHeader('Consentimiento Informado')}
        ${asPatientId(patient)}
        <div class="as-sec">1. Acto o procedimiento médico-quirúrgico autorizado</div>
        <div class="as-block-body" style="font-weight:700;font-size:11px;color:#0f172a;">${escapeHtml(procedimiento)}</div>

@@ -137,7 +137,7 @@ export class ConcurrencyError extends Error {
 export class ImmutableVersionError extends Error {
   status: string;
   constructor(status: string) {
-    super(`La versión está «${status}» y es inmutable. Crea una versión nueva.`);
+    super(`La versión está «${status}» y no puede modificarse directamente. Crea una versión nueva.`);
     this.name = 'ImmutableVersionError';
     this.status = status;
   }

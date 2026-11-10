@@ -5097,7 +5097,7 @@
     <h3 id="privacy_title">🔒 Consentimiento de Privacidad (Nube)</h3>
     <div class="warn-box" style="margin:10px 0;font-size:12px;line-height:1.45;">
       <b>Protección de Datos Personales de Salud (PHI):</b><br>
-      Para transmitir expedientes médicos a la nube o sincronizar con recepción a través de internet, se requiere su consentimiento explícito conforme a las buenas prácticas hospitalarias y normativa aplicable.
+      Para transmitir expedientes médicos a la nube o sincronizar con recepción a través de internet, se requiere su consentimiento explícito para la atención médica y control del expediente clínico.
     </div>
     <p style="font-size:12px;color:#475569;line-height:1.4;margin-bottom:12px;">
       Los datos continuarán guardados de forma 100% privada en su red local. Al aceptar, autoriza la transmisión encriptada hacia el proyecto de nube configurado por el hospital.
@@ -5115,7 +5115,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;border-bottom:2px solid #0B2F64;padding-bottom:10px;flex-wrap:wrap;">
       <div style="min-width:240px;">
         <h3 style="margin:0;color:#0B2F64;font-size:16.5px;font-weight:900;" id="informe_preview_title">Cotejo Clínico · Informe de Aseguradora y HC</h3>
-        <div style="font-size:11.5px;color:#64748b;margin-top:2px;" id="informe_preview_hint">Visor comparativo en paralelo: PDF oficial con campos rellenados a un lado e Historia Clínica al otro con sincronización bidireccional.</div>
+        <div style="font-size:11.5px;color:#64748b;margin-top:2px;" id="informe_preview_hint">Compare y edite el informe de aseguradora junto a la historia clínica.</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button type="button" class="btn-ui soft-teal" onclick="imprimirPreviewInforme()" style="font-weight:700;padding:6px 14px;">Imprimir informe</button>
@@ -5358,7 +5358,7 @@
           <div class="as-cfg-card-title">Aviso de Operación y Régimen de Renta de Instalaciones</div>
           <p class="as-cfg-card-desc">Configuración para consultorios o clínicas operadas bajo régimen de arrendamiento. Las leyendas oficiales se estampan al pie de recetas e informes de aseguradoras.</p>
           <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 14px;color:#166534;font-size:12px;display:flex;align-items:center;justify-content:space-between;">
-            <span><strong>Multi-Tenant Clínico Aislado:</strong> Suscripción activa y sincronizada con MediSwift Cloud.</span>
+            <span><strong>Conexión en la nube:</strong> Datos sincronizados en tiempo real con la unidad activa.</span>
             <span style="font-size:10px;font-weight:800;background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:12px;border:1px solid #86efac;">LICENCIA ACTIVA</span>
           </div>
         </article>
@@ -5471,9 +5471,6 @@
     <div class="as-cfg-tab-pane" id="as_cfg_pane_apariencia" style="display:none;">
       <div class="as-cfg-section-grid">
         <article class="as-cfg-card" style="grid-column: 1 / -1;">
-          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;color:#1e40af;font-size:12px;line-height:1.45;margin-bottom:12px;">
-            <strong>Invariante Institucional:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong>. Los temas modifican únicamente el marco y barra superior de la aplicación.
-          </div>
           <div class="as-cfg-card-title">Tema Visual del Marco de Trabajo</div>
           <p class="as-cfg-card-desc">Cambia los tonos del menú lateral y encabezados de la aplicación.</p>
           <div class="as-cfg-btn-grid" id="cfg_theme_palette_btns">
@@ -5502,7 +5499,7 @@
       <div class="as-cfg-section-grid">
         <article class="as-cfg-card">
           <div class="as-cfg-card-title">Rol Operativo de esta Computadora</div>
-          <p class="as-cfg-card-desc">Ajuste la vista operativa y restricciones según el puesto de trabajo de esta terminal (NOM-024).</p>
+          <p class="as-cfg-card-desc">Ajuste la pantalla de inicio y las herramientas visibles en este equipo.</p>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin:4px 0;">
             <label for="his_role_select" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Rol activo:</label>
             <select id="his_role_select" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12.5px;width:100%;max-width:320px;background:#fff;">
@@ -5515,7 +5512,7 @@
         </article>
 
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Trazabilidad y Bloqueo de Seguridad (NOM-024)</div>
+          <div class="as-cfg-card-title">Seguridad de Sesión y Bloqueo Automático</div>
           <p class="as-cfg-card-desc">Aseguramiento de terminal al desatender el consultorio y bitácora inviolable de acceso a expedientes clínicos.</p>
           <div class="as-cfg-btn-grid">
             <button type="button" class="as-cfg-btn" onclick="localStorage.setItem('mediswift_station_locked','true');window.dispatchEvent(new Event('mediswift_lock_station'));toast('Terminal asegurada')">Bloquear terminal ahora</button>
@@ -6764,7 +6761,7 @@
   <div class="sec" style="margin-top:14px;">4. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN</div>
   <div class="grid">
     <div class="field full">
-      <textarea name="lab_indicaciones" rows="2" class="auto-grow" placeholder="">Ayuno mínimo de 8 horas. Muestra matutina requerida.</textarea>
+      <textarea name="lab_indicaciones" rows="2" class="auto-grow" placeholder=""></textarea>
     </div>
   </div>
 
@@ -7080,6 +7077,7 @@
     } catch (e) {}
   })();
 </script>
+<script src="./ache-custom-dialogs.js"></script>
 <script src="./his-system.js"></script>
 <script src="./resumen-engine.js"></script>
 <script src="./consulta-flow.js"></script>
@@ -7960,9 +7958,9 @@ function getFormData() {
     data._doc_tipo = AchePedRN.docTipoFromMode(docMode);
   } else {
     data._doc_tipo = docMode === 'receta' ? 'receta_medica' : (docMode === 'evol' ? 'nota_evolucion' : (docMode === 'interconsulta' ? 'interconsulta_medica' : 'historia_clinica'));
-    if (docMode === 'receta' && window.AcheFarmacia && typeof AcheFarmacia.getRecetaItemsFromDom === 'function') {
-      data._rx_items = AcheFarmacia.getRecetaItemsFromDom();
-    }
+  }
+  if ((docMode === 'receta' || data._doc_tipo === 'receta_medica') && window.AcheFarmacia && typeof AcheFarmacia.getRecetaItemsFromDom === 'function') {
+    data._rx_items = AcheFarmacia.getRecetaItemsFromDom();
   }
   try {
     if (window.AcheExpediente && typeof AcheExpediente.patchGetFormDataIfConsent === 'function') {
@@ -12474,26 +12472,10 @@ async function generarInformeAseg(opts = {}) {
       outBytes = await fillQualitasPdf(data, tpl);
     } else if (tipo === 'chubb' && tpl) {
       outBytes = await fillChubbPdf(data, tpl);
-    } else if (tpl) {
-      // Para cualquier otra aseguradora personalizada con plantilla PDF adjunta
+    } else if (typeof window.fillUniversalInsurerPdf === 'function') {
       try {
-        const { PDFDocument } = PDFLib;
-        const pdfDoc = await PDFDocument.load(tpl);
-        try {
-          const form = pdfDoc.getForm();
-          const med = data.medico || {};
-          const pac = data.paciente || {};
-          const clin = data.clinica || {};
-
-          await setField(form, 'Nombre del Paciente', pac.nombre || '');
-          await setField(form, 'Edad', String(pac.edad || ''));
-          await setField(form, 'Diagnostico', clin.diagnosticos || clin.dx || '');
-          await setField(form, 'Medico', med.nombre || '');
-          try { if (typeof form.updateFieldAppearances === "function") form.updateFieldAppearances(); } catch (eUA) { /* keep PDF fields editable */ }
-        } catch (eForm) {}
-        outBytes = await pdfDoc.save({ updateFieldAppearances: true });
+        outBytes = await window.fillUniversalInsurerPdf(data, tpl, asegObj);
       } catch (eTpl) {
-        // Fallback a informe sintético oficial si no es PDF rellenable
         outBytes = null;
       }
     }
@@ -18287,12 +18269,12 @@ async function buildInformePdfForItem(item) {
     return null;
   }
   let tipo = item.informe_tipo || '';
-  if (!tipo && item.data && item.data.expediente) {
-    const e = String(item.data.expediente).toLowerCase();
-    if (e === 'qualitas' || e === 'chubb') tipo = e;
+  if (!tipo && item.data) {
+    const e = String(item.data.expediente || item.data.aseguradora || '').toLowerCase();
+    if (e) tipo = e;
   }
-  if (tipo !== 'qualitas' && tipo !== 'chubb') {
-    toast('Informe sin tipo de aseguradora');
+  if (!tipo) {
+    toast('Informe sin aseguradora asignada');
     return null;
   }
   if (typeof PDFLib === 'undefined') {
@@ -18311,14 +18293,19 @@ async function buildInformePdfForItem(item) {
     toast('Sin datos del informe');
     return null;
   }
-  const tpl = await loadTpl(tipo); // local o nube (plantillas por defecto)
-  if (!tpl) {
-    toast('Sin plantilla ' + (tipo === 'qualitas' ? 'Quálitas' : 'CHUBB') + '. El médico debe publicarla a la nube.');
-    return null;
-  }
+  const tpl = await loadTpl(tipo);
   let outBytes;
-  if (tipo === 'qualitas') outBytes = await fillQualitasPdf(exportData, tpl);
-  else outBytes = await fillChubbPdf(exportData, tpl);
+  if (tipo === 'qualitas') {
+    if (!tpl) { toast('Sin plantilla Quálitas.'); return null; }
+    outBytes = await fillQualitasPdf(exportData, tpl);
+  } else if (tipo === 'chubb') {
+    if (!tpl) { toast('Sin plantilla CHUBB.'); return null; }
+    outBytes = await fillChubbPdf(exportData, tpl);
+  } else if (typeof window.fillUniversalInsurerPdf === 'function') {
+    const asegCatalog = typeof getAseguradorasCatalog === 'function' ? getAseguradorasCatalog() : [];
+    const asegObj = asegCatalog.find(a => a.id === tipo || (a.nombre || '').toLowerCase() === tipo) || { id: tipo, nombre: tipo.toUpperCase() };
+    outBytes = await window.fillUniversalInsurerPdf(exportData, tpl, asegObj);
+  }
 
   const nombreSafe = (item.paciente || 'Paciente').replace(/\s+/g, '_').replace(/[^\w\-]/g, '').slice(0, 30);
   const fecha = localISODate();
@@ -20358,6 +20345,22 @@ function guardarYEmitirSolicitudLab() {
     if (typeof guardarYSincronizarNube === 'function') {
       guardarYSincronizarNube({ silent: true });
     }
+    if (window.fbDb && typeof window.getAcheClinicContext === 'function') {
+      var auxCol = window.getAcheClinicContext().auxiliaryCol || 'auxiliary_requests';
+      var auxId = 'aux_' + String(record.id);
+      window.fbDb.collection(auxCol).doc(auxId).set({
+        id: auxId,
+        patientId: String(curData.expediente || record.id),
+        patientNombre: patientNom,
+        type: 'laboratorio',
+        studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
+        notes: [dx ? 'Dx: ' + dx : '', indicaciones].filter(Boolean).join(' · '),
+        priority: prioridad,
+        requestedBy: curData.med_nombre || 'Médico Tratante',
+        status: 'pendiente',
+        requestedAt: record.fecha
+      }, { merge: true }).catch(function(){});
+    }
   } catch (e) {
     console.error(e);
   }
@@ -20428,6 +20431,22 @@ function guardarYEmitirSolicitudImagen() {
     }
     if (typeof guardarYSincronizarNube === 'function') {
       guardarYSincronizarNube({ silent: true });
+    }
+    if (window.fbDb && typeof window.getAcheClinicContext === 'function') {
+      var auxColImg = window.getAcheClinicContext().auxiliaryCol || 'auxiliary_requests';
+      var auxIdImg = 'aux_' + String(record.id);
+      window.fbDb.collection(auxColImg).doc(auxIdImg).set({
+        id: auxIdImg,
+        patientId: String(curData.expediente || record.id),
+        patientNombre: patientNom,
+        type: 'imagenologia',
+        studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
+        notes: [region ? 'Región: ' + region : '', dx ? 'Dx: ' + dx : '', indicaciones].filter(Boolean).join(' · '),
+        priority: prioridad,
+        requestedBy: curData.med_nombre || 'Médico Tratante',
+        status: 'pendiente',
+        requestedAt: record.fecha
+      }, { merge: true }).catch(function(){});
     }
   } catch (e) {
     console.error(e);

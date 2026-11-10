@@ -385,6 +385,40 @@
               console.warn('[FarmaciaRxEngine] Error descontando item ' + medId + ':', errItem);
             }
           }
+
+          // Registrar solicitud de receta en pharmacy_requests para sincronía en vivo con Farmacia MediSwift
+          try {
+            var fCtx = getFarmaciaCtx();
+            var phColName = fCtx.pharmacyCol || (fCtx.isMedicaCiudad ? 'pharmacy_requests' : (fCtx.isFlagship ? 'mediswift_pharmacy_requests' : ('hosp_' + fCtx.clinicId + '_pharmacy_requests')));
+            var phItems = items.map(function (it) {
+              return {
+                medId: it.medId || '',
+                nombre: it.medicamento || '',
+                presentacion: it.posologia || '',
+                unidad: 'pza',
+                cantidad: parseInt(it.cantidad, 10) || 1
+              };
+            });
+            await fb.mods.setDoc(fb.mods.doc(fb.db, phColName, String(rxId)), {
+              id: String(rxId),
+              tenantId: fCtx.clinicId,
+              clinicId: fCtx.clinicId,
+              patientId: String(patientId || patientNombre || 'pac'),
+              patientNombre: String(patientNombre || 'Paciente'),
+              area: 'consulta',
+              items: phItems,
+              requestedBy: String(medico || 'Médico Tratante'),
+              requestedByUid: (fb.auth && fb.auth.currentUser && fb.auth.currentUser.uid) || 'ache-swift',
+              requesterRole: 'medico',
+              status: deductedCount > 0 && outOfStockWarnings.length === 0 ? 'despachado' : 'pendiente',
+              dispatchedBy: deductedCount > 0 ? String(medico || 'Consulta Médica') : undefined,
+              dispatchedAt: deductedCount > 0 ? new Date().toISOString() : undefined,
+              createdAt: new Date().toISOString(),
+              sentAt: fb.mods.serverTimestamp ? fb.mods.serverTimestamp() : new Date().toISOString()
+            }, { merge: true });
+          } catch (ePhReq) {
+            console.warn('[FarmaciaRxEngine] No se pudo registrar pharmacy_request:', ePhReq);
+          }
         }
       }
     } catch (eGlobal) {

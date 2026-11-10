@@ -382,16 +382,86 @@
     bumpMetric('firmas');
   }
 
-  function reabrirDocumentoActual() {
-    if (getRole() !== 'admin') {
-      toastHis('Solo administrador puede reabrir un documento firmado');
-      return;
+  async function agregarNotaAclaratoria(docId, textoInicial) {
+    const id = docId || global.currentDocHistorialId;
+    if (!id) {
+      toastHis('Seleccione un documento primero');
+      return null;
     }
+    const entry = findEntry(id);
+    if (!entry) {
+      toastHis('Documento no encontrado');
+      return null;
+    }
+    let texto = textoInicial;
+    if (!texto && typeof global.achePrompt === 'function') {
+      texto = await global.achePrompt('Escriba el contenido de la nota aclaratoria que se anexará con fecha, hora y autor al documento firmado:', {
+        title: 'Agregar Nota Aclaratoria',
+        label: 'Nota aclaratoria',
+        confirmText: 'Guardar Nota Aclaratoria',
+        cancelText: 'Cancelar'
+      });
+    }
+    if (!texto || !String(texto).trim()) return null;
+    const addendum = {
+      id: 'add_' + Date.now(),
+      texto: String(texto).trim(),
+      autor: getActorName(),
+      fecha: new Date().toISOString()
+    };
+    const addenda = Array.isArray(entry.addenda) ? entry.addenda.slice() : [];
+    addenda.push(addendum);
+    const data = Object.assign({}, entry.data || {});
+    const prevNotas = data.notas_aclaratorias ? String(data.notas_aclaratorias) + '\n\n' : '';
+    data.notas_aclaratorias = prevNotas + '[' + new Date(addendum.fecha).toLocaleString('es-MX') + ' · ' + addendum.autor + '] ' + addendum.texto;
+    const updated = updateEntry(id, { addenda, data });
+    audit('doc_addendum', { id, autor: addendum.autor });
+    try {
+      if (typeof global.guardarYSincronizarNube === 'function') {
+        global.guardarYSincronizarNube({ silent: true });
+      }
+    } catch (e) {}
+    toastHis('Nota aclaratoria anexada al documento');
+    refreshHisChrome();
+    return updated;
+  }
+
+  async function reabrirDocumentoActual() {
     const id = global.currentDocHistorialId;
     if (!id) return;
-    setDocEstado(id, 'borrador', { forceAdmin: true });
-    if (typeof global.setFormReadonly === 'function') global.setFormReadonly(false);
-    toastHis('Documento reabierto (admin)');
+    const entry = findEntry(id);
+    if (!entry) return;
+    const signedAtMs = entry.firmadoAt ? new Date(entry.firmadoAt).getTime() : 0;
+    const elapsedMin = signedAtMs ? (Date.now() - signedAtMs) / 60000 : 999;
+
+    if (elapsedMin <= 30 && (canEdit() || getRole() === 'admin')) {
+      setDocEstado(id, 'borrador', { forceAdmin: true });
+      if (typeof global.setFormReadonly === 'function') global.setFormReadonly(false);
+      audit('doc_reopen_30m', { id, elapsedMin: Math.round(elapsedMin) });
+      toastHis('Documento reabierto dentro de los primeros 30 minutos posteriores a la firma');
+      return;
+    }
+
+    if (getRole() === 'admin') {
+      const ok = typeof global.acheConfirm === 'function'
+        ? await global.acheConfirm('Han transcurrido más de 30 minutos desde la firma. ¿Desea anexar una Nota Aclaratoria fechada en lugar de desbloquear el original?', {
+            title: 'Documento firmado',
+            confirmText: 'Agregar Nota Aclaratoria',
+            cancelText: 'Reabrir como Administrador',
+            tone: 'amber'
+          })
+        : true;
+      if (ok) {
+        await agregarNotaAclaratoria(id);
+      } else {
+        setDocEstado(id, 'borrador', { forceAdmin: true });
+        if (typeof global.setFormReadonly === 'function') global.setFormReadonly(false);
+        toastHis('Documento reabierto (administrador)');
+      }
+      return;
+    }
+
+    await agregarNotaAclaratoria(id);
   }
 
   /* ========== Work queue / pendientes ========== */

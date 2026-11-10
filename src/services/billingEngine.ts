@@ -462,7 +462,7 @@ export function generateAutoCharges(
     const rpbi = matchServicePrice('Manejo y disposición de RPBI consulta', servicePrices, insurer);
     charges.push({
       id: 'charge-insumo-rpbi-consulta',
-      concepto: 'Manejo y Disposición de RPBI (NOM-087)',
+      concepto: 'Manejo de Residuos Biológico-Infecciosos (RPBI)',
       monto: rpbi.precio,
       categoria: 'insumo',
       cantidad: 1,

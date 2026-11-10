@@ -167,9 +167,9 @@ export function Nom024PrintModal({
     {
       id: 'interoperabilidad',
       title: 'Expediente Clínico Interoperable (XML / JSON)',
-      badge: 'NOM-024 · DGIS',
-      nomCode: 'Formato Estándar DGIS / SSA',
-      description: 'Generación del expediente electrónico estructurado completo bajo la guía técnica NOM-024 para portabilidad y referencia.',
+      badge: 'Estadística Clínica',
+      nomCode: 'Hoja de Registro Diario',
+      description: 'Exportación completa del expediente electrónico para respaldo y referencia médica.',
       icon: FileText,
       onPrintPreFilled: () => {
         DgisXmlService.downloadXml('NOM024-ECE-FULL', patient, nota);
@@ -242,7 +242,7 @@ export function Nom024PrintModal({
                     <p className={`text-xs ${theme.muted} leading-relaxed`}>{doc.description}</p>
                   </div>
                   <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => { doc.onPrintPreFilled(); onClose(); }} className="py-2 px-2.5 rounded-lg bg-[#0B2F64] hover:bg-[#1F4E79] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition active:scale-98 cursor-pointer" title={doc.id === 'interoperabilidad' ? 'Descarga el XML oficial estandarizado NOM-024' : 'Muestra la ventana del documento generado con los datos actuales del paciente'}>
+                    <button type="button" onClick={() => { doc.onPrintPreFilled(); onClose(); }} className="py-2 px-2.5 rounded-lg bg-[#0B2F64] hover:bg-[#1F4E79] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition active:scale-98 cursor-pointer" title={doc.id === 'interoperabilidad' ? 'Descarga el XML oficial estandarizado Registro Oficial' : 'Muestra la ventana del documento generado con los datos actuales del paciente'}>
                       {doc.id === 'interoperabilidad' ? <Download className="w-3.5 h-3.5 text-blue-200" /> : <Sparkles className="w-3.5 h-3.5 text-blue-200" />}
                       <span>{doc.id === 'interoperabilidad' ? 'Descargar XML' : 'Ver Prellenado'}</span>
                     </button>

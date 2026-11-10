@@ -180,7 +180,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
       },
       {
         title: '3. RIESGOS INHERENTES Y POSIBLES COMPLICACIONES',
-        content: c.riesgos || 'Explicados verbalmente al paciente/familiar conforme a la lex artis médica.',
+        content: c.riesgos || 'Explicados verbalmente al paciente o familiar responsable.',
       },
     ];
 

@@ -432,7 +432,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
               }`}
             >
               <Shield className="w-4 h-4" />
-              <span>Normativa & Pie</span>
+              <span>Pie de Página</span>
             </button>
           </div>
 
@@ -622,7 +622,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                       </label>
                     </div>
                     <p className="text-[10px] text-slate-500">
-                      Regla Zero-Box: Se adapta automáticamente con fondo 100% transparente sin parches blancos.
+                      Se integra directamente en el encabezado del documento respetando la transparencia de la imagen.
                     </p>
                   </div>
                 </div>
@@ -687,7 +687,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
                     }`}
                   >
-                    <div className="font-bold">Digital Completo (Hoja Blanca)</div>
+                    <div className="font-bold">Formato Estructurado Completo</div>
                     <div className="text-[10px] text-slate-500 mt-0.5">MediSwift imprime membrete, logo y texto completo.</div>
                   </button>
 
@@ -789,7 +789,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
             <div className={`p-5 rounded-3xl border shadow-sm space-y-4 ${theme.panel}`}>
               <h3 className={`text-sm font-black uppercase text-[#0B2F64] dark:text-cyan-400 flex items-center gap-2`}>
                 <Shield className="w-4 h-4" />
-                Pie de Página y Normativa Legal
+                Pie de Página y Firmas
               </h3>
 
               <div>
@@ -1112,9 +1112,9 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                 {config.showDigitalSeal && (
                   <div
                     className="mt-1 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono text-[7px] text-slate-500 truncate max-w-[210px]"
-                    title="Sello Digital NOM-024"
+                    title="Folio de Verificación"
                   >
-                    <strong style={{ color: config.accentColor }}>SELLO NOM-024:</strong> ||2.0|{config.clues || 'MSW'}|SHA256||
+                    <strong style={{ color: config.accentColor }}>FOLIO DE VERIFICACIÓN:</strong> ||2.0|{config.clues || 'MSW'}|SHA256||
                   </div>
                 )}
               </div>

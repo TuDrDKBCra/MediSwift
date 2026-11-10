@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import type { Patient } from '../types';
 import { Lock, FileText, Download, LogOut, Loader2, Hospital } from 'lucide-react';
 
@@ -16,31 +18,52 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
   const [error, setError] = useState<string | null>(null);
   
   const [pin, setPin] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
+
+  const activeTenant = tenantService.getActiveTenant();
+  const brandName = activeTenant?.name || 'MediSwift';
 
   // Load patient data to verify access and PIN
   useEffect(() => {
-    // Quitar splash screen principal si aún existe (ya que esquivamos AppSecurityBoundary)
     const splash = document.getElementById('boot-splash');
     if (splash) splash.remove();
 
     const loadPatient = async () => {
       try {
-        const snap = await getDoc(doc(db, 'patients', patientId));
-        if (!snap.exists()) {
+        const tenant = tenantService.getActiveTenant();
+        const primaryCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+        const candidateCols = Array.from(new Set([primaryCol, 'mediswift_patients', 'patients']));
+
+        let foundSnap = null;
+        for (const col of candidateCols) {
+          const snap = await getDoc(doc(db, col, patientId));
+          if (snap.exists()) {
+            foundSnap = snap;
+            break;
+          }
+        }
+
+        if (!foundSnap) {
           setError('Expediente no encontrado.');
           return;
         }
         
-        const data = snap.data() as Patient;
-        
-        // Verifica que tenga acceso al portal (medio privado o con permiso explícito)
-        if (data.aseguradora !== 'Consultas privadas' && !data.portalAccessEnabled) {
+        const data = foundSnap.data() as Patient;
+        const asegNorm = String(data.aseguradora || '').trim().toLowerCase();
+        const isAllowedAseg =
+          !asegNorm ||
+          asegNorm === 'consultas privadas' ||
+          asegNorm === 'consulta privada' ||
+          asegNorm === 'consulta_privada' ||
+          asegNorm === 'particular';
+
+        if (!isAllowedAseg && !data.portalAccessEnabled) {
           setError('El acceso al portal de pacientes no está habilitado para este expediente.');
           return;
         }
 
-        setPatient({ ...data, id: snap.id });
+        setPatient({ ...data, id: foundSnap.id });
       } catch (err) {
         console.error(err);
         setError('Error de conexión.');
@@ -56,15 +79,15 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!patient) return;
+    setPinError(null);
     
-    // Si no tiene PIN configurado usaremos los ultimos 4 digitos del ID o 1234
     const lastDigits = (patient.folioNumero || patient.id).slice(-4);
     const expectedPin = patient.portalPin || lastDigits;
     
     if (pin === expectedPin) {
       setAuthenticated(true);
     } else {
-      alert(`PIN incorrecto. Intente de nuevo.`);
+      setPinError('Código de acceso incorrecto. Verifique e intente nuevamente.');
     }
   };
 
@@ -110,11 +133,16 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
                 type="password"
                 maxLength={6}
                 value={pin}
-                onChange={(e) => setPin(e.target.value)}
+                onChange={(e) => { setPin(e.target.value); setPinError(null); }}
                 placeholder=""
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none transition text-center tracking-[0.5em] font-mono text-lg"
                 autoFocus
               />
+              {pinError && (
+                <p className="mt-2 text-xs font-semibold text-red-600 text-center bg-red-50 border border-red-200 rounded-lg py-1.5 px-2">
+                  {pinError}
+                </p>
+              )}
             </div>
             <button type="submit" className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl transition shadow-sm">
               Acceder a Resultados
@@ -137,7 +165,7 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
       <header className="bg-white border-b border-slate-200 sticky top-0 z-10 px-4 py-3 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-2">
           <Hospital className="w-6 h-6 text-teal-600" />
-          <h1 className="font-bold text-slate-800 hidden sm:block">MedicaCiudad Portal</h1>
+          <h1 className="font-bold text-slate-800 hidden sm:block">Portal de Resultados · {brandName}</h1>
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right">

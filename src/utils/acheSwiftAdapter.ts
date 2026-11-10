@@ -741,6 +741,38 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     eventosClinicos: eventosClinicos.length > 0 ? eventosClinicos : undefined,
     identificacionScan: asData.identificacionScan || existing?.identificacionScan,
     paseMedicoScan: asData.paseMedicoScan || existing?.paseMedicoScan,
+    finanzas: (() => {
+      const incomingCargos = Array.isArray(asData.cargos_servicios) ? (asData.cargos_servicios as Array<Record<string, unknown>>) : [];
+      if (incomingCargos.length === 0) return existing?.finanzas;
+      const prevFin = existing?.finanzas || {
+        montoInicial: 0,
+        numeroAutorizacion: '',
+        estadoTramite: 'En revisión' as const,
+        cargos: [],
+        abonos: [],
+      };
+      const prevCargos = Array.isArray(prevFin.cargos) ? [...prevFin.cargos] : [];
+      const seenIds = new Set(prevCargos.map((c) => c.id));
+      for (const item of incomingCargos) {
+        const cid = String(item.id || `srv_${item.descripcion || 'cargo'}`);
+        if (seenIds.has(cid)) continue;
+        seenIds.add(cid);
+        const unit = Number(item.precio || 0);
+        prevCargos.push({
+          id: cid,
+          concepto: String(item.descripcion || 'Servicio médico'),
+          monto: unit,
+          categoria: 'Consulta',
+          cantidad: 1,
+          precioUnitario: unit,
+          sourceType: 'consulta',
+        });
+      }
+      return {
+        ...prevFin,
+        cargos: prevCargos,
+      };
+    })(),
   };
   return attachAcheSwiftPayload(merged, asData, existing?.acheSwift ? 'ache-swift' : 'import');
 }

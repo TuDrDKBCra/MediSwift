@@ -48,7 +48,7 @@ const ACTION_LABELS: Record<string, { label: string; color: string; desc: string
   update: {
     label: 'Modificación',
     color: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300 dark:border-amber-800',
-    desc: 'Edición en ventana de gracia legal',
+    desc: 'Edición dentro del periodo permitido',
   },
   sign_close: {
     label: 'Firma e.firma / Cierre',
@@ -76,7 +76,7 @@ const ACTION_LABELS: Record<string, { label: string; color: string; desc: string
     desc: 'Ajuste administrativo o de parámetros',
   },
   delete_attempt_blocked: {
-    label: 'Bloqueo NOM-024',
+    label: 'Cierre de Seguridad',
     color: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300 border-red-300 dark:border-red-800',
     desc: 'Intento de eliminación física prevenido',
   },
@@ -208,7 +208,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
       'Usuario Prestador',
       'Rol',
       'Cedula Profesional',
-      'Hash SHA-256 Inmutabilidad',
+      'Hash SHA-256 Documentos Cerrados',
       'Metadatos JSON',
     ];
 
@@ -230,13 +230,13 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Bitacora_NOM024_${activeTenant.clues || 'COFEPRIS'}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `Bitacora_Seguridad_${activeTenant.clues || 'COFEPRIS'}_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    if (onNotify) onNotify('Bitácora NOM-024 descargada exitosamente en formato CSV.', 'success');
+    if (onNotify) onNotify('Bitácora descargada exitosamente en formato CSV.', 'success');
   };
 
   // Imprimir Acta de Verificación Sanitaria
@@ -258,7 +258,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Acta de Bitácora Electrónica NOM-024-SSA3-2012</title>
+  <title>Acta de Bitácora Electrónica Registro Electrónico</title>
   <style>
     body { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 10pt; color: #1e293b; margin: 24px; line-height: 1.4; }
     .header { border-bottom: 2px solid #0B2F64; padding-bottom: 12px; margin-bottom: 16px; }
@@ -279,13 +279,13 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
   <div class="header">
     <h1>${hospitalName}</h1>
     <p><strong>ACTA DE INSPECCIÓN Y BITÁCORA ELECTRÓNICA DE SEGURIDAD</strong></p>
-    <p>Conforme a la Norma Oficial Mexicana <strong>NOM-024-SSA3-2012</strong> (Sistemas de Registro Electrónico para la Salud)</p>
+    <p>Conforme a la Norma Oficial Mexicana <strong>Registro Electrónico</strong> (Sistemas de Registro Electrónico para la Salud)</p>
   </div>
 
   <div class="meta-box">
     <div><strong>Establecimiento:</strong> ${hospitalName}</div>
     <div><strong>CLUES (SSA):</strong> ${clues}</div>
-    <div><strong>Licencia Sanitaria COFEPRIS:</strong> ${licencia}</div>
+    <div><strong>Licencia Sanitaria:</strong> ${licencia}</div>
     <div><strong>Responsable Sanitario:</strong> ${respSanitario} (Céd. ${cedulaResp})</div>
     <div><strong>Fecha y Hora de Emisión:</strong> ${fechaEmision}</div>
     <div><strong>Registros Auditados:</strong> ${filteredLogs.length} eventos</div>
@@ -298,7 +298,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
         <th style="width: 20%;">Acción Clínica</th>
         <th style="width: 15%;">Módulo / Folio</th>
         <th style="width: 25%;">Usuario Prestador</th>
-        <th style="width: 25%;">Hash SHA-256 Inmutabilidad</th>
+        <th style="width: 25%;">Hash SHA-256 Documentos Cerrados</th>
       </tr>
     </thead>
     <tbody>
@@ -325,7 +325,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
     <div>
       <div class="sig-line">
         <strong>Auditor / Verificador Sanitario</strong><br>
-        Comisión Federal para la Protección contra Riesgos Sanitarios (COFEPRIS)<br>
+        Registro de Control Interno<br>
         Secretaría de Salud
       </div>
     </div>
@@ -353,11 +353,11 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className={`text-base sm:text-lg font-black uppercase tracking-wide ${theme.text}`}>
-                  Bitácora Electrónica Inmutable de Auditoría
+                  Bitácora Electrónica de Actividad
                 </h3>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" />
-                  NOM-024-SSA3-2012 Certificada
+                  Bitácora Activa
                 </span>
               </div>
               <p className={`mt-1 text-xs sm:text-sm ${theme.muted} leading-relaxed`}>
@@ -380,7 +380,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
               type="button"
               onClick={handlePrintAuditSheet}
               className="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer border border-blue-600"
-              title="Genera el acta membretada oficial para la verificación sanitaria de COFEPRIS"
+              title="Genera el reporte imprimible de bitácora"
             >
               <Printer className="w-4 h-4 text-blue-200" />
               <span>Imprimir Acta Oficial</span>
@@ -486,7 +486,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
                 <th className="py-3 px-4">Acción Clínica</th>
                 <th className="py-3 px-4">Módulo / Folio</th>
                 <th className="py-3 px-4">Prestador de Salud</th>
-                <th className="py-3 px-4">Sello SHA-256 (Inmutabilidad)</th>
+                <th className="py-3 px-4">Sello SHA-256 (Documentos Cerrados)</th>
                 <th className="py-3 px-4 text-right">Detalle</th>
               </tr>
             </thead>
@@ -558,7 +558,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
             <div className="flex items-center justify-between border-b pb-3 border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <FileCheck2 className="w-5 h-5 text-teal-500" />
-                <h4 className={`text-base font-bold ${theme.text}`}>Certificado de Registro NOM-024</h4>
+                <h4 className={`text-base font-bold ${theme.text}`}>Comprobante de Registro Electrónico</h4>
               </div>
               <button
                 type="button"
@@ -589,9 +589,9 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
               </div>
 
               <div>
-                <span className={`block font-bold uppercase text-[10px] ${theme.muted}`}>Hash SHA-256 de Inmutabilidad</span>
+                <span className={`block font-bold uppercase text-[10px] ${theme.muted}`}>Hash SHA-256 de Documentos Cerrados</span>
                 <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-900 font-mono text-[10.5px] break-all border border-slate-200 dark:border-slate-800 text-teal-600 dark:text-teal-400">
-                  {selectedEntry.integrityHash || 'Hash verificado al escribir en bitácora inmutable'}
+                  {selectedEntry.integrityHash || 'Folio verificado en bitácora'}
                 </div>
               </div>
 

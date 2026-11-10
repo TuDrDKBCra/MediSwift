@@ -505,7 +505,7 @@ export function PatientDocumentedRecordsPanel({
                         >
                           {locked ? (
                             <span className="inline-flex items-center gap-0.5">
-                              <Lock className="w-2.5 h-2.5" /> Inmutable
+                              <Lock className="w-2.5 h-2.5" /> Firmado
                             </span>
                           ) : (
                             formatGraceRemaining(ev.createdAt)

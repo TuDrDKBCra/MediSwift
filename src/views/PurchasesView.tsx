@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { collection, doc, setDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { useAuth } from '../hooks/useAuth';
 import { useMedStock } from '../hooks/useMedStock';
 import { useSuppliers } from '../hooks/useSuppliers';
@@ -27,11 +29,17 @@ export const PurchasesView: React.FC = () => {
   const { orders, loading: loadingOrders, saveOrder, updateOrderStatus } = usePurchaseOrders();
 
   const [showSupplierModal, setShowSupplierModal] = useState(false);
-  const [, setEditingSupplier] = useState<any>(null);
+  const [editingSupplier, setEditingSupplier] = useState<any>(null);
+  const [deletingSupplierId, setDeletingSupplierId] = useState<string | null>(null);
   
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [, setEditingOrder] = useState<any>(null);
   const [orderItems, setOrderItems] = useState<{medId: string; cantidad: number}[]>([]);
+
+  const [receivingOrder, setReceivingOrder] = useState<any>(null);
+  const [receiveLote, setReceiveLote] = useState('');
+  const [receiveCaducidad, setReceiveCaducidad] = useState('');
+  const [receivingBusy, setReceivingBusy] = useState(false);
 
   const openNewSupplier = () => { setEditingSupplier(null); setShowSupplierModal(true); };
   const openNewOrder = (fromAlerts = false) => { 
@@ -46,6 +54,51 @@ export const PurchasesView: React.FC = () => {
       setOrderItems([]);
     }
     setShowOrderModal(true); 
+  };
+
+  const handleConfirmReceiveOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!receivingOrder || receivingBusy) return;
+    setReceivingBusy(true);
+    try {
+      for (const item of receivingOrder.items) {
+        const med = medStock.find(m => m.id === item.medId);
+        if (med) {
+          const prevStock = Number(med.stock) || 0;
+          const nextStock = prevStock + (Number(item.cantidad) || 0);
+          const updatedMed: any = { ...med, stock: nextStock };
+          if (receiveLote.trim()) updatedMed.lote = receiveLote.trim();
+          if (receiveCaducidad.trim()) updatedMed.caducidad = receiveCaducidad.trim();
+          await updateMed(updatedMed);
+
+          try {
+            const movRef = doc(collection(db, 'med_stock_movements'));
+            await setDoc(movRef, {
+              medId: med.id,
+              medicamento: med.nombre || item.medicamento || '',
+              tipo: 'recepcion_compra',
+              cantidad: Number(item.cantidad) || 0,
+              stockPrevio: prevStock,
+              stockNuevo: nextStock,
+              lote: receiveLote.trim() || undefined,
+              fechaCaducidad: receiveCaducidad.trim() || undefined,
+              orderId: receivingOrder.id,
+              supplierNombre: receivingOrder.supplierNombre || '',
+              usuario: user?.displayName || user?.email || 'Almacén',
+              timestamp: new Date().toISOString(),
+            });
+          } catch (movErr) {
+            console.warn('[PurchasesView] No se pudo registrar movimiento de recepción:', movErr);
+          }
+        }
+      }
+      await updateOrderStatus(receivingOrder.id, 'Completada');
+      setReceivingOrder(null);
+      setReceiveLote('');
+      setReceiveCaducidad('');
+    } finally {
+      setReceivingBusy(false);
+    }
   };
 
   const medsToOrder = medStock.filter(m => m.stock <= (m.stockMinimo || 0));
@@ -184,16 +237,10 @@ export const PurchasesView: React.FC = () => {
                           <p className="text-xs text-slate-400">{new Date(order.createdAt).toLocaleDateString()}</p>
                           
                           {order.status !== 'Completada' && (
-                            <button onClick={async () => {
-                              if(confirm('¿Marcar como completada y sumar al inventario?')) {
-                                for(const item of order.items) {
-                                  const med = medStock.find(m => m.id === item.medId);
-                                  if (med) {
-                                    await updateMed({ ...med, stock: med.stock + item.cantidad });
-                                  }
-                                }
-                                await updateOrderStatus(order.id, 'Completada');
-                              }
+                            <button onClick={() => {
+                              setReceivingOrder(order);
+                              setReceiveLote('');
+                              setReceiveCaducidad('');
                             }} className="mt-2 text-xs bg-emerald-100 text-emerald-700 hover:bg-emerald-200 px-3 py-1.5 rounded-lg font-bold transition">
                               Recibir Mercancía
                             </button>
@@ -234,13 +281,24 @@ export const PurchasesView: React.FC = () => {
                         <p><span className="font-semibold">Tel:</span> {sup.telefono}</p>
                         <p><span className="font-semibold">Email:</span> {sup.email}</p>
                       </div>
-                      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-2">
-                        <button onClick={() => { setEditingSupplier(sup); setShowSupplierModal(true); }} className="p-1.5 text-mdc-blue hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg">
+                      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-2 items-center">
+                        <button onClick={() => { setEditingSupplier(sup); setShowSupplierModal(true); }} className="p-1.5 text-mdc-blue hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg text-xs font-bold">
                           Editar
                         </button>
-                        <button onClick={() => { if(confirm('¿Eliminar proveedor?')) deleteSupplier?.(sup.id); }} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg">
-                          Eliminar
-                        </button>
+                        {deletingSupplierId === sup.id ? (
+                          <div className="flex items-center gap-1">
+                            <button onClick={() => { deleteSupplier?.(sup.id); setDeletingSupplierId(null); }} className="px-2 py-1 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700">
+                              Confirmar
+                            </button>
+                            <button onClick={() => setDeletingSupplierId(null)} className="px-2 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200">
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <button onClick={() => setDeletingSupplierId(sup.id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg text-xs font-bold">
+                            Eliminar
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -250,14 +308,60 @@ export const PurchasesView: React.FC = () => {
           )}
         </div>
       </div>
+
+      {receivingOrder && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-bold text-lg dark:text-white">Recibir Mercancía en Almacén</h3>
+              <button onClick={() => setReceivingOrder(null)}><X className="w-5 h-5 dark:text-slate-400" /></button>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Se sumarán <strong>{receivingOrder.items?.length || 0}</strong> partidas del proveedor <strong>{receivingOrder.supplierNombre}</strong> al inventario y se registrará la entrada en bitácora.
+            </p>
+            <form onSubmit={handleConfirmReceiveOrder} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Número de Lote (opcional)</label>
+                  <input
+                    value={receiveLote}
+                    onChange={(e) => setReceiveLote(e.target.value)}
+                    placeholder=""
+                    className="w-full border rounded-lg p-2 text-sm dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Fecha de Caducidad (opcional)</label>
+                  <input
+                    type="date"
+                    value={receiveCaducidad}
+                    onChange={(e) => setReceiveCaducidad(e.target.value)}
+                    placeholder=""
+                    className="w-full border rounded-lg p-2 text-sm dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  />
+                </div>
+              </div>
+              <div className="pt-3 flex justify-end gap-2">
+                <button type="button" onClick={() => setReceivingOrder(null)} className="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 font-bold text-sm">
+                  Cancelar
+                </button>
+                <button type="submit" disabled={receivingBusy} className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 text-sm disabled:opacity-50">
+                  {receivingBusy ? 'Procesando…' : 'Confirmar Entrada'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {showSupplierModal && (
         <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-lg dark:text-white">Nuevo Proveedor</h3>
-              <button onClick={() => setShowSupplierModal(false)}><X className="w-5 h-5 dark:text-slate-400" /></button>
+              <h3 className="font-bold text-lg dark:text-white">{editingSupplier ? 'Editar Proveedor' : 'Nuevo Proveedor'}</h3>
+              <button onClick={() => { setShowSupplierModal(false); setEditingSupplier(null); }}><X className="w-5 h-5 dark:text-slate-400" /></button>
             </div>
-            <form onSubmit={async (e) => {
+            <form key={editingSupplier?.id || 'new'} onSubmit={async (e) => {
               e.preventDefault();
               const fd = new FormData(e.currentTarget);
               await saveSupplier({
@@ -265,29 +369,30 @@ export const PurchasesView: React.FC = () => {
                 contacto: fd.get('contacto') as string,
                 telefono: fd.get('telefono') as string,
                 email: fd.get('email') as string,
-              });
+              }, editingSupplier?.id);
               setShowSupplierModal(false);
+              setEditingSupplier(null);
             }} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-500 mb-1">Nombre de la Empresa</label>
-                <input name="nombre" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+                <input name="nombre" defaultValue={editingSupplier?.nombre || ''} placeholder="" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-500 mb-1">Contacto</label>
-                <input name="contacto" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+                <input name="contacto" defaultValue={editingSupplier?.contacto || ''} placeholder="" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-500 mb-1">Teléfono</label>
-                  <input name="telefono" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+                  <input name="telefono" defaultValue={editingSupplier?.telefono || ''} placeholder="" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-500 mb-1">Email</label>
-                  <input name="email" type="email" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
+                  <input name="email" type="email" defaultValue={editingSupplier?.email || ''} placeholder="" required className="w-full border rounded-lg p-2 dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
                 </div>
               </div>
               <div className="pt-4 flex justify-end gap-2">
-                <button type="button" onClick={() => setShowSupplierModal(false)} className="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 font-bold">Cancelar</button>
+                <button type="button" onClick={() => { setShowSupplierModal(false); setEditingSupplier(null); }} className="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 font-bold">Cancelar</button>
                 <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">Guardar</button>
               </div>
             </form>

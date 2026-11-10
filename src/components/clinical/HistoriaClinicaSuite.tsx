@@ -2123,7 +2123,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       }}
                       className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
-                      {showAuditDetails ? 'Ocultar Auditoría NOM-004' : `Auditoría NOM-004 (${audit.score}%)`}
+                      {showAuditDetails ? 'Ocultar revisión de campos' : `Campos completados (${audit.score}%)`}
                     </button>
                     <button
                       type="button"
@@ -2236,7 +2236,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 <Info className="w-4 h-4 text-[#0B2F64] dark:text-blue-400" />
                 <span>Auditoría de Calidad del Expediente Clínico</span>
               </span>
-              <span className="font-mono text-[#0B2F64] dark:text-blue-400">{audit.score}% de cumplimiento</span>
+              <span className="font-mono text-[#0B2F64] dark:text-blue-400">{audit.score}% completado</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-700 text-xs">
               {audit.items.map((item) => (
@@ -2265,7 +2265,7 @@ export function HistoriaClinicaSuite(props: Props) {
             <summary className="cursor-pointer font-bold text-[#1F4E79] dark:text-sky-300 flex items-center justify-between gap-2 list-none [&::-webkit-details-marker]:hidden">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Notas Cerradas Inmutables ({closedNotes.length}) · Sistema de Adendas</span>
+                <span>Notas Firmadas ({closedNotes.length}) y Notas Aclaratorias</span>
               </span>
               <span className="text-[10px] font-mono text-slate-500">
                 SHA-256: {(closedNotes[0]?.hashIntegridad || '').slice(0, 12)}… · Desplegar

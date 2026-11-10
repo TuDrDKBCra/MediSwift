@@ -560,7 +560,7 @@ export const ReceptionModal: FC<Props> = ({
                 />
               </div>
               <p className={`mt-1 text-[11px] ${theme.muted}`}>
-                Sincronización bidireccional automática sin solapamiento ni inversión de campos.
+                Actualización en tiempo real de pacientes y documentos para recepción.
               </p>
             </div>
 

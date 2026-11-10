@@ -118,7 +118,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
   let footerSignatureHtml = '';
   if (isConsent) {
     footerSignatureHtml = `
-      <div class="as-sec">Declaración y Otorgamiento del Consentimiento (NOM-004)</div>
+      <div class="as-sec">Declaración y Otorgamiento del Consentimiento</div>
       <div class="as-block-body" style="font-size:9.5px;line-height:1.45;background:#f8fafc;padding:8px 10px;">
         ${escapeHtml(
           consentDeclaration ||

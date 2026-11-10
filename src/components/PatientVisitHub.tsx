@@ -614,7 +614,7 @@ export function PatientVisitHub({
                           <div className="text-[10px] mt-0.5 font-bold">
                             {isLocked ? (
                               <span className="text-slate-400 flex items-center gap-0.5">
-                                <Lock className="w-2.5 h-2.5" /> Inmutable
+                                <Lock className="w-2.5 h-2.5" /> Firmado
                               </span>
                             ) : (
                               <span className="text-emerald-600 dark:text-emerald-400">

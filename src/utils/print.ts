@@ -130,7 +130,7 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
   </div>
 
   <div id="lockExpiredAlert" class="no-print" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:9px 14px;border-radius:6px;font-size:11px;font-weight:700;margin-bottom:12px;font-family:-apple-system,sans-serif;">
-    <strong>Edición Bloqueada:</strong> Han concluido los 15 minutos reglamentarios NOM-004. El expediente es inmutable.
+    <strong>Documento Cerrado:</strong> El periodo de edición directa ha concluido.
   </div>
 
   <script>

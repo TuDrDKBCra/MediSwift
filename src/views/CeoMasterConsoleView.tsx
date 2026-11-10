@@ -825,7 +825,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               </div>
             </div>
 
-            {/* Identidad Regulatoria Oficial NOM-024 / SSA / COFEPRIS */}
+            {/* Identidad Regulatoria Oficial Seguridad / SSA / COFEPRIS */}
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
@@ -850,7 +850,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Licencia Sanitaria COFEPRIS
+                    Licencia Sanitaria
                   </label>
                   <input
                     type="text"
@@ -906,7 +906,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    OID de Interoperabilidad DGIS
+                    Identificador Institucional (OID)
                   </label>
                   <input
                     type="text"
@@ -1616,7 +1616,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   </div>
                 </div>
               ) : (
-                /* Maqueta de Hoja Impresa Oficial Membretada (NOM-004 & NOM-024) */
+                /* Maqueta de Hoja Impresa Oficial Membretada (Expediente & Seguridad) */
                 <div className="mt-4 rounded-xl border border-slate-300 bg-white p-4 shadow-sm text-slate-900 space-y-3 font-sans select-none text-[11px]">
                   {/* Membrete Oficial del Hospital */}
                   <div className="flex items-start justify-between gap-3 border-b pb-3 border-slate-200">

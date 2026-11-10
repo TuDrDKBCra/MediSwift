@@ -245,8 +245,7 @@
     </div>
 
     <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;font-family:sans-serif;">
-      <strong>Edición Bloqueada:</strong> Han concluido los 15 minutos reglamentarios desde la emisión de la orden. El expediente es inmutable y no puede alterarse.
-    </div>
+      <strong>Documento Cerrado:</strong> El periodo de edición directa ha concluido. Para registrar precisiones adicionales, agregue una nota aclaratoria.</div>
 
     <script>
       var isEditing = false;
@@ -275,7 +274,7 @@
             editBtn.style.opacity = '0.5';
             editBtn.style.cursor = 'not-allowed';
             editBtn.innerHTML = 'Bloqueado (>15m)';
-            editBtn.title = 'El tiempo reglamentario de 15 minutos para editar ha concluido.';
+            editBtn.title = 'El periodo de edición directa ha concluido.';
           }
           if (isEditing) {
             toggleDocumentEditing(true);

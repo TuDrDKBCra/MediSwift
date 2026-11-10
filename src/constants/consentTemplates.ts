@@ -85,14 +85,14 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
   },
   {
     id: 'consent_datos',
-    label: 'Uso de Datos Clínicos (LFPDPPP)',
+    label: 'Uso de Datos Clínicos',
     icon: '🔒',
     category: 'Legal y Privacidad',
     documentTitle: 'CONSENTIMIENTO INFORMADO PARA TRATAMIENTO DE DATOS PERSONALES Y CLÍNICOS',
     actoAutorizado:
       'Tratamiento, resguardo digital y transferencia controlada de datos personales sensibles del expediente clínico para fines asistenciales, interconsultas, facturación y dictamen de aseguradoras.',
     objetivos:
-      'Garantizar la confidencialidad, trazabilidad y continuidad de la atención médica hospitalaria en estricto cumplimiento de la normativa de salud y protección de datos.',
+      'Garantizar la confidencialidad, trazabilidad y continuidad de la atención médica hospitalaria para fines de atención, seguimiento y resguardo del expediente médico.',
     riesgos:
       'Ninguno para la integridad física o biológica. La información se encuentra protegida mediante protocolos criptográficos y acceso exclusivo a personal de salud autorizado.',
     beneficios:

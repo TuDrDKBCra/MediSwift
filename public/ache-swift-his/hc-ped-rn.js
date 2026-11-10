@@ -259,7 +259,7 @@
       '<div class="field"><label>Clasificación peso/EG</label><select name="rn_clasif"><option value="">—</option><option>Adecuado para EG (AEG)</option><option>Pequeño para EG (PEG)</option><option>Grande para EG (GEG)</option><option>Prematuro</option><option>Postérmino</option></select></div>' +
       '</div>' +
       '<div class="sec">3. VALORACIÓN INMEDIATA DEL RN</div>' +
-      '<div class="sub">APGAR y dificultad respiratoria (Silverman-Andersen) — práctica neonatal / NOM-007</div>' +
+      '<div class="sub">APGAR y valoración respiratoria (Silverman-Andersen)</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>APGAR 1 min</label><input name="rn_apgar1" type="text" placeholder=""></div>' +
       '<div class="field"><label>APGAR 5 min</label><input name="rn_apgar5" type="text" placeholder=""></div>' +
@@ -373,6 +373,10 @@
     if (mode === 'interconsulta') return 'doc_interconsulta';
     if (mode === 'hc_ped') return 'doc_hc_ped';
     if (mode === 'hc_rn') return 'doc_hc_rn';
+    if (mode === 'receta') return 'doc_receta';
+    if (mode === 'lab') return 'doc_lab';
+    if (mode === 'imagen') return 'doc_imagen';
+    if (mode === 'consent') return 'doc_consent';
     return 'doc_hc';
   }
 
@@ -382,7 +386,11 @@
       hc_ped: 'Historia clínica pediátrica',
       hc_rn: 'Historia clínica · recién nacido',
       evol: 'Nota de evolución',
-      interconsulta: 'Interconsulta médica'
+      interconsulta: 'Interconsulta médica',
+      receta: 'Receta médica',
+      lab: 'Solicitud de laboratorio',
+      imagen: 'Solicitud de imagenología',
+      consent: 'Consentimiento informado'
     };
     return map[mode] || 'Documento';
   }
@@ -392,6 +400,10 @@
     if (mode === 'interconsulta') return 'Interconsulta';
     if (mode === 'hc_ped') return 'HC Ped.';
     if (mode === 'hc_rn') return 'HC RN';
+    if (mode === 'receta') return 'Receta';
+    if (mode === 'lab') return 'Laboratorio';
+    if (mode === 'imagen') return 'Imagenología';
+    if (mode === 'consent') return 'Consentimiento';
     if (mode === 'resumen_medico') return 'Resumen';
     return 'HC';
   }
@@ -401,6 +413,10 @@
     if (mode === 'interconsulta') return 'interconsulta_medica';
     if (mode === 'hc_ped') return 'historia_clinica_pediatrica';
     if (mode === 'hc_rn') return 'historia_clinica_rn';
+    if (mode === 'receta') return 'receta_medica';
+    if (mode === 'lab') return 'solicitud_laboratorio';
+    if (mode === 'imagen') return 'solicitud_imagenologia';
+    if (mode === 'consent') return 'consentimiento_informado';
     return 'historia_clinica';
   }
 
@@ -409,6 +425,10 @@
     if (t === 'interconsulta_medica') return 'interconsulta';
     if (t === 'historia_clinica_pediatrica') return 'hc_ped';
     if (t === 'historia_clinica_rn') return 'hc_rn';
+    if (t === 'receta_medica') return 'receta';
+    if (t === 'solicitud_laboratorio') return 'lab';
+    if (t === 'solicitud_imagenologia') return 'imagen';
+    if (t === 'consentimiento_informado') return 'consent';
     if (t === 'resumen_medico' || t === 'historia_clinica') return 'hc';
     return 'hc';
   }

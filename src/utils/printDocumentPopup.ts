@@ -58,7 +58,7 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
     : '';
 
   const revisionsHtml = (doc.revisions || []).length > 0
-    ? `<div class="as-sec">Huella de Auditoría y Trazabilidad (NOM-024)</div>
+    ? `<div class="as-sec">Registro de Emisión</div>
        <div class="as-block-body" style="font-size:8.5px;color:#475569;">
          <ul style="margin:2px 0 0;padding-left:16px;">
            ${(doc.revisions || [])

@@ -1248,7 +1248,7 @@ export function GeneralSettingsView({
                   </label>
                   <label className="block">
                     <span className={`text-xs font-bold uppercase ${theme.muted}`}>
-                      Licencia Sanitaria COFEPRIS
+                      Licencia Sanitaria
                     </span>
                     <input
                       type="text"
@@ -1290,7 +1290,7 @@ export function GeneralSettingsView({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <label className="block">
                     <span className={`text-xs font-bold uppercase ${theme.muted}`}>
-                      Identificador OID (HL7 / DGIS México)
+                      Identificador Institucional (OID)
                     </span>
                     <input
                       type="text"
@@ -1355,7 +1355,7 @@ export function GeneralSettingsView({
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Instancia hospitalaria en modo multi-tenant aislado. El nombre, CLUES, Licencia Sanitaria y cédula del Responsable Sanitario se estampan con validez jurídica en las notas médicas, recetas de farmacia, expedientes XML DGIS y reclamaciones a aseguradoras.
+                    Los datos registrados en esta sección se muestran en el encabezado y pie de las notas médicas, recetas e informes.
                   </p>
                   <label className="block pt-1">
                     <span className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">
@@ -2096,7 +2096,7 @@ export function GeneralSettingsView({
                 <div>
                   <h3 className={`font-bold text-base ${theme.text}`}>Puente Ache-Swift ↔ Medi-Swift</h3>
                   <p className={`text-xs ${theme.muted}`}>
-                    Reconciliación bidireccional entre la base local del médico y Firestore central.
+                    Sincronización de expedientes entre este equipo y la nube.
                   </p>
                 </div>
               </div>
@@ -2232,14 +2232,6 @@ export function GeneralSettingsView({
          ========================================================================= */}
       {currentTab === 'apariencia' && (
         <div className="space-y-6">
-          {/* Regla Inviolable de la Hoja Clínica */}
-          <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/20 text-xs text-blue-900 dark:text-blue-300 leading-relaxed flex items-start gap-2.5">
-            <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-            <span>
-              <strong>Invariante Institucional:</strong> Todo documento clínico (Historia Clínica, Notas de Evolución, Recetas Oficiales) se visualiza e imprime estrictamente en <strong>formato de hoja blanca carta (.as-doc)</strong> para garantizar validez médico-legal. Los temas y colores personalizan únicamente el marco, fondo de la app, barra superior y controles de <strong>{local.hospitalDisplayName || HOSPITAL_NAME}</strong>.
-            </span>
-          </div>
-
           {/* Modo de Visualización Independiente por Hospital (Claro / Oscuro / Sistema) */}
           <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
             <header className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${theme.border}`}>

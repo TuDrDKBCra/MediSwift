@@ -25,6 +25,7 @@ import {
   Printer,
 } from '../constants/icons';
 import { useAppConfig } from '../hooks/useAppConfig';
+import { usePurchaseOrders } from '../hooks/usePurchaseOrders';
 
 interface Props {
   patients: Patient[];
@@ -52,6 +53,7 @@ export function ReportsView({
   onSelectPatient,
 }: Props) {
   const { config } = useAppConfig();
+  const { orders: purchaseOrders = [] } = usePurchaseOrders();
   // Navegación interna entre dashboards
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('cockpit');
 
@@ -209,8 +211,34 @@ export function ReportsView({
       if (audit.aptoParaFirma) pacientesAptosFirma++;
     });
 
-    const costoInsumos = totalIngresos * 0.28;
-    const costoOperativo = totalIngresos * 0.14;
+    const realPurchaseSpend = purchaseOrders
+      .filter((o) => o.status === 'Completada')
+      .reduce((acc, o) => {
+        const orderTotal = (o.items || []).reduce(
+          (sum, it) => sum + (Number(it.cantidad) || 0) * (Number(it.precioUnitarioEstimado) || 0),
+          0
+        );
+        return acc + orderTotal;
+      }, 0);
+
+    const stockReplacementCost = medStock.reduce((acc, m) => {
+      const unitCost = Number((m as any).costo || (m as any).precioCompra || 0);
+      const min = Number(m.stockMinimo || 0);
+      const cur = Number(m.stock || 0);
+      const consumedOrNeeded = cur < min ? min - cur : 0;
+      return acc + consumedOrNeeded * unitCost;
+    }, 0);
+
+    const costoInsumos = realPurchaseSpend > 0 ? realPurchaseSpend : stockReplacementCost;
+    const costoOperativo = purchaseOrders
+      .filter((o) => o.status !== 'Completada' && o.status !== 'Cancelada')
+      .reduce((acc, o) => {
+        const orderTotal = (o.items || []).reduce(
+          (sum, it) => sum + (Number(it.cantidad) || 0) * (Number(it.precioUnitarioEstimado) || 0),
+          0
+        );
+        return acc + orderTotal;
+      }, 0);
     const totalEgresos = costoInsumos + costoOperativo;
     const balanceNeto = totalIngresos - totalEgresos;
     const margenPorcentaje = totalIngresos > 0 ? ((balanceNeto / totalIngresos) * 100).toFixed(1) : '0';
@@ -228,7 +256,7 @@ export function ReportsView({
       nom004ScorePromedio,
       pacientesAptosFirma,
     };
-  }, [filteredPatients]);
+  }, [filteredPatients, purchaseOrders, medStock]);
 
   const handleQuickFilter = (key: string, value: string) => {
     if (key === 'triage') setTriageFilter(value);

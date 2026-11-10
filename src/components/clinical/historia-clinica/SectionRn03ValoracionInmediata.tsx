@@ -72,7 +72,7 @@ export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
     <div className="as-section-group" id="sec-rn-valoracion">
       <div className="as-sec">3. VALORACIÓN INMEDIATA DEL RN</div>
       <div className="as-sub text-[11px] text-[#0f766e] font-semibold px-2 py-0.5 bg-teal-50/50 border-b border-slate-200 flex items-center justify-between">
-        <span>APGAR y dificultad respiratoria (Silverman-Andersen) — NOM-007</span>
+        <span>APGAR y valoración respiratoria (Silverman-Andersen)</span>
       </div>
 
       <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">

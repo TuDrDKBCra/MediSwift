@@ -125,14 +125,34 @@ export function useAuxiliaryRequests(patientId?: string, type?: AuxiliaryRequest
     ) => {
       const tenant = tenantService.getActiveTenant();
       const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
+      const completedAt = new Date().toISOString();
       await updateDoc(doc(db, colName, id), {
         status: 'completado',
         completedBy,
-        completedAt: new Date().toISOString(),
+        completedAt,
         resultsText,
         resultAttachments,
         updatedAt: serverTimestamp(),
       });
+
+      // Sincronizar resultado de vuelta a la solicitud en hc_pacientes_global (si provino de Ache-Swift)
+      try {
+        const entryId = id.startsWith('aux_') ? id.slice(4) : id;
+        const hcCol = tenantDatabaseBridge.getCollectionNamespace('hc_pacientes_global', tenant);
+        const hcRef = doc(db, hcCol, entryId);
+        await updateDoc(hcRef, {
+          'data.aux_estado': 'completado',
+          'data.aux_resultado_texto': resultsText,
+          'data.aux_completado_por': completedBy,
+          'data.aux_completado_en': completedAt,
+          'data.aux_adjuntos': resultAttachments,
+          rev: Date.now(),
+          guardado_local: completedAt,
+          actualizado_server: serverTimestamp(),
+        }).catch(() => {});
+      } catch {
+        // Ignore if not originated from hc_pacientes_global
+      }
     },
     []
   );
