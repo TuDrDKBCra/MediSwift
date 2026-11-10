@@ -981,11 +981,130 @@
     return openHtmlInPrintWindow(fullHtml, 'Solicitud de Imagenología');
   }
 
+
+  /**
+   * Genera el formato de impresión oficial para Receta Médica y Prescripción Farmacológica
+   */
+  function printRecetaOfficial(opts) {
+    opts = opts || {};
+    var patient = opts.patient || {};
+    var data = opts.data || {};
+    var cfg = getHospitalConfig();
+    var accentColor = cfg.accentColor || '#0B2F64';
+    var hospitalName = cfg.institutionName;
+    var logo = cfg.logoUrl;
+    var address = cfg.address;
+    var phone = cfg.phone;
+    var clues = cfg.clues;
+
+    var dateStr = data.fecha || new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+    var prescripcion = data.prescripcion || data.receta || 'Prescripción médica según evolución clínica';
+    var indicaciones = data.indicaciones || 'Tomar medicamentos según horarios señalados con alimentos. Mantener reposo e hidratación.';
+    var datosAlarma = data.datosAlarma || 'Acudir de inmediato al servicio de urgencias ante cualquier signo de alarma, intolerancia a la vía oral o fiebre persistente.';
+    var medNombre = data.med_nombre || opts.medicoNombre || 'Médico Tratante';
+    var medCedula = data.med_cedula || opts.medicoCedula || '';
+    var medCargo = data.med_caracter || opts.medicoCargo || 'Médico Tratante';
+
+    var fullHtml = `<!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Receta Médica - ${esc(patient.nombre || 'Paciente')}</title>
+      <style>
+        @page { margin: 10mm 12mm; size: letter; }
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 10pt; line-height: 1.4; background: #fff; }
+        .as-sec { background: ${accentColor}; color: #fff; font-weight: 700; font-size: 9pt; padding: 4px 8px; margin-top: 10px; border-radius: 4px 4px 0 0; }
+        .as-box { border: 1px solid #cbd5e1; border-top: none; padding: 8px 10px; background: #fff; border-radius: 0 0 4px 4px; }
+        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .as-cell { font-size: 8.5pt; }
+        .as-cell-label { font-size: 7.5pt; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
+        .as-cell-val { font-weight: 700; color: #0f172a; }
+        @media print { body { padding: 0; } .no-print { display: none !important; } }
+      </style>
+    </head>
+    <body>
+      ${buildPrintToolbarHtml('Receta Médica Oficial', {
+        patientId: patient.id,
+        patientNombre: patient.nombre,
+        docType: 'receta',
+        createdAt: data.createdAt || Date.now()
+      })}
+      
+      <div style="text-align:center; border-bottom:2px solid ${accentColor}; padding-bottom:8px; margin-bottom:10px;">
+        ${logo ? `<img src="${logo}" alt="Logo" style="height:55px; max-width:260px; object-fit:contain; margin-bottom:4px; background:transparent;">` : ''}
+        <h2 style="margin:0; color:${accentColor}; font-size:14pt; font-weight:900;">${esc(hospitalName)}</h2>
+        <div style="font-size:8.5pt; color:#64748b; margin-top:2px;">
+          ${address ? `${esc(address)} · ` : ''}${phone ? `Tel. ${esc(phone)} · ` : ''}${clues ? `CLUES: ${esc(clues)}` : ''}
+        </div>
+        <div style="font-size:11pt; font-weight:800; color:${accentColor}; margin-top:6px; letter-spacing:0.5px;">
+          RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA
+        </div>
+      </div>
+
+      <div class="as-sec">1. FICHA DE IDENTIFICACIÓN DEL PACIENTE</div>
+      <div class="as-box">
+        <div class="as-grid">
+          <div class="as-cell" style="grid-column: span 2;">
+            <div class="as-cell-label">Nombre del Paciente</div>
+            <div class="as-cell-val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Expediente / Folio</div>
+            <div class="as-cell-val">${esc(patient.expediente || patient.id || '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Fecha de Emisión</div>
+            <div class="as-cell-val">${esc(dateStr)}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Edad</div>
+            <div class="as-cell-val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div>
+          </div>
+          <div class="as-cell">
+            <div class="as-cell-label">Género</div>
+            <div class="as-cell-val">${esc(patient.genero || patient.sexo || '—')}</div>
+          </div>
+          <div class="as-cell" style="grid-column: span 2;">
+            <div class="as-cell-label">Alergias Conocidas</div>
+            <div class="as-cell-val" style="color:#b91c1c; font-weight:800;">${esc(patient.alergias || 'Negadas')}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="as-sec">2. PRESCRIPCIÓN MÉDICA (RP.)</div>
+      <div class="as-box" style="min-height:90px; white-space:pre-wrap; font-size:10.5pt; font-weight:700; color:#0f172a; line-height:1.5;">${esc(prescripcion)}</div>
+
+      <div class="as-sec">3. INDICACIONES GENERALES Y CUIDADOS</div>
+      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(indicaciones)}</div>
+
+      <div class="as-sec">4. DATOS DE ALARMA Y PRÓXIMA CITA</div>
+      <div class="as-box" style="white-space:pre-wrap; font-size:9.5pt;">${esc(datosAlarma)}</div>
+
+      <div style="margin-top:24px; display:flex; justify-content:space-around; text-align:center;">
+        <div style="width:260px; border-top:1.5px solid #0f172a; padding-top:4px;">
+          <div style="font-weight:800; font-size:9.5pt;">${esc(medNombre)}</div>
+          <div style="font-size:8.5pt; color:#475569;">${medCedula ? `Cédula Profesional: ${esc(medCedula)}` : ''}</div>
+          <div style="font-size:8.5pt; color:#64748b;">${esc(medCargo)}</div>
+          <div style="font-size:7.5pt; color:#94a3b8; margin-top:2px;">Firma y Sello del Médico Prescriptor</div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:6px; text-align:center; font-size:8pt; color:#94a3b8;">
+        Expediente Clínico Oficial · MediSwift Clinical Platform
+      </div>
+    </body>
+    </html>`;
+
+    return openHtmlInPrintWindow(fullHtml, 'Receta Médica');
+  }
+
   // Exportar al ámbito global
   global.AchePrintLab = printLaboratorioResult;
   global.AchePrintImaging = printInterpretacionImagenologia;
   global.AchePrintSolicitudLab = printSolicitudLaboratorioOfficial;
   global.AchePrintSolicitudImagen = printSolicitudImagenologiaOfficial;
+  global.AchePrintReceta = printRecetaOfficial;
   global.buildPrintToolbarHtml = buildPrintToolbarHtml;
 
 })(typeof window !== 'undefined' ? window : globalThis);

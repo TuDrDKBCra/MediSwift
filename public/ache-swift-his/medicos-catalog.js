@@ -457,7 +457,7 @@
         '<div><label style="font-size:11px;font-weight:700;">Carácter / especialidad</label>' +
         '<input id="med_new_caracter" type="text" value="Médico General" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
         '</div>' +
-        '<button type="button" class="btn-ui primary" id="med_new_save" style="margin-top:10px;font-weight:700;">＋ Guardar médico</button>' +
+        '<button type="button" class="btn-ui primary" id="med_new_save" style="margin-top:10px;font-weight:700;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Guardar médico</button>' +
         '</div>' +
         '<div id="medicos_lista_box"></div>' +
         '</div>';

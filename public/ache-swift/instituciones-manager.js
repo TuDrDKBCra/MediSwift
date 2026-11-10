@@ -114,6 +114,47 @@
             fb.mods.setDoc(docRef, payload, { merge: true }).catch(function (err) {
               console.warn('[Ache-Swift Cloud Customizations]', err);
             });
+
+            // Sincronizar simultáneamente con el registro de clínicas e inquilinos (settings/tenant_fleet_registry)
+            if (Array.isArray(partial.institutions) && partial.institutions.length) {
+              var fleetRef = fb.mods.doc(fb.db, 'settings', 'tenant_fleet_registry');
+              fb.mods.getDoc(fleetRef).then(function (fleetSnap) {
+                var currentFleet = [];
+                if (fleetSnap && fleetSnap.exists() && Array.isArray(fleetSnap.data().registry)) {
+                  currentFleet = fleetSnap.data().registry;
+                }
+                var fleetMap = {};
+                currentFleet.forEach(function (t) { if (t && t.id) fleetMap[t.id] = t; });
+                partial.institutions.forEach(function (inst) {
+                  if (!inst || !inst.id) return;
+                  var tId = inst.id === 'mediswift-general' ? 'mediswift-flagship' : inst.id;
+                  var existing = fleetMap[tId] || {};
+                  fleetMap[tId] = Object.assign({}, existing, {
+                    id: tId,
+                    name: inst.name || existing.name || 'Institución Médica',
+                    shortName: (inst.name && inst.name.length > 20) ? inst.name.substring(0, 18) + '…' : (inst.name || tId),
+                    tagline: inst.tagline || existing.tagline || 'Atención Médica Especializada',
+                    address: inst.address || existing.address || '',
+                    phone: inst.phone || existing.phone || '',
+                    clues: inst.clues || existing.clues || '',
+                    oid: inst.oid || existing.oid || '',
+                    licenciaSanitaria: inst.licenciaSanitaria || existing.licenciaSanitaria || '',
+                    responsableSanitario: inst.responsableSanitario || existing.responsableSanitario || '',
+                    cedulaResponsable: inst.cedulaResponsable || existing.cedulaResponsable || '',
+                    rfc: inst.rfc || existing.rfc || '',
+                    emailContacto: inst.emailContacto || existing.emailContacto || '',
+                    logoUrl: inst.logoUrl || existing.logoUrl || './logo-mediswift.png',
+                    updatedAt: inst.updatedAt || new Date().toISOString()
+                  });
+                });
+                var updatedFleet = Object.values(fleetMap);
+                fb.mods.setDoc(fleetRef, {
+                  registry: updatedFleet,
+                  updatedAt: new Date().toISOString(),
+                  lastActiveId: partial.activeId === 'mediswift-general' ? 'mediswift-flagship' : partial.activeId
+                }, { merge: true }).catch(function () {});
+              }).catch(function () {});
+            }
           } catch (e) {}
         }).catch(function () {});
       }
@@ -129,14 +170,17 @@
         if (data.type === 'ACHE_SWIFT_INSTITUTION_UPDATED') {
           if (Array.isArray(data.institutions)) {
             try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(data.institutions)); } catch (e) {}
+            idbSet('institutions', data.institutions);
           }
           if (data.activeId) {
             try { localStorage.setItem(STORAGE_KEY_ACTIVE, String(data.activeId)); } catch (e) {}
+            idbSet('active_institution_id', String(data.activeId));
           }
           refreshUI(false);
         } else if (data.type === 'ACHE_SWIFT_FORMAT_UPDATED') {
           if (data.formatSettings) {
             try { localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(data.formatSettings)); } catch (e) {}
+            idbSet('format_settings', data.formatSettings);
             applyFormatSettingsToDOM(data.formatSettings);
           }
         }
@@ -584,7 +628,10 @@
         '<div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
         '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">Hospital o Institución</label>' +
+        '<div style="display:flex;gap:6px;">' +
+        '<button type="button" id="ache_hub_btn_del_inst" style="padding:2px 8px;border-radius:5px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:11px;font-weight:700;cursor:pointer;display:none;">Eliminar</button>' +
         '<button type="button" id="ache_hub_btn_new_inst" style="padding:2px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">+ Nueva Institución / Cliente</button>' +
+        '</div>' +
         '</div>' +
         '<input type="text" id="ache_hub_inst_name" placeholder="Ej. Hospital Médica de la Ciudad" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">' +
         '</div>' +
@@ -867,6 +914,8 @@
       if (btnNewInst) {
         btnNewInst.addEventListener('click', function () {
           isCreatingNewInstitution = true;
+          var delBtn = document.getElementById('ache_hub_btn_del_inst');
+          if (delBtn) delBtn.style.display = 'none';
           var nInp = document.getElementById('ache_hub_inst_name');
           if (nInp) {
             nInp.value = '';
@@ -883,6 +932,22 @@
           if (pv) pv.src = getDefaultLogoSrc();
           if (typeof window.toast === 'function') {
             window.toast('Modo nuevo hospital activado. Ingresa los datos y haz clic en Guardar y Aplicar.');
+          }
+        });
+      }
+      var btnDelInst = document.getElementById('ache_hub_btn_del_inst');
+      if (btnDelInst) {
+        btnDelInst.addEventListener('click', function () {
+          var act = getActiveInstitution();
+          if (!act || act.id === 'mediswift-general' || act.id === 'mediswift-flagship') {
+            if (typeof window.toast === 'function') window.toast('No se puede eliminar la institución principal.');
+            return;
+          }
+          if (!confirm('¿Estás seguro de eliminar la clínica o institución "' + act.name + '"? Esta eliminación se sincronizará automáticamente con MediSwift.')) return;
+          deleteInstitution(act.id);
+          closeFormatModal();
+          if (typeof window.toast === 'function') {
+            window.toast('Institución "' + act.name + '" eliminada');
           }
         });
       }
@@ -1306,6 +1371,13 @@
     document.getElementById('ache_hub_logo_url').value = inst.logoUrl || '';
     document.getElementById('ache_hub_inst_phone').value = inst.phone || '';
     document.getElementById('ache_hub_inst_addr').value = inst.address || '';
+
+    var delBtn = document.getElementById('ache_hub_btn_del_inst');
+    if (delBtn) {
+      var allInsts = getInstitutions();
+      var canDelete = !isCreatingNewInstitution && inst.id !== 'mediswift-general' && inst.id !== 'mediswift-flagship' && allInsts.length > 1;
+      delBtn.style.display = canDelete ? 'inline-block' : 'none';
+    }
 
     var logoSlider = document.getElementById('ache_hub_logo_slider');
     logoSlider.value = format.logoHeight || 98;
@@ -1757,6 +1829,22 @@
             }
           }, function () {});
         } catch (e) {}
+
+        // Sincronizar también con la flota de clínicas de MediSwift (settings/tenant_fleet_registry)
+        try {
+          var fleetRef = fb.mods.doc(fb.db, 'settings', 'tenant_fleet_registry');
+          fb.mods.getDoc(fleetRef).then(function (snap) {
+            if (snap && snap.exists()) {
+              applyCloudTenantFleet(snap.data());
+            }
+          }).catch(function () {});
+
+          fb.mods.onSnapshot(fleetRef, function (snap) {
+            if (snap && snap.exists()) {
+              applyCloudTenantFleet(snap.data());
+            }
+          }, function () {});
+        } catch (e) {}
       }).catch(function () {});
     }
 
@@ -1765,6 +1853,83 @@
     } else {
       window.addEventListener('load', attachCloudSync);
     }
+  }
+
+  function deleteInstitution(id) {
+    if (!id || id === 'mediswift-general' || id === 'mediswift-flagship') {
+      if (typeof window.toast === 'function') {
+        window.toast('No se puede eliminar la institución principal del sistema.');
+      }
+      return false;
+    }
+    var list = getInstitutions();
+    if (list.length <= 1) return false;
+    var filtered = list.filter(function (x) { return x.id !== id; });
+    var active = getActiveInstitution();
+    var nextActiveId = active.id === id ? filtered[0].id : active.id;
+
+    try {
+      localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(filtered));
+      localStorage.setItem(STORAGE_KEY_ACTIVE, nextActiveId);
+    } catch (e) {}
+
+    idbSet('institutions', filtered);
+    idbSet('active_institution_id', nextActiveId);
+    saveToCloudCustomizations({ institutions: filtered, activeId: nextActiveId });
+
+    // También eliminar del tenant_fleet_registry en Cloud Firestore
+    try {
+      if (typeof window.ensureFirebase === 'function') {
+        window.ensureFirebase().then(function (fb) {
+          if (!fb || !fb.db || !fb.mods) return;
+          var fleetRef = fb.mods.doc(fb.db, 'settings', 'tenant_fleet_registry');
+          fb.mods.getDoc(fleetRef).then(function (snap) {
+            if (snap && snap.exists() && Array.isArray(snap.data().registry)) {
+              var tId = id === 'mediswift-general' ? 'mediswift-flagship' : id;
+              var nextRegistry = snap.data().registry.filter(function (t) { return t.id !== tId; });
+              fb.mods.setDoc(fleetRef, {
+                registry: nextRegistry,
+                updatedAt: new Date().toISOString()
+              }, { merge: true }).catch(function () {});
+            }
+          }).catch(function () {});
+        }).catch(function () {});
+      }
+    } catch (e) {}
+
+    broadcastUpdate(filtered, nextActiveId);
+    refreshUI(false);
+    return true;
+  }
+
+  function applyCloudTenantFleet(data) {
+    if (!data || !Array.isArray(data.registry) || !data.registry.length) return;
+    var fleetInstitutions = data.registry.map(function (t) {
+      if (!t || !t.id) return null;
+      var instId = (t.id === 'mediswift-flagship') ? 'mediswift-general' : t.id;
+      var logo = (!t.logoUrl || t.logoUrl.indexOf('logo-medicaciudad') !== -1) ? './logo-mediswift.png' : t.logoUrl;
+      return {
+        id: instId,
+        name: t.name || (instId === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : 'Institución Médica'),
+        logoUrl: logo,
+        templateId: 'hc',
+        address: t.address || '',
+        phone: t.phone || '',
+        tagline: t.tagline || 'Expediente Clínico Oficial',
+        clues: t.clues || '',
+        oid: t.oid || '',
+        licenciaSanitaria: t.licenciaSanitaria || '',
+        responsableSanitario: t.responsableSanitario || '',
+        cedulaResponsable: t.cedulaResponsable || '',
+        rfc: t.rfc || '',
+        emailContacto: t.emailContacto || '',
+        fontFamily: (t.theme && t.theme.fontFamily) || 'Inter',
+        primaryColor: (t.theme && t.theme.primary) || '#0B2F64',
+        updatedAt: t.updatedAt || new Date().toISOString()
+      };
+    }).filter(Boolean);
+
+    applyCloudCustomizations({ institutions: fleetInstitutions });
   }
 
   function applyCloudCustomizations(data) {
@@ -1824,6 +1989,7 @@
     getActiveInstitution: getActiveInstitution,
     getActive: getActiveInstitution,
     setActiveInstitutionById: setActiveInstitutionById,
+    deleteInstitution: deleteInstitution,
     openModal: function () { openFormatModal('logo'); },
     refreshUI: refreshUI,
     rehydrateCustomizations: rehydrateCustomizations,

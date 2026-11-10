@@ -9,3 +9,4 @@ index.html.bak*
 index.html.gdoc
 firestore.rules.gdoc
 package-lock.json
+node_modules/
