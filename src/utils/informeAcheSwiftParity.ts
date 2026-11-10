@@ -398,22 +398,19 @@ function livePatient(patient: Patient, nota?: NotaMedicaNom004 | null): Patient 
   };
 }
 
-/** PDF oficial Quálitas/CHUBB si aplica; si no, informe hospitalario con la misma prosa AcheSwift. */
+/** Informe de aseguradora universal (Quálitas, CHUBB, PEMEX o cualquier compañía/convenio con formato o plantilla asignada); si aún no existe formato asignado, genera el informe hospitalario. */
 export async function previewOrDownloadInformeAseguradora(
   patient: Patient,
   nota: NotaMedicaNom004 | null | undefined,
   profile?: UserProfile | null,
 ): Promise<void> {
   const p = livePatient(patient, nota);
-  const aseg = (p.aseguradora || '').toLowerCase();
   const { PdfExportService } = await import('../services/PdfExportService');
-  if (aseg.includes('qualitas') || aseg.includes('quálitas')) {
-    await PdfExportService.generateAndOpenPdf(p, 'qualitas', profile);
-    return;
-  }
-  if (aseg.includes('chubb')) {
-    await PdfExportService.generateAndOpenPdf(p, 'chubb', profile);
-    return;
+  try {
+    const handled = await PdfExportService.generateInsurerPdf(p, profile);
+    if (handled) return;
+  } catch (err) {
+    console.warn('[informeAcheSwiftParity] Fallback a informe hospitalario:', err);
   }
   await generateInformeHospitalarioPdf(p, nota, profile);
 }

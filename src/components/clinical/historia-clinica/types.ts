@@ -24,10 +24,18 @@ export interface AcheSwiftHistoriaClinicaData {
   fecha_ocurrido?: string;
   cinematica?: string;
   plan_tipo?: string;
+  causa_atencion_chubb?: string;
   tipo_padecimiento?: string;
   referido?: string;
   cie10?: string;
   relacionado_otro?: string;
+  relacionado_otro_cual?: string;
+  cpt?: string;
+  complicaciones?: string;
+  incapacidad_tipo?: string;
+  incapacidad_inicio?: string;
+  incapacidad_termino?: string;
+  terapias_inicio?: string;
   genero?: string;
   tel?: string;
   direccion?: string;

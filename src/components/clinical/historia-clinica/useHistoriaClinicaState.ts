@@ -345,10 +345,18 @@ export function useHistoriaClinicaState(
       fecha_ocurrido: nota.siniestro?.fechaOcurrido || '',
       cinematica: nota.siniestro?.cinematica || '',
       plan_tipo: nota.siniestro?.planTipo || '',
+      causa_atencion_chubb: nota.siniestro?.causaAtencion || '',
       tipo_padecimiento: nota.siniestro?.tipoPadecimiento || '',
       referido: nota.siniestro?.referido || '',
       cie10: nota.siniestro?.cie10 || nota.codigoCie10 || '',
-      relacionado_otro: nota.siniestro?.relacionadoOtro || 'No',
+      relacionado_otro: nota.siniestro?.relacionadoOtro || '',
+      relacionado_otro_cual: nota.siniestro?.relacionadoOtroCual || '',
+      cpt: nota.siniestro?.cpt || '',
+      complicaciones: nota.siniestro?.complicaciones || '',
+      incapacidad_tipo: nota.siniestro?.incapacidadTipo || '',
+      incapacidad_inicio: nota.siniestro?.incapacidadInicio || '',
+      incapacidad_termino: nota.siniestro?.incapacidadTermino || '',
+      terapias_inicio: nota.siniestro?.terapiasInicio || '',
       genero: isM ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : typeof (patient as any).genero === 'string' ? (patient as any).genero : '',
       tel: typeof (patient as any).telefono === 'string' ? (patient as any).telefono : (nota.demograficos?.tel || ''),
       direccion: typeof (patient as any).direccion === 'string' ? (patient as any).direccion : (nota.demograficos?.direccion || ''),
@@ -769,6 +777,19 @@ export function useHistoriaClinicaState(
               nextNota.tratamientoPlan = value;
               break;
 
+            // Demográficos CHUBB / Ficha
+            case 'ocupacion':
+            case 'tel':
+            case 'direccion':
+            case 'correo': {
+              const demograficos: DemograficosExtra = {
+                ...(prevNota.demograficos || {}),
+                [key]: value,
+              };
+              nextNota.demograficos = demograficos;
+              break;
+            }
+
             // Siniestro
             case 'expediente':
             case 'n_siniestro':
@@ -778,9 +799,17 @@ export function useHistoriaClinicaState(
             case 'fecha_ocurrido':
             case 'cinematica':
             case 'plan_tipo':
+            case 'causa_atencion_chubb':
             case 'tipo_padecimiento':
             case 'referido':
-            case 'relacionado_otro': {
+            case 'relacionado_otro':
+            case 'relacionado_otro_cual':
+            case 'cpt':
+            case 'complicaciones':
+            case 'incapacidad_tipo':
+            case 'incapacidad_inicio':
+            case 'incapacidad_termino':
+            case 'terapias_inicio': {
               const siniestro: SiniestroAseguradoraInfo = {
                 ...(prevNota.siniestro || {}),
                 aseguradora: key === 'expediente' ? value : prevNota.siniestro?.aseguradora,
@@ -791,9 +820,17 @@ export function useHistoriaClinicaState(
                 fechaOcurrido: key === 'fecha_ocurrido' ? value : prevNota.siniestro?.fechaOcurrido,
                 cinematica: key === 'cinematica' ? value : prevNota.siniestro?.cinematica,
                 planTipo: key === 'plan_tipo' ? value : prevNota.siniestro?.planTipo,
+                causaAtencion: key === 'causa_atencion_chubb' ? value : prevNota.siniestro?.causaAtencion,
                 tipoPadecimiento: key === 'tipo_padecimiento' ? value : prevNota.siniestro?.tipoPadecimiento,
                 referido: key === 'referido' ? value : prevNota.siniestro?.referido,
                 relacionadoOtro: key === 'relacionado_otro' ? value : prevNota.siniestro?.relacionadoOtro,
+                relacionadoOtroCual: key === 'relacionado_otro_cual' ? value : prevNota.siniestro?.relacionadoOtroCual,
+                cpt: key === 'cpt' ? value : prevNota.siniestro?.cpt,
+                complicaciones: key === 'complicaciones' ? value : prevNota.siniestro?.complicaciones,
+                incapacidadTipo: key === 'incapacidad_tipo' ? value : prevNota.siniestro?.incapacidadTipo,
+                incapacidadInicio: key === 'incapacidad_inicio' ? value : prevNota.siniestro?.incapacidadInicio,
+                incapacidadTermino: key === 'incapacidad_termino' ? value : prevNota.siniestro?.incapacidadTermino,
+                terapiasInicio: key === 'terapias_inicio' ? value : prevNota.siniestro?.terapiasInicio,
               };
               nextNota.siniestro = siniestro;
               break;

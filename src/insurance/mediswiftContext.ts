@@ -14,6 +14,7 @@ import { buildPadecimientoText, buildResumenMedico, clinicalNamePartsFor } from 
 import { calendarDateParts } from '../utils/datetime';
 import { buildInformeExportFromHc, generateSoapSummaryFromHc } from '../utils/informeAcheSwiftParity';
 import { resolveMappedHcValue } from '../utils/resolveMappedHcValue';
+import { patientSexo } from '../utils/pdfFormHelpers';
 import { BRAND_ADDRESS } from '../constants/brandMeta';
 import { HC_FIELD_CATALOG } from '../constants/hcFieldCatalog';
 import { hcCanonicalKey } from '../engine/insurance/canonical-hc';
@@ -70,6 +71,7 @@ export function buildCanonicalContext(
   const parts = clinicalNamePartsFor(patient);
   ctx.apellidos = [parts.apellidoPaterno, parts.apellidoMaterno].filter(Boolean).join(' ');
   ctx.nombres = parts.nombres;
+  ctx.ocupacion = pick(hc?.demograficos?.ocupacion, hcGet(patient, hc || undefined, 'ocupacion'), patient.ocupacion);
   ctx.residenciaPaciente = s(hc?.demograficos?.direccion);
   ctx.reporte = pick(sin?.nReporte, hcGet(patient, hc || undefined, 'n_reporte'));
   ctx.inciso = pick(sin?.nInciso, hcGet(patient, hc || undefined, 'n_inciso'));
@@ -94,6 +96,44 @@ export function buildCanonicalContext(
   for (const [k, re] of cinKnown) ctx[k] = mark(re.test(cin), Boolean(cin));
   ctx.cinematicaOtro = mark(Boolean(cin) && !anyCin, Boolean(cin));
 
+  // Causa de atención CHUBB 2026 (Embarazo / Enfermedad / Accidente)
+  const causaExp = fold(pick(sin?.causaAtencion, hcGet(patient, hc || undefined, 'causa_atencion_chubb')));
+  const causaBag = fold(
+    [
+      s(hc?.motivoConsulta),
+      s(patient.mecanismo),
+      s(hc?.diagnostico),
+      typeof patient.diagnostico === 'string' ? patient.diagnostico : '',
+      s(hc?.padecimientoActual),
+      s(sin?.cinematica),
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+  let isCausaEmb = false;
+  let isCausaEnf = false;
+  let isCausaAcc = false;
+  if (/embaraz/.test(causaExp)) isCausaEmb = true;
+  else if (/acciden/.test(causaExp)) isCausaAcc = true;
+  else if (/enferm/.test(causaExp)) isCausaEnf = true;
+  else if (causaBag) {
+    if (/embaraz|gesta|puerper|parto|cesarea|obstet/.test(causaBag)) isCausaEmb = true;
+    else if (
+      Boolean(cin) ||
+      /accident|choque|colisi|atropell|volcad|caid|traumat|esguince|fractura|contusi|herida|lesion|vial|automov/.test(
+        causaBag,
+      )
+    ) {
+      isCausaAcc = true;
+    } else {
+      isCausaEnf = true;
+    }
+  }
+  const hasCausa = isCausaEmb || isCausaEnf || isCausaAcc;
+  ctx.causaAtencionEmbarazo = mark(isCausaEmb, hasCausa);
+  ctx.causaAtencionEnfermedad = mark(isCausaEnf, hasCausa);
+  ctx.causaAtencionAccidente = mark(isCausaAcc, hasCausa);
+
   // Plan de manejo
   const plan = fold(s(sin?.planTipo));
   const planKnown = /hospital|quirurg|medic/.test(plan);
@@ -104,25 +144,36 @@ export function buildCanonicalContext(
   ctx.planQuirurgico = mark(planKey === 'q', Boolean(planKey));
 
   // Tipo de padecimiento (sin dato: se respeta el prellenado de la plantilla)
-  const tp = fold(s(sin?.tipoPadecimiento));
+  const tp = fold(pick(sin?.tipoPadecimiento, hcGet(patient, hc || undefined, 'tipo_padecimiento')));
   const tpKnown = /congen|adquir|agud|cronic/.test(tp);
   ctx.tipoPadecimientoCongenito = mark(/congen/.test(tp), tpKnown);
   ctx.tipoPadecimientoAdquirido = mark(/adquir/.test(tp), tpKnown);
   ctx.tipoPadecimientoAgudo = mark(/agud/.test(tp), tpKnown);
   ctx.tipoPadecimientoCronico = mark(/cronic/.test(tp), tpKnown);
 
-  const rel = fold(s(sin?.relacionadoOtro));
+  const rel = fold(pick(sin?.relacionadoOtro, hcGet(patient, hc || undefined, 'relacionado_otro')));
   const relYes = /^(si|true|1|yes)$/.test(rel);
   const relNo = /^(no|false|0)$/.test(rel);
   ctx.relacionadoOtroSi = mark(relYes, relYes || relNo);
   ctx.relacionadoOtroNo = mark(relNo, relYes || relNo);
-  ctx.referidoPor = s(sin?.referido);
+  ctx.relacionadoOtroCual = pick(sin?.relacionadoOtroCual, hcGet(patient, hc || undefined, 'relacionado_otro_cual'));
+
+  const refRaw = pick(sin?.referido, hcGet(patient, hc || undefined, 'referido'));
+  const refFold = fold(refRaw);
+  const refIsNo = /^(no|neg|negado|ninguno)$/.test(refFold);
+  const refIsSi = Boolean(refRaw) && !refIsNo;
+  ctx.referidoSi = mark(refIsSi, refIsSi || refIsNo);
+  ctx.referidoNo = mark(refIsNo, refIsSi || refIsNo);
+  ctx.referidoCual = refIsSi ? refRaw : '';
+  ctx.referidoPor = refIsSi ? refRaw : '';
 
   // Resúmenes concisos de la HC nativa (misma prosa que ya usan los rellenadores v1 y la vista en vivo)
   const informe = buildInformeExportFromHc(patient, profile ?? null, hc || undefined);
+  const isMale = patientSexo(patient) === 'M' || fold(s(hc?.demograficos?.genero)) === 'masculino';
   ctx.antecedentesPatologicosLinea = pick(informe.clinica.app, hc?.antecedentesPersonalesPatologicos);
   ctx.antecedentesNoPatologicosResumen = pick(informe.clinica.apnp, hc?.antecedentesPersonalesNoPatologicos);
-  ctx.antecedentesGinecoObstetricosResumen = pick(informe.clinica.go, hc?.antecedentesGinecoObstetricos);
+  ctx.antecedentesGinecoObstetricosResumen = isMale ? '' : pick(informe.clinica.go, hc?.antecedentesGinecoObstetricos);
+  if (isMale) ctx.antecedentesGinecoObstetricos = '';
   ctx.resumenNarrativo = generateSoapSummaryFromHc(patient, hc || undefined).join('\n\n');
   const ped = hc?.pediatrico;
   const perinatal: Array<[string, unknown]> = [
@@ -137,9 +188,19 @@ export function buildCanonicalContext(
   ctx.medicoRfc = pick(profile?.rfc, hcGet(patient, hc || undefined, 'med_rfc'));
   ctx.medicoCelular = pick(profile?.celular, hcGet(patient, hc || undefined, 'med_celular'));
 
-  // Chubb pág. 2 — CPT, inicio de tratamiento, incapacidad y hospitalización (vacío si no hay dato)
+  // Chubb — CPT, fecha de diagnóstico, complicaciones, inicio de tratamiento, incapacidad y hospitalización
   ctx.codigoCpt = pick(sin?.cpt, hcGet(patient, hc || undefined, 'cpt'));
-  const atencion = calendarDateParts(patient.fechaIngreso, false);
+  const atencion = calendarDateParts(hcGet(patient, hc || undefined, 'fecha_hc') || patient.fechaIngreso, false);
+  const hasDx = Boolean(s(ctx.diagnostico) || s(ctx.codigoCie10));
+  ctx.fechaDiagnosticoDd = hasDx ? atencion?.dd || '' : '';
+  ctx.fechaDiagnosticoMm = hasDx ? atencion?.mm || '' : '';
+  ctx.fechaDiagnosticoYyyy = hasDx ? atencion?.yyyy || '' : '';
+
+  const pronRaw = s(hc?.pronostico);
+  const compExplicit = pick(sin?.complicaciones, hcGet(patient, hc || undefined, 'complicaciones'));
+  const hasAdvPron = /complicac|reservad|malo|grave|torpid|secuela|infecci|dehiscen|hemorrag/i.test(fold(pronRaw));
+  ctx.complicaciones = compExplicit || (hasAdvPron ? pronRaw : '');
+
   const hasTreatment = Boolean(s(hc?.tratamientoPlan));
   ctx.tratamientoInicioDd = hasTreatment ? atencion?.dd || '' : '';
   ctx.tratamientoInicioMm = hasTreatment ? atencion?.mm || '' : '';

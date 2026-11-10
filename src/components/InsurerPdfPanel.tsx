@@ -1,8 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
 import { PdfExportService } from '../services/PdfExportService';
-import { detectInsurerTemplate } from '../utils/pdfFormHelpers';
+import { useInsurerFormats } from '../hooks/useInsurerFormats';
+import { useInsuranceTemplates } from '../hooks/useInsuranceTemplates';
+import { findInsurerForPatient } from '../utils/insurerMatch';
+import {
+  hasInsurerAutofillCapability,
+  loadPublishedFormatForInsurer,
+  type PublishedInsurerFormatMatch,
+} from '../insurance/resolveInsurerAutofill';
 import { NOM004_SECTIONS } from '../types/nom004';
 import { FileText, Shield, AlertTriangle, Download } from '../constants/icons';
 import { InsurerTemplateViewer } from './InsurerTemplateViewer';
@@ -27,25 +34,82 @@ const PREVIEW_KEYS = [
 
 export function InsurerPdfPanel({ patient, theme, profile, context = 'historial' }: Props) {
   const [loading, setLoading] = useState(false);
-  const template = useMemo(() => detectInsurerTemplate(patient.aseguradora ?? ''), [patient.aseguradora]);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { insurers } = useInsurerFormats(true);
+  const { templates } = useInsuranceTemplates(true);
+  const matchedInsurer = useMemo(
+    () => findInsurerForPatient(patient.aseguradora, insurers),
+    [patient.aseguradora, insurers],
+  );
+  const [publishedState, setPublishedState] = useState<{
+    key: string;
+    match: PublishedInsurerFormatMatch | null;
+  }>({ key: '', match: null });
+
+  const matchedId = matchedInsurer?.id;
+  const matchedNombre = matchedInsurer?.nombre ?? patient.aseguradora ?? '';
+  const publishedTargetKey =
+    matchedInsurer || patient.aseguradora ? `${matchedId ?? ''}::${matchedNombre}` : '';
+  const publishedMatch =
+    publishedTargetKey && publishedState.key === publishedTargetKey ? publishedState.match : null;
+
+  useEffect(() => {
+    if (!publishedTargetKey) return;
+    let cancelled = false;
+    loadPublishedFormatForInsurer(matchedId, matchedNombre)
+      .then((found) => {
+        if (!cancelled) setPublishedState({ key: publishedTargetKey, match: found });
+      })
+      .catch(() => {
+        if (!cancelled) setPublishedState({ key: publishedTargetKey, match: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [publishedTargetKey, matchedId, matchedNombre]);
+
+  const capability = useMemo(
+    () =>
+      hasInsurerAutofillCapability({
+        insurer: matchedInsurer,
+        insurerName: patient.aseguradora,
+        templates,
+        hasPublishedEngineFormat: Boolean(publishedMatch),
+      }),
+    [matchedInsurer, patient.aseguradora, templates, publishedMatch],
+  );
+
+  const canAutofill = capability.capable;
+  const detectedLabel =
+    matchedInsurer?.nombre ||
+    capability.fillableTemplates[0]?.name ||
+    patient.aseguradora ||
+    'Aseguradora';
   const hc = patient.historiaClinicaNom004;
 
   const filledCount = PREVIEW_KEYS.filter((k) => hc?.[k]?.trim()).length;
   const hasData = filledCount > 0 || !!patient.signosVitales;
 
   const handleGenerate = async () => {
-    if (!template) {
-      console.warn('No hay plantilla de autollenado para esta aseguradora. Disponible: CHUBB y Quálitas.');
+    setErrorMsg(null);
+    if (!canAutofill) {
+      setErrorMsg(
+        `No hay un formato PDF o plantilla con campos asignados todavía para ${patient.aseguradora || 'esta aseguradora'}.`,
+      );
       return;
     }
     if (!hasData) {
-      console.warn('Complete la nota médica antes de generar el informe.');
+      setErrorMsg('Capture primero la atención clínica o nota médica antes de generar el informe.');
       return;
     }
     setLoading(true);
     try {
       const ok = await PdfExportService.generateInsurerPdf(patient, profile);
-      if (!ok) console.error('No se pudo generar el informe para esta aseguradora.');
+      if (!ok) {
+        setErrorMsg('No hay un formato con campos asignados disponible para esta aseguradora.');
+      }
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : 'No se pudo generar el informe de aseguradora.');
     } finally {
       setLoading(false);
     }
@@ -61,7 +125,7 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
               <p className={`text-sm font-bold ${theme.text}`}>Documentos del paciente</p>
               <p className={`text-xs mt-1 ${theme.muted}`}>
                 <strong>Historia clínica</strong> = formato hospitalario con los campos de la app.
-                <strong> Informe aseguradora</strong> = PDF de siniestro (CHUBB / Quálitas), no es la HC.
+                <strong> Informe aseguradora</strong> = PDF o formato de siniestro de la compañía o convenio asignado, no es la HC.
               </p>
             </div>
           </div>
@@ -70,11 +134,12 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
               type="button"
               onClick={async () => {
                 setLoading(true);
+                setErrorMsg(null);
                 try {
                   await downloadHistoriaClinicaDocx(patient, profile);
                 } catch (e) {
                   console.error(e);
-                  console.error('No se pudo generar el Word de historia clínica hospitalaria.');
+                  setErrorMsg('No se pudo generar el Word de historia clínica hospitalaria.');
                 } finally {
                   setLoading(false);
                 }
@@ -87,10 +152,10 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
             </button>
             <button
               type="button"
-              onClick={handleGenerate}
-              disabled={loading || !template}
+              onClick={() => void handleGenerate()}
+              disabled={loading || !canAutofill}
               className="his-btn-print disabled:opacity-50"
-              title="PDF de informe de aseguradora (CHUBB o Quálitas). No es la historia clínica."
+              title="Informe médico oficial de la aseguradora o convenio asignado. No es la historia clínica."
             >
               <FileText className="w-4 h-4" strokeWidth={1.75} />
               {loading ? 'Generando…' : 'Informe aseguradora (PDF)'}
@@ -98,9 +163,15 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
           </div>
         </div>
 
-        {template ? (
+        {errorMsg ? (
+          <div role="alert" className="mt-3 rounded-lg border border-rose-300 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+            {errorMsg}
+          </div>
+        ) : null}
+
+        {canAutofill ? (
           <p className={`text-xs mt-3 ${theme.muted}`}>
-            Plantilla detectada: <strong className={theme.text}>{template === 'chubb' ? 'CHUBB' : 'Quálitas'}</strong>
+            Formato listo para autollenado: <strong className={theme.text}>{detectedLabel}</strong>
             {' · '}
             {filledCount} secciones con texto listas para el informe
           </p>
@@ -108,7 +179,16 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
           <div className="flex items-start gap-2 mt-3 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
             <p className="text-xs">
-              La aseguradora <strong>{patient.aseguradora}</strong> aún no tiene autollenado. CHUBB y Quálitas están configuradas.
+              {!patient.aseguradora || capability.sheetOnlyNoConfig ? (
+                <>
+                  El paciente (<strong>{patient.aseguradora || 'Particular'}</strong>) utiliza la{' '}
+                  <strong>Historia clínica hospitalaria</strong> o aún no tiene un formato con campos asignados en Aseguradoras.
+                </>
+              ) : (
+                <>
+                  La aseguradora <strong>{patient.aseguradora}</strong> aún no tiene un formato PDF o plantilla con campos asignados. Súbalo y asigne sus campos en <strong>Aseguradoras</strong>.
+                </>
+              )}
             </p>
           </div>
         )}

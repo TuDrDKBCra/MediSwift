@@ -93,20 +93,42 @@
         </select>
       </div>
     </div>
-    <div class="grid g2" id="chubb_extra" style="display:none;">
+    <div class="grid g3" id="chubb_extra" style="display:none; margin-top:6px;">
+      <div class="field"><label>Causa de atención</label>
+        <select name="causa_atencion_chubb">
+          <option value="">—</option>
+          <option value="embarazo">Embarazo</option>
+          <option value="enfermedad">Enfermedad</option>
+          <option value="accidente">Accidente</option>
+        </select>
+      </div>
       <div class="field"><label>Tipo de padecimiento</label>
         <select name="tipo_padecimiento">
+          <option value="">—</option>
           <option value="agudo">Agudo</option>
           <option value="cronico">Crónico</option>
           <option value="adquirido">Adquirido</option>
           <option value="congenito">Congénito</option>
         </select>
       </div>
-      <div class="field"><label>Referido por otro médico</label><input name="referido" type="text" value="No"></div>
-      <div class="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder=""></div>
+      <div class="field"><label>Referido por otro médico</label><input name="referido" type="text" value=""></div>
+      <div class="field"><label>Código CIE-10</label><input name="cie10" type="text"></div>
       <div class="field"><label>Relacionado con otro padecimiento</label>
-        <select name="relacionado_otro"><option value="">No</option><option value="si">Sí</option></select>
+        <select name="relacionado_otro"><option value="">—</option><option value="No">No</option><option value="si">Sí</option></select>
       </div>
+      <div class="field"><label>Cuál padecimiento (si relaciona)</label><input name="relacionado_otro_cual" type="text"></div>
+      <div class="field"><label>Código CPT-4</label><input name="cpt" type="text"></div>
+      <div class="field"><label>Complicaciones</label><input name="complicaciones" type="text"></div>
+      <div class="field"><label>Incapacidad</label>
+        <select name="incapacidad_tipo">
+          <option value="">—</option>
+          <option value="temporal">Temporal</option>
+          <option value="permanente">Permanente</option>
+        </select>
+      </div>
+      <div class="field"><label>Inicio incapacidad</label><input name="incapacidad_inicio" type="date"></div>
+      <div class="field"><label>Término incapacidad</label><input name="incapacidad_termino" type="date"></div>
+      <div class="field"><label>Inicio terapias rehabilitación</label><input name="terapias_inicio" type="date"></div>
     </div>
     <div class="grid g3" id="pemex_extra" style="display:none; margin-top:6px;">
       <div class="field"><label>Clave de Afiliación</label><input name="clave_afiliacion" type="text" placeholder=""></div>

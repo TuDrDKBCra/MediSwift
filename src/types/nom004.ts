@@ -167,13 +167,17 @@ export interface SiniestroAseguradoraInfo {
   fechaOcurrido?: string;
   cinematica?: string;
   planTipo?: string;
+  causaAtencion?: string;
   tipoPadecimiento?: string;
   referido?: string;
   cie10?: string;
   relacionadoOtro?: string;
-  /** Código CPT-4 del procedimiento (Chubb). Opcional; sin pantalla de captura todavía. */
+  relacionadoOtroCual?: string;
+  /** Código CPT-4 del procedimiento (Chubb). */
   cpt?: string;
-  /** Incapacidad (Chubb): 'temporal' | 'permanente' y fechas ISO. Opcionales; sin pantalla de captura todavía. */
+  /** Complicaciones reportadas en informe de aseguradora (Chubb). */
+  complicaciones?: string;
+  /** Incapacidad (Chubb): 'temporal' | 'permanente' y fechas ISO. */
   incapacidadTipo?: string;
   incapacidadInicio?: string;
   incapacidadTermino?: string;

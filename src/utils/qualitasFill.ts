@@ -148,7 +148,7 @@ export async function fillQualitasPdf(
   setField(form, 'Text151', medico.cedula);
 
   // Cierre
-  setField(form, 'Text152', `${BRAND_LOCATION}, ${new Date().toLocaleDateString('es-MX')}`);
+  setField(form, 'Text152', [BRAND_LOCATION, new Date().toLocaleDateString('es-MX')].filter(Boolean).join(', '));
   setField(form, 'Text153', medico.nombre);
   setField(form, 'Text154', fullName);
 

@@ -243,14 +243,21 @@ export async function loadPublishedInformeFormat(
 ): Promise<{ formatId: string; version: number; fields: E.FormatField[]; storagePath?: string } | null> {
   try {
     const fs = await getDocs(collection(d, `${E.insurerPath(insurerId)}/formats`));
-    const f = fs.docs.map((x) => x.data() as E.FormatDoc)
-      .find((x) => x.kind === 'informe' && x.active && !x.archived && x.currentVersion != null);
+    const docs = fs.docs.map((x) => x.data() as E.FormatDoc);
+    const f =
+      docs.find((x) => x.kind === 'informe' && x.active && !x.archived && x.currentVersion != null) ??
+      docs.find((x) => x.active && !x.archived && x.currentVersion != null);
     if (!f || f.currentVersion == null) return null;
     const v = await getDoc(doc(d, E.versionPath(insurerId, f.id, f.currentVersion)));
     if (!v.exists()) return null;
     const ver = v.data() as E.FormatVersion;
     if (ver.status !== 'published' || !ver.fields?.length) return null;
-    return { formatId: f.id, version: ver.version, fields: ver.fields, storagePath: ver.storagePath };
+    return {
+      formatId: f.id,
+      version: ver.version,
+      fields: ver.fields,
+      storagePath: ver.storagePath || f.legacyAssets?.pdfStoragePath,
+    };
   } catch {
     return null;
   }

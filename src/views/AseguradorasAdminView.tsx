@@ -142,7 +142,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
         >
           <Shield className="w-4 h-4 text-amber-400" aria-hidden="true" />
           <span className="sm:hidden" aria-hidden="true">Motor</span>
-          <span className="sr-only sm:not-sr-only">Motor Quálitas y Chubb</span>
+          <span className="sr-only sm:not-sr-only">Motor de Plantillas y Mapeo</span>
           {subTab === 'engine' ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : null}
         </button>
       </div>

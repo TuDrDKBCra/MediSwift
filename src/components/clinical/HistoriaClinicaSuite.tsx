@@ -214,7 +214,7 @@ export function HistoriaClinicaSuite(props: Props) {
           setActiveDocumentId('hc');
         } else if (ALL_CLINICAL_TEMPLATES.some((t) => t.id === tpl)) {
           setActiveDocumentId(tpl);
-        } else if (tpl.toLowerCase().includes('qualitas') || tpl.toLowerCase().includes('chubb')) {
+        } else {
           setIsSplitInsuranceOpen(true);
         }
       }
@@ -2520,7 +2520,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       nota={nota}
                       profile={profile}
                       onClose={() => setIsSplitInsuranceOpen(false)}
-                      selectedAseguradora={patient.aseguradora || 'qualitas'}
+                      selectedAseguradora={patient.aseguradora || ''}
                     />
                   </ClinicalErrorBoundary>
                 </div>

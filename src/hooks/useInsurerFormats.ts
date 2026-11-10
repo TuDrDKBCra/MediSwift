@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
@@ -68,20 +68,39 @@ function seedInsurers(): InsurerConfig[] {
 
 export function useInsurerFormats(enabled: boolean) {
   const [insurers, setInsurers] = useState<InsurerConfig[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
+  const acheListMetaRef = useRef<Map<string, Record<string, unknown>>>(new Map());
 
   useEffect(() => {
-    if (!enabled) {
-      setInsurers([]);
-      setLoading(false);
-      return;
-    }
+    if (!enabled) return;
+
+    const toAcheList = (items: InsurerConfig[]) =>
+      items.map((item) => {
+        const prev = acheListMetaRef.current.get(item.id) || {};
+        return {
+          ...prev,
+          id: item.id,
+          nombre: item.nombre,
+          alias: item.nombre,
+          color: typeof prev.color === 'string' ? prev.color : '#0284c7',
+          isDefault: typeof prev.isDefault === 'boolean' ? prev.isDefault : false,
+        };
+      });
 
     const unsub = onSnapshot(
       REF,
       async (snap) => {
         if (snap.exists()) {
           const data = snap.data();
+          if (Array.isArray(data.list)) {
+            const nextMeta = new Map<string, Record<string, unknown>>();
+            for (const row of data.list as Array<Record<string, unknown>>) {
+              const id = String(row?.id || '').trim();
+              if (id) nextMeta.set(id, row);
+            }
+            acheListMetaRef.current = nextMeta;
+          }
+
           const cloudDeleted: string[] = Array.isArray(data.deletedIds)
             ? data.deletedIds.map(String)
             : [];
@@ -94,10 +113,13 @@ export function useInsurerFormats(enabled: boolean) {
           if (Array.isArray(data.insurers) && data.insurers.length > 0) {
             loaded = data.insurers as InsurerConfig[];
           } else if (Array.isArray(data.list) && data.list.length > 0) {
-            loaded = (data.list as any[]).map((a) => ({
-              id: a.id,
-              nombre: a.alias || a.nombre,
-              formatos: [{ id: 'fmt_' + a.id, nombre: 'Informe médico' }],
+            loaded = (data.list as Array<Record<string, unknown>>).map((a) => ({
+              id: String(a.id || ''),
+              nombre: String(a.alias || a.nombre || ''),
+              formatos:
+                Array.isArray(a.formatos) && a.formatos.length > 0
+                  ? (a.formatos as InsurerConfig['formatos'])
+                  : [{ id: 'fmt_' + String(a.id || ''), nombre: 'Informe médico' }],
             }));
           }
 
@@ -123,13 +145,7 @@ export function useInsurerFormats(enabled: boolean) {
             saveActiveAseguradoras(seed.map((s) => s.nombre));
           } else {
             if (filtered.length !== loaded.length) {
-              const acheList = filtered.map((item) => ({
-                id: item.id,
-                nombre: item.nombre,
-                alias: item.nombre,
-                color: '#0284c7',
-                isDefault: false,
-              }));
+              const acheList = toAcheList(filtered);
               await setDoc(
                 REF,
                 { insurers: filtered, list: acheList, deletedIds: mergedDeleted, seeded: true, updatedAt: serverTimestamp() },
@@ -170,13 +186,17 @@ export function useInsurerFormats(enabled: boolean) {
     setLocalDeletedIds(deletedIds);
     const deletedSet = new Set(deletedIds);
     const cleanList = list.filter((a) => !isBannedInsurer(a) && !deletedSet.has(a.id));
-    const acheList = cleanList.map((item) => ({
-      id: item.id,
-      nombre: item.nombre,
-      alias: item.nombre,
-      color: '#0284c7',
-      isDefault: false,
-    }));
+    const acheList = cleanList.map((item) => {
+      const prev = acheListMetaRef.current.get(item.id) || {};
+      return {
+        ...prev,
+        id: item.id,
+        nombre: item.nombre,
+        alias: item.nombre,
+        color: typeof prev.color === 'string' ? prev.color : '#0284c7',
+        isDefault: typeof prev.isDefault === 'boolean' ? prev.isDefault : false,
+      };
+    });
     try {
       localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(acheList));
     } catch {
@@ -418,8 +438,8 @@ export function useInsurerFormats(enabled: boolean) {
   }, [insurers, saveInsurers]);
 
   return {
-    insurers,
-    loading,
+    insurers: enabled ? insurers : [],
+    loading: enabled ? loading : false,
     saveInsurers,
     addInsurer,
     removeInsurer,

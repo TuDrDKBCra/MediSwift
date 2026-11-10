@@ -1,19 +1,25 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
 import { HisPanel } from './ui/HisPanel';
 import { useInsurerFormats } from '../hooks/useInsurerFormats';
+import { useInsuranceTemplates } from '../hooks/useInsuranceTemplates';
 import { PdfViewer } from './PdfViewer';
 import { findInsurerForPatient, formatsWithPdf } from '../utils/insurerMatch';
 import { Shield, FileText, Download, AlertTriangle, CheckCircle2, XCircle, Zap } from '../constants/icons';
 import { useToast, ToastContainer } from './ui/Toast';
-import { QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
-import { fillBuiltinInsurerPdf, fillFieldsForPatient, fillLegacyBindings } from '../insurance/fillInsurerPdf';
-import { downloadStoragePdf, loadPublishedInformeFormat } from '../insurance/insurersRepository';
+import { fillLegacyBindings } from '../insurance/fillInsurerPdf';
+import {
+  fetchInsurerPdfBytes,
+  generateInsurerAutofillPdf,
+  hasInsurerAutofillCapability,
+  loadPublishedFormatForInsurer,
+  type PublishedInsurerFormatMatch,
+} from '../insurance/resolveInsurerAutofill';
 import type { PdfFieldBinding } from '../utils/informeHcMap';
 import { extractInformeClinical, applyInformeToHc } from '../utils/informeHcMap';
 import { mediSwiftToAcheSwiftFormData } from '../utils/acheSwiftAdapter';
-import { isOnlyHistoriaClinicaInsurer } from '../constants/aseguradoras';
+import { printMappedInsuranceSheet } from '../utils/printInsuranceSheet';
 import { openFilePreview, openUrlPreview } from '../utils/filePreview';
 import { InsurerValidator } from '../utils/insurerValidator';
 import { InsurerDocumentsVault } from './insurance/InsurerDocumentsVault';
@@ -29,16 +35,8 @@ interface Props {
   onSavePatient?: (patch: Partial<Patient> & { id: string }) => void;
 }
 
-function normalizeName(s?: string | null): string {
-  return String(s ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
-}
-
 /**
- * Solo: llenado de informe médico de aseguradora (PDF siniestro).
+ * Solo: llenado de informe médico de aseguradora (PDF siniestro o plantilla asignada).
  * No incluye finanzas ni historia clínica hospitalaria.
  */
 export function InformeAseguradoraTab({
@@ -50,6 +48,7 @@ export function InformeAseguradoraTab({
   onSavePatient,
 }: Props) {
   const { insurers, loading } = useInsurerFormats(true);
+  const { templates } = useInsuranceTemplates(true);
   const { toasts, toast, dismiss } = useToast();
   const patientInsurer = useMemo(
     () => findInsurerForPatient(patient.aseguradora, insurers),
@@ -58,21 +57,53 @@ export function InformeAseguradoraTab({
   const [selected, setSelected] = useState('');
   const [formatId, setFormatId] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [publishedState, setPublishedState] = useState<{
+    key: string;
+    match: PublishedInsurerFormatMatch | null;
+  }>({ key: '', match: null });
 
   const insurer =
     insurers.find((a) => a.id === (selected || patientInsurer?.id || insurers[0]?.id)) ?? insurers[0];
   const pdfFormats = insurer ? formatsWithPdf(insurer.formatos) : [];
 
-  const n = normalizeName(insurer?.nombre ?? patient.aseguradora ?? '');
-  const isQualitasSalud = n.includes('qualitas salud') || n.includes('quálitas salud');
-  const isQualitas = (n.includes('qualitas') || n.includes('quálitas')) || isQualitasSalud;
-  const isChubb = n.includes('chubb');
-  const isPemex = n.includes('pemex') || n.includes('amhi');
-  const onlyHc = isOnlyHistoriaClinicaInsurer(insurer?.nombre ?? patient.aseguradora ?? '');
   // Paciente sin aseguradora reconocida (Particular, Desconocido, sin asignar) y sin elección manual:
   // el listado cae a la primera compañía, pero NO debe ofrecerse autollenar esa por defecto.
   const needsInsurerPick = !selected && !patientInsurer && insurers.length > 0;
-  const isAutoFillable = (isQualitas || isChubb || isPemex) && !needsInsurerPick;
+
+  const insurerId = insurer?.id ?? '';
+  const insurerNombre = insurer?.nombre ?? '';
+  const publishedTargetKey = !needsInsurerPick && insurerId ? `${insurerId}::${insurerNombre}` : '';
+  const publishedMatch =
+    publishedTargetKey && publishedState.key === publishedTargetKey ? publishedState.match : null;
+
+  useEffect(() => {
+    if (!publishedTargetKey) return;
+    let cancelled = false;
+    loadPublishedFormatForInsurer(insurerId, insurerNombre)
+      .then((found) => {
+        if (!cancelled) setPublishedState({ key: publishedTargetKey, match: found });
+      })
+      .catch(() => {
+        if (!cancelled) setPublishedState({ key: publishedTargetKey, match: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [publishedTargetKey, insurerId, insurerNombre]);
+
+  const capability = useMemo(
+    () =>
+      hasInsurerAutofillCapability({
+        insurer,
+        insurerName: insurer?.nombre ?? patient.aseguradora,
+        templates,
+        hasPublishedEngineFormat: Boolean(publishedMatch),
+      }),
+    [insurer, patient.aseguradora, templates, publishedMatch],
+  );
+
+  const onlyHc = capability.sheetOnlyNoConfig;
+  const isAutoFillable = capability.capable && !needsInsurerPick;
   const activeFormat = pdfFormats.find((f) => f.id === formatId);
 
   const validation = useMemo(
@@ -88,56 +119,36 @@ export function InformeAseguradoraTab({
     if (!insurer || !isAutoFillable || readOnly) return;
     setGenerating(true);
     try {
-      // Orden: 1) versión PUBLICADA del motor  2) fieldMap guardado (legado)  3) mapa de fábrica corregido del motor
-      const insurerKey = isPemex ? 'pemex' : isChubb ? 'chubb' : 'qualitas';
-      const defaultTemplateUrl = isPemex
-        ? '/pdfs/pemex_informe.pdf'
-        : isChubb
-          ? '/pdfs/chubb_informe.pdf'
-          : QUALITAS_TEMPLATE_URL;
-      const published = await loadPublishedInformeFormat(insurerKey);
-      const mappedFmt = (insurer?.formatos || []).find((f) => f.pdfUrl && (f.fieldMap || []).length > 0);
-      let filledPdfBytes: Uint8Array | null = null;
-
-      if (published) {
-        try {
-          const tpl = published.storagePath
-            ? await downloadStoragePdf(published.storagePath)
-            : new Uint8Array(await (await fetch(defaultTemplateUrl)).arrayBuffer());
-          filledPdfBytes = (await fillFieldsForPatient(tpl, published.fields, patient, profile)).bytes;
-        } catch (e) {
-          console.warn('[insurer-engine] versión publicada no utilizable; se usa respaldo', e);
-        }
-      }
-
-      if (!filledPdfBytes) {
-        let pdfUrl = mappedFmt?.pdfUrl || defaultTemplateUrl;
-        if (!mappedFmt) pdfUrl = defaultTemplateUrl;
-        const res = await fetch(pdfUrl);
-        if (!res.ok) throw new Error(`No se encontró la plantilla (${res.status})`);
-        const arrayBuffer = await res.arrayBuffer();
-        if (mappedFmt?.fieldMap?.length) {
-          filledPdfBytes = await fillLegacyBindings(arrayBuffer, mappedFmt.fieldMap as PdfFieldBinding[], patient, profile);
-        } else if (isQualitas || isChubb || isPemex) {
-          filledPdfBytes = await fillBuiltinInsurerPdf(insurerKey, arrayBuffer, patient, profile);
-        } else {
-          toast('El autollenado aún no está soportado para esta aseguradora.', 'warning');
+      if (capability.sourceKind === 'dynamic_sheet') {
+        const sheetTpl = capability.fillableTemplates.find((t) => t.kind === 'sheet');
+        if (sheetTpl) {
+          printMappedInsuranceSheet(sheetTpl, patient, profile, patient.historiaClinicaNom004);
           return;
         }
       }
 
-      const blob = new Blob([filledPdfBytes as BlobPart], { type: 'application/pdf' });
+      const res = await generateInsurerAutofillPdf({
+        patient,
+        profile,
+        insurer,
+        insurerName: insurer.nombre,
+        activeFormat,
+        templates,
+      });
+
+      const blob = new Blob([res.bytes as BlobPart], { type: 'application/pdf' });
       openFilePreview({
         blob,
-        filename: `${patient.nombre} - Informe_${insurer.nombre.replace(/\s+/g, '_')}.pdf`,
-        title: `Informe aseguradora ${insurer.nombre} — ${patient.nombre}`,
+        filename: res.filename,
+        title: `Informe aseguradora ${res.insurerLabel} — ${patient.nombre}`,
       });
     } catch (e) {
       console.error(e);
-      alert(
+      toast(
         e instanceof Error
           ? e.message
-          : 'Hubo un error al generar el PDF. Verifique la plantilla en public/pdfs/.',
+          : 'No se pudo generar el informe PDF con los campos asignados.',
+        'error',
       );
     } finally {
       setGenerating(false);
@@ -198,8 +209,9 @@ export function InformeAseguradoraTab({
       >
         <p className={`text-sm font-bold ${theme.text}`}>Informe médico de aseguradora (PDF)</p>
         <p className={`text-xs mt-1 ${theme.muted}`}>
-          Esta área es solo para el <strong>informe de siniestro / aseguradora</strong> (p. ej. CHUBB o
-          Quálitas). No es la historia clínica del hospital ni la cobranza.
+          Esta área es solo para el <strong>informe de siniestro / aseguradora</strong> (p. ej. Quálitas,
+          CHUBB o cualquier aseguradora o convenio con formato asignado). No es la historia clínica del
+          hospital ni la cobranza.
         </p>
         <div className="flex flex-wrap gap-2 mt-2">
           <button
@@ -376,42 +388,66 @@ export function InformeAseguradoraTab({
             {isAutoFillable && !onlyHc && (
               <div className="p-4 rounded-lg border border-sky-500/40 bg-sky-500/10 mb-4">
                 <p className={`text-xs mb-3 ${theme.muted}`}>
-                  Se llenará el <strong>PDF oficial de {insurer?.nombre}</strong> con los datos clínicos
-                  ya guardados de <strong>{patient.nombre}</strong> (no genera Word de HC).
+                  {capability.sourceKind === 'dynamic_sheet' ? (
+                    <>
+                      Se llenará el formato mapeado de <strong>{insurer?.nombre}</strong> con los datos clínicos
+                      ya guardados de <strong>{patient.nombre}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Se llenará el <strong>informe oficial de {insurer?.nombre}</strong> con los datos clínicos
+                      ya guardados de <strong>{patient.nombre}</strong> (no genera Word de HC).
+                    </>
+                  )}
                 </p>
                 <button
                   type="button"
                   onClick={generatePdfAuto}
                   disabled={generating || readOnly}
-                  className={`his-btn-primary w-full text-center justify-center disabled:opacity-50 ${FOCUS_RING}`}
+                  className={`his-btn-primary min-h-[44px] w-full text-center justify-center disabled:opacity-50 ${FOCUS_RING}`}
                 >
                   <FileText className="w-4 h-4 mr-2" strokeWidth={1.75} />
                   {generating
                     ? 'Generando informe…'
-                    : `Autollenar informe PDF (${insurer?.nombre})`}
+                    : capability.sourceKind === 'dynamic_sheet'
+                      ? `Autollenar formato (${insurer?.nombre})`
+                      : `Autollenar informe PDF (${insurer?.nombre})`}
                 </button>
               </div>
             )}
 
-            {insurer?.formatos.some((f) => f.pdfUrl && (f.fieldMap || []).length > 0) && (
+            {!isAutoFillable && !needsInsurerPick && !onlyHc && (
+              <div className="p-4 rounded-lg border border-amber-400/60 bg-amber-50 dark:bg-amber-900/20 mb-4">
+                <p className={`text-xs ${theme.text}`}>
+                  <strong>{insurer?.nombre || patient.aseguradora}</strong> todavía no tiene un PDF rellenable ni
+                  una plantilla con campos asignados. En <strong>Aseguradoras</strong> puede subir el formato PDF y
+                  asignar qué campos se llenan desde la historia clínica.
+                </p>
+              </div>
+            )}
+
+            {(insurer?.formatos.some((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).length > 0) ||
+              capability.fillableTemplates.length > 0) && (
               <div className="p-4 rounded-lg border mb-4 space-y-2">
                 <p className={`text-xs ${theme.muted}`}>
-                  Plantillas con mapa de campos asignado por administrador. Se rellenan con la HC de{' '}
+                  Plantillas con campos asignados. Se rellenan con la historia clínica de{' '}
                   <strong>{patient.nombre}</strong>.
                 </p>
-                {insurer.formatos
-                  .filter((f) => f.pdfUrl && (f.fieldMap || []).length > 0)
+                {insurer?.formatos
+                  .filter((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).length > 0)
                   .map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       disabled={generating || readOnly}
-                      className={`his-btn-secondary text-xs w-full justify-center ${FOCUS_RING}`}
+                      className={`his-btn-secondary min-h-[44px] text-xs w-full justify-center ${FOCUS_RING}`}
                       onClick={async () => {
                         setGenerating(true);
                         try {
-                          const res = await fetch(f.pdfUrl!);
-                          const buf = await res.arrayBuffer();
+                          const buf = await fetchInsurerPdfBytes({
+                            storagePath: f.pdfStoragePath,
+                            url: f.pdfUrl,
+                          });
                           const filled = await fillLegacyBindings(
                             buf,
                             (f.fieldMap || []) as PdfFieldBinding[],
@@ -433,6 +469,42 @@ export function InformeAseguradoraTab({
                       Autollenar «{f.nombre}» según mapa HC
                     </button>
                   ))}
+                {capability.fillableTemplates.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    disabled={generating || readOnly}
+                    className={`his-btn-secondary min-h-[44px] text-xs w-full justify-center ${FOCUS_RING}`}
+                    onClick={async () => {
+                      if (tpl.kind === 'sheet') {
+                        printMappedInsuranceSheet(tpl, patient, profile, patient.historiaClinicaNom004);
+                        return;
+                      }
+                      setGenerating(true);
+                      try {
+                        const res = await generateInsurerAutofillPdf({
+                          patient,
+                          profile,
+                          insurer,
+                          insurerName: insurer?.nombre || tpl.name,
+                          templates,
+                          requestedTemplate: tpl,
+                        });
+                        openFilePreview({
+                          blob: new Blob([res.bytes as BlobPart], { type: 'application/pdf' }),
+                          filename: `${patient.nombre} - ${tpl.name}.pdf`,
+                          title: `${tpl.name} — ${patient.nombre}`,
+                        });
+                      } catch (e) {
+                        toast(e instanceof Error ? e.message : 'No se pudo rellenar la plantilla.', 'error');
+                      } finally {
+                        setGenerating(false);
+                      }
+                    }}
+                  >
+                    Autollenar plantilla «{tpl.name}»
+                  </button>
+                ))}
               </div>
             )}
 
@@ -447,7 +519,7 @@ export function InformeAseguradoraTab({
                       <FileText className="w-4 h-4 text-sky-600 shrink-0" strokeWidth={1.75} />
                       <span className="font-semibold text-sm">{f.nombre}</span>
                     </div>
-                    {f.pdfUrl && (
+                    {(f.pdfUrl || f.pdfStoragePath) && (
                       <button
                         type="button"
                         onClick={() => setFormatId(f.id)}
@@ -463,16 +535,29 @@ export function InformeAseguradoraTab({
                       </button>
                     )}
                   </div>
-                  {f.pdfUrl ? (
+                  {(f.pdfUrl || f.pdfStoragePath) ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        const name =
-                          f.pdfUrl!.split('/').pop()?.split('?')[0] || `${f.nombre}.pdf`;
-                        openUrlPreview(f.pdfUrl!, name, f.nombre).catch((e) => {
+                      onClick={async () => {
+                        const rawName = f.pdfFileName || f.pdfUrl?.split('/').pop()?.split('?')[0] || `${f.nombre}.pdf`;
+                        try {
+                          if (f.pdfStoragePath) {
+                            const bytes = await fetchInsurerPdfBytes({
+                              storagePath: f.pdfStoragePath,
+                              url: f.pdfUrl,
+                            });
+                            openFilePreview({
+                              blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }),
+                              filename: rawName,
+                              title: f.nombre,
+                            });
+                          } else if (f.pdfUrl) {
+                            await openUrlPreview(f.pdfUrl, rawName, f.nombre);
+                          }
+                        } catch (e) {
                           console.error(e);
                           toast('No se pudo abrir la vista previa de la plantilla.', 'error');
-                        });
+                        }
                       }}
                       className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] text-xs font-semibold px-3 py-2 rounded-lg border ${theme.border} ${FOCUS_RING}`}
                     >
@@ -505,6 +590,7 @@ export function InformeAseguradoraTab({
           </>
         )}
       </HisPanel>
+      <ToastContainer toasts={toasts} onDismiss={dismiss} />
     </div>
   );
 }

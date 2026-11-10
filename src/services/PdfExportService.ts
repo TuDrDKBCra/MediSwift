@@ -1,8 +1,9 @@
+import type { PDFForm } from 'pdf-lib';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import { QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
 import { fillBuiltinInsurerPdf } from '../insurance/fillInsurerPdf';
-import { detectInsurerTemplate } from '../utils/pdfFormHelpers';
+import { generateOrOpenUniversalInsurerReport } from '../insurance/resolveInsurerAutofill';
 import { openFilePreview } from '../utils/filePreview';
 import { logClinicalEvent } from './clinicalAuditService';
 
@@ -106,19 +107,10 @@ export class PdfExportService {
   }
 
   static async generateInsurerPdf(patient: Patient, profile?: UserProfile | null): Promise<boolean> {
-    const detected = detectInsurerTemplate(patient.aseguradora ?? '');
-    if (!detected) return false;
-    const template: PdfTemplateType =
-      detected === 'qualitas' || detected === 'chubb' || detected === 'pemex'
-        ? detected
-        : detected === 'mapfre'
-          ? 'hospital'
-          : 'hospital';
-    await this.generateAndOpenPdf(patient, template, profile);
-    return true;
+    return generateOrOpenUniversalInsurerReport(patient, profile, patient.historiaClinicaNom004);
   }
 
-  private static fillHospitalFormat(form: any, patient: Patient) {
+  private static fillHospitalFormat(form: PDFForm, patient: Patient) {
     const hc = patient.historiaClinicaNom004;
     const sv = patient.signosVitales;
     
@@ -128,7 +120,7 @@ export class PdfExportService {
         if (field && value) {
           field.setText(value);
         }
-      } catch (e) {
+      } catch {
         console.warn(`Field ${name} not found or error setting it.`);
       }
     };

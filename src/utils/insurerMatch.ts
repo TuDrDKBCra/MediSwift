@@ -35,7 +35,7 @@ export function findInsurerForPatient(
 }
 
 export function formatsWithPdf(formatos: FormatTemplate[]): FormatTemplate[] {
-  return formatos.filter((f) => !!f.pdfUrl);
+  return formatos.filter((f) => Boolean(f.pdfUrl || f.pdfStoragePath));
 }
 
 export function pickPreferredFormat(formatos: FormatTemplate[], context: TemplateContext): FormatTemplate | undefined {

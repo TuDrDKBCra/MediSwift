@@ -1,5 +1,5 @@
 /* Ache-Swift PWA service worker - Lightweight Clinic-Isolated Build */
-const CACHE = 'ache-swift-v155';
+const CACHE = 'ache-swift-v157';
 const PRECACHE = [
   './',
   './index.html',
@@ -21,6 +21,8 @@ const PRECACHE = [
   './manifest.webmanifest',
   './favicon.png',
   './logo-mediswift.png',
+  './public/pdfs/chubb_informe.pdf',
+  './assets/chubb_informe.pdf',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

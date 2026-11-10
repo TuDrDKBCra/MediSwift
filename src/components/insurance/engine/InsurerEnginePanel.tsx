@@ -4,6 +4,8 @@ import { Check } from 'lucide-react';
 import type { Theme } from '../../../types';
 import { useAuth } from '../../../hooks/useAuth';
 import { useFormatVersions, useInsurerFormatsDocs, useInsurers } from '../../../hooks/useInsurers';
+import { useInsurerFormats } from '../../../hooks/useInsurerFormats';
+import { normalizeInsurerKey, slugInsurerKey } from '../../../insurance/autofillCapabilities';
 import * as E from '../../../engine/insurance';
 import * as Repo from '../../../insurance/insurersRepository';
 import { fillFieldsForPatient } from '../../../insurance/fillInsurerPdf';
@@ -51,7 +53,8 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
   const role = profile?.role;
   const actor = profile?.uid || 'desconocido';
   const { insurers, collectionsCount, migrationStatus, source, loading, error } = useInsurers(true);
-  const [onlyReady, setOnlyReady] = useState(true);
+  const { insurers: legacyInsurers } = useInsurerFormats(true);
+  const [onlyReady, setOnlyReady] = useState(false);
   const [insurerId, setInsurerId] = useState('qualitas');
   const formats = useInsurerFormatsDocs(collectionsCount ? insurerId : null);
   const [formatId, setFormatId] = useState<string | null>(null);
@@ -71,8 +74,37 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
   const openerRef = useRef<HTMLElement | null>(null);
   const settleRef = useRef<((v: string | null) => void) | null>(null);
 
-  const visible = useMemo(() => insurers.filter((i) => !onlyReady || i.integrationStatus === 'listo'), [insurers, onlyReady]);
-  const insurer = insurers.find((i) => i.id === insurerId) ?? insurers[0];
+  const allInsurers = useMemo<E.InsurerDoc[]>(() => {
+    const merged = [...insurers];
+    const seenIds = new Set(merged.map((i) => i.id));
+    const seenNorms = new Set(merged.map((i) => normalizeInsurerKey(i.nombre)));
+    legacyInsurers.forEach((leg, idx) => {
+      const id = leg.id || slugInsurerKey(leg.nombre);
+      const norm = normalizeInsurerKey(leg.nombre);
+      if (!id || seenIds.has(id) || seenIds.has(slugInsurerKey(leg.nombre)) || seenNorms.has(norm)) return;
+      const hasPdf = (leg.formatos || []).some((f) => Boolean(f.pdfUrl || f.pdfStoragePath));
+      merged.push({
+        id,
+        nombre: leg.nombre,
+        aliases: [],
+        tipo: id.includes('convenio') ? 'convenio' : 'aseguradora',
+        activa: true,
+        priority: 'normal',
+        sortOrder: 100 + idx,
+        integrationStatus: hasPdf ? 'en_integracion' : 'por_agregar',
+        products: ['mediswift', 'acheswift'],
+        camposExtra: [],
+        rev: 0,
+        createdAt: 0,
+        updatedAt: 0,
+      });
+    });
+    return merged;
+  }, [insurers, legacyInsurers]);
+
+  const visible = useMemo(() => allInsurers.filter((i) => !onlyReady || i.integrationStatus === 'listo'), [allInsurers, onlyReady]);
+  const insurer = allInsurers.find((i) => i.id === insurerId) ?? allInsurers[0];
+  const isUnregisteredInEngine = insurer ? !insurers.some((i) => i.id === insurer.id) : false;
   const builtin = E.getBuiltinTemplate(insurer?.id ?? '');
   const format = formats.find((f) => f.id === effFormatId) ?? null;
   const lastV = versions.length ? versions[versions.length - 1].version : null;
@@ -148,6 +180,13 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
       if (yes === null) return;
     }
     if (factoryMode) throw new Error('Aún no hay colecciones: ejecuta primero la migración (scripts/migrate-insurers.mjs).');
+    if (isUnregisteredInEngine) {
+      try {
+        await Repo.createInsurer({ id: insurer.id, nombre: insurer.nombre, tipo: insurer.tipo, actor, role: role ?? '' });
+      } catch {
+        /* ya existe en colección */
+      }
+    }
     const out = await Repo.importPackageAsProposed({ insurerId: insurer.id, importResult: res, actor, role: role ?? '' });
     setFormatId(out.formatId); setVersionN(out.version);
   });
@@ -223,18 +262,19 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
         })}
       </div>
 
-      {insurer && insurer.integrationStatus !== 'listo' ? (
-        <div className={`rounded-xl border p-4 ${theme.panel}`}>
-          <p className="text-sm font-bold">{insurer.nombre}: {E.INTEGRATION_STATUS_LABEL[insurer.integrationStatus]}</p>
-          <p className={`text-xs ${theme.muted}`}>No se promete autollenado hasta publicar su formato (Hito {E.findCatalogInsurer(insurer.id)?.hito ?? 'B'}).</p>
-          {E.can(role, 'createFormat') ? (
-            <button type="button" className="his-btn-primary mt-2" disabled={!canWrite} title={blockTitle} onClick={openFilePicker}>Subir formato / iniciar integración</button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {insurer && (insurer.integrationStatus === 'listo' || newDraft) ? (
+      {insurer ? (
         <div className={`rounded-xl border p-4 space-y-3 ${theme.panel}`}>
+          {insurer.integrationStatus !== 'listo' && formats.length === 0 && !newDraft ? (
+            <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold">{insurer.nombre}: {E.INTEGRATION_STATUS_LABEL[insurer.integrationStatus]}</p>
+                <p className={`text-xs ${theme.muted}`}>Sube el PDF oficial de esta compañía o convenio para mapear sus recuadros y habilitar su autollenado.</p>
+              </div>
+              {E.can(role, 'createFormat') ? (
+                <button type="button" className="his-btn-primary text-xs" disabled={!canWrite} title={blockTitle} onClick={openFilePicker}>Subir formato / iniciar integración</button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <b className="text-sm">{insurer.nombre}</b>
             {formats.length ? (
@@ -288,6 +328,13 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
               <span className="text-xs">Formato nuevo «{newDraft.name}» sin guardar.</span>
               <button type="button" className="his-btn-primary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void run('Formato creado como borrador', async () => {
                 E.assertCan(role, 'createFormat');
+                if (isUnregisteredInEngine) {
+                  try {
+                    await Repo.createInsurer({ id: insurer.id, nombre: insurer.nombre, tipo: insurer.tipo, actor, role: role ?? '' });
+                  } catch {
+                    /* ya existe en colección */
+                  }
+                }
                 const fid = `${E.slugify(newDraft.name)}-${Math.random().toString(36).slice(2, 8)}`;
                 const sha256 = await E.sha256Hex(newDraft.bytes);
                 const path = await Repo.uploadDraftPdf(insurer.id, fid, newDraft.bytes);

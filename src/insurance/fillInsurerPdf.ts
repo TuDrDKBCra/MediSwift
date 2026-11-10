@@ -15,7 +15,12 @@ export async function fillFieldsForPatient(
   profile?: UserProfile | null,
   nota?: NotaMedicaNom004 | null,
 ): Promise<FillResult> {
-  return fillAcroForm(pdfBytes, fields, buildCanonicalContext(patient, profile, nota));
+  const effectiveNota = nota ?? patient.historiaClinicaNom004;
+  const effectivePatient =
+    nota && nota !== patient.historiaClinicaNom004
+      ? { ...patient, historiaClinicaNom004: nota }
+      : patient;
+  return fillAcroForm(pdfBytes, fields, buildCanonicalContext(effectivePatient, profile, effectiveNota));
 }
 
 /** Llena Quálitas/Chubb/Pemex con el mapa corregido de fábrica del motor (sin Firestore). */
@@ -38,8 +43,9 @@ export async function fillLegacyBindings(
   bindings: PdfFieldBinding[],
   patient: Patient,
   profile?: UserProfile | null,
+  nota?: NotaMedicaNom004 | null,
 ): Promise<Uint8Array> {
   const { fields } = legacyFieldMapToFields(bindings);
-  const { bytes } = await fillFieldsForPatient(pdfBytes, fields, patient, profile);
+  const { bytes } = await fillFieldsForPatient(pdfBytes, fields, patient, profile, nota);
   return bytes;
 }

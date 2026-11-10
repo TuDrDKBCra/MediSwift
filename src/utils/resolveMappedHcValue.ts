@@ -69,6 +69,8 @@ function fromNom004AndFicha(
       return patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : pick(patient.sexo);
     case 'curp':
       return pick(patient.curp);
+    case 'ocupacion':
+      return pick(hc?.demograficos?.ocupacion, patient.ocupacion);
     case 'n_poliza':
       return pick(hc?.siniestro?.nPoliza, patient.poliza, patient['aseguradoraPoliza']);
     case 'n_siniestro':
@@ -81,6 +83,30 @@ function fromNom004AndFicha(
       return pick(hc?.siniestro?.fechaOcurrido);
     case 'cinematica':
       return pick(hc?.siniestro?.cinematica, patient.mecanismo);
+    case 'plan_tipo':
+      return pick(hc?.siniestro?.planTipo);
+    case 'causa_atencion_chubb':
+      return pick(hc?.siniestro?.causaAtencion);
+    case 'tipo_padecimiento':
+      return pick(hc?.siniestro?.tipoPadecimiento);
+    case 'referido':
+      return pick(hc?.siniestro?.referido);
+    case 'relacionado_otro':
+      return pick(hc?.siniestro?.relacionadoOtro);
+    case 'relacionado_otro_cual':
+      return pick(hc?.siniestro?.relacionadoOtroCual);
+    case 'cpt':
+      return pick(hc?.siniestro?.cpt);
+    case 'complicaciones':
+      return pick(hc?.siniestro?.complicaciones);
+    case 'incapacidad_tipo':
+      return pick(hc?.siniestro?.incapacidadTipo);
+    case 'incapacidad_inicio':
+      return pick(hc?.siniestro?.incapacidadInicio);
+    case 'incapacidad_termino':
+      return pick(hc?.siniestro?.incapacidadTermino);
+    case 'terapias_inicio':
+      return pick(hc?.siniestro?.terapiasInicio);
     case 'cie10':
       return pick(hc?.codigoCie10);
     case 'motivo':

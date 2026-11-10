@@ -5419,18 +5419,19 @@
 
         <article class="as-cfg-card">
           <div class="as-cfg-card-title">Catálogo Vigente de Aseguradoras</div>
-          <p class="as-cfg-card-desc">Active o registre las compañías aseguradoras con convenio en esta clínica (Quálitas, CHUBB, convenios) y sus colores distintivos.</p>
+          <p class="as-cfg-card-desc">Active, registre o adjunte plantillas PDF para cualquier compañía aseguradora o convenio con el que trabaje esta clínica.</p>
           <div class="as-cfg-btn-grid">
             <button type="button" class="as-cfg-btn primary" onclick="abrirGestorAseguradoras()">Administrar aseguradoras</button>
           </div>
         </article>
 
         <article class="as-cfg-card" style="grid-column: 1 / -1;">
-          <div class="as-cfg-card-title">Plantillas Oficiales PDF (Quálitas / CHUBB)</div>
-          <p class="as-cfg-card-desc">Cargue los formatos PDF oficiales de aseguradora o sincronícelos con la nube para llenado directo desde el expediente.</p>
+          <div class="as-cfg-card-title">Plantillas Oficiales PDF de Aseguradoras</div>
+          <p class="as-cfg-card-desc">Cargue los formatos PDF de cada aseguradora o sincronícelos con la nube para autollenado directo desde el expediente.</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn" onclick="cargarPlantillas()">Cargar PDF en este equipo</button>
-            <button type="button" class="as-cfg-btn primary" onclick="publicarPlantillasANube()">Publicar a la nube</button>
+            <button type="button" class="as-cfg-btn primary" onclick="abrirGestorAseguradoras()">Gestionar y adjuntar PDFs</button>
+            <button type="button" class="as-cfg-btn" onclick="cargarPlantillas()">Cargar PDFs en este equipo</button>
+            <button type="button" class="as-cfg-btn" onclick="publicarPlantillasANube()">Publicar a la nube</button>
             <button type="button" class="as-cfg-btn" onclick="syncPlantillasDesdeNube(false)">Descargar de la nube</button>
           </div>
         </article>
@@ -5836,7 +5837,7 @@
   <!-- Campo oculto/combinado para compatibilidad con historial y PDF HC -->
   <input type="hidden" name="nombre" id="nombre_completo" value="">
 
-  <!-- Campos extra de aseguradora (se muestran al elegir Quálitas/CHUBB) -->
+  <!-- Campos extra de aseguradora (se muestran para cualquier aseguradora o convenio no particular) -->
   <div id="aseg_extra" style="display:none; margin-top:6px;">
     <div class="grid g3">
       <div class="field"><label>N° Siniestro</label><input name="n_siniestro" type="text"></div>
@@ -5871,20 +5872,42 @@
         <textarea name="padecimiento_informe" rows="3" class="auto-grow" placeholder="" oninput="if(typeof syncPadecimientoInformeHc==='function')syncPadecimientoInformeHc('informe')"></textarea>
       </div>
     </div>
-    <div class="grid g2" id="chubb_extra" style="display:none;">
+    <div class="grid g3" id="chubb_extra" style="display:none; margin-top:6px;">
+      <div class="field"><label>Causa de atención</label>
+        <select name="causa_atencion_chubb">
+          <option value="">—</option>
+          <option value="embarazo">Embarazo</option>
+          <option value="enfermedad">Enfermedad</option>
+          <option value="accidente">Accidente</option>
+        </select>
+      </div>
       <div class="field"><label>Tipo de padecimiento</label>
         <select name="tipo_padecimiento">
+          <option value="">—</option>
           <option value="agudo">Agudo</option>
           <option value="cronico">Crónico</option>
           <option value="adquirido">Adquirido</option>
           <option value="congenito">Congénito</option>
         </select>
       </div>
-      <div class="field"><label>Referido por otro médico</label><input name="referido" type="text" value="No"></div>
-      <div class="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder=""></div>
+      <div class="field"><label>Referido por otro médico</label><input name="referido" type="text" value=""></div>
+      <div class="field"><label>Código CIE-10</label><input name="cie10" type="text"></div>
       <div class="field"><label>Relacionado con otro padecimiento</label>
-        <select name="relacionado_otro"><option value="">No</option><option value="si">Sí</option></select>
+        <select name="relacionado_otro"><option value="">—</option><option value="No">No</option><option value="si">Sí</option></select>
       </div>
+      <div class="field"><label>Cuál padecimiento (si relaciona)</label><input name="relacionado_otro_cual" type="text"></div>
+      <div class="field"><label>Código CPT-4</label><input name="cpt" type="text"></div>
+      <div class="field"><label>Complicaciones</label><input name="complicaciones" type="text"></div>
+      <div class="field"><label>Incapacidad</label>
+        <select name="incapacidad_tipo">
+          <option value="">—</option>
+          <option value="temporal">Temporal</option>
+          <option value="permanente">Permanente</option>
+        </select>
+      </div>
+      <div class="field"><label>Inicio incapacidad</label><input name="incapacidad_inicio" type="date"></div>
+      <div class="field"><label>Término incapacidad</label><input name="incapacidad_termino" type="date"></div>
+      <div class="field"><label>Inicio terapias rehabilitación</label><input name="terapias_inicio" type="date"></div>
     </div>
   </div>
 
@@ -8064,7 +8087,17 @@ function setFormData(data) {
     els.forEach(el => {
       if (el.type === 'checkbox') el.checked = !!data[k];
       else if (el.type === 'radio') el.checked = (el.value === data[k]);
-      else el.value = (data[k] != null ? data[k] : '');
+      else {
+        let val = data[k] != null ? data[k] : '';
+        if (k === 'relacionado_otro') {
+          if (val === true || /^(si|sí|1|true)$/i.test(String(val).trim())) val = 'si';
+          else if (/^(no)$/i.test(String(val).trim())) val = 'No';
+          else val = '';
+        } else if (k === 'tipo_padecimiento' || k === 'causa_atencion_chubb' || k === 'incapacidad_tipo') {
+          val = String(val).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+        }
+        el.value = val;
+      }
     });
   });
   // Prioridad interconsulta: sincronizar radios (compat. PROGRAMABLE → Programada)
@@ -8083,6 +8116,7 @@ function setFormData(data) {
   if (typeof calcularEdad === 'function') calcularEdad();
   if (typeof actualizarEstadoCampoEdad === 'function') actualizarEstadoCampoEdad();
   try { if (typeof aplicarReglasGeneroGO === "function") aplicarReglasGeneroGO({ force: false }); } catch (e) {}
+  try { if (typeof toggleAsegFields === 'function') toggleAsegFields(); } catch (e) {}
   try {
     if (typeof syncPadecimientoInformeHc === 'function') {
       const inf = document.querySelector('#print-area [name="padecimiento_informe"]');
@@ -10243,7 +10277,6 @@ function rellenarVacios(silent) {
   setIfEmpty('ocupacion', 'No especificada');
   setIfEmpty('ecivil', 'No especificado');
   setIfEmpty('fuente', 'Paciente');
-  setIfEmpty('referido', 'No');
 
   // --- Aseguradora: NO rellenar siniestro/póliza/reporte/inciso (no se cuentan con ellos) ---
   // Solo se conservan si el usuario los escribió
@@ -10524,10 +10557,14 @@ async function buildCaratulaPdfBytes(meta = {}) {
   yPos -= 20;
   page.drawText(`✓ 2. ${docMode === 'evol' ? 'Nota de Evolución Médica' : 'Historia Clínica Completa'}`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
 
-  const asegVal = document.getElementById('sel_aseg')?.value;
-  if (asegVal === 'qualitas' || asegVal === 'chubb') {
+  const asegVal = document.getElementById('sel_aseg')?.value || '';
+  const asegPkgExcl = !asegVal || ['consulta_privada', 'particular'].includes(asegVal.toLowerCase());
+  if (!asegPkgExcl) {
+    const asegListPkg = typeof getAseguradorasList === 'function' ? getAseguradorasList() : [];
+    const asegItemPkg = asegListPkg.find(a => a.id === asegVal);
+    const nomPkg = (asegItemPkg && (asegItemPkg.alias || asegItemPkg.nombre)) || asegVal;
     yPos -= 20;
-    page.drawText(`✓ 3. Informe Médico de Aseguradora (${asegVal === 'qualitas' ? 'Quálitas' : 'CHUBB'})`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
+    page.drawText(`✓ 3. Informe Médico de Aseguradora (${nomPkg})`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
   }
 
   page.drawText('Este documento es confidencial y para uso exclusivo del paciente y la institución receptora.', { x: 36, y: 50, size: 8, font: fontRegular, color: mutedTextColor });
@@ -10575,17 +10612,21 @@ async function generarPaqueteEntrega() {
       if (!confirm('No se pudo incluir la HC en PDF. ¿Continuar con carátula e informe?')) return;
     }
 
-    const tipoAseg = document.getElementById('sel_aseg')?.value;
-    if (tipoAseg === 'qualitas' || tipoAseg === 'chubb') {
+    const tipoAseg = document.getElementById('sel_aseg')?.value || '';
+    const isPrivatePkg = !tipoAseg || ['consulta_privada', 'particular'].includes(tipoAseg.toLowerCase());
+    if (!isPrivatePkg) {
       try {
         const data = buildExportData();
-        const tpl = await loadTpl(tipoAseg);
-        if (tpl) {
-          let infBytes;
-          if (tipoAseg === 'qualitas') infBytes = await fillQualitasPdf(data, tpl);
-          else infBytes = await fillChubbPdf(data, tpl);
-          if (infBytes) parts.push(infBytes);
+        const asegObjPkg = resolveAsegWithCloudMeta(tipoAseg);
+        const tipoLowPkg = String(tipoAseg || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const tpl = typeof loadTplForInsurer === 'function' ? await loadTplForInsurer(tipoAseg, asegObjPkg) : await loadTpl(tipoAseg);
+        let infBytes;
+        if (tipoLowPkg === 'qualitas' && tpl) infBytes = await fillQualitasPdf(data, tpl);
+        else if ((tipoLowPkg === 'chubb' || tipoLowPkg.includes('chubb')) && tpl) infBytes = await fillChubbPdf(data, tpl);
+        else if (typeof window.fillUniversalInsurerPdf === 'function' && tpl) {
+          infBytes = await window.fillUniversalInsurerPdf(data, tpl, asegObjPkg);
         }
+        if (infBytes) parts.push(infBytes);
       } catch (eInf) {
         console.warn('Paquete informe error', eInf);
       }
@@ -10709,9 +10750,10 @@ function toggleAsegFields() {
     return;
   }
   extra.style.display = 'block';
-  if (q) q.style.display = (v === 'qualitas') ? 'grid' : 'none';
-  if (c) c.style.display = (v === 'chubb') ? 'grid' : 'none';
-  if (pm) pm.style.display = (v === 'pemex') ? 'grid' : 'none';
+  const vNorm = String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (q) q.style.display = (v === 'qualitas' || vNorm === 'qualitas') ? 'grid' : 'none';
+  if (c) c.style.display = vNorm.includes('chubb') ? 'grid' : 'none';
+  if (pm) pm.style.display = (vNorm.includes('pemex') || vNorm.includes('amhi')) ? 'grid' : 'none';
 }
 
 function nombreCompletoDesdeForm() {
@@ -10790,26 +10832,132 @@ function buildExportData() {
   });
   const apnpResumen = apnpRelevantes.length ? apnpRelevantes.join('. ') : 'Negado';
 
+  const ahfParts = ['ahf_dm', 'ahf_hta', 'ahf_cardio', 'ahf_ca', 'ahf_asma', 'ahf_otros']
+    .map(k => (g(k) || '').trim())
+    .filter(v => esRelevante(v));
+  const ahfResumen = ahfParts.length ? ahfParts.join('. ') : (g('ahf_otros') || 'Negado');
+
+  const efResumen = [
+    g('habitus'),
+    g('ef_piel'),
+    g('ef_cabeza'),
+    g('ef_torax'),
+    g('ef_cv'),
+    g('ef_abd'),
+    g('ef_gen'),
+    g('ef_ext'),
+    g('ef_neuro'),
+    g('ef_columna')
+  ].map(s => String(s || '').trim()).filter(Boolean).join('\n');
+
+  const rawSnapshot = typeof getFormData === 'function' ? getFormData() : null;
+  let extraMeta = {};
+  const activeFolio = String((rawSnapshot && (rawSnapshot.folio || rawSnapshot.id)) || (typeof currentDocHistorialId !== 'undefined' && currentDocHistorialId) || '').trim();
+  try {
+    if (activeFolio && typeof getHistorial === 'function') {
+      const hit = (getHistorial() || []).find(x => String(x.id) === activeFolio);
+      if (hit && hit.data && typeof hit.data === 'object') extraMeta = Object.assign({}, hit.data);
+    }
+  } catch (e) {}
+  try {
+    const rawPay = sessionStorage.getItem('ache_swift_patient_payload') || localStorage.getItem('ache_swift_patient_payload');
+    if (rawPay) {
+      const p = JSON.parse(rawPay);
+      const pFolio = String((p && (p.id || p.folio)) || '').trim();
+      if (p && typeof p === 'object' && (!activeFolio || !pFolio || pFolio === activeFolio)) {
+        const payData = (p.data && typeof p.data === 'object') ? p.data : p;
+        ['hospitalizaciones', 'horaRecepcion', 'estado', 'hospitalizado', 'esAmbulatorio', 'med_rfc', 'med_telefono', 'med_celular', 'med_email', 'ocupacion'].forEach(k => {
+          if (extraMeta[k] == null && p[k] != null && p[k] !== '') extraMeta[k] = p[k];
+          if (extraMeta[k] == null && payData[k] != null && payData[k] !== '') extraMeta[k] = payData[k];
+        });
+      }
+    }
+  } catch (e) {}
+  const mergedRaw = Object.assign({}, extraMeta, rawSnapshot || {});
+
+  const generoLow = String(g('genero') || mergedRaw.genero || '').toLowerCase();
+  const isMasc = generoLow.startsWith('m');
+  const goPart = (k, lbl) => {
+    const v = String(g(k) || mergedRaw[k] || '').trim();
+    if (!v || /^no aplica$/i.test(v) || /^n\/?a$/i.test(v)) return '';
+    return lbl + ':' + v;
+  };
+  const goNums = isMasc ? '' : [goPart('go_g', 'G'), goPart('go_p', 'P'), goPart('go_c', 'C'), goPart('go_a', 'A')].filter(Boolean).join(' ');
+  const goOtrosRaw = isMasc ? '' : [g('go_otros'), g('ago') || mergedRaw.ago].map(v => String(v || '').trim()).filter(v => v && !/^no aplica$/i.test(v) && !esNegacion(v)).join('. ');
+  const goResumen = [goNums, goOtrosRaw].filter(Boolean).join('. ');
+
+  const periEntries = [
+    ['Gesta', g('ped_gesta') || g('rn_gesta') || mergedRaw.ped_gesta],
+    ['CPN', g('ped_cpn') || g('rn_cpn') || mergedRaw.ped_cpn],
+    ['SDG', g('ped_eg_sem') || g('rn_eg') || mergedRaw.ped_eg_sem],
+    ['Parto', g('ped_parto') || g('rn_parto') || mergedRaw.ped_parto],
+    ['APGAR', g('ped_apgar') || mergedRaw.ped_apgar || ([g('rn_apgar1'), g('rn_apgar5'), g('rn_apgar10')].filter(Boolean).join('/'))],
+    ['Silverman', g('rn_silverman') || mergedRaw.rn_silverman],
+    ['Peso al nacer', g('ped_peso_nacer') || g('rn_peso') || mergedRaw.ped_peso_nacer],
+    ['Talla al nacer', g('rn_talla') || mergedRaw.rn_talla],
+    ['Complicaciones', g('ped_perinatal_comp') || g('rn_reanim_obs') || mergedRaw.ped_perinatal_comp]
+  ].filter(p => String(p[1] || '').trim() && !esNegacion(p[1]));
+  const perinatalesResumen = periEntries.map(p => p[0] + ': ' + String(p[1]).trim()).join('. ');
+
+  const staysAll = Array.isArray(mergedRaw.hospitalizaciones) ? mergedRaw.hospitalizaciones.filter(h => h && !h.ambulatorio && h.fechaIngreso) : [];
+  const activeStay = staysAll.slice().sort((a, b) => String(b.fechaIngreso).localeCompare(String(a.fechaIngreso)))[0] || null;
+  const isHosp = Boolean(activeStay) || mergedRaw.estado === 'Hospitalizado' || (mergedRaw.hospitalizado === true && !mergedRaw.esAmbulatorio);
+  const extractTimeHM = (rawDt, fallbackHora) => {
+    const s = String(rawDt || '');
+    const m = s.match(/(?:T|\s)(\d{1,2}):(\d{2})/);
+    if (m) return [m[1].padStart(2, '0'), m[2]];
+    const m2 = String(fallbackHora || '').match(/(\d{1,2}):(\d{2})/);
+    return m2 ? [m2[1].padStart(2, '0'), m2[2]] : ['', ''];
+  };
+  const hospIngRaw = (activeStay && activeStay.fechaIngreso) || mergedRaw.hosp_ingreso || (isHosp ? (g('fecha_hc') || '') : '');
+  const hospEgrRaw = (activeStay && activeStay.fechaEgreso) || mergedRaw.hosp_egreso || '';
+  const hospIngTime = extractTimeHM(hospIngRaw, mergedRaw.horaRecepcion);
+  const hospEgrTime = extractTimeHM(hospEgrRaw, '');
+
+  const medAuth = typeof getMediSwiftAuthUser === 'function' ? (getMediSwiftAuthUser() || {}) : {};
+  const activeInstExport = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function') ? window.AcheInstituciones.getActive() : null;
+  const relRaw = String(g('relacionado_otro') || '').trim();
+
   return {
     paciente: {
       nombre, apellido_paterno: ap_pat, apellido_materno: ap_mat, nombres,
-      edad: g('edad'), genero: g('genero'), telefono: g('tel'),
-      direccion: g('direccion'), correo: g('correo')
+      edad: g('edad'), genero: g('genero'), fnac: g('fnac'), curp: g('curp'),
+      ocupacion: g('ocupacion') || mergedRaw.ocupacion || '',
+      telefono: g('tel'), direccion: g('direccion'), correo: g('correo')
     },
     medico: {
-      nombre: g('med_nombre'), cedula: g('med_cedula'),
-      especialidad: g('med_caracter') || 'Médico General',
-      telefono: '', celular: '', email: '',
-      lugar_emision: 'MEXICALI BC'
+      nombre: g('med_nombre') || medAuth.nombre || '',
+      cedula: g('med_cedula') || medAuth.cedulaProfesional || medAuth.cedula || '',
+      especialidad: g('med_caracter') || medAuth.especialidad || 'Médico General',
+      rfc: g('med_rfc') || mergedRaw.med_rfc || medAuth.rfc || '',
+      telefono: g('med_telefono') || mergedRaw.med_telefono || medAuth.telefono || '',
+      celular: g('med_celular') || mergedRaw.med_celular || medAuth.celular || '',
+      email: g('med_email') || mergedRaw.med_email || medAuth.email || '',
+      lugar_emision: (activeInstExport && activeInstExport.address) || ''
     },
     clinica: {
       fecha_hc: g('fecha_hc'), motivo: g('motivo'), padecimiento: g('padecimiento') || g('padecimiento_informe') || g('ic_resumen_clinico'),
       diagnosticos: g('dx') || g('diagnostico'), plan: g('plan') || g('plan_tratamiento'), estudios: g('estudios'),
       pronostico: g('pronostico'),
+      exploracion: efResumen || g('habitus') || '',
+      interrogatorio: g('interrogatorio') || [g('dig_det'), g('resp_det'), g('cv_det'), g('sn_det'), g('me_det')].filter(Boolean).join('; '),
+      alergias: g('alergias_lista') || g('app_alergias') || '',
+      ahf: ahfResumen,
       app: appResumen,
       apnp: apnpResumen,
-      go: [g('go_g'), g('go_p'), g('go_c'), g('go_a')].filter(Boolean).join(' ') || '',
-      fecha_inicio: g('fecha_ocurrido') || g('fecha_hc')
+      go: goResumen,
+      perinatales: perinatalesResumen,
+      fecha_inicio: g('fecha_ocurrido') || g('fecha_hc'),
+      hosp_ingreso: hospIngRaw,
+      hosp_ingreso_hora: hospIngTime[0],
+      hosp_ingreso_min: hospIngTime[1],
+      hosp_egreso: hospEgrRaw,
+      hosp_egreso_hora: hospEgrTime[0],
+      hosp_egreso_min: hospEgrTime[1],
+      signos_vitales: {
+        pa: g('pa'), fc: g('fc'), fr: g('fr'), temp: g('temp'),
+        sato2: g('sato2'), peso: g('peso'), talla: g('talla'), imc: g('imc')
+      }
     },
     aseguradora: {
       tipo: g('expediente'),
@@ -10817,9 +10965,19 @@ function buildExportData() {
       n_reporte: g('n_reporte'), n_inciso: g('n_inciso'),
       fecha_ocurrido: g('fecha_ocurrido'),
       cinematica: g('cinematica'), plan_tipo: g('plan_tipo'),
+      causa_atencion_chubb: g('causa_atencion_chubb'),
       tipo_padecimiento: g('tipo_padecimiento'), referido: g('referido'),
-      cie10: g('cie10'), relacionado_otro: g('relacionado_otro') === 'si'
-    }
+      cie10: g('cie10'),
+      relacionado_otro: relRaw === 'si' ? true : (relRaw.toLowerCase() === 'no' ? false : ''),
+      relacionado_otro_cual: g('relacionado_otro_cual'),
+      cpt: g('cpt'),
+      complicaciones: g('complicaciones'),
+      incapacidad_tipo: g('incapacidad_tipo'),
+      incapacidad_inicio: g('incapacidad_inicio'),
+      incapacidad_termino: g('incapacidad_termino'),
+      terapias_inicio: g('terapias_inicio')
+    },
+    raw: mergedRaw
   };
 }
 
@@ -11056,23 +11214,226 @@ async function saveTpl(key, arrayBuffer, opts) {
   }
 }
 
-/** Carga plantilla: IndexedDB → si falta, Firebase (y cachea). */
+const BUILTIN_TPL_URLS = {
+  chubb: ['./public/pdfs/chubb_informe.pdf', './assets/chubb_informe.pdf', '/pdfs/chubb_informe.pdf']
+};
+
+async function isLegacyChubbTpl(ab) {
+  if (!ab || typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return false;
+  try {
+    const doc = await PDFLib.PDFDocument.load(ab, { ignoreEncryption: true });
+    const form = doc.getForm();
+    return doc.getPageCount() > 1 && (!!form.getFieldMaybe('Apellidos del Paciente') || !!form.getFieldMaybe('Nombre del Paciente'));
+  } catch (e) {
+    return false;
+  }
+}
+
+async function isValidBuiltInTpl(key, ab) {
+  if (!ab) return false;
+  if (key !== 'chubb') return true;
+  if (typeof PDFLib === 'undefined' || !PDFLib.PDFDocument) return true;
+  try {
+    const doc = await PDFLib.PDFDocument.load(ab, { ignoreEncryption: true });
+    const form = doc.getForm();
+    return doc.getPageCount() === 1 && !!form.getFieldMaybe('Ocupacion') && !!form.getFieldMaybe('Sexo_F');
+  } catch (e) {
+    return false;
+  }
+}
+
+async function fetchBuiltInTpl(key) {
+  const urls = BUILTIN_TPL_URLS[key];
+  if (!Array.isArray(urls) || !urls.length) return null;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (!res.ok) continue;
+      const ab = await res.arrayBuffer();
+      if (ab && ab.byteLength > 1000 && await isValidBuiltInTpl(key, ab)) {
+        try { await saveTplLocal(key, ab); } catch (eSave) {}
+        return ab;
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+/** Carga plantilla: IndexedDB → si falta/legada, Firebase / plantilla integrada (y cachea). */
 async function loadTpl(key) {
+  const isChubbKey = String(key || '').toLowerCase().includes('chubb');
   let local = await loadTplLocal(key);
-  if (local) return local;
+  if (local) {
+    if (isChubbKey && await isLegacyChubbTpl(local)) {
+      const freshChubb = await fetchBuiltInTpl('chubb');
+      if (freshChubb) {
+        if (key !== 'chubb') { try { await saveTplLocal(key, freshChubb); } catch (e) {} }
+        return freshChubb;
+      }
+    }
+    return local;
+  }
   if (getFirebaseConfigStored()) {
     toast('Descargando plantilla ' + key + ' desde la nube…');
     const remote = await downloadTplFromCloud(key);
     if (remote) {
+      if (isChubbKey && await isLegacyChubbTpl(remote)) {
+        const freshChubb = await fetchBuiltInTpl('chubb');
+        if (freshChubb) {
+          if (key !== 'chubb') { try { await saveTplLocal(key, freshChubb); } catch (e) {} }
+          return freshChubb;
+        }
+      }
       toast('Plantilla ' + key + ' lista (nube)');
       return remote;
+    }
+  }
+  if (isChubbKey) {
+    const builtIn = await fetchBuiltInTpl('chubb');
+    if (builtIn) {
+      if (key !== 'chubb') { try { await saveTplLocal(key, builtIn); } catch (e) {} }
+      return builtIn;
     }
   }
   return null;
 }
 
 async function hasTpl(key) {
-  return !!(await loadTplLocal(key)) || !!(await loadTpl(key));
+  const isChubbKey = String(key || '').toLowerCase().includes('chubb');
+  const local = await loadTplLocal(key);
+  if (local && !(isChubbKey && await isLegacyChubbTpl(local))) return true;
+  return !!(await loadTpl(key));
+}
+
+const CLOUD_INSURERS_META_KEY = 'hc_aseguradoras_cloud_meta_v1';
+
+function getCloudInsurersMetaMap() {
+  try {
+    const raw = localStorage.getItem(CLOUD_INSURERS_META_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveCloudInsurersMetaFromArr(insurersArr) {
+  if (!Array.isArray(insurersArr)) return;
+  try {
+    const next = Object.assign({}, getCloudInsurersMetaMap());
+    insurersArr.forEach(ins => {
+      if (ins && ins.id && Array.isArray(ins.formatos)) {
+        next[String(ins.id)] = {
+          id: String(ins.id),
+          nombre: ins.nombre || ins.id,
+          formatos: ins.formatos
+        };
+      }
+    });
+    storageSet(CLOUD_INSURERS_META_KEY, JSON.stringify(next));
+  } catch (e) {}
+}
+
+function resolveAsegWithCloudMeta(tipo) {
+  const list = typeof getAseguradorasList === 'function' ? getAseguradorasList() : [];
+  const base = list.find(a => a.id === tipo || (a.nombre || '').toLowerCase() === String(tipo || '').toLowerCase() || (a.alias || '').toLowerCase() === String(tipo || '').toLowerCase())
+    || { id: tipo, nombre: tipo, alias: tipo };
+  const metaMap = getCloudInsurersMetaMap();
+  const cloudMeta = metaMap[base.id] || metaMap[tipo];
+  if (cloudMeta && Array.isArray(cloudMeta.formatos) && cloudMeta.formatos.length) {
+    return Object.assign({}, base, { formatos: cloudMeta.formatos });
+  }
+  return base;
+}
+
+async function fetchStorageOrUrlBytes(fmt) {
+  if (!fmt) return null;
+  if (fmt.pdfStoragePath && getFirebaseConfigStored()) {
+    try {
+      const ctx = await ensureFirebase();
+      if (ctx && ctx.mods && ctx.mods.getStorage && ctx.mods.ref && ctx.mods.getBytes) {
+        const storage = ctx.mods.getStorage(fbApp);
+        const r = ctx.mods.ref(storage, fmt.pdfStoragePath);
+        const bytes = await ctx.mods.getBytes(r);
+        return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      }
+    } catch (e) {
+      console.warn('fetchStorageOrUrlBytes storage fallback', fmt.pdfStoragePath, e);
+    }
+  }
+  if (fmt.pdfUrl) {
+    try {
+      const res = await fetch(fmt.pdfUrl);
+      if (res.ok) return await res.arrayBuffer();
+    } catch (e) {}
+  }
+  return null;
+}
+
+/** Carga plantilla para cualquier aseguradora: local/nube Ache -> formatos MediSwift en nube -> null. */
+async function loadTplForInsurer(tipo, asegObj) {
+  const resolved = asegObj || resolveAsegWithCloudMeta(tipo);
+  let formatos = Array.isArray(resolved?.formatos) ? resolved.formatos : [];
+  if (!formatos.length && getFirebaseConfigStored()) {
+    try {
+      const ctx = await ensureFirebase();
+      if (ctx && ctx.db && ctx.mods) {
+        const snap = await ctx.mods.getDoc(ctx.mods.doc(ctx.db, 'settings', 'hc_aseguradoras_cat'));
+        const data = snap && snap.exists && snap.exists() ? snap.data() : null;
+        if (data && Array.isArray(data.insurers)) {
+          saveCloudInsurersMetaFromArr(data.insurers);
+          const match = data.insurers.find(i => i.id === tipo || (i.nombre || '').toLowerCase() === String(tipo || '').toLowerCase());
+          if (match && Array.isArray(match.formatos)) {
+            formatos = match.formatos;
+            if (resolved) resolved.formatos = formatos;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  const preferred = formatos.find(f => (f.pdfStoragePath || f.pdfUrl) && Array.isArray(f.fieldMap) && f.fieldMap.length)
+    || formatos.find(f => f.pdfStoragePath || f.pdfUrl);
+  const remoteRef = preferred ? (preferred.pdfUrl || preferred.pdfStoragePath || '') : '';
+  const cachedRef = (() => { try { return localStorage.getItem('ache_tpl_ref_' + tipo) || ''; } catch (e) { return ''; } })();
+
+  const isChubbTpl = String(tipo || '').toLowerCase().includes('chubb');
+  if (preferred && remoteRef && remoteRef !== cachedRef) {
+    const abFresh = await fetchStorageOrUrlBytes(preferred);
+    if (abFresh && !(isChubbTpl && await isLegacyChubbTpl(abFresh))) {
+      try {
+        await saveTplLocal(tipo, abFresh);
+        storageSet('ache_tpl_ref_' + tipo, remoteRef);
+      } catch (e) {}
+      return abFresh;
+    }
+  }
+
+  let tpl = await loadTpl(tipo);
+  if (tpl && !(isChubbTpl && await isLegacyChubbTpl(tpl))) return tpl;
+  if (preferred) {
+    const ab = await fetchStorageOrUrlBytes(preferred);
+    if (ab && !(isChubbTpl && await isLegacyChubbTpl(ab))) {
+      try {
+        await saveTplLocal(tipo, ab);
+        if (remoteRef) storageSet('ache_tpl_ref_' + tipo, remoteRef);
+      } catch (e) {}
+      return ab;
+    }
+  }
+  if (isChubbTpl) {
+    const builtIn = await fetchBuiltInTpl('chubb');
+    if (builtIn) return builtIn;
+  }
+  return null;
+}
+
+function getAllInsurerTemplateKeys() {
+  const list = typeof getAseguradorasList === 'function' ? getAseguradorasList() : [];
+  const ids = list
+    .map(a => String(a.id || '').trim())
+    .filter(id => id && !['consulta_privada', 'particular'].includes(id.toLowerCase()));
+  return ids.length ? Array.from(new Set(ids)) : ['qualitas', 'chubb'];
 }
 
 /** Precarga plantillas en recepción/médico si hay nube. */
@@ -11080,16 +11441,16 @@ async function syncPlantillasDesdeNube(silent) {
   if (!getFirebaseConfigStored()) return;
   try {
     await ensureFirebase();
-    const keys = ['qualitas', 'chubb'];
+    const keys = getAllInsurerTemplateKeys();
     let got = 0;
     for (const k of keys) {
       const local = await loadTplLocal(k);
       if (local) { got++; continue; }
-      const remote = await downloadTplFromCloud(k);
+      const remote = await loadTplForInsurer(k);
       if (remote) got++;
     }
     if (!silent) {
-      toast('Plantillas en este equipo: ' + got + '/2');
+      toast('Plantillas en este equipo: ' + got + '/' + keys.length);
     }
   } catch (e) {
     if (!silent) console.warn(e);
@@ -11102,16 +11463,17 @@ async function publicarPlantillasANube() {
   toast('Subiendo plantillas a la nube…');
   try {
     await ensureFirebase();
+    const keys = getAllInsurerTemplateKeys();
     let ok = 0;
-    for (const k of ['qualitas', 'chubb']) {
+    for (const k of keys) {
       const ab = await loadTplLocal(k);
       if (!ab) continue;
       const up = await uploadTplToCloud(k, ab);
       if (up.ok) ok++;
       else toast('Error ' + k + ': ' + (up.reason || 'falló'));
     }
-    if (ok === 0) toast('No hay plantillas locales. Cargue Plantillas PDF primero.');
-    else toast('Plantillas en la nube: ' + ok + '/2. Recepción las descargará sola.');
+    if (ok === 0) toast('No hay plantillas locales. Adjunte o cargue Plantillas PDF primero.');
+    else toast('Plantillas en la nube: ' + ok + ' publicada(s). Recepción las descargará sola.');
     try { refreshCloudApiDashboard(); } catch (e) {}
   } catch (e) {
     console.error(e);
@@ -11131,32 +11493,38 @@ function pickFile() {
 
 async function cargarPlantillas() {
   try {
-    toast('Selecciona la plantilla de Quálitas…');
+    const keys = getAllInsurerTemplateKeys();
+    const targets = ['qualitas', 'chubb'];
+    if (!keys.includes('qualitas') && !keys.includes('chubb') && keys.length) {
+      targets.splice(0, targets.length, ...keys.slice(0, 4));
+    }
+    toast('Selecciona la plantilla de Quálitas (o cancela para continuar)…');
     const fq = await pickFile();
     if (fq) {
       const ab = await fq.arrayBuffer();
       const r = await saveTpl('qualitas', ab);
       toast(r.cloud ? 'Quálitas guardada (local + nube)' : 'Quálitas guardada en este equipo');
     }
-    await new Promise(r => setTimeout(r, 400));
-    toast('Selecciona la plantilla de CHUBB…');
+    await new Promise(r => setTimeout(r, 300));
+    toast('Selecciona la plantilla de CHUBB (o abre el Gestor para otras aseguradoras)…');
     const fc = await pickFile();
     if (fc) {
       const ab = await fc.arrayBuffer();
       const r = await saveTpl('chubb', ab);
       toast(r.cloud ? 'CHUBB guardada (local + nube)' : 'CHUBB guardada en este equipo');
     }
-    // Si hay nube y al menos una plantilla, publicar las que falten
     if (getFirebaseConfigStored()) {
-      for (const k of ['qualitas', 'chubb']) {
+      for (const k of keys) {
         const ab = await loadTplLocal(k);
         if (ab) await uploadTplToCloud(k, ab);
       }
     }
-    const hq = !!(await loadTplLocal('qualitas'));
-    const hc = !!(await loadTplLocal('chubb'));
-    toast('Plantillas — Quálitas: ' + (hq ? 'OK' : 'falta') + ' | CHUBB: ' + (hc ? 'OK' : 'falta') +
-      (getFirebaseConfigStored() ? ' · sincronizadas a la nube' : ''));
+    let readyCount = 0;
+    for (const k of keys) {
+      if (await loadTplLocal(k)) readyCount++;
+    }
+    toast('Plantillas listas en equipo: ' + readyCount + '/' + keys.length +
+      (getFirebaseConfigStored() ? ' · sincronizadas a la nube' : ' · use "Administrar aseguradoras" para subir formatos específicos'));
   } catch (e) {
     console.error(e);
     toast('Error al cargar plantillas: ' + e.message);
@@ -11322,81 +11690,315 @@ async function fillQualitasPdf(data, pdfBytes) {
   return await pdfDoc.save({ updateFieldAppearances: true });
 }
 
+function sanitizeChubbWinAnsi(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/₂/g, '2')
+    .replace(/₁/g, '1')
+    .replace(/₃/g, '3')
+    .replace(/₀/g, '0')
+    .replace(/[—–]/g, '-')
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/•/g, '-');
+}
+
+function setChubbTextSized(form, name, val, fontSize) {
+  if (val === undefined || val === null) return;
+  const field = form.getFieldMaybe ? form.getFieldMaybe(name) : null;
+  if (!field || typeof field.setText !== 'function') return;
+  const txt = sanitizeChubbWinAnsi(val);
+  if (fontSize) {
+    try {
+      field.setFontSize(fontSize);
+    } catch (e) {
+      try { field.acroField.setDefaultAppearance('/Helv ' + fontSize + ' Tf 0 g'); } catch (e2) {}
+    }
+  }
+  try {
+    const max = typeof field.getMaxLength === 'function' ? field.getMaxLength() : null;
+    field.setText(max && max > 0 && txt.length > max ? txt.slice(0, max) : txt);
+  } catch (eSet) {}
+}
+
+function setChubbCheck(form, name, checked) {
+  const field = form.getFieldMaybe ? form.getFieldMaybe(name) : null;
+  if (!field || typeof field.check !== 'function' || typeof field.uncheck !== 'function') return;
+  try {
+    if (checked) field.check();
+    else field.uncheck();
+  } catch (e) {}
+}
+
 async function fillChubbPdf(data, pdfBytes) {
   const { PDFDocument } = PDFLib;
-  const pdfDoc = await PDFDocument.load(pdfBytes);
+  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const form = pdfDoc.getForm();
   const med = data.medico || {};
   const pac = data.paciente || {};
   const aseg = data.aseguradora || {};
   const clin = data.clinica || {};
+  const raw = data.raw || {};
+  const sv = clin.signos_vitales || {};
 
-  let nombre = pac.nombre || '';
-  let ap_pat = pac.apellido_paterno || '', ap_mat = pac.apellido_materno || '', nom = pac.nombres || '';
-  if (!ap_pat) {
+  const cleanAuto = (v) => {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    const n = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.\s]+$/g, '');
+    if (
+      n === 'pendiente de integrar' ||
+      n === 'bueno' ||
+      n === 'ninguno por el momento' ||
+      n === 'medidas generales, vigilancia y revaloracion' ||
+      n === 'segun hallazgos clinicos actuales' ||
+      n === 'no especificada' ||
+      n === 'no especificado' ||
+      n === 'n/a' ||
+      n === 'na' ||
+      /^g:\s*0\s+p:\s*0\s+c:\s*0\s+a:\s*0/.test(n) ||
+      n.includes('interrogados y negados') ||
+      n.includes('sin antecedentes gineco')
+    ) return '';
+    return s;
+  };
+  const fold = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+  let nombre = pac.nombre || raw.nombre || '';
+  let ap_pat = pac.apellido_paterno || raw.apellido_paterno || '';
+  let ap_mat = pac.apellido_materno || raw.apellido_materno || '';
+  let nom = pac.nombres || raw.nombres || '';
+  if (!ap_pat && nombre) {
     const sp = splitNameJS(nombre);
     ap_pat = sp[0]; ap_mat = sp[1]; nom = sp[2] || nombre;
   }
   const apellidos = (ap_pat + ' ' + ap_mat).trim();
-  const sexo = (pac.genero || pac.sexo || '');
+  const sexo = fold(pac.genero || pac.sexo || raw.genero || '');
   const fo = splitDateJS(clin.fecha_inicio || aseg.fecha_ocurrido || clin.fecha_hc || '');
-  let cie = aseg.cie10 || '';
-  const dx = clin.diagnosticos || clin.dx || '';
-  if (!cie && dx) {
-    const m = dx.match(/([A-Z]\d{2}(?:\.\d+)?)/);
-    if (m) cie = m[1];
+  const dxRaw = cleanAuto(clin.diagnosticos || clin.dx || raw.dx || raw.diagnostico || '');
+  let cie = cleanAuto(aseg.cie10 || raw.cie10 || '');
+  if (!cie && dxRaw) {
+    const m = dxRaw.match(/([A-Z]\d{2}(?:\.\d+)?)/i);
+    if (m) cie = m[1].toUpperCase();
   }
-  const sintomas = clin.padecimiento || clin.motivo || '';
-  const tipo = aseg.tipo_padecimiento || 'agudo';
 
-  const textMap = {
-    'Apellidos del Paciente': apellidos,
-    'Nombre del Paciente': nom || nombre,
-    'Edad': String(pac.edad || ''),
-    'Sexo': sexo ? sexo[0].toUpperCase() : '',
-    'Causas de Atención': clin.motivo || aseg.causa_atencion || '',
-    'Referido por otro Médico': aseg.referido || 'No',
-    'Antecedentes Personales Patológicos': clin.app || 'Negado',
-    'Antecedentes Personales no Patológicos': clin.apnp || 'Negado',
-    'Antecedentes Gineco-Obstétricos': clin.go || '',
-    'Antecedentes Perinatales': clin.perinatales || 'N/A',
-    'Signos y Síntomas': sintomas.slice(0, 1500),
-    'Día': fo[0], 'Mes': fo[1], 'Año': fo[2],
-    'Código CIE 10': cie,
-    'Diagnóstico': dx,
-    'Fecha de Inicio': clin.fecha_inicio || aseg.fecha_ocurrido || '',
-    'Text1': (clin.estudios || '').slice(0, 800),
-    'Tratamiento': (clin.plan || '').slice(0, 500),
-    'Código CPT-4': aseg.cpt || '',
-    'Complicaciones': aseg.complicaciones || 'Ninguna',
-    'Nombre del Hospital': (window.AcheInstituciones && window.AcheInstituciones.getActive && window.AcheInstituciones.getActive().name) || 'MediSwift Clinical Platform',
-    'Dirección': (window.AcheInstituciones && window.AcheInstituciones.getActive && window.AcheInstituciones.getActive().address) || '',
-    'Apellido Paterno, Materno y Nombre': med.nombre || 'Dr. Jose Luis Beltran Hernandez',
-    'Especialidad': med.especialidad || 'Medico General',
-    'Código Profesional': med.cedula || '',
-    'Teléfono': med.telefono || '',
-    'Celular': med.celular || '',
-    'Email': med.email || '',
-    'RFC': med.rfc || '',
-    'Lugar y Fecha': new Date().toLocaleDateString('es-MX'),
-    'Firma del médico tratante': med.nombre || 'Dr. Jose Luis Beltran Hernandez',
-  };
-  for (const [k, v] of Object.entries(textMap)) {
-    if (v !== '') await setField(form, k, v);
+  const motivoClean = cleanAuto(clin.motivo || aseg.causa_atencion || raw.motivo || '');
+  const padClean = cleanAuto(clin.padecimiento || raw.padecimiento || raw.padecimiento_informe || '');
+  const efClean = cleanAuto(clin.exploracion || raw.habitus || '');
+  const estudiosClean = cleanAuto(clin.estudios || raw.estudios || '');
+  const planClean = cleanAuto(clin.plan || raw.plan || raw.plan_tratamiento || '');
+  const pronClean = cleanAuto(clin.pronostico || raw.pronostico || '');
+  const compExplicit = cleanAuto(aseg.complicaciones || raw.complicaciones || '');
+  const hasAdvPron = /complicac|reservad|malo|grave|torpid|secuela|infecci|dehiscen|hemorrag/i.test(fold(pronClean));
+  const complicaciones = compExplicit || (hasAdvPron ? pronClean : '');
+
+  const svParts = [
+    sv.pa ? ('TA ' + sv.pa) : '',
+    sv.fc ? ('FC ' + sv.fc) : '',
+    sv.fr ? ('FR ' + sv.fr) : '',
+    sv.temp ? ('Temp ' + sv.temp + ' C') : '',
+    sv.sato2 ? ('SatO2 ' + sv.sato2 + '%') : ''
+  ].filter(Boolean);
+  const padNorm = fold(padClean);
+  const signosLine = svParts.length && !padNorm.includes('signos vitales') ? ('Signos vitales: ' + svParts.join(' | ')) : '';
+  const efLine = efClean && !padNorm.includes(fold(efClean).slice(0, 24)) ? ('Exploracion: ' + efClean.replace(/\s*\n+\s*/g, '; ')) : '';
+  const sintomasFull = [signosLine, padClean || motivoClean, efLine].filter(Boolean).join('\n');
+
+  const isLegacy2Page = !form.getFieldMaybe('Ocupacion') && (!!form.getFieldMaybe('Apellidos del Paciente') || !!form.getFieldMaybe('Nombre del Paciente'));
+  if (isLegacy2Page) {
+    const tipoLeg = fold(aseg.tipo_padecimiento || '');
+    const textMap = {
+      'Apellidos del Paciente': apellidos,
+      'Nombre del Paciente': nom || nombre,
+      'Edad': String(pac.edad || ''),
+      'Sexo': sexo ? sexo[0].toUpperCase() : '',
+      'Causas de Atención': motivoClean,
+      'Referido por otro Médico': cleanAuto(aseg.referido || ''),
+      'Antecedentes Personales Patológicos': cleanAuto(clin.app) || '',
+      'Antecedentes Personales no Patológicos': cleanAuto(clin.apnp) || '',
+      'Antecedentes Gineco-Obstétricos': sexo.startsWith('m') ? '' : cleanAuto(clin.go),
+      'Antecedentes Perinatales': cleanAuto(clin.perinatales) || '',
+      'Signos y Síntomas': sintomasFull.slice(0, 1500),
+      'Día': fo[0], 'Mes': fo[1], 'Año': fo[2],
+      'Código CIE 10': cie,
+      'Diagnóstico': dxRaw,
+      'Fecha de Inicio': fo[0] ? fo.join('/') : '',
+      'Text1': estudiosClean.slice(0, 800),
+      'Tratamiento': planClean.slice(0, 500),
+      'Código CPT-4': cleanAuto(aseg.cpt || ''),
+      'Complicaciones': complicaciones,
+      'Nombre del Hospital': (window.AcheInstituciones && window.AcheInstituciones.getActive && window.AcheInstituciones.getActive().name) || '',
+      'Dirección': (window.AcheInstituciones && window.AcheInstituciones.getActive && window.AcheInstituciones.getActive().address) || '',
+      'Apellido Paterno, Materno y Nombre': med.nombre || '',
+      'Especialidad': med.especialidad || '',
+      'Código Profesional': med.cedula || '',
+      'Teléfono': med.telefono || '',
+      'Celular': med.celular || '',
+      'Email': med.email || '',
+      'RFC': med.rfc || '',
+      'Lugar y Fecha': [med.lugar_emision || (window.AcheInstituciones && window.AcheInstituciones.getActive && window.AcheInstituciones.getActive().address) || '', new Date().toLocaleDateString('es-MX')].filter(Boolean).join(', '),
+      'Firma del médico tratante': med.nombre || '',
+    };
+    for (const [k, v] of Object.entries(textMap)) {
+      if (v !== '') await setField(form, k, sanitizeChubbWinAnsi(v));
+    }
+    const relVal = raw.relacionado_otro != null ? fold(raw.relacionado_otro) : (aseg.relacionado_otro === true ? 'si' : '');
+    const checks = {
+      'Agudo': /agud/.test(tipoLeg),
+      'Crónico': /cronic/.test(tipoLeg),
+      'Congénito': /congen/.test(tipoLeg),
+      'Adquirido': /adquir/.test(tipoLeg),
+      'Sí': /^(si|sí|true|1)$/.test(relVal),
+      'No': /^(no|false|0)$/.test(relVal),
+    };
+    for (const [k, v] of Object.entries(checks)) {
+      await setField(form, k, v ? '/On' : '/Off');
+    }
+    try { if (typeof form.updateFieldAppearances === 'function') form.updateFieldAppearances(); } catch (eUA) {}
+    return await pdfDoc.save({ updateFieldAppearances: true });
   }
-  // checkboxes
-  const checks = {
-    'Agudo': tipo === 'agudo',
-    'Crónico': tipo === 'cronico',
-    'Congénito': tipo === 'congenito',
-    'Adquirido': tipo === 'adquirido',
-    'Sí': !!aseg.relacionado_otro,
-    'No': !aseg.relacionado_otro,
-  };
-  for (const [k, v] of Object.entries(checks)) {
-    await setField(form, k, v ? '/On' : '/Off');
+
+  // ===== CHUBB 2026 (1 hoja · 71 campos) =====
+  const causaExp = fold(aseg.causa_atencion_chubb || raw.causa_atencion_chubb || '');
+  const causaBag = fold([motivoClean, dxRaw, padClean, aseg.cinematica].join(' '));
+  let isCausaEmb = false, isCausaEnf = false, isCausaAcc = false;
+  if (/embaraz/.test(causaExp)) isCausaEmb = true;
+  else if (/acciden/.test(causaExp)) isCausaAcc = true;
+  else if (/enferm/.test(causaExp)) isCausaEnf = true;
+  else if (causaBag) {
+    if (/embaraz|gesta|puerper|parto|cesarea|obstet/.test(causaBag)) isCausaEmb = true;
+    else if (cleanAuto(aseg.cinematica) || /accident|choque|colisi|atropell|volcad|caid|traumat|esguince|fractura|contusi|herida|lesion|vial|automov/.test(causaBag)) isCausaAcc = true;
+    else isCausaEnf = true;
   }
-  try { if (typeof form.updateFieldAppearances === "function") form.updateFieldAppearances(); } catch (eUA) { /* keep PDF fields editable */ }
+
+  const refRaw = cleanAuto(aseg.referido || raw.referido || '');
+  const refFold = fold(refRaw);
+  const refNo = /^(no|neg|negado|ninguno)$/.test(refFold);
+  const refSi = Boolean(refRaw) && !refNo;
+
+  const tipoPad = fold(aseg.tipo_padecimiento || raw.tipo_padecimiento || '');
+  const relRawStr = raw.relacionado_otro != null && raw.relacionado_otro !== ''
+    ? fold(raw.relacionado_otro)
+    : (aseg.relacionado_otro === true ? 'si' : (aseg.relacionado_otro === false ? 'no' : ''));
+  const relSi = /^(si|sí|true|1)$/.test(relRawStr);
+  const relNo = /^(no|false|0)$/.test(relRawStr);
+  const relCual = cleanAuto(aseg.relacionado_otro_cual || raw.relacionado_otro_cual || '');
+
+  const hasDx = Boolean(dxRaw || cie);
+  const dxDateParts = hasDx ? splitDateJS(clin.fecha_hc || raw.fecha_hc || localISODate()) : ['', '', ''];
+  const txDateParts = planClean ? splitDateJS(clin.fecha_hc || raw.fecha_hc || localISODate()) : ['', '', ''];
+
+  const incTipo = fold(aseg.incapacidad_tipo || raw.incapacidad_tipo || '');
+  const incIni = splitDateJS(aseg.incapacidad_inicio || raw.incapacidad_inicio || '');
+  const incTer = splitDateJS(aseg.incapacidad_termino || raw.incapacidad_termino || '');
+  const terIni = splitDateJS(aseg.terapias_inicio || raw.terapias_inicio || '');
+
+  const stays = Array.isArray(raw.hospitalizaciones) ? raw.hospitalizaciones.filter(h => h && !h.ambulatorio && h.fechaIngreso) : [];
+  const latestStay = stays.slice().sort((a, b) => String(b.fechaIngreso).localeCompare(String(a.fechaIngreso)))[0] || null;
+  const isHospitalized = Boolean(latestStay) || raw.estado === 'Hospitalizado' || (raw.hospitalizado === true && !raw.esAmbulatorio);
+  const ingDtRaw = (latestStay && latestStay.fechaIngreso) || clin.hosp_ingreso || (isHospitalized ? (clin.fecha_hc || '') : '');
+  const egrDtRaw = (latestStay && latestStay.fechaEgreso) || clin.hosp_egreso || '';
+  const ingDtParts = isHospitalized ? splitDateJS(ingDtRaw) : ['', '', ''];
+  const egrDtParts = isHospitalized && egrDtRaw ? splitDateJS(egrDtRaw) : ['', '', ''];
+  const parseHM = (dtStr, fallbackH, fallbackM, fallbackStr) => {
+    const m = String(dtStr || '').match(/(?:T|\s)(\d{1,2}):(\d{2})/);
+    if (m) return [m[1].padStart(2, '0'), m[2]];
+    if (fallbackH) return [String(fallbackH).padStart(2, '0'), String(fallbackM || '00').padStart(2, '0')];
+    const m2 = String(fallbackStr || '').match(/(\d{1,2}):(\d{2})/);
+    return m2 ? [m2[1].padStart(2, '0'), m2[2]] : ['', ''];
+  };
+  const ingHM = isHospitalized && ingDtParts[0] ? parseHM(ingDtRaw, clin.hosp_ingreso_hora, clin.hosp_ingreso_min, raw.horaRecepcion) : ['', ''];
+  const egrHM = isHospitalized && egrDtParts[0] ? parseHM(egrDtRaw, clin.hosp_egreso_hora, clin.hosp_egreso_min, '') : ['', ''];
+
+  const activeInst = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function')
+    ? window.AcheInstituciones.getActive()
+    : null;
+  const hospitalName = (activeInst && activeInst.name) || raw.med_estab || '';
+  const hospitalAddr = (activeInst && activeInst.address) || med.lugar_emision || '';
+  const hoyStr = (typeof localISODate === 'function'
+    ? (() => { const p = splitDateJS(localISODate()); return p[0] ? p.join('/') : new Date().toLocaleDateString('es-MX'); })()
+    : new Date().toLocaleDateString('es-MX'));
+  const lugarFecha = [hospitalAddr, hoyStr].filter(Boolean).join(', ');
+
+  // Checkboxes (siempre fijar estado exacto para evitar marcas heredadas)
+  setChubbCheck(form, 'Sexo_F', sexo.startsWith('f'));
+  setChubbCheck(form, 'Sexo_M', sexo.startsWith('m'));
+  setChubbCheck(form, 'Causa_Embarazo', isCausaEmb);
+  setChubbCheck(form, 'Causa_Enfermedad', isCausaEnf);
+  setChubbCheck(form, 'Causa_Accidente', isCausaAcc);
+  setChubbCheck(form, 'Referido_Si', refSi);
+  setChubbCheck(form, 'Referido_No', refNo);
+  setChubbCheck(form, 'Tipo_Congenito', /congen/.test(tipoPad));
+  setChubbCheck(form, 'Tipo_Adquirido', /adquir/.test(tipoPad));
+  setChubbCheck(form, 'Tipo_Agudo', /agud/.test(tipoPad));
+  setChubbCheck(form, 'Tipo_Cronico', /cronic/.test(tipoPad));
+  setChubbCheck(form, 'Relacionado_Si', relSi);
+  setChubbCheck(form, 'Relacionado_No', relNo);
+  setChubbCheck(form, 'Incapacidad_Temporal', /temporal/.test(incTipo));
+  setChubbCheck(form, 'Incapacidad_Permanente', /permanente/.test(incTipo));
+
+  // Textos 2026 (Firma_Paciente permanece en blanco para firma manuscrita)
+  const textEntries2026 = [
+    ['Apellidos_Paciente', apellidos, 8],
+    ['Nombres_Paciente', nom || (ap_pat ? '' : nombre), 8],
+    ['Edad', pac.edad != null ? String(pac.edad).trim() : '', 8.5],
+    ['Ocupacion', cleanAuto(pac.ocupacion || raw.ocupacion || ''), 7.5],
+    ['Referido_Cual', refSi ? refRaw : '', 7.5],
+    ['Antecedentes_Patologicos', cleanAuto(clin.app) || '', 7.5],
+    ['Antecedentes_No_Patologicos', cleanAuto(clin.apnp) || '', 7.5],
+    ['Antecedentes_Gineco_Obstetricos', sexo.startsWith('m') ? '' : cleanAuto(clin.go), 7.5],
+    ['Antecedentes_Perinatales', cleanAuto(clin.perinatales) || '', 7.5],
+    ['Signos_y_Sintomas', sintomasFull, sintomasFull.length > 420 ? 6.5 : 7],
+    ['Inicio_Sintomas_Dia', fo[0], 8],
+    ['Inicio_Sintomas_Mes', fo[1], 8],
+    ['Inicio_Sintomas_Anio', fo[2], 8],
+    ['Codigo_CIE10', cie, 8],
+    ['Diagnostico', dxRaw, 7.5],
+    ['Dx_Dia', dxDateParts[0], 8],
+    ['Dx_Mes', dxDateParts[1], 8],
+    ['Dx_Anio', dxDateParts[2], 8],
+    ['Relacionado_Cual', relSi || relCual ? relCual : '', 7.5],
+    ['Estudios_Laboratorio_Gabinete', estudiosClean, 6.5],
+    ['Codigo_CTP4', cleanAuto(aseg.cpt || raw.cpt || ''), 8],
+    ['Tratamiento', planClean, 5.8],
+    ['Tx_Inicio_Dia', txDateParts[0], 7.5],
+    ['Tx_Inicio_Mes', txDateParts[1], 7.5],
+    ['Tx_Inicio_Anio', txDateParts[2], 7.5],
+    ['Complicaciones', complicaciones, 7],
+    ['Incapacidad_Inicio_Dia', incIni[0], 7.5],
+    ['Incapacidad_Inicio_Mes', incIni[1], 7.5],
+    ['Incapacidad_Inicio_Anio', incIni[2], 7.5],
+    ['Incapacidad_Termino_Dia', incTer[0], 7.5],
+    ['Incapacidad_Termino_Mes', incTer[1], 7.5],
+    ['Incapacidad_Termino_Anio', incTer[2], 7.5],
+    ['Terapias_Inicio_Dia', terIni[0], 7.5],
+    ['Terapias_Inicio_Mes', terIni[1], 7.5],
+    ['Terapias_Inicio_Anio', terIni[2], 7.5],
+    ['Nombre_Hospital', hospitalName, 8],
+    ['Hosp_Ingreso_Dia', ingDtParts[0], 7.5],
+    ['Hosp_Ingreso_Mes', ingDtParts[1], 7.5],
+    ['Hosp_Ingreso_Anio', ingDtParts[2], 7.5],
+    ['Hosp_Ingreso_Hora', ingHM[0], 7.5],
+    ['Hosp_Ingreso_Minutos', ingHM[1], 7.5],
+    ['Hosp_Egreso_Dia', egrDtParts[0], 7],
+    ['Hosp_Egreso_Mes', egrDtParts[1], 7],
+    ['Hosp_Egreso_Anio', egrDtParts[2], 7],
+    ['Hosp_Egreso_Hora', egrHM[0], 7.5],
+    ['Hosp_Egreso_Minutos', egrHM[1], 7.5],
+    ['Medico_Nombre', med.nombre || raw.med_nombre || '', 8],
+    ['Medico_Especialidad', med.especialidad || raw.med_caracter || '', 8],
+    ['Medico_RFC', med.rfc || raw.med_rfc || '', 8],
+    ['Medico_Codigo_Profesional', med.cedula || raw.med_cedula || '', 8],
+    ['Medico_Telefono', med.telefono || raw.med_telefono || '', 8],
+    ['Medico_Celular', med.celular || raw.med_celular || '', 8],
+    ['Medico_Email', med.email || raw.med_email || '', 8],
+    ['Firma_Paciente', '', 8],
+    ['Firma_Medico', med.nombre || raw.med_nombre || '', 8],
+    ['Lugar_y_Fecha', lugarFecha, 8],
+  ];
+  for (const [k, v, sz] of textEntries2026) {
+    setChubbTextSized(form, k, v || '', sz);
+  }
+  try { if (typeof form.updateFieldAppearances === 'function') form.updateFieldAppearances(); } catch (eUA) {}
   return await pdfDoc.save({ updateFieldAppearances: true });
 }
 
@@ -11571,6 +12173,9 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
   const docId = id || mDoc.id || String(Date.now());
   const hc = mDoc.historiaClinicaNom004 || {};
   const sv = mDoc.signosVitales || {};
+  const sin = hc.siniestro || {};
+  const demo = hc.demograficos || {};
+  const ped = hc.pediatrico || {};
   const preserved = (mDoc.acheSwift && mDoc.acheSwift.data && typeof mDoc.acheSwift.data === 'object') ? mDoc.acheSwift.data : {};
   const givenNames = [mDoc.primerNombre, mDoc.segundoNombre].filter(function (s) {
     return s && String(s).trim();
@@ -11582,6 +12187,15 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
   const motivoEsNombre = motivoTokens.length > 0 && motivoTokens.length <= 4 && motivoTokens.every(function (t) {
     return nameBag.indexOf(t) !== -1;
   });
+  const normSel = function (v) { return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
+  const relConv = (function () {
+    const r = normSel(sin.relacionadoOtro);
+    if (r === 'si' || r === 'true' || r === '1') return 'si';
+    if (r === 'no') return 'No';
+    if (preserved.relacionado_otro === 'si' || preserved.relacionado_otro === true) return 'si';
+    if (normSel(preserved.relacionado_otro) === 'no') return 'No';
+    return '';
+  })();
   const d = Object.assign({}, preserved, {
     id: docId,
     folio: docId,
@@ -11592,10 +12206,31 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     edad: mDoc.edad != null ? String(mDoc.edad) : (preserved.edad || ''),
     genero: (mDoc.sexo === 'M' || mDoc.sexo === 'Masculino') ? 'Masculino' : ((mDoc.sexo === 'F' || mDoc.sexo === 'Femenino') ? 'Femenino' : (mDoc.sexo || preserved.genero || '')),
     fnac: mDoc.fechaNacimiento || preserved.fnac || '',
+    ocupacion: mDoc.ocupacion || demo.ocupacion || preserved.ocupacion || '',
+    direccion: mDoc.direccion || demo.direccion || preserved.direccion || '',
+    tel: mDoc.telefono || mDoc.tel || preserved.tel || '',
+    correo: mDoc.correo || mDoc.email || preserved.correo || '',
+    curp: mDoc.curp || demo.curp || preserved.curp || '',
     expediente: mDoc.aseguradora || preserved.expediente || '',
     aseguradora: mDoc.aseguradora || preserved.aseguradora || '',
-    n_poliza: mDoc.poliza || mDoc.aseguradoraPoliza || preserved.n_poliza || '',
-    n_siniestro: mDoc.siniestro || mDoc.aseguradoraSiniestro || preserved.n_siniestro || '',
+    n_poliza: sin.nPoliza || mDoc.poliza || mDoc.aseguradoraPoliza || preserved.n_poliza || '',
+    n_siniestro: sin.nSiniestro || mDoc.siniestro || mDoc.aseguradoraSiniestro || preserved.n_siniestro || '',
+    n_reporte: sin.nReporte || preserved.n_reporte || '',
+    n_inciso: sin.nInciso || preserved.n_inciso || '',
+    fecha_ocurrido: sin.fechaOcurrido || preserved.fecha_ocurrido || '',
+    cinematica: sin.cinematica || preserved.cinematica || '',
+    plan_tipo: sin.planTipo || preserved.plan_tipo || '',
+    causa_atencion_chubb: normSel(sin.causaAtencion) || normSel(preserved.causa_atencion_chubb) || '',
+    tipo_padecimiento: normSel(sin.tipoPadecimiento) || normSel(preserved.tipo_padecimiento) || '',
+    referido: sin.referido || preserved.referido || '',
+    relacionado_otro: relConv,
+    relacionado_otro_cual: sin.relacionadoOtroCual || preserved.relacionado_otro_cual || '',
+    cpt: sin.cpt || preserved.cpt || '',
+    complicaciones: sin.complicaciones || preserved.complicaciones || '',
+    incapacidad_tipo: normSel(sin.incapacidadTipo) || normSel(preserved.incapacidad_tipo) || '',
+    incapacidad_inicio: sin.incapacidadInicio || preserved.incapacidad_inicio || '',
+    incapacidad_termino: sin.incapacidadTermino || preserved.incapacidad_termino || '',
+    terapias_inicio: sin.terapiasInicio || preserved.terapias_inicio || '',
     dx: mDoc.diagnostico || hc.diagnostico || preserved.dx || '',
     diagnostico: mDoc.diagnostico || hc.diagnostico || preserved.diagnostico || '',
     cie10: hc.codigoCie10 || preserved.cie10 || '',
@@ -11605,6 +12240,13 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     apnp_otros: hc.antecedentesPersonalesNoPatologicos || preserved.apnp_otros || '',
     app_otros: hc.antecedentesPersonalesPatologicos || preserved.app_otros || '',
     ago: hc.antecedentesGinecoObstetricos || preserved.ago || '',
+    ped_gesta: ped.gesta || preserved.ped_gesta || '',
+    ped_cpn: ped.cpn || preserved.ped_cpn || '',
+    ped_eg_sem: ped.semanasGestacion || preserved.ped_eg_sem || '',
+    ped_parto: ped.tipoParto || preserved.ped_parto || '',
+    ped_peso_nacer: ped.pesoNacer || preserved.ped_peso_nacer || '',
+    ped_apgar: ped.apgar || preserved.ped_apgar || '',
+    ped_perinatal_comp: ped.complicacionesPerinatales || preserved.ped_perinatal_comp || '',
     interrogatorio: hc.interrogatorioAparatosSistemas || preserved.interrogatorio || '',
     ef_piel: hc.exploracionFisica || preserved.ef_piel || '',
     pa: sv.ta || preserved.pa || '',
@@ -11624,7 +12266,11 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     med_nombre: mDoc.medicoAtencion || mDoc.medicoTratante || preserved.med_nombre || '',
     cama: mDoc.cama || mDoc.camaLabel || preserved.cama || '',
     area: mDoc.area || preserved.area || '',
-    estado: mDoc.estado || preserved.estado || ''
+    estado: mDoc.estado || preserved.estado || '',
+    horaRecepcion: mDoc.horaRecepcion || preserved.horaRecepcion || '',
+    hospitalizado: mDoc.hospitalizado != null ? mDoc.hospitalizado : preserved.hospitalizado,
+    esAmbulatorio: mDoc.esAmbulatorio != null ? mDoc.esAmbulatorio : preserved.esAmbulatorio,
+    hospitalizaciones: Array.isArray(mDoc.hospitalizaciones) ? mDoc.hospitalizaciones : (preserved.hospitalizaciones || undefined)
   });
   return {
     id: docId,
@@ -11826,10 +12472,7 @@ function openInformePreviewModal(bytes, filename) {
   }
   if (title) title.textContent = 'Cotejo Clínico · ' + filename;
   if (hint) {
-    const isFillable = /qualitas|chubb/i.test(filename || '');
-    hint.textContent = isFillable
-      ? 'Plantilla oficial con campos rellenados a un lado e Historia Clínica al otro. Edite y sincronice libremente.'
-      : 'Informe generado y rellenado en paralelo con los datos de atención clínica del paciente.';
+    hint.textContent = 'Plantilla de aseguradora con datos clínicos integrados. Puede editar los campos y sincronizar con la Historia Clínica.';
   }
 
   setOverlayOpen('informe_preview_modal', true);
@@ -11988,11 +12631,18 @@ function saveAseguradorasList(list, explicitDeletedIds) {
     storageSet('hc_aseguradoras_cat', JSON.stringify(cleanList));
     actualizarDropdownsAseguradoras();
     if (typeof pushSharedSetting === 'function') {
-      const mappedInsurers = cleanList.map(item => ({
-        id: item.id,
-        nombre: item.alias || item.nombre,
-        formatos: [{ id: 'fmt_' + item.id, nombre: 'Informe médico' }]
-      }));
+      const cloudMetaMap = typeof getCloudInsurersMetaMap === 'function' ? getCloudInsurersMetaMap() : {};
+      const mappedInsurers = cleanList.map(item => {
+        const existingCloud = cloudMetaMap[item.id];
+        const existingFormatos = existingCloud && Array.isArray(existingCloud.formatos) && existingCloud.formatos.length
+          ? existingCloud.formatos
+          : (Array.isArray(item.formatos) && item.formatos.length ? item.formatos : [{ id: 'fmt_' + item.id, nombre: 'Informe médico' }]);
+        return {
+          id: item.id,
+          nombre: item.alias || item.nombre,
+          formatos: existingFormatos
+        };
+      });
       pushSharedSetting('hc_aseguradoras_cat', { list: cleanList, insurers: mappedInsurers, deletedIds, seeded: true }).catch(() => {});
     }
   } catch (e) {
@@ -12090,15 +12740,30 @@ async function guardarNuevaAseguradora() {
   const id = 'aseg_' + alias.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]/g, '_') + '_' + Date.now().toString().slice(-4);
 
   let tplMeta = null;
+  let uploadedFormatos = [{ id: 'fmt_' + id, nombre: 'Informe médico' }];
   if (nuevaAsegSelectedFile) {
     try {
       const ab = await nuevaAsegSelectedFile.arrayBuffer();
-      await saveTpl(id, ab);
+      const saveRes = await saveTpl(id, ab);
+      const fieldCount = typeof inspectAcroCountSafe === 'function' ? await inspectAcroCountSafe(ab) : null;
       tplMeta = {
         name: nuevaAsegSelectedFile.name,
         size: nuevaAsegSelectedFile.size,
+        acroFieldCount: fieldCount,
         updatedAt: new Date().toLocaleDateString('es-MX')
       };
+      const storagePath = saveRes && saveRes.cloud && saveRes.method === 'storage'
+        ? ('plantillas_hc/' + id + '.pdf')
+        : undefined;
+      if (storagePath) {
+        storageSet('ache_tpl_ref_' + id, storagePath);
+      }
+      uploadedFormatos = [{
+        id: 'fmt_' + id,
+        nombre: nuevaAsegSelectedFile.name.replace(/\.pdf$/i, '') || 'Informe médico',
+        pdfFileName: nuevaAsegSelectedFile.name,
+        ...(storagePath ? { pdfStoragePath: storagePath } : {})
+      }];
     } catch (e) {
       console.error('Error al guardar plantilla', e);
     }
@@ -12111,9 +12776,13 @@ async function guardarNuevaAseguradora() {
     alias,
     color,
     isDefault: false,
-    tplMeta
+    tplMeta,
+    formatos: uploadedFormatos
   });
 
+  if (typeof saveCloudInsurersMetaFromArr === 'function') {
+    saveCloudInsurersMetaFromArr([{ id, nombre: alias || nombre, formatos: uploadedFormatos }]);
+  }
   saveAseguradorasList(list);
   toggleFormNuevaAseguradora(false);
   await renderGestorAseguradoras();
@@ -12207,6 +12876,16 @@ async function renderGestorAseguradoras() {
   updateEliminarAsegButtonState();
 }
 
+async function inspectAcroCountSafe(ab) {
+  try {
+    if (!ab || typeof PDFLib === 'undefined') return null;
+    const doc = await PDFLib.PDFDocument.load(ab, { ignoreEncryption: true });
+    return doc.getForm().getFields().length;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function adjuntarPlantillaAseguradoraDirecta(id) {
   try {
     const list = getAseguradorasList();
@@ -12218,18 +12897,50 @@ async function adjuntarPlantillaAseguradoraDirecta(id) {
     if (!file) return;
 
     const ab = await file.arrayBuffer();
-    const r = await saveTpl(id, ab);
+    const saveRes = await saveTpl(id, ab);
+    const fieldCount = await inspectAcroCountSafe(ab);
 
     if (aseg) {
+      const cloudMap = typeof getCloudInsurersMetaMap === 'function' ? getCloudInsurersMetaMap() : {};
+      const prevCloudFmts = Array.isArray(cloudMap[id]?.formatos) ? cloudMap[id].formatos : [];
+      const prevLocalFmts = Array.isArray(aseg.formatos) ? aseg.formatos : [];
+      const prevFmt = prevLocalFmts.find(f => f && (f.pdfStoragePath || f.pdfUrl || (Array.isArray(f.fieldMap) && f.fieldMap.length)))
+        || prevCloudFmts.find(f => f && (f.pdfStoragePath || f.pdfUrl || (Array.isArray(f.fieldMap) && f.fieldMap.length)))
+        || prevLocalFmts[0]
+        || prevCloudFmts[0];
+      const storagePath = saveRes && saveRes.cloud && saveRes.method === 'storage'
+        ? ('plantillas_hc/' + id + '.pdf')
+        : (prevFmt && prevFmt.pdfStoragePath);
+      if (storagePath) {
+        storageSet('ache_tpl_ref_' + id, storagePath);
+      }
+      const nextFmt = {
+        id: (prevFmt && prevFmt.id) || ('fmt_' + id),
+        nombre: (prevFmt && prevFmt.nombre) || file.name.replace(/\.pdf$/i, '') || 'Informe médico',
+        pdfFileName: file.name,
+        ...(storagePath ? { pdfStoragePath: storagePath } : {}),
+        ...(prevFmt && Array.isArray(prevFmt.fieldMap) && prevFmt.fieldMap.length ? { fieldMap: prevFmt.fieldMap } : {})
+      };
+      const baseList = prevLocalFmts.length ? prevLocalFmts : prevCloudFmts;
+      const remainingFmts = baseList.filter(f => f && f.id !== nextFmt.id);
+      const nextFormatos = [nextFmt, ...remainingFmts];
+
       aseg.tplMeta = {
         name: file.name,
         size: file.size,
+        acroFieldCount: fieldCount,
         updatedAt: new Date().toLocaleDateString('es-MX')
       };
+      aseg.formatos = nextFormatos;
+      if (typeof saveCloudInsurersMetaFromArr === 'function') {
+        saveCloudInsurersMetaFromArr([{ id, nombre: aseg.alias || aseg.nombre || id, formatos: nextFormatos }]);
+      }
       saveAseguradorasList(list);
     }
 
-    toast(`✅ Plantilla adjuntada exitosamente a ${nomAseg}`);
+    toast(fieldCount != null && fieldCount > 0
+      ? `Plantilla adjuntada a ${nomAseg} (${fieldCount} campos rellenables detectados)`
+      : `Plantilla adjuntada a ${nomAseg} (autollenado habilitado)`);
     renderGestorAseguradoras();
   } catch (e) {
     console.error(e);
@@ -12295,8 +13006,24 @@ async function quitarPlantillaAseguradora(id) {
   if (!confirm(`¿Quitar la plantilla de "${nom}"?\n\nLa aseguradora se conserva en el catálogo.`)) return;
   try {
     await deleteTpl(id);
+    try { localStorage.removeItem('ache_tpl_ref_' + id); } catch (eRef) {}
     aseg.tplMeta = null;
     delete aseg.tplMeta;
+    const cloudMap = typeof getCloudInsurersMetaMap === 'function' ? getCloudInsurersMetaMap() : {};
+    const curFmts = (Array.isArray(aseg.formatos) && aseg.formatos.length)
+      ? aseg.formatos
+      : (Array.isArray(cloudMap[id]?.formatos) && cloudMap[id].formatos.length ? cloudMap[id].formatos : [{ id: 'fmt_' + id, nombre: 'Informe médico' }]);
+    const cleanedFmts = curFmts.map(f => {
+      const copy = Object.assign({}, f);
+      delete copy.pdfUrl;
+      delete copy.pdfStoragePath;
+      delete copy.pdfFileName;
+      return copy;
+    });
+    aseg.formatos = cleanedFmts;
+    if (typeof saveCloudInsurersMetaFromArr === 'function') {
+      saveCloudInsurersMetaFromArr([{ id, nombre: aseg.alias || aseg.nombre || id, formatos: cleanedFmts }]);
+    }
     saveAseguradorasList(list);
     await renderGestorAseguradoras();
     toast('Plantilla eliminada de ' + nom);
@@ -12442,9 +13169,8 @@ async function generarInformeAseg(opts = {}) {
     return;
   }
   
-  const list = getAseguradorasList();
-  const asegObj = list.find(a => a.id === tipo) || { id: tipo, nombre: tipo, alias: tipo };
-  const nomAseg = asegObj.alias || asegObj.nombre;
+  const asegObj = resolveAsegWithCloudMeta(tipo);
+  const nomAseg = asegObj.alias || asegObj.nombre || tipo;
 
   if (typeof PDFLib === 'undefined') {
     toast('Cargando librería PDF… recarga la página con internet la primera vez');
@@ -12469,10 +13195,15 @@ async function generarInformeAseg(opts = {}) {
   toast('Generando informe para ' + nomAseg + '…');
 
   try {
-    let tpl = await loadTpl(tipo);
+    const tipoLow = String(tipo || '').toLowerCase();
+    const isChubbTipo = tipoLow.includes('chubb');
+    let tpl = await loadTplForInsurer(tipo, asegObj);
+    if (!tpl && isChubbTipo && typeof fetchBuiltInTpl === 'function') {
+      tpl = await fetchBuiltInTpl('chubb');
+    }
     
     // Si es Quálitas o CHUBB y no hay plantilla, se solicita adjuntarla
-    if (!tpl && (tipo === 'qualitas' || tipo === 'chubb')) {
+    if (!tpl && (tipoLow === 'qualitas' || isChubbTipo)) {
       toast('Primero carga la plantilla oficial de ' + nomAseg);
       const ok = confirm('No hay plantilla de ' + nomAseg + ' guardada.\n¿Seleccionarla ahora?');
       if (!ok) return;
@@ -12483,14 +13214,15 @@ async function generarInformeAseg(opts = {}) {
     }
 
     let outBytes;
-    if (tipo === 'qualitas' && tpl) {
+    if (tipoLow === 'qualitas' && tpl) {
       outBytes = await fillQualitasPdf(data, tpl);
-    } else if (tipo === 'chubb' && tpl) {
+    } else if (isChubbTipo && tpl) {
       outBytes = await fillChubbPdf(data, tpl);
-    } else if (typeof window.fillUniversalInsurerPdf === 'function') {
+    } else if (typeof window.fillUniversalInsurerPdf === 'function' && tpl) {
       try {
         outBytes = await window.fillUniversalInsurerPdf(data, tpl, asegObj);
       } catch (eTpl) {
+        console.warn('No se pudo rellenar PDF directo, se genera informe clínico:', eTpl);
         outBytes = null;
       }
     }
@@ -16535,6 +17267,9 @@ function startSettingsListenerIfNeeded() {
         const exists = snap && (typeof snap.exists === 'function' ? snap.exists() : snap.exists);
         if (!exists) return;
         const data = snap.data() || {};
+        if (Array.isArray(data.insurers)) {
+          saveCloudInsurersMetaFromArr(data.insurers);
+        }
         if (data.deviceId && data.deviceId === getDeviceId()) return;
         // Permitir lista vacía o recortada (usuario eliminó aseguradoras que no manejan)
         if (Array.isArray(data.deletedIds)) {
@@ -16703,9 +17438,12 @@ function refreshCloudApiDashboard() {
   ].filter(Boolean);
   el.textContent = lines.join('\n');
   // estado plantillas local (async no bloquea UI)
-  Promise.all([loadTplLocal('qualitas'), loadTplLocal('chubb')]).then(([q, c]) => {
+  const tplKeysDash = typeof getAllInsurerTemplateKeys === 'function' ? getAllInsurerTemplateKeys() : ['qualitas', 'chubb'];
+  Promise.all(tplKeysDash.map(k => loadTplLocal(k).then(v => ({ k, ok: !!v })))).then((statuses) => {
     try {
-      el.textContent += '\nPlantillas locales — Quálitas: ' + (q ? 'OK' : 'no') + ' | CHUBB: ' + (c ? 'OK' : 'no');
+      const okCount = statuses.filter(s => s.ok).length;
+      const detail = statuses.map(s => s.k + ':' + (s.ok ? 'OK' : 'no')).join(' | ');
+      el.textContent += '\nPlantillas locales (' + okCount + '/' + statuses.length + ') — ' + detail;
     } catch (e) {}
   }).catch(() => {});
 }
@@ -17433,6 +18171,11 @@ async function syncPatientToCloud(entry, opts) {
         aseguradora: entry.aseguradora || d.expediente || d.aseguradora || 'Particular',
         poliza: d.n_poliza || '',
         siniestro: d.n_siniestro || '',
+        ocupacion: d.ocupacion || '',
+        telefono: d.tel || '',
+        correo: d.correo || '',
+        curp: d.curp || '',
+        direccion: d.direccion || '',
         diagnostico: entry.dx || d.diagnostico || '',
         fechaIngreso: entry.fecha ? `${entry.fecha}T00:00:00.000Z` : (entry.guardado_local || new Date().toISOString()),
         signosVitales: {
@@ -17452,16 +18195,45 @@ async function syncPatientToCloud(entry, opts) {
           antecedentesHeredofamiliares: d.ahf_otros || '',
           antecedentesPersonalesNoPatologicos: d.apnp_otros || '',
           antecedentesPersonalesPatologicos: d.app_otros || '',
+          antecedentesGinecoObstetricos: d.ago || '',
           alergias: d.alergias_lista || '',
           interrogatorioAparatosSistemas: d.interrogatorio || '',
-          exploracionFisica: d.ef_piel || d.exploracion || '',
+          exploracionFisica: [d.ef_gen, d.ef_piel, d.ef_ext, d.ef_neuro, d.ef_columna].filter(Boolean).join('\n') || d.exploracion || '',
           estudiosParaclinicos: d.estudios || '',
+          estudiosAuxiliares: d.estudios || '',
           diagnostico: entry.dx || d.diagnostico || '',
           codigoCie10: d.cie10 || '',
           pronostico: d.pronostico || '',
           tratamientoPlan: d.plan_tratamiento || '',
           elaboradoPor: d.medicoTratante || '',
-          cedulaProfesional: d.cedulaTratante || ''
+          cedulaProfesional: d.cedulaTratante || '',
+          demograficos: {
+            ocupacion: d.ocupacion || '',
+            direccion: d.direccion || '',
+            telefono: d.tel || '',
+            correo: d.correo || '',
+            curp: d.curp || ''
+          },
+          siniestro: {
+            nPoliza: d.n_poliza || '',
+            nSiniestro: d.n_siniestro || '',
+            nReporte: d.n_reporte || '',
+            nInciso: d.n_inciso || '',
+            fechaOcurrido: d.fecha_ocurrido || '',
+            cinematica: d.cinematica || '',
+            planTipo: d.plan_tipo || '',
+            causaAtencion: d.causa_atencion_chubb || '',
+            tipoPadecimiento: d.tipo_padecimiento || '',
+            referido: d.referido || '',
+            relacionadoOtro: d.relacionado_otro || '',
+            relacionadoOtroCual: d.relacionado_otro_cual || '',
+            cpt: d.cpt || '',
+            complicaciones: d.complicaciones || '',
+            incapacidadTipo: d.incapacidad_tipo || '',
+            incapacidadInicio: d.incapacidad_inicio || '',
+            incapacidadTermino: d.incapacidad_termino || '',
+            terapiasInicio: d.terapias_inicio || ''
+          }
         },
         notaMedica: d.padecimiento || d.motivo || '',
         syncedFromAcheSwift: true,
@@ -17853,8 +18625,9 @@ async function confirmarPublicar() {
   let exportData = null;
   if (inf) {
     const tipo = (document.getElementById('sel_aseg') && document.getElementById('sel_aseg').value) || '';
-    if (tipo !== 'qualitas' && tipo !== 'chubb') {
-      toast('Para informe elige Quálitas o CHUBB en Expediente / Aseguradora');
+    const isPrivate = !tipo || ['consulta_privada', 'particular', 'Particular'].includes(tipo);
+    if (isPrivate) {
+      toast('Para informe elige una aseguradora o convenio en Expediente / Aseguradora');
       /* HIS_MARK_PUBLICADO */
       try { if (window.AcheHIS && currentDocHistorialId) window.AcheHIS.setDocEstado(currentDocHistorialId, 'publicado'); } catch(e){}
       return;
@@ -18174,7 +18947,11 @@ function renderColaRecepcion() {
     const chips = [];
     if (item.incluye_hc) chips.push('<span class="rec-chip">' + escapeHtml(docTipo) + '</span>');
     if (item.incluye_informe) {
-      const tinf = item.informe_tipo === 'chubb' ? 'Informe CHUBB' : (item.informe_tipo === 'qualitas' ? 'Informe Quálitas' : 'Informe aseg.');
+      const catList = typeof getAseguradorasList === 'function' ? getAseguradorasList() : [];
+      const foundAseg = catList.find(a => a.id === item.informe_tipo || (a.nombre || '').toLowerCase() === String(item.informe_tipo || '').toLowerCase());
+      const tinf = foundAseg
+        ? ('Informe ' + (foundAseg.alias || foundAseg.nombre))
+        : (item.informe_tipo === 'chubb' ? 'Informe CHUBB' : (item.informe_tipo === 'qualitas' ? 'Informe Quálitas' : ('Informe ' + (item.informe_tipo || 'aseguradora'))));
       chips.push('<span class="rec-chip inf">' + escapeHtml(tinf) + '</span>');
     }
     const meta = [
@@ -18354,27 +19131,34 @@ async function buildInformePdfForItem(item) {
     toast('Sin datos del informe');
     return null;
   }
-  const tpl = await loadTpl(tipo);
+  const asegObj = resolveAsegWithCloudMeta(tipo);
+  const nomAsegFile = (asegObj.alias || asegObj.nombre || tipo || 'Aseguradora')
+    .replace(/\s+/g, '_')
+    .replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '')
+    .slice(0, 25);
+  let tpl = typeof loadTplForInsurer === 'function' ? await loadTplForInsurer(tipo, asegObj) : await loadTpl(tipo);
+  const tipoLowInf = String(tipo || '').toLowerCase();
+  if (!tpl && tipoLowInf.includes('chubb') && typeof fetchBuiltInTpl === 'function') {
+    tpl = await fetchBuiltInTpl('chubb');
+  }
   let outBytes;
-  if (tipo === 'qualitas') {
+  if (tipoLowInf === 'qualitas' || tipoLowInf.includes('qualitas')) {
     if (!tpl) { toast('Sin plantilla Quálitas.'); return null; }
     outBytes = await fillQualitasPdf(exportData, tpl);
-  } else if (tipo === 'chubb') {
+  } else if (tipoLowInf === 'chubb' || tipoLowInf.includes('chubb')) {
     if (!tpl) { toast('Sin plantilla CHUBB.'); return null; }
     outBytes = await fillChubbPdf(exportData, tpl);
   } else if (typeof window.fillUniversalInsurerPdf === 'function') {
-    const asegCatalog = typeof getAseguradorasCatalog === 'function' ? getAseguradorasCatalog() : [];
-    const asegObj = asegCatalog.find(a => a.id === tipo || (a.nombre || '').toLowerCase() === tipo) || { id: tipo, nombre: tipo.toUpperCase() };
     outBytes = await window.fillUniversalInsurerPdf(exportData, tpl, asegObj);
   }
 
   const nombreSafe = (item.paciente || 'Paciente').replace(/\s+/g, '_').replace(/[^\w\-]/g, '').slice(0, 30);
   const fecha = localISODate();
-  const fname = `Informe_${tipo === 'qualitas' ? 'Qualitas' : 'CHUBB'}_${nombreSafe}_${fecha}.pdf`;
+  const fname = `Informe_${nomAsegFile}_${nombreSafe}_${fecha}.pdf`;
   return { bytes: outBytes, filename: fname, tipo };
 }
 
-/** Vista previa limpia en modal de la app (PDF rellenado; Quálitas/CHUBB editables). */
+/** Vista previa limpia en modal de la app (PDF rellenado editable). */
 function openInformePrintPreview(bytes, filename) {
   if (typeof openInformePreviewModal === 'function') {
     openInformePreviewModal(bytes, filename);
@@ -18871,12 +19655,18 @@ function cargarPayloadMediSwift(payload, opts) {
   if (payload.genero) data.genero = payload.genero;
   if (payload.sexo) data.genero = payload.sexo === 'M' ? 'Masculino' : payload.sexo === 'F' ? 'Femenino' : '';
   if (payload.fechaNacimiento || payload.fnac) data.fnac = payload.fechaNacimiento || payload.fnac;
+  if (payload.ocupacion) data.ocupacion = payload.ocupacion;
+  if (payload.direccion) data.direccion = payload.direccion;
+  if (payload.telefono || payload.tel) data.tel = payload.telefono || payload.tel;
+  if (payload.correo || payload.email) data.correo = payload.correo || payload.email;
+  if (payload.curp) data.curp = payload.curp;
   if (payload.aseguradora || payload.expediente) {
     data.expediente = payload.aseguradora || payload.expediente;
     data.aseguradora = payload.aseguradora || payload.expediente;
   }
   if (payload.poliza || payload.n_poliza) data.n_poliza = payload.poliza || payload.n_poliza;
-  if (payload.siniestro || payload.n_siniestro) data.n_siniestro = payload.siniestro || payload.n_siniestro;
+  if (payload.siniestro && typeof payload.siniestro === 'string') data.n_siniestro = payload.siniestro;
+  if (payload.n_siniestro) data.n_siniestro = payload.n_siniestro;
 
   // Signos vitales
   const sv = payload.signosVitales || payload.signos || {};
@@ -18886,22 +19676,70 @@ function cargarPayloadMediSwift(payload, opts) {
   if (sv.temp || payload.temp) data.temp = sv.temp || payload.temp;
   if (sv.satO2 || sv.sato2 || payload.sato2) data.sato2 = sv.satO2 || sv.sato2 || payload.sato2;
   if (sv.glucosa || payload.glucosa) data.glucosa = sv.glucosa || payload.glucosa;
+  if (sv.peso || payload.peso) data.peso = sv.peso || payload.peso;
+  if (sv.talla || payload.talla) data.talla = sv.talla || payload.talla;
+  if (sv.imc || payload.imc) data.imc = sv.imc || payload.imc;
 
   // Historia Clínica NOM-004
   const hc = payload.historiaClinicaNom004 || payload.hc || payload;
+  const demo = hc.demograficos || {};
+  if (demo.ocupacion && !data.ocupacion) data.ocupacion = demo.ocupacion;
+  if (demo.direccion && !data.direccion) data.direccion = demo.direccion;
+  if (demo.telefono && !data.tel) data.tel = demo.telefono;
+  if (demo.correo && !data.correo) data.correo = demo.correo;
+  if (demo.curp && !data.curp) data.curp = demo.curp;
   if (hc.motivoConsulta || hc.motivo) data.motivo = hc.motivoConsulta || hc.motivo;
   if (hc.padecimientoActual || hc.padecimiento) data.padecimiento = hc.padecimientoActual || hc.padecimiento;
   if (hc.antecedentesHeredofamiliares) data.ahf_otros = hc.antecedentesHeredofamiliares;
   if (hc.antecedentesPersonalesNoPatologicos) data.apnp_otros = hc.antecedentesPersonalesNoPatologicos;
   if (hc.antecedentesPersonalesPatologicos) data.app_otros = hc.antecedentesPersonalesPatologicos;
+  if (hc.antecedentesGinecoObstetricos) data.ago = hc.antecedentesGinecoObstetricos;
   if (hc.alergias) data.alergias_lista = hc.alergias;
   if (hc.interrogatorioAparatosSistemas) data.interrogatorio = hc.interrogatorioAparatosSistemas;
   if (hc.exploracionFisica) data.ef_piel = hc.exploracionFisica;
-  if (hc.estudiosParaclinicos) data.estudios = hc.estudiosParaclinicos;
+  if (hc.estudiosAuxiliares || hc.estudiosParaclinicos) data.estudios = hc.estudiosAuxiliares || hc.estudiosParaclinicos;
   if (hc.diagnostico || payload.diagnostico) data.diagnostico = hc.diagnostico || payload.diagnostico;
   if (hc.codigoCie10 || hc.cie10) data.cie10 = hc.codigoCie10 || hc.cie10;
   if (hc.pronostico) data.pronostico = hc.pronostico;
   if (hc.tratamientoPlan || hc.plan_tratamiento) data.plan_tratamiento = hc.tratamientoPlan || hc.plan_tratamiento;
+
+  const ped = hc.pediatrico || {};
+  if (ped.gesta) data.ped_gesta = ped.gesta;
+  if (ped.cpn) data.ped_cpn = ped.cpn;
+  if (ped.semanasGestacion) data.ped_eg_sem = ped.semanasGestacion;
+  if (ped.tipoParto) data.ped_parto = ped.tipoParto;
+  if (ped.pesoNacer) data.ped_peso_nacer = ped.pesoNacer;
+  if (ped.apgar) data.ped_apgar = ped.apgar;
+  if (ped.complicacionesPerinatales) data.ped_perinatal_comp = ped.complicacionesPerinatales;
+
+  const sin = hc.siniestro || (typeof payload.siniestro === 'object' ? payload.siniestro : null) || payload.siniestroData || {};
+  if (sin.nPoliza) data.n_poliza = sin.nPoliza;
+  if (sin.nSiniestro) data.n_siniestro = sin.nSiniestro;
+  if (sin.nReporte) data.n_reporte = sin.nReporte;
+  if (sin.nInciso) data.n_inciso = sin.nInciso;
+  if (sin.fechaOcurrido) data.fecha_ocurrido = sin.fechaOcurrido;
+  if (sin.cinematica) data.cinematica = sin.cinematica;
+  if (sin.planTipo) data.plan_tipo = sin.planTipo;
+  if (sin.causaAtencion) data.causa_atencion_chubb = sin.causaAtencion;
+  if (sin.tipoPadecimiento) data.tipo_padecimiento = sin.tipoPadecimiento;
+  if (sin.referido) data.referido = sin.referido;
+  if (sin.relacionadoOtro != null && sin.relacionadoOtro !== '') {
+    const rLow = String(sin.relacionadoOtro).toLowerCase();
+    data.relacionado_otro = (rLow === 'si' || rLow === 'sí' || rLow === 'true' || rLow === '1') ? 'si' : (rLow === 'no' ? 'No' : '');
+  }
+  if (sin.relacionadoOtroCual) data.relacionado_otro_cual = sin.relacionadoOtroCual;
+  if (sin.cpt) data.cpt = sin.cpt;
+  if (sin.complicaciones) data.complicaciones = sin.complicaciones;
+  if (sin.incapacidadTipo) data.incapacidad_tipo = sin.incapacidadTipo;
+  if (sin.incapacidadInicio) data.incapacidad_inicio = sin.incapacidadInicio;
+  if (sin.incapacidadTermino) data.incapacidad_termino = sin.incapacidadTermino;
+  if (sin.terapiasInicio) data.terapias_inicio = sin.terapiasInicio;
+
+  if (payload.horaRecepcion) data.horaRecepcion = payload.horaRecepcion;
+  if (payload.estado) data.estado = payload.estado;
+  if (payload.hospitalizado != null) data.hospitalizado = payload.hospitalizado;
+  if (payload.esAmbulatorio != null) data.esAmbulatorio = payload.esAmbulatorio;
+  if (Array.isArray(payload.hospitalizaciones)) data.hospitalizaciones = payload.hospitalizaciones;
 
   const folio = String(payload.folio || payload.id || '').trim();
   if (folio) {
@@ -19375,7 +20213,7 @@ function getCommandDefs() {
     { id: 'sync', label: 'Sincronizar expedientes con la nube', assignable: true, run: () => sincronizarYRecuperarNubeHistorial() },
     { id: 'tema', label: 'Identidad, logotipo y formato de impresión', assignable: true, run: () => { if (window.abrirCentroFormato) window.abrirCentroFormato('logo'); } },
     { id: 'aseg', label: 'Aseguradoras y plantillas oficiales', assignable: true, run: () => abrirGestorAseguradoras() },
-    { id: 'pdf', label: 'Cargar plantillas PDF (Quálitas / CHUBB)', assignable: true, run: () => cargarPlantillas() },
+    { id: 'pdf', label: 'Cargar plantillas PDF de aseguradoras', assignable: true, run: () => cargarPlantillas() },
     { id: 'bak', label: 'Descargar respaldo JSON de la clínica', assignable: true, run: () => exportarBackup() },
     { id: 'modo', label: 'Alternar consulta rápida / completa', assignable: true, run: () => { irADocumentoActivo(); toggleModoClinico(); } },
     { id: 'clean', label: 'Limpiar campos del documento', assignable: true, run: () => { irADocumentoActivo(); reiniciar(); } },

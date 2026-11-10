@@ -263,7 +263,7 @@ export function SegurosHub({
                   Generador de Informes de Compañías de Seguros
                 </h4>
                 <p className={`text-[11px] ${theme.muted}`}>
-                  Autollenado de formatos oficiales de aseguradoras (CHUBB / Quálitas / Personalizados).
+                  Autollenado de formatos e informes médicos de aseguradoras y convenios asignados.
                 </p>
               </div>
             </div>

@@ -780,7 +780,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                         </span>
                       </strong>
                       <p className="text-[11px] text-slate-500">
-                        Formatos Quálitas, CHUBB, convenios, informes médicos y tarifarios.
+                        Formatos de aseguradoras, convenios, informes médicos y tarifarios.
                       </p>
                     </button>
 

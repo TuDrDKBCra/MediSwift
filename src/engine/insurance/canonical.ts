@@ -180,6 +180,19 @@ const NEW_KEYS: CanonicalField[] = [
   N('hospEgresoYyyy', 'Hospitalización: egreso — año', 'Hospitalización', 'datePart'),
   N('hospEgresoHora', 'Hospitalización: hora de egreso', 'Hospitalización', 'text'),
   N('hospEgresoMin', 'Hospitalización: minuto de egreso', 'Hospitalización', 'text'),
+  // — Chubb 2026 (1 hoja, 71 campos) —
+  N('ocupacion', 'Ocupación del paciente', 'Paciente', 'text', ['ocupacion', 'profesion', 'oficio']),
+  N('causaAtencionEmbarazo', 'Causa de atención: embarazo (X)', 'Siniestro', 'mark', ['causa embarazo']),
+  N('causaAtencionEnfermedad', 'Causa de atención: enfermedad (X)', 'Siniestro', 'mark', ['causa enfermedad']),
+  N('causaAtencionAccidente', 'Causa de atención: accidente (X)', 'Siniestro', 'mark', ['causa accidente']),
+  N('referidoSi', 'Referido por otro médico: Sí (X)', 'Siniestro', 'mark', ['referido si']),
+  N('referidoNo', 'Referido por otro médico: No (X)', 'Siniestro', 'mark', ['referido no']),
+  N('referidoCual', 'Referido por otro médico: cuál', 'Siniestro', 'text', ['referido cual']),
+  N('relacionadoOtroCual', 'Relacionado con otro padecimiento: cuál', 'Siniestro', 'text', ['relacionado cual']),
+  N('fechaDiagnosticoDd', 'Fecha de diagnóstico — día', 'Fechas', 'datePart', ['dx dia']),
+  N('fechaDiagnosticoMm', 'Fecha de diagnóstico — mes', 'Fechas', 'datePart', ['dx mes']),
+  N('fechaDiagnosticoYyyy', 'Fecha de diagnóstico — año', 'Fechas', 'datePart', ['dx anio']),
+  N('complicaciones', 'Complicaciones', 'Historia clínica', 'multiline', ['complicaciones']),
 ];
 
 /**

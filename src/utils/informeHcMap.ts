@@ -141,7 +141,7 @@ export function extractInformeClinical(asData: AcheSwiftFormData): Partial<NotaM
   if (dx) out.diagnostico = dx;
   const cie = firstText(asData.cie10, asData.codigoCie10);
   if (cie) out.codigoCie10 = cie;
-  const pron = firstText(asData.pronostico, asData.complicaciones);
+  const pron = firstText(asData.pronostico);
   if (pron) out.pronostico = pron;
   const est = firstText(asData.estudios, asData.estudios_auxiliares, asData.estudiosAuxiliares);
   if (est) out.estudiosAuxiliares = est;
@@ -289,7 +289,7 @@ export function resolveHcValue(
     case 'lugar':
       return BRAND_LOCATION;
     case 'lugarFecha':
-      return `${BRAND_LOCATION}, ${new Date().toLocaleDateString('es-MX')}`;
+      return [BRAND_LOCATION, new Date().toLocaleDateString('es-MX')].filter(Boolean).join(', ');
     case 'marcaX':
       return 'X';
     default:
@@ -313,7 +313,7 @@ export function suggestHcKey(pdfField: string): HcSourceKey {
     [/^text113$|siniestro|reporte/, 'siniestro'],
     [/^text114$|poliza/, 'poliza'],
     [/^text116$|folio|expediente/, 'folio'],
-    [/^text117$|nombre (del )?paciente|nombre completo/, 'nombre'],
+    [/^text117$|nombre (del )?paciente|nombre completo|^nombres paciente$|^apellidos paciente$/, 'nombre'],
     [/^apellidos del paciente/, 'nombre'],
     [/^text118$|^edad$/, 'edad'],
     [/^text119$|sexo m|masculino/, 'sexoM'],
@@ -322,15 +322,15 @@ export function suggestHcKey(pdfField: string): HcSourceKey {
     [/^text121$|fecha.*emision.*d[ií]a|^d[ií]a$/, 'fechaHoyDd'],
     [/^text122$|^mes$/, 'fechaHoyMm'],
     [/^text123$|^a[nñ]o$/, 'fechaHoyYyyy'],
-    [/^text124$/, 'fechaIngresoDd'],
-    [/^text125$/, 'fechaIngresoMm'],
-    [/^text126$/, 'fechaIngresoYyyy'],
+    [/^text124$|inicio sintomas dia|dx dia|tx inicio dia/, 'fechaIngresoDd'],
+    [/^text125$|inicio sintomas mes|dx mes|tx inicio mes/, 'fechaIngresoMm'],
+    [/^text126$|inicio sintomas an(?:io|[ñn]o)|dx an(?:io|[ñn]o)|tx inicio an(?:io|[ñn]o)/, 'fechaIngresoYyyy'],
     [/^text127$/, 'fechaNacimientoDd'],
     [/^text128$/, 'fechaNacimientoMm'],
     [/^text129$/, 'fechaNacimientoYyyy'],
-    [/^text130$|nombre del hospital/, 'hospital'],
+    [/^text130$|nombre (del )?hospital/, 'hospital'],
     [/^text131$|direccion/, 'lugar'],
-    [/^text138$|antecedentes personales patologicos/, 'antecedentesPersonalesPatologicos'],
+    [/^text138$|antecedentes (personales )?patologicos/, 'antecedentesPersonalesPatologicos'],
     [/no patologicos/, 'antecedentesPersonalesNoPatologicos'],
     [/gineco|gineco-obst/, 'antecedentesGinecoObstetricos'],
     [/perinatales|heredo/, 'antecedentesHeredofamiliares'],
@@ -339,9 +339,9 @@ export function suggestHcKey(pdfField: string): HcSourceKey {
     [/cie ?10/, 'codigoCie10'],
     [/^text145$|^tratamiento$|plan de (manejo|tratamiento)/, 'tratamientoPlan'],
     [/^text141$|^text132$/, 'marcaX'],
-    [/^text146$|apellido paterno, materno y nombre|firma del medico/, 'medicoNombre'],
-    [/^text147$|^especialidad$/, 'medicoEspecialidad'],
-    [/^text148$|^email$/, 'medicoEmail'],
+    [/^text146$|^medico nombre$|apellido paterno, materno y nombre|firma (del )?medico/, 'medicoNombre'],
+    [/^text147$|especialidad$/, 'medicoEspecialidad'],
+    [/^text148$|email$/, 'medicoEmail'],
     [/^text149$|telefono/, 'medicoTelefono'],
     [/^text151$|codigo profesional|cedula/, 'medicoCedula'],
     [/^text152$|lugar y fecha/, 'lugarFecha'],
@@ -401,29 +401,38 @@ export const QUALITAS_FIELD_MAP: PdfFieldBinding[] = [
 ];
 
 export const CHUBB_FIELD_MAP: PdfFieldBinding[] = [
-  { pdfField: 'Apellidos del Paciente', hcKey: 'nombre' },
-  { pdfField: 'Nombre del Paciente', hcKey: 'nombre' },
+  { pdfField: 'Apellidos_Paciente', hcKey: 'nombre' },
+  { pdfField: 'Nombres_Paciente', hcKey: 'nombre' },
   { pdfField: 'Edad', hcKey: 'edad' },
-  { pdfField: 'Sexo', hcKey: 'sexo' },
-  { pdfField: 'Causas de Atención', hcKey: 'motivoConsulta' },
-  { pdfField: 'Antecedentes Personales Patológicos', hcKey: 'antecedentesPersonalesPatologicos' },
-  { pdfField: 'Antecedentes Personales no Patológicos', hcKey: 'antecedentesPersonalesNoPatologicos' },
-  { pdfField: 'Antecedentes Gineco-Obstétricos', hcKey: 'antecedentesGinecoObstetricos' },
-  { pdfField: 'Antecedentes Perinatales', hcKey: 'antecedentesHeredofamiliares' },
-  { pdfField: 'Signos y Síntomas', hcKey: 'padecimientoActual' },
-  { pdfField: 'Día', hcKey: 'fechaIngresoDd' },
-  { pdfField: 'Mes', hcKey: 'fechaIngresoMm' },
-  { pdfField: 'Año', hcKey: 'fechaIngresoYyyy' },
-  { pdfField: 'Código CIE 10', hcKey: 'codigoCie10' },
-  { pdfField: 'Diagnóstico', hcKey: 'diagnostico' },
+  { pdfField: 'Sexo_M', hcKey: 'sexoM' },
+  { pdfField: 'Sexo_F', hcKey: 'sexoF' },
+  { pdfField: 'Antecedentes_Patologicos', hcKey: 'antecedentesPersonalesPatologicos' },
+  { pdfField: 'Antecedentes_No_Patologicos', hcKey: 'antecedentesPersonalesNoPatologicos' },
+  { pdfField: 'Antecedentes_Gineco_Obstetricos', hcKey: 'antecedentesGinecoObstetricos' },
+  { pdfField: 'Antecedentes_Perinatales', hcKey: 'antecedentesHeredofamiliares' },
+  { pdfField: 'Signos_y_Sintomas', hcKey: 'padecimientoActual' },
+  { pdfField: 'Inicio_Sintomas_Dia', hcKey: 'fechaIngresoDd' },
+  { pdfField: 'Inicio_Sintomas_Mes', hcKey: 'fechaIngresoMm' },
+  { pdfField: 'Inicio_Sintomas_Anio', hcKey: 'fechaIngresoYyyy' },
+  { pdfField: 'Codigo_CIE10', hcKey: 'codigoCie10' },
+  { pdfField: 'Diagnostico', hcKey: 'diagnostico' },
+  { pdfField: 'Dx_Dia', hcKey: 'fechaIngresoDd' },
+  { pdfField: 'Dx_Mes', hcKey: 'fechaIngresoMm' },
+  { pdfField: 'Dx_Anio', hcKey: 'fechaIngresoYyyy' },
+  { pdfField: 'Estudios_Laboratorio_Gabinete', hcKey: 'estudiosAuxiliares' },
   { pdfField: 'Tratamiento', hcKey: 'tratamientoPlan' },
+  { pdfField: 'Tx_Inicio_Dia', hcKey: 'fechaIngresoDd' },
+  { pdfField: 'Tx_Inicio_Mes', hcKey: 'fechaIngresoMm' },
+  { pdfField: 'Tx_Inicio_Anio', hcKey: 'fechaIngresoYyyy' },
   { pdfField: 'Complicaciones', hcKey: 'pronostico' },
-  { pdfField: 'Text1', hcKey: 'estudiosAuxiliares' },
-  { pdfField: 'Apellido Paterno, Materno y Nombre', hcKey: 'medicoNombre' },
-  { pdfField: 'Código Profesional', hcKey: 'medicoCedula' },
-  { pdfField: 'Especialidad', hcKey: 'medicoEspecialidad' },
-  { pdfField: 'Nombre del Hospital', hcKey: 'hospital' },
-  { pdfField: 'Lugar y Fecha', hcKey: 'lugarFecha' },
+  { pdfField: 'Nombre_Hospital', hcKey: 'hospital' },
+  { pdfField: 'Medico_Nombre', hcKey: 'medicoNombre' },
+  { pdfField: 'Medico_Especialidad', hcKey: 'medicoEspecialidad' },
+  { pdfField: 'Medico_Codigo_Profesional', hcKey: 'medicoCedula' },
+  { pdfField: 'Medico_Telefono', hcKey: 'medicoTelefono' },
+  { pdfField: 'Medico_Email', hcKey: 'medicoEmail' },
+  { pdfField: 'Firma_Medico', hcKey: 'medicoNombre' },
+  { pdfField: 'Lugar_y_Fecha', hcKey: 'lugarFecha' },
 ];
 
 export const PEMEX_FIELD_MAP: PdfFieldBinding[] = [

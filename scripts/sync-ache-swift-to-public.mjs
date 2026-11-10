@@ -19,6 +19,7 @@ const filesToSync = [
   'medicos-catalog.js',
   'session-profile.js',
   'hc-ped-rn.js',
+  'ache-custom-dialogs.js',
   'ache-AlertSystem.js',
   'brand-logos.js',
   'theme-tokens.css',
@@ -31,6 +32,9 @@ const filesToSync = [
   'ipas-engine.js',
   'swifts-clinical-core.js',
   'boot-idle.js',
+  'ache_form.html',
+  'public/pdfs/chubb_informe.pdf',
+  'assets/chubb_informe.pdf',
 ];
 
 fs.mkdirSync(publicAcheDir, { recursive: true });
@@ -41,10 +45,12 @@ for (const file of filesToSync) {
   if (fs.existsSync(src)) {
     // 1. Copy to public/ache-swift
     const dest1 = path.join(publicAcheDir, file);
+    fs.mkdirSync(path.dirname(dest1), { recursive: true });
     fs.copyFileSync(src, dest1);
 
     // 2. Copy to public/ache-swift-his (for files other than index.html which injects his-bridge.js)
     const dest2 = path.join(publicAcheHisDir, file);
+    fs.mkdirSync(path.dirname(dest2), { recursive: true });
     if (file === 'index.html') {
       let content = fs.readFileSync(src, 'utf8');
       if (!content.includes('his-bridge.js')) {

@@ -172,9 +172,18 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
             </select>
           </div>
         </div>
-        <div className="grid g2" id="chubb_extra" style={{ display: isChubb ? 'grid' : 'none' }}>
+        <div className="grid g3" id="chubb_extra" style={{ display: isChubb ? 'grid' : 'none', marginTop: '6px' }}>
+          <div className="field"><label>Causa de atención</label>
+            <select name="causa_atencion_chubb" value={localData.causa_atencion_chubb || ''} onChange={e => handleLocalChange('causa_atencion_chubb', e.target.value)}>
+              <option value="">—</option>
+              <option value="embarazo">Embarazo</option>
+              <option value="enfermedad">Enfermedad</option>
+              <option value="accidente">Accidente</option>
+            </select>
+          </div>
           <div className="field"><label>Tipo de padecimiento</label>
             <select name="tipo_padecimiento" value={localData.tipo_padecimiento || ''} onChange={e => handleLocalChange('tipo_padecimiento', e.target.value)}>
+              <option value="">—</option>
               <option value="agudo">Agudo</option>
               <option value="cronico">Crónico</option>
               <option value="adquirido">Adquirido</option>
@@ -184,8 +193,25 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
           <div className="field"><label>Referido por otro médico</label><input name="referido" type="text" value={localData.referido || ''} onChange={e => handleLocalChange('referido', e.target.value)} /></div>
           <div className="field"><label>Código CIE-10</label><input name="cie10" type="text" placeholder="" value={localData.cie10 || ''} onChange={e => handleLocalChange('cie10', e.target.value)} /></div>
           <div className="field"><label>Relacionado con otro padecimiento</label>
-            <select name="relacionado_otro" value={localData.relacionado_otro || ''} onChange={e => handleLocalChange('relacionado_otro', e.target.value)}><option value="No">No</option><option value="si">Sí</option></select>
+            <select name="relacionado_otro" value={localData.relacionado_otro || ''} onChange={e => handleLocalChange('relacionado_otro', e.target.value)}>
+              <option value="">—</option>
+              <option value="No">No</option>
+              <option value="si">Sí</option>
+            </select>
           </div>
+          <div className="field"><label>Cuál padecimiento (si relaciona)</label><input name="relacionado_otro_cual" type="text" value={localData.relacionado_otro_cual || ''} onChange={e => handleLocalChange('relacionado_otro_cual', e.target.value)} /></div>
+          <div className="field"><label>Código CPT-4</label><input name="cpt" type="text" value={localData.cpt || ''} onChange={e => handleLocalChange('cpt', e.target.value)} /></div>
+          <div className="field"><label>Complicaciones</label><input name="complicaciones" type="text" value={localData.complicaciones || ''} onChange={e => handleLocalChange('complicaciones', e.target.value)} /></div>
+          <div className="field"><label>Incapacidad</label>
+            <select name="incapacidad_tipo" value={localData.incapacidad_tipo || ''} onChange={e => handleLocalChange('incapacidad_tipo', e.target.value)}>
+              <option value="">—</option>
+              <option value="temporal">Temporal</option>
+              <option value="permanente">Permanente</option>
+            </select>
+          </div>
+          <div className="field"><label>Inicio incapacidad</label><input name="incapacidad_inicio" type="date" value={localData.incapacidad_inicio || ''} onChange={e => handleLocalChange('incapacidad_inicio', e.target.value)} /></div>
+          <div className="field"><label>Término incapacidad</label><input name="incapacidad_termino" type="date" value={localData.incapacidad_termino || ''} onChange={e => handleLocalChange('incapacidad_termino', e.target.value)} /></div>
+          <div className="field"><label>Inicio terapias rehabilitación</label><input name="terapias_inicio" type="date" value={localData.terapias_inicio || ''} onChange={e => handleLocalChange('terapias_inicio', e.target.value)} /></div>
         </div>
         <div className="grid g3" id="pemex_extra" style={{ display: isPemex ? 'grid' : 'none', marginTop: '6px' }}>
           <div className="field"><label>Clave de Afiliación</label><input name="clave_afiliacion" type="text" placeholder="" value={localData.clave_afiliacion || ''} onChange={e => handleLocalChange('clave_afiliacion', e.target.value)} /></div>

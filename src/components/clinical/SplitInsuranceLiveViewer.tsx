@@ -1,7 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { NotaMedicaNom004 } from '../../types/nom004';
+import type { FormatTemplate, InsurerConfig } from '../../types/settings';
+import type { InsuranceTemplate } from '../../types/insuranceTemplate';
 import {
   Shield,
   Printer,
@@ -9,8 +11,8 @@ import {
   FileText,
   Eye,
   CheckCircle2,
+  AlertTriangle,
 } from '../../constants/icons';
-import { PdfExportService } from '../../services/PdfExportService';
 import {
   clinicalNameParts,
   patientSexo,
@@ -23,6 +25,14 @@ import {
 import { BRAND_NAME, BRAND_LOCATION } from '../../constants/brandMeta';
 import { openFilePreview } from '../../utils/filePreview';
 import { useInsuranceTemplates } from '../../hooks/useInsuranceTemplates';
+import { useInsurerFormats } from '../../hooks/useInsurerFormats';
+import { findInsurerForPatient } from '../../utils/insurerMatch';
+import {
+  detectBuiltinInsurerKey,
+  generateInsurerAutofillPdf,
+  normalizeInsurerKey,
+  slugInsurerKey,
+} from '../../insurance/resolveInsurerAutofill';
 import { InsuranceSheetDocument } from '../insurance/InsuranceSheetDocument';
 import { printMappedInsuranceSheet } from '../../utils/printInsuranceSheet';
 import { PenTool, Check, Minus, Plus } from 'lucide-react';
@@ -70,16 +80,22 @@ export function SplitInsuranceLiveViewer({
   nota,
   profile,
   onClose,
-  selectedAseguradora = 'qualitas',
+  selectedAseguradora = '',
   onSelectAseguradora,
 }: Props) {
-  const [activeAseg, setActiveAseg] = useState<string>(selectedAseguradora || 'qualitas');
+  const [asegOverride, setAsegOverride] = useState<{ patientId: string; value: string } | null>(null);
+  const activeAseg =
+    asegOverride && asegOverride.patientId === patient.id
+      ? asegOverride.value
+      : (selectedAseguradora || patient.aseguradora || '');
   const { templates } = useInsuranceTemplates(true);
-  const [templateId, setTemplateId] = useState<string>('');
+  const { insurers } = useInsurerFormats(true);
+  const [manualPick, setManualPick] = useState<{ patientId: string; value: string } | null>(null);
   const [viewMode, setViewMode] = useState<'form' | 'pdf'>('pdf');
-  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [pdfFilename, setPdfFilename] = useState<string>('');
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
+  const [pdfGenerationError, setPdfGenerationError] = useState<string | null>(null);
   const [pdfPageCount, setPdfPageCount] = useState<number>(0);
   const [pdfZoom, setPdfZoom] = useState<number>(1.15);
   const [filledPdfBytes, setFilledPdfBytes] = useState<Uint8Array | null>(null);
@@ -89,52 +105,158 @@ export function SplitInsuranceLiveViewer({
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pdfObjectUrlRef = useRef<string | null>(null);
-
-  const revokePdfUrl = () => {
-    if (pdfObjectUrlRef.current) {
-      URL.revokeObjectURL(pdfObjectUrlRef.current);
-      pdfObjectUrlRef.current = null;
-    }
-  };
 
   const handleAsegChange = (aseg: string) => {
-    setActiveAseg(aseg);
+    setAsegOverride({ patientId: patient.id, value: aseg });
     onSelectAseguradora?.(aseg);
   };
 
-  useEffect(() => {
-    if (!templates.length) return;
-    if (templateId && templates.some((t) => t.id === templateId)) return;
-    const n = (selectedAseguradora || activeAseg || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-    const match =
-      templates.find((t) => n.includes(t.insurerKey.replace(/-/g, ' ')) || n.includes(t.insurerKey)) ||
-      templates.find((t) => n.includes(t.name.toLowerCase())) ||
-      templates[0];
-    if (match) setTemplateId(match.id);
-  }, [templates, selectedAseguradora, activeAseg, templateId]);
-
-  const activeTemplate = templates.find((t) => t.id === templateId) ?? null;
-  const useDynamicSheet = activeTemplate?.kind === 'sheet';
-
-  const handleTemplateChange = (id: string) => {
-    setTemplateId(id);
-    const tpl = templates.find((t) => t.id === id);
-    if (tpl) handleAsegChange(tpl.insurerKey);
+  type SelectableItem = {
+    value: string;
+    label: string;
+    insurer?: InsurerConfig;
+    format?: FormatTemplate;
+    template?: InsuranceTemplate;
+    insurerName: string;
+    builtinKey?: 'qualitas' | 'chubb' | 'pemex' | null;
   };
 
-  const isQualitas =
-    activeAseg.toLowerCase().includes('qualitas') ||
-    activeAseg.toLowerCase().includes('quálitas') ||
-    activeAseg === 'qualitas';
-  const isChubb = activeAseg.toLowerCase().includes('chubb') || activeAseg === 'chubb';
-  const isPemex =
-    activeAseg.toLowerCase().includes('pemex') ||
-    activeAseg.toLowerCase().includes('amhi') ||
-    activeAseg === 'pemex';
+  const selectableItems = useMemo<SelectableItem[]>(() => {
+    const items: SelectableItem[] = [];
+    const coveredInsurerNorm = new Set<string>();
+
+    // 1. Formatos PDF subidos en Aseguradoras (hc_aseguradoras_cat)
+    for (const ins of insurers) {
+      const pdfFmts = (ins.formatos || []).filter((f) => Boolean(f.pdfUrl || f.pdfStoragePath));
+      for (const fmt of pdfFmts) {
+        coveredInsurerNorm.add(normalizeInsurerKey(ins.nombre));
+        items.push({
+          value: `fmt::${ins.id}::${fmt.id}`,
+          label: `${ins.nombre} — ${fmt.nombre}`,
+          insurer: ins,
+          format: fmt,
+          insurerName: ins.nombre,
+          builtinKey: detectBuiltinInsurerKey(ins.id || ins.nombre),
+        });
+      }
+    }
+
+    // 2. Plantillas dinámicas (insurance_templates)
+    for (const tpl of templates) {
+      const matchedIns =
+        findInsurerForPatient(tpl.insurerKey, insurers) ||
+        findInsurerForPatient(tpl.name, insurers);
+      coveredInsurerNorm.add(normalizeInsurerKey(matchedIns?.nombre || tpl.insurerKey));
+      items.push({
+        value: `tpl::${tpl.id}`,
+        label: tpl.name,
+        insurer: matchedIns,
+        template: tpl,
+        insurerName: matchedIns?.nombre || tpl.name,
+        builtinKey: detectBuiltinInsurerKey(tpl.insurerKey || tpl.name),
+      });
+    }
+
+    // 3. Aseguradoras restantes del catálogo (incluyendo recién creadas o con plantillas sin subir aún)
+    for (const ins of insurers) {
+      const norm = normalizeInsurerKey(ins.nombre);
+      if (coveredInsurerNorm.has(norm)) continue;
+      items.push({
+        value: `ins::${ins.id}`,
+        label: ins.nombre,
+        insurer: ins,
+        insurerName: ins.nombre,
+        builtinKey: detectBuiltinInsurerKey(ins.id || ins.nombre),
+      });
+    }
+
+    // 4. Oficiales integradas si no están ya listadas
+    const builtins: Array<{ key: 'qualitas' | 'chubb' | 'pemex'; label: string }> = [
+      { key: 'qualitas', label: 'Quálitas (Oficial)' },
+      { key: 'chubb', label: 'CHUBB (Oficial)' },
+      { key: 'pemex', label: 'PEMEX / AMHI (Oficial)' },
+    ];
+    for (const b of builtins) {
+      if (!items.some((it) => it.builtinKey === b.key)) {
+        items.push({
+          value: `builtin::${b.key}`,
+          label: b.label,
+          insurerName: b.label,
+          builtinKey: b.key,
+        });
+      }
+    }
+
+    return items;
+  }, [insurers, templates]);
+
+  const activeSelectionValue =
+    manualPick && manualPick.patientId === patient.id ? manualPick.value : '';
+
+  const activeItem = useMemo<SelectableItem | null>(() => {
+    if (!selectableItems.length) return null;
+    if (activeSelectionValue) {
+      const explicit = selectableItems.find((it) => it.value === activeSelectionValue);
+      if (explicit) return explicit;
+    }
+    const targetRaw = selectedAseguradora || patient.aseguradora || activeAseg || '';
+    const targetNorm = normalizeInsurerKey(targetRaw);
+    const targetSlug = slugInsurerKey(targetRaw);
+    const targetBuiltin = detectBuiltinInsurerKey(targetRaw);
+
+    let chosen: SelectableItem | undefined;
+    if (targetNorm) {
+      // Priorizar formato PDF subido para esa aseguradora
+      chosen =
+        selectableItems.find(
+          (it) =>
+            it.format &&
+            (normalizeInsurerKey(it.insurer?.nombre) === targetNorm ||
+              slugInsurerKey(it.insurer?.id) === targetSlug ||
+              (targetBuiltin && it.builtinKey === targetBuiltin)),
+        ) ??
+        selectableItems.find(
+          (it) =>
+            it.template &&
+            (slugInsurerKey(it.template.insurerKey) === targetSlug ||
+              normalizeInsurerKey(it.insurer?.nombre) === targetNorm ||
+              (targetBuiltin && it.builtinKey === targetBuiltin)),
+        ) ??
+        selectableItems.find(
+          (it) =>
+            normalizeInsurerKey(it.insurerName) === targetNorm ||
+            (targetBuiltin && it.builtinKey === targetBuiltin) ||
+            (targetNorm.length >= 3 && normalizeInsurerKey(it.insurerName).includes(targetNorm)),
+        );
+    }
+    return (
+      chosen ??
+      selectableItems.find((it) => it.format && (it.format.fieldMap || []).length > 0) ??
+      selectableItems.find((it) => Boolean(it.format || it.template || it.builtinKey)) ??
+      selectableItems[0] ??
+      null
+    );
+  }, [selectableItems, activeSelectionValue, selectedAseguradora, patient.aseguradora, activeAseg]);
+
+  const activeTemplate = activeItem?.template ?? null;
+  const activeInsurer = activeItem?.insurer;
+  const activeFormat = activeItem?.format;
+  const activeInsurerLabel = activeItem?.insurerName || activeAseg || 'Aseguradora';
+  const useDynamicSheet = activeTemplate?.kind === 'sheet';
+
+  const handleTemplateChange = (val: string) => {
+    setManualPick({ patientId: patient.id, value: val });
+    const picked = selectableItems.find((it) => it.value === val);
+    if (picked) {
+      handleAsegChange(picked.template?.insurerKey || picked.insurer?.id || picked.insurerName);
+    }
+  };
+
+  const resolvedBuiltin =
+    activeItem?.builtinKey ?? detectBuiltinInsurerKey(activeInsurerLabel || activeAseg);
+  const isQualitas = resolvedBuiltin === 'qualitas';
+  const isChubb = resolvedBuiltin === 'chubb';
+  const isPemex = resolvedBuiltin === 'pemex';
 
   // Sincronización precisa de datos de identidad y siniestro
   const fromPatient = clinicalNameParts(patient);
@@ -206,83 +328,74 @@ export function SplitInsuranceLiveViewer({
     'Reposo relativo, vigilancia y seguimiento médico.';
 
 
-  // Generación reactiva del PDF oficial para modo vista previa en vivo
+  // Generación reactiva del PDF oficial para modo vista previa en vivo (universal por aseguradora)
   useEffect(() => {
-    if (viewMode !== 'pdf' || useDynamicSheet) return;
+    if (viewMode !== 'pdf' || useDynamicSheet || !activeItem) return;
 
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
 
+    let cancelled = false;
     debounceTimerRef.current = setTimeout(async () => {
       try {
         setIsPdfGenerating(true);
+        setPdfGenerationError(null);
         const pWithHc: Patient = {
           ...patient,
           historiaClinicaNom004: nota,
         };
 
-        const templateType: 'pemex' | 'chubb' | 'qualitas' = isPemex ? 'pemex' : isChubb ? 'chubb' : 'qualitas';
-        const templateUrl =
-          templateType === 'pemex'
-            ? '/pdfs/pemex_informe.pdf'
-            : templateType === 'chubb'
-              ? '/pdfs/chubb_informe.pdf'
-              : '/pdfs/qualitas_informe.pdf';
+        const res = await generateInsurerAutofillPdf({
+          patient: pWithHc,
+          nota,
+          profile,
+          insurer: activeInsurer,
+          insurerName: activeInsurerLabel,
+          activeFormat,
+          templates,
+          requestedTemplate: activeTemplate,
+          signatureDataUrl: capturedSignature,
+          builtinKeyHint: resolvedBuiltin,
+        });
 
-        const res = await fetch(templateUrl);
-        if (!res.ok) {
-          throw new Error(`No se pudo cargar la plantilla oficial ${templateUrl}`);
-        }
-        const pdfBytes = await res.arrayBuffer();
-
-        let filledBytes: Uint8Array;
-        const { fillBuiltinInsurerPdf } = await import('../../insurance/fillInsurerPdf');
-        filledBytes = await fillBuiltinInsurerPdf(templateType, pdfBytes, pWithHc, profile, nota);
-
-        // Estampar firma digital si se ha capturado
-        if (capturedSignature && capturedSignature.startsWith('data:image/')) {
-          try {
-            const { PDFDocument } = await import('pdf-lib');
-            const sigDoc = await PDFDocument.load(filledBytes, { ignoreEncryption: true });
-            const pngImage = await sigDoc.embedPng(capturedSignature);
-            const pages = sigDoc.getPages();
-            const lastPage = pages[pages.length - 1];
-            if (lastPage) {
-              const { width } = lastPage.getSize();
-              lastPage.drawImage(pngImage, {
-                x: width - 190,
-                y: 42,
-                width: 130,
-                height: 45,
-              });
-              filledBytes = await sigDoc.save();
-            }
-          } catch (sigErr) {
-            console.warn('Error estampando firma en visor en vivo:', sigErr);
-          }
-        }
-
-        setFilledPdfBytes(filledBytes);
-        const blob = new Blob([filledBytes as BlobPart], { type: 'application/pdf' });
-        revokePdfUrl();
-        const objectUrl = URL.createObjectURL(blob);
-        pdfObjectUrlRef.current = objectUrl;
+        if (cancelled) return;
+        setFilledPdfBytes(res.bytes);
+        setPdfFilename(res.filename);
+        const blob = new Blob([res.bytes as BlobPart], { type: 'application/pdf' });
         setPdfBlob(blob);
-        setPdfBlobUrl(objectUrl);
       } catch (e) {
-        console.warn('Error generando visor de informe original en vivo:', e);
-        revokePdfUrl();
+        if (cancelled) return;
+        console.warn('No se pudo autogenerar la vista previa PDF en vivo:', e);
         setPdfBlob(null);
-        setPdfBlobUrl(null);
         setFilledPdfBytes(null);
+        setPdfGenerationError(
+          e instanceof Error
+            ? e.message
+            : `No hay un formato PDF con campos mapeados para ${activeInsurerLabel}.`,
+        );
       } finally {
-        setIsPdfGenerating(false);
+        if (!cancelled) setIsPdfGenerating(false);
       }
     }, 350);
 
     return () => {
+      cancelled = true;
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
-  }, [viewMode, useDynamicSheet, activeAseg, patient, nota, profile, isChubb, isQualitas, capturedSignature]);
+  }, [
+    viewMode,
+    useDynamicSheet,
+    activeItem,
+    activeInsurer,
+    activeInsurerLabel,
+    activeFormat,
+    activeTemplate,
+    templates,
+    resolvedBuiltin,
+    patient,
+    nota,
+    profile,
+    capturedSignature,
+  ]);
 
   // Renderizado reactivo a canvas vía PDF.js sobre el contenedor siempre montado
   useEffect(() => {
@@ -316,25 +429,44 @@ export function SplitInsuranceLiveViewer({
     };
   }, [filledPdfBytes, pdfZoom, viewMode]);
 
-  useEffect(() => () => revokePdfUrl(), []);
-
   const handleExportPdf = async () => {
     if (activeTemplate?.kind === 'sheet') {
       printMappedInsuranceSheet(activeTemplate, patient, profile, nota);
       return;
     }
-    const key = `${activeTemplate?.insurerKey || ''} ${activeTemplate?.pdfUrl || ''} ${activeAseg}`.toLowerCase();
     const pWithHc: Patient = { ...patient, historiaClinicaNom004: nota };
-    if (key.includes('chubb')) {
-      await PdfExportService.generateAndOpenPdf(pWithHc, 'chubb', profile, capturedSignature);
+    try {
+      const res = await generateInsurerAutofillPdf({
+        patient: pWithHc,
+        nota,
+        profile,
+        insurer: activeInsurer,
+        insurerName: activeInsurerLabel,
+        activeFormat,
+        templates,
+        requestedTemplate: activeTemplate,
+        signatureDataUrl: capturedSignature,
+        builtinKeyHint: resolvedBuiltin,
+      });
+      openFilePreview({
+        blob: new Blob([res.bytes as BlobPart], { type: 'application/pdf' }),
+        filename: res.filename,
+        title: `Informe Oficial ${res.insurerLabel} — ${patient.nombre || 'Paciente'}`,
+      });
       return;
+    } catch (err) {
+      if (
+        !activeFormat &&
+        !(activeTemplate?.kind === 'pdf' && (activeTemplate.pdfUrl || activeTemplate.pdfStoragePath))
+      ) {
+        const { generateInformeHospitalarioPdf } = await import('../../utils/informeAcheSwiftParity');
+        await generateInformeHospitalarioPdf(pWithHc, nota, profile);
+        return;
+      }
+      setPdfGenerationError(
+        err instanceof Error ? err.message : 'No se pudo exportar el PDF de esta aseguradora.',
+      );
     }
-    if (key.includes('qualitas') || key.includes('quálitas')) {
-      await PdfExportService.generateAndOpenPdf(pWithHc, 'qualitas', profile, capturedSignature);
-      return;
-    }
-    const { previewOrDownloadInformeAseguradora } = await import('../../utils/informeAcheSwiftParity');
-    await previewOrDownloadInformeAseguradora(patient, nota, profile);
   };
 
   return (
@@ -355,29 +487,16 @@ export function SplitInsuranceLiveViewer({
 
         <div className="flex items-center gap-1.5 shrink-0">
           <select
-            value={templateId || activeAseg}
+            value={activeItem?.value || ''}
             onChange={(e) => handleTemplateChange(e.target.value)}
             className="bg-blue-950/90 text-cyan-200 border border-cyan-700/60 rounded px-2 py-1 text-xs font-bold focus:outline-none cursor-pointer max-w-[14rem]"
             aria-label="Seleccionar formato de aseguradora"
           >
-            {templates.length > 0
-              ? templates.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {tpl.name}
-                  </option>
-                ))
-              : (
-                <>
-                  <option value="qualitas">Quálitas</option>
-                  <option value="chubb">CHUBB Seguros</option>
-                  <option value="general-seguros">General de Seguros</option>
-                  <option value="convenio-laser">Convenio Láser</option>
-                  <option value="convenio-farms">Convenio Farms LLC</option>
-                  <option value="mapfre">MAPFRE</option>
-                  <option value="particular">Particular</option>
-                  <option value="consultas-privadas">Consultas privadas</option>
-                </>
-              )}
+            {selectableItems.map((it) => (
+              <option key={it.value} value={it.value}>
+                {it.label}
+              </option>
+            ))}
           </select>
 
           {/* Toggle entre Formato Réplica y Visor de PDF Original Rellenado */}
@@ -471,13 +590,15 @@ export function SplitInsuranceLiveViewer({
         <span className="text-[10px] text-slate-400 shrink-0 font-mono">
           {activeTemplate
             ? `${activeTemplate.kind === 'sheet' ? 'Hoja' : 'PDF'}: ${activeTemplate.name}`
-            : isPemex
-              ? 'Plantilla: PEMEX / AMHI 3 páginas'
-              : isQualitas
-                ? 'Plantilla: Quálitas 42 campos'
-                : isChubb
-                  ? 'Plantilla: CHUBB 2 páginas'
-                  : 'Plantilla genérica'}
+            : activeFormat
+              ? `PDF: ${activeFormat.nombre}`
+              : isPemex
+                ? 'Plantilla: PEMEX / AMHI 3 páginas'
+                : isQualitas
+                  ? 'Plantilla: Quálitas 42 campos'
+                  : isChubb
+                    ? 'Plantilla: CHUBB 1 página (2026)'
+                    : `Informe: ${activeInsurerLabel}`}
         </span>
       </div>
 
@@ -491,9 +612,9 @@ export function SplitInsuranceLiveViewer({
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-800 border-b border-slate-700 text-xs">
               <div className="flex items-center gap-2 text-slate-300">
                 <span className="font-bold text-cyan-400">
-                  {isPemex ? 'PEMEX / AMHI Formato Oficial Rellenado' : isChubb ? 'CHUBB Formato Oficial Rellenado' : 'Quálitas Formato Oficial Rellenado'}
+                  {activeInsurerLabel} — Formato Oficial Rellenado
                 </span>
-                {pdfPageCount > 0 && (
+                {pdfPageCount > 0 && !pdfGenerationError && (
                   <span className="text-[11px] text-slate-400">
                     ({pdfPageCount} {pdfPageCount === 1 ? 'pág.' : 'págs.'})
                   </span>
@@ -529,14 +650,16 @@ export function SplitInsuranceLiveViewer({
                   100%
                 </button>
 
-                {pdfBlob && (
+                {pdfBlob && !pdfGenerationError && (
                   <button
                     type="button"
                     onClick={() =>
                       openFilePreview({
                         blob: pdfBlob,
-                        filename: `${patient.nombre || 'Paciente'} - ${isPemex ? 'Informe_PEMEX' : isChubb ? 'Informe_CHUBB' : 'Informe_Qualitas'}.pdf`,
-                        title: `Informe Oficial ${isPemex ? 'PEMEX' : isChubb ? 'CHUBB' : 'Quálitas'} — ${patient.nombre || 'Paciente'}`,
+                        filename:
+                          pdfFilename ||
+                          `${patient.nombre || 'Paciente'} - Informe_${slugInsurerKey(activeInsurerLabel) || 'aseguradora'}.pdf`,
+                        title: `Informe Oficial ${activeInsurerLabel} — ${patient.nombre || 'Paciente'}`,
                       })
                     }
                     className="ml-2 px-2.5 py-0.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center gap-1 shadow-xs"
@@ -551,27 +674,52 @@ export function SplitInsuranceLiveViewer({
 
             <div className="flex-1 overflow-y-auto p-3 flex flex-col items-center relative">
               {/* Spinner inicial si se está generando el PDF y aún no hay documento */}
-              {(isPdfGenerating || isRenderingCanvas) && !pdfBlob && (
+              {(isPdfGenerating || isRenderingCanvas) && !pdfBlob && !pdfGenerationError && (
                 <div className="text-center text-cyan-300 space-y-3 my-auto py-16">
                   <div className="w-9 h-9 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
                   <p className="text-xs font-bold">Rellenando documento oficial con la historia clínica en vivo...</p>
                 </div>
               )}
-              {isRenderingCanvas && pdfBlob && (
+              {pdfGenerationError && (
+                <div className="my-auto max-w-md rounded-xl border border-amber-500/50 bg-amber-950/60 p-4 text-amber-100 space-y-2.5 text-center">
+                  <AlertTriangle className="w-6 h-6 text-amber-400 mx-auto" />
+                  <p className="text-xs font-bold">Autollenado PDF pendiente de asignación</p>
+                  <p className="text-[11px] leading-relaxed text-amber-200/90">{pdfGenerationError}</p>
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('form')}
+                      className="px-3 py-1.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold"
+                    >
+                      Ver vista réplica del informe
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleExportPdf()}
+                      className="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold"
+                    >
+                      Exportar formato hospitalario
+                    </button>
+                  </div>
+                </div>
+              )}
+              {isRenderingCanvas && pdfBlob && !pdfGenerationError && (
                 <div className="absolute top-2 right-2 z-20 bg-cyan-950/90 text-cyan-300 text-[10px] font-bold px-2 py-1 rounded border border-cyan-500/40 flex items-center gap-1.5 shadow-md">
                   <div className="w-3 h-3 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
                   <span>Actualizando lienzo...</span>
                 </div>
               )}
-              {canvasRenderError && (
+              {canvasRenderError && !pdfGenerationError && (
                 <div className="p-3 my-2 bg-amber-950/60 border border-amber-600/50 rounded text-amber-200 text-xs text-center max-w-sm">
                   {canvasRenderError}
                 </div>
               )}
-              <div
-                ref={pdfCanvasContainerRef}
-                className="w-full flex flex-col items-center gap-4 transition-all"
-              />
+              {!pdfGenerationError && (
+                <div
+                  ref={pdfCanvasContainerRef}
+                  className="w-full flex flex-col items-center gap-4 transition-all"
+                />
+              )}
             </div>
           </div>
         ) : isQualitas ? (
@@ -832,127 +980,342 @@ export function SplitInsuranceLiveViewer({
               </div>
             </div>
           </div>
+        ) : isChubb ? (
+          /* ========================================================================= */
+          /* RÉPLICA 1:1 DEL FORMATO OFICIAL DE CHUBB SEGUROS MÉXICO 2026 (1 página)  */
+          /* ========================================================================= */
+          (() => {
+            const sin = nota?.siniestro;
+            const bag = (patient?.acheSwift?.data || {}) as Record<string, unknown>;
+            const isMale = sexo === 'M' || safeString(nota?.demograficos?.genero).toLowerCase() === 'masculino';
+            const ocupacionChubb = safeString(nota?.demograficos?.ocupacion || patient?.ocupacion || bag.ocupacion);
+            const causaExp = safeString(sin?.causaAtencion || bag.causa_atencion_chubb).toLowerCase();
+            const causaBag = `${motivoStr} ${diagnosticoTexto} ${padecimientoStr} ${safeString(sin?.cinematica)}`.toLowerCase();
+            const isCausaEmb = /embaraz/.test(causaExp) || (!causaExp && /embaraz|gesta|puerper|parto|cesárea|cesarea|obstét/.test(causaBag));
+            const isCausaAcc = !isCausaEmb && (/acciden/.test(causaExp) || (!causaExp && Boolean(safeString(sin?.cinematica) || /accident|choque|colisi|atropell|volcad|caída|caida|traumat|esguince|fractura|contusi|herida|lesión|lesion/.test(causaBag))));
+            const isCausaEnf = !isCausaEmb && !isCausaAcc && (/enferm/.test(causaExp) || Boolean(causaBag.trim()));
+            const referidoRaw = safeString(sin?.referido || bag.referido);
+            const referidoIsNo = /^(no|neg|negado|ninguno)$/i.test(referidoRaw);
+            const referidoIsSi = Boolean(referidoRaw) && !referidoIsNo;
+            const tipoPad = safeString(sin?.tipoPadecimiento || bag.tipo_padecimiento).toLowerCase();
+            const relOtro = safeString(sin?.relacionadoOtro || bag.relacionado_otro);
+            const relCual = safeString(sin?.relacionadoOtroCual || bag.relacionado_otro_cual);
+            const cptChubb = safeString(sin?.cpt || bag.cpt);
+            const compChubb = safeString(sin?.complicaciones || bag.complicaciones);
+            const incTipo = safeString(sin?.incapacidadTipo || bag.incapacidad_tipo);
+            const incIni = safeString(sin?.incapacidadInicio || bag.incapacidad_inicio);
+            const incTer = safeString(sin?.incapacidadTermino || bag.incapacidad_termino);
+            const terIni = safeString(sin?.terapiasInicio || bag.terapias_inicio);
+            const goChubb = isMale ? '' : safeString(nota?.antecedentesGinecoObstetricos);
+            const ped = nota?.pediatrico;
+            const perinatalesChubb = ped
+              ? [
+                  ['Gesta', ped.gesta],
+                  ['CPN', ped.cpn],
+                  ['SDG', ped.semanasGestacion],
+                  ['Parto', ped.tipoParto],
+                  ['APGAR', ped.apgar],
+                ]
+                  .filter(([, v]) => safeString(v))
+                  .map(([k, v]) => `${k}: ${safeString(v)}`)
+                  .join(' · ')
+              : '';
+            const stays = (patient?.hospitalizaciones || []).filter((h) => !h.ambulatorio && h.fechaIngreso);
+            const latestStay = [...stays].sort((a, b) => String(b.fechaIngreso).localeCompare(String(a.fechaIngreso)))[0];
+            const lugarFechaStr = [BRAND_LOCATION, new Date().toLocaleDateString('es-MX')].filter(Boolean).join(', ');
+            const hasDx = Boolean(diagnosticoTexto && diagnosticoTexto !== 'Diagnóstico en estudio') || Boolean(rawCie);
+            const hasPlan = Boolean(safeString(nota?.tratamientoPlan));
+
+            return (
+              <div className="max-w-[760px] mx-auto bg-white text-slate-900 shadow-2xl rounded-sm border-2 border-slate-400 p-4 sm:p-5 text-[10px] leading-tight space-y-2.5 font-sans">
+                {/* Header Chubb 2026 */}
+                <div className="flex items-center justify-between border-b-2 border-[#0B2F64] pb-2">
+                  <div>
+                    <div className="text-xl font-black tracking-widest text-[#0B2F64] font-sans">CHUBB</div>
+                    <div className="text-[8.5px] text-slate-500">Chubb Seguros México, S.A. · Autos / Accidentes Personales</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-black uppercase text-slate-900">Informe Médico (2026)</div>
+                    <div className="text-[8.5px] text-slate-500">
+                      {nPoliza ? `Póliza: ${nPoliza}` : ''}{nPoliza && nSiniestro ? ' · ' : ''}{nSiniestro ? `Siniestro: ${nSiniestro}` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 1. Ficha de Identificación */}
+                <div className="space-y-1">
+                  <div className="bg-[#0B2F64] text-white font-bold text-[9px] px-2 py-0.5 uppercase tracking-wider">
+                    Ficha de Identificación y Causa de Atención
+                  </div>
+                  <div className="border border-slate-300 p-1.5 grid grid-cols-4 gap-2 text-[9px]">
+                    <div>
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Apellidos del Paciente</span>
+                      <span className="font-bold uppercase text-slate-900">{[parsedName.apellidoPaterno, parsedName.apellidoMaterno].filter(Boolean).join(' ') || '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Nombre(s)</span>
+                      <span className="font-bold uppercase text-slate-900">{parsedName.nombres || '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Edad / Sexo</span>
+                      <span className="font-bold text-slate-900">{patient.edad ? `${patient.edad} años` : '—'} · {sexo || '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Ocupación</span>
+                      <span className="font-semibold text-slate-900">{ocupacionChubb || '—'}</span>
+                    </div>
+                    <div className="col-span-2 border-t border-slate-200 pt-1">
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Causa de Atención</span>
+                      <span className="font-semibold text-slate-900">
+                        {isCausaEmb ? '[X] Embarazo' : isCausaAcc ? '[X] Accidente' : isCausaEnf ? '[X] Enfermedad' : 'Sin seleccionar'}
+                      </span>
+                    </div>
+                    <div className="col-span-2 border-t border-slate-200 pt-1">
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Referido por otro Médico</span>
+                      <span className="font-semibold text-slate-900">
+                        {referidoIsSi ? `Sí — ${referidoRaw}` : referidoIsNo ? 'No' : '—'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Historia Clínica */}
+                <div className="space-y-1">
+                  <div className="bg-[#0B2F64] text-white font-bold text-[9px] px-2 py-0.5 uppercase tracking-wider">
+                    Antecedentes Clínicos
+                  </div>
+                  <div className="border border-slate-300 p-1.5 grid grid-cols-2 gap-2 text-[9px]">
+                    <div className="border-r border-slate-200 pr-2">
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Antecedentes Patológicos</span>
+                      <p className="text-slate-800 mt-0.5">{safeString(nota?.antecedentesPersonalesPatologicos) || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Antecedentes No Patológicos</span>
+                      <p className="text-slate-800 mt-0.5">{safeString(nota?.antecedentesPersonalesNoPatologicos) || '—'}</p>
+                    </div>
+                    <div className="border-r border-slate-200 border-t pt-1 pr-2">
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Antecedentes Gineco-Obstétricos</span>
+                      <p className="text-slate-800 mt-0.5">{goChubb || '—'}</p>
+                    </div>
+                    <div className="border-t pt-1">
+                      <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Antecedentes Perinatales</span>
+                      <p className="text-slate-800 mt-0.5">{perinatalesChubb || '—'}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Padecimiento Actual y Diagnóstico */}
+                <div className="space-y-1">
+                  <div className="bg-[#0B2F64] text-white font-bold text-[9px] px-2 py-0.5 uppercase tracking-wider">
+                    Padecimiento Actual, Diagnóstico y Estudios
+                  </div>
+                  <div className="border border-slate-300 p-1.5 space-y-1.5 text-[9px]">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[7.5px] text-slate-500 uppercase font-bold">Signos y Síntomas</span>
+                        <span className="text-[8px] text-slate-600">Inicio: {atencion.dd}/{atencion.mm}/{atencion.yyyy}</span>
+                      </div>
+                      <p className="text-slate-900 whitespace-pre-wrap bg-slate-50 p-1.5 rounded-xs border border-slate-200 mt-0.5">
+                        {resumenQualitas}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2 border-t border-slate-200 pt-1">
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Código CIE-10</span>
+                        <span className="font-mono font-bold text-[#0B2F64]">{rawCie || '—'}</span>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Diagnóstico</span>
+                        <span className="font-bold text-slate-900">{diagnosticoTexto}</span>
+                      </div>
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Fecha Dx / Tipo</span>
+                        <span className="text-slate-800">
+                          {hasDx ? `${atencion.dd}/${atencion.mm}/${atencion.yyyy}` : '—'}{tipoPad ? ` · ${tipoPad}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-1">
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Relacionado con otro padecimiento</span>
+                        <span className="text-slate-800">
+                          {relOtro ? `${relOtro}${relCual ? ` — ${relCual}` : ''}` : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Estudios de Laboratorio y Gabinete</span>
+                        <span className="text-slate-800">{auxiliaresStr || '—'}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Tratamiento, Incapacidad y Hospitalización */}
+                <div className="space-y-1">
+                  <div className="bg-[#0B2F64] text-white font-bold text-[9px] px-2 py-0.5 uppercase tracking-wider">
+                    Tratamiento, Complicaciones e Incapacidad / Hospitalización
+                  </div>
+                  <div className="border border-slate-300 p-1.5 space-y-1.5 text-[9px]">
+                    <div className="grid grid-cols-4 gap-2">
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Código CPT-4</span>
+                        <span className="font-mono font-bold text-slate-900">{cptChubb || '—'}</span>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Tratamiento</span>
+                        <p className="text-slate-900 whitespace-pre-wrap">{planTexto}</p>
+                      </div>
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Inicio Tx</span>
+                        <span className="text-slate-800">{hasPlan ? `${atencion.dd}/${atencion.mm}/${atencion.yyyy}` : '—'}</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-1">
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Complicaciones</span>
+                        <span className="text-slate-800">{compChubb || '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Incapacidad / Terapias</span>
+                        <span className="text-slate-800">
+                          {incTipo || incIni || incTer || terIni
+                            ? [incTipo, incIni && `Del ${incIni}`, incTer && `al ${incTer}`, terIni && `Terapias: ${terIni}`].filter(Boolean).join(' ')
+                            : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Hospitalización</span>
+                        <span className="text-slate-800">
+                          {latestStay
+                            ? `${BRAND_NAME} (${String(latestStay.fechaIngreso).slice(0, 16).replace('T', ' ')}${latestStay.fechaEgreso ? ` → ${String(latestStay.fechaEgreso).slice(0, 16).replace('T', ' ')}` : ''})`
+                            : patient?.estado === 'Hospitalizado'
+                              ? BRAND_NAME
+                              : 'Ambulatorio'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. Datos Generales del Médico Tratante y Firmas */}
+                <div className="space-y-1">
+                  <div className="bg-[#0B2F64] text-white font-bold text-[9px] px-2 py-0.5 uppercase tracking-wider">
+                    Médico Tratante y Firmas
+                  </div>
+                  <div className="border border-slate-300 p-2 text-[9px] space-y-2">
+                    <div className="grid grid-cols-4 gap-2">
+                      <div className="col-span-2">
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Nombre del Médico</span>
+                        <span className="font-bold text-slate-900 uppercase">{medico.nombre}</span>
+                      </div>
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Especialidad / Cédula</span>
+                        <span className="font-semibold text-slate-900">{medico.especialidad} · {medico.cedula || '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[7.5px] text-slate-500 uppercase block font-bold">RFC / Teléfono / Email</span>
+                        <span className="text-slate-800">{[profile?.rfc, profile?.telefono, profile?.celular, profile?.email].filter(Boolean).join(' · ') || '—'}</span>
+                      </div>
+                    </div>
+                    <div className="text-[8.5px] text-slate-600 border-t border-slate-200 pt-1">
+                      Hospital: {BRAND_NAME} · Lugar y Fecha: {lugarFechaStr}
+                    </div>
+                    <div className="grid grid-cols-2 gap-6 pt-3">
+                      <div className="text-center border-t border-slate-400 pt-1">
+                        <div className="h-7" />
+                        <span className="text-[8px] text-slate-500 uppercase font-bold block">Firma del Paciente</span>
+                      </div>
+                      <div className="text-center border-t border-slate-400 pt-1 flex flex-col items-center">
+                        {capturedSignature ? (
+                          <img src={capturedSignature} alt="Firma Médico" className="h-9 max-w-[140px] object-contain mb-0.5" />
+                        ) : (
+                          <div className="h-7" />
+                        )}
+                        <span className="text-[8px] text-slate-500 uppercase font-bold block">Firma del Médico Tratante</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()
         ) : (
           /* ========================================================================= */
-          /* RÉPLICA 1:1 DEL FORMATO OFICIAL DE CHUBB SEGUROS MÉXICO (Informe Médico)   */
+          /* RÉPLICA GENÉRICA PARA CUALQUIER ASEGURADORA / CONVENIO / FORMATO          */
           /* ========================================================================= */
           <div className="max-w-[760px] mx-auto bg-white text-slate-900 shadow-2xl rounded-sm border-2 border-slate-400 p-4 sm:p-6 text-[10.5px] leading-tight space-y-3 font-sans">
-            {/* Header Chubb */}
-            <div className="flex items-center justify-between border-b-2 border-[#D97706] pb-2">
-              <div className="text-2xl font-black tracking-widest text-[#B45309] font-sans">
-                CHUBB
+            <div className="flex items-center justify-between border-b-2 border-[#0B2F64] pb-2">
+              <div>
+                <div className="text-base font-black uppercase text-[#0B2F64]">{activeInsurerLabel}</div>
+                <div className="text-[8.5px] text-slate-500 font-semibold">{BRAND_NAME}</div>
               </div>
               <div className="text-right">
-                <div className="text-sm font-black uppercase text-slate-900">Informe Médico</div>
-                <div className="text-[8.5px] text-slate-500">Chubb Seguros México, S.A.</div>
-              </div>
-            </div>
-
-            {/* Ficha de Identificación Chubb */}
-            <div className="space-y-1">
-              <div className="bg-[#D97706] text-white font-bold text-[9.5px] px-2 py-0.5 uppercase tracking-wider">
-                Ficha Identificación
-              </div>
-              <div className="border border-slate-300 p-1.5 grid grid-cols-4 gap-2 text-[9.5px]">
-                <div className="col-span-2">
-                  <span className="text-[8px] text-slate-500 uppercase block font-bold">Apellidos del Paciente</span>
-                  <span className="font-bold uppercase text-slate-900">{[parsedName.apellidoPaterno, parsedName.apellidoMaterno].filter(Boolean).join(' ') || '—'}</span>
-                </div>
-                <div>
-                  <span className="text-[8px] text-slate-500 uppercase block font-bold">Nombre (s)</span>
-                  <span className="font-bold uppercase text-slate-900">{parsedName.nombres || '—'}</span>
-                </div>
-                <div>
-                  <span className="text-[8px] text-slate-500 uppercase block font-bold">Edad / Sexo</span>
-                  <span className="font-bold text-slate-900">{patient.edad ? `${patient.edad} AÑOS` : '—'} · {sexo}</span>
+                <div className="text-xs font-black uppercase text-slate-900">Informe Médico de Aseguradora</div>
+                <div className="text-[8.5px] text-slate-500">
+                  {today.dd} / {today.mm} / {today.yyyy}
                 </div>
               </div>
             </div>
 
-            {/* Historia Clínica Chubb */}
-            <div className="space-y-1">
-              <div className="bg-[#D97706] text-white font-bold text-[9.5px] px-2 py-0.5 uppercase tracking-wider">
-                Historia Clínica (Importante Especificar el Tiempo de Evolución)
+            <div className="grid grid-cols-4 gap-1.5 text-[9.5px]">
+              <div className="border border-slate-300 p-1.5 bg-slate-50">
+                <span className="text-[8px] text-slate-500 uppercase block font-bold">Póliza</span>
+                <span className="font-mono font-bold">{nPoliza || '—'}</span>
               </div>
-              <div className="border border-slate-300 p-1.5 grid grid-cols-2 gap-2 text-[9.5px]">
-                <div className="border-r border-slate-200 pr-2">
-                  <span className="text-[8px] text-slate-500 uppercase block font-bold">Antecedentes Personales Patológicos</span>
-                  <p className="text-[9px] text-slate-800 mt-0.5">{safeString(nota?.antecedentesPersonalesPatologicos) || 'Interrogados y negados.'}</p>
-                </div>
-                <div>
-                  <span className="text-[8px] text-slate-500 uppercase block font-bold">Antecedentes Personales no Patológicos</span>
-                  <p className="text-[9px] text-slate-800 mt-0.5">{safeString(nota?.antecedentesPersonalesNoPatologicos) || 'Interrogados y negados.'}</p>
-                </div>
+              <div className="border border-slate-300 p-1.5 bg-slate-50">
+                <span className="text-[8px] text-slate-500 uppercase block font-bold">Siniestro</span>
+                <span className="font-mono font-bold">{nSiniestro || '—'}</span>
               </div>
-            </div>
-
-            {/* Padecimiento Actual Chubb */}
-            <div className="space-y-1">
-              <div className="bg-[#D97706] text-white font-bold text-[9.5px] px-2 py-0.5 uppercase tracking-wider">
-                Padecimiento Actual
+              <div className="border border-slate-300 p-1.5 bg-slate-50">
+                <span className="text-[8px] text-slate-500 uppercase block font-bold">Reporte</span>
+                <span className="font-mono font-bold">{nReporte || '—'}</span>
               </div>
-              <div className="border border-slate-300 p-1.5 space-y-1.5 text-[9.5px]">
-                <div>
-                  <span className="text-[8px] text-slate-500 uppercase block font-bold">Signos y Síntomas</span>
-                  <p className="text-[9.5px] text-slate-900 whitespace-pre-wrap bg-slate-50 p-1.5 rounded-xs border border-slate-200 leading-relaxed">
-                    {resumenQualitas}
-                  </p>
-                </div>
-                <div className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-1">
-                  <div>
-                    <span className="text-[8px] text-slate-500 uppercase block font-bold">Código CIE-10</span>
-                    <span className="font-mono font-bold text-amber-900">{safeString(nota?.codigoCie10) || '—'}</span>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="text-[8px] text-slate-500 uppercase block font-bold">Diagnóstico</span>
-                    <span className="font-bold text-slate-900">{diagnosticoTexto}</span>
-                  </div>
-                </div>
+              <div className="border border-slate-300 p-1.5 bg-slate-50">
+                <span className="text-[8px] text-slate-500 uppercase block font-bold">Edad / Sexo</span>
+                <span className="font-bold">{patient.edad ? `${patient.edad} años` : '—'} · {sexo}</span>
               </div>
             </div>
 
-            {/* Tratamiento Chubb */}
-            <div className="space-y-1">
-              <div className="bg-[#D97706] text-white font-bold text-[9.5px] px-2 py-0.5 uppercase tracking-wider">
-                Tratamiento e Indicaciones
-              </div>
-              <div className="border border-slate-300 p-1.5 text-[9.5px]">
-                <p className="text-[9.5px] text-slate-900 whitespace-pre-wrap bg-slate-50 p-1.5 rounded-xs border border-slate-200 leading-relaxed">
-                  {planTexto}
-                </p>
-              </div>
+            <div className="border border-slate-300 p-2 bg-slate-50/70">
+              <span className="text-[8px] text-slate-500 uppercase block font-bold">Nombre completo del paciente</span>
+              <span className="font-bold uppercase text-xs">
+                {[parsedName.apellidoPaterno, parsedName.apellidoMaterno, parsedName.nombres].filter(Boolean).join(' ') || '—'}
+              </span>
             </div>
 
-            {/* Datos Generales del Médico Tratante Chubb */}
-            <div className="space-y-1">
-              <div className="bg-[#D97706] text-white font-bold text-[9.5px] px-2 py-0.5 uppercase tracking-wider">
-                Datos Generales del Médico Tratante
+            <div className="border border-slate-300 p-2 space-y-1">
+              <span className="text-[8px] text-slate-500 uppercase block font-bold">Antecedentes</span>
+              <p className="text-[9.5px] text-slate-800">{antecedentes}</p>
+            </div>
+
+            <div className="border border-slate-300 p-2 space-y-1">
+              <span className="text-[8px] text-slate-500 uppercase block font-bold">Padecimiento actual y resumen médico</span>
+              <p className="text-[9.5px] text-slate-900 whitespace-pre-wrap leading-relaxed">{resumenQualitas}</p>
+            </div>
+
+            <div className="border border-slate-300 p-2 space-y-1">
+              <span className="text-[8px] text-slate-500 uppercase block font-bold">Diagnóstico y CIE-10</span>
+              <p className="font-bold text-slate-900 whitespace-pre-wrap">{diagCompleto}</p>
+            </div>
+
+            <div className="border border-slate-300 p-2 space-y-1">
+              <span className="text-[8px] text-slate-500 uppercase block font-bold">Tratamiento y plan</span>
+              <p className="text-[9.5px] text-slate-800 whitespace-pre-wrap">{planTexto}</p>
+            </div>
+
+            <div className="border border-slate-300 p-2 flex items-center justify-between">
+              <div className="text-[9px] text-slate-700 space-y-0.5">
+                <div className="font-bold uppercase">{medico.nombre || 'Médico Tratante'}</div>
+                <div>{medico.especialidad || 'Médico General'} · Cédula: {medico.cedula || '—'}</div>
+                <div className="text-[8px] text-slate-500">{BRAND_LOCATION}</div>
               </div>
-              <div className="border border-slate-300 p-2 text-[9.5px] space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <span className="text-[8px] text-slate-500 uppercase block font-bold">Apellido Paterno, Materno y Nombre</span>
-                    <span className="font-bold text-slate-900 uppercase">{medico.nombre}</span>
-                  </div>
-                  <div>
-                    <span className="text-[8px] text-slate-500 uppercase block font-bold">Cédula Profesional</span>
-                    <span className="font-mono font-bold text-slate-900">{medico.cedula || '—'}</span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-300 pt-2">
-                  <div className="text-[8.5px] text-slate-600">
-                    <div>Hospital: {BRAND_NAME}</div>
-                    <div>Lugar y Fecha: {BRAND_LOCATION}, {new Date().toLocaleDateString('es-MX')}</div>
-                  </div>
-                  <div className="w-48 text-center border-t border-slate-400 pt-1 flex flex-col items-center">
-                    {capturedSignature ? (
-                      <img src={capturedSignature} alt="Firma Médico" className="h-9 max-w-[140px] object-contain mb-0.5" />
-                    ) : (
-                      <div className="h-6" />
-                    )}
-                    <span className="text-[8px] text-slate-500 uppercase font-bold block">Firma del médico tratante</span>
-                  </div>
-                </div>
+              <div className="w-44 text-center border-t border-slate-400 pt-1 flex flex-col items-center">
+                {capturedSignature ? (
+                  <img src={capturedSignature} alt="Firma Médico" className="h-9 max-w-[140px] object-contain mb-0.5" />
+                ) : (
+                  <div className="h-6" />
+                )}
+                <span className="text-[8px] text-slate-500 uppercase font-bold block">Firma del médico tratante</span>
               </div>
             </div>
           </div>

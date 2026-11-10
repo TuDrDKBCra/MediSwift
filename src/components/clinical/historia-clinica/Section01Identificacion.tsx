@@ -96,8 +96,9 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
     data.expediente !== 'particular' &&
     data.expediente !== '';
 
-  const isQualitas = data.expediente === 'qualitas';
-  const isChubb = data.expediente === 'chubb';
+  const expLower = (data.expediente || '').toLowerCase();
+  const isQualitas = expLower.includes('qualitas') || expLower.includes('quálitas');
+  const isChubb = expLower.includes('chubb');
 
   return (
     <div className="as-section-group" id="sec-identificacion">
@@ -410,15 +411,44 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           </div>
 
           {/* Sub-bloque CHUBB */}
-          {(isChubb || (printPreviewMode && (data.tipo_padecimiento || data.referido || data.cie10))) && (
-            <div className="as-grid as-g2 border-t-0" id="chubb_extra">
+          {(isChubb ||
+            (printPreviewMode &&
+              (data.causa_atencion_chubb ||
+                data.tipo_padecimiento ||
+                data.referido ||
+                data.cie10 ||
+                data.relacionado_otro ||
+                data.relacionado_otro_cual ||
+                data.cpt ||
+                data.complicaciones ||
+                data.incapacidad_tipo ||
+                data.incapacidad_inicio ||
+                data.incapacidad_termino ||
+                data.terapias_inicio))) && (
+            <div className="as-grid as-g3 border-t-0" id="chubb_extra">
+              <AcheField
+                label="Causa de atención"
+                name="causa_atencion_chubb"
+                type="select"
+                value={data.causa_atencion_chubb || ''}
+                onChange={(v) => onChangeField('causa_atencion_chubb', v)}
+                options={[
+                  { label: '—', value: '' },
+                  { label: 'Embarazo', value: 'embarazo' },
+                  { label: 'Enfermedad', value: 'enfermedad' },
+                  { label: 'Accidente', value: 'accidente' },
+                ]}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
               <AcheField
                 label="Tipo de padecimiento"
                 name="tipo_padecimiento"
                 type="select"
-                value={data.tipo_padecimiento || 'agudo'}
+                value={data.tipo_padecimiento || ''}
                 onChange={(v) => onChangeField('tipo_padecimiento', v)}
                 options={[
+                  { label: '—', value: '' },
                   { label: 'Agudo', value: 'agudo' },
                   { label: 'Crónico', value: 'cronico' },
                   { label: 'Adquirido', value: 'adquirido' },
@@ -448,12 +478,81 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                 label="Relacionado con otro padecimiento"
                 name="relacionado_otro"
                 type="select"
-                value={data.relacionado_otro || 'No'}
+                value={data.relacionado_otro || ''}
                 onChange={(v) => onChangeField('relacionado_otro', v)}
                 options={[
+                  { label: '—', value: '' },
                   { label: 'No', value: 'No' },
                   { label: 'Sí', value: 'si' },
                 ]}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Cuál padecimiento (si relaciona)"
+                name="relacionado_otro_cual"
+                value={data.relacionado_otro_cual}
+                onChange={(v) => onChangeField('relacionado_otro_cual', v)}
+                placeholder=""
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Código CPT-4"
+                name="cpt"
+                value={data.cpt}
+                onChange={(v) => onChangeField('cpt', v)}
+                placeholder=""
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Complicaciones"
+                name="complicaciones"
+                value={data.complicaciones}
+                onChange={(v) => onChangeField('complicaciones', v)}
+                placeholder=""
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Incapacidad"
+                name="incapacidad_tipo"
+                type="select"
+                value={data.incapacidad_tipo || ''}
+                onChange={(v) => onChangeField('incapacidad_tipo', v)}
+                options={[
+                  { label: '—', value: '' },
+                  { label: 'Temporal', value: 'temporal' },
+                  { label: 'Permanente', value: 'permanente' },
+                ]}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Inicio incapacidad"
+                name="incapacidad_inicio"
+                type="date"
+                value={data.incapacidad_inicio}
+                onChange={(v) => onChangeField('incapacidad_inicio', v)}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Término incapacidad"
+                name="incapacidad_termino"
+                type="date"
+                value={data.incapacidad_termino}
+                onChange={(v) => onChangeField('incapacidad_termino', v)}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Inicio terapias rehabilitación"
+                name="terapias_inicio"
+                type="date"
+                value={data.terapias_inicio}
+                onChange={(v) => onChangeField('terapias_inicio', v)}
                 readOnly={readOnly}
                 printPreviewMode={printPreviewMode}
               />

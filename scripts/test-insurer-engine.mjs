@@ -9,6 +9,11 @@ import { GOLDEN_PATIENT, GOLDEN_PROFILE, SPARSE_PATIENT } from './fixtures/insur
 import * as E from '../src/engine/insurance/index.ts';
 import { buildCanonicalContext } from '../src/insurance/mediswiftContext.ts';
 import { fillBuiltinInsurerPdf, fillLegacyBindings } from '../src/insurance/fillInsurerPdf.ts';
+import {
+  hasInsurerAutofillCapability,
+  fillDynamicPdfTemplateBytes,
+  findMatchingTemplatesForInsurer,
+} from '../src/insurance/autofillCapabilities.ts';
 import { QUALITAS_FIELD_MAP, CHUBB_FIELD_MAP } from '../src/utils/informeHcMap.ts';
 import { findInsurerForPatient } from '../src/utils/insurerMatch.ts';
 import { detectInsurerTemplate } from '../src/utils/pdfFormHelpers.ts';
@@ -158,48 +163,72 @@ await t('Quálitas: paciente con huecos NO hereda X ni fechas de muestra de la p
   assert.equal(qSparse.Text127, '01'); // atención = ingreso
   assert.equal(qSparse.Text117, 'Juan Soto');
 });
-await t('Chubb: apellidos/nombres separados (v1 duplicaba el nombre completo)', () => {
-  assert.equal(cGold['Apellidos del Paciente'], 'de la Cruz Pérez López');
-  assert.equal(cGold['Nombre del Paciente'], 'María Fernanda');
+await t('Chubb: apellidos/nombres separados (v1 duplicaba el nombre completo) y Firma_Paciente en blanco', () => {
+  assert.equal(cGold.Apellidos_Paciente, 'de la Cruz Pérez López');
+  assert.equal(cGold.Nombres_Paciente, 'María Fernanda');
+  assert.equal(cGold.Sexo_F, '[x]');
+  assert.equal(cGold.Sexo_M, '');
+  assert.equal(cGold.Firma_Paciente, '');
 });
-await t('Chubb: gineco ≠ heredofamiliares; perinatales vacío en adulto; año a 4 dígitos', () => {
-  assert.equal(cGold['Antecedentes Gineco-Obstétricos'], 'G:1 P:1 C:0 A:0');
-  assert.equal(cGold['Antecedentes Perinatales'] || '', '');
-  assert.equal(cGold['Año'], '2026');
-  assert.deepEqual([cGold['Día'], cGold['Mes']], ['28', '09']);
-  assert.equal(cGold['Fecha de Inicio'], '28/09/2026');
+await t('Chubb: gineco ≠ heredofamiliares; perinatales vacío en adulto; causa accidente y año 4 dígitos', () => {
+  assert.equal(cGold.Antecedentes_Gineco_Obstetricos, 'G:1 P:1 C:0 A:0');
+  assert.equal(cGold.Antecedentes_Perinatales || '', '');
+  assert.equal(cGold.Causa_Accidente, '[x]');
+  assert.equal(cGold.Causa_Enfermedad, '');
+  assert.equal(cGold.Causa_Embarazo, '');
+  assert.equal(cGold.Inicio_Sintomas_Anio, '2026');
+  assert.deepEqual([cGold.Inicio_Sintomas_Dia, cGold.Inicio_Sintomas_Mes], ['28', '09']);
+  assert.deepEqual([cGold.Dx_Dia, cGold.Dx_Mes, cGold.Dx_Anio], ['28', '09', '2026']);
 });
 await t('Chubb: signos y síntomas incluye signos vitales + padecimiento + exploración', () => {
-  const v = cGold['Signos y Síntomas'];
+  const v = cGold.Signos_y_Sintomas;
   assert.ok(v.includes('Signos vitales: TA: 120/80') && v.includes('Refiere colisión') && v.includes('Exploración:'));
 });
-await t('Chubb: casillas antes sin mapear ahora se llenan (tipo, relacionado, dirección, firma, tel/email)', () => {
-  assert.equal(cGold.Agudo, '[x]'); assert.equal(cGold.Crónico, ''); assert.equal(cGold.No, '[x]'); assert.equal(cGold['Sí'], '');
-  assert.ok(cGold['Dirección'].includes('Madero')); assert.equal(cGold['Firma del médico tratante'], 'Dra. Prueba Ficticia');
-  assert.equal(cGold['Teléfono'], '6860000000'); assert.equal(cGold.Email, 'prueba@example.invalid');
+await t('Chubb: casillas 2026 se llenan (tipo, relacionado, referido, firma médico, tel/email y Lugar_y_Fecha sin coma inicial)', () => {
+  assert.equal(cGold.Tipo_Agudo, '[x]'); assert.equal(cGold.Tipo_Cronico, '');
+  assert.equal(cGold.Relacionado_No, '[x]'); assert.equal(cGold.Relacionado_Si, '');
+  assert.equal(cGold.Referido_No, '[x]'); assert.equal(cGold.Referido_Si, ''); assert.equal(cGold.Referido_Cual, '');
+  assert.equal(cGold.Firma_Medico, 'Dra. Prueba Ficticia');
+  assert.equal(cGold.Medico_Telefono, '6860000000'); assert.equal(cGold.Medico_Email, 'prueba@example.invalid');
+  assert.ok(!cGold.Lugar_y_Fecha.startsWith(','), `Lugar_y_Fecha no debe iniciar con coma: ${cGold.Lugar_y_Fecha}`);
 });
-await t('Chubb: tipo "crónico" apaga el "Agudo" prellenado de la plantilla', async () => {
-  const p = structuredClone(GOLDEN_PATIENT); p.historiaClinicaNom004.siniestro.tipoPadecimiento = 'crónico'; p.historiaClinicaNom004.siniestro.relacionadoOtro = 'Sí';
+await t('Chubb: tipo "crónico", relacionado "Sí" + cuál, causa explícita, ocupación y referido por otro médico', async () => {
+  const p = structuredClone(GOLDEN_PATIENT);
+  p.ocupacion = 'Ingeniera Civil';
+  p.historiaClinicaNom004.siniestro.tipoPadecimiento = 'crónico';
+  p.historiaClinicaNom004.siniestro.relacionadoOtro = 'Sí';
+  p.historiaClinicaNom004.siniestro.relacionadoOtroCual = 'Contractura previa';
+  p.historiaClinicaNom004.siniestro.causaAtencion = 'Enfermedad';
+  p.historiaClinicaNom004.siniestro.referido = 'Dr. Gómez / Urgencias';
   const d = await dump(await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), p, GOLDEN_PROFILE));
-  assert.equal(d.Agudo, ''); assert.equal(d.Crónico, '[x]'); assert.equal(d['Sí'], '[x]'); assert.equal(d.No, '');
+  assert.equal(d.Ocupacion, 'Ingeniera Civil');
+  assert.equal(d.Causa_Enfermedad, '[x]'); assert.equal(d.Causa_Accidente, '');
+  assert.equal(d.Referido_Si, '[x]'); assert.equal(d.Referido_No, ''); assert.equal(d.Referido_Cual, 'Dr. Gómez / Urgencias');
+  assert.equal(d.Tipo_Agudo, ''); assert.equal(d.Tipo_Cronico, '[x]');
+  assert.equal(d.Relacionado_Si, '[x]'); assert.equal(d.Relacionado_No, ''); assert.equal(d.Relacionado_Cual, 'Contractura previa');
 });
 await t('"Pendiente de integrar" (autollenado) no sale en el informe', async () => {
-  const p = structuredClone(GOLDEN_PATIENT); p.historiaClinicaNom004.diagnostico = 'Pendiente de integrar'; p.historiaClinicaNom004.codigoCie10 = '';
+  const p = structuredClone(GOLDEN_PATIENT);
+  p.diagnostico = 'Pendiente de integrar';
+  p.historiaClinicaNom004.diagnostico = 'Pendiente de integrar';
+  p.historiaClinicaNom004.codigoCie10 = '';
   const q = await dump(await fillBuiltinInsurerPdf('qualitas', pdf('qualitas_informe.pdf'), p, GOLDEN_PROFILE));
   const c = await dump(await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), p, GOLDEN_PROFILE));
-  assert.ok(!(q.Text140 || '').includes('Pendiente')); assert.ok(!(c['Diagnóstico'] || '').includes('Pendiente'));
+  assert.ok(!(q.Text140 || '').includes('Pendiente'));
+  assert.ok(!(c.Diagnostico || '').includes('Pendiente'));
+  assert.deepEqual([c.Dx_Dia, c.Dx_Mes, c.Dx_Anio], ['', '', '']);
 });
-await t('perinatales de pediatría se llenan en Chubb', async () => {
-  const p = structuredClone(GOLDEN_PATIENT); p.historiaClinicaNom004.pediatrico = { gesta: '2', semanasGestacion: '39', tipoParto: 'Eutócico', apgar: '9/9' };
+await t('perinatales de pediatría (incluyendo Gesta y CPN) se llenan en Chubb', async () => {
+  const p = structuredClone(GOLDEN_PATIENT); p.historiaClinicaNom004.pediatrico = { gesta: '2', cpn: '8', semanasGestacion: '39', tipoParto: 'Eutócico', apgar: '9/9' };
   const d = await dump(await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), p, GOLDEN_PROFILE));
-  assert.ok(d['Antecedentes Perinatales'].includes('Semanas de gestación: 39'));
+  assert.ok(d.Antecedentes_Perinatales.includes('Gesta: 2') && d.Antecedentes_Perinatales.includes('CPN: 8') && d.Antecedentes_Perinatales.includes('Semanas de gestación: 39'));
 });
 await t('cobertura: el motor llena ≥ los campos que llenaba v1 (salvo cambios intencionales)', () => {
-  const intentionalDrop = new Set(['Text116' /*folio→inciso*/]);
+  const intentionalDrop = new Set(['Text116' /*folio→inciso*/, 'Complicaciones' /*sin complicaciones reales ni pronóstico adverso*/]);
   for (const [label, now, base] of [['qualitas', qGold, baseline.golden.qualitas_map], ['chubb', cGold, baseline.golden.chubb_map]]) {
     const lost = Object.keys(base).filter((k) => base[k] && !now[k] && !intentionalDrop.has(k));
-    // Chubb: 'Antecedentes Perinatales' v1 traía heredofamiliares (error semántico), Tratamiento etc. siguen
-    const allowed = new Set(['Antecedentes Perinatales', 'Text141x']);
+    // Chubb: 'Antecedentes_Perinatales' v1 traía heredofamiliares (error semántico), Tratamiento etc. siguen
+    const allowed = new Set(['Antecedentes_Perinatales', 'Text141x']);
     const real = lost.filter((k) => !allowed.has(k));
     assert.deepEqual(real, [], `${label} perdió: ${real.join(', ')}`);
     const gained = Object.keys(now).filter((k) => now[k] && !base[k]);
@@ -218,9 +247,9 @@ await t('migración sin pérdida: mapa v1 vía motor == fillMappedPdf v1 (salvo 
 console.log('\n[A3] Sugerencias por capas, IA opcional y privacidad');
 const qDesc = await E.describeAcroFormFields(pdf('chubb_informe.pdf'));
 const inputs = qDesc.map((f) => ({ id: f.name, pdfField: f.name, label: f.name, kind: f.kind, maxLen: f.maxLen }));
-await t('reglas locales: ≥60 % de las casillas de Chubb con clave coincidente a la de fábrica', () => {
+await t('reglas locales: ≥60 % de las casillas de Chubb 2026 con clave coincidente a la de fábrica', () => {
   const sug = E.suggestAllLocal(inputs);
-  const GENERIC = /^(Día|Mes|Año|Hora|Min)(_\d+)?$/; // nombres sin significado: solo la geometría los distingue (los mapea la fábrica)
+  const GENERIC = /^$/;
   const builtin = new Map(E.CHUBB_INFORME_FIELDS.filter((f) => !GENERIC.test(f.pdfField)).map((f) => [f.pdfField, f.source.key]));
   let agree = 0; let hi = 0; let hiAgree = 0;
   for (const s of sug) {
@@ -479,12 +508,7 @@ const ALLOWED = {
     Text131: 'residencia del paciente (en vivo: ciudad del hospital)', Text132: 'colisión solo si hay dato (en vivo: X para todos)', Text141: 'plan solo si hay dato',
     Text145: 'plan + receta', Text138: 'APP', Text139: 'resumen',
   },
-  chubb: {
-    'Antecedentes Perinatales': 'perinatales reales (en vivo: heredofamiliares)', 'Antecedentes Gineco-Obstétricos': 'GO real',
-    'Signos y Síntomas': 'signos vitales + padecimiento + exploración', 'Año': 'año de 4 dígitos (casilla ancha; en vivo: 2 dígitos)',
-    'Text1': 'sin encabezado repetido', 'Tratamiento': 'una línea', 'Complicaciones': 'sin texto automático',
-    'Nombre del Paciente': 'nombres sin duplicar', 'Referido por otro Médico': 'sin dato no hereda el «No» de muestra de la plantilla', Agudo: 'idem: sin dato no hereda «Agudo»', No: 'idem', 'Apellidos del Paciente': 'apellidos sin duplicar',
-  },
+  chubb: {},
 };
 for (const [id, patients] of [['qualitas', [['golden', GOLDEN_PATIENT], ['sparse', SPARSE_PATIENT]]], ['chubb', [['golden', GOLDEN_PATIENT], ['sparse', SPARSE_PATIENT]]]]) {
   for (const [pn, p] of patients) {
@@ -508,29 +532,31 @@ FULL.hospitalizaciones = [
   { id: 'h0', fechaIngreso: '2026-08-01T09:00', fechaEgreso: '2026-08-02T10:00', ambulatorio: true },
   { id: 'h1', fechaIngreso: '2026-09-28T16:05', fechaEgreso: '2026-09-30T11:40', activa: false },
 ];
-FULL.historiaClinicaNom004.siniestro = { ...FULL.historiaClinicaNom004.siniestro, cpt: '99283', incapacidadTipo: 'Temporal', incapacidadInicio: '2026-09-28', incapacidadTermino: '2026-10-12', terapiasInicio: '2026-10-13' };
+FULL.historiaClinicaNom004.siniestro = { ...FULL.historiaClinicaNom004.siniestro, cpt: '99283', complicaciones: 'Ninguna inmediata', incapacidadTipo: 'Temporal', incapacidadInicio: '2026-09-28', incapacidadTermino: '2026-10-12', terapiasInicio: '2026-10-13' };
 const FULL_PROFILE = { ...GOLDEN_PROFILE, rfc: 'XAXX010101000', celular: '6861112233' };
-await t('Chubb pág. 2: CPT, tratamiento, incapacidad, terapias y hospitalización (ingreso/egreso con hora) se llenan desde la HC', async () => {
+await t('Chubb 2026: CPT, tratamiento, complicaciones, incapacidad, terapias y hospitalización (ingreso/egreso con hora) se llenan desde la HC', async () => {
   const c = await eng('chubb', FULL, FULL_PROFILE);
-  assert.equal(c['Código CPT-4'], '99283');
-  assert.deepEqual([c.Día_1, c.Mes_1, c.Año_1], ['28', '09', '2026']);
-  assert.equal(c.Temporal, '[x]'); assert.equal(c.Permanente, '');
-  assert.deepEqual([c.Día_5, c.Mes_5, c.Año_5], ['28', '09', '2026']);
-  assert.deepEqual([c.Día_2, c.Mes_2, c.Año_2], ['12', '10', '2026']);
-  assert.deepEqual([c.Día_3, c.Mes_3, c.Año_3], ['13', '10', '2026']);
-  assert.deepEqual([c.Día_6, c.Mes_6, c.Año_6, c.Hora_1, c.Min_1], ['28', '09', '2026', '16', '05']);
-  assert.deepEqual([c.Día_4, c.Mes_4, c.Año_4, c.Hora, c.Min], ['30', '09', '2026', '11', '40']);
-  assert.equal(c.RFC, 'XAXX010101000'); assert.equal(c.Celular, '6861112233'); assert.equal(c['Teléfono'], '6860000000');
+  assert.equal(c.Codigo_CTP4, '99283');
+  assert.equal(c.Complicaciones, 'Ninguna inmediata');
+  assert.deepEqual([c.Tx_Inicio_Dia, c.Tx_Inicio_Mes, c.Tx_Inicio_Anio], ['28', '09', '2026']);
+  assert.equal(c.Incapacidad_Temporal, '[x]'); assert.equal(c.Incapacidad_Permanente, '');
+  assert.deepEqual([c.Incapacidad_Inicio_Dia, c.Incapacidad_Inicio_Mes, c.Incapacidad_Inicio_Anio], ['28', '09', '2026']);
+  assert.deepEqual([c.Incapacidad_Termino_Dia, c.Incapacidad_Termino_Mes, c.Incapacidad_Termino_Anio], ['12', '10', '2026']);
+  assert.deepEqual([c.Terapias_Inicio_Dia, c.Terapias_Inicio_Mes, c.Terapias_Inicio_Anio], ['13', '10', '2026']);
+  assert.deepEqual([c.Hosp_Ingreso_Dia, c.Hosp_Ingreso_Mes, c.Hosp_Ingreso_Anio, c.Hosp_Ingreso_Hora, c.Hosp_Ingreso_Minutos], ['28', '09', '2026', '16', '05']);
+  assert.deepEqual([c.Hosp_Egreso_Dia, c.Hosp_Egreso_Mes, c.Hosp_Egreso_Anio, c.Hosp_Egreso_Hora, c.Hosp_Egreso_Minutos], ['30', '09', '2026', '11', '40']);
+  assert.equal(c.Medico_RFC, 'XAXX010101000'); assert.equal(c.Medico_Celular, '6861112233'); assert.equal(c.Medico_Telefono, '6860000000');
+  assert.equal(c.Firma_Paciente, '');
 });
-await t('Chubb pág. 2: sin hospitalización ni incapacidad en la HC, esas casillas quedan vacías (no inventa datos)', async () => {
+await t('Chubb 2026: sin hospitalización ni incapacidad en la HC, esas casillas quedan vacías (no inventa datos)', async () => {
   const c = await eng('chubb', GOLDEN_PATIENT);
-  for (const k of ['Código CPT-4', 'Temporal', 'Permanente', 'Día_5', 'Día_2', 'Día_3', 'Día_6', 'Hora_1', 'Día_4', 'Hora', 'Min']) assert.equal(c[k], '', k);
-  assert.equal(c.Día_1, '28'); // inicio de tratamiento = fecha de atención (hay plan)
+  for (const k of ['Codigo_CTP4', 'Incapacidad_Temporal', 'Incapacidad_Permanente', 'Incapacidad_Inicio_Dia', 'Incapacidad_Termino_Dia', 'Terapias_Inicio_Dia', 'Hosp_Ingreso_Dia', 'Hosp_Ingreso_Hora', 'Hosp_Egreso_Dia', 'Hosp_Egreso_Hora', 'Hosp_Egreso_Minutos']) assert.equal(c[k], '', k);
+  assert.equal(c.Tx_Inicio_Dia, '28'); // inicio de tratamiento = fecha de atención (hay plan)
   const amb = structuredClone(GOLDEN_PATIENT); amb.hospitalizaciones = [{ id: 'a', fechaIngreso: '2026-09-28T14:35', ambulatorio: true }];
-  assert.equal((await eng('chubb', amb))['Día_6'], '');
+  assert.equal((await eng('chubb', amb)).Hosp_Ingreso_Dia, '');
   const inp = structuredClone(GOLDEN_PATIENT); inp.estado = 'Hospitalizado'; inp.horaRecepcion = '14:35';
   const ci = await eng('chubb', inp);
-  assert.deepEqual([ci.Día_6, ci.Hora_1, ci.Min_1, ci.Día_4], ['28', '14', '35', '']);
+  assert.deepEqual([ci.Hosp_Ingreso_Dia, ci.Hosp_Ingreso_Hora, ci.Hosp_Ingreso_Minutos, ci.Hosp_Egreso_Dia], ['28', '14', '35', '']);
 });
 await t('Quálitas: teléfono y celular del médico (perfil)', async () => {
   const q = await eng('qualitas', FULL, FULL_PROFILE);
@@ -539,25 +565,25 @@ await t('Quálitas: teléfono y celular del médico (perfil)', async () => {
 
 const bindingsOf = (id) => (id === 'chubb' ? E.CHUBB_INFORME_FIELDS : E.QUALITAS_INFORME_FIELDS);
 await t('flag enabled: una casilla desactivada NO se llena, se reporta y no afecta a las demás; reactivar la restablece', async () => {
-  const fields = E.CHUBB_INFORME_FIELDS.map((f) => (f.pdfField === 'Temporal' || f.pdfField === 'RFC' ? { ...f, enabled: false } : f));
+  const fields = E.CHUBB_INFORME_FIELDS.map((f) => (f.pdfField === 'Incapacidad_Temporal' || f.pdfField === 'Medico_RFC' ? { ...f, enabled: false } : f));
   const res = await E.fillAcroForm(pdf('chubb_informe.pdf'), fields, buildCanonicalContext(FULL, FULL_PROFILE));
   const d = await dump(res.bytes);
-  assert.equal(d.Temporal, ''); assert.equal(d.RFC, '');
-  assert.deepEqual(res.report.disabled.sort(), ['RFC', 'Temporal']);
-  assert.equal(d.Permanente, ''); assert.equal(d['Código CPT-4'], '99283'); assert.equal(d.Celular, '6861112233');
+  assert.equal(d.Incapacidad_Temporal, ''); assert.equal(d.Medico_RFC, '');
+  assert.deepEqual(res.report.disabled.sort(), ['Incapacidad_Temporal', 'Medico_RFC']);
+  assert.equal(d.Incapacidad_Permanente, ''); assert.equal(d.Codigo_CTP4, '99283'); assert.equal(d.Medico_Celular, '6861112233');
   assert.equal(E.isFieldEnabled({}), true); assert.equal(E.isFieldEnabled({ enabled: false }), false); assert.equal(E.isFieldEnabled({ enabled: true }), true);
   const again = await dump((await E.fillAcroForm(pdf('chubb_informe.pdf'), fields.map((f) => ({ ...f, enabled: true })), buildCanonicalContext(FULL, FULL_PROFILE))).bytes);
-  assert.equal(again.Temporal, '[x]'); assert.equal(again.RFC, 'XAXX010101000');
+  assert.equal(again.Incapacidad_Temporal, '[x]'); assert.equal(again.Medico_RFC, 'XAXX010101000');
 });
 await t('flag enabled sobrevive a editar borrador, proponer, publicar y al paquete exportable', async () => {
-  const fields = E.CHUBB_INFORME_FIELDS.map((f) => (f.pdfField === 'Temporal' ? { ...f, enabled: false } : f));
+  const fields = E.CHUBB_INFORME_FIELDS.map((f) => (f.pdfField === 'Incapacidad_Temporal' ? { ...f, enabled: false } : f));
   const draft = E.newDraftVersion({ version: 1, fields, by: 'adm', now: NOW });
-  const edited = E.editDraftFields(draft, fields.map((f) => (f.pdfField === 'RFC' ? { ...f, enabled: false } : f)), 'administradora', 'cambio');
-  assert.equal(edited.fields.find((f) => f.pdfField === 'RFC').enabled, false);
+  const edited = E.editDraftFields(draft, fields.map((f) => (f.pdfField === 'Medico_RFC' ? { ...f, enabled: false } : f)), 'administradora', 'cambio');
+  assert.equal(edited.fields.find((f) => f.pdfField === 'Medico_RFC').enabled, false);
   const pkg = JSON.parse(JSON.stringify(await E.exportTemplatePackage({ insurerId: 'chubb', insurerName: 'Chubb', formatId: 'f', formatName: 'F', version: edited, pdfBytes: pdf('chubb_informe.pdf'), from: 'acheswift', now: NOW })));
   const imp = await E.importTemplatePackage(pkg, 'x', NOW);
   assert.equal(imp.ok, true);
-  assert.deepEqual(imp.version.fields.filter((f) => f.enabled === false).map((f) => f.pdfField).sort(), ['RFC', 'Temporal']);
+  assert.deepEqual(imp.version.fields.filter((f) => f.enabled === false).map((f) => f.pdfField).sort(), ['Incapacidad_Temporal', 'Medico_RFC']);
 });
 
 // ── Defectos listados ──
@@ -584,23 +610,26 @@ await t('textos automáticos («Pendiente de integrar», «Bueno», «Ninguno po
   assert.equal(E.isAutoText('Bueno'), true); assert.equal(E.isAutoText('bueno.'), true); assert.equal(E.isAutoText('Regular'), false);
 });
 await t('textos automáticos se filtran también si llegan por el mapa legado (fieldMap guardado)', async () => {
-  const bytes = await fillLegacyBindings(pdf('chubb_informe.pdf'), [{ pdfField: 'Diagnóstico', hcKey: 'diagnostico' }, { pdfField: 'Complicaciones', hcKey: 'pronostico' }], AUTO, GOLDEN_PROFILE);
+  const bytes = await fillLegacyBindings(pdf('chubb_informe.pdf'), [{ pdfField: 'Diagnostico', hcKey: 'diagnostico' }, { pdfField: 'Complicaciones', hcKey: 'pronostico' }], AUTO, GOLDEN_PROFILE);
   const d = await dump(bytes);
-  assert.equal(d['Diagnóstico'], ''); assert.equal(d.Complicaciones, '');
+  assert.equal(d.Diagnostico, ''); assert.equal(d.Complicaciones, '');
 });
 await t('Chubb: apellidos y nombres separados (no duplica el nombre completo); año de inicio de 4 dígitos', async () => {
   const c = await eng('chubb', GOLDEN_PATIENT);
-  assert.equal(c['Apellidos del Paciente'], 'de la Cruz Pérez López'); assert.equal(c['Nombre del Paciente'], 'María Fernanda');
-  assert.ok(!c['Apellidos del Paciente'].includes('María') && !c['Nombre del Paciente'].includes('Pérez'));
-  assert.equal(c['Año'], '2026'); assert.equal(c['Año_1'], '2026');
+  assert.equal(c.Apellidos_Paciente, 'de la Cruz Pérez López'); assert.equal(c.Nombres_Paciente, 'María Fernanda');
+  assert.ok(!c.Apellidos_Paciente.includes('María') && !c.Nombres_Paciente.includes('Pérez'));
+  assert.equal(c.Inicio_Sintomas_Anio, '2026'); assert.equal(c.Tx_Inicio_Anio, '2026');
   const sp = await eng('chubb', SPARSE_PATIENT);
-  assert.equal(sp['Apellidos del Paciente'], 'Soto'); assert.equal(sp['Nombre del Paciente'], 'Juan');
+  assert.equal(sp.Apellidos_Paciente, 'Soto'); assert.equal(sp.Nombres_Paciente, 'Juan');
 });
 await t('Chubb: Gineco-Obstétricos real (no heredofamiliares ni aparatos y sistemas); paciente masculino sin GO inventado', async () => {
   const c = await eng('chubb', GOLDEN_PATIENT);
-  assert.equal(c['Antecedentes Gineco-Obstétricos'], 'G:1 P:1 C:0 A:0');
-  assert.ok(!c['Antecedentes Gineco-Obstétricos'].includes('hipertensión') && !c['Antecedentes Gineco-Obstétricos'].includes('Sin otros síntomas'));
-  assert.equal((await eng('chubb', SPARSE_PATIENT))['Antecedentes Gineco-Obstétricos'], '');
+  assert.equal(c.Antecedentes_Gineco_Obstetricos, 'G:1 P:1 C:0 A:0');
+  assert.ok(!c.Antecedentes_Gineco_Obstetricos.includes('hipertensión') && !c.Antecedentes_Gineco_Obstetricos.includes('Sin otros síntomas'));
+  assert.equal((await eng('chubb', SPARSE_PATIENT)).Antecedentes_Gineco_Obstetricos, '');
+  const maleGo = structuredClone(SPARSE_PATIENT);
+  maleGo.historiaClinicaNom004 = { ...(maleGo.historiaClinicaNom004 || {}), antecedentesGinecoObstetricos: 'No aplica · Paciente masculino' };
+  assert.equal((await eng('chubb', maleGo)).Antecedentes_Gineco_Obstetricos, '');
 });
 await t('Quálitas: resumen médico sin duplicados (cada bloque una sola vez)', async () => {
   const q = await eng('qualitas', GOLDEN_PATIENT);
@@ -626,7 +655,7 @@ await t('siniestro/póliza/reporte/inciso: HC nativa (siniestro.* y bolsa AcheSw
 await t('plantilla: valores de muestra (06/26, X, «Agudo», «No») no se heredan cuando no hay dato', async () => {
   const q = await eng('qualitas', SPARSE_PATIENT); const c = await eng('chubb', SPARSE_PATIENT);
   assert.equal(q.Text132, ''); assert.equal(q.Text141, ''); assert.notEqual(q.Text122, '06'); // mes = ingreso, no la muestra «06»
-  assert.equal(c.Agudo, ''); assert.equal(c.No, '');
+  assert.equal(c.Tipo_Agudo, ''); assert.equal(c.Relacionado_No, '');
 });
 
 // ── Plantillas con datos reales + IA ──
@@ -832,7 +861,7 @@ await t('accesibilidad del diálogo y la tabla (presencia de los atributos pedid
   assert.ok(/se abre en otra pestaña/.test(panel));
 });
 
-await t('tamaños de letra fijos en casillas conflictivas (revisión visual): Chubb Estudios 9 pt; Quálitas resumen 10.2 pt y fechas 11 pt', async () => {
+await t('tamaños de letra fijos en casillas conflictivas (revisión visual): Chubb 2026 (6.5 / 5.8 / 7 pt); Quálitas resumen 10.2 pt y fechas 11 pt', async () => {
   const { PDFDocument } = await import('pdf-lib');
   const size = async (bytes, name) => {
     const da = (await PDFDocument.load(bytes)).getForm().getTextField(name).acroField.getDefaultAppearance() ?? '';
@@ -840,7 +869,12 @@ await t('tamaños de letra fijos en casillas conflictivas (revisión visual): Ch
   };
   const q = await fillBuiltinInsurerPdf('qualitas', pdf('qualitas_informe.pdf'), GOLDEN_PATIENT, GOLDEN_PROFILE);
   const c = await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), GOLDEN_PATIENT, GOLDEN_PROFILE);
-  assert.equal(await size(c.bytes ?? c, 'Text1'), 9);
+  const cFull = await fillBuiltinInsurerPdf('chubb', pdf('chubb_informe.pdf'), FULL, FULL_PROFILE);
+  assert.equal(await size(c.bytes ?? c, 'Signos_y_Sintomas'), 6.5);
+  assert.equal(await size(c.bytes ?? c, 'Estudios_Laboratorio_Gabinete'), 6.5);
+  assert.equal(await size(c.bytes ?? c, 'Tratamiento'), 5.8);
+  assert.equal(await size(cFull.bytes ?? cFull, 'Complicaciones'), 7);
+  assert.equal(await size(cFull.bytes ?? cFull, 'Hosp_Egreso_Dia'), 7);
   for (const n of ['Text139', 'Text140', 'Text145']) assert.equal(await size(q.bytes ?? q, n), 10.2, n);
   for (let n = 121; n <= 129; n++) assert.equal(await size(q.bytes ?? q, `Text${n}`), 11, `Text${n}`);
 });
@@ -1146,7 +1180,7 @@ await t('bóveda: sin documento de demo, key por paciente, aviso honesto en role
 await t('autollenar: sin aseguradora reconocida y sin elección no se ofrece «Autollenar informe PDF (…)» de la primera compañía', () => {
   const inf = fs.readFileSync(path.join(root, 'src/components/InformeAseguradoraTab.tsx'), 'utf8');
   assert.ok(/const needsInsurerPick = !selected && !patientInsurer && insurers\.length > 0;/.test(inf));
-  assert.ok(/const isAutoFillable = \(isQualitas \|\| isChubb\) && !needsInsurerPick;/.test(inf));
+  assert.ok(/const isAutoFillable = capability\.capable && !needsInsurerPick;/.test(inf));
   assert.ok(/needsInsurerPick \? '' : insurers\[0\]\?\.id/.test(inf), 'no resalta una compañía por defecto');
 });
 
@@ -1157,8 +1191,175 @@ await t('SegurosHub monta InformeAseguradoraTab con key=paciente (reinicia la co
 });
 
 console.log('\n[v41·SW] Service worker');
-await t('public/sw.js: caché mediswift-shell-v41-hotfix', () => {
-  assert.match(fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8'), /const CACHE = 'mediswift-shell-v41-hotfix';/);
+await t('public/sw.js: caché mediswift-shell-v157', () => {
+  assert.match(fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8'), /const CACHE = 'mediswift-shell-v157';/);
+});
+
+console.log('\n[Universal] Autollenado habilitado para cualquier aseguradora o convenio con campos asignados');
+await t('capacidad universal: Seguros Atlas / MAPFRE / Convenio Láser con PDF, motor o plantilla habilitan autofill (sin restringir a Quálitas/Chubb)', () => {
+  const capAtlasMapped = hasInsurerAutofillCapability({
+    insurer: {
+      id: 'seguros-atlas',
+      nombre: 'Seguros Atlas',
+      formatos: [{
+        id: 'fmt1',
+        nombre: 'Informe Médico Atlas',
+        pdfUrl: 'https://example.test/atlas.pdf',
+        fieldMap: [{ pdfField: 'Paciente', hcKey: 'nombre' }],
+      }],
+    },
+  });
+  assert.equal(capAtlasMapped.capable, true);
+  assert.equal(capAtlasMapped.sourceKind, 'mapped_pdf');
+
+  const capGeneralEngine = hasInsurerAutofillCapability({
+    insurer: { id: 'general-seguros', nombre: 'General de Seguros', formatos: [] },
+    hasPublishedEngineFormat: true,
+  });
+  assert.equal(capGeneralEngine.capable, true);
+  assert.equal(capGeneralEngine.sourceKind, 'engine');
+
+  const mapfreSheetTpl = {
+    id: 'mapfre_informe',
+    name: 'MAPFRE — Informe médico',
+    insurerKey: 'mapfre',
+    kind: 'sheet',
+    fields: [{ id: 'nombre_paciente', label: 'Paciente', mappedHcField: 'nombre' }],
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const capMapfreSheet = hasInsurerAutofillCapability({
+    insurer: { id: 'mapfre', nombre: 'MAPFRE', formatos: [] },
+    templates: [mapfreSheetTpl],
+  });
+  assert.equal(capMapfreSheet.capable, true);
+  assert.equal(capMapfreSheet.sourceKind, 'dynamic_sheet');
+  assert.equal(findMatchingTemplatesForInsurer({ id: 'mapfre', nombre: 'MAPFRE', formatos: [] }, 'MAPFRE', [mapfreSheetTpl]).length, 1);
+
+  const capLaserWithPdf = hasInsurerAutofillCapability({
+    insurer: {
+      id: 'convenio-laser',
+      nombre: 'Convenio Láser',
+      formatos: [{ id: 'f', nombre: 'Pase', pdfUrl: 'https://example.test/laser.pdf' }],
+    },
+  });
+  assert.equal(capLaserWithPdf.capable, true);
+  assert.equal(capLaserWithPdf.sheetOnlyNoConfig, false);
+
+  const capParticularSinConfig = hasInsurerAutofillCapability({
+    insurerName: 'Particular',
+    templates: [mapfreSheetTpl],
+  });
+  assert.equal(capParticularSinConfig.capable, false);
+  assert.equal(capParticularSinConfig.sheetOnlyNoConfig, true);
+});
+
+await t('fillDynamicPdfTemplateBytes llena un PDF AcroForm de cualquier aseguradora (Seguros Atlas) con campos mapeados y valor por defecto', async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([600, 800]);
+  const form = doc.getForm();
+  const fNombre = form.createTextField('nombre_asegurado');
+  fNombre.addToPage(page, { x: 40, y: 700, width: 250, height: 20 });
+  const fDx = form.createTextField('dx_principal');
+  fDx.addToPage(page, { x: 40, y: 660, width: 250, height: 20 });
+  const fFijo = form.createTextField('convenio_tag');
+  fFijo.addToPage(page, { x: 40, y: 620, width: 200, height: 20 });
+  const fUrg = form.createCheckBox('marca_atencion');
+  fUrg.addToPage(page, { x: 40, y: 580, width: 14, height: 14 });
+  const rawBytes = await doc.save();
+
+  const atlasTpl = {
+    name: 'Seguros Atlas — Informe Médico',
+    fields: [
+      { id: 'nombre_asegurado', label: 'nombre_asegurado', mappedHcField: 'nombre' },
+      { id: 'dx_principal', label: 'dx_principal', mappedHcField: 'dx' },
+      { id: 'convenio_tag', label: 'convenio_tag', mappedHcField: null, defaultValue: 'HOSPITAL CONVENIO' },
+      { id: 'marca_atencion', label: 'marca_atencion', mappedHcField: 'marcaX' },
+    ],
+  };
+
+  const filled = await fillDynamicPdfTemplateBytes(rawBytes, atlasTpl, GOLDEN_PATIENT, GOLDEN_PROFILE);
+  const out = await dump(filled.bytes);
+  assert.match(out.nombre_asegurado, /Mar[ií]a|L[oó]pez/i);
+  assert.ok(out.dx_principal.trim().length > 5);
+  assert.equal(out.convenio_tag, 'HOSPITAL CONVENIO');
+  assert.equal(out.marca_atencion, '[x]');
+});
+
+await t('UI sin mensajes restrictivos exclusivos a Quálitas o CHUBB ni bloqueo de publicación en AcheSwift', () => {
+  const panel = fs.readFileSync(path.join(root, 'src/components/InsurerPdfPanel.tsx'), 'utf8');
+  assert.ok(!/CHUBB y Quálitas están configuradas|Disponible: CHUBB y Quálitas/.test(panel));
+  const enginePanel = fs.readFileSync(path.join(root, 'src/components/insurance/engine/InsurerEnginePanel.tsx'), 'utf8');
+  assert.ok(!/No se promete autollenado hasta publicar su formato/.test(enginePanel));
+  const acheHtml = fs.readFileSync(path.join(root, 'public/ache-swift/index.html'), 'utf8');
+  assert.ok(!/SOLO puedes publicar el formato oficial si la aseguradora seleccionada es/i.test(acheHtml));
+});
+
+console.log('\n[CHUBB 2026] Plantilla 1 página (71 campos), no truncamiento de Tratamiento y paridad AcheSwift');
+await t('public/pdfs/chubb_informe.pdf tiene 1 página Carta, 71 campos AcroForm y Firma_Paciente queda en blanco', async () => {
+  const doc = await PDFDocument.load(pdf('chubb_informe.pdf'));
+  assert.equal(doc.getPageCount(), 1);
+  assert.equal(doc.getForm().getFields().length, 71);
+  assert.equal(E.CHUBB_INFORME_FIELDS.length, 70);
+  assert.ok(!E.CHUBB_INFORME_FIELDS.some((f) => f.pdfField === 'Firma_Paciente'));
+  const emptySig = await eng('chubb', FULL, FULL_PROFILE);
+  assert.equal(emptySig.Firma_Paciente, '');
+});
+
+await t('CHUBB 2026 no trunca Tratamiento >200 caracteres y AcheSwift maneja 1:1 todos los campos 2026', async () => {
+  const longTx = 'Analgesia multimodal IV, inmovilización estricta, vigilancia neurológica cada 4 horas, profilaxis antitrombótica y seguimiento por traumatología en consulta externa tras egreso.';
+  assert.ok(longTx.length > 170);
+  const pLong = structuredClone(GOLDEN_PATIENT);
+  pLong.historiaClinicaNom004.tratamientoPlan = longTx + ' Indicaciones completas sin corte.';
+  const filled = await eng('chubb', pLong);
+  assert.ok(filled.Tratamiento.includes('Indicaciones completas sin corte.'), filled.Tratamiento);
+
+  const { acheSwiftToNom004, acheSwiftToMediSwiftPatient, mediSwiftToAcheSwiftFormData } = await import('../src/utils/acheSwiftAdapter.ts');
+  const formIn = {
+    nombre: 'Carlos Vega Ruiz',
+    ocupacion: 'Contador Público',
+    causa_atencion_chubb: 'accidente',
+    tipo_padecimiento: 'agudo',
+    referido: 'Dra. Morales',
+    relacionado_otro: 'si',
+    relacionado_otro_cual: 'Lumbalgia previa',
+    cpt: '99284',
+    complicaciones: 'Ninguna',
+    incapacidad_tipo: 'temporal',
+    incapacidad_inicio: '2026-10-01',
+    incapacidad_termino: '2026-10-15',
+    terapias_inicio: '2026-10-16',
+    ped_gesta: '1',
+    ped_cpn: '7',
+  };
+  const nom = acheSwiftToNom004(formIn, { pacienteId: 'P-CHUBB-1' });
+  assert.equal(nom.demograficos?.ocupacion, 'Contador Público');
+  assert.equal(nom.siniestro?.causaAtencion, 'accidente');
+  assert.equal(nom.siniestro?.relacionadoOtroCual, 'Lumbalgia previa');
+  assert.equal(nom.siniestro?.cpt, '99284');
+  assert.equal(nom.siniestro?.complicaciones, 'Ninguna');
+  assert.equal(nom.siniestro?.incapacidadTipo, 'temporal');
+  assert.equal(nom.siniestro?.incapacidadInicio, '2026-10-01');
+  assert.equal(nom.siniestro?.incapacidadTermino, '2026-10-15');
+  assert.equal(nom.siniestro?.terapiasInicio, '2026-10-16');
+  assert.equal(nom.pediatrico?.gesta, '1');
+  assert.equal(nom.pediatrico?.cpn, '7');
+
+  const pat = acheSwiftToMediSwiftPatient(formIn, { existing: { id: 'P-CHUBB-1' } });
+  assert.equal(pat.ocupacion, 'Contador Público');
+
+  const roundtrip = mediSwiftToAcheSwiftFormData(pat, 'P-CHUBB-1');
+  assert.equal(roundtrip.ocupacion, 'Contador Público');
+  assert.equal(roundtrip.causa_atencion_chubb, 'accidente');
+  assert.equal(roundtrip.relacionado_otro_cual, 'Lumbalgia previa');
+  assert.equal(roundtrip.cpt, '99284');
+  assert.equal(roundtrip.complicaciones, 'Ninguna');
+  assert.equal(roundtrip.incapacidad_tipo, 'temporal');
+  assert.equal(roundtrip.incapacidad_inicio, '2026-10-01');
+  assert.equal(roundtrip.incapacidad_termino, '2026-10-15');
+  assert.equal(roundtrip.terapias_inicio, '2026-10-16');
+  assert.equal(roundtrip.ped_gesta, '1');
+  assert.equal(roundtrip.ped_cpn, '7');
 });
 
 console.log(`\n${failures.length ? '✗' : '✓'} ${passed} pruebas OK, ${failures.length} con fallas`);

@@ -1,6 +1,12 @@
 import type { Patient, SignosVitales, RecetaItem } from '../types.ts';
 export { patientToExpediente, expedienteToAcheSwiftData, type Expediente } from '../types/expediente.ts';
-import type { NotaMedicaNom004, PediatricoInfo, SomatometriaInfo } from '../types/nom004.ts';
+import type {
+  DemograficosExtra,
+  NotaMedicaNom004,
+  PediatricoInfo,
+  SiniestroAseguradoraInfo,
+  SomatometriaInfo,
+} from '../types/nom004.ts';
 import { compileNotaMedicaText } from '../types/nom004.ts';
 import { stripUndefined } from './firestore.ts';
 import { makeClinicalEvent, appendClinicalEvent, hasHistoriaClinicaInicial } from './clinicalEvents.ts';
@@ -50,10 +56,21 @@ export interface AcheSwiftFormData {
   fecha_hc?: string;
   cinematica?: string;
   plan_tipo?: string;
+  causa_atencion_chubb?: string;
   tipo_padecimiento?: string;
   referido?: string;
   cie10?: string;
   codigoCie10?: string;
+  relacionado_otro?: string;
+  relacionado_otro_cual?: string;
+  cpt?: string;
+  complicaciones?: string;
+  incapacidad_tipo?: string;
+  incapacidad_inicio?: string;
+  incapacidad_termino?: string;
+  terapias_inicio?: string;
+  ped_gesta?: string | number;
+  ped_cpn?: string;
 
   // Clínica NOM-004
   motivo?: string;
@@ -471,6 +488,8 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
     tutorNombre: (asData.tutorNombre || asData.tutor_nombre || asData.tutor) as string | undefined,
     tutorParentesco: (asData.tutorParentesco || asData.tutor_parentesco) as string | undefined,
     tutorTel: (asData.tutorTel || asData.tutor_tel) as string | undefined,
+    gesta: asData.ped_gesta != null ? String(asData.ped_gesta) : undefined,
+    cpn: asData.ped_cpn ? String(asData.ped_cpn) : undefined,
     semanasGestacion: (asData.semanasGestacion || asData.sdg || asData.semanas_gestacion) as string | undefined,
     tipoParto: (asData.tipoParto || asData.tipo_parto) as string | undefined,
     apgar: apgarVal as string | undefined,
@@ -486,6 +505,55 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
 
   const hasPedData = Object.values(pedInfo).some((v) => v !== undefined && String(v).trim().length > 0);
   const tipoModalidad = (asData.tipoModalidad as 'adulto' | 'pediatrico' | 'rn') || (hasPedData ? (asData.tipoModalidad || 'pediatrico') : 'adulto');
+
+  const asStr = (v: unknown): string | undefined => {
+    if (v == null) return undefined;
+    const t = String(v).trim();
+    return t ? t : undefined;
+  };
+  const siniestroRaw = stripUndefined<SiniestroAseguradoraInfo>({
+    aseguradora: asStr(asData.expediente || asData.aseguradora),
+    nSiniestro: asStr(asData.n_siniestro),
+    nPoliza: asStr(asData.n_poliza),
+    nReporte: asStr(asData.n_reporte),
+    nInciso: asStr(asData.n_inciso),
+    fechaOcurrido: asStr(asData.fecha_ocurrido),
+    cinematica: asStr(asData.cinematica),
+    planTipo: asStr(asData.plan_tipo),
+    causaAtencion: asStr(asData.causa_atencion_chubb),
+    tipoPadecimiento: asStr(asData.tipo_padecimiento),
+    referido: asStr(asData.referido),
+    cie10: asStr(asData.cie10 || asData.codigoCie10),
+    relacionadoOtro: asStr(asData.relacionado_otro),
+    relacionadoOtroCual: asStr(asData.relacionado_otro_cual),
+    cpt: asStr(asData.cpt),
+    complicaciones: asStr(asData.complicaciones),
+    incapacidadTipo: asStr(asData.incapacidad_tipo),
+    incapacidadInicio: asStr(asData.incapacidad_inicio),
+    incapacidadTermino: asStr(asData.incapacidad_termino),
+    terapiasInicio: asStr(asData.terapias_inicio),
+  });
+  const siniestro = Object.keys(siniestroRaw).length > 0 ? siniestroRaw : undefined;
+
+  const demograficosRaw = stripUndefined<DemograficosExtra>({
+    apellidoPaterno: asStr(asData.apellido_paterno),
+    apellidoMaterno: asStr(asData.apellido_materno),
+    nombres: asStr(asData.nombres),
+    genero: asStr(asData.genero || asData.sexo),
+    tel: asStr(asData.tel),
+    direccion: asStr(asData.direccion),
+    correo: asStr(asData.correo),
+    etnico: asStr(asData.etnico),
+    origen: asStr(asData.origen),
+    ocupacion: asStr(asData.ocupacion),
+    ecivil: asStr(asData.ecivil),
+    religion: asStr(asData.religion),
+    escolaridad: asStr(asData.escolaridad),
+    hemotipo: asStr(asData.hemotipo),
+    fuente: asStr(asData.fuente),
+    servicio: asStr(asData.servicio),
+  });
+  const demograficos = Object.keys(demograficosRaw).length > 0 ? demograficosRaw : undefined;
 
   return {
     motivoConsulta: asData.motivo || asData.motivo_consulta || asData.motivoConsulta || '',
@@ -518,6 +586,8 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
     tratamientoPlan: asData.plan_tratamiento || asData.plan || (asData.tratamientoPlan as string) || '',
     tipoModalidad,
     pediatrico: hasPedData ? pedInfo : undefined,
+    ...(siniestro ? { siniestro } : {}),
+    ...(demograficos ? { demograficos } : {}),
   };
 }
 
@@ -740,6 +810,7 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     edad: edadNum,
     sexo: sexoVal || existing?.sexo || undefined,
     fechaNacimiento: (asData.fnac || asData.fechaNacimiento) ? String(asData.fnac || asData.fechaNacimiento) : existing?.fechaNacimiento || undefined,
+    ocupacion: firstNonEmpty(asData.ocupacion, existing?.ocupacion) || undefined,
     fechaIngreso: rawFecha,
     horaRecepcion: rawHora,
     prioridad: existing?.prioridad || 'Verde',
@@ -850,11 +921,31 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     sexo: patient.sexo || preserved.sexo || '',
     fnac: keep(patient.fechaNacimiento, preserved.fnac),
     fechaNacimiento: keep(patient.fechaNacimiento, preserved.fechaNacimiento),
-    curp: String(preserved.curp || ''),
+    curp: keep(patient.curp, preserved.curp),
+    ocupacion: keep(hc.demograficos?.ocupacion || patient.ocupacion, preserved.ocupacion),
+    tel: keep(hc.demograficos?.tel || patient.telefono, preserved.tel),
+    direccion: keep(hc.demograficos?.direccion || patient.direccion, preserved.direccion),
+    correo: keep(hc.demograficos?.correo, preserved.correo),
     expediente: keep(patient.aseguradora, preserved.expediente || preserved.aseguradora || 'Particular'),
     aseguradora: keep(patient.aseguradora, preserved.aseguradora || 'Particular'),
-    n_poliza: keep(patient.poliza, preserved.n_poliza),
-    n_siniestro: keep(patient.siniestro, preserved.n_siniestro),
+    n_poliza: keep(hc.siniestro?.nPoliza || patient.poliza, preserved.n_poliza),
+    n_siniestro: keep(hc.siniestro?.nSiniestro || patient.siniestro, preserved.n_siniestro),
+    n_reporte: keep(hc.siniestro?.nReporte, preserved.n_reporte),
+    n_inciso: keep(hc.siniestro?.nInciso, preserved.n_inciso),
+    fecha_ocurrido: keep(hc.siniestro?.fechaOcurrido, preserved.fecha_ocurrido),
+    cinematica: keep(hc.siniestro?.cinematica || patient.mecanismo, preserved.cinematica),
+    plan_tipo: keep(hc.siniestro?.planTipo, preserved.plan_tipo),
+    causa_atencion_chubb: keep(hc.siniestro?.causaAtencion, preserved.causa_atencion_chubb),
+    tipo_padecimiento: keep(hc.siniestro?.tipoPadecimiento, preserved.tipo_padecimiento),
+    referido: keep(hc.siniestro?.referido, preserved.referido),
+    relacionado_otro: keep(hc.siniestro?.relacionadoOtro, preserved.relacionado_otro),
+    relacionado_otro_cual: keep(hc.siniestro?.relacionadoOtroCual, preserved.relacionado_otro_cual),
+    cpt: keep(hc.siniestro?.cpt, preserved.cpt),
+    complicaciones: keep(hc.siniestro?.complicaciones, preserved.complicaciones),
+    incapacidad_tipo: keep(hc.siniestro?.incapacidadTipo, preserved.incapacidad_tipo),
+    incapacidad_inicio: keep(hc.siniestro?.incapacidadInicio, preserved.incapacidad_inicio),
+    incapacidad_termino: keep(hc.siniestro?.incapacidadTermino, preserved.incapacidad_termino),
+    terapias_inicio: keep(hc.siniestro?.terapiasInicio, preserved.terapias_inicio),
     fecha_hc: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : localDateISO(),
 
     ...acheSwiftVitalsFromSignos(sv),
@@ -936,6 +1027,8 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     tutorNombre: ped?.tutorNombre,
     tutorParentesco: ped?.tutorParentesco,
     tutorTel: ped?.tutorTel,
+    ped_gesta: keep(ped?.gesta, preserved.ped_gesta),
+    ped_cpn: keep(ped?.cpn, preserved.ped_cpn),
     semanasGestacion: ped?.semanasGestacion,
     tipoParto: ped?.tipoParto,
     apgar: ped?.apgar,

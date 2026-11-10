@@ -15,7 +15,7 @@ export interface BuiltinTemplate {
 
 export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
   { insurerId: 'qualitas', formatId: 'informe-medico', nombre: 'Informe médico', templatePublicPath: '/pdfs/qualitas_informe.pdf', pageCount: 2, fields: QUALITAS_INFORME_FIELDS },
-  { insurerId: 'chubb', formatId: 'informe-medico', nombre: 'Informe médico', templatePublicPath: '/pdfs/chubb_informe.pdf', pageCount: 2, fields: CHUBB_INFORME_FIELDS },
+  { insurerId: 'chubb', formatId: 'informe-medico', nombre: 'Informe médico', templatePublicPath: '/pdfs/chubb_informe.pdf', pageCount: 1, fields: CHUBB_INFORME_FIELDS },
   { insurerId: 'pemex', formatId: 'informe-medico', nombre: 'Informe médico (AMHI / PEMEX)', templatePublicPath: '/pdfs/pemex_informe.pdf', pageCount: 3, fields: PEMEX_INFORME_FIELDS },
 ];
 

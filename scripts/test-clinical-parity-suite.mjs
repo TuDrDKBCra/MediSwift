@@ -876,8 +876,12 @@ runner.test('F8.3: sanitizeWinAnsi converts unicode subscripts and dashes safely
 
 runner.test('F8.4: Chubb fill helper correctly maps medical note fields without cross-contamination', () => {
   const file = fs.readFileSync(path.join(rootDir, 'src/utils/chubbFill.ts'), 'utf8');
-  assert.match(file, /Apellidos del Paciente/, 'Chubb must map Apellidos del Paciente');
-  assert.match(file, /Nombre del Paciente/, 'Chubb must map Nombre del Paciente');
+  assert.match(file, /CHUBB_INFORME_FIELDS/, 'Chubb 2026 must use CHUBB_INFORME_FIELDS');
+  const chubbFieldsFile = fs.readFileSync(path.join(rootDir, 'src/engine/insurance/builtin/chubb.ts'), 'utf8');
+  assert.match(chubbFieldsFile, /Apellidos_Paciente/, 'Chubb 2026 must map Apellidos_Paciente');
+  assert.match(chubbFieldsFile, /Nombres_Paciente/, 'Chubb 2026 must map Nombres_Paciente');
+  assert.match(file, /Apellidos del Paciente/, 'Chubb must retain legacy fallback Apellidos del Paciente');
+  assert.match(file, /Nombre del Paciente/, 'Chubb must retain legacy fallback Nombre del Paciente');
 });
 
 runner.test('F8.5: Quálitas fill helper accurately binds Siniestro and Póliza identifiers', () => {

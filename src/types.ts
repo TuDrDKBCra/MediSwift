@@ -64,6 +64,7 @@ export interface Patient {
   fechaNacimiento?: string;
   sexo?: 'M' | 'F' | '';
   curp?: string;
+  ocupacion?: string;
   estadoNacimiento?: string;
   identificacionScan?: PatientDocumentScan;
   paseMedicoScan?: PatientDocumentScan;
