@@ -228,11 +228,11 @@ export function BedFormModal({
                 onChange={(e) => setStatus(e.target.value as BedMaintenanceStatus)}
                 className={`w-full text-xs font-bold rounded-xl px-3 py-2 border ${theme.input} focus:ring-2 focus:ring-mdc-teal disabled:opacity-60`}
               >
-                <option value="disponible">🟢 Disponible</option>
-                <option value="limpieza">🧹 En Limpieza</option>
-                <option value="mantenimiento">🔧 En Mantenimiento</option>
-                <option value="reservada">📌 Reservada</option>
-                {bed?.status === 'ocupada' && <option value="ocupada">👤 Ocupada con Paciente</option>}
+                <option value="disponible">Disponible</option>
+                <option value="limpieza">En Limpieza</option>
+                <option value="mantenimiento">En Mantenimiento</option>
+                <option value="reservada">Reservada</option>
+                {bed?.status === 'ocupada' && <option value="ocupada">Ocupada con Paciente</option>}
               </select>
             </div>
           </div>
@@ -249,7 +249,7 @@ export function BedFormModal({
                   onChange={(e) => setEquipment((prev) => ({ ...prev, oxigeno: e.target.checked }))}
                   className="rounded text-teal-600 focus:ring-teal-500"
                 />
-                <span>💨 Oxígeno (O2)</span>
+                <span>Oxígeno (O2)</span>
               </label>
 
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -259,7 +259,7 @@ export function BedFormModal({
                   onChange={(e) => setEquipment((prev) => ({ ...prev, monitor: e.target.checked }))}
                   className="rounded text-teal-600 focus:ring-teal-500"
                 />
-                <span>📊 Monitor Signos</span>
+                <span>Monitor Signos</span>
               </label>
 
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -269,7 +269,7 @@ export function BedFormModal({
                   onChange={(e) => setEquipment((prev) => ({ ...prev, ventilador: e.target.checked }))}
                   className="rounded text-teal-600 focus:ring-teal-500"
                 />
-                <span>🫁 Ventilador Mec.</span>
+                <span>Ventilador Mec.</span>
               </label>
 
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -279,7 +279,7 @@ export function BedFormModal({
                   onChange={(e) => setEquipment((prev) => ({ ...prev, bombaInfusion: e.target.checked }))}
                   className="rounded text-teal-600 focus:ring-teal-500"
                 />
-                <span>💉 Bomba Infusión</span>
+                <span>Bomba Infusión</span>
               </label>
 
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -289,7 +289,7 @@ export function BedFormModal({
                   onChange={(e) => setEquipment((prev) => ({ ...prev, aspirador: e.target.checked }))}
                   className="rounded text-teal-600 focus:ring-teal-500"
                 />
-                <span>🌪️ Aspirador Vacío</span>
+                <span>Aspirador Vacío</span>
               </label>
 
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -299,7 +299,7 @@ export function BedFormModal({
                   onChange={(e) => setEquipment((prev) => ({ ...prev, desfibrilador: e.target.checked }))}
                   className="rounded text-teal-600 focus:ring-teal-500"
                 />
-                <span>⚡ Desfibrilador</span>
+                <span>Desfibrilador</span>
               </label>
             </div>
           </div>
@@ -403,7 +403,7 @@ export function DeleteBedModal({ bed, theme, onConfirm, onClose }: DeleteBedModa
 
         {isOccupied && (
           <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs space-y-1">
-            <strong>⚠️ Atención:</strong> La cama actualmente cuenta con un paciente asignado (
+            <strong>Atención:</strong> La cama actualmente cuenta con un paciente asignado (
             <span className="font-bold">{bed.patientNombre}</span>). Se recomienda desasignar o trasladar al paciente antes de eliminar la unidad.
           </div>
         )}
@@ -822,11 +822,11 @@ export function BedStatusModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const statusOptions: { value: BedMaintenanceStatus; label: string; desc: string; icon: string }[] = [
-    { value: 'disponible', label: 'Disponible', desc: 'Limpia, desinfectada y lista para recibir paciente', icon: '🟢' },
-    { value: 'limpieza', label: 'En Limpieza / Desinfección', desc: 'En proceso de aseo y sanitización por intendencia', icon: '🧹' },
-    { value: 'mantenimiento', label: 'Fuera de Servicio / Mantenimiento', desc: 'Falla de equipo, toma de oxígeno o reparación física', icon: '🔧' },
-    { value: 'reservada', label: 'Reservada', desc: 'Apartada para traslado programado o ambulancia en camino', icon: '📌' },
+  const statusOptions: { value: BedMaintenanceStatus; label: string; desc: string; dotClass: string }[] = [
+    { value: 'disponible', label: 'Disponible', desc: 'Limpia, desinfectada y lista para recibir paciente', dotClass: 'bg-emerald-500' },
+    { value: 'limpieza', label: 'En Limpieza / Desinfección', desc: 'En proceso de aseo y sanitización por intendencia', dotClass: 'bg-sky-500' },
+    { value: 'mantenimiento', label: 'Fuera de Servicio / Mantenimiento', desc: 'Falla de equipo, toma de oxígeno o reparación física', dotClass: 'bg-amber-500' },
+    { value: 'reservada', label: 'Reservada', desc: 'Apartada para traslado programado o ambulancia en camino', dotClass: 'bg-violet-500' },
   ];
 
   const handleSubmit = async () => {
@@ -883,7 +883,7 @@ export function BedStatusModal({
                   : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
               }`}
             >
-              <span className="text-xl">{opt.icon}</span>
+              <span className={`w-3 h-3 rounded-full shrink-0 mt-1 ${opt.dotClass}`} />
               <div className="flex-1 min-w-0">
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white">{opt.label}</h4>
                 <p className={`text-[11px] ${theme.muted}`}>{opt.desc}</p>

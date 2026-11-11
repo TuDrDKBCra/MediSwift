@@ -401,7 +401,7 @@ export function ClinicalEditorToolbar({
                 onClick={onAutorellenarNeg}
                 disabled={readOnly}
                 className="px-2.5 py-1.5 min-h-[36px] rounded-md font-bold text-xs bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] hover:from-[#1F4E79] hover:to-[#2E75B6] text-white transition flex items-center gap-1 shadow-xs disabled:opacity-50"
-                title="Autorellenar antecedentes negativos estándar en 1-click"
+                title="Autocompletar antecedentes negativos estándar"
               >
                 <Sparkles className="w-3 h-3 text-amber-300" />
                 <span>NEG</span>

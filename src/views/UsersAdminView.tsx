@@ -156,7 +156,7 @@ export function UsersAdminView({
               className={`w-full px-3 py-2.5 border rounded-lg min-h-[44px] font-mono text-sm font-semibold ${theme.input}`}
             />
             <p className={`text-[11px] mt-1 ${theme.muted}`}>
-              Identificador único que usará para ingresar a Medi-Swift.
+              Identificador único que usará para ingresar a MediSwift.
             </p>
           </div>
 

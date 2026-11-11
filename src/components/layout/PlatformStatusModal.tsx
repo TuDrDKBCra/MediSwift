@@ -55,37 +55,37 @@ export function PlatformStatusModal({ isOpen, theme, onClose }: Props) {
               </div>
               <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-200">
                 <li className="flex items-start gap-2">
-                  <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Triage Manchester Digital:</strong> Clasificación inmediata (Rojo, Amarillo, Verde), cálculo de tiempos meta y alertas de reanimación en sala.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
-                    <strong>Clinical Core API:</strong> Expediente clínico digital, auditoría automática en vivo (0-100%) y síntesis estructurada SOAP.
+                    <strong>Motor Clínico:</strong> Expediente clínico digital, auditoría automática en vivo (0-100%) y síntesis estructurada SOAP.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Catálogo Oficial CIE-10 (10,982 códigos):</strong> Búsqueda predictiva ultrarrápida por código o descripción nosológica.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Aseguradoras & Formatos de Siniestro:</strong> Plantillas oficiales para Quálitas, Chubb y formatos de gastos médicos mayores.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Farmacia Central con Control FIFO:</strong> Semáforo de caducidades a 30/60 días y alertas de stock mínimo para evitar pérdidas.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Suite de Inteligencia Hospitalaria:</strong> Dashboards multidimensionales con exportador de libros de Excel multi-hoja (.xlsx) y CSV.
                   </div>
@@ -101,25 +101,25 @@ export function PlatformStatusModal({ isOpen, theme, onClose }: Props) {
               </div>
               <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
                 <li className="flex items-start gap-2">
-                  <span className="text-amber-600 font-bold mt-0.5">⚙</span>
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Timbrado CFDI 4.0 Directo con PAC:</strong> Actualmente el sistema exporta el desglose contable listo para el sistema de facturación del hospital; la emisión directa de XML/PDF con timbrado SAT se encuentra en fase de pruebas con el PAC.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-amber-600 font-bold mt-0.5">⚙</span>
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Firma Electrónica Avanzada (FIEL / e.firma):</strong> Homologación de certificados digitales de médicos tratantes para validación jurídica sin necesidad de firma manuscrita.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-amber-600 font-bold mt-0.5">⚙</span>
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Lector Biométrico en Admisión:</strong> Identificación digital instantánea de pacientes recurrentes mediante huella dactilar.
                   </div>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-amber-600 font-bold mt-0.5">⚙</span>
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>Sincronización Offline PWA Extendida:</strong> Respaldo local indexado para contingencias de red eléctrica o internet prolongadas mayores a 24 horas.
                   </div>

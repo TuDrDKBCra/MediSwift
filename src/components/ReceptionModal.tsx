@@ -289,7 +289,7 @@ export const ReceptionModal: FC<Props> = ({
     }
     if (count > 0 || data.curp) {
       setOcrNotice(
-        `✓ Datos extraídos de la identificación: ${data.nombre ? `Nombre: ${data.nombre} · ` : ''}${data.curp ? `CURP: ${data.curp} · ` : ''}${data.fechaNacimiento ? `Fecha Nac: ${data.fechaNacimiento} · ` : ''}${data.edad !== undefined ? `Edad: ${data.edad} años · ` : ''}${data.sexo ? `Sexo: ${data.sexo}` : ''}`
+        `Datos extraídos de la identificación: ${data.nombre ? `Nombre: ${data.nombre} · ` : ''}${data.curp ? `CURP: ${data.curp} · ` : ''}${data.fechaNacimiento ? `Fecha Nac: ${data.fechaNacimiento} · ` : ''}${data.edad !== undefined ? `Edad: ${data.edad} años · ` : ''}${data.sexo ? `Sexo: ${data.sexo}` : ''}`
       );
     }
   };
@@ -302,8 +302,7 @@ export const ReceptionModal: FC<Props> = ({
   };
 
   const handleMatchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    // NOM-024 / NOM-004: Jamás auto-seleccionar ni vincular a otro paciente al pulsar Enter.
-    // La vinculación de expedientes existentes debe ser una acción explícita y consciente del usuario.
+    // La vinculación de expedientes existentes debe ser una acción explícita y consciente del usuario; jamás auto-seleccionar ni vincular al pulsar Enter.
     if (e.key === 'Enter') {
       return;
     }
@@ -677,7 +676,7 @@ export const ReceptionModal: FC<Props> = ({
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                     }`}
                   >
-                    {curpStatus.isValid ? '✓ RENAPO' : 'Revisión'}
+                    {curpStatus.isValid ? 'RENAPO válido' : 'Revisión'}
                   </span>
                 )}
               </div>
@@ -777,7 +776,7 @@ export const ReceptionModal: FC<Props> = ({
 
           <div>
             <label htmlFor="asignacion-cama" className={`block text-sm font-semibold ${theme.muted}`}>
-              🛏️ Asignar Cama / Camilla (Opcional)
+              Asignar Cama / Camilla (Opcional)
             </label>
             <select
               id="asignacion-cama"
@@ -914,7 +913,7 @@ export const ReceptionModal: FC<Props> = ({
 
             {ocrNotice && (
               <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-start gap-2">
-                <span className="text-base">✨</span>
+                <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{ocrNotice}</span>
               </div>
             )}

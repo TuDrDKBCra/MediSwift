@@ -254,7 +254,7 @@ export function VisualInspectorTool() {
               border: '1px solid #00D4B2',
             }}
           >
-            🎯 Haz clic para señalar: {hoveredLabel}
+            Haz clic para señalar: {hoveredLabel}
           </div>
         </div>
       )}

@@ -83,7 +83,7 @@ export function TemplateFieldsTable({ theme, fields, onChange, readOnly, suggest
                       aria-label={`Casilla activa: ${f.pdfField || f.id}`}
                       title={isFieldEnabled(f) ? 'Activa: se llena. Desmarca para cancelar este mapeo.' : 'Desactivada: no se llena. Marca para reactivar.'}
                     />
-                    <span className={`text-xs font-semibold ${isFieldEnabled(f) ? '' : 'text-amber-800 dark:text-amber-300'}`}>{isFieldEnabled(f) ? 'Activa' : 'Cancelada (no se llena)'}</span>
+                    <span className={`text-xs font-semibold ${isFieldEnabled(f) ? '' : 'text-amber-800 dark:text-amber-300'}`}>{isFieldEnabled(f) ? 'Activa' : 'Desactivada'}</span>
                   </label>
                 </Cell>
                 <Cell label="Casilla del formato">

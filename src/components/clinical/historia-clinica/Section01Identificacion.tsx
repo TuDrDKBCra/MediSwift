@@ -398,7 +398,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           <div className="as-grid border-t-0">
             <AcheField
               full
-              label="Padecimiento actual (informe → se copia a la historia clínica)"
+              label="Padecimiento actual"
               name="padecimiento_informe"
               type="textarea"
               minRows={3}

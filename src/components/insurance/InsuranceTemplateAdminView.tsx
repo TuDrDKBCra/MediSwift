@@ -139,7 +139,7 @@ export function InsuranceTemplateAdminView({ theme, onNotify }: Props) {
       onNotify(
         detectedCount > 0
           ? `PDF subido y ${detectedCount} recuadro(s) detectados para mapear`
-          : 'PDF subido (sin recuadros AcroForm; asigne campos desde Aseguradoras → Campos y HC)',
+          : 'PDF subido (sin recuadros AcroForm; asigne campos desde Aseguradoras > Campos y HC)',
       );
     } catch (e) {
       onNotify(firestoreErrorMessage(e, 'No se pudo subir el PDF a Firebase Storage'), 'error');
@@ -167,7 +167,7 @@ export function InsuranceTemplateAdminView({ theme, onNotify }: Props) {
         await save(next);
         onNotify(`Se detectaron ${detectedCount} recuadro(s) rellenables en el PDF`);
       } else {
-        onNotify('Este PDF no tiene recuadros AcroForm detectables; use Aseguradoras → Campos y HC para añadirlos', 'error');
+        onNotify('Este PDF no tiene recuadros AcroForm detectables; use Aseguradoras > Campos y HC para añadirlos', 'error');
       }
     } catch (e) {
       onNotify(e instanceof Error ? e.message : 'No se pudieron inspeccionar los campos del PDF', 'error');

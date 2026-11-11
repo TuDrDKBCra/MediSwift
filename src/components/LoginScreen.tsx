@@ -309,7 +309,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
               ) : (
                 <p className="text-blue-400 text-xs font-semibold inline-flex items-center justify-center gap-2 w-full">
                   <Share2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
-                  Compartir → Agregar a inicio
+                  Compartir &gt; Agregar a inicio
                 </p>
               )}
             </div>

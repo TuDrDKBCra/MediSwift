@@ -608,7 +608,7 @@
         if (endpoint && navigator.onLine) {
           const form = typeof global.getFormData === 'function' ? global.getFormData() : {};
           const systemPrompt = baseDraft
-            ? 'Eres un médico especialista auditor que elabora resúmenes médicos oficiales en México (NOM-004-SSA3-2012).\n' +
+            ? 'Eres un médico especialista auditor que elabora resúmenes médicos oficiales en México.\n' +
               'REGLA SUPREMA: El médico tratante ha modificado y personalizado previamente la redacción de este resumen clínico. ' +
               'Debes tomar como BASE PRIMORDIAL su redacción, vocabulario, correcciones y estilo médico personal. ' +
               'Consolida y perfecciona la síntesis integrando armónicamente los signos vitales, diagnósticos y plan actualizados ' +
@@ -670,8 +670,8 @@
       if (st) {
         if (baseDraft) {
           st.textContent = usedRemote
-            ? '✓ Síntesis IA elaborada tomando como base su redacción guardada. Se autoguarda al editar.'
-            : '✓ Síntesis clínica local elaborada tomando como base sus modificaciones guardadas. Se autoguarda al editar.';
+            ? 'Síntesis IA elaborada con base en su redacción guardada.'
+            : 'Síntesis clínica elaborada con base en su redacción guardada.';
         } else {
           st.textContent = usedRemote
             ? 'Síntesis con endpoint de IA configurado. Se autoguarda al editar.'

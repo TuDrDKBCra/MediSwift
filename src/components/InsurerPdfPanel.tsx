@@ -124,8 +124,8 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
             <div>
               <p className={`text-sm font-bold ${theme.text}`}>Documentos del paciente</p>
               <p className={`text-xs mt-1 ${theme.muted}`}>
-                <strong>Historia clínica</strong> = formato hospitalario con los campos de la app.
-                <strong> Informe aseguradora</strong> = PDF o formato de siniestro de la compañía o convenio asignado, no es la HC.
+                <strong>Historia clínica</strong>: formato clínico hospitalario del expediente.
+                <strong> Informe aseguradora</strong>: formato oficial de siniestro de la compañía o convenio asignado.
               </p>
             </div>
           </div>

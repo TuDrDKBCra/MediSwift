@@ -2,7 +2,7 @@
   "id": "https://mediswift-hospital.web.app/",
   "name": "MediSwift Hospital HIS",
   "short_name": "MediSwift",
-  "description": "Sistema de información hospitalaria — Urgencias, Mexicali",
+  "description": "Sistema de información hospitalaria — Urgencias",
   "lang": "es-MX",
   "dir": "ltr",
   "start_url": "/",

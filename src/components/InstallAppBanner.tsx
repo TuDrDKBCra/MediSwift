@@ -20,7 +20,7 @@ export function InstallAppBanner() {
         <span className="leading-snug">
           {canInstall
             ? 'Instale MediSwift en este dispositivo — se abre como app, sin barra del navegador.'
-            : 'En Safari: Compartir → Agregar a pantalla de inicio.'}
+            : 'En Safari: Compartir > Agregar a pantalla de inicio.'}
         </span>
       </p>
       <div className="flex items-center gap-1 shrink-0">

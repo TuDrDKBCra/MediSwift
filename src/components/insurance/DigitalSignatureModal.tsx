@@ -139,7 +139,7 @@ export function DigitalSignatureModal({
             />
             {!hasStroke && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-slate-400 text-xs font-semibold select-none">
-                ✍️ Trace su firma aquí con el dedo o lápiz táctil
+                Trace su firma aquí con el dedo o lápiz táctil
               </div>
             )}
             <div className="absolute bottom-2 left-4 right-4 border-b border-slate-300 dark:border-slate-600 pointer-events-none" />

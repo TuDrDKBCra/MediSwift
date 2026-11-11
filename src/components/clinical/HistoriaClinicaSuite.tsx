@@ -457,7 +457,7 @@ export function HistoriaClinicaSuite(props: Props) {
 
   useEffect(() => subscribeClinicalNotes(patient.id, setNotes), [patient.id]);
 
-  // NOM-024: Bitácora de auditoría al consultar expediente clínico sensible
+  // Bitácora de auditoría al consultar expediente clínico
   useEffect(() => {
     if (!patient.id) return;
     void logClinicalEvent(
@@ -916,7 +916,7 @@ export function HistoriaClinicaSuite(props: Props) {
   };
   void clearSection;
 
-  // 1-Click Maestro «Autorellenar NEG» (estructurado AcheSwift + narrativas NOM-004)
+  // Autorellenar NEG estándar (estructurado AcheSwift + narrativas)
   const handleAutorellenarNeg = () => {
     if (fieldsLocked) return;
     setNota((prev) => autorellenarNegados(autorellenarNegadosAcheSwift(prev, patient)));
@@ -2000,14 +2000,14 @@ export function HistoriaClinicaSuite(props: Props) {
               </optgroup>
             </select>
 
-            {/* 1-Click Maestro «Autorellenar NEG» */}
+            {/* Autorellenar NEG */}
             {!activeTemplateDef && (
               <button
                 type="button"
                 onClick={handleAutorellenarNeg}
                 disabled={fieldsLocked}
                 className="py-1 px-3 rounded-md bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] hover:from-[#1F4E79] hover:to-[#2E75B6] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 min-h-[36px]"
-                title="Rellena antecedentes negativos estándar en 1-click"
+                title="Rellena antecedentes negativos estándar"
               >
                 <Sparkles className="w-3 h-3" />
                 <span>NEG</span>
@@ -2259,7 +2259,7 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
         )}
 
-        {/* NOM-004: Notas Cerradas (Inmutables con SHA-256) y Sistema de Adendas (addenda) */}
+        {/* Notas Cerradas (Inmutables con SHA-256) y Notas Aclaratorias */}
         {closedNotes.length > 0 && (
           <details className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/90 px-2.5 py-1 text-xs">
             <summary className="cursor-pointer font-bold text-[#1F4E79] dark:text-sky-300 flex items-center justify-between gap-2 list-none [&::-webkit-details-marker]:hidden">
@@ -2610,8 +2610,8 @@ export function HistoriaClinicaSuite(props: Props) {
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
               <div className="bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] text-white px-4 py-3 flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-extrabold">Centro de Plantillas por Especialidad y Macros Clínicas (Swifts Core)</h3>
-                  <p className="text-[11px] opacity-85">Aplique paquetes completos por especialidad en 1 clic o escriba el código + Espacio en la hoja</p>
+                  <h3 className="text-sm font-extrabold">Centro de Plantillas por Especialidad y Macros Clínicas</h3>
+                  <p className="text-[11px] opacity-85">Aplique paquetes completos por especialidad o escriba el código + Espacio en la hoja</p>
                 </div>
                 <button
                   type="button"
@@ -2624,7 +2624,7 @@ export function HistoriaClinicaSuite(props: Props) {
               <div className="p-4 overflow-y-auto space-y-4 text-xs">
                 <div>
                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-2">
-                    1. Paquetes Clínicos por Especialidad (1 Clic)
+                    1. Paquetes Clínicos por Especialidad
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {SPECIALTY_TEMPLATES.map((spec) => (
@@ -2710,7 +2710,7 @@ export function HistoriaClinicaSuite(props: Props) {
         </OverlayPortal>
       )}
 
-      {/* Modal de Firma Electrónica Avanzada (e.firma SAT / NOM-024) */}
+      {/* Modal de Firma Electrónica Avanzada */}
       <FirmaAvanzadaModal
         isOpen={showFirmaAvanzada}
         onClose={() => setShowFirmaAvanzada(false)}

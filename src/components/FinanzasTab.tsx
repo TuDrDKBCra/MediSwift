@@ -8,6 +8,7 @@ import { hasFinanzasData } from '../utils/sectionData';
 import { HisPanel } from './ui/HisPanel';
 import { printAccountStatement, printHospitalReceipt } from '../utils/clinicalPrint';
 import { logoUrl } from '../assets/brand';
+import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -28,6 +29,7 @@ import {
   SlidersHorizontal,
   X,
 } from '../constants/icons';
+import { CreditCard, Landmark } from 'lucide-react';
 import { InsuranceSiniestrosPanel } from './insurance/InsuranceSiniestrosPanel';
 import { resolveServicePrice } from '../utils/insurerPriceResolver';
 import { DEFAULT_SERVICE_PRICES } from '../constants/services';
@@ -476,7 +478,7 @@ export const FinanzasTab = ({
   </style>
 </head>
 <body>
-  <div class="center bold" style="font-size: 13px;">HOSPITAL MÉDICA DE LA CIUDAD</div>
+  <div class="center bold" style="font-size: 13px;">${(clinicalInstitutionService.getActiveInstitution().name || config.hospitalDisplayName || 'MediSwift Clinical Platform').toUpperCase()}</div>
   <div class="center" style="font-size: 10px;">CORTE DE CAJA Y ARQUEO DE TURNO</div>
   <div class="line"></div>
   <div class="row"><span>Fecha:</span><span>\${fechaCorte}</span></div>
@@ -1227,23 +1229,24 @@ export const FinanzasTab = ({
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {(
                           [
-                            { id: 'efectivo', label: '💵 Efectivo' },
-                            { id: 'tarjeta', label: '💳 Tarjeta' },
-                            { id: 'transferencia', label: '🏦 Transferencia' },
-                            { id: 'aseguradora', label: '🛡️ Aseguradora' },
+                            { id: 'efectivo', label: 'Efectivo', Icon: DollarSign },
+                            { id: 'tarjeta', label: 'Tarjeta', Icon: CreditCard },
+                            { id: 'transferencia', label: 'Transferencia', Icon: Landmark },
+                            { id: 'aseguradora', label: 'Aseguradora', Icon: Shield },
                           ] as const
-                        ).map((m) => (
+                        ).map(({ id, label, Icon }) => (
                           <button
-                            key={m.id}
+                            key={id}
                             type="button"
-                            onClick={() => setNewPayment({ ...newPayment, metodo: m.id })}
-                            className={`py-1.5 px-2 rounded-lg text-xs font-bold border transition ${
-                              newPayment.metodo === m.id
+                            onClick={() => setNewPayment({ ...newPayment, metodo: id })}
+                            className={`py-1.5 px-2 rounded-lg text-xs font-bold border transition inline-flex items-center justify-center gap-1.5 ${
+                              newPayment.metodo === id
                                 ? 'bg-mdc-blue text-white border-transparent shadow-xs'
                                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
                             }`}
                           >
-                            {m.label}
+                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <span>{label}</span>
                           </button>
                         ))}
                       </div>
@@ -1751,7 +1754,7 @@ export const FinanzasTab = ({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5">
                     <span className="text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-400 block">
-                      💵 Efectivo en Caja
+                      Efectivo en Caja
                     </span>
                     <span className="text-lg font-mono font-black text-emerald-700 dark:text-emerald-300">
                       ${paymentsByMethod.efectivo.toFixed(2)}
@@ -1761,7 +1764,7 @@ export const FinanzasTab = ({
 
                   <div className="p-3 rounded-xl border border-blue-500/30 bg-blue-500/5">
                     <span className="text-[10px] font-extrabold uppercase text-blue-600 dark:text-blue-400 block">
-                      💳 Tarjetas Déb/Créd
+                      Tarjetas Déb/Créd
                     </span>
                     <span className="text-lg font-mono font-black text-blue-700 dark:text-blue-300">
                       ${paymentsByMethod.tarjeta.toFixed(2)}
@@ -1771,7 +1774,7 @@ export const FinanzasTab = ({
 
                   <div className="p-3 rounded-xl border border-purple-500/30 bg-purple-500/5">
                     <span className="text-[10px] font-extrabold uppercase text-purple-600 dark:text-purple-400 block">
-                      🏦 Transferencias SPEI
+                      Transferencias SPEI
                     </span>
                     <span className="text-lg font-mono font-black text-purple-700 dark:text-purple-300">
                       ${paymentsByMethod.transferencia.toFixed(2)}
@@ -1781,7 +1784,7 @@ export const FinanzasTab = ({
 
                   <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5">
                     <span className="text-[10px] font-extrabold uppercase text-amber-600 dark:text-amber-400 block">
-                      🛡️ Aseguradora
+                      Aseguradora
                     </span>
                     <span className="text-lg font-mono font-black text-amber-700 dark:text-amber-300">
                       ${paymentsByMethod.aseguradora.toFixed(2)}
@@ -1868,20 +1871,20 @@ export const FinanzasTab = ({
                       if (Math.abs(diff) < 0.01) {
                         return (
                           <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
-                            ✅ CAJA CUADRADA ($0.00)
+                            CAJA CUADRADA ($0.00)
                           </span>
                         );
                       }
                       if (diff > 0) {
                         return (
                           <span className="px-3 py-1 rounded-full text-xs font-black bg-blue-500/15 text-blue-600 border border-blue-500/30">
-                            🔵 SOBRANTE: +${diff.toFixed(2)}
+                            SOBRANTE: +${diff.toFixed(2)}
                           </span>
                         );
                       }
                       return (
                         <span className="px-3 py-1 rounded-full text-xs font-black bg-rose-500/15 text-rose-600 border border-rose-500/30">
-                          🔴 FALTANTE: -${Math.abs(diff).toFixed(2)}
+                          FALTANTE: -${Math.abs(diff).toFixed(2)}
                         </span>
                       );
                     })()}

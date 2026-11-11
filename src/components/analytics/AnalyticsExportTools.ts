@@ -17,13 +17,15 @@ export class AnalyticsExportTools {
       pacientesAptosFirma: number;
     },
     filterLabel: string = 'Periodo Actual',
+    hospitalNameOverride?: string,
   ): Promise<void> {
     const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
+    const institutionLabel = (hospitalNameOverride || 'MediSwift Clinical Platform').toUpperCase();
 
     // 1. Hoja: Resumen Ejecutivo
     const resumenData = [
-      ['HOSPITAL MÉDICA DE LA CIUDAD — INFORME EJECUTIVO Y OPERATIVO'],
+      [`${institutionLabel} — INFORME EJECUTIVO Y OPERATIVO`],
       ['Fecha de Emisión:', new Date().toLocaleString('es-MX')],
       ['Filtro / Periodo:', filterLabel],
       [],
@@ -200,10 +202,10 @@ export class AnalyticsExportTools {
       return;
     }
 
-    const hospitalName = hospitalInfo?.name || 'HOSPITAL MÉDICA DE LA CIUDAD';
-    const hospitalTagline = hospitalInfo?.tagline || 'Atención Médica Quirúrgica y Especialidades';
-    const hospitalAddress = hospitalInfo?.address || 'Av. Hidalgo 123, Cuernavaca, Morelos';
-    const hospitalPhone = hospitalInfo?.phone || 'Tel: 777-123-4567';
+    const hospitalName = hospitalInfo?.name || 'MediSwift Clinical Platform';
+    const hospitalTagline = hospitalInfo?.tagline || 'Expediente Clínico y Operación Hospitalaria';
+    const hospitalAddress = hospitalInfo?.address || '';
+    const hospitalPhone = hospitalInfo?.phone || '';
     const logoSrc = hospitalInfo?.logoBase64 || '';
 
     const triageCounts = {
@@ -281,7 +283,7 @@ export class AnalyticsExportTools {
       <div class="header-info">
         <h1>${hospitalName}</h1>
         <p>${hospitalTagline}</p>
-        <p>${hospitalAddress} · ${hospitalPhone}</p>
+        ${[hospitalAddress, hospitalPhone].filter(Boolean).length ? `<p>${[hospitalAddress, hospitalPhone].filter(Boolean).join(' · ')}</p>` : ''}
       </div>
     </div>
     <div style="text-align: right;">
@@ -359,7 +361,7 @@ export class AnalyticsExportTools {
     <div>
       <div class="sig-line">
         Dirección Médica / Responsable Sanitario<br>
-        <span style="font-size: 8px; color: #64748b;">Hospital Médica de la Ciudad</span>
+        <span style="font-size: 8px; color: #64748b;">${hospitalName}</span>
       </div>
     </div>
     <div>

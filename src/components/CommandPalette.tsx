@@ -186,7 +186,7 @@ export function CommandPalette({
         id: `patient-${p.id}`,
         type: 'patient' as PaletteItemType,
         title: p.nombre,
-        subtitle: `${displayFolio(p)} · ${ageLabel(p)} · ${p.aseguradora || 'Particular'}${p.camaLabel ? ` · 🛏️ ${p.camaLabel}` : ''}`,
+        subtitle: `${displayFolio(p)} · ${ageLabel(p)} · ${p.aseguradora || 'Particular'}${p.camaLabel ? ` · Cama ${p.camaLabel}` : ''}`,
         badge: p.prioridad,
         badgeClass: prioridadStyles[p.prioridad],
         icon: User,
@@ -524,7 +524,7 @@ export function CommandPalette({
               <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">↓</kbd> Navegar
             </span>
             <span>
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">↵ Enter</kbd> Abrir
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">Enter</kbd> Abrir
             </span>
           </div>
           <span className="text-[11px] font-medium hidden sm:inline">

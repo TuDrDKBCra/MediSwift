@@ -4,10 +4,7 @@ import 'package:flutter/material.dart';
 ///
 /// Cumple estrictamente con las instrucciones de formato:
 /// 1. Sin código QR ni sello digital artificial
-/// 2. Leyenda en 3 líneas:
-///    - "Hospital Médica de la Ciudad Mexicali"
-///    - "Cuidamos la vida"
-///    - Teléfono y dirección institucional
+/// 2. Leyenda institucional en 3 líneas
 /// 3. Recuadro de sello y firma médico limpio (sin el texto "espacio para sello")
 /// 4. Adaptable en pantallas móviles estrechas para prevenir desbordes de renderizado (RenderFlex overflow)
 class FooterInstitucional extends StatelessWidget {
@@ -59,7 +56,7 @@ class FooterInstitucional extends StatelessWidget {
             const Column(
               children: [
                 Text(
-                  'Hospital Médica de la Ciudad Mexicali',
+                  'MediSwift Clinical Platform',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
@@ -70,7 +67,7 @@ class FooterInstitucional extends StatelessWidget {
                 ),
                 SizedBox(height: 2),
                 Text(
-                  'Cuidamos la vida',
+                  'Expediente Clínico Digital',
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
@@ -80,7 +77,7 @@ class FooterInstitucional extends StatelessWidget {
                 ),
                 SizedBox(height: 2),
                 Text(
-                  'Tel: (686) 552-9200 · Blvd. Benito Juárez 1099, Mexicali, B.C.',
+                  'Tel: (000) 000-0000 · Plataforma Hospitalaria Unificada',
                   style: TextStyle(
                     fontSize: 8.5,
                     color: Color(0xFF64748B),

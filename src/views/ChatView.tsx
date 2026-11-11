@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import type { Theme } from '../types';
 import type { PresenceRecord, ChatMessage, Announcement } from '../types/comms';
 import { ROLE_LABELS } from '../constants/permissions';
-import { MessageCircle, Megaphone, Send, Trash2, Reply, X, User, Info } from '../constants/icons';
+import { MessageCircle, Megaphone, Send, Trash2, Reply, X, User, Info, Check, CheckCheck } from '../constants/icons';
 import { UserProfileModal } from '../components/comms/UserProfileModal';
 
 interface Props {
@@ -94,7 +94,7 @@ export function ChatView({
 
   const handleReply = (msg: ChatMessage) => {
     setReplyTo(msg);
-    setDraft(`↩ ${msg.fromName}: "${msg.text.slice(0, 80)}${msg.text.length > 80 ? '…' : ''}"\n`);
+    setDraft(`En respuesta a ${msg.fromName}: "${msg.text.slice(0, 80)}${msg.text.length > 80 ? '…' : ''}"\n`);
   };
 
   const handleBroadcast = async () => {
@@ -250,7 +250,7 @@ export function ChatView({
                             <span>{new Date(m.createdAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</span>
                             {mine && (
                               <span className="font-bold inline-flex items-center" title={m.read ? 'Leído por el destinatario' : 'Entregado'}>
-                                {m.read ? '✓✓' : '✓'}
+                                {m.read ? <CheckCheck className="w-3 h-3" /> : <Check className="w-3 h-3" />}
                               </span>
                             )}
                           </div>

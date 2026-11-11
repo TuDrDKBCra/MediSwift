@@ -316,9 +316,7 @@ export function AccessibilityModal({
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">
               <span>Vista previa en vivo</span>
               <span className="text-mdc-teal font-semibold">
-                {typeof window !== 'undefined' && localStorage.getItem('mediswift_active_tenant_id') === 'medicaciudad'
-                  ? 'Hospital Médica de la Ciudad'
-                  : 'MediSwift Clinical Platform'}
+                MediSwift Clinical Platform
               </span>
             </div>
             <div className="space-y-1 text-slate-950 dark:text-white">

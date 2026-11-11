@@ -739,7 +739,7 @@
       '</div><ul class="his-check-list">' +
       checks.map(c =>
         '<li class="' + (c.ok ? 'ok' : 'miss') + '">' +
-        '<span class="his-check-ico">' + (c.ok ? '✓' : '!') + '</span> ' + escapeHtml(c.label) +
+        '<span class="his-check-ico">' + (c.ok ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle;"><polyline points="20 6 9 17 4 12"/></svg>' : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>') + '</span> ' + escapeHtml(c.label) +
         '</li>'
       ).join('') +
       '</ul>';
@@ -849,11 +849,11 @@
       if (view === 'menu') {
         hint.textContent = 'Listado · Nuevo documento o abra un expediente.';
       } else if (view === 'recepcion') {
-        hint.textContent = 'Cola de impresión. No se edita la HC aquí.';
+        hint.textContent = 'Cola de impresión';
       } else if (view === 'config') {
         hint.textContent = 'Ajustes en el panel central.';
       } else {
-        hint.textContent = 'Herramientas clínicas → panel derecho.';
+        hint.textContent = 'Herramientas clínicas';
       }
     }
 
@@ -900,7 +900,7 @@
     if (alEl) {
       if (al.length) {
         alEl.hidden = false;
-        alEl.textContent = '⚠ Alergias: ' + al.join(', ');
+        alEl.textContent = 'Alergias: ' + al.join(', ');
       } else {
         alEl.hidden = true;
         alEl.textContent = '';
@@ -957,7 +957,7 @@
     const pack = getDeliveryChecklist();
     const all = pack.entrega.concat(pack.clinico.map(c => ({ label: c.label, ok: c.ok })));
     host.innerHTML = '<ul class="his-check-list compact">' + all.map(c =>
-      '<li class="' + (c.ok ? 'ok' : 'miss') + '"><span class="his-check-ico">' + (c.ok ? '✓' : '○') + '</span> ' + escapeHtml(c.label) + '</li>'
+      '<li class="' + (c.ok ? 'ok' : 'miss') + '"><span class="his-check-ico">' + (c.ok ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle;"><polyline points="20 6 9 17 4 12"/></svg>' : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:middle;"><circle cx="12" cy="12" r="9"/></svg>') + '</span> ' + escapeHtml(c.label) + '</li>'
     ).join('') + '</ul>';
   }
 

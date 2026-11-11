@@ -126,7 +126,7 @@
       position: relative; padding-left: 22px; margin-bottom: 8px;
       font-size: 13px; color: #e2e8f0; line-height: 1.4;
     }
-    .feature-list li::before { content: "✓"; position: absolute; left: 0; color: #2dd4bf; font-weight: bold; }
+    .feature-list li::before { content: "•"; position: absolute; left: 0; color: #2dd4bf; font-weight: bold; }
     .pill-badge {
       display: inline-block; padding: 4px 10px; border-radius: var(--radius-full);
       font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
@@ -157,13 +157,13 @@
 <body>
   <header class="top-bar">
     <div class="brand-title">
-      <span>🏥 MediSwift HIS · Médica de la Ciudad</span>
+      <span>MediSwift HIS</span>
       <span class="brand-badge">Operativo 2026</span>
     </div>
     <div class="nav-controls">
-      <a href="/docs/presentacion-acheswift.html" class="btn-secondary">⚡ Presentación Ache-Swift</a>
-      <a href="/docs/tutorial-mediswift.html" class="btn-secondary">📘 Tutorial en Diapositivas</a>
-      <a href="/" class="btn-action">← Volver a Medi-Swift</a>
+      <a href="/docs/presentacion-acheswift.html" class="btn-secondary">Presentación Ache-Swift</a>
+      <a href="/docs/tutorial-mediswift.html" class="btn-secondary">Tutorial en Diapositivas</a>
+      <a href="/" class="btn-action">Volver a MediSwift</a>
     </div>
   </header>
 
@@ -179,33 +179,33 @@
       </div>
       <div class="grid-2">
         <div class="card-m3-featured">
-          <span class="pill-badge pill-teal">HIS de urgencias · Mexicali</span>
+          <span class="pill-badge pill-teal">HIS de urgencias</span>
           <h3 class="card-title" style="font-size: 22px; margin-top: 12px;">De la puerta al siniestro, sin cambiar de sistema</h3>
           <p class="card-text" style="font-size: 15px; margin-top: 10px;">
-            MediSwift es el tablero hospitalario (admisión, censo, farmacia, seguros, roles). Ache-Swift es el motor clínico (historia NOM-004, CIE-10, impresión). Hoy conviven en la misma barra izquierda: el médico no “abre otro programa”, cambia de apartado.
+            MediSwift es el tablero hospitalario (admisión, censo, farmacia, seguros, roles). Ache-Swift es el motor clínico (historia clínica, CIE-10, impresión). Hoy conviven en la misma barra izquierda: el médico no “abre otro programa”, cambia de apartado.
           </p>
           <ul class="feature-list" style="margin-top: 16px;">
             <li>Nube Firebase en tiempo real (multi-PC, multi-rol).</li>
-            <li>Expediente alineado a NOM-004-SSA3-2012 y NOM-024-SSA3-2012.</li>
+            <li>Expediente clínico estructurado con trazabilidad y bitácora completa.</li>
             <li>PWA instalable en escritorio, tablet y teléfono.</li>
             <li>Puente vivo con Ache-Swift (mismo paciente, mismos campos).</li>
           </ul>
         </div>
         <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap: 14px;">
           <div class="card-m3">
-            <h4 class="card-title">🧭 HIS vertical</h4>
+            <h4 class="card-title">HIS vertical</h4>
             <p class="card-text">Inicio, Admisión, Signos, Historia, Solicitudes, Receta y Seguros anidados en la barra izquierda. Atajos 1–5.</p>
           </div>
           <div class="card-m3">
-            <h4 class="card-title">📄 HC de Ache-Swift</h4>
+            <h4 class="card-title">HC de Ache-Swift</h4>
             <p class="card-text">La hoja clínica institucional vive nativa en MediSwift, con guardado real solo al pulsar Guardar.</p>
           </div>
           <div class="card-m3">
-            <h4 class="card-title">🛡️ Seguros en vivo</h4>
+            <h4 class="card-title">Seguros en vivo</h4>
             <p class="card-text">Cobranza, informes y tarifario en el mismo menú. Réplica y PDF oficial de Quálitas/Chubb al escribir.</p>
           </div>
           <div class="card-m3">
-            <h4 class="card-title">📱 Ache-Swift en el bolsillo</h4>
+            <h4 class="card-title">Ache-Swift en el bolsillo</h4>
             <p class="card-text">Arranque aligerado y vista vertical: menú en cajón, hoja a todo el ancho, PDF solo cuando se pide.</p>
           </div>
         </div>
@@ -300,15 +300,15 @@
           <h3 class="card-title" style="margin-top: 8px;">Control de Tiempos</h3>
           <p class="card-text">Temporizadores automáticos de estancia hospitalaria:</p>
           <ul class="feature-list">
-            <li>🟢 &lt; 2 horas: Normal</li>
-            <li>🟡 2 - 4 horas: Atención pendiente</li>
-            <li>🔴 &gt; 4 horas: Estancia prolongada / Alerta de egreso</li>
+            <li><span style="color:#4ade80;font-weight:700;">•</span> &lt; 2 horas: Normal</li>
+            <li><span style="color:#fbbf24;font-weight:700;">•</span> 2 - 4 horas: Atención pendiente</li>
+            <li><span style="color:#f87171;font-weight:700;">•</span> &gt; 4 horas: Estancia prolongada / Alerta de egreso</li>
           </ul>
         </div>
         <div class="card-m3">
           <span class="pill-badge pill-blue">Gestión de Camas</span>
-          <h3 class="card-title" style="margin-top: 8px;">Asignación con 1 Clic</h3>
-          <p class="card-text">Cambio dinámico de cama o área con un solo clic, actualizando el censo global y las pantallas de enfermería al instante.</p>
+          <h3 class="card-title" style="margin-top: 8px;">Asignación Inmediata</h3>
+          <p class="card-text">Cambio dinámico de cama o área con actualización instantánea del censo global y las pantallas de enfermería.</p>
         </div>
       </div>
     </section>
@@ -336,15 +336,15 @@
         <div class="card-m3">
           <h3 class="card-title">Lo que el médico ve al lado de la HC</h3>
           <div class="card-m3" style="margin-bottom: 12px; background: rgba(0,0,0,0.2);">
-            <h4 style="color: #2dd4bf; font-size: 14px; margin-bottom: 4px;">📑 Split de aseguradora</h4>
+            <h4 style="color: #2dd4bf; font-size: 14px; margin-bottom: 4px;">Split de aseguradora</h4>
             <p class="card-text" style="font-size: 13px;">Réplica en vivo de Quálitas/Chubb y visor PDF oficial (blob) mientras se llena la historia.</p>
           </div>
           <div class="card-m3" style="margin-bottom: 12px; background: rgba(0,0,0,0.2);">
-            <h4 style="color: #38bdf8; font-size: 14px; margin-bottom: 4px;">📝 SOAP y resumen clínico</h4>
+            <h4 style="color: #38bdf8; font-size: 14px; margin-bottom: 4px;">SOAP y resumen clínico</h4>
             <p class="card-text" style="font-size: 13px;">Síntesis narrativa para evolución, derechohabiencia e informe de siniestro.</p>
           </div>
           <div class="card-m3" style="background: rgba(0,0,0,0.2);">
-            <h4 style="color: #fbbf24; font-size: 14px; margin-bottom: 4px;">📄 PDF, Word e impresión NOM-024</h4>
+            <h4 style="color: #fbbf24; font-size: 14px; margin-bottom: 4px;">PDF, Word e impresión oficial</h4>
             <p class="card-text" style="font-size: 13px;">Membrete, folio, cédula y timestamp. El cintillo del paciente permanece visible en todo el expediente.</p>
           </div>
         </div>
@@ -429,7 +429,7 @@
         </div>
         <div class="card-m3">
           <span class="pill-badge pill-amber">Informes</span>
-          <h3 class="card-title" style="margin-top: 8px;">Pre-flight + PDF oficial</h3>
+          <h3 class="card-title" style="margin-top: 8px;">Validación + PDF oficial</h3>
           <p class="card-text">Checklist de firma, CIE-10 y siniestro. Autollenado Quálitas/Chubb. En la HC: réplica en vivo y PDF Live (sin el bloqueo de Chrome de versiones anteriores).</p>
         </div>
         <div class="card-m3">
@@ -445,7 +445,7 @@
       <div class="slide-header">
         <div>
           <div class="slide-category">Interoperabilidad & Ecosistema</div>
-          <h2 class="slide-title">Dos caras, un expediente: MediSwift ↔ Ache-Swift</h2>
+          <h2 class="slide-title">Dos caras, un expediente: MediSwift y Ache-Swift</h2>
         </div>
         <div class="slide-counter">Diapositiva 9 / 14</div>
       </div>
@@ -465,7 +465,7 @@
           <ul class="feature-list">
             <li>Identidad, CURP, aseguradora, póliza y siniestro.</li>
             <li>Signos vitales, somatometría e IMC.</li>
-            <li>Secciones NOM-004 y CIE-10/11.</li>
+            <li>Secciones clínicas y CIE-10/11.</li>
             <li>Pediatría / RN (APGAR, Silverman) cuando aplica.</li>
           </ul>
         </div>
@@ -482,9 +482,9 @@
         <div class="slide-counter">Diapositiva 10 / 14</div>
       </div>
       <div class="card-m3-featured" style="margin-bottom: 20px;">
-        <h3 class="card-title" style="color: #f87171;">❌ El Problema de una Tarifa de $3,000 MXN mensuales</h3>
+        <h3 class="card-title" style="color: #f87171;">El Problema de una Tarifa de $3,000 MXN mensuales</h3>
         <p class="card-text">
-          Cobrar $3,000 MXN/mes ($100 MXN diarios) equivale al costo de un software básico de agenda de consultorio unipersonal. <strong>Medi-Swift + Ache-Swift es una suite hospitalaria enterprise</strong> con más de 25,000 líneas de código, OCR, validadores normativos y control de farmacia que reemplaza sistemas que cuestan entre $45,000 y $120,000 MXN al mes.
+          Cobrar $3,000 MXN/mes ($100 MXN diarios) equivale al costo de un software básico de agenda de consultorio unipersonal. <strong>MediSwift + Ache-Swift es una suite hospitalaria enterprise</strong> con más de 25,000 líneas de código, OCR, validadores clínicos y control de farmacia que reemplaza sistemas que cuestan entre $45,000 y $120,000 MXN al mes.
         </p>
       </div>
       <div class="grid-3">
@@ -516,7 +516,7 @@
         <div class="card-m3">
           <span class="pill-badge pill-teal">Ahorro Mensual: +$65,000 MXN</span>
           <h3 class="card-title" style="margin-top: 8px;">Cero Glosas en Aseguradoras</h3>
-          <p class="card-text">Al eliminar los rechazos de siniestros por errores de llenado con el validador pre-flight y autollenado PDF, el hospital recupera entre <strong>$45,000 y $90,000 MXN al mes</strong> en facturación no rechazada.</p>
+          <p class="card-text">Al eliminar los rechazos de siniestros por errores de llenado con la validación previa y autollenado PDF, el hospital recupera entre <strong>$45,000 y $90,000 MXN al mes</strong> en facturación no rechazada.</p>
         </div>
         <div class="card-m3">
           <span class="pill-badge pill-blue">Ahorro Mensual: +$35,000 MXN</span>
@@ -531,7 +531,7 @@
       </div>
       <div class="card-m3" style="margin-top: 20px; background: rgba(13, 148, 136, 0.1); border-color: rgba(45, 212, 191, 0.3);">
         <p style="font-size: 15px; color: #2dd4bf; font-weight: 700; text-align: center;">
-          💰 Ahorro Total Estimado para el Hospital: <strong>$100,000 a $170,000 MXN mensuales</strong>. Una mensualidad de $18,500 MXN representa menos del 15% del valor económico generado.
+          Ahorro Total Estimado para el Hospital: <strong>$100,000 a $170,000 MXN mensuales</strong>. Una mensualidad de $18,500 MXN representa menos del 15% del valor económico generado.
         </p>
       </div>
     </section>
@@ -553,7 +553,7 @@
             <li>Admisión, triage, signos, HC Ache-Swift en MediSwift.</li>
             <li>Barra HIS vertical, Seguros anidados, atajos 1–5, Ctrl+K.</li>
             <li>Farmacia, receta, solicitudes, censo y camas.</li>
-            <li>Informes Quálitas/Chubb, pre-flight, split en vivo.</li>
+            <li>Informes Quálitas/Chubb, validación previa y split en vivo.</li>
             <li>Roles, PWA, Firebase, Ache-Swift en móvil vertical.</li>
           </ul>
         </div>
@@ -613,7 +613,7 @@
           </tr>
           <tr>
             <td><strong>Módulos Incluidos</strong></td>
-            <td>Recepción OCR + Triaje + EMR NOM-004 + Ache-Swift</td>
+            <td>Recepción OCR + Triaje + Historia Clínica + Ache-Swift</td>
             <td style="color: #2dd4bf; font-weight: bold;">Todo lo anterior + Farmacia + Aseguradoras + Finanzas + Censo</td>
             <td>Todo lo anterior + CFDI 4.0 + Firma Digital + BI + SLA VIP</td>
           </tr>
@@ -649,7 +649,7 @@
         <div class="card-m3-featured">
           <h3 class="card-title">Lista para el turno de urgencias</h3>
           <p class="card-text">
-            MediSwift HIS y Ache-Swift ya corren en Firebase Hosting (<strong>mediswift-hospital.web.app</strong> y <strong>ache-swift.web.app</strong>) con el flujo de Médica de la Ciudad en Mexicali.
+            MediSwift HIS y Ache-Swift ya corren en Firebase Hosting (<strong>mediswift-hospital.web.app</strong> y <strong>ache-swift.web.app</strong>) listos para operación hospitalaria multi-sede.
           </p>
           <ul class="feature-list" style="margin-top: 14px;">
             <li>PWA: se instala en la estación y no cachea datos clínicos.</li>
@@ -673,9 +673,9 @@
   </main>
 
   <footer class="presentation-footer">
-    <button type="button" id="prev-btn" class="btn-secondary" onclick="prevSlide()">← Anterior</button>
+    <button type="button" id="prev-btn" class="btn-secondary" onclick="prevSlide()">Anterior</button>
     <div class="indicators" id="dots-container"></div>
-    <button type="button" id="next-btn" class="btn-action" onclick="nextSlide()">Siguiente →</button>
+    <button type="button" id="next-btn" class="btn-action" onclick="nextSlide()">Siguiente</button>
   </footer>
 
   <script>
@@ -707,7 +707,7 @@
     function prevSlide() { if (currentSlide > 1) goToSlide(currentSlide - 1); }
     function updateButtons() {
       document.getElementById('prev-btn').style.visibility = currentSlide === 1 ? 'hidden' : 'visible';
-      document.getElementById('next-btn').textContent = currentSlide === totalSlides ? 'Finalizar ✓' : 'Siguiente →';
+      document.getElementById('next-btn').textContent = currentSlide === totalSlides ? 'Finalizar' : 'Siguiente';
     }
     document.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight' || e.key === 'Space') nextSlide();

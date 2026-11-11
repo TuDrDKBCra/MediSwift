@@ -292,7 +292,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
                 }`}
               >
                 Índice Choque: {clinicalCalculations.shockIndex}{' '}
-                {clinicalCalculations.shockIndex > 0.9 ? '⚠️ ALERTA' : ''}
+                {clinicalCalculations.shockIndex > 0.9 ? '· ALERTA' : ''}
               </p>
             )}
           </div>

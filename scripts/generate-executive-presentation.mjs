@@ -6,10 +6,10 @@ async function generatePresentation() {
   const pptx = new pptxgen();
 
   pptx.layout = 'LAYOUT_16x9';
-  pptx.author = 'Hospital Médica de la Ciudad';
-  pptx.company = 'Hospital Médica de la Ciudad Mexicali';
-  pptx.title = 'Medi-Swift HIS v2.0 — Presentación Ejecutiva y Funcional';
-  pptx.subject = 'Sistema Hospitalario Integrado, Expediente NOM-004, Aseguradoras y Farmacia';
+  pptx.author = 'MediSwift Clinical Platform';
+  pptx.company = 'MediSwift';
+  pptx.title = 'MediSwift HIS v2.0 — Presentación Ejecutiva y Funcional';
+  pptx.subject = 'Sistema Hospitalario Integrado, Expediente Clínico Digital, Aseguradoras y Farmacia';
 
   // Paleta de Colores Institucional
   const C_NAVY = '0F1F33';
@@ -39,7 +39,7 @@ async function generatePresentation() {
       fill: { color: C_TEAL },
     });
 
-    slide.addText('HOSPITAL MÉDICA DE LA CIUDAD · MEXICALI, B.C.', {
+    slide.addText('MEDISWIFT CLINICAL PLATFORM', {
       x: 1.0,
       y: 1.8,
       w: 11.33,
@@ -51,7 +51,7 @@ async function generatePresentation() {
       charSpacing: 2,
     });
 
-    slide.addText('Medi-Swift HIS v2.0', {
+    slide.addText('MediSwift HIS v2.0', {
       x: 1.0,
       y: 2.3,
       w: 11.33,
@@ -62,7 +62,7 @@ async function generatePresentation() {
       color: C_WHITE,
     });
 
-    slide.addText('Plataforma Integral de Gestión Hospitalaria, Expediente Clínico NOM-004,\nConciliación de Aseguradoras y Analítica Estratégica en Tiempo Real', {
+    slide.addText('Plataforma Integral de Gestión Hospitalaria, Expediente Clínico Digital,\nConciliación de Aseguradoras y Analítica Estratégica en Tiempo Real', {
       x: 1.0,
       y: 3.6,
       w: 11.33,
@@ -87,7 +87,7 @@ async function generatePresentation() {
       { text: 'Presentado a: ', options: { bold: true, color: C_TEAL } },
       { text: 'Dirección General, Jefatura Médica, Coordinación de Enfermería y Administración\n', options: { color: C_WHITE } },
       { text: 'Versión del Sistema: ', options: { bold: true, color: C_TEAL } },
-      { text: 'Producción Cloud v2.0 (Clinical Core API)  ·  Av. Madero #714, Mexicali B.C.', options: { color: '94A3B8' } },
+      { text: 'Producción Cloud v2.0 (Motor Clínico Unificado)', options: { color: '94A3B8' } },
     ], {
       x: 1.3,
       y: 5.6,
@@ -132,25 +132,21 @@ async function generatePresentation() {
       {
         title: 'Expediente Físico & Tiempos Muertos',
         desc: 'Pérdida de minutos críticos buscando hojas de enfermería y notas médicas en papel, dificultando la continuidad asistencial entre turnos.',
-        icon: '📋',
         color: 'E11D48',
       },
       {
         title: 'Rechazo de Reclamaciones con Aseguradoras',
         desc: 'Formatos de Quálitas, Chubb o GNP incompletos o sin CIE-10 exacto, retrasando autorizaciones de pago y cartas de garantía.',
-        icon: '💼',
         color: 'D97706',
       },
       {
-        title: 'Riesgo Normativo NOM-004 / COFEPRIS',
-        desc: 'Omisión involuntaria de requisitos obligatorios (pronóstico, semiología, signos vitales) en notas médicas manuscritas.',
-        icon: '🛡️',
+        title: 'Control Documental y Auditoría Clínica',
+        desc: 'Prevención de omisiones en campos críticos (semiología, signos vitales y pronóstico) en notas médicas.',
         color: '2563EB',
       },
       {
         title: 'Merma de Insumos y Medicamentos',
         desc: 'Falta de trazabilidad en tiempo real sobre lotes próximos a caducar y puntos de reorden de farmacia en urgencias.',
-        icon: '💊',
         color: '059669',
       },
     ];
@@ -176,7 +172,7 @@ async function generatePresentation() {
         fill: { color: ch.color },
       });
 
-      slide.addText(`${ch.icon}  ${ch.title}`, {
+      slide.addText(ch.title, {
         x: xPos + 0.35,
         y: yPos + 0.25,
         w: 5.0,
@@ -218,7 +214,7 @@ async function generatePresentation() {
       color: C_BLUE,
     });
 
-    slide.addText('Los 5 Pilares Tecnológicos de Medi-Swift HIS v2.0', {
+    slide.addText('Los 5 Pilares Tecnológicos de MediSwift HIS v2.0', {
       x: 0.8,
       y: 0.9,
       w: 11.5,
@@ -237,8 +233,8 @@ async function generatePresentation() {
         color: 'DC2626',
       },
       {
-        title: '2. Clinical Core API',
-        sub: 'Expediente NOM-004',
+        title: '2. Expediente Clínico',
+        sub: 'Motor Clínico Unificado',
         items: ['Auditoría en vivo (0-100%)', 'Síntesis SOAP instantánea', 'Catálogo oficial 10,982 CIE-10'],
         color: '0284C7',
       },
@@ -351,19 +347,19 @@ async function generatePresentation() {
     // Tarjetas explicativas
     const cards = [
       {
-        title: '🔴 Nivel 1 · Rojo (Reanimación)',
+        title: 'Nivel 1 · Rojo (Reanimación)',
         badge: '0 minutos (Inmediato)',
         desc: 'Pacientes con compromiso hemodinámico o ventilatorio severo. Dispara alerta visual sonora en el panel de guardia.',
         color: 'DC2626',
       },
       {
-        title: '🟡 Nivel 2 · Amarillo (Urgencia)',
+        title: 'Nivel 2 · Amarillo (Urgencia)',
         badge: '< 15 minutos',
         desc: 'Dolor agudo moderado-severo, fracturas, sangrado activo controlado o alteración de signos vitales basales.',
         color: 'D97706',
       },
       {
-        title: '🟢 Nivel 3 · Verde (No Urgente)',
+        title: 'Nivel 3 · Verde (No Urgente)',
         badge: '< 45 minutos',
         desc: 'Consultas generales, curaciones, revaloraciones y padecimientos subagudos sin riesgo vital inmediato.',
         color: '059669',
@@ -433,7 +429,7 @@ async function generatePresentation() {
       line: { color: 'BAE6FD', width: 1 },
     });
 
-    slide.addText('⚡ Beneficio Administrativo: Eliminación de extravíos de expediente, reducción del tiempo de espera en sala en un 40% y cumplimiento normativo NOM-027-SSA3-2013 de servicio de urgencias.', {
+    slide.addText('Beneficio Administrativo: Eliminación de extravíos de expediente, reducción del tiempo de espera en sala en un 40% y estandarización del servicio de urgencias.', {
       x: 1.0,
       y: 5.75,
       w: 11.3,
@@ -446,13 +442,13 @@ async function generatePresentation() {
   }
 
   // ----------------------------------------------------
-  // DIAPOSITIVA 5: Expediente Clínico NOM-004 & Clinical Core API
+  // DIAPOSITIVA 5: Expediente Clínico Digital & Motor Clínico
   // ----------------------------------------------------
   {
     const slide = pptx.addSlide();
     slide.background = { color: C_LIGHT };
 
-    slide.addText('MÓDULO 2 · EXPEDIENTE DIGITAL & CLINICAL CORE API', {
+    slide.addText('MÓDULO 2 · EXPEDIENTE DIGITAL & MOTOR CLÍNICO', {
       x: 0.8,
       y: 0.6,
       w: 11.5,
@@ -463,7 +459,7 @@ async function generatePresentation() {
       color: C_BLUE,
     });
 
-    slide.addText('Auditoría NOM-004 en Tiempo Real y Síntesis SOAP', {
+    slide.addText('Auditoría Clínica en Tiempo Real y Síntesis SOAP', {
       x: 0.8,
       y: 0.9,
       w: 11.5,
@@ -479,11 +475,11 @@ async function generatePresentation() {
       {
         title: 'Auditoría en Vivo (0 a 100%)',
         desc: 'Valida automáticamente 11 criterios obligatorios (semiología, AHF, APNP, APP, signos, exploración, CIE-10, pronóstico) e indica si el expediente es apto para firma legal.',
-        tag: 'Normatividad NOM-004',
+        tag: 'Integridad Clínica',
       },
       {
         title: 'Síntesis Estructurada SOAP',
-        desc: 'Genera con un solo clic el resumen clínico en formato Subjetivo, Objetivo, Análisis y Plan para notas de evolución, interconsulta o egreso.',
+        desc: 'Genera de forma inmediata el resumen clínico en formato Subjetivo, Objetivo, Análisis y Plan para notas de evolución, interconsulta o egreso.',
         tag: 'Productividad Médica',
       },
       {
@@ -624,7 +620,7 @@ async function generatePresentation() {
         line: { color: 'E2E8F0', width: 1 },
       });
 
-      slide.addText(`✔ ${a.name}`, {
+      slide.addText(a.name, {
         x: 1.3,
         y: ySub + 0.1,
         w: 5.0,
@@ -667,10 +663,10 @@ async function generatePresentation() {
     });
 
     const finBullets = [
-      '💵 Reducción del ciclo de cobro de 45 a 18 días promedio ante aseguradoras.',
-      '🛡️ Cero glosas por diagnósticos ambiguos gracias a la codificación CIE-10.',
-      '📊 Control exacto entre monto autorizado, cargos acumulados y copago del paciente.',
-      '📑 Exportación inmediata de informes médicos en formato oficial exigido por ajustadores.',
+      '• Reducción del ciclo de cobro de 45 a 18 días promedio ante aseguradoras.',
+      '• Cero glosas por diagnósticos ambiguos gracias a la codificación CIE-10.',
+      '• Control exacto entre monto autorizado, cargos acumulados y copago del paciente.',
+      '• Exportación inmediata de informes médicos en formato oficial exigido por ajustadores.',
     ];
 
     slide.addText(finBullets.join('\n\n'), {
@@ -731,7 +727,7 @@ async function generatePresentation() {
         title: 'Control Estricto de Medicamentos Controlados',
         desc: 'Registro riguroso de antibióticos y psicotrópicos con asignación directa a la cédula del médico prescriptor y folio del paciente.',
         stat: '100% Trazabilidad',
-        statLabel: 'Auditable ante COFEPRIS',
+        statLabel: 'Auditable en todo momento',
       },
     ];
 
@@ -836,7 +832,7 @@ async function generatePresentation() {
       { name: 'Censo y Triage Manchester', desc: 'Tiempos de espera por prioridad, pirámide de edad y género de pacientes atendidos.' },
       { name: 'Epidemiología & Morbilidad', desc: 'Ranking de causas de atención por capítulos CIE-10 (Trauma, Cardio, DM, Respiratorio).' },
       { name: 'Cartera & Aseguradoras', desc: 'Montos autorizados, en revisión y cobranza efectiva por cada compañía de seguros.' },
-      { name: 'Auditoría de Calidad NOM-004', desc: 'Porcentaje de notas completas y análisis de omisiones normativas por servicio.' },
+      { name: 'Auditoría de Calidad Clínica', desc: 'Porcentaje de notas completas y análisis de estructura clínica por servicio.' },
       { name: 'Exportación a Excel (.xlsx)', desc: 'Descarga de libros multicapa formateados para contabilidad y dirección médica.' },
     ];
 
@@ -853,7 +849,7 @@ async function generatePresentation() {
         line: { color: C_BORDER, width: 1 },
       });
 
-      slide.addText(`📊  ${m.name}`, {
+      slide.addText(m.name, {
         x: xPos + 0.25,
         y: yPos + 0.25,
         w: 3.25,
@@ -908,7 +904,7 @@ async function generatePresentation() {
 
     const roles = [
       { role: 'Administradora / Dirección', scope: 'Acceso total a métricas financieras, tarifas, gestión de personal, formatos y reportes.' },
-      { role: 'Médico Tratante / Especialista', scope: 'Captura de historia clínica NOM-004, emisión de recetas, solicitudes de laboratorio y alta.' },
+      { role: 'Médico Tratante / Especialista', scope: 'Captura de historia clínica digital, emisión de recetas, solicitudes de laboratorio y alta.' },
       { role: 'Enfermería / Triage', scope: 'Registro de signos vitales, somatometría, clasificación Manchester y notas de enfermería.' },
       { role: 'Admisión / Recepción', scope: 'Alta de pacientes, captura demográfica, carga de identificaciones y pase médico.' },
       { role: 'Farmacia / Suministros', scope: 'Despacho de medicamentos, control de lotes, semáforo FIFO y actualización de inventario.' },
@@ -928,7 +924,7 @@ async function generatePresentation() {
         line: { color: C_BORDER, width: 1 },
       });
 
-      slide.addText(`🔒  ${r.role}`, {
+      slide.addText(r.role, {
         x: xPos + 0.25,
         y: yPos + 0.18,
         w: 5.1,
@@ -990,7 +986,7 @@ async function generatePresentation() {
       line: { color: '10B981', width: 1.5 },
     });
 
-    slide.addText('✅ 100% Funcional y Desplegado en la Nube', {
+    slide.addText('100% Funcional y Desplegado en la Nube', {
       x: 1.1,
       y: 2.05,
       w: 5.1,
@@ -1003,7 +999,7 @@ async function generatePresentation() {
 
     const readyItems = [
       '• Admisión, censo hospitalario y triage Manchester en tiempo real.',
-      '• Expediente clínico digital NOM-004 con Clinical Core API.',
+      '• Expediente clínico digital con Motor Clínico Unificado.',
       '• Auditoría de completitud médica y generación automática SOAP.',
       '• Módulo de farmacia con semáforo FIFO y alertas de caducidad.',
       '• Formatos y tabuladores para Quálitas, Chubb y particulares.',
@@ -1032,7 +1028,7 @@ async function generatePresentation() {
       line: { color: 'F59E0B', width: 1.5 },
     });
 
-    slide.addText('🔄 En Proceso de Integración & Próximas Fases', {
+    slide.addText('En Proceso de Integración y Próximas Fases', {
       x: 7.1,
       y: 2.05,
       w: 5.1,
@@ -1045,7 +1041,7 @@ async function generatePresentation() {
 
     const roadmapItems = [
       '• Timbrado CFDI 4.0 directo con PAC (actualmente exporta cargos para facturación contable externa).',
-      '• Homologación de Firma Electrónica Avanzada (FIEL / e.firma) ante SAT y COFEPRIS.',
+      '• Homologación de Firma Electrónica Avanzada (FIEL / e.firma) para validación digital.',
       '• Lector biométrico / huella digital en módulo de recepción.',
       '• Módulo offline extendido con sincronización diferida para caídas de internet mayores a 24h.',
       '• Portal de autoconsulta de estudios para pacientes vía WhatsApp.',
@@ -1096,7 +1092,7 @@ async function generatePresentation() {
       {
         phase: 'Fase 1 · Semana 1',
         title: 'Capacitación a Médicos y Enfermería',
-        desc: 'Talleres prácticos de 30 minutos sobre captura de Triage, signos vitales y nota médica NOM-004 con Clinical Core API.',
+        desc: 'Talleres prácticos de 30 minutos sobre captura de Triage, signos vitales y nota médica digital.',
       },
       {
         phase: 'Fase 2 · Semana 2',
@@ -1185,7 +1181,7 @@ async function generatePresentation() {
       fill: { color: C_TEAL },
     });
 
-    slide.addText('HOSPITAL MÉDICA DE LA CIUDAD', {
+    slide.addText('MEDISWIFT CLINICAL PLATFORM', {
       x: 1.0,
       y: 1.8,
       w: 11.33,
@@ -1218,7 +1214,7 @@ async function generatePresentation() {
       color: 'CBD5E1',
     });
 
-    slide.addText('👉  https://mediswift-hospital.web.app/', {
+    slide.addText('https://mediswift-hospital.web.app/', {
       x: 1.0,
       y: 4.1,
       w: 11.33,
@@ -1231,9 +1227,9 @@ async function generatePresentation() {
 
     slide.addText([
       { text: 'Soporte y Mesa de Ayuda: ', options: { bold: true, color: C_TEAL } },
-      { text: 'Equipo de Tecnologías Médicas  ·  Mexicali, Baja California\n', options: { color: C_WHITE } },
-      { text: 'Conformidad Normativa: ', options: { bold: true, color: C_TEAL } },
-      { text: 'NOM-004-SSA3-2012 / NOM-024-SSA3-2010 / NOM-027-SSA3-2013', options: { color: '94A3B8' } },
+      { text: 'Equipo de Tecnologías Médicas\n', options: { color: C_WHITE } },
+      { text: 'Arquitectura Clínica: ', options: { bold: true, color: C_TEAL } },
+      { text: 'Expediente Digital Estructurado · Bitácora Inalterable · Estándar Triage', options: { color: '94A3B8' } },
     ], {
       x: 1.0,
       y: 5.2,
@@ -1244,7 +1240,7 @@ async function generatePresentation() {
     });
   }
 
-  // Guardar archivo PPTX en public/docs/ y en el directorio raíz
+  // Guardar archivo PPTX únicamente en public/docs/
   const docsDir = path.resolve('public/docs');
   if (!fs.existsSync(docsDir)) {
     fs.mkdirSync(docsDir, { recursive: true });
@@ -1252,12 +1248,7 @@ async function generatePresentation() {
 
   const outputPath = path.join(docsDir, 'Presentacion_Ejecutiva_MediSwift_Hospital.pptx');
   await pptx.writeFile({ fileName: outputPath });
-  console.log(`✅ Presentación PowerPoint generada exitosamente en: ${outputPath}`);
-
-  // Copiar también a la raíz de descargas del usuario
-  const rootOutputPath = path.resolve('Presentacion_Ejecutiva_MediSwift_Hospital.pptx');
-  fs.copyFileSync(outputPath, rootOutputPath);
-  console.log(`✅ Copia en directorio raíz: ${rootOutputPath}`);
+  console.log(`Presentación PowerPoint generada exitosamente en: ${outputPath}`);
 }
 
 generatePresentation().catch((err) => {

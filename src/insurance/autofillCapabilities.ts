@@ -297,7 +297,7 @@ export async function fillDynamicPdfTemplateBytes(
   const usable = acro.filter((d) => d.kind !== 'other');
   if (!usable.length) {
     throw new Error(
-      `El PDF de "${template.name}" no tiene recuadros rellenables (AcroForm). Ábralo en Aseguradoras → «Campos y HC» para agregar y asignar sus campos.`,
+      `El PDF de "${template.name}" no tiene recuadros rellenables (AcroForm). Ábralo en Aseguradoras > «Campos y HC» para agregar y asignar sus campos.`,
     );
   }
 

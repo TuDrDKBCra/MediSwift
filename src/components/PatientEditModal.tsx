@@ -349,7 +349,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                           : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                       }`}
                     >
-                      {curpStatus.isValid ? '✓ RENAPO' : 'Revisión'}
+                      {curpStatus.isValid ? 'RENAPO válido' : 'Revisión'}
                     </span>
                   )}
                 </div>

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import type { Patient } from '../../types';
 import type { NotaMedicaNom004 } from '../../types/nom004';
 import type { UserProfile } from '../../types/auth';
-import { logoMedicaCiudadUrl } from '../../assets/brand';
 import {
   HOSPITAL_NAME,
   HOSPITAL_TAGLINE,
@@ -14,6 +13,12 @@ import {
   type ClinicalInstitution,
   type ClinicalFormatSettings,
 } from '../../services/clinicalInstitutionService';
+import { tenantService } from '../../services/tenantService';
+import {
+  isCustomHospitalLogoUrl,
+  normalizeSwiftTenantId,
+  resolveInitialSessionTenantId,
+} from '../../utils/bootBrandingSync';
 import { LetterSheetCanvas } from './LetterSheetCanvas';
 import {
   useHistoriaClinicaState,
@@ -88,7 +93,13 @@ export function AcheSwiftHistoriaClinicaSheet({
     }
     const onUpdate = () => setLocalInst(clinicalInstitutionService.getActiveInstitution());
     window.addEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
-    return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
+    window.addEventListener('mediswift_tenant_changed', onUpdate);
+    window.addEventListener('mediswift_branding_updated', onUpdate);
+    return () => {
+      window.removeEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
+      window.removeEventListener('mediswift_tenant_changed', onUpdate);
+      window.removeEventListener('mediswift_branding_updated', onUpdate);
+    };
   }, [institution]);
 
   const [formatSettings, setFormatSettings] = useState<ClinicalFormatSettings>(() =>
@@ -126,7 +137,14 @@ export function AcheSwiftHistoriaClinicaSheet({
     }
   }, [modalidad, data.med_caracter, handleChangeField]);
 
-  const activeLogo = localInst?.logoUrl || logoMedicaCiudadUrl;
+  const activeTenantId = normalizeSwiftTenantId(
+    institution?.id || tenantService.getActiveTenant()?.id || localInst?.id || resolveInitialSessionTenantId(),
+  );
+  const activeLogo = isCustomHospitalLogoUrl(localInst?.logoUrl)
+    ? localInst.logoUrl
+    : activeTenantId === 'mediswift-flagship'
+      ? '/logo-mediswift.png'
+      : '';
   const activeName = localInst?.name || HOSPITAL_NAME;
   const activeTagline = localInst?.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
   const currentLogoH = formatSettings.logoHeight || 98;
@@ -156,19 +174,21 @@ export function AcheSwiftHistoriaClinicaSheet({
     >
       {/* Cabecera membretada oficial */}
       <div className="as-header">
-        <div className="flex justify-center mb-1">
-          <img
-            src={activeLogo}
-            alt={activeName}
-            style={{
-              height: `${currentLogoH}px`,
-              maxHeight: `${currentLogoH + 12}px`,
-              maxWidth: '380px',
-              width: 'auto',
-              objectFit: 'contain',
-            }}
-          />
-        </div>
+        {activeLogo ? (
+          <div className="flex justify-center mb-1">
+            <img
+              src={activeLogo}
+              alt={activeName}
+              style={{
+                height: `${currentLogoH}px`,
+                maxHeight: `${currentLogoH + 12}px`,
+                maxWidth: '380px',
+                width: 'auto',
+                objectFit: 'contain',
+              }}
+            />
+          </div>
+        ) : null}
         <h2>{docTitle}</h2>
         {docSubtitle && (
           <div

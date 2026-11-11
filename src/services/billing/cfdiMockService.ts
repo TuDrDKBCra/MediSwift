@@ -420,7 +420,7 @@ ${conceptosXml}  </cfdi:Conceptos>
     });
 
     // Right column: Certificates & Issue Location
-    page.drawText(sanitizeWinAnsi(`LUGAR DE EXPEDICIÓN: ${HOSPITAL_CFDI_EMISOR.codigoPostal} (Mexicali, B.C.)`), {
+    page.drawText(sanitizeWinAnsi(`LUGAR DE EXPEDICIÓN: C.P. ${HOSPITAL_CFDI_EMISOR.codigoPostal}`), {
       x: 340,
       y: y - 30,
       size: 7.5,

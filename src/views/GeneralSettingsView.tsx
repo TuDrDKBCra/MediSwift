@@ -1224,7 +1224,7 @@ export function GeneralSettingsView({
                   </div>
                 </div>
 
-              {/* Certificaciones Oficiales NOM-024 / COFEPRIS / DGIS */}
+              {/* Certificaciones Oficiales y Registro Sanitario */}
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-4">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
@@ -1263,7 +1263,7 @@ export function GeneralSettingsView({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <label className="block">
                     <span className={`text-xs font-bold uppercase ${theme.muted}`}>
-                      Médico Responsable Sanitario (Art. 132 LGS)
+                      Médico Responsable Sanitario
                     </span>
                     <input
                       type="text"
@@ -1987,8 +1987,8 @@ export function GeneralSettingsView({
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
-                🟢 En Línea y Conectado
+              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> En Línea y Conectado
               </span>
             </div>
           </section>
@@ -2094,14 +2094,14 @@ export function GeneralSettingsView({
                   <RefreshCw className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className={`font-bold text-base ${theme.text}`}>Puente Ache-Swift ↔ Medi-Swift</h3>
+                  <h3 className={`font-bold text-base ${theme.text}`}>Puente Ache-Swift - MediSwift</h3>
                   <p className={`text-xs ${theme.muted}`}>
                     Sincronización de expedientes entre este equipo y la nube.
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
-                🟢 Puente Activo
+              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Puente Activo
               </span>
             </div>
 
@@ -2162,7 +2162,7 @@ export function GeneralSettingsView({
       )}
 
       {/* =========================================================================
-          PESTAÑA 6: PERMISOS Y AUDITORÍA OFICIAL NOM-024-SSA3-2012 / RBAC
+          PESTAÑA 6: PERMISOS Y AUDITORÍA DE EXPEDIENTE / RBAC
          ========================================================================= */}
       {currentTab === 'auditoria' && (
         <div className="space-y-6">

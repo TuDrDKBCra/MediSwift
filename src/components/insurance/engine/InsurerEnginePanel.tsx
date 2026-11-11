@@ -238,7 +238,7 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
         {showRawError ? <p role="alert" className="text-xs text-rose-600 dark:text-rose-300 mt-1">{error}</p> : null}
         {!canWrite ? (
           <p role="status" className="text-xs font-semibold text-amber-800 dark:text-amber-300 mt-1">
-            <span aria-hidden="true">⚠ </span>{gate.notice}
+            <span className="font-bold">Aviso: </span>{gate.notice}
           </p>
         ) : null}
       </header>
@@ -284,7 +284,7 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
             ) : <span className="text-xs">{builtin?.nombre ?? 'Sin formatos'}</span>}
             {versions.length ? (
               <select className={`px-2 py-1 min-h-[44px] rounded border text-xs ${theme.input} ${FOCUS_RING}`} value={effVersionN ?? ''} onChange={(e) => setVersionN(Number(e.target.value))} aria-label="Versión">
-                {versions.map((v) => <option key={v.version} value={v.version}>v{v.version} — {VERSION_LABEL[v.status]}{format?.currentVersion === v.version ? ' ★ vigente' : ''}</option>)}
+                {versions.map((v) => <option key={v.version} value={v.version}>v{v.version} — {VERSION_LABEL[v.status]}{format?.currentVersion === v.version ? ' (vigente)' : ''}</option>)}
               </select>
             ) : null}
             {version ? <span className={`text-xs px-1.5 py-0.5 rounded font-bold ${VERSION_BADGE[version.status]}`}>{VERSION_LABEL[version.status]}</span> : null}

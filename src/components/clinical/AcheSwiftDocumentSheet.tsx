@@ -5,7 +5,6 @@ import { DiagnosticOrderConfigurator } from './DiagnosticOrderConfigurator';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { ClinicalTemplateDef } from '../../constants/clinicalTemplates';
-import { logoMedicaCiudadUrl } from '../../assets/brand';
 import {
   HOSPITAL_NAME,
   HOSPITAL_TAGLINE,
@@ -20,11 +19,27 @@ import {
   type ClinicalInstitution,
   type ClinicalFormatSettings,
 } from '../../services/clinicalInstitutionService';
+import { tenantService } from '../../services/tenantService';
+import {
+  isCustomHospitalLogoUrl,
+  normalizeSwiftTenantId,
+  resolveInitialSessionTenantId,
+} from '../../utils/bootBrandingSync';
 import { ageLabel } from '../../utils/patientAge';
 import { displayFolio } from '../../utils/patientFolio';
 import { formatReceptionDateTime } from '../../utils/datetime';
 import { parseNotaFromPatient } from '../../types/nom004';
 import { resolveClinicalDoctor } from '../../utils/resolveClinicalDoctor';
+
+function resolveSheetLogoUrl(inst: ClinicalInstitution): string {
+  const activeTenantId = normalizeSwiftTenantId(
+    tenantService.getActiveTenant()?.id || inst?.id || resolveInitialSessionTenantId(),
+  );
+  if (isCustomHospitalLogoUrl(inst?.logoUrl)) {
+    return inst.logoUrl;
+  }
+  return activeTenantId === 'mediswift-flagship' ? '/logo-mediswift.png' : '';
+}
 
 function useActiveInstitution(): ClinicalInstitution {
   const [inst, setInst] = useState<ClinicalInstitution>(() =>
@@ -33,7 +48,13 @@ function useActiveInstitution(): ClinicalInstitution {
   useEffect(() => {
     const sync = () => setInst(clinicalInstitutionService.getActiveInstitution());
     window.addEventListener(INSTITUTION_CHANGED_EVENT, sync);
-    return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, sync);
+    window.addEventListener('mediswift_tenant_changed', sync);
+    window.addEventListener('mediswift_branding_updated', sync);
+    return () => {
+      window.removeEventListener(INSTITUTION_CHANGED_EVENT, sync);
+      window.removeEventListener('mediswift_tenant_changed', sync);
+      window.removeEventListener('mediswift_branding_updated', sync);
+    };
   }, []);
   return inst;
 }
@@ -125,19 +146,21 @@ function Field({
 function Letterhead({ title, sub }: { title: string; sub?: string }) {
   const inst = useActiveInstitution();
   const fmt = useFormatSettings();
-  const logo = inst.logoUrl || logoMedicaCiudadUrl;
+  const logo = resolveSheetLogoUrl(inst);
   const name = inst.name || HOSPITAL_NAME;
   const tagline = inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
   const h = fmt.logoHeight || 98;
   return (
     <div className="as-header">
-      <div className="flex justify-center mb-1">
-        <img
-          src={logo}
-          alt={name}
-          style={{ height: `${h}px`, maxHeight: `${h + 12}px`, maxWidth: '380px', width: 'auto', objectFit: 'contain' }}
-        />
-      </div>
+      {logo ? (
+        <div className="flex justify-center mb-1">
+          <img
+            src={logo}
+            alt={name}
+            style={{ height: `${h}px`, maxHeight: `${h + 12}px`, maxWidth: '380px', width: 'auto', objectFit: 'contain' }}
+          />
+        </div>
+      ) : null}
       <h2>{title}</h2>
       <p>
         {name}{tagline ? ` — ${tagline}` : ''}
@@ -293,7 +316,7 @@ function Footer() {
 
 function NomHeader({ title, subtitle, folio }: { title: string; subtitle: string; folio: string }) {
   const inst = useActiveInstitution();
-  const logo = inst.logoUrl || logoMedicaCiudadUrl;
+  const logo = resolveSheetLogoUrl(inst);
   const name = inst.name || HOSPITAL_NAME;
   const tagline = inst.tagline || HOSPITAL_TAGLINE;
   const address = inst.address ?? HOSPITAL_ADDRESS;
@@ -302,15 +325,17 @@ function NomHeader({ title, subtitle, folio }: { title: string; subtitle: string
   return (
     <div className="nom-header">
       <div className="nom-header-left">
-        <img src={logo} alt={name} style={{ maxHeight: '64px', width: 'auto', objectFit: 'contain' }} />
+        {logo ? <img src={logo} alt={name} style={{ maxHeight: '64px', width: 'auto', objectFit: 'contain' }} /> : null}
         <div>
           <h1>{name}</h1>
-          <p>{tagline}</p>
-          <p>
-            {address}
-            {address && phone ? ' · ' : ''}
-            {phone}
-          </p>
+          {tagline ? <p>{tagline}</p> : null}
+          {address || phone ? (
+            <p>
+              {address}
+              {address && phone ? ' · ' : ''}
+              {phone}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="nom-header-right">
@@ -587,15 +612,19 @@ function RecetaSheet({
 }) {
   const { fecha } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
   const inst = useActiveInstitution();
+  const logo = resolveSheetLogoUrl(inst);
+  const instName = inst.name || HOSPITAL_NAME;
+  const instTagline = inst.tagline || HOSPITAL_TAGLINE;
+  const rxContact = [inst.address ?? HOSPITAL_ADDRESS, inst.phone ?? HOSPITAL_PHONE].filter(Boolean).join(' · ');
   const slip = (copy: string, editable: boolean) => (
     <section className="rx-edit-slip">
       <div className="rx-edit-copy">{copy}</div>
       <div className="nom-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
         <div className="nom-header-left">
-          <img src={inst.logoUrl || '/logo-mediswift.png'} alt={inst.name || HOSPITAL_NAME} style={{ height: 38 }} />
+          {logo ? <img src={logo} alt={instName} style={{ height: 38 }} /> : null}
           <div>
-            <h1 style={{ fontSize: 13 }}>{inst.name || HOSPITAL_NAME}</h1>
-            <p>{inst.tagline || HOSPITAL_TAGLINE}</p>
+            <h1 style={{ fontSize: 13 }}>{instName}</h1>
+            {instTagline ? <p>{instTagline}</p> : null}
           </div>
         </div>
         <div className="nom-doc-title" style={{ fontSize: 13 }}>
@@ -655,9 +684,9 @@ function RecetaSheet({
           <div className="text-[10px] text-slate-500">Nombre y cédula del médico que prescribe</div>
         )}
       </div>
-      <div className="text-center text-[10px] text-slate-400 mt-2">
-        {HOSPITAL_ADDRESS} · {HOSPITAL_PHONE}
-      </div>
+      {rxContact ? (
+        <div className="text-center text-[10px] text-slate-400 mt-2">{rxContact}</div>
+      ) : null}
     </section>
   );
 
@@ -687,14 +716,17 @@ function ResumenSheet({
 }) {
   const { fecha } = formatReceptionDateTime(patient.fechaIngreso, patient.horaRecepcion);
   const inst = useActiveInstitution();
+  const logo = resolveSheetLogoUrl(inst);
+  const instName = inst.name || HOSPITAL_NAME;
+  const instTagline = inst.tagline || HOSPITAL_TAGLINE;
   return (
     <div className="nom-sheet hc-sheet w-full max-w-[1020px] mx-auto p-4 sm:p-6">
       <div className="nom-header">
         <div className="nom-header-left">
-          <img src={inst.logoUrl || '/logo-mediswift.png'} alt={inst.name || HOSPITAL_NAME} />
+          {logo ? <img src={logo} alt={instName} /> : null}
           <div>
-            <h1>{inst.name || HOSPITAL_NAME}</h1>
-            <p>{inst.tagline || HOSPITAL_TAGLINE}</p>
+            <h1>{instName}</h1>
+            {instTagline ? <p>{instTagline}</p> : null}
           </div>
         </div>
         <div className="nom-header-right">

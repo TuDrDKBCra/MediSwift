@@ -637,7 +637,7 @@ export function PharmacyView({
           stockNuevo: n,
         });
         setEditingId(null);
-        onNotify?.(`Stock actualizado: ${med.nombre} → ${n} ${med.unidad}`);
+        onNotify?.(`Stock actualizado: ${med.nombre}: ${n} ${med.unidad}`);
       } catch (e) {
         console.error(e);
         onNotify?.(e instanceof Error ? e.message : 'No se pudo guardar el stock', 'error');
@@ -1000,7 +1000,7 @@ export function PharmacyView({
             <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${importReport.warnings.length > 0 ? 'border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-200' : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold">
-                  ✓ Validación de Excel completada: {importReport.meds.length} medicamentos procesados · Encabezados detectados: [{importReport.detectedHeaders.join(', ')}]
+                  Validación de Excel completada: {importReport.meds.length} medicamentos procesados · Encabezados detectados: [{importReport.detectedHeaders.join(', ')}]
                 </span>
                 <button
                   type="button"

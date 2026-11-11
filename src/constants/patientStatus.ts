@@ -66,7 +66,7 @@ export const STATUS_CONFIG: Record<string, StatusWorkflowInfo> = {
     badgeClass: 'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700',
     description: 'Aguardando autorización de pase médico, aseguradora o convenio.',
     nextDefault: 'En toma de signos vitales',
-    nextActionLabel: 'Autorizado → Pasar a signos vitales',
+    nextActionLabel: 'Autorizado: Pasar a signos vitales',
   },
   'En toma de signos vitales': {
     id: 'En toma de signos vitales',
@@ -75,7 +75,7 @@ export const STATUS_CONFIG: Record<string, StatusWorkflowInfo> = {
     badgeClass: 'bg-purple-100 text-purple-900 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-300 dark:border-purple-700',
     description: 'Enfermería en toma de signos vitales, somatometría y triage.',
     nextDefault: 'En consulta',
-    nextActionLabel: 'Signos listos → Pasar a consulta',
+    nextActionLabel: 'Signos listos: Pasar a consulta',
   },
   'En consulta': {
     id: 'En consulta',
@@ -84,7 +84,7 @@ export const STATUS_CONFIG: Record<string, StatusWorkflowInfo> = {
     badgeClass: 'bg-teal-100 text-teal-900 dark:bg-teal-950/80 dark:text-teal-300 border border-teal-300 dark:border-teal-700',
     description: 'Médico en consulta, historia clínica y plan de tratamiento.',
     nextDefault: 'En espera de medicamentos',
-    nextActionLabel: 'Consulta lista → Espera de medicamentos',
+    nextActionLabel: 'Consulta lista: Espera de medicamentos',
   },
   'En espera de medicamentos': {
     id: 'En espera de medicamentos',
@@ -93,7 +93,7 @@ export const STATUS_CONFIG: Record<string, StatusWorkflowInfo> = {
     badgeClass: 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950/80 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-700',
     description: 'Receta emitida. Surtido en farmacia o aplicación de fármacos.',
     nextDefault: 'Alta',
-    nextActionLabel: 'Medicamentos entregados → Dar de alta',
+    nextActionLabel: 'Medicamentos entregados: Dar de alta',
   },
   'En sala de espera': {
     id: 'En sala de espera',
@@ -101,7 +101,7 @@ export const STATUS_CONFIG: Record<string, StatusWorkflowInfo> = {
     badgeClass: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-600',
     description: 'Paciente aguardando turno en sala de espera.',
     nextDefault: 'En consulta',
-    nextActionLabel: 'Llamar de sala → Reanudar atención',
+    nextActionLabel: 'Llamar de sala: Reanudar atención',
   },
   Hospitalizado: {
     id: 'Hospitalizado',
@@ -142,7 +142,7 @@ export const STATUS_CONFIG: Record<string, StatusWorkflowInfo> = {
     badgeClass: 'bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700',
     description: 'Aguardando autorización de aseguradora.',
     nextDefault: 'En toma de signos vitales',
-    nextActionLabel: 'Autorizado → Pasar a signos vitales',
+    nextActionLabel: 'Autorizado: Pasar a signos vitales',
   },
 };
 
@@ -168,7 +168,7 @@ export function getWorkflowTransitions(patient: Patient): {
     return {
       primaryNext: {
         status: returnStatus,
-        label: `Llamar de sala → ${returnStatus}`,
+        label: `Llamar de sala: ${returnStatus}`,
       },
       waitingRoomOption: undefined,
     };
@@ -198,7 +198,7 @@ export function getWorkflowTransitions(patient: Patient): {
       return {
         primaryNext: {
           status: 'En toma de signos vitales',
-          label: 'Autorizado → Pasar a Signos Vitales',
+          label: 'Autorizado: Pasar a Signos Vitales',
         },
         waitingRoomOption: {
           status: 'En sala de espera',

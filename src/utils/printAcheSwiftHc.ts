@@ -588,7 +588,7 @@ function renderRowSys(
 ): string {
   const checkSpans = items.map((item) => {
     const isChecked = Boolean(dataRecord[item.key] || dataRecord[item.key.toLowerCase()]);
-    const mark = isChecked ? '☑' : '☐';
+    const mark = isChecked ? '<span style="display:inline-flex;align-items:center;justify-content:center;width:10px;height:10px;border:1px solid #0369a1;background:#0369a1;color:#fff;font-size:8px;line-height:1;font-weight:700;">x</span>' : '<span style="display:inline-block;width:10px;height:10px;border:1px solid #64748b;background:#fff;"></span>';
     const activeStyle = isChecked ? 'font-weight:700;color:#0369a1;' : 'color:#555;';
     return `<span style="display:inline-flex;align-items:center;gap:3px;${activeStyle} margin-right:8px;">${mark} ${escapeHtml(item.label)}</span>`;
   }).join('');
@@ -606,7 +606,7 @@ function renderRowSys(
 }
 
 /**
- * Genera y abre en nueva ventana la Historia Clínica oficial de Médica de la Ciudad
+ * Genera y abre en nueva ventana la Historia Clínica institucional
  * clonando exactamente la estructura de 14 secciones y estilos de Ache-Swift (doc_hc).
  */
 export function printAcheSwiftHistoriaClinica(
@@ -667,7 +667,7 @@ export function printAcheSwiftHistoriaClinica(
 
   // Si el médico capturó la exploración en el editor de formatos (un solo cuadro), se imprime
   // ese texto como un único bloque «Exploración física» y NO los textos normales por defecto
-  // de los campos sueltos (NOM-004: no registrar como explorado lo que nadie exploró).
+  // de los campos sueltos (no registrar como explorado lo que nadie exploró).
   const exploracionCapturada = String(acheData.ef_bloque_unico ?? '').trim();
   const exploracionHtml = exploracionCapturada
     ? [

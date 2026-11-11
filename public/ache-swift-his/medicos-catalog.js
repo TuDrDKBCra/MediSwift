@@ -347,7 +347,7 @@
       buildSelectHtml('') +
       '</select>' +
       '<div style="font-size:10px;color:#64748b;margin-top:4px;line-height:1.35;">' +
-      'Catálogo en Configuración → Médicos firmantes. Rellena nombre, cédula y universidad.</div>';
+      'Catálogo en Configuración · Médicos firmantes</div>';
 
     // Insertar antes del input de nombre (o al inicio del contenedor padre)
     const parent = nameInput.closest('.firma-box > div') || nameInput.parentElement || panel;

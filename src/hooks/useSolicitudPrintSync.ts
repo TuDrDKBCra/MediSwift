@@ -224,7 +224,7 @@ export function useSolicitudPrintSync(
 
         if (onNotify) {
           onNotify(
-            `✅ ${docLabel} actualizada y guardada permanentemente en el expediente.`,
+            `${docLabel} actualizada y guardada permanentemente en el expediente.`,
             'success',
           );
         }

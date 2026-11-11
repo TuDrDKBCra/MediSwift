@@ -572,13 +572,13 @@
       '<div style="background:#fff;border-radius:12px;max-width:740px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 45px rgba(0,0,0,0.28);overflow:hidden;">' +
         '<div style="background:linear-gradient(135deg,#0B2F64,#1F4E79);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">' +
           '<div>' +
-            '<h3 style="margin:0;font-size:15px;font-weight:800;">Centro de Plantillas por Especialidad y Macros Clínicas (Swifts Core)</h3>' +
+            '<h3 style="margin:0;font-size:15px;font-weight:800;">Centro de Plantillas por Especialidad y Macros Clínicas</h3>' +
             '<div style="font-size:11px;opacity:0.88;margin-top:2px;">Escriba el código + Espacio en cualquier campo o aplique paquetes completos por especialidad</div>' +
           '</div>' +
           '<button type="button" id="ache_snippets_close_btn" style="background:rgba(255,255,255,0.18);color:#fff;border:none;border-radius:6px;padding:5px 10px;cursor:pointer;font-weight:700;">Cerrar</button>' +
         '</div>' +
         '<div style="padding:14px 18px;overflow-y:auto;flex:1;">' +
-          '<div style="font-size:11px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">1. Paquetes Clínicos por Especialidad (1 Clic)</div>' +
+          '<div style="font-size:11px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">1. Paquetes Clínicos por Especialidad</div>' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;margin-bottom:16px;">' + specHtml + '</div>' +
           '<div style="font-size:11px;font-weight:800;color:#0B2F64;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">2. Macros Rápidas / SmartPhrases (.código + Espacio)</div>' +
           rowsHtml +

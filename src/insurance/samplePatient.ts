@@ -50,7 +50,7 @@ export const SAMPLE_PATIENT: any = {
       referido: 'No',
       relacionadoOtro: 'No',
     },
-    demograficos: { direccion: 'Col. Centro, Mexicali, B.C.' },
+    demograficos: { direccion: 'Col. Centro' },
   },
 };
 

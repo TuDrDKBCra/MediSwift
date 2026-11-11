@@ -1,5 +1,5 @@
 /**
- * Puente del clon HIS con MediSwift (no pisa el Ache-Swift original).
+ * Puente del módulo integrado HIS con MediSwift.
  */
 (function () {
   'use strict';
@@ -23,7 +23,7 @@
       localStorage.setItem('ache_swift_sync_event', JSON.stringify({
         t: Date.now(),
         folio: msg.patientId,
-        source: 'his-clone'
+        source: 'his-module'
       }));
     } catch (e) {}
   };

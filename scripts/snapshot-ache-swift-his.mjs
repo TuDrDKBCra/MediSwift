@@ -1,5 +1,5 @@
 /**
- * Copia Ache-Swift original → clon HIS.
+ * Copia Ache-Swift original al módulo HIS integrado.
  * No corre en `npm run build`. Solo cuando se pida un snapshot nuevo.
  *
  *   node scripts/snapshot-ache-swift-his.mjs
@@ -13,8 +13,8 @@ const srcDir = path.join(rootDir, 'public', 'ache-swift');
 const destDir = path.join(rootDir, 'public', 'ache-swift-his');
 
 const SKIP_DIRS = new Set(['node_modules', 'test-results']);
-// HOTFIX: el respaldo clinico nunca se copia al clon (ni se publica).
-const SKIP_FILES = new Set(['recovered-hc-backup.json']);
+// El respaldo clínico y la configuración de deploy nunca se copian al directorio público integrado.
+const SKIP_FILES = new Set(['recovered-hc-backup.json', '.firebaserc', 'firebase.json']);
 
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
@@ -33,20 +33,7 @@ if (!fs.existsSync(srcDir)) {
   process.exit(1);
 }
 
-console.log('Snapshot Ache-Swift original → public/ache-swift-his (clon HIS)');
+console.log('Snapshot Ache-Swift -> public/ache-swift-his (módulo HIS)');
 copyDir(srcDir, destDir);
-
-const readme = `# Ache-Swift HIS (clon)
-
-Esta carpeta es el **clon de integración** con MediSwift.
-
-- El original intacto está en \`public/ache-swift/\` y en https://ache-swift.web.app
-- Los cambios para el HIS y el iframe de MediSwift se hacen **aquí**
-- \`npm run build\` **no** vuelve a copiar el original encima de este clon
-- Para refrescar desde el original (borra mejoras locales del clon):
-
-      node scripts/snapshot-ache-swift-his.mjs
-`;
-fs.writeFileSync(path.join(destDir, 'CLONE.md'), readme, 'utf8');
 
 console.log('Listo:', destDir);

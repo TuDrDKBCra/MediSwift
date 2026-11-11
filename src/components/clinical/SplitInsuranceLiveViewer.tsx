@@ -1187,7 +1187,7 @@ export function SplitInsuranceLiveViewer({
                         <span className="text-[7.5px] text-slate-500 uppercase block font-bold">Hospitalización</span>
                         <span className="text-slate-800">
                           {latestStay
-                            ? `${BRAND_NAME} (${String(latestStay.fechaIngreso).slice(0, 16).replace('T', ' ')}${latestStay.fechaEgreso ? ` → ${String(latestStay.fechaEgreso).slice(0, 16).replace('T', ' ')}` : ''})`
+                            ? `${BRAND_NAME} (${String(latestStay.fechaIngreso).slice(0, 16).replace('T', ' ')}${latestStay.fechaEgreso ? ` - ${String(latestStay.fechaEgreso).slice(0, 16).replace('T', ' ')}` : ''})`
                             : patient?.estado === 'Hospitalizado'
                               ? BRAND_NAME
                               : 'Ambulatorio'}

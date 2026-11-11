@@ -79,7 +79,7 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
 
       <HisPanel
         title="Expediente / historia clínica hospitalaria"
-        subtitle="Documentos clínicos del hospital (no es informe de aseguradora ni cobranza)"
+        subtitle="Documentos clínicos del expediente hospitalario"
         actions={
           <div className="flex flex-wrap items-center gap-2">
 

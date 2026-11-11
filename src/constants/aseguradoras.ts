@@ -1,4 +1,4 @@
-/** Catálogo oficial de aseguradoras y convenios vigentes en Médica de la Ciudad */
+/** Catálogo base de aseguradoras y convenios hospitalarios */
 export const ASEGURADORAS_CON_FORMATOS = [
   { id: 'particular', nombre: 'Particular', alias: 'Particular', color: '#64748b', formatos: ['Historia clínica'], onlyHistoriaClinica: true },
   { id: 'qualitas', nombre: 'Quálitas', alias: 'Quálitas', color: '#0284c7', formatos: ['Informe médico'], autoFill: true },

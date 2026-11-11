@@ -14,7 +14,8 @@ import {
 } from '../services/clinicalNotesService';
 import { makeClinicalEvent, appendClinicalEvent } from '../utils/clinicalEvents';
 import { useAppConfig } from '../hooks/useAppConfig';
-import { ShieldCheck, Printer, ExternalLink, FileText, CheckCircle } from '../constants/icons';
+import { ShieldCheck, Printer, ExternalLink, FileText, CheckCircle, Scissors, FlaskConical, Lock, LogOut, Calendar, User } from '../constants/icons';
+import { Syringe, Droplet, PenTool } from 'lucide-react';
 import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
 import { CONSENT_TEMPLATES, type ConsentTemplate } from '../constants/consentTemplates';
 import { HOSPITAL_NAME } from '../constants/hospitalBranding';
@@ -27,6 +28,15 @@ interface Props {
   profile?: UserProfile | null;
   onSave: (patch: Partial<Patient> & { id: string }) => void;
 }
+
+const CONSENT_ICON_MAP: Record<string, typeof FileText> = {
+  Syringe,
+  Scissors,
+  FlaskConical,
+  Lock,
+  Droplet,
+  LogOut,
+};
 
 export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }: Props) {
   const { config } = useAppConfig();
@@ -236,6 +246,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {CONSENT_TEMPLATES.map((tpl) => {
               const isSelected = selectedTemplateId === tpl.id;
+              const TplIcon = CONSENT_ICON_MAP[tpl.icon] || FileText;
               return (
                 <button
                   key={tpl.id}
@@ -248,7 +259,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1 mb-1.5">
-                    <span className="text-xl leading-none">{tpl.icon}</span>
+                    <TplIcon className="w-5 h-5 text-slate-600 dark:text-slate-300" />
                     {isSelected && <CheckCircle className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
                   </div>
                   <div className="text-xs font-bold leading-tight">{tpl.label}</div>
@@ -462,7 +473,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             title="Visualizar e imprimir formato oficial membretado en nueva ventana"
           >
             <ExternalLink className="w-4 h-4 text-blue-600" />
-            <span>↗ Abrir en Nueva Ventana</span>
+            <span>Abrir en Nueva Ventana</span>
           </button>
         </div>
       </HisPanel>
@@ -485,12 +496,24 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
                           : 'text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300'
                       }
                     >
-                      {c.status === 'cerrada' ? '✓ CERRADO Y FIRMADO' : 'BORRADOR'}
+                      {c.status === 'cerrada' ? 'CERRADO Y FIRMADO' : 'BORRADOR'}
                     </span>
                   </div>
-                  <p className={`text-xs mt-1 ${theme.muted}`}>
-                    📅 {new Date(c.fechaHora).toLocaleString('es-MX')} · 👤 {c.firmanteNombre} ({c.firmanteRol}{c.parentesco ? ` - ${c.parentesco}` : ''}) ·{' '}
-                    ✍️ {c.medicoNombre}
+                  <p className={`text-xs mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 ${theme.muted}`}>
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      {new Date(c.fechaHora).toLocaleString('es-MX')}
+                    </span>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <User className="w-3 h-3" />
+                      {c.firmanteNombre} ({c.firmanteRol}{c.parentesco ? ` - ${c.parentesco}` : ''})
+                    </span>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <PenTool className="w-3 h-3" />
+                      {c.medicoNombre}
+                    </span>
                     {c.medicoCedula ? ` · Céd. ${c.medicoCedula}` : ''}
                   </p>
                 </div>

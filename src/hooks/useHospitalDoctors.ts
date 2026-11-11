@@ -58,7 +58,7 @@ export function loadStoredHospitalDoctors(tenantId: string): HospitalDoctor[] {
     }
   } catch {}
 
-  // Defaults exclusivos para Médica de la Ciudad
+  // Defaults exclusivos para sede heredada medicaciudad
   if (tenantId === 'medicaciudad') {
     return DEFAULT_MEDICACIUDAD_DOCTORS;
   }

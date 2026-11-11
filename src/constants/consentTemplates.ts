@@ -1,7 +1,7 @@
 /**
  * Catálogo de Plantillas Oficiales de Consentimiento Informado
  * Expediente Clínico Hospitalario Oficial
- * Hospital Médica de la Ciudad
+ * MediSwift Clinical Platform
  */
 
 export interface ConsentTemplate {
@@ -23,7 +23,7 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
   {
     id: 'consent_proc',
     label: 'Procedimiento Terapéutico / Diagnóstico',
-    icon: '💉',
+    icon: 'Syringe',
     category: 'Procedimientos',
     documentTitle: 'CONSENTIMIENTO INFORMADO PARA PROCEDIMIENTO MÉDICO-TERAPÉUTICO',
     actoAutorizado:
@@ -44,7 +44,7 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
   {
     id: 'consent_qx',
     label: 'Intervención Quirúrgica',
-    icon: '🔪',
+    icon: 'Scissors',
     category: 'Quirúrgico',
     documentTitle: 'CONSENTIMIENTO INFORMADO PARA INTERVENCIÓN QUIRÚRGICA',
     actoAutorizado:
@@ -65,7 +65,7 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
   {
     id: 'consent_anest',
     label: 'Procedimiento Anestésico y Sedación',
-    icon: '🧪',
+    icon: 'FlaskConical',
     category: 'Anestesiología',
     documentTitle: 'CONSENTIMIENTO INFORMADO DE ANESTESIOLOGÍA Y SEDACIÓN',
     actoAutorizado:
@@ -86,7 +86,7 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
   {
     id: 'consent_datos',
     label: 'Uso de Datos Clínicos',
-    icon: '🔒',
+    icon: 'Lock',
     category: 'Legal y Privacidad',
     documentTitle: 'CONSENTIMIENTO INFORMADO PARA TRATAMIENTO DE DATOS PERSONALES Y CLÍNICOS',
     actoAutorizado:
@@ -107,7 +107,7 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
   {
     id: 'consent_transfusion',
     label: 'Transfusión Sanguínea',
-    icon: '🩸',
+    icon: 'Droplet',
     category: 'Hemoderivados',
     documentTitle: 'CONSENTIMIENTO INFORMADO PARA TRANSFUSIÓN DE SANGRE Y HEMODERIVADOS',
     actoAutorizado:
@@ -128,7 +128,7 @@ export const CONSENT_TEMPLATES: ConsentTemplate[] = [
   {
     id: 'consent_alta_voluntaria',
     label: 'Alta Voluntaria / Egreso',
-    icon: '🚪',
+    icon: 'LogOut',
     category: 'Egreso Hospitalario',
     documentTitle: 'FORMATO DE ALTA VOLUNTARIA Y DESLINDE DE RESPONSABILIDAD MÉDICA',
     actoAutorizado:

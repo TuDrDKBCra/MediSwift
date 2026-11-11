@@ -337,7 +337,7 @@
       }
     } catch (e) {}
     try { refreshActiveUserRail(); } catch (e) {}
-    if (!opts.silent) toast('✓ Configuración de sesión guardada (' + (saved.label || userId) + ')');
+    if (!opts.silent) toast('Configuración de sesión guardada (' + (saved.label || userId) + ')');
     return saved;
   }
 
@@ -347,7 +347,7 @@
     const def = buildDefaultFromCurrent(opts);
     saveDefaultProfile(def);
     if (!opts.silent) {
-      toast('✓ Configuración por defecto del hospital actualizada (sin su firma/nombre)');
+      toast('Configuración por defecto del hospital actualizada');
     }
     return def;
   }
@@ -538,7 +538,7 @@
       sel.innerHTML = users.map(function (u) {
         return '<option value="' + escapeHtml(u.id) + '"' +
           (u.id === cur ? ' selected' : '') + '>' +
-          escapeHtml(u.nombre + (u.isPrimary ? ' ★' : '')) +
+          escapeHtml(u.nombre + (u.isPrimary ? ' (Principal)' : '')) +
           '</option>';
       }).join('');
     }

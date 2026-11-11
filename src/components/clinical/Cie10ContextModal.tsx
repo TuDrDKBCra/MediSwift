@@ -273,7 +273,7 @@ export function Cie10ContextModal({
                       </span>
                       {isHighlighted && (
                         <span className="text-[10px] text-blue-200 shrink-0 self-center">
-                          Presione Enter ↵
+                          Presione Enter
                         </span>
                       )}
                     </li>
@@ -293,7 +293,7 @@ export function Cie10ContextModal({
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>12 Atajos Rápidos de Urgencias (1-Click)</span>
+                <span>12 Atajos Rápidos de Urgencias</span>
               </span>
               <span className="text-[10px] text-slate-400">Clic para insertar diagnóstico</span>
             </div>

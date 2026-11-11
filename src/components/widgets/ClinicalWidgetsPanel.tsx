@@ -176,7 +176,7 @@ export function ClinicalWidgetsPanel({ isOpen, onClose, onSelectShortcut }: Prop
           }`}
         >
           <Zap className="w-3.5 h-3.5" />
-          Atajos 1-Clic
+          Atajos rápidos
         </button>
         <button
           type="button"
@@ -205,7 +205,7 @@ export function ClinicalWidgetsPanel({ isOpen, onClose, onSelectShortcut }: Prop
                   <span className="text-xs text-slate-400">mmHg</span>
                 </div>
                 <p className="text-[10px] text-slate-400 mt-1">
-                  {pam >= 65 && pam <= 100 ? '✅ Perfusión óptima (≥65)' : '⚠️ Perfusión limítrofe'}
+                  {pam >= 65 && pam <= 100 ? 'Perfusión óptima (≥65)' : 'Perfusión limítrofe'}
                 </p>
               </div>
 
@@ -217,7 +217,7 @@ export function ClinicalWidgetsPanel({ isOpen, onClose, onSelectShortcut }: Prop
                   </span>
                 </div>
                 <p className="text-[10px] mt-1">
-                  {shockWarning ? '🚨 Alto riesgo hipoperfusión (>0.9)' : '✅ Normal (0.5 - 0.7)'}
+                  {shockWarning ? 'Alto riesgo hipoperfusión (>0.9)' : 'Normal (0.5 - 0.7)'}
                 </p>
               </div>
             </div>
@@ -477,7 +477,7 @@ export function ClinicalWidgetsPanel({ isOpen, onClose, onSelectShortcut }: Prop
           </div>
         )}
 
-        {/* TAB 4: ATAJOS 1-CLIC DE FORMATOS */}
+        {/* TAB 4: ATAJOS RÁPIDOS DE FORMATOS */}
         {activeTab === 'shortcuts' && (
           <div className="space-y-2">
             <p className="text-xs text-slate-400 mb-2">Abre instantáneamente cualquier formato clínico unificado:</p>

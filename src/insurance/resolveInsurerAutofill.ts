@@ -305,7 +305,7 @@ export async function generateInsurerAutofillPdf(
           if (!usable.length) {
             if (activeFormat || !builtinKey) {
               throw new Error(
-                `El PDF «${chosenFmt.nombre}» de ${insurerLabel} no tiene recuadros rellenables (AcroForm). Abra Aseguradoras → «Campos y HC» para agregar y asignar sus campos a la historia clínica.`,
+                `El PDF «${chosenFmt.nombre}» de ${insurerLabel} no tiene recuadros rellenables (AcroForm). Abra Aseguradoras > «Campos y HC» para agregar y asignar sus campos a la historia clínica.`,
               );
             }
           } else {
@@ -326,7 +326,7 @@ export async function generateInsurerAutofillPdf(
                 sourceKind = 'acroform_pdf';
               } else if (!builtinKey) {
                 throw new Error(
-                  `El PDF «${chosenFmt.nombre}» de ${insurerLabel} tiene ${usable.length} recuadro(s), pero todavía no se han asignado a la historia clínica. Abra Aseguradoras → «Campos y HC» para mapear sus campos.`,
+                  `El PDF «${chosenFmt.nombre}» de ${insurerLabel} tiene ${usable.length} recuadro(s), pero todavía no se han asignado a la historia clínica. Abra Aseguradoras > «Campos y HC» para mapear sus campos.`,
                 );
               }
             }

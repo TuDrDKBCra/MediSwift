@@ -105,7 +105,7 @@ export function AnalyticsTriageFlow({
             { key: 'En toma de signos vitales', label: '3. En Signos', color: 'bg-purple-500', border: 'border-purple-500/30' },
             { key: 'En consulta', label: '4. En Consulta', color: 'bg-teal-500', border: 'border-teal-500/30' },
             { key: 'En espera de medicamentos', label: '5. Espera Meds', color: 'bg-cyan-500', border: 'border-cyan-500/30' },
-            { key: 'En sala de espera', label: '🛋️ Sala Espera', color: 'bg-slate-500', border: 'border-slate-500/30' },
+            { key: 'En sala de espera', label: 'Sala Espera', color: 'bg-slate-500', border: 'border-slate-500/30' },
             { key: 'Alta', label: '6. Alta', color: 'bg-emerald-500', border: 'border-emerald-500/30' },
           ].map((step) => {
             const count = statusFlow[step.key] || 0;
@@ -144,8 +144,8 @@ export function AnalyticsTriageFlow({
               Pirámide Demográfica por Grupo Etario
             </h3>
             <div className="flex items-center gap-3 text-xs font-bold">
-              <span className="text-blue-500">♂ {demographics.hombres} Masc.</span>
-              <span className="text-pink-500">♀ {demographics.mujeres} Fem.</span>
+              <span className="text-blue-500">{demographics.hombres} Masc.</span>
+              <span className="text-pink-500">{demographics.mujeres} Fem.</span>
             </div>
           </div>
 
@@ -190,9 +190,9 @@ export function AnalyticsTriageFlow({
 
           <div className="space-y-3 pt-2">
             {[
-              { level: 'Rojo', label: '🔴 Nivel 1 - Reanimación (Inmediato)', target: '0 min' },
-              { level: 'Amarillo', label: '🟡 Nivel 2/3 - Urgencia / Emergencia', target: '< 30 min' },
-              { level: 'Verde', label: '🟢 Nivel 4/5 - Urgencia Menor / No Urgente', target: '< 120 min' },
+              { level: 'Rojo', label: 'Nivel 1 - Reanimación (Inmediato)', target: '0 min', dot: 'bg-red-500' },
+              { level: 'Amarillo', label: 'Nivel 2/3 - Urgencia / Emergencia', target: '< 30 min', dot: 'bg-amber-400' },
+              { level: 'Verde', label: 'Nivel 4/5 - Urgencia Menor / No Urgente', target: '< 120 min', dot: 'bg-emerald-500' },
             ].map((t) => {
               const count = patients.filter((p) => p.prioridad === t.level).length;
               const pct = ((count / (patients.length || 1)) * 100).toFixed(1);
@@ -204,8 +204,9 @@ export function AnalyticsTriageFlow({
                   className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 flex justify-between items-center cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50 transition"
                 >
                   <div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      {t.label}
+                    <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${t.dot} shrink-0`} />
+                      <span>{t.label}</span>
                     </div>
                     <div className="text-[10px] text-slate-500">
                       Meta de atención: {t.target}

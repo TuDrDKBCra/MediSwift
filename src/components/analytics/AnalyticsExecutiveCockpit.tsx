@@ -212,7 +212,7 @@ export function AnalyticsExecutiveCockpit({
             {safeMedStock.length}
           </div>
           <div className={`text-[11px] font-bold ${itemsCriticos > 0 ? 'text-amber-500' : 'text-emerald-500'} mt-1`}>
-            {itemsCriticos > 0 ? `⚠️ ${itemsCriticos} con bajo stock` : '✓ Stock óptimo'}
+            {itemsCriticos > 0 ? `${itemsCriticos} con bajo stock` : 'Stock óptimo'}
           </div>
         </div>
       </div>

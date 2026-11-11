@@ -276,7 +276,7 @@ export const AutoExpandTextarea = forwardRef<HTMLTextAreaElement, AutoExpandText
         {suggestion && (
           <div className="absolute right-2 bottom-2 bg-slate-800 text-white text-[10px] px-2 py-1 rounded-md shadow-lg font-mono flex items-center gap-2 pointer-events-none z-10 animate-in fade-in zoom-in duration-200 print:hidden">
             <span className="opacity-60 line-through">{suggestion.match}</span>
-            <span>→</span>
+            <span className="text-slate-400">&gt;</span>
             <span className="font-bold text-teal-300">{suggestion.replacement}</span>
             <span className="bg-slate-700 px-1 rounded text-[9px] ml-1">Tab</span>
           </div>

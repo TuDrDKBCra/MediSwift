@@ -254,7 +254,7 @@ export const RecetaTab = ({
           <AlertTriangle className="w-6 h-6 shrink-0 text-red-500 mt-0.5" />
           <div className="text-xs sm:text-sm">
             <p className="font-extrabold uppercase tracking-wide flex items-center gap-1.5">
-              ⚠️ ALERTA DE SEGURIDAD FARMACOLÓGICA DEL PACIENTE:
+              ALERTA DE SEGURIDAD FARMACOLÓGICA DEL PACIENTE:
             </p>
             <ul className="mt-1 space-y-0.5 list-disc list-inside font-semibold">
               {allergyWarnings.map((w, idx) => (
@@ -265,13 +265,13 @@ export const RecetaTab = ({
         </div>
       )}
 
-      {/* Esquemas de Prescripción de Alta Frecuencia 1-Click */}
+      {/* Esquemas de Prescripción Rápida */}
       {!fieldsLocked && (
         <div className={`p-3.5 rounded-2xl border ${theme.panelAlt} ${theme.border} shadow-xs`}>
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
               <Pill className="w-4 h-4 text-teal-500" />
-              Esquemas Terapéuticos Frecuentes (1-Click Prescripción)
+              Esquemas Terapéuticos Frecuentes (Prescripción Rápida)
             </span>
             <span className="text-[10px] text-slate-500 font-medium">Inserta fármacos y posología estándar</span>
           </div>
@@ -456,7 +456,7 @@ export const RecetaTab = ({
                             )}
                           </div>
                           <p className={`font-medium ${theme.text}`}>
-                            👉 {item.indicacion}
+                            {item.indicacion}
                           </p>
                         </div>
                         {!fieldsLocked && (
@@ -521,7 +521,7 @@ export const RecetaTab = ({
               <div className="mt-3 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300 font-bold shadow-2xs animate-in fade-in">
                 <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>
-                  ✓ ¡Solicitud enviada a Farmacia con éxito! Los medicamentos han sido registrados en la cola de despacho.
+                  ¡Solicitud enviada a Farmacia con éxito! Los medicamentos han sido registrados en la cola de despacho.
                 </span>
               </div>
             )}

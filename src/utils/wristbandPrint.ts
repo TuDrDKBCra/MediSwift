@@ -134,7 +134,7 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
       </div>
     </div>
     <div class="wb-allergy ${tieneAlergias ? 'danger' : 'neutral'}">
-      ${tieneAlergias ? `⚠️ ALERGIAS: ${escapeHtml(alergias)}` : '✓ SIN ALERGIAS CONOCIDAS'}
+      ${tieneAlergias ? `ALERGIAS: ${escapeHtml(alergias)}` : 'SIN ALERGIAS CONOCIDAS'}
     </div>
   </div>
   <div class="page-break"></div>
@@ -152,7 +152,7 @@ export function openPatientWristbandPrint(patient: Patient): Window | null {
       </div>
     </div>
     <div class="allergy-banner ${tieneAlergias ? 'red' : 'gray'}">
-      ${tieneAlergias ? `⚠️ ALERGIAS REPORTADAS: ${escapeHtml(alergias)}` : 'ESTADO DE ALERGIAS: Negadas o sin alergias registradas al ingreso.'}
+      ${tieneAlergias ? `ALERGIAS REPORTADAS: ${escapeHtml(alergias)}` : 'ESTADO DE ALERGIAS: Negadas o sin alergias registradas al ingreso.'}
     </div>
     <div class="grid">
       <div class="field">

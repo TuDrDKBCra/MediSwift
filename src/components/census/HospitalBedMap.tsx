@@ -285,15 +285,24 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
         {/* Status Count Pills */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-4 pt-3 border-t border-slate-700/60 text-xs">
           <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px]">🟢 Libres / Disponibles</span>
+            <span className="text-slate-400 text-[11px] flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              Libres / Disponibles
+            </span>
             <span className="font-black text-emerald-400">{censusStats.availableBeds}</span>
           </div>
           <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px]">👤 Ocupadas</span>
+            <span className="text-slate-400 text-[11px] flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-rose-400 shrink-0" />
+              Ocupadas
+            </span>
             <span className="font-black text-rose-400">{censusStats.occupiedBeds}</span>
           </div>
           <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px]">🧹 En Limpieza</span>
+            <span className="text-slate-400 text-[11px] flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+              En Limpieza
+            </span>
             <span className="font-black text-amber-400">{censusStats.cleaningBeds}</span>
           </div>
           <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
@@ -337,11 +346,11 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
               className={`text-xs font-bold rounded-xl px-3 py-2 border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
             >
               <option value="all">Todos los Estados ({beds.length})</option>
-              <option value="disponible">🟢 Solo Disponibles</option>
-              <option value="ocupada">👤 Solo Ocupadas</option>
-              <option value="limpieza">🧹 Solo en Limpieza</option>
-              <option value="mantenimiento">🔧 Solo en Mantenimiento</option>
-              <option value="reservada">📌 Solo Reservadas</option>
+              <option value="disponible">Solo Disponibles</option>
+              <option value="ocupada">Solo Ocupadas</option>
+              <option value="limpieza">Solo en Limpieza</option>
+              <option value="mantenimiento">Solo en Mantenimiento</option>
+              <option value="reservada">Solo Reservadas</option>
             </select>
 
             {filteredBeds.length > 0 && (
@@ -608,30 +617,34 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
                             ) : bed.status === 'limpieza' ? (
                               <span
                                 onClick={() => setStatusBed(bed)}
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 cursor-pointer hover:underline shrink-0"
+                                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 cursor-pointer hover:underline shrink-0 inline-flex items-center gap-1"
                               >
-                                🧹 Limpieza
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                Limpieza
                               </span>
                             ) : bed.status === 'mantenimiento' ? (
                               <span
                                 onClick={() => setStatusBed(bed)}
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 cursor-pointer hover:underline shrink-0"
+                                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 cursor-pointer hover:underline shrink-0 inline-flex items-center gap-1"
                               >
-                                🔧 Mantenimiento
+                                <Wrench className="w-2.5 h-2.5" />
+                                Mantenimiento
                               </span>
                             ) : bed.status === 'reservada' ? (
                               <span
                                 onClick={() => setStatusBed(bed)}
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 cursor-pointer hover:underline shrink-0"
+                                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 cursor-pointer hover:underline shrink-0 inline-flex items-center gap-1"
                               >
-                                📌 Reservada
+                                <Pin className="w-2.5 h-2.5" />
+                                Reservada
                               </span>
                             ) : (
                               <span
                                 onClick={() => setStatusBed(bed)}
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-pointer hover:underline shrink-0"
+                                className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-pointer hover:underline shrink-0 inline-flex items-center gap-1"
                               >
-                                🟢 Libre
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                Libre
                               </span>
                             )}
                           </div>
@@ -845,7 +858,7 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
 
             <div className="space-y-2">
               <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 p-3 rounded-xl border border-amber-500/20 font-medium">
-                ⚠️ Las camas seleccionadas se eliminarán de Firestore y del mapa visual. Si alguna cama tiene un paciente asignado, se desvinculará automáticamente.
+                Las camas seleccionadas se eliminarán de Firestore y del mapa visual. Si alguna cama tiene un paciente asignado, se desvinculará automáticamente.
               </p>
 
               <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 pt-1">

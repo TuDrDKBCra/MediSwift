@@ -302,10 +302,10 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               CONSOLA MAESTRA DE OPERACIONES Y FRANQUICIAS · CEO & SUPERADMIN
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Ecosistema y Motor Maestro <span style={{ color: editingTenant.theme.accent || '#38bdf8' }}>MediSwift Core</span>
+              Ecosistema Multi-Sede <span style={{ color: editingTenant.theme.accent || '#38bdf8' }}>MediSwift Core</span>
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Supervisión centralizada del motor. Administra tu marca propia (MediSwift) y las marcas externas a las que das servicio (Hospital Médica de la Ciudad y otros), con independencia visual absoluta y protección total de bases de datos.
+              Administración centralizada de tu marca principal MediSwift y las sedes hospitalarias configuradas, con independencia visual absoluta y separación estricta de bases de datos.
             </p>
           </div>
 
@@ -340,7 +340,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           <div>
             <span className="text-slate-400 block">Instancia en Uso Local:</span>
             <span className="font-bold text-sky-400 mt-0.5 block truncate">
-              {activeTenant.name || (activeTenant.id === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'MediSwift Clinical Platform')}
+              {activeTenant.name || 'MediSwift Clinical Platform'}
             </span>
           </div>
           <div>
@@ -409,7 +409,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               <div className="flex items-center gap-2">
                 <Crown className="w-5 h-5 text-amber-400" />
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Mi Marca Propia · Motor Maestro (MediSwift)
+                  Mi Marca Propia · MediSwift Core
                 </h2>
               </div>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300">
@@ -564,8 +564,8 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       <div className="flex items-center justify-between gap-2 mb-3">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {isMedicaCiudad ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                              🛡️ Médica de la Ciudad (Histórico)
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                              <ShieldCheck className="w-3 h-3" /> Sede Histórica
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
@@ -595,7 +595,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       {/* Datos del Hospital */}
                       <div className="space-y-1 mb-4">
                         <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-tight">
-                          {t.name || (isMedicaCiudad ? 'Hospital Médica de la Ciudad' : 'Hospital Cliente')}
+                          {t.name || 'Sede Hospitalaria'}
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
                           {t.tagline || 'Expediente Clínico Hospitalario Oficial'}
@@ -699,12 +699,12 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                     Identidad y Estilo: {editingTenant.shortName}
                   </h3>
                   {editingTenant.id === 'mediswift-flagship' || editingTenant.isNeutral ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0B1F3A] text-white">
-                      👑 Mi Marca Propia
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0B1F3A] text-white">
+                      <Crown className="w-3 h-3 text-amber-400" /> Mi Marca Propia
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
-                      🏥 Hospital Cliente
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                      <Building2 className="w-3 h-3" /> Hospital Cliente
                     </span>
                   )}
                 </div>
@@ -1341,7 +1341,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <div className="flex flex-wrap gap-2">
                   {[
                     { name: 'MediSwift Oficial (Navy & Lima)', p: '#0B1F3A', a: '#8AC30E', n: '#071527', bgL: '#F8FAFC', bgD: '#060E18', sfL: '#FFFFFF', sfD: '#0B1F3A' },
-                    { name: 'Médica de la Ciudad (Clásico)', p: '#0B1F3A', a: '#0284c7', n: '#071527', bgL: '#F8FAFC', bgD: '#060E18', sfL: '#FFFFFF', sfD: '#0F1E33' },
+                    { name: 'Azul Institucional (Clásico)', p: '#0B1F3A', a: '#0284c7', n: '#071527', bgL: '#F8FAFC', bgD: '#060E18', sfL: '#FFFFFF', sfD: '#0F1E33' },
                     { name: 'Teal Quirúrgico', p: '#0F766E', a: '#14B8A6', n: '#134E4A', bgL: '#F0FDFA', bgD: '#042F2E', sfL: '#FFFFFF', sfD: '#0D3B38' },
                     { name: 'Esmeralda Vital', p: '#064E3B', a: '#10B981', n: '#022C22', bgL: '#ECFDF5', bgD: '#022C22', sfL: '#FFFFFF', sfD: '#064E3B' },
                     { name: 'Zafiro Intenso', p: '#1E3A8A', a: '#3B82F6', n: '#172554', bgL: '#EFF6FF', bgD: '#090D16', sfL: '#FFFFFF', sfD: '#111827' },
@@ -1899,7 +1899,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
               <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/40 space-y-1.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    🏥 Hospital Médica de la Ciudad
+                    <Building2 className="w-4 h-4 text-emerald-600" /> Sede Histórica
                   </span>
                   <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 rounded-full">
                     100% Preservada
@@ -1908,15 +1908,15 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <p className="text-[11px] text-slate-500">
                   Colección Cloud: <code className="font-mono font-bold text-slate-800 dark:text-slate-200">patients</code> y <code className="font-mono text-slate-800 dark:text-slate-200">hc_pacientes_global</code>
                 </p>
-                <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
-                  ✓ Todos los expedientes históricos, notas y recetas permanecen inalterados en su colección original. Cero riesgo de pérdida.
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Todos los expedientes históricos, notas y recetas permanecen inalterados en su colección original.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-900/40 space-y-1.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    👑 MediSwift Core (Tu Marca Propia)
+                    <Crown className="w-4 h-4 text-amber-500" /> MediSwift Core (Mi Marca Propia)
                   </span>
                   <span className="text-[10px] font-extrabold text-sky-700 dark:text-sky-400 bg-sky-100 dark:bg-sky-950 px-2 py-0.5 rounded-full">
                     Espacio Puro Aislado
@@ -1925,8 +1925,8 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 <p className="text-[11px] text-slate-500">
                   Colección Cloud: <code className="font-mono font-bold text-slate-800 dark:text-slate-200">mediswift_patients</code>
                 </p>
-                <p className="text-[11px] text-sky-700 dark:text-sky-400 font-medium">
-                  ✓ Cero transferencia ni cruce de datos de pacientes de clientes hacia el motor de tu marca propia.
+                <p className="text-[11px] text-sky-700 dark:text-sky-400 font-medium flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Cero transferencia ni cruce de datos de pacientes entre sedes clientes y tu marca principal.
                 </p>
               </div>
             </div>

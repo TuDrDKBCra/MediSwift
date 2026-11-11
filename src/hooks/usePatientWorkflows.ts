@@ -79,7 +79,7 @@ export function usePatientWorkflows({
         !(payload.eventosClinicos ?? []).some((e) => e.type === 'nota_alta')
       ) {
         const msg =
-          'Para dar de alta a un hospitalizado debe registrar la nota de alta con motivo (panel del paciente → Solicitudes / notas).';
+          'Para dar de alta a un hospitalizado debe registrar la nota de alta con motivo (panel del paciente > Solicitudes / notas).';
         triggerNotification(msg, 'warning');
         throw new Error(msg);
       }

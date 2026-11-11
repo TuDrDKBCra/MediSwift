@@ -17,6 +17,7 @@ import type { Patient, Theme } from '../../types';
 import type { AuxiliaryRequest } from '../../types/auxiliary';
 import { useAuxiliaryRequests } from '../../hooks/useAuxiliaryRequests';
 import { printLaboratorioResult } from '../../utils/printLaboratorioResult';
+import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 
 interface Props {
   patient: Patient;
@@ -71,7 +72,7 @@ export function HistorialEstudiosModal({
             </style>
           </head>
           <body>
-            <h2>${localStorage.getItem('mediswift_active_tenant_id') === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'MediSwift Clinical Platform'} · ${req.type === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología'}</h2>
+            <h2>${clinicalInstitutionService.getActiveInstitution().name || 'MediSwift Clinical Platform'} · ${req.type === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología'}</h2>
             <p><strong>Paciente:</strong> ${patient.nombre} · <strong>Fecha:</strong> ${new Date(req.completedAt || req.requestedAt).toLocaleDateString()}</p>
             <p><strong>Estudio(s):</strong> ${req.studies?.join(', ')}</p>
             <div class="box">${req.resultsText || 'Sin resultados escritos.'}</div>

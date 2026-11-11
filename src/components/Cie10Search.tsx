@@ -205,7 +205,7 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
           <div className="flex items-center gap-1.5 mb-2">
             <Sparkles className="w-3.5 h-3.5 text-mdc-teal" />
             <span className={`text-[11px] font-bold uppercase tracking-wider ${theme.muted}`}>
-              Diagnósticos Frecuentes de Urgencias (1-Click):
+              Diagnósticos Frecuentes de Urgencias:
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">

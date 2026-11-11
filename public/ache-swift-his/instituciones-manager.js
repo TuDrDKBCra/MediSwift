@@ -747,7 +747,7 @@
         '</div>' +
 
         '<div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;margin-bottom:12px;">' +
-        '<div style="font-size:11px;font-weight:800;color:#1e293b;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Clave de registro institucional (COFEPRIS / LGS)</div>' +
+        '<div style="font-size:11px;font-weight:800;color:#1e293b;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Registro sanitario institucional</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">' +
         '<div>' +
         '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Licencia Sanitaria</label>' +
@@ -760,7 +760,7 @@
         '</div>' +
         '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:10px;">' +
         '<div>' +
-        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Médico Responsable Sanitario (Art. 132 LGS)</label>' +
+        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Médico Responsable Sanitario</label>' +
         '<input type="text" id="ache_hub_inst_resp" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot'
 $env:ANDROID_HOME = 'C:\Users\Jose\AppData\Local\Android\Sdk'
 $env:PATH = "$env:JAVA_HOME\bin;" + $env:PATH
@@ -73,16 +73,11 @@ $acheItems = @(
     "clinical-print-suite.js",
     "boot-idle.js",
     "mobile-portrait.css",
-    "ache_style.css",
     "cie10-catalog-es.json",
     "manifest.webmanifest",
     "sw.js",
     "favicon.png",
     "logo-mediswift.png",
-    "mediswift-logo.png",
-    "mediswift-logo-white.png",
-    "mediswift-logo-dark.png",
-    "mediswift-logo.svg",
     "assets",
     "icons",
     "data"
@@ -129,11 +124,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $acheApkDesktop = "C:\Users\Jose\Desktop\AcheSwift.apk"
-$acheApkRepo = Join-Path $acheSrcDir "AcheSwift.apk"
 
 if (Test-Path $apkSrc) {
     Copy-Item $apkSrc $acheApkDesktop -Force
-    Copy-Item $apkSrc $acheApkRepo -Force
     $sizeAche = (Get-Item $acheApkDesktop).Length / 1MB
     Write-Host ("¡Éxito! AcheSwift.apk generado en: " + $acheApkDesktop + " (" + [math]::Round($sizeAche, 2) + " MB)")
 } else {

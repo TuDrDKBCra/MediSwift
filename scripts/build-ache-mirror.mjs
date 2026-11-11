@@ -1,6 +1,5 @@
 /**
- * Ya no pisa el clon con el original.
- * Solo asegura que exista public/ache-swift-his y el puente HIS.
+ * Mantiene el módulo integrado public/ache-swift-his y el puente HIS.
  * Snapshot nuevo: node scripts/snapshot-ache-swift-his.mjs
  */
 import fs from 'node:fs';
@@ -12,14 +11,14 @@ const cloneDir = path.join(rootDir, 'public', 'ache-swift-his');
 const snapshotScript = path.join(rootDir, 'scripts', 'snapshot-ache-swift-his.mjs');
 
 if (!fs.existsSync(path.join(cloneDir, 'index.html'))) {
-  console.log('Clon HIS ausente — primer snapshot desde el original…');
+  console.log('Módulo HIS ausente — primer snapshot desde Ache-Swift...');
   const { spawnSync } = await import('node:child_process');
   const r = spawnSync(process.execPath, [snapshotScript], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status || 1);
 }
 
 const bridgeJs = `/**
- * Puente del clon HIS con MediSwift (no pisa el Ache-Swift original).
+ * Puente del módulo integrado HIS con MediSwift.
  */
 (function () {
   'use strict';
@@ -43,7 +42,7 @@ const bridgeJs = `/**
       localStorage.setItem('ache_swift_sync_event', JSON.stringify({
         t: Date.now(),
         folio: msg.patientId,
-        source: 'his-clone'
+        source: 'his-module'
       }));
     } catch (e) {}
   };
@@ -74,8 +73,8 @@ if (!html.includes('his-bridge.js')) {
   );
 }
 if (!html.includes('Ache-Swift HIS')) {
-  html = html.replace(/<title>.*?<\/title>/i, '<title>Ache-Swift HIS · clon MediSwift</title>');
+  html = html.replace(/<title>.*?<\/title>/i, '<title>Ache-Swift HIS · Expediente Clínico</title>');
 }
 fs.writeFileSync(htmlPath, html, 'utf8');
 
-console.log('Clon HIS listo (original no modificado):', cloneDir);
+console.log('Módulo HIS listo:', cloneDir);

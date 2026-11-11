@@ -80,7 +80,7 @@ export function openAcheSwiftMirrorWindow(patient: Patient, profile?: UserProfil
   openAcheSwiftHisWindow(patient, profile, docTipo);
 }
 
-/** Abre el clon HIS (integración). El original en /ache-swift no se toca. */
+/** Abre la hoja clínica HIS integrada. */
 export function openAcheSwiftHisWindow(patient: Patient, profile?: UserProfile | null, docTipo: string = 'hc') {
   prepareSharedSession(patient, profile);
   const url = acheSwiftHisUrl({
@@ -97,7 +97,7 @@ export function openAcheSwiftHisWindow(patient: Patient, profile?: UserProfile |
     'width=1280,height=940,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes',
   );
   if (!w) {
-    console.warn('Permita las ventanas emergentes para abrir el clon HIS de Ache-Swift.');
+    console.warn('Permita las ventanas emergentes para abrir el expediente integrado de Ache-Swift.');
   } else {
     w.focus();
   }
@@ -149,10 +149,10 @@ export function AcheSwiftLauncher({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-bold text-slate-950 dark:text-white">
-              Historia clínica (clon HIS)
+              Historia clínica (Ache-Swift HIS)
             </div>
             <p className="text-[11px] text-slate-700 dark:text-slate-200">
-              Misma hoja de Ache-Swift, integrada a MediSwift. El original no se toca.
+              Hoja clínica de Ache-Swift integrada con el expediente hospitalario.
             </p>
           </div>
         </div>
@@ -179,7 +179,7 @@ export function AcheSwiftLauncher({
             type="button"
             onClick={() => handleLaunch()}
             className="his-btn-primary text-xs font-bold px-4 py-2 shrink-0 flex items-center gap-1.5 min-h-[40px]"
-            title="Abre el clon HIS (el Ache-Swift original no se modifica)"
+            title="Abrir expediente en ventana clínica HIS"
           >
             <span>Abrir en HIS</span>
             <ExternalLink className="w-3.5 h-3.5" />

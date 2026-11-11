@@ -34,7 +34,7 @@ export function InsuranceSiniestrosPanel({ patient, theme }: Props) {
 
         {/* Badge Semáforo */}
         <span
-          className={`text-xs font-black px-3 py-1 rounded-full border shadow-xs ${
+          className={`inline-flex items-center gap-1.5 text-xs font-black px-3 py-1 rounded-full border shadow-xs ${
             isOverLimit
               ? 'bg-red-500/15 text-red-600 border-red-500/30 animate-pulse'
               : isNearLimit
@@ -42,7 +42,12 @@ export function InsuranceSiniestrosPanel({ patient, theme }: Props) {
               : 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30'
           }`}
         >
-          {isOverLimit ? '🔴 Límite Excedido (Requiere Ampliación)' : isNearLimit ? '🟡 Alerta 80% Consumido' : '🟢 Cobertura en Rango'}
+          <span
+            className={`w-2 h-2 rounded-full ${
+              isOverLimit ? 'bg-red-500' : isNearLimit ? 'bg-amber-500' : 'bg-emerald-500'
+            }`}
+          />
+          {isOverLimit ? 'Límite Excedido (Requiere Ampliación)' : isNearLimit ? 'Alerta 80% Consumido' : 'Cobertura en Rango'}
         </span>
       </div>
 

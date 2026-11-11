@@ -17,7 +17,7 @@ class FichaIdentificacionSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           color: const Color(0xFF1F4E79),
           child: const Text(
-            '1. FICHA DE IDENTIFICACIÓN (NOM-004-SSA3-2012)',
+            '1. FICHA DE IDENTIFICACIÓN',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,

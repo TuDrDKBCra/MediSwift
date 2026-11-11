@@ -1,5 +1,6 @@
 import type { Med } from '../../types';
 import { getStockLevel } from '../../utils/stockLevel';
+import { Pill, Syringe, Droplets } from 'lucide-react';
 
 const CATEGORY_COLORS: Record<string, string> = {
   Analgésico: 'from-blue-400 to-blue-600',
@@ -28,7 +29,6 @@ export function MedThumbnail({ med, size = 'md' }: Props) {
   const stockStyle = getStockLevel(med.stock);
   const gradient = CATEGORY_COLORS[med.categoria ?? ''] ?? 'from-mdc-blue to-mdc-navy';
   const dim = size === 'sm' ? 'w-12 h-12' : 'w-16 h-16';
-  const textSize = size === 'sm' ? 'text-lg' : 'text-2xl';
 
   if (med.imagenUrl) {
     return (
@@ -38,20 +38,20 @@ export function MedThumbnail({ med, size = 'md' }: Props) {
     );
   }
 
-  const icon = med.presentacion.toLowerCase().includes('ampolleta')
-    ? '💉'
-    : med.presentacion.toLowerCase().includes('bolsa')
-      ? '💧'
-      : med.presentacion.toLowerCase().includes('cápsula')
-        ? '💊'
-        : '💊';
+  const pres = med.presentacion.toLowerCase();
+  const Icon = pres.includes('ampolleta')
+    ? Syringe
+    : pres.includes('bolsa')
+      ? Droplets
+      : Pill;
+  const iconSize = size === 'sm' ? 'w-5 h-5' : 'w-7 h-7';
 
   return (
     <div
       className={`${dim} rounded-lg border-2 ${stockStyle.border} bg-gradient-to-br ${gradient} flex items-center justify-center shrink-0 shadow-sm relative`}
       title={stockStyle.label}
     >
-      <span className={textSize} aria-hidden>{icon}</span>
+      <Icon className={`${iconSize} text-white`} aria-hidden />
       <span
         className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${stockStyle.dot}`}
         aria-label={stockStyle.label}

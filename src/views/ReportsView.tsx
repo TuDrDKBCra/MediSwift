@@ -432,9 +432,9 @@ export function ReportsView({
               className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
             >
               <option value="all">Todos los niveles</option>
-              <option value="Rojo">🔴 Rojo (Reanimación)</option>
-              <option value="Amarillo">🟡 Amarillo (Urgencia)</option>
-              <option value="Verde">🟢 Verde (No urgente)</option>
+              <option value="Rojo">Rojo (Reanimación)</option>
+              <option value="Amarillo">Amarillo (Urgencia)</option>
+              <option value="Verde">Verde (No urgente)</option>
             </select>
           </div>
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-<title>Ache-Swift HIS · clon MediSwift</title>
+<title>Ache-Swift HIS · Expediente Clínico</title>
 <!-- ACHE-SWIFT PWA -->
 <meta name="application-name" content="Ache-Swift">
 <meta name="theme-color" content="#0B1F3A">
@@ -4859,7 +4859,7 @@
         <i data-lucide="file-plus-2" class="ico"></i> Nuevo documento
       </button>
       <label class="lr-menu-group-title" for="lr_sel_tipo_doc" style="display:block;margin-top:8px;">Vista del documento abierto</label>
-      <select id="lr_sel_tipo_doc" class="lr-tipo-select" aria-label="Cambiar vista del documento actual (no crea uno nuevo)" onchange="onLeftRailTipoDocChange(this.value)">
+      <select id="lr_sel_tipo_doc" class="lr-tipo-select" aria-label="Tipo de documento" onchange="onLeftRailTipoDocChange(this.value)">
         <option value="hc">Historia clínica</option>
         <option value="hc_ped">HC pediátrica</option>
         <option value="hc_rn">HC recién nacido</option>
@@ -4869,7 +4869,7 @@
         <option value="lab">Solicitud de laboratorio</option>
         <option value="imagen">Solicitud de imagenología</option>
       </select>
-      <p class="lr-hint-mini">Solo cambia la vista del formulario abierto. Para crear uno nuevo use <b>Nuevo documento</b> y confirme.</p>
+      <p class="lr-hint-mini">Vista del documento activo.</p>
     </div>
 
     <div class="lr-menu" id="lr_menu_recepcion" data-view="recepcion">
@@ -4933,7 +4933,7 @@
     <div class="rec-hero-main">
       <div class="rec-hero-kicker">Perfil de trabajo · Ache-Swift</div>
       <h2 id="rec_hero_title">Recepción clínica</h2>
-      <p class="rec-hero-sub">Documentos publicados por el médico para previsualizar, imprimir o descargar. No se edita la historia clínica desde aquí.</p>
+      <p class="rec-hero-sub">Documentos publicados para previsualizar, imprimir o descargar.</p>
       <div class="rec-stats" id="rec_stats" aria-live="polite">
         <div class="rec-stat"><span class="rec-stat-n" id="rec_stat_pend">0</span><span class="rec-stat-l">Pendientes</span></div>
         <div class="rec-stat"><span class="rec-stat-n" id="rec_stat_hoy">0</span><span class="rec-stat-l">Hoy</span></div>
@@ -5095,7 +5095,7 @@
 <!-- Modal Aviso de Privacidad y Consentimiento Nube -->
 <div class="publish-modal-backdrop" id="privacy_consent_modal" role="dialog" aria-modal="true" aria-labelledby="privacy_title" hidden>
   <div class="publish-modal" style="width:min(500px, 96vw);">
-    <h3 id="privacy_title">🔒 Consentimiento de Privacidad (Nube)</h3>
+    <h3 id="privacy_title">Consentimiento de Privacidad (Nube)</h3>
     <div class="warn-box" style="margin:10px 0;font-size:12px;line-height:1.45;">
       <b>Protección de Datos Personales de Salud (PHI):</b><br>
       Para transmitir expedientes médicos a la nube o sincronizar con recepción a través de internet, se requiere su consentimiento explícito para la atención médica y control del expediente clínico.
@@ -5202,7 +5202,7 @@
         <button type="button" id="btn_eliminar_aseg_sel" class="btn-ui muted" onclick="eliminarAseguradorasSeleccionadas()" disabled style="font-weight:700;padding:6px 12px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;opacity:0.55;cursor:not-allowed;">
           Eliminar seleccionadas
         </button>
-        <button type="button" class="btn-ui muted" onclick="restaurarAseguradorasPredeterminadas()" title="Vuelve a poner el catálogo inicial (no borra plantillas de ids que se re-crean)" style="font-weight:600;padding:6px 10px;font-size:11px;">
+        <button type="button" class="btn-ui muted" onclick="restaurarAseguradorasPredeterminadas()" title="Restaurar catálogo inicial" style="font-weight:600;padding:6px 10px;font-size:11px;">
           Restaurar catálogo
         </button>
         <button type="button" class="btn-ui muted" onclick="cerrarGestorAseguradoras()" style="font-size:14px;padding:4px 10px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cerrar</button>
@@ -5819,11 +5819,11 @@
     </div>
     <div class="field">
       <label>Fecha nacimiento</label>
-      <input name="fnac" type="date" onchange="calcularEdad()" oninput="calcularEdad()" title="Si se indica, la edad se calcula sola">
+      <input name="fnac" type="date" onchange="calcularEdad()" oninput="calcularEdad()" title="Fecha de nacimiento">
     </div>
     <div class="field">
       <label>Edad</label>
-      <input name="edad" type="text" placeholder="" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla">
+      <input name="edad" type="text" placeholder="" title="Edad del paciente">
     </div>
     <div class="field">
       <label>CURP / ID paciente</label>
@@ -5868,7 +5868,7 @@
     </div>
     <div class="grid" style="margin-top:6px;">
       <div class="field full">
-        <label>Padecimiento actual (informe → se copia a la historia clínica)</label>
+        <label>Padecimiento actual</label>
         <textarea name="padecimiento_informe" rows="3" class="auto-grow" placeholder="" oninput="if(typeof syncPadecimientoInformeHc==='function')syncPadecimientoInformeHc('informe')"></textarea>
       </div>
     </div>
@@ -6266,7 +6266,7 @@
               <button type="button" id="btn_cie11_oms" onclick="abrirCIE11OMS()" style="padding:6px 10px;background:#1565c0;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;display:none;">Buscar CIE-11 (OMS, español)</button>
             </div>
             <div style="font-size:10px;color:#64748b;">
-              💡 <i>Catálogo en <b>español</b>. Se ordena por sus diagnósticos más usados y el contexto clínico. CIE-11: pestaña OMS en español.</i>
+              <i>Catálogo en <b>español</b> ordenado por diagnósticos frecuentes y contexto clínico. CIE-11 disponible en pestaña OMS.</i>
             </div>
           </div>
           <select id="cie_lista" size="8" ondblclick="agregarCIESeleccionado()" title="Doble clic para agregar diagnóstico" style="flex:2;min-width:280px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:220px;font-size:12px;" ondblclick="agregarCIESeleccionado()"></select>
@@ -6301,7 +6301,7 @@
 
   <!-- 14. MÉDICO -->
   <div class="sec">14. MÉDICO TRATANTE</div>
-  <div class="prefill-hint" style="padding:4px 8px;">Usa 📌 Seleccionar campos en la barra superior para marcar cualquier campo del formulario y guardarlo como prellenado</div>
+  <div class="prefill-hint" style="padding:4px 8px;">Active Seleccionar campos en la barra superior para definir valores predeterminados.</div>
   <div class="firma-box">
     <div>
       <h4>DATOS DEL MÉDICO</h4>
@@ -6377,11 +6377,11 @@
     </div>
     <div class="field">
       <label>F. nacimiento</label>
-      <input name="fnac" type="date" onchange="calcularEdad()" oninput="calcularEdad()" title="Si se indica, la edad se calcula sola">
+      <input name="fnac" type="date" onchange="calcularEdad()" oninput="calcularEdad()" title="Fecha de nacimiento">
     </div>
     <div class="field">
       <label>Edad</label>
-      <input name="edad" type="text" placeholder="" title="Se calcula con la fecha de nacimiento; si no hay fecha, puede editarla">
+      <input name="edad" type="text" placeholder="" title="Edad del paciente">
     </div>
     <div class="field">
       <label>Sexo</label>
@@ -6494,7 +6494,7 @@
   <div class="grid g4">
     <div class="field">
       <label style="font-weight:700;">EDAD</label>
-      <input name="edad" type="text" placeholder="" title="Editable (este documento no trae fecha de nacimiento)">
+      <input name="edad" type="text" placeholder="" title="Edad del paciente">
     </div>
     <div class="field">
       <label style="font-weight:700;">GÉNERO</label>
@@ -6929,9 +6929,9 @@
       <div class="sb-actions-grid">
         <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_informe_aseg" onclick="accionInformeAsegDesdeToolbar()" title="Informe aseguradora"><i data-lucide="file-text" class="ico"></i>Informe</button>
         <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_publicar_rec" onclick="accionPublicarDesdeToolbar()" title="Cola recepción"><i data-lucide="send" class="ico"></i>Publicar</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="vistaPreviaHC()" title="Abre la hoja limpia para imprimir. No imprime los paneles del programa."><i data-lucide="printer" class="ico"></i>Imprimir</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="generarPDF()" title="Descarga el PDF de esta hoja. Es un archivo, no la ventana de impresión."><i data-lucide="file-down" class="ico"></i>PDF hoja</button>
-        <button type="button" class="btn-ui soft-teal sb-ico-btn" onclick="abrirEditorResumen('auto')" title="Abre el editor del resumen. No crea otra historia clínica."><i data-lucide="notebook-pen" class="ico"></i>Resumen</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="vistaPreviaHC()" title="Imprimir hoja"><i data-lucide="printer" class="ico"></i>Imprimir</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="generarPDF()" title="Descargar PDF"><i data-lucide="file-down" class="ico"></i>PDF hoja</button>
+        <button type="button" class="btn-ui soft-teal sb-ico-btn" onclick="abrirEditorResumen('auto')" title="Resumen clínico"><i data-lucide="notebook-pen" class="ico"></i>Resumen</button>
       </div>
     </div>
 
@@ -6945,7 +6945,7 @@
           <option value="evol">Evolución</option>
           <option value="interconsulta">Interconsulta</option>
         </select>
-        <button type="button" class="btn-ui primary" style="min-height:30px;padding:4px 8px;font-size:11px;" onclick="crearNotaDesdePanel()" title="Crea otra nota de este paciente. No cambia la hoja abierta: eso lo hace el selector del panel izquierdo.">Nueva</button>
+        <button type="button" class="btn-ui primary" style="min-height:30px;padding:4px 8px;font-size:11px;" onclick="crearNotaDesdePanel()" title="Nueva nota">Nueva</button>
       </div>
     </div>
   </div>
@@ -7057,8 +7057,8 @@
     <div id="rm_editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto del resumen médico" data-placeholder=""></div>
     <div id="rm_ai_status" role="status"></div>
     <div class="rdp-foot">
-      <button type="button" class="btn-ui soft-green" onclick="vistaPreviaResumenDesdeEditor()" title="Imprime el resumen, no la historia clínica">Imprimir resumen</button>
-      <button type="button" class="btn-ui primary" onclick="descargarPdfResumenDesdeEditor()" title="PDF del resumen, no el PDF de la hoja clínica">PDF del resumen</button>
+      <button type="button" class="btn-ui soft-green" onclick="vistaPreviaResumenDesdeEditor()" title="Imprimir resumen">Imprimir resumen</button>
+      <button type="button" class="btn-ui primary" onclick="descargarPdfResumenDesdeEditor()" title="PDF del resumen">PDF del resumen</button>
     </div>
   </div>
 </aside>
@@ -7355,7 +7355,7 @@ function setAppView(view, opts) {
   // PC fijado en recepción: no salir de la cola sin admin
   if (typeof esPcRecepcion === 'function' && esPcRecepcion() && next !== 'recepcion') {
     if (!opts.force) {
-      toast('Equipo fijado en recepción. Solo el administrador puede liberarlo (Nube → Admin).');
+      toast('Equipo fijado en recepción. Un administrador puede liberarlo en Configuración.');
       return false;
     }
   }
@@ -7706,7 +7706,7 @@ try {
       const { type, payload } = ev.data;
       if (type === 'NEW_COLA_ITEM') {
         playQueueSound();
-        toast('🔔 Nuevo paciente en cola local: ' + (payload.paciente || ''));
+        toast('Nuevo paciente en cola local: ' + (payload.paciente || ''));
         if (typeof refrescarColaRecepcion === 'function') refrescarColaRecepcion();
       } else if (type === 'COLA_STATUS_UPDATE') {
         if (typeof refrescarColaRecepcion === 'function') refrescarColaRecepcion();
@@ -8320,7 +8320,7 @@ function refreshLeftRailUser() {
   if (!name) name = 'Usuario';
   label.textContent = name;
   label.title = 'Usuario en sesión: ' + name + (ced ? ' · Céd. ' + ced : '') +
-    '\nPuede cambiar de sesión en Configuración → Sesión y perfiles.';
+    '\nPuede cambiar de sesión en Configuración > Sesión y perfiles.';
   if (meta) {
     if (ced) {
       meta.textContent = 'Céd. ' + ced;
@@ -9319,7 +9319,7 @@ function actualizarMarcasSeleccion() {
     });
   });
   const n = camposSeleccionados.size;
-  const txt = '📌 MODO PREFILL — ' + n + ' campo(s) marcados. Clic en campos o etiquetas para marcar/desmarcar · luego pulse Guardar selección';
+  const txt = 'Modo selección — ' + n + ' campo(s) marcados';
   const banText = document.getElementById('prefill_banner_text');
   if (banText) banText.textContent = txt;
   else {
@@ -9331,7 +9331,7 @@ function actualizarMarcasSeleccion() {
     }
   }
   // reflejar conteo en botones
-  const label = n > 0 ? ('✓ Guardar selección (' + n + ')') : '✓ Guardar selección';
+  const label = n > 0 ? ('Guardar selección (' + n + ')') : 'Guardar selección';
   ['btn_guardar_sel', 'btn_guardar_sel_banner'].forEach(id => {
     const b = document.getElementById(id);
     if (b) b.textContent = label;
@@ -9460,11 +9460,11 @@ function guardarSeleccionPrefill() {
     if (typeof pushSharedSetting === 'function') {
       pushSharedSetting('hc_prefill_defaults', { data: data, names: names }).then((ok) => {
         toast(ok
-          ? ('✅ Prefill en este PC + nube: ' + names.length + ' campo(s)')
-          : ('✅ Prefill local: ' + names.length + ' campo(s). Nube pendiente.'));
+          ? ('Selección guardada en equipo y nube: ' + names.length + ' campo(s)')
+          : ('Selección guardada localmente: ' + names.length + ' campo(s)'));
       });
     } else {
-      toast('✅ Prefill guardado: ' + names.length + ' campo(s). Se rellenarán en documentos nuevos.');
+      toast('Campos predeterminados guardados: ' + names.length);
     }
   } catch (e) {
     console.error(e);
@@ -10511,11 +10511,11 @@ async function generarPDF() {
     toast('PDF descargado: ' + filename);
   } catch (err) {
     console.error(err);
-    toast('Error al generar PDF. Use Imprimir → Guardar como PDF.');
+    toast('Error al generar PDF. Use Imprimir > Guardar como PDF.');
   }
 }
 
-/* ===== Paquete de Entrega 1-Clic ===== */
+/* ===== Paquete de Entrega ===== */
 async function buildCaratulaPdfBytes(meta = {}) {
   if (typeof PDFLib === 'undefined') return null;
   const { PDFDocument, rgb, StandardFonts } = PDFLib;
@@ -10553,9 +10553,9 @@ async function buildCaratulaPdfBytes(meta = {}) {
   page.drawText('DOCUMENTOS INCLUIDOS EN ESTE PAQUETE:', { x: 36, y: 440, size: 11, font: fontBold, color: primaryColor });
 
   let yPos = 415;
-  page.drawText('✓ 1. Carátula y Resumen de Entrega', { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
+  page.drawText('1. Carátula y Resumen de Entrega', { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
   yPos -= 20;
-  page.drawText(`✓ 2. ${docMode === 'evol' ? 'Nota de Evolución Médica' : 'Historia Clínica Completa'}`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
+  page.drawText(`2. ${docMode === 'evol' ? 'Nota de Evolución Médica' : 'Historia Clínica Completa'}`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
 
   const asegVal = document.getElementById('sel_aseg')?.value || '';
   const asegPkgExcl = !asegVal || ['consulta_privada', 'particular'].includes(asegVal.toLowerCase());
@@ -10564,7 +10564,7 @@ async function buildCaratulaPdfBytes(meta = {}) {
     const asegItemPkg = asegListPkg.find(a => a.id === asegVal);
     const nomPkg = (asegItemPkg && (asegItemPkg.alias || asegItemPkg.nombre)) || asegVal;
     yPos -= 20;
-    page.drawText(`✓ 3. Informe Médico de Aseguradora (${nomPkg})`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
+    page.drawText(`3. Informe Médico de Aseguradora (${nomPkg})`, { x: 50, y: yPos, size: 10, font: fontRegular, color: darkTextColor });
   }
 
   page.drawText('Este documento es confidencial y para uso exclusivo del paciente y la institución receptora.', { x: 36, y: 50, size: 8, font: fontRegular, color: mutedTextColor });
@@ -10644,7 +10644,7 @@ async function generarPaqueteEntrega() {
 
     downloadBytes(mergedBytes, filename);
     saveToHistorial();
-    toast('✅ Paquete de entrega descargado');
+    toast('Paquete de entrega descargado');
   } catch (e) {
     console.error(e);
     toast('Error al generar paquete: ' + (e.message || e));
@@ -10674,7 +10674,7 @@ function exportarBackup() {
     a.download = `Backup_HCI_MedicaCiudad_${localISODate()}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast('✅ Respaldo JSON descargado');
+    toast('Respaldo JSON descargado');
   } catch (e) {
     alert('Error al exportar respaldo: ' + e.message);
   }
@@ -10718,7 +10718,7 @@ async function importarBackup() {
 
     refreshPatientPanel();
     if (document.getElementById('historial_panel')?.classList.contains('visible')) renderHistorial();
-    toast('✅ Respaldo importado correctamente');
+    toast('Respaldo importado correctamente');
   } catch (e) {
     alert('Error al importar respaldo: ' + e.message);
   }
@@ -11096,7 +11096,7 @@ async function uploadTplToCloud(key, arrayBuffer) {
           contentType: 'application/pdf',
           method: 'storage',
           updated: mods.serverTimestamp(),
-          hospital: 'Médica de la Ciudad'
+          hospital: (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && (window.AcheInstituciones.getActive() || {}).name) || 'MediSwift'
         }, { merge: true });
       } catch (eMeta) { /* meta opcional */ }
       return { ok: true, method: 'storage', size };
@@ -11119,7 +11119,7 @@ async function uploadTplToCloud(key, arrayBuffer) {
       method: 'firestore',
       chunkCount: chunks.length,
       updated: mods.serverTimestamp(),
-      hospital: 'Médica de la Ciudad'
+      hospital: (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && (window.AcheInstituciones.getActive() || {}).name) || 'MediSwift'
     }, { merge: true });
     for (let i = 0; i < chunks.length; i++) {
       await mods.setDoc(mods.doc(db, FB_TPL_COLLECTION, key + '_c' + i), {
@@ -11656,8 +11656,8 @@ async function fillQualitasPdf(data, pdfBytes) {
     Text121: fo[0], Text122: fo[1], Text123: fo[2],
     Text124: fe[0], Text125: fe[1], Text126: fe[2],
     Text127: fa[0], Text128: fa[1], Text129: fa[2],
-    Text130: aseg.lugar_atencion || 'MEDICA DE LA CIUDAD',
-    Text131: pac.direccion || 'MEXICALI BC',
+    Text130: aseg.lugar_atencion || (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && (window.AcheInstituciones.getActive() || {}).name) || 'MediSwift',
+    Text131: pac.direccion || '',
     Text132: cin.includes('colisi') ? 'X' : '',
     Text133: cin.includes('atrop') ? 'X' : '',
     Text134: cin.includes('volc') ? 'X' : '',
@@ -11670,7 +11670,7 @@ async function fillQualitasPdf(data, pdfBytes) {
     Text141: (aseg.plan_tipo || 'medico') === 'medico' ? 'X' : '',
     Text142: aseg.plan_tipo === 'hospitalario' ? 'X' : '',
     Text143: aseg.plan_tipo === 'quirurgico' ? 'X' : '',
-    Text144: '', // Recuadro chico de tipo de tratamiento (se deja vacío como solicita el usuario)
+    Text144: '',
     Text145: plan, // Recuadro grande inferior (recibe la descripción completa del tratamiento realizado)
     Text146: med.nombre || 'Dr. Jose Luis Beltran Hernandez',
     Text147: med.especialidad || 'MEDICO GENERAL',
@@ -11678,7 +11678,7 @@ async function fillQualitasPdf(data, pdfBytes) {
     Text149: med.telefono || '',
     Text150: med.celular || '',
     Text151: med.cedula || '',
-    Text152: med.lugar_emision || 'MEXICALI BC',
+    Text152: med.lugar_emision || (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && (window.AcheInstituciones.getActive() || {}).address) || '',
     Text153: med.nombre || 'Dr. Jose Luis Beltran Hernandez',
     Text154: nombre,
   };
@@ -12407,13 +12407,13 @@ window.renderHistorialPanel = renderHistorialPanel;
 
 /** Recupera expedientes de la nube y refresca paneles locales */
 async function sincronizarYRecuperarNubeHistorial() {
-  toast('☁️ Sincronizando y recuperando expedientes de la nube…');
+  toast('Sincronizando y recuperando expedientes de la nube…');
   try {
     if (!getFirebaseConfigStored() && typeof ensureAcheSwiftFirebaseConfig === 'function') {
       ensureAcheSwiftFirebaseConfig();
     }
     if (!getFirebaseConfigStored()) {
-      toast('Nube no configurada. Use Configuración → Nube (admin).');
+      toast('Nube no configurada. Revíselo en Configuración.');
       return;
     }
     const n = await syncCloudHistorial();
@@ -12433,8 +12433,8 @@ async function sincronizarYRecuperarNubeHistorial() {
       try { startPacientesListenerIfNeeded(); } catch (e) {}
     }
     toast(n > 0
-      ? ('✅ ' + n + ' expediente(s) recuperados/actualizados. Revise la lista de Pacientes.')
-      : '✅ Conectado, pero 0 expedientes traídos. Confirme projectId = ache-swift y reintente.');
+      ? (n + ' expediente(s) recuperados/actualizados.')
+      : 'Conectado, pero sin expedientes disponibles.');
   } catch (e) {
     console.error('Error al sincronizar nube:', e);
     let msg = e.message || String(e);
@@ -12445,7 +12445,7 @@ async function sincronizarYRecuperarNubeHistorial() {
     } else if (/HTML|escapeHtml|undefined/i.test(msg)) {
       msg = 'Error al armar la lista HTML de pacientes. Recargue con Ctrl+Shift+R e intente de nuevo.';
     }
-    toast('⚠️ Error al sincronizar: ' + msg);
+    toast('Error al sincronizar: ' + msg);
   }
 }
 window.sincronizarYRecuperarNubeHistorial = sincronizarYRecuperarNubeHistorial;
@@ -12708,7 +12708,7 @@ function onNuevaAsegFileSelected(input) {
   const fnLabel = document.getElementById('nueva_aseg_filename');
   if (file) {
     nuevaAsegSelectedFile = file;
-    if (fnLabel) fnLabel.textContent = `📎 ${file.name} (${Math.round(file.size / 1024)} KB)`;
+    if (fnLabel) fnLabel.textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
   } else {
     nuevaAsegSelectedFile = null;
     if (fnLabel) fnLabel.textContent = 'Ningún archivo seleccionado';
@@ -12786,7 +12786,7 @@ async function guardarNuevaAseguradora() {
   saveAseguradorasList(list);
   toggleFormNuevaAseguradora(false);
   await renderGestorAseguradoras();
-  toast(`🏛️ Aseguradora "${alias}" agregada con éxito`);
+  toast(`Aseguradora "${alias}" agregada con éxito`);
 }
 
 async function renderGestorAseguradoras() {
@@ -12859,7 +12859,7 @@ async function renderGestorAseguradoras() {
             <button type="button" class="btn-ui muted" onclick="descargarPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;" title="Descargar plantilla">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             </button>
-            <button type="button" class="btn-ui muted" onclick="quitarPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;color:#b45309;" title="Quitar solo la plantilla, conserva la aseguradora">
+            <button type="button" class="btn-ui muted" onclick="quitarPlantillaAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;color:#b45309;" title="Quitar plantilla">
               Quitar plantilla
             </button>
           ` : ''}
@@ -13729,7 +13729,7 @@ function restaurarDesdePapelera(id) {
   if (typeof syncPatientToCloud === 'function') {
     Promise.resolve(syncPatientToCloud(clean)).catch(() => {});
   }
-  toast('♻️ Expediente restaurado (local + nube): ' + (clean.nombre || clean.tipo || clean.id));
+  toast('Expediente restaurado (local y nube): ' + (clean.nombre || clean.tipo || clean.id));
   return true;
 }
 
@@ -13748,7 +13748,7 @@ function restaurarPacienteDesdePapelera(patientKey) {
   items.forEach(it => {
     if (restaurarDesdePapelera(it.id)) n++;
   });
-  toast(n ? ('♻️ ' + n + ' expediente(s) del paciente restaurados') : 'Nada restaurado');
+  toast(n ? (n + ' expediente(s) del paciente restaurados') : 'Nada restaurado');
 }
 
 function updatePapeleraBadge() {
@@ -14260,7 +14260,7 @@ async function guardarYSincronizarNube(opts) {
     storageSet(getUltimoFormKey(), JSON.stringify(entry.data || getFormData()));
   } catch (e) {}
 
-  if (!silent) toast('☁ Guardando paciente en la nube…');
+  if (!silent) toast('Guardando paciente en la nube…');
   // saveToHistorial ya disparó sync; reintentamos y esperamos resultado limpio
   const res = await syncPatientToCloud(entry);
 
@@ -14272,7 +14272,7 @@ async function guardarYSincronizarNube(opts) {
   } catch (e) {}
 
   if (res && res.ok) {
-    if (!silent) toast('✅ Paciente en local + nube: ' + (entry.nombre || '').slice(0, 42));
+    if (!silent) toast('Paciente guardado en local y nube: ' + (entry.nombre || '').slice(0, 42));
     return { ok: true, entry, cloud: res };
   }
   const why = (res && res.reason) || 'error';
@@ -14280,7 +14280,7 @@ async function guardarYSincronizarNube(opts) {
   if (why === 'sin_config') msg += ' Configure Nube (Herramientas).';
   else if (why === 'sin_conexion') msg += ' Sin conexión Firebase.';
   else if (res && res.message) msg += ' ' + res.message;
-  if (!silent) toast('⚠️ ' + msg);
+  if (!silent) toast(msg);
   return { ok: false, entry, cloud: res, reason: why };
 }
 window.guardarYSincronizarNube = guardarYSincronizarNube;
@@ -14313,7 +14313,7 @@ function programarAltaPacienteEnNube() {
       _ultimoPacienteSubidoKey = key;
       syncPatientToCloud(entry).then((res) => {
         if (res && res.ok) {
-          toast('☁ Paciente nuevo en la nube: ' + nombre.slice(0, 40));
+          toast('Paciente nuevo en la nube: ' + nombre.slice(0, 40));
           try { setAutosaveStatus('Nube · paciente nuevo', 'saved'); } catch (e) {}
         }
       }).catch(() => {});
@@ -14665,13 +14665,13 @@ function refreshPatientPanel() {
         ${escapeHtml(p.nombre)}
       </div>
       <div style="font-size:11px;font-weight:700;color:#0f766e;margin-bottom:4px;">
-        📅 Última atención: ${escapeHtml(dateFormatted)}
+        Última atención: ${escapeHtml(dateFormatted)}
       </div>
       <div style="font-size:11px;color:#475569;margin-bottom:3px;">
         ${escapeHtml([p.edad, p.genero, p.aseguradora].filter(Boolean).join(' · ') || 'Particular')}
       </div>
       <div style="font-size:11px;font-weight:600;color:#2563eb;">
-        📂 ${p.docs.length} documento(s) expedido(s)
+        ${p.docs.length} documento(s) expedido(s)
       </div>
     </div>`;
 }
@@ -15695,7 +15695,7 @@ function eliminarPacienteCompletoHistorial(patientKey) {
   const ids = group.items.map(x => String(x.id));
   const n = moverExpedientesAPapelera(ids, 'paciente_completo');
   renderHistorial();
-  toast(n + ' expediente(s) de ' + group.nombre + ' → papelera');
+  toast(n + ' expediente(s) de ' + group.nombre + ' enviados a papelera');
 }
 
 function eliminarRegistroIndividualHistorial(id) {
@@ -15845,7 +15845,7 @@ function renderHistorialRowHtml(g, idx) {
         <div class="hist-pac-name-row" style="font-weight:800;color:#1e3a8a;font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span class="hist-pac-name">${escapeHtml(g.nombre)}</span>
           <span class="hist-pac-badge" style="font-weight:700;font-size:10.5px;padding:2px 7px;border-radius:12px;background:#dcfce7;color:#166534;border:1px solid #86efac;white-space:nowrap;" title="Atención(es) previa(s) en esta unidad">
-            ✓ Previa · ${g.items.length} doc(s)
+            Previa · ${g.items.length} doc(s)
           </span>
         </div>
       </td>
@@ -16638,7 +16638,7 @@ function applyRemotePatientToOpenForm(entry) {
       'Actualizado en vivo ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ' · otro PC',
       'saved'
     );
-    try { if (typeof toast === 'function') toast('☁ Documento actualizado desde otro equipo'); } catch (e) {}
+    try { if (typeof toast === 'function') toast('Documento actualizado desde otro equipo'); } catch (e) {}
     return true;
   } catch (e) {
     console.warn('applyRemotePatientToOpenForm', e);
@@ -17160,7 +17160,7 @@ async function persistAdminPassHash(hash) {
     } catch (e) {
       console.warn('No se pudo sincronizar hash admin a la nube (se guardó local):', e);
       try {
-        toast('⚠ Contraseña local OK; nube no sincronizó: ' + (e.message || e) + ' · despliegue reglas settings/*');
+        toast('Contraseña local guardada; nube sin sincronizar: ' + (e.message || e));
       } catch (e2) {}
       return false;
     }
@@ -17188,7 +17188,7 @@ async function pullAdminPassHashFromCloud(force) {
         const prev = getStoredAdminPassHash();
         if (prev && prev !== data.passHash) {
           clearCloudAdminUnlock();
-          try { toast('🔐 Contraseña admin actualizada en la nube. Vuelva a desbloquear admin.'); } catch (e) {}
+          try { toast('Contraseña admin actualizada en la nube. Vuelva a desbloquear.'); } catch (e) {}
         }
         storageSet(CLOUD_ADMIN_PASS_KEY, data.passHash);
         window._cloudAdminHashCache = data.passHash;
@@ -17222,7 +17222,7 @@ function startSettingsListenerIfNeeded() {
           storageSet(CLOUD_ADMIN_PASS_KEY, data.passHash);
           window._cloudAdminHashCache = data.passHash;
           clearCloudAdminUnlock();
-          toast('🔐 Contraseña admin sincronizada desde otro equipo. Inicie sesión admin de nuevo.');
+          toast('Contraseña admin sincronizada desde otro equipo. Inicie sesión de nuevo.');
         }
       } catch (e) { console.warn(e); }
     }, (err) => console.warn('settings admin listener', err));
@@ -17239,7 +17239,7 @@ function startSettingsListenerIfNeeded() {
         })();
         if (String(data.pin) !== String(cur)) {
           try { localStorage.setItem('hc_hospital_pin', String(data.pin)); } catch (e) {}
-          toast('🔑 PIN de acceso hospitalario actualizado desde la nube.');
+          toast('PIN de acceso actualizado desde la nube.');
         }
       } catch (e) { console.warn(e); }
     }, (err) => console.warn('settings pin listener', err));
@@ -17255,7 +17255,7 @@ function startSettingsListenerIfNeeded() {
           try {
             localStorage.setItem(PREFILL_KEY, JSON.stringify(data.data));
             if (Array.isArray(data.names)) localStorage.setItem(PREFILL_NAMES_KEY, JSON.stringify(data.names));
-            toast('☁ Prefill del médico actualizado desde otro equipo');
+            toast('Configuración de llenado actualizada desde otro equipo');
           } catch (e) {}
         }
       } catch (e) { console.warn(e); }
@@ -17517,8 +17517,8 @@ async function crearCloudAdminPass() {
   if (n2) n2.value = '';
   openCloudAdminPanel();
   toast(remember
-    ? '✅ Contraseña guardada. No se pedirá de nuevo en este equipo por 30 días (salvo que bloquee admin).'
-    : '✅ Contraseña guardada. Solo se pedirá al entrar a administración.');
+    ? 'Contraseña guardada por 30 días en este equipo.'
+    : 'Contraseña guardada para esta sesión.');
 }
 
 async function desbloquearCloudAdmin() {
@@ -17541,15 +17541,15 @@ async function desbloquearCloudAdmin() {
   if (err) err.style.display = 'none';
   openCloudAdminPanel();
   toast(remember
-    ? '🔓 Admin desbloqueado en este equipo (30 días)'
-    : '🔓 Admin desbloqueado (esta sesión)');
+    ? 'Administración desbloqueada en este equipo (30 días)'
+    : 'Administración desbloqueada (esta sesión)');
 }
 
 function bloquearCloudAdmin() {
   clearCloudAdminUnlock();
   cloudSecretsVisible = false;
   showCloudModalPanels(hasCloudAdminPass() ? 'login' : 'setup');
-  toast('🔒 Panel admin bloqueado. La contraseña sigue guardada; solo se pedirá al volver a entrar.');
+  toast('Panel admin bloqueado.');
 }
 
 async function cambiarCloudAdminPass() {
@@ -17567,7 +17567,7 @@ async function cambiarCloudAdminPass() {
   }
   if (document.getElementById('cloud_admin_pass_old')) document.getElementById('cloud_admin_pass_old').value = '';
   if (document.getElementById('cloud_admin_pass_chg')) document.getElementById('cloud_admin_pass_chg').value = '';
-  toast('✅ Contraseña admin actualizada (local y nube)');
+  toast('Contraseña admin actualizada (local y nube)');
 }
 
 function openCloudAdminPanel() {
@@ -17844,7 +17844,7 @@ async function guardarConfigNube() {
     try { await syncPlantillasDesdeNube(true); } catch (eTpl) {}
     refreshCloudApiDashboard();
     fillCloudFormFromStored();
-    toast('✅ Configuración de nube guardada y conectada');
+    toast('Configuración de nube guardada y conectada');
   } catch (e) {
     console.error(e);
     toast('Error al conectar: ' + (e.message || e));
@@ -17889,7 +17889,7 @@ async function probarConexionNube() {
       // lectura simple de la colección (vacía también es OK)
       const q = mods.query(mods.collection(db, getColaCloudCollection()), mods.limit(1));
       await mods.getDocs(q);
-      toast('✅ Conexión OK a proyecto “' + cfg.projectId + '”. Ya puedes Guardar y conectar.');
+      toast('Conexión correcta con proyecto “' + cfg.projectId + '”.');
     } finally {
       try { await mods.deleteApp(app); } catch (e2) { /* ignore */ }
     }
@@ -17900,10 +17900,10 @@ async function probarConexionNube() {
       msg = 'Sin permiso de lectura. Revisa reglas Firestore o auth (Anonymous/Email habilitado).';
     } else if (/index|FAILED_PRECONDITION/i.test(msg)) {
       msg = 'Falta índice o campo publicado. Se creará al publicar el primer documento.';
-      toast('⚠️ ' + msg);
+      toast(msg);
       return;
     }
-    toast('❌ Prueba fallida: ' + msg);
+    toast('Prueba fallida: ' + msg);
   }
 }
 
@@ -18091,7 +18091,7 @@ async function bootstrapCloudSync() {
       const pulled = await syncCloudHistorial();
       if (pulled > 0) {
         try { renderHistorialPanel(); } catch (e) {}
-        try { toast('☁ ' + pulled + ' expediente(s) desde la nube'); } catch (e) {}
+        try { toast(pulled + ' expediente(s) desde la nube'); } catch (e) {}
       }
     } catch (e) {
       console.warn('bootstrap pull', e);
@@ -18793,7 +18793,7 @@ function toggleModoRecepcion() {
 }
 function salirModoRecepcion() {
   if (esPcRecepcion()) {
-    toast('Equipo fijado. Solo el administrador puede liberarlo (Nube → Administrador).');
+    toast('Equipo fijado. Solo el administrador puede liberarlo.');
     return;
   }
   setAppView('documento');
@@ -18825,7 +18825,7 @@ function onColaFilterChange() {
 function onColaSoundToggle() {
   const snd = !!(document.getElementById('sound_filter_cola')?.checked);
   setUiPrefs({ sonidoCola: snd });
-  toast(snd ? '🔔 Alerta sonora de cola activada' : '🔕 Alerta sonora desactivada');
+  toast(snd ? 'Alerta sonora activada' : 'Alerta sonora desactivada');
 }
 
 function getColaFiltrada(colaRaw) {
@@ -19009,7 +19009,7 @@ async function recepcionDescargarPDF(id) {
         await generarPDF();
       } else if (typeof vistaPreviaHC === 'function') {
         vistaPreviaHC({ soloLectura: true });
-        toast('Use Imprimir → Guardar como PDF en la vista previa');
+        toast('Use Imprimir > Guardar como PDF en la vista previa');
       }
     };
     if (typeof withFormDataSnapshot === 'function') {
@@ -19364,7 +19364,7 @@ window.addEventListener('storage', (e) => {
     try {
       const payload = JSON.parse(e.newValue || '{}');
       if (payload.type === 'LOGOUT') {
-        bloquearSesionHospital('Sesión cerrada desde Medi-Swift.');
+        bloquearSesionHospital('Sesión cerrada desde MediSwift.');
       } else if (payload.type === 'LOGIN') {
         verificarAutenticacionInicial();
       }
@@ -19376,7 +19376,7 @@ if ('BroadcastChannel' in window) {
   const syncCh = new BroadcastChannel(AUTH_SYNC_CHANNEL);
   syncCh.onmessage = (ev) => {
     if (ev.data?.type === 'LOGOUT') {
-      bloquearSesionHospital('Sesión cerrada desde Medi-Swift.');
+      bloquearSesionHospital('Sesión cerrada desde MediSwift.');
     } else if (ev.data?.type === 'LOGIN') {
       verificarAutenticacionInicial();
     }
@@ -19507,9 +19507,9 @@ async function restaurarExpedientesRecuperados(forceMode) {
       }
       try { setCloudStatus(navigator.onLine ? 'conectado' : 'offline'); } catch (e) {}
       try { startColaListenerIfNeeded(); } catch (e) {}
-      toast('✅ ' + n + ' expedientes en local · sincronizados a nube: ' + up);
+      toast(n + ' expedientes locales · sincronizados a nube: ' + up);
     } else {
-      toast('✅ ' + n + ' expedientes restaurados en este navegador');
+      toast(n + ' expedientes restaurados en este navegador');
     }
     try { setAppView('menu'); } catch (e) { try { mostrarHistorial(); } catch (e2) {} }
   } catch (e) {
@@ -19753,7 +19753,7 @@ function cargarPayloadMediSwift(payload, opts) {
   }
 
   if (!opts.silent && !document.documentElement.classList.contains('embed-hc')) {
-    toast(`🟢 Sincronizado con Medi-Swift ${folio ? `· Folio ${folio}` : ''}`);
+    toast(`Sincronizado con MediSwift ${folio ? `· Folio ${folio}` : ''}`);
   }
 }
 
@@ -20185,7 +20185,7 @@ function findShortcutConflicts(map) {
   Object.keys(map || {}).forEach((id) => {
     const sc = normalizeShortcutString(map[id]);
     if (!sc) return;
-    if (used[sc]) conflicts.push(sc + ' → ' + used[sc] + ' y ' + id);
+    if (used[sc]) conflicts.push(sc + ': ' + used[sc] + ' y ' + id);
     else used[sc] = id;
   });
   return conflicts;
@@ -21011,7 +21011,7 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
         ta.value = newVal;
         var newCursor = startIdx + replacement.length;
         ta.setSelectionRange(newCursor, newCursor);
-        if (typeof toast === 'function') toast('⚡ Macro aplicada: ' + code);
+        if (typeof toast === 'function') toast('Macro aplicada: ' + code);
         triggerAsyncAutosave();
         break;
       }
@@ -21085,7 +21085,7 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
         '<div style="background:linear-gradient(90deg,#0B2F64,#1F4E79);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;">' +
           '<div>' +
             '<h3 style="margin:0;font-size:14px;font-weight:800;">Macros y Textos Rápidos Clínicos (SmartPhrases)</h3>' +
-            '<p style="margin:2px 0 0;font-size:11px;opacity:0.85;">Escriba el código + Espacio en cualquier campo o pulse «Insertar» para aplicarlo en 1 clic</p>' +
+            '<p style="margin:2px 0 0;font-size:11px;opacity:0.85;">Escriba el código seguido de Espacio o seleccione Insertar.</p>' +
           '</div>' +
           '<button type="button" onclick="document.getElementById(\'ache_snippets_modal_backdrop\').remove()" style="background:rgba(255,255,255,0.15);border:none;color:#fff;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer;">Cerrar</button>' +
         '</div>' +
@@ -21163,7 +21163,7 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
 
   window.instalarAcheSwiftPWA = async function () {
     if (!deferredPrompt) {
-      var msg = 'Para instalar: menú del navegador → «Instalar aplicación» o «Agregar a pantalla de inicio». En Chrome/Edge de escritorio suele aparecer el ícono ⊕ en la barra de direcciones.';
+      var msg = 'Para instalar: abra el menú del navegador y elija Instalar aplicación o Agregar a pantalla de inicio.';
       if (typeof toast === 'function') toast(msg);
       else alert(msg);
       return;

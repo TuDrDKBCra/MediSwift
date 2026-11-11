@@ -69,7 +69,7 @@ export class ClinicalPdfEngine {
     const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const fontOblique = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
 
-    const primaryColor = rgb(0.04, 0.22, 0.45); // Azul Médica de la Ciudad
+    const primaryColor = rgb(0.04, 0.22, 0.45); // Azul institucional MediSwift
     const darkSlate = rgb(0.12, 0.16, 0.23);
     const mutedSlate = rgb(0.38, 0.45, 0.55);
     const lightBg = rgb(0.96, 0.97, 0.98);

@@ -10,7 +10,7 @@ import 'sections/footer_institucional.dart';
 /// Aplica [flutter-fix-layout-issues] y [flutter-build-responsive-layout]:
 /// 1. LayoutBuilder en la barra de acciones para prevenir RenderFlex overflow en anchos estrechos.
 /// 2. Header institucional adaptable con contención flexible de textos.
-/// 3. Contenedor de hoja Carta centrado e inmutable según NOM-004.
+/// 3. Contenedor de hoja Carta centrado e inmutable.
 class ClinicalSheetView extends StatelessWidget {
   final PatientItem patient;
   final VoidCallback? onPrint;
@@ -62,7 +62,7 @@ class ClinicalSheetView extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: const Text(
-                                  'NOM-004',
+                                  'DOCUMENTO OFICIAL',
                                   style: TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.w800,
@@ -271,7 +271,7 @@ class ClinicalSheetView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'MÉDICA DE LA CIUDAD',
+                              'MEDISWIFT',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w900,
@@ -282,7 +282,7 @@ class ClinicalSheetView extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              'CUIDAMOS LA VIDA',
+                              'EXPEDIENTE CLÍNICO DIGITAL',
                               style: TextStyle(
                                 fontSize: 8.5,
                                 fontWeight: FontWeight.w700,
@@ -312,7 +312,7 @@ class ClinicalSheetView extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Hospital Médica de la Ciudad',
+                      'MediSwift Clinical Platform',
                       style: TextStyle(
                         fontSize: isCompact ? 7.5 : 8.5,
                         color: Colors.grey.shade600,

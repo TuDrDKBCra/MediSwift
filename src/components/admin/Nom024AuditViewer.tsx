@@ -161,7 +161,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
       const itemTime = new Date(item.clientTimestamp).getTime();
       if (now - itemTime > maxAge) return false;
 
-      // Filtro de aislamiento multi-inquilino (SaaS y NOM-024 6.1)
+      // Filtro de aislamiento por clínica activa
       const currentTenantId = activeTenant.id;
       const isHistoricalDefault = currentTenantId === 'medicaciudad' || currentTenantId === 'mediswift-flagship';
       if (!isHistoricalDefault && item.tenantId && item.tenantId !== currentTenantId) {
@@ -230,7 +230,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Bitacora_Seguridad_${activeTenant.clues || 'COFEPRIS'}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `Bitacora_Seguridad_${activeTenant.clues || 'BITACORA'}_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -279,7 +279,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
   <div class="header">
     <h1>${hospitalName}</h1>
     <p><strong>ACTA DE INSPECCIÓN Y BITÁCORA ELECTRÓNICA DE SEGURIDAD</strong></p>
-    <p>Conforme a la Norma Oficial Mexicana <strong>Registro Electrónico</strong> (Sistemas de Registro Electrónico para la Salud)</p>
+    <p>Historial cronológico de accesos, operaciones clínicas e integridad criptográfica</p>
   </div>
 
   <div class="meta-box">
@@ -308,7 +308,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
           <td><strong>${ACTION_LABELS[l.action]?.label || l.action}</strong></td>
           <td>${l.module} · ${l.recordId}</td>
           <td>${l.actorNombre} ${l.actorCedula ? `<br><small>Céd: ${l.actorCedula}</small>` : ''}</td>
-          <td class="hash">${l.integrityHash || 'REGISTRO_SEGURO_NOM024'}</td>
+          <td class="hash">${l.integrityHash || 'REGISTRO_SEGURO'}</td>
         </tr>
       `).join('')}
     </tbody>
@@ -343,7 +343,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
 
   return (
     <div className="space-y-6">
-      {/* Tarjeta de Encabezado de Cumplimiento NOM-024 */}
+      {/* Tarjeta de Encabezado de Bitácora */}
       <section className={`rounded-2xl border p-5 sm:p-6 shadow-sm overflow-hidden ${theme.panel} ${theme.border}`}>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
@@ -361,7 +361,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
                 </span>
               </div>
               <p className={`mt-1 text-xs sm:text-sm ${theme.muted} leading-relaxed`}>
-                Registro inalterable (Append-Only) con sellado cronológico y hash criptográfico SHA-256 para cada acceso, modificación, firma electrónica y consulta de expediente clínico.
+                Registro inalterable con sellado cronológico y hash criptográfico SHA-256 para cada acceso, modificación, firma electrónica y consulta de expediente clínico.
               </p>
             </div>
           </div>

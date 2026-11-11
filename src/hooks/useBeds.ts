@@ -542,7 +542,7 @@ export function useBeds() {
         const fromLabel = fromBed ? fromBed.label : 'Cama previa';
         const event = makeClinicalEvent({
           type: 'otro',
-          title: `Traslado de Cama: ${fromLabel} ➔ ${toBed.label}`,
+          title: `Traslado de Cama: ${fromLabel} a ${toBed.label}`,
           body: `Paciente trasladado de ${fromLabel} a ${toBed.label} (${toBed.room} - ${toBed.areaLabel || toBed.areaId}). ${reason ? `Motivo: ${reason}` : ''}`,
           createdBy: staffName || 'Personal Clínico',
         });

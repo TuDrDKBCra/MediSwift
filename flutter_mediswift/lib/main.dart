@@ -217,7 +217,7 @@ class _MediSwiftHomeScreenState extends State<MediSwiftHomeScreen> {
       onPrint: () {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Abriendo visor oficial Carta NOM-004 de impresión...'),
+            content: Text('Abriendo visor oficial Carta de impresión...'),
             backgroundColor: Color(0xFF1F4E79),
           ),
         );

@@ -208,7 +208,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
   {
     id: 'bundle-infarto',
     code: 'COD_INFARTO',
-    title: '🚨 Código Infarto',
+    title: 'Código Infarto',
     subtitle: 'Síndrome Coronario Agudo / Angina Inestable / IAM',
     badgeColor: 'bg-red-600 text-white',
     icon: 'Heart',
@@ -226,7 +226,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
       'Radiografía de Tórax PA / Portátil',
     ],
     treatmentPlan:
-      '🚨 PROTOCOLO CÓDIGO INFARTO ACTIVADO:\n- Monitoreo continuo de ECG y signos vitales en cama monitorizada.\n- Oxígeno suplementario a 3 L/min si SatO2 < 90%.\n- Doble antiagregación plaquetaria: AAS 300 mg VO masticado + Clopidogrel 300 mg VO.\n- Anticoagulación: Enoxaparina 60 mg SC cada 12 horas.\n- Dinitrato de isosorbida 5 mg sublingual si TAS > 100 mmHg sin sospecha de infarto de ventrículo derecho.\n- Notificación urgente al equipo de Hemodinamia / Cardiología para ICP primaria oportuna.',
+      'PROTOCOLO CÓDIGO INFARTO ACTIVADO:\n- Monitoreo continuo de ECG y signos vitales en cama monitorizada.\n- Oxígeno suplementario a 3 L/min si SatO2 < 90%.\n- Doble antiagregación plaquetaria: AAS 300 mg VO masticado + Clopidogrel 300 mg VO.\n- Anticoagulación: Enoxaparina 60 mg SC cada 12 horas.\n- Dinitrato de isosorbida 5 mg sublingual si TAS > 100 mmHg sin sospecha de infarto de ventrículo derecho.\n- Notificación urgente al equipo de Hemodinamia / Cardiología para ICP primaria oportuna.',
     rxItems: [
       { medicamento: 'Ácido Acetilsalicílico 100 mg tab', indicacion: '3 tabletas (300 mg) VO masticadas dosis única de carga', cantidad: 3 },
       { medicamento: 'Clopidogrel 75 mg tab', indicacion: '4 tabletas (300 mg) VO dosis única de carga', cantidad: 4 },
@@ -238,7 +238,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
   {
     id: 'bundle-sepsis',
     code: 'COD_SEPSIS',
-    title: '🩸 Código Sepsis / Choque',
+    title: 'Código Sepsis / Choque',
     subtitle: 'Sepsis Grave / Choque Séptico / Falla Orgánica',
     badgeColor: 'bg-purple-600 text-white',
     icon: 'Activity',
@@ -258,7 +258,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
       'Ultrasonido Abdominal / Rastreo FAST',
     ],
     treatmentPlan:
-      '🩸 PROTOCOLO CÓDIGO SEPSIS ACTIVADO (Campaining Sepsis 1-Hour Bundle):\n- Carga de cristaloides: Solución Hartmann a 30 ml/kg IV en infusión rápida durante las primeras 3 horas.\n- Antibioticoterapia empírica de amplio espectro antes de 1 hora previa toma de hemocultivos: Ceftriaxona 1 g IV + Metronidazol 500 mg IV.\n- Monitoreo hemodinámico estricto: Meta PAM >= 65 mmHg y diuresis >= 0.5 ml/kg/h.\n- Si PAM < 65 mmHg refractaria a volumen, iniciar Noradrenalina en infusión central.\n- Control seriado de Lactato sérico cada 2 a 4 horas para evaluar aclaramiento.',
+      'PROTOCOLO CÓDIGO SEPSIS ACTIVADO (Surviving Sepsis 1-Hour Bundle):\n- Carga de cristaloides: Solución Hartmann a 30 ml/kg IV en infusión rápida durante las primeras 3 horas.\n- Antibioticoterapia empírica de amplio espectro antes de 1 hora previa toma de hemocultivos: Ceftriaxona 1 g IV + Metronidazol 500 mg IV.\n- Monitoreo hemodinámico estricto: Meta PAM >= 65 mmHg y diuresis >= 0.5 ml/kg/h.\n- Si PAM < 65 mmHg refractaria a volumen, iniciar Noradrenalina en infusión central.\n- Control seriado de Lactato sérico cada 2 a 4 horas para evaluar aclaramiento.',
     rxItems: [
       { medicamento: 'Solución Hartmann 1000 ml IV', indicacion: 'Carga rápida 30 ml/kg en las primeras 3 horas, luego a 125 ml/h', cantidad: 3 },
       { medicamento: 'Ceftriaxona 1 g sol iny', indicacion: '1 g IV cada 12 horas infusión en 30 minutos', cantidad: 2 },
@@ -270,7 +270,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
   {
     id: 'bundle-trauma',
     code: 'COD_TRAUMA',
-    title: '🧠 Código Trauma / TCE',
+    title: 'Código Trauma / TCE',
     subtitle: 'Politraumatismo / Traumatismo Craneoencefálico / Cinemática de Alto Impacto',
     badgeColor: 'bg-amber-600 text-white',
     icon: 'ShieldCheck',
@@ -291,7 +291,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
       'Ultrasonido FAST Abdominal',
     ],
     treatmentPlan:
-      '🧠 PROTOCOLO CÓDIGO TRAUMA / TCE ACTIVADO:\n- Control de la vía aérea con inmovilización cervical estricta mediante collarín rígido.\n- Soporte hemodinámico con Solución Fisiológica 0.9% 1,000 ml IV.\n- Escala de Glasgow horaria y exploración pupilar continua.\n- Si datos de Hipertensión Intracraneal aguda (anisocoria, bradicardia, hipertensión): Manitol al 20% 0.5-1 g/kg IV o Solución Salina Hipertónica al 3%.\n- Analgesia multimodal sin depresión respiratoria (Paracetamol 1 g IV + Ketorolaco 30 mg IV).\n- Descartar lesiones intraabdominales o torácicas mediante FAST y serie radiológica.',
+      'PROTOCOLO CÓDIGO TRAUMA / TCE ACTIVADO:\n- Control de la vía aérea con inmovilización cervical estricta mediante collarín rígido.\n- Soporte hemodinámico con Solución Fisiológica 0.9% 1,000 ml IV.\n- Escala de Glasgow horaria y exploración pupilar continua.\n- Si datos de Hipertensión Intracraneal aguda (anisocoria, bradicardia, hipertensión): Manitol al 20% 0.5-1 g/kg IV o Solución Salina Hipertónica al 3%.\n- Analgesia multimodal sin depresión respiratoria (Paracetamol 1 g IV + Ketorolaco 30 mg IV).\n- Descartar lesiones intraabdominales o torácicas mediante FAST y serie radiológica.',
     rxItems: [
       { medicamento: 'Solución Fisiológica 0.9% 1000 ml', indicacion: 'Infusión IV continua a 125 ml/h', cantidad: 2 },
       { medicamento: 'Paracetamol 1 g sol iny', indicacion: '1 g IV en infusión de 15 minutos cada 8 horas', cantidad: 2 },
@@ -303,7 +303,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
   {
     id: 'bundle-bronco',
     code: 'COD_BRONCO',
-    title: '🫁 Código Broncoespasmo / Asma',
+    title: 'Código Broncoespasmo / Asma',
     subtitle: 'Crisis Asmática Severa / EPOC Exacerbado / Broncoespasmo Agudo',
     badgeColor: 'bg-teal-600 text-white',
     icon: 'Sparkles',
@@ -317,7 +317,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
       'Radiografía de Tórax PA',
     ],
     treatmentPlan:
-      '🫁 PROTOCOLO BRONCOESPASMO AGUDO ACTIVADO:\n- Oxigenoterapia suplementaria por puntas nasales o mascarilla con reservorio para SatO2 >= 92% (88-92% si EPOC retenedor de CO2).\n- Micronebulizaciones continuas con Salbutamol 2.5 mg + Bromuro de Ipratropio 0.5 mg cada 20 minutos por 3 dosis consecutivas.\n- Corticosteroide sistémico temprano: Hidrocortisona 200 mg IV o Metilprednisolona 60 mg IV o Dexametasona 8 mg IV.\n- Si no hay respuesta tras 1 hora, considerar Sulfato de Magnesio 2 g IV en infusión para 20 minutos.',
+      'PROTOCOLO BRONCOESPASMO AGUDO ACTIVADO:\n- Oxigenoterapia suplementaria por puntas nasales o mascarilla con reservorio para SatO2 >= 92% (88-92% si EPOC retenedor de CO2).\n- Micronebulizaciones continuas con Salbutamol 2.5 mg + Bromuro de Ipratropio 0.5 mg cada 20 minutos por 3 dosis consecutivas.\n- Corticosteroide sistémico temprano: Hidrocortisona 200 mg IV o Metilprednisolona 60 mg IV o Dexametasona 8 mg IV.\n- Si no hay respuesta tras 1 hora, considerar Sulfato de Magnesio 2 g IV en infusión para 20 minutos.',
     rxItems: [
       { medicamento: 'Salbutamol 0.5% sol para nebulizar', indicacion: 'Nebulizar 2.5 mg (0.5 ml) con 3 ml sol fisiológica c/20 min x 3 dosis, luego c/6h', cantidad: 1 },
       { medicamento: 'Bromuro de Ipratropio sol para neb', indicacion: 'Nebulizar 0.5 mg (20 gotas) junto con Salbutamol c/20 min x 3 dosis', cantidad: 1 },
@@ -329,7 +329,7 @@ export const EMERGENCY_ORDER_BUNDLES: EmergencyBundle[] = [
 ];
 
 /**
- * 5 High-Frequency Prescription Regimens (1-Click Templates)
+ * 5 High-Frequency Prescription Regimens (Quick Templates)
  */
 export const HIGH_FREQUENCY_RX_REGIMENS: RxTemplate[] = [
   {

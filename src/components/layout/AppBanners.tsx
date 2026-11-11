@@ -96,7 +96,7 @@ export function AppBanners({
           className="px-3 py-1 bg-teal-800 text-teal-50 text-[11px] font-semibold text-center"
           role="status"
         >
-          <span className="hidden sm:inline">Demostración · menú de cuenta → Vista previa de rol para simular otros perfiles</span>
+          <span className="hidden sm:inline">Demostración · Menú de cuenta &gt; Vista previa de rol para simular otros perfiles</span>
           <span className="sm:hidden">Modo demostración</span>
         </div>
       )}

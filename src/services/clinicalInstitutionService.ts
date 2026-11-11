@@ -509,7 +509,7 @@ class ClinicalInstitutionService {
           stored.push({
             id: t.id,
             name: t.name || 'Institución Médica',
-            logoUrl: t.logoUrl || '/logo-mediswift.png',
+            logoUrl: t.logoUrl || '',
             templateId: 'hc',
             address: t.address,
             phone: t.phone,
@@ -604,7 +604,9 @@ class ClinicalInstitutionService {
     const cleanTemplate = (input.templateId || 'hc').trim() || 'hc';
     const id = input.id?.trim() ? slugifyId(input.id) : slugifyId(cleanName);
     const idx = list.findIndex((i) => i.id === id);
-    const cleanLogo = cleanImageSource(input.logoUrl) || (idx >= 0 && list[idx]?.logoUrl ? list[idx].logoUrl : '/logo-mediswift.png');
+    const cleanLogo =
+      cleanImageSource(input.logoUrl) ||
+      (idx >= 0 && list[idx]?.logoUrl ? list[idx].logoUrl : id === 'mediswift-general' ? '/logo-mediswift.png' : '');
 
     const record: ClinicalInstitution = cleanFirestoreData({
       id,

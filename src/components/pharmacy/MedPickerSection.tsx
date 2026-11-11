@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Med, Theme } from '../../types';
 import { getStockLevel } from '../../utils/stockLevel';
 import { PosologyCombobox } from './PosologyCombobox';
-import { Plus, Search, X, Shield, Pill, Sparkles, AlertTriangle, CheckCircle } from '../../constants/icons';
+import { Plus, Search, X, Shield, Pill, Sparkles, AlertTriangle, CheckCircle, Baby } from '../../constants/icons';
 
 function rankMed(med: Med, query: string): number {
   const q = query.toLowerCase().trim();
@@ -264,7 +264,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
           {selected.stock <= 0 ? (
             <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-300 space-y-2">
               <div className="flex items-center gap-1.5 font-bold">
-                <span className="text-base">⚠️</span>
+                <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Fármaco agotado en farmacia (Stock: 0).</span>
               </div>
               {substitutes.length > 0 ? (
@@ -309,7 +309,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
             <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-blue-900 dark:text-blue-200 flex items-center gap-1">
-                  <span>👶</span> Asistente de Dosis Pediátrica
+                  <Baby className="w-4 h-4 shrink-0" /> Asistente de Dosis Pediátrica
                 </span>
                 <span className="text-[10px] font-bold text-blue-600 dark:text-blue-300">
                   {patient?.edad} años · {patient?.signosVitales?.peso ? `${patient.signosVitales.peso} kg` : 'Sin peso en signos'}

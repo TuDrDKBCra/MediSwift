@@ -72,7 +72,7 @@ export function ExecutivePresentationModal({ isOpen, theme, onClose, initialTab 
                 }`}
               >
                 <Monitor className="w-3.5 h-3.5" />
-                <span>Medi-Swift</span>
+                <span>MediSwift</span>
               </button>
               <button
                 type="button"

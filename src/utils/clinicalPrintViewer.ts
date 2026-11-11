@@ -41,7 +41,7 @@ export interface ClinicalPrintOptions {
   hospitalAddress?: string;
   hospitalPhone?: string;
 
-  /* Opciones específicas para Consentimiento Informado (NOM-004 Numeral 10.1) */
+  /* Opciones específicas para Consentimiento Informado */
   isConsent?: boolean;
   consentDeclaration?: string;
   patientSignatureName?: string;
@@ -126,7 +126,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
         )}
         ${
           autorizaComplicaciones
-            ? `<div style="font-size:8.5px;color:#1F4E79;font-weight:800;margin-top:6px;">✓ AUTORIZO EXPRESAMENTE LA ATENCIÓN DE CONTINGENCIAS Y URGENCIAS DERIVADAS DEL ACTO AUTORIZADO.</div>`
+            ? `<div style="font-size:8.5px;color:#1F4E79;font-weight:800;margin-top:6px;">AUTORIZO EXPRESAMENTE LA ATENCIÓN DE CONTINGENCIAS Y URGENCIAS DERIVADAS DEL ACTO AUTORIZADO.</div>`
             : ''
         }
       </div>

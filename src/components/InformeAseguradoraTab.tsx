@@ -251,7 +251,7 @@ export function InformeAseguradoraTab({
             </div>
             <div>
               <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                Sincronización Inteligente AcheSwift ↔ Aseguradora
+                Sincronización Inteligente AcheSwift - Aseguradora
               </h4>
               <p className={`text-[11px] ${theme.muted}`}>
                 Extrae somatometría, signos vitales, CIE-10, CIE-9, póliza y antecedentes para autocompletar el informe.
@@ -270,14 +270,14 @@ export function InformeAseguradoraTab({
           </button>
         </div>
 
-        {/* Pre-Flight Checklist de Aseguradora (Opción 3B) */}
+        {/* Verificación de Requisitos para Siniestro */}
         <div className={`p-4 mb-5 rounded-2xl border ${validation.isValidForExport ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-amber-500/10 border-amber-500/30'} space-y-3`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Shield className="w-5 h-5 text-mdc-blue" />
               <div>
                 <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                  Validador Pre-Flight de Requisitos para Siniestro
+                  Verificación de Requisitos para Siniestro
                 </h4>
                 <p className={`text-[11px] ${theme.muted}`}>
                   Auditoría de {validation.totalChecks} parámetros requeridos por {insurer?.nombre || 'la aseguradora'}

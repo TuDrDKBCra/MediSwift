@@ -225,10 +225,10 @@ export function Header({
                 </span>
               </div>
 
-              {/* Sección 1: Tu Marca Propia / Motor Maestro */}
+              {/* Sección 1: Tu Marca Propia */}
               <div className="space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 px-2 block">
-                  <Crown className="w-3.5 h-3.5 text-amber-400 inline mr-1" /> Tu Marca Propia (Motor Maestro)
+                  <Crown className="w-3.5 h-3.5 text-amber-400 inline mr-1" /> Mi Marca Propia
                 </span>
                 {fleet
                   .filter((t) => t.isNeutral || t.id === 'mediswift-flagship')
@@ -306,7 +306,7 @@ export function Header({
                             />
                             <div className="truncate">
                               <p className="font-bold truncate text-slate-100">
-                                {t.name || appConfig.hospitalDisplayName || (t.id === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : BRAND_NAME)}
+                                {t.name || appConfig.hospitalDisplayName || BRAND_NAME}
                               </p>
                               <p className="text-[10px] text-slate-400 truncate">
                                 {(t.location || 'Sede Principal')} · Base de datos segregada

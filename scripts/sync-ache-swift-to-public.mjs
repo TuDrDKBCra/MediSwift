@@ -32,9 +32,12 @@ const filesToSync = [
   'ipas-engine.js',
   'swifts-clinical-core.js',
   'boot-idle.js',
-  'ache_form.html',
-  'public/pdfs/chubb_informe.pdf',
+  'cie10-catalog-es.json',
+  'favicon.png',
+  'logo-mediswift.png',
+  'assets/logo-mediswift.png',
   'assets/chubb_informe.pdf',
+  'public/pdfs/chubb_informe.pdf',
 ];
 
 fs.mkdirSync(publicAcheDir, { recursive: true });
@@ -57,13 +60,27 @@ for (const file of filesToSync) {
         content = content.replace('</head>', '  <script src="./his-bridge.js"></script>\n</head>');
       }
       if (!content.includes('Ache-Swift HIS')) {
-        content = content.replace(/<title>.*?<\/title>/i, '<title>Ache-Swift HIS · clon MediSwift</title>');
+        content = content.replace(/<title>.*?<\/title>/i, '<title>Ache-Swift HIS · Expediente Clínico</title>');
       }
       fs.writeFileSync(dest2, content, 'utf8');
     } else {
       fs.copyFileSync(src, dest2);
     }
     console.log(`Synced ${file} -> public/ache-swift and public/ache-swift-his`);
+  }
+}
+
+// Sincronizar iconos PWA activos
+const srcIconsDir = path.join(srcDir, 'icons');
+if (fs.existsSync(srcIconsDir)) {
+  for (const destBase of [publicAcheDir, publicAcheHisDir]) {
+    const destIcons = path.join(destBase, 'icons');
+    fs.mkdirSync(destIcons, { recursive: true });
+    for (const entry of fs.readdirSync(srcIconsDir, { withFileTypes: true })) {
+      if (entry.isFile() && /\.(png|svg|ico|webp|json)$/i.test(entry.name)) {
+        fs.copyFileSync(path.join(srcIconsDir, entry.name), path.join(destIcons, entry.name));
+      }
+    }
   }
 }
 

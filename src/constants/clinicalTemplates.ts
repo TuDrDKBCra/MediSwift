@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * SIRES - Hospital Médica de la Ciudad Mexicali
+ * MediSwift — Catálogo de Plantillas y Formatos Clínicos
  * ARCHIVO MAESTRO DE PLANTILLAS Y FORMATOS CLÍNICOS PERMANENTES
  * ============================================================================
  * Este archivo contiene los textos, cláusulas, títulos y campos predeterminados
@@ -29,7 +29,7 @@ export interface ClinicalTemplateDef {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 🔬 1. SOLICITUDES Y ÓRDENES DIAGNÓSTICAS
+// 1. SOLICITUDES Y ÓRDENES DIAGNÓSTICAS
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const TEMPLATE_SOL_LAB: ClinicalTemplateDef = {
@@ -355,7 +355,7 @@ export const TEMPLATE_SOL_ENFERMERIA: ClinicalTemplateDef = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 📄 2. GENERACIÓN DE NOTAS CLÍNICAS
+// 2. GENERACIÓN DE NOTAS CLÍNICAS
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const TEMPLATE_NOTA_EVOLUCION: ClinicalTemplateDef = {
@@ -739,7 +739,7 @@ export const TEMPLATE_NOTA_TRIAGE: ClinicalTemplateDef = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 🗂️ CATÁLOGO MAESTRO CONSOLIDADO
+// CATÁLOGO MAESTRO CONSOLIDADO
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const TEMPLATE_NOTA_HC: ClinicalTemplateDef = {

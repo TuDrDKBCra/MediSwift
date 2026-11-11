@@ -18,6 +18,7 @@ import {
   BarChart3,
   PieChart,
 } from '../../constants/icons';
+import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 
 // Register Chart.js modules
 ChartJS.register(...registerables);
@@ -292,7 +293,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
             <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
               Tablero Ejecutivo de Analítica y Rendimiento Hospitalario
               <span className="text-[10px] uppercase px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-extrabold border border-blue-500/20">
-                Pilar R3 · HIS
+                Analítica HIS
               </span>
             </h2>
             <p className={`text-xs ${theme.muted} mt-0.5`}>
@@ -304,7 +305,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         <div className="flex items-center gap-2 text-xs">
           <span className={`px-3 py-1.5 rounded-xl border ${theme.border} font-semibold flex items-center gap-1.5 ${theme.muted}`}>
             <Building2 className="w-3.5 h-3.5 text-blue-500" />
-            Hospital Médica de la Ciudad
+            {clinicalInstitutionService.getActiveInstitution().name || 'MediSwift Clinical Platform'}
           </span>
           <span className="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1 border border-emerald-500/20">
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -493,8 +494,12 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
 
           <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 flex justify-between font-semibold">
             <span>Estándar Internacional: &lt; 30 min</span>
-            <span className={summary.averageWaitTimeMinutes <= 30 ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
-              {summary.averageWaitTimeMinutes <= 30 ? '✓ En cumplimiento' : '⚠️ Supera parámetro'}
+            <span className={`inline-flex items-center gap-1 font-bold ${summary.averageWaitTimeMinutes <= 30 ? 'text-emerald-600' : 'text-amber-600'}`}>
+              {summary.averageWaitTimeMinutes <= 30 ? (
+                <><CheckCircle2 className="w-3.5 h-3.5" /> En cumplimiento</>
+              ) : (
+                <><AlertTriangle className="w-3.5 h-3.5" /> Supera parámetro</>
+              )}
             </span>
           </div>
         </div>

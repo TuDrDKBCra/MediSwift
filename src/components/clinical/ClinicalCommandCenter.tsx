@@ -183,7 +183,7 @@ export function ClinicalCommandCenter({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className={`text-[11px] font-bold uppercase tracking-wider ${theme.muted}`}>
-                  Plantillas Clínicas SOAP de Alta Frecuencia (1-Click Autocompletado):
+                  Plantillas Clínicas SOAP de Alta Frecuencia (Autocompletado):
                 </span>
                 <span className="text-[10px] text-slate-500 font-medium">
                   Rellena motivo, padecimiento, exploración, CIE-10 y plan de tratamiento
@@ -270,7 +270,7 @@ export function ClinicalCommandCenter({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className={`text-[11px] font-bold uppercase tracking-wider ${theme.muted}`}>
-                  Esquemas Terapéuticos y de Prescripción Frecuentes (1-Click):
+                  Esquemas Terapéuticos y de Prescripción Frecuentes:
                 </span>
                 <span className="text-[10px] text-teal-600 font-bold">
                   Inserta fármacos dosificados en la receta e indicaciones

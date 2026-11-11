@@ -94,7 +94,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
                 ))}
               </select>
               <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '8px', lineHeight: '1.35' }}>
-                Catálogo en Configuración → Médicos firmantes. Rellena automáticamente nombre, cédula y universidad.
+                Catálogo en Configuración &gt; Médicos firmantes. Rellena automáticamente nombre, cédula y universidad.
               </div>
             </div>
           )}
