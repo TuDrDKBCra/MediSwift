@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Lightbulb, Pin } from 'lucide-react';
+import { Lightbulb } from 'lucide-react';
 import { useHospitalDoctors } from '../../hooks/useHospitalDoctors';
 import { getActiveAseguradoras, addActiveAseguradora } from '../../constants/catalogs';
 import {
@@ -345,7 +345,6 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
 
   
   <div className="sec">3. PADECIMIENTO ACTUAL (Principio y Evolución)</div>
-  <div className="sub">Incluir: inicio, evolución cronológica, características, tratamientos previos (convencionales / alternativos / tradicionales)</div>
   <div className="grid">
     <div className="field full">
       <label>Descripción del padecimiento actual</label>
@@ -405,7 +404,6 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   
   <div id="sec_go_block" className="go-section-block" data-go-section="1">
   <div className="sec">7. ANTECEDENTES GINECO-OBSTÉTRICOS <span id="go_na_badge" className="go-na-badge" hidden>No aplica · paciente masculino</span></div>
-  <div className="sub" id="go_section_hint">Completar en pacientes femeninas o cuando sea clínicamente relevante</div>
   <div className="grid g4" id="go_fields_grid">
     <div className="field"><label>Menarca</label><input name="go_menarca" type="text"  value={localData.go_menarca || ''} onChange={e => handleLocalChange('go_menarca', e.target.value)} /></div>
     <div className="field"><label>Ciclos / Ritmo</label><input name="go_ciclos" type="text"  value={localData.go_ciclos || ''} onChange={e => handleLocalChange('go_ciclos', e.target.value)} /></div>
@@ -429,7 +427,6 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
 
   
   <div className="sec">8. INTERROGATORIO POR APARATOS Y SISTEMAS</div>
-  <div className="sub">Marque lo positivo. Si todo negativo escriba NEGADO y detalle lo positivo.</div>
 
   <div className="row-sys">
     <div className="lab">DIGESTIVO</div>
@@ -587,7 +584,6 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
 
   
   <div className="sec">10. RESULTADOS DE ESTUDIOS DE LABORATORIO, GABINETE Y OTROS</div>
-  <div className="sub">Incluir estudios previos y actuales (fechas y hallazgos relevantes)</div>
   <div className="grid">
     <div className="field full"><label>Estudios</label><textarea name="estudios" rows={1} value={localData.estudios || ''} onChange={e => handleLocalChange('estudios', e.target.value)} /></div>
   </div>
@@ -643,17 +639,12 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
 
   
   <div className="sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
-  <div className="sub">Farmacológico + no farmacológico + interconsultas + estudios + recomendaciones + cita de control</div>
   <div className="grid">
     <div className="field full"><label>Plan de manejo</label><textarea name="plan" rows={1} value={localData.plan || ''} onChange={e => handleLocalChange('plan', e.target.value)} /></div>
   </div>
 
   
   <div className="sec">14. MÉDICO TRATANTE</div>
-  <div className="prefill-hint" style={{ padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-    <Pin style={{ width: '12px', height: '12px', flexShrink: 0 }} />
-    <span>Usa "Seleccionar campos" en la barra superior para marcar cualquier campo del formulario y guardarlo como prellenado</span>
-  </div>
   <div className="firma-box">
     <div>
       <h4>DATOS DEL MÉDICO</h4>

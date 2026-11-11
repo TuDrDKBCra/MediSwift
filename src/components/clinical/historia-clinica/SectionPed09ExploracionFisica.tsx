@@ -29,7 +29,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
     <div className="as-section-group" id="sec-ped-ef">
       <div className="as-sec">9. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>
       <div className="as-sub text-[11px] text-[#1e3a8a] font-semibold px-2 py-0.5 bg-sky-50/50 border-b border-slate-200">
-        Signos vitales y somatometría (percentiles según curvas oficiales / OMS-CDC)
+        Signos vitales y somatometría
       </div>
 
       <div className="as-grid border-t-0 grid-cols-2 sm:grid-cols-4">

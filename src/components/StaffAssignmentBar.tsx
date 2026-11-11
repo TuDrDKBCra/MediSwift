@@ -16,7 +16,7 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newNombre, setNewNombre] = useState('');
-  const [newCaracter, setNewCaracter] = useState('Médico General / Urgencias');
+  const [newCaracter, setNewCaracter] = useState('');
   const [newCedula, setNewCedula] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -46,7 +46,7 @@ export function StaffAssignmentBar({ patient, canEdit = true, compact, onAssign 
     try {
       const created = await addDoctor({
         nombre: newNombre.trim(),
-        caracter: newCaracter.trim() || 'Médico Tratante',
+        caracter: newCaracter.trim(),
         cedula: newCedula.trim(),
       });
       // Asignar inmediatamente al paciente

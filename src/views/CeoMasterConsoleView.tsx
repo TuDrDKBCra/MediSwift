@@ -335,7 +335,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
           </div>
           <div>
             <span className="text-slate-400 block">Flota de Marcas:</span>
-            <span className="font-bold text-white mt-0.5 block">1 Propia + {fleet.filter((t) => t.id !== 'mediswift-flagship' && !t.isNeutral).length} Hospitales Clientes</span>
+            <span className="font-bold text-white mt-0.5 block">{fleet.length} Sedes configuradas</span>
           </div>
           <div>
             <span className="text-slate-400 block">Instancia en Uso Local:</span>
@@ -403,17 +403,17 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
       {/* CONTENIDO 1: FLOTA DE HOSPITALES / RAMAS SWIFT */}
       {currentTab === 'flota' && (
         <div className="space-y-6">
-          {/* SECCIÓN 1: TU MARCA PROPIA (MOTOR MAESTRO) */}
+          {/* SECCIÓN 1: MARCA MAESTRA */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Crown className="w-5 h-5 text-amber-400" />
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Mi Marca Propia · MediSwift Core
+                  MediSwift Core
                 </h2>
               </div>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300">
-                Espacio Aislado del CEO
+                Sede Principal
               </span>
             </div>
 
@@ -478,7 +478,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                           </span>
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-md">
                             <Lock className="w-3 h-3" />
-                            BD Aislada: <code className="font-mono text-[10px]">mediswift_patients</code> (Cero Cruce con Clientes)
+                            BD Aislada: <code className="font-mono text-[10px]">mediswift_patients</code>
                           </span>
                         </div>
                       </div>
@@ -490,7 +490,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                           e.stopPropagation();
                           switchTenant(t.id);
                           handleSelectTenant(t);
-                          if (onNotify) onNotify(`Vista cambiada a tu Marca Propia: ${t.name}`, 'success');
+                          if (onNotify) onNotify(`Vista cambiada a: ${t.name}`, 'success');
                         }}
                         className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                           isActive
@@ -499,7 +499,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                         }`}
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        {isActive ? 'Instancia Actual' : 'Conectar a Mi Marca'}
+                        {isActive ? 'Instancia Actual' : 'Conectar a Sede'}
                       </button>
                       <button
                         onClick={(e) => {
@@ -519,16 +519,16 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
             })()}
           </div>
 
-          {/* SECCIÓN 2: HOSPITALES CLIENTES A LOS QUE DOY SERVICIO */}
+          {/* SECCIÓN 2: HOSPITALES */}
           <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                   <Building2 className="w-5 h-5 text-blue-600" />
-                  Hospitales Clientes a los que Doy Servicio ({fleet.filter((x) => x.id !== 'mediswift-flagship' && !x.isNeutral).length})
+                  Hospitales ({fleet.filter((x) => x.id !== 'mediswift-flagship' && !x.isNeutral).length})
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Marcas independientes configuradas en tu motor. Sus datos de pacientes permanecen protegidos y segregados.
+                  Sedes configuradas con base de datos independiente.
                 </p>
               </div>
               <button
@@ -536,7 +536,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                Nuevo Hospital Cliente
+                Nuevo Hospital
               </button>
             </div>
 
@@ -611,7 +611,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                             <span>
                               <strong className="text-slate-700 dark:text-slate-300">Persistencia:</strong>{' '}
                               <code className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 rounded font-mono text-[10px] text-blue-700 dark:text-blue-300 font-bold">
-                                {isMedicaCiudad ? 'patients (100% Preservada)' : `hosp_${t.id}_patients`}
+                                {isMedicaCiudad ? 'patients' : `hosp_${t.id}_patients`}
                               </code>
                             </span>
                             <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
@@ -700,7 +700,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                   </h3>
                   {editingTenant.id === 'mediswift-flagship' || editingTenant.isNeutral ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0B1F3A] text-white">
-                      <Crown className="w-3 h-3 text-amber-400" /> Mi Marca Propia
+                      <Crown className="w-3 h-3 text-amber-400" /> Marca Maestra
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
@@ -1604,13 +1604,12 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                       </div>
                     </div>
 
-                    {/* Hoja Clínica Garantizada */}
                     <div className="p-3 bg-white border border-slate-300 rounded-lg shadow-2xs text-[11px] text-slate-800">
                       <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
-                        Hoja Clínica Oficial
+                        Nota Clínica
                       </span>
-                      <p className="italic text-slate-600">
-                        "La hoja médica permanece siempre blanca pura, garantizando la validez legal y de impresión en todos los hospitales."
+                      <p className="text-slate-700">
+                        Paciente masculino de 42 años en observación de urgencias, hemodinámicamente estable.
                       </p>
                     </div>
                   </div>
@@ -1686,8 +1685,8 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                     </div>
                     <div className="text-center shrink-0">
                       <div className="w-32 border-b border-slate-400 mb-1" />
-                      <p className="font-bold text-slate-800">DR. MÉDICO TRATANTE</p>
-                      <p className="text-[8px]">CÉDULA PROF: 7482910 · SSA BC</p>
+                      <p className="font-bold text-slate-800">Nombre del Médico</p>
+                      <p className="text-[8px]">CÉDULA PROF: 7482910</p>
                     </div>
                   </div>
                 </div>
@@ -1877,13 +1876,13 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
             </div>
           )}
 
-          {/* Panel de Auditoría de Prevención de Pérdida de Datos (/accidental-data-loss-prevention) */}
+          {/* Panel de Auditoría de Aislamiento */}
           <div className="p-5 rounded-2xl border border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                 <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
-                  Auditoría de Aislamiento y No-Pérdida de Datos (Protocolo /accidental-data-loss-prevention)
+                  Auditoría de Aislamiento y Protección de Datos
                 </h4>
               </div>
               <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-600 text-white shadow-xs">
@@ -1892,7 +1891,7 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
             </div>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              La arquitectura del sistema garantiza la segregación total de datos entre tu marca propia y los hospitales clientes. Ninguna migración es destructiva y ningún expediente se transfiere ni elimina.
+              Las colecciones de pacientes se mantienen separadas por sede y sin migraciones destructivas.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -1902,31 +1901,31 @@ export function CeoMasterConsoleView({ theme, onNotify }: Props) {
                     <Building2 className="w-4 h-4 text-emerald-600" /> Sede Histórica
                   </span>
                   <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 rounded-full">
-                    100% Preservada
+                    Preservada
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500">
                   Colección Cloud: <code className="font-mono font-bold text-slate-800 dark:text-slate-200">patients</code> y <code className="font-mono text-slate-800 dark:text-slate-200">hc_pacientes_global</code>
                 </p>
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Todos los expedientes históricos, notas y recetas permanecen inalterados en su colección original.
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Expedientes históricos en su colección original.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-900/40 space-y-1.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Crown className="w-4 h-4 text-amber-500" /> MediSwift Core (Mi Marca Propia)
+                    <Crown className="w-4 h-4 text-amber-500" /> MediSwift Core
                   </span>
                   <span className="text-[10px] font-extrabold text-sky-700 dark:text-sky-400 bg-sky-100 dark:bg-sky-950 px-2 py-0.5 rounded-full">
-                    Espacio Puro Aislado
+                    Espacio Aislado
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500">
                   Colección Cloud: <code className="font-mono font-bold text-slate-800 dark:text-slate-200">mediswift_patients</code>
                 </p>
                 <p className="text-[11px] text-sky-700 dark:text-sky-400 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Cero transferencia ni cruce de datos de pacientes entre sedes clientes y tu marca principal.
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Colección dedicada sin mezcla entre sedes.
                 </p>
               </div>
             </div>

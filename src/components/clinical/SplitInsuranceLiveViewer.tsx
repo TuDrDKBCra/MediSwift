@@ -955,7 +955,7 @@ export function SplitInsuranceLiveViewer({
               <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-1">
                 <div>
                   <span className="text-[8px] text-slate-500 uppercase font-bold">ESPECIALIDAD: </span>
-                  <span className="font-semibold text-slate-800">{medico.especialidad || 'MÉDICO GENERAL'}</span>
+                  <span className="font-semibold text-slate-800">{medico.especialidad && medico.especialidad !== 'Médico General' ? medico.especialidad : '—'}</span>
                 </div>
                 <div>
                   <span className="text-[8px] text-slate-500 uppercase font-bold">CÉDULA PROFESIONAL: </span>
@@ -1305,8 +1305,8 @@ export function SplitInsuranceLiveViewer({
 
             <div className="border border-slate-300 p-2 flex items-center justify-between">
               <div className="text-[9px] text-slate-700 space-y-0.5">
-                <div className="font-bold uppercase">{medico.nombre || 'Médico Tratante'}</div>
-                <div>{medico.especialidad || 'Médico General'} · Cédula: {medico.cedula || '—'}</div>
+                <div className="font-bold uppercase">{medico.nombre || '—'}</div>
+                <div>{medico.especialidad && medico.especialidad !== 'Médico General' ? `${medico.especialidad} · ` : ''}Cédula: {medico.cedula || '—'}</div>
                 {BRAND_LOCATION ? <div className="text-[8px] text-slate-500">{BRAND_LOCATION}</div> : null}
               </div>
               <div className="w-44 text-center border-t border-slate-400 pt-1 flex flex-col items-center">
@@ -1328,7 +1328,7 @@ export function SplitInsuranceLiveViewer({
         onClose={() => setShowSignatureModal(false)}
         onConfirmSignature={(sig) => setCapturedSignature(sig)}
         title="Firma Digital del Médico Tratante"
-        roleHint={`${medico.nombre || 'Médico Tratante'} · ${medico.especialidad || 'Médico General'}`}
+        roleHint={[medico.nombre, medico.especialidad && medico.especialidad !== 'Médico General' ? medico.especialidad : ''].filter(Boolean).join(' · ') || 'Firma del médico tratante'}
       />
     </div>
   );

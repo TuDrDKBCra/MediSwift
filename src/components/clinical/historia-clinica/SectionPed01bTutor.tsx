@@ -12,7 +12,7 @@ export const SectionPed01bTutor: React.FC<BaseSectionProps> = ({
     <div className="as-section-group" id="sec-tutor">
       <div className="as-sec">1b. MADRE / PADRE / TUTOR RESPONSABLE</div>
       <div className="as-sub text-[11px] text-[#1e3a8a] font-semibold px-2 py-0.5 bg-sky-50/50 border-b border-slate-200">
-        Identificación del responsable legal (práctica pediátrica / consentimiento informado)
+        Identificación del responsable legal
       </div>
 
       <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">

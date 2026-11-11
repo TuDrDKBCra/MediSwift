@@ -23,6 +23,8 @@ interface Props {
   plain?: boolean;
   /** Mostrar solo el isotipo compacto (la primera letra / pico) */
   iconOnly?: boolean;
+  /** Forzar siempre la marca oficial MediSwift ignorando logos de sedes/hospitales */
+  forceMediSwift?: boolean;
   /** Estilos en línea opcionales */
   style?: React.CSSProperties;
 }
@@ -34,6 +36,7 @@ export function BrandLogo({
   bg,
   plain = false,
   iconOnly = false,
+  forceMediSwift = false,
   style,
 }: Props) {
   const { config, loading: configLoading } = useAppConfig();
@@ -105,7 +108,9 @@ export function BrandLogo({
     inst?.logoUrl,
     printCfg.logoUrl,
   ];
-  const resolvedCustomLogo = customCandidates.find((u) => isCustomHospitalLogoUrl(u)) || '';
+  const resolvedCustomLogo = !forceMediSwift
+    ? customCandidates.find((u) => isCustomHospitalLogoUrl(u)) || ''
+    : '';
 
   if (resolvedCustomLogo) {
     const logoAlt =
@@ -138,7 +143,7 @@ export function BrandLogo({
     tenantHydrated &&
     (!configLoading || Boolean(bootSnap?.hydrated));
 
-  if (!isConfirmedNeutralFlagship && (!tenantHydrated || configLoading)) {
+  if (!forceMediSwift && !isConfirmedNeutralFlagship && (!tenantHydrated || configLoading)) {
     return (
       <div
         ref={containerRef}
@@ -150,7 +155,7 @@ export function BrandLogo({
   }
 
   // 3. Si es una sede distinta de flagship sin logotipo gráfico cargado, mostrar monograma/nombre limpio de la sede en vez de otra marca
-  if (activeTenant.id !== 'mediswift-flagship' && !activeTenant.isNeutral) {
+  if (!forceMediSwift && activeTenant.id !== 'mediswift-flagship' && !activeTenant.isNeutral) {
     const clinicTitle =
       config.hospitalDisplayName || bootSnap?.displayName || activeTenant.shortName || activeTenant.name;
     if (iconOnly) {

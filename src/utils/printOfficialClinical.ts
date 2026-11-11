@@ -14,12 +14,8 @@ import { resolveClinicalDoctor } from './resolveClinicalDoctor';
 import { sanitizeClinicalText } from './sanitizer';
 import { clinicalNameParts } from './pdfFormHelpers';
 import {
-  HOSPITAL_ADDRESS,
-  HOSPITAL_LEGAL_NOTE,
   HOSPITAL_LOGO_BASE64,
   HOSPITAL_NAME,
-  HOSPITAL_PHONE,
-  HOSPITAL_TAGLINE,
 } from '../constants/hospitalBranding';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 import {
@@ -433,7 +429,7 @@ export function asHeader(title: string): string {
   const inst = clinicalInstitutionService.getActiveInstitution();
   const logo = b.logoUrl || inst.logoUrl || HOSPITAL_LOGO_BASE64;
   const name = b.name || inst.name || HOSPITAL_NAME;
-  const tagline = b.subtitle || inst.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
+  const tagline = b.subtitle || inst.tagline || '';
   const topSpacer = buildConfigurableTopMarginHtml(b);
   const watermark = buildConfigurableWatermarkHtml(b);
 
@@ -522,18 +518,22 @@ export function asVitals(patient: Patient): string {
 
 export function asPhysicianSignature(
   profile?: PrintPhysicianProfile | { nombre?: string; cedulaProfesional?: string; especialidad?: string } | null,
-  label = 'Médico Solicitante / Tratante',
+  label = '',
 ): string {
-  const nombre = profile?.nombre || 'Médico Tratante';
-  const cedula = profile?.cedulaProfesional ? `Cédula Profesional: ${escapeHtml(profile.cedulaProfesional)}` : '';
-  const esp = profile?.especialidad ? escapeHtml(profile.especialidad) : 'Medicina General / Urgencias';
+  const nombre = (profile?.nombre || '').trim();
+  if (!nombre) return '';
+  const cedula = profile?.cedulaProfesional?.trim() ? `Cédula Profesional: ${escapeHtml(profile.cedulaProfesional.trim())}` : '';
+  const espRaw = (profile?.especialidad || '').trim();
+  const esp = espRaw && !/^m[eé]dic[oa]\s+general(?:\s*\/\s*urgencias)?$/i.test(espRaw) && !/^medicina\s+general(?:\s*\/\s*urgencias)?$/i.test(espRaw)
+    ? escapeHtml(espRaw)
+    : '';
 
   return `<div class="as-firma-container">
     <div class="as-firma-box">
       <div class="as-firma-name">${escapeHtml(nombre)}</div>
       ${cedula ? `<div class="as-firma-meta">${cedula}</div>` : ''}
-      <div class="as-firma-meta">${esp}</div>
-      <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;margin-top:3px;">${escapeHtml(label)}</div>
+      ${esp ? `<div class="as-firma-meta">${esp}</div>` : ''}
+      ${label ? `<div class="as-firma-meta" style="font-size:8px;color:#94a3b8;margin-top:3px;">${escapeHtml(label)}</div>` : ''}
     </div>
   </div>`;
 }
@@ -684,7 +684,7 @@ export function printAcheMirror(
        <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.preguntaConsulta || '¿Se sugiere ajuste farmacológico o conducta complementaria?')}</div>
        <div class="as-sec">5. Médico solicitante</div>
        <div class="as-grid g2">
-         ${asField('Médico', profile?.nombre || vals.servicioSolicitante || 'Médico Tratante')}
+         ${asField('Médico', profile?.nombre || vals.servicioSolicitante || '—')}
          ${asField('Cédula', profile?.cedulaProfesional || '—')}
        </div>
        <div class="as-sec">6. Reservado para programación y atención de interconsulta</div>
@@ -730,8 +730,8 @@ export function printAcheMirror(
            <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;">Firma de Conformidad</div>
          </div>
          <div class="as-firma-box" style="width:100%;">
-           <div class="as-firma-name">${escapeHtml(profile?.nombre || 'Médico Tratante')}</div>
-           <div class="as-firma-meta">${profile?.cedulaProfesional ? `Cédula: ${escapeHtml(profile.cedulaProfesional)}` : 'Médico Certificador'}</div>
+           <div class="as-firma-name">${escapeHtml(profile?.nombre || '')}</div>
+           ${profile?.cedulaProfesional ? `<div class="as-firma-meta">Cédula: ${escapeHtml(profile.cedulaProfesional)}</div>` : ''}
            <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;">Firma y Sello del Médico</div>
          </div>
        </div>
@@ -764,8 +764,9 @@ export function printAcheMirror(
            <div class="as-firma-meta">Personal de Enfermería</div>
          </div>
          <div class="as-firma-box" style="width:100%;">
-           <div class="as-firma-name">${escapeHtml(profile?.nombre || 'Médico Supervisor')}</div>
-           <div class="as-firma-meta">${profile?.cedulaProfesional ? `Cédula: ${escapeHtml(profile.cedulaProfesional)}` : 'Firma de Revisión'}</div>
+           <div class="as-firma-name">${escapeHtml(profile?.nombre || '')}</div>
+           ${profile?.cedulaProfesional ? `<div class="as-firma-meta">Cédula: ${escapeHtml(profile.cedulaProfesional)}</div>` : ''}
+           <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;">Firma de Revisión</div>
          </div>
        </div>
        ${asFooter()}`,
@@ -886,8 +887,8 @@ export function printAcheMirror(
        </div>
        <div class="as-sec">4. Equipo quirúrgico participante</div>
        <div class="as-grid g2">
-         ${asField('Cirujano(a) principal', vals.cirujano || profile?.nombre || 'Médico Cirujano')}
-         ${asField('Ayudante(s) / Anestesiólogo', vals.ayudantes || vals.anestesiologo || 'Personal Médico Asignado')}
+         ${asField('Cirujano(a) principal', vals.cirujano || profile?.nombre || '—')}
+         ${asField('Ayudante(s) / Anestesiólogo', vals.ayudantes || vals.anestesiologo || '—')}
        </div>
        <div class="as-sec">5. Hallazgos transoperatorios y técnica</div>
        <div class="as-block-body">${escapeHtml(vals.hallazgosQuirurgicos || vals.hallazgosTransoperatorios || 'Sin incidentes ni accidentes quirúrgicos.')}</div>

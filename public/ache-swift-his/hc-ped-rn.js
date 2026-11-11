@@ -15,31 +15,53 @@
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         const inst = global.AcheInstituciones.getActive();
         if (inst) {
+          let tag = String(inst.tagline || '').trim();
+          if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tag)) tag = '';
           return {
             name: inst.name || 'MediSwift Clinical Platform',
             logoUrl: inst.logoUrl || './logo-mediswift.png',
+            tagline: tag,
             address: inst.address || '',
             phone: inst.phone || ''
           };
         }
       }
       if (typeof global.getAcheBootBranding === 'function') {
-        return global.getAcheBootBranding();
+        const b = global.getAcheBootBranding() || {};
+        let tagB = String(b.hospitalSubtitle || b.tagline || '').trim();
+        if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tagB)) tagB = '';
+        return {
+          name: b.hospitalName || b.name || 'MediSwift Clinical Platform',
+          logoUrl: b.logoUrl || './logo-mediswift.png',
+          tagline: tagB,
+          address: b.address || '',
+          phone: b.phone || ''
+        };
       }
     } catch (e) {}
-    return { name: 'MediSwift Clinical Platform', logoUrl: './logo-mediswift.png', address: '', phone: '' };
+    return { name: 'MediSwift Clinical Platform', logoUrl: './logo-mediswift.png', tagline: '', address: '', phone: '' };
   }
 
   function buildDynamicFooterHtml() {
     const b = resolvePedActiveBrand();
+    if (global.AcheClinicalFormat && typeof global.AcheClinicalFormat.buildFooterData === 'function') {
+      const f = global.AcheClinicalFormat.buildFooterData(b);
+      const esc = global.AcheClinicalFormat.esc;
+      return '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;">' +
+        '<div style="font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc(f.hospitalName.toUpperCase()) + '</div>' +
+        (f.tagline ? '<div style="font-size:9px;font-weight:700;color:#0f172a;margin-top:1px;">' + esc(f.tagline) + '</div>' : '') +
+        (f.contactLine ? '<div style="font-size:8px;color:#64748b;margin-top:2px;">' + esc(f.contactLine) + '</div>' : '') +
+        '</div>';
+    }
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const addrLine = [b.address, b.phone ? ('Tel. ' + b.phone) : ''].filter(Boolean).join(' · ');
-    return '<div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">' +
-      '<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">' + esc(b.name || 'MediSwift Clinical Platform') + '</div>' +
-      (addrLine ? '<div style="font-size:10px;color:#64748b;">' + esc(addrLine) + '</div>' : '') +
+    const cleanAddr = String(b.address || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
+    const phonePart = b.phone ? (/^tel\.?\b/i.test(b.phone) ? b.phone : ('Tel. ' + b.phone)) : '';
+    const addrLine = [phonePart, cleanAddr].filter(Boolean).join(' · ');
+    return '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;">' +
+      '<div style="font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc((b.name || 'MediSwift Clinical Platform').toUpperCase()) + '</div>' +
+      (b.tagline ? '<div style="font-size:9px;font-weight:700;color:#0f172a;margin-top:1px;">' + esc(b.tagline) + '</div>' : '') +
+      (addrLine ? '<div style="font-size:8px;color:#64748b;margin-top:2px;">' + esc(addrLine) + '</div>' : '') +
       '</div>';
-
-
   }
   const FOOTER = buildDynamicFooterHtml();
 
@@ -54,7 +76,16 @@
     }
     if (!src) src = './logo-mediswift.png';
     const altName = String(b.name || 'Institución').replace(/"/g, '&quot;');
-    return '<div class="logo-box"><img src="' + src.replace(/"/g, '&quot;') + '" alt="Logo ' + altName + '" style="height:90px;width:auto;background:transparent;object-fit:contain;"></div>';
+    return '<div class="logo-box"><img src="' + src.replace(/"/g, '&quot;') + '" alt="Logo ' + altName + '" style="max-height:54px;width:auto;background:transparent;object-fit:contain;"></div>';
+  }
+
+  function buildOfficialHeaderBlock(title) {
+    const b = resolvePedActiveBrand();
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const subLine = (b.name || 'MediSwift Clinical Platform') + (b.tagline ? (' — ' + b.tagline) : '');
+    return '<div class="header">' + logoHtml() +
+      '<div class="header-center"><h2>' + esc(title) + '</h2><p class="header-sub">' + esc(subLine) + '</p></div>' +
+      '<div class="header-spacer"></div></div>';
   }
 
   function fichaBase(prefixFecha) {
@@ -87,7 +118,7 @@
   function tutorSection() {
     return (
       '<div class="sec">1b. MADRE / PADRE / TUTOR RESPONSABLE</div>' +
-      '<div class="sub">Identificación del responsable legal (práctica pediátrica / consentimiento)</div>' +
+      '<div class="sub">Identificación del responsable legal</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Nombre del tutor</label><input name="tutor_nombre" type="text"></div>' +
       '<div class="field"><label>Parentesco</label><input name="tutor_parentesco" type="text" placeholder=""></div>' +
@@ -101,8 +132,8 @@
 
   function medicoBlock() {
     return (
-      '<div class="sec">MÉDICO TRATANTE</div>' +
-      '<div class="firma-box">' +
+      '<div class="sec no-print">MÉDICO TRATANTE</div>' +
+      '<div class="firma-box no-print">' +
       '<div><h4>DATOS DEL MÉDICO</h4>' +
       '<label style="font-size:10px;font-weight:800;color:#1e3a8a;">Médico / Médica que firma</label>' +
       '<select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px;border:1.5px solid #93c5fd;border-radius:8px;font-weight:700;background:#f0f9ff;margin-bottom:8px;box-sizing:border-box;">' +
@@ -110,14 +141,15 @@
       '<label style="font-size:10px;font-weight:700;">Nombre completo</label><input name="med_nombre" type="text">' +
       '<label style="font-size:10px;font-weight:700;">Cédula profesional</label><input name="med_cedula" type="text">' +
       '<label style="font-size:10px;font-weight:700;">Universidad de egreso (opcional)</label><input name="med_universidad" type="text" placeholder="">' +
-      '<label style="font-size:10px;font-weight:700;">Carácter</label><input name="med_caracter" type="text" value="Médico Pediatra">' +
+      '<label style="font-size:10px;font-weight:700;">Carácter / especialidad</label><input name="med_caracter" type="text" value="">' +
       '<label style="font-size:10px;font-weight:700;">Firma</label><input name="med_firma" type="text" placeholder="">' +
       '</div><div><h4>DATOS DEL ESTABLECIMIENTO</h4>' +
       '<label style="font-size:10px;font-weight:700;">Fecha y hora</label><input name="med_fecha" type="datetime-local">' +
       '<label style="font-size:10px;font-weight:700;">Establecimiento</label><input name="med_estab" type="text">' +
       '<label style="font-size:10px;font-weight:700;">Domicilio</label><input name="med_dom" type="text">' +
       '<label style="font-size:10px;font-weight:700;">Sello</label><input name="med_sello" type="text">' +
-      '</div></div>'
+      '</div></div>' +
+      '<div class="doc-signature-print"></div>'
     );
   }
 
@@ -146,18 +178,15 @@
   function buildPedHtml() {
     return (
       '<div id="doc_hc_ped" class="doc-panel" hidden data-doc-kind="hc_ped">' +
-      '<div class="header">' + logoHtml() +
-      '<h2>HISTORIA CLÍNICA PEDIÁTRICA</h2></div>' +
-      '<div class="sub" style="margin:-4px 0 10px;color:#1e3a8a;font-weight:600;">Adaptación pediátrica (perinatal, vacunas, crecimiento y desarrollo)</div>' +
+      buildOfficialHeaderBlock('HISTORIA CLÍNICA PEDIÁTRICA') +
       fichaBase('fecha_hc') +
       tutorSection() +
       '<div class="sec">2. MOTIVO DE CONSULTA</div>' +
       '<div class="grid"><div class="field full"><label>Motivo (referido por tutor / paciente)</label><textarea name="motivo" rows="1"></textarea></div></div>' +
       '<div class="sec">3. PADECIMIENTO ACTUAL</div>' +
-      '<div class="sub">Inicio, evolución, tratamientos previos, inmunizaciones recientes, exposiciones</div>' +
       '<div class="grid"><div class="field full"><textarea name="padecimiento" rows="2"></textarea></div></div>' +
       '<div class="sec">4. ANTECEDENTES PERINATALES</div>' +
-      '<div class="sub">Relevantes en pediatría (gestación, parto, periodo neonatal)</div>' +
+      '<div class="sub">Gestación, parto y periodo neonatal</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="ped_gesta" type="text" placeholder=""></div>' +
       '<div class="field"><label>Control prenatal</label><select name="ped_cpn"><option value="">—</option><option>Adecuado</option><option>Inadecuado</option><option>Ninguno</option><option>Desconocido</option></select></div>' +
@@ -195,7 +224,7 @@
       '<div class="field"><label>Transfusiones</label><input name="app_tx" type="text"></div>' +
       '</div>' +
       '<div class="sec">9. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>' +
-      '<div class="sub">Signos vitales y somatometría (percentiles según curvas oficiales / OMS-CDC según uso local)</div>' +
+      '<div class="sub">Signos vitales y somatometría</div>' +
       '<div class="grid g4">' +
       '<div class="field"><label>Peso (kg)</label><input name="peso" type="text" inputmode="decimal" oninput="calcularIMC()" onchange="calcularIMC()"></div>' +
       '<div class="field"><label>Talla / Longitud (cm)</label><input name="talla" type="text" inputmode="decimal" oninput="calcularIMC()" onchange="calcularIMC()"></div>' +
@@ -231,9 +260,7 @@
   function buildRnHtml() {
     return (
       '<div id="doc_hc_rn" class="doc-panel" hidden data-doc-kind="hc_rn">' +
-      '<div class="header">' + logoHtml() +
-      '<h2>HISTORIA CLÍNICA · RECIÉN NACIDO</h2></div>' +
-      '<div class="sub" style="margin:-4px 0 10px;color:#0f766e;font-weight:600;">Atención del RN (valoración, APGAR, tamiz, lactancia)</div>' +
+      buildOfficialHeaderBlock('HISTORIA CLÍNICA · RECIÉN NACIDO') +
       fichaBase('fecha_hc') +
       '<div class="sec">1b. DATOS DE LA MADRE</div>' +
       '<div class="grid g3">' +
@@ -311,7 +338,7 @@
       '<div class="sec">8. ESTUDIOS</div>' +
       '<div class="grid"><div class="field full"><textarea name="estudios" rows="1" placeholder=""></textarea></div></div>' +
       dxPlanPronostico() +
-      medicoBlock().replace('Médico Pediatra', 'Médico Neonatólogo / Pediatra') +
+      medicoBlock() +
       FOOTER +
       '</div>'
     );

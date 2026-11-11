@@ -90,11 +90,13 @@ export function InsuranceSheetDocument({ template, patient, profile, nota }: Pro
 
         <div className="mt-10 text-center text-[11px]">
           <div className="border-t border-slate-800 w-56 mx-auto" />
-          <p className="font-black mt-1.5">{data.medico.nombre || 'Médico tratante'}</p>
+          <p className="font-black mt-1.5">{data.medico.nombre || '—'}</p>
           {data.medico.cedula ? (
             <p className="text-slate-600">Cédula Profesional: {data.medico.cedula}</p>
           ) : null}
-          <p className="text-slate-500">{data.medico.especialidad || 'Médico General'}</p>
+          {data.medico.especialidad && data.medico.especialidad !== 'Médico General' ? (
+            <p className="text-slate-500">{data.medico.especialidad}</p>
+          ) : null}
         </div>
 
         <footer className="mt-8 pt-3 border-t border-slate-300 text-[9px] text-slate-500 text-center">

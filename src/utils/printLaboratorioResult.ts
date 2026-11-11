@@ -30,8 +30,8 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
     items = request.parametricData || [],
     studyName = request.studies?.[0] || 'Laboratorio Clínico',
     notes = request.notes || '',
-    chemicalSigner = request.validatedBy || request.completedBy || 'Q.F.B. Responsable de Laboratorio',
-    physicianName = request.requestedBy || 'Médico Tratante',
+    chemicalSigner = request.validatedBy || request.completedBy || '',
+    physicianName = request.requestedBy || '',
     sampleType = request.sampleType || 'Sangre total / Suero',
     isExternal = request.isExternal || false,
     externalLabName = request.externalInstitution || 'Laboratorio Externo',
@@ -123,20 +123,30 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
       ? asBlock('Observaciones e interpretación clínica', notes)
       : '';
 
+  const chemClean = String(chemicalSigner || '').trim();
+  const medClean = String(physicianName || '').trim();
+  const firmaBoxes = [
+    chemClean
+      ? `<div class="as-firma-box" style="border-top-color:${escapeHtml(accentColor)}">
+          <div class="as-firma-name">${escapeHtml(chemClean)}</div>
+          <div class="as-firma-meta">Responsable de Laboratorio</div>
+        </div>`
+      : '',
+    medClean
+      ? `<div class="as-firma-box" style="border-top-color:${escapeHtml(accentColor)}">
+          <div class="as-firma-name">${escapeHtml(medClean)}</div>
+          <div class="as-firma-meta">Médico Solicitante</div>
+        </div>`
+      : '',
+  ].filter(Boolean).join('');
+
   const signaturesHtml = isExternal
     ? `<div style="margin-top:20px;padding-top:10px;border-top:1px dashed #94a3b8;font-size:9px;color:#64748b;text-align:center;">
         Estudio aportado por el paciente o remitido por institución externa, integrado al expediente para consulta diagnóstica.
       </div>`
-    : `<div class="as-firma-container">
-        <div class="as-firma-box" style="border-top-color:${escapeHtml(accentColor)}">
-          <div class="as-firma-name">${escapeHtml(chemicalSigner)}</div>
-          <div class="as-firma-meta">Analizó y Validó · Químico Responsable</div>
-        </div>
-        <div class="as-firma-box" style="border-top-color:${escapeHtml(accentColor)}">
-          <div class="as-firma-name">${escapeHtml(physicianName)}</div>
-          <div class="as-firma-meta">Médico Solicitante / Tratante</div>
-        </div>
-      </div>`;
+    : firmaBoxes
+      ? `<div class="as-firma-container">${firmaBoxes}</div>`
+      : '';
 
   const footerHtml = isExternal
     ? ''

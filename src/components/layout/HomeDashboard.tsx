@@ -120,7 +120,7 @@ export function HomeDashboard({
     }[] = [
       {
         id: 'urgencias',
-        title: 'Admisión y Triage',
+        title: 'Admisión',
         subtitle: waitingTriage > 0 ? `${waitingTriage} en espera` : 'Registrar ingreso / consulta',
         badge: waitingTriage > 0 ? waitingTriage : undefined,
         icon: NAV_ICONS.urgencias,
@@ -241,8 +241,8 @@ export function HomeDashboard({
       )}
 
       <div className="flex-1 min-h-0 lg:min-h-[52rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          {/* LADO IZQUIERDO: EL RESTO */}
-          <div className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col gap-3 h-full">
+          {/* LADO IZQUIERDO: OPERACIONES CLÍNICAS Y CENSO */}
+          <div className="lg:col-span-7 xl:col-span-7 min-w-0 flex flex-col gap-3 h-full">
             {primaryUrgent && (
               <button
                 type="button"
@@ -305,8 +305,8 @@ export function HomeDashboard({
             </div>
           </div>
 
-          {/* LADO DERECHO: CALENDARIO */}
-          <div className="lg:col-span-7 xl:col-span-8 min-w-0 min-h-[28rem] lg:min-h-[52rem] flex flex-col">
+          {/* LADO DERECHO: CALENDARIO Y AGENDA */}
+          <div className="lg:col-span-5 xl:col-span-5 min-w-0 min-h-[28rem] lg:min-h-[52rem] flex flex-col">
             <Suspense fallback={<div className={`min-h-[28rem] lg:min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
               <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill focusDay={focusDay} />
             </Suspense>

@@ -39,10 +39,6 @@ export const Section10Estudios: React.FC<BaseSectionProps> = ({
         )}
       </div>
 
-      <div className="as-sub">
-        Incluir estudios previos y actuales (fechas y hallazgos relevantes)
-      </div>
-
       <div className="as-grid border-t-0">
         <AcheField
           full

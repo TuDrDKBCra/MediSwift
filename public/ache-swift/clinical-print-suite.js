@@ -28,12 +28,14 @@
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         var inst = global.AcheInstituciones.getActive();
         if (inst) {
+          var rawTag = String(inst.tagline || '').trim();
+          if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag)) rawTag = '';
           return {
             institutionName: inst.name || 'MediSwift Clinical Platform',
             logoUrl: inst.logoUrl || './logo-mediswift.png',
             address: inst.address || '',
             phone: inst.phone || '',
-            tagline: inst.tagline || 'Expediente Clínico Oficial',
+            tagline: rawTag,
             clues: inst.clues || '',
             licenciaSanitaria: inst.licenciaSanitaria || '',
             responsableSanitario: inst.responsableSanitario || '',
@@ -45,7 +47,7 @@
             emergencyPhone: inst.emergencyPhone || '',
             folioPrefix: inst.folioPrefix || '',
             rentNotice: inst.rentNotice || '',
-            accentColor: inst.accentColor || '#0B2F64',
+            accentColor: inst.accentColor || '#1F4E79',
             paperMargin: inst.paperMargin || 'normal',
             topMarginMm: Number(inst.topMarginMm) || 0
           };
@@ -58,7 +60,7 @@
       logoUrl: './logo-mediswift.png',
       address: '',
       phone: '',
-      tagline: 'Expediente Clínico Oficial',
+      tagline: '',
       clues: '',
       licenciaSanitaria: '',
       responsableSanitario: '',
@@ -70,10 +72,25 @@
       emergencyPhone: '',
       folioPrefix: '',
       rentNotice: '',
-      accentColor: '#0B2F64',
+      accentColor: '#1F4E79',
       paperMargin: 'normal',
       topMarginMm: 0
     };
+  }
+
+  function buildBrandForFormat(cfg) {
+    return {
+      hospitalName: cfg.institutionName,
+      hospitalSubtitle: cfg.tagline,
+      logoUrl: cfg.logoUrl,
+      phone: cfg.phone,
+      address: cfg.address,
+      accentColor: cfg.accentColor || '#1F4E79'
+    };
+  }
+
+  function getFmtHelper() {
+    return global.AcheClinicalFormat || null;
   }
 
   /**
@@ -114,9 +131,10 @@
         justify-content: space-between;
         gap: 12px;
         border-radius: 8px;
-        margin-bottom: 14px;
+        max-width: 820px;
+        margin: 12px auto 14px;
         box-shadow: 0 4px 14px rgba(0,0,0,0.28);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
       }
       .print-toolbar-badge {
         background: #0284c7;
@@ -236,15 +254,15 @@
       </div>
     </div>
 
-    <div id="editAlert" class="print-alert-box no-print" style="display:none;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:600;margin-bottom:12px;box-shadow:0 2px 6px rgba(0,0,0,0.06);font-family:sans-serif;">
+    <div id="editAlert" class="print-alert-box no-print" style="display:none;max-width:820px;margin:0 auto 12px;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,0.06);font-family:sans-serif;">
       <strong>Modo de Edición Activo:</strong> Solo los campos capturados para la solicitud (estudios, diagnóstico, indicaciones y observaciones) son editables (resaltados en azul punteado). Los logotipos, firmas y encabezados permanecen protegidos. Al terminar de corregir, pulse <strong>"Guardar y Finalizar"</strong> para guardar permanentemente en el expediente.
     </div>
 
-    <div id="saveSuccessAlert" class="print-alert-box no-print" style="display:none;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;font-family:sans-serif;">
+    <div id="saveSuccessAlert" class="print-alert-box no-print" style="display:none;max-width:820px;margin:0 auto 12px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
       <strong>¡Cambios Guardados Permanentemente!</strong> La corrección se ha registrado en el expediente digital y sincronizado en el sistema.
     </div>
 
-    <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;font-family:sans-serif;">
+    <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;max-width:820px;margin:0 auto 12px;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
       <strong>Documento Cerrado:</strong> El periodo de edición directa ha concluido. Para registrar precisiones adicionales, agregue una nota aclaratoria.</div>
 
     <script>
@@ -435,25 +453,19 @@
     var patient = opts.patient || {};
     var request = opts.request || {};
     var items = opts.items || request.parametricData || [];
-    var studyName = opts.studyName || request.studies?.[0] || 'Laboratorio Clínico';
+    var studyName = opts.studyName || (request.studies && request.studies[0]) || 'Laboratorio Clínico';
     var notes = opts.notes || request.notes || '';
-    var chemicalSigner = opts.chemicalSigner || request.validatedBy || request.completedBy || 'Q.F.B. Responsable de Laboratorio';
-    var physicianName = opts.physicianName || request.requestedBy || 'Médico Tratante';
-    var sampleType = opts.sampleType || request.sampleType || 'Sangre total / Suero';
+    var chemicalSigner = String(opts.chemicalSigner || request.validatedBy || request.completedBy || '').trim();
+    var physicianName = String(opts.physicianName || request.requestedBy || '').trim();
+    var sampleType = String(opts.sampleType || request.sampleType || '').trim();
     var isExternal = opts.isExternal || request.isExternal || false;
-    var externalLabName = opts.externalInstitution || 'Laboratorio Externo';
+    var externalLabName = String(opts.externalInstitution || '').trim();
 
     var cfg = getHospitalConfig();
-    var accentColor = cfg.accentColor || '#0B2F64';
-    var hospitalName = cfg.institutionName;
-    var address = cfg.address;
-    var phone = cfg.phone;
-    var clues = cfg.clues;
-    var logo = cfg.logoUrl;
-
-    var dateStr = request.completedAt
-      ? new Date(request.completedAt).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
-      : new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var accentColor = cfg.accentColor || '#1F4E79';
+    var refTimestamp = request.completedAt || request.createdAt || null;
 
     var resultsHtml = '';
     if (items && items.length > 0) {
@@ -465,25 +477,25 @@
           : '<span style="color:#16a34a; font-size:8pt; font-weight:600;">Normal</span>';
 
         return `
-          <tr style="border-bottom:1px solid #e2e8f0;">
-            <td style="padding:6px 8px; font-weight:600; color:#1e293b;">${esc(item.parametro)}</td>
-            <td style="padding:6px 8px; text-align:right; ${resStyle}" class="editable-clinical-data" data-field-key="param_${esc(item.parametro)}">${esc(item.resultado || '—')}</td>
-            <td style="padding:6px 8px; color:#64748b; font-size:9pt;">${esc(item.unidades || '—')}</td>
-            <td style="padding:6px 8px; color:#475569; font-size:9pt;">${esc(item.referencia || '—')}</td>
-            <td style="padding:6px 8px; text-align:center;">${badge}</td>
+          <tr>
+            <td style="font-weight:600; color:#1e293b;">${esc(item.parametro)}</td>
+            <td style="text-align:right; ${resStyle}" class="editable-clinical-data" data-field-key="param_${esc(item.parametro)}">${esc(item.resultado || '—')}</td>
+            <td style="color:#64748b;">${esc(item.unidades || '—')}</td>
+            <td style="color:#475569;">${esc(item.referencia || '—')}</td>
+            <td style="text-align:center;">${badge}</td>
           </tr>
         `;
       }).join('');
 
       resultsHtml = `
-        <table style="width:100%; border-collapse:collapse; font-size:9pt; border:1px solid #cbd5e1; border-top:none;">
+        <table class="as-table">
           <thead>
-            <tr style="background:#f1f5f9; color:#1e293b; border-bottom:1.5px solid #cbd5e1;">
-              <th style="text-align:left; width:34%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Prueba / Análisis</th>
-              <th style="text-align:right; width:18%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Resultado</th>
-              <th style="text-align:left; width:14%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Unidades</th>
-              <th style="text-align:left; width:20%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Intervalo Referencia</th>
-              <th style="text-align:center; width:14%; padding:6px 8px; font-size:8pt; font-weight:700; text-transform:uppercase;">Estado</th>
+            <tr>
+              <th style="width:34%;">Prueba / Análisis</th>
+              <th style="text-align:right; width:18%;">Resultado</th>
+              <th style="width:14%;">Unidades</th>
+              <th style="width:20%;">Intervalo Referencia</th>
+              <th style="text-align:center; width:14%;">Estado</th>
             </tr>
           </thead>
           <tbody>
@@ -492,231 +504,55 @@
         </table>
       `;
     } else {
-      var textContent = request.resultsText || notes || 'Estudio de laboratorio analizado y validado en el expediente clínico.';
+      var textContent = String(request.resultsText || notes || '').trim();
       resultsHtml = `
-        <div class="editable-clinical-data" data-field-key="lab_results_text" style="border:1px solid #cbd5e1; border-top:none; padding:16px; background:#fafafa; font-size:9.5pt; line-height:1.6; white-space:pre-wrap; color:#1e293b; min-height:140px;">
-          ${esc(textContent)}
-        </div>
+        <div class="as-block-body editable-clinical-data" data-field-key="lab_results_text" style="min-height:110px;">${esc(textContent || '—')}</div>
       `;
     }
 
-    var buildUnifiedAsStyles = function (acc) {
-      return `
-        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
-        * { box-sizing: border-box; }
-        body {
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-          color: #0f172a;
-          margin: 0;
-          padding: 16px;
-          font-size: 11.5px;
-          line-height: 1.4;
-          background: #f1f5f9;
-        }
-        .doc-container {
-          max-width: 860px;
-          margin: 0 auto;
-          background: #ffffff;
-          padding: 18px 24px;
-          box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-          border-radius: 4px;
-        }
-        .as-header {
-          border-bottom: 2px solid ${acc};
-          padding-bottom: 8px;
-          margin-bottom: 10px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-        }
-        .as-header img {
-          height: 64px;
-          max-height: 72px;
-          width: auto;
-          object-fit: contain;
-          background: transparent;
-        }
-        .as-header h2 {
-          color: ${acc};
-          font-size: 15px;
-          letter-spacing: 1.1px;
-          margin: 4px 0 0;
-          font-weight: 800;
-          text-transform: uppercase;
-        }
-        .as-header p {
-          color: #555;
-          font-size: 10px;
-          font-weight: 600;
-          margin: 2px 0 0;
-        }
-        .as-sec {
-          background: ${acc};
-          color: #ffffff;
-          font-weight: 700;
-          font-size: 10px;
-          padding: 4px 8px;
-          margin: 8px 0 0;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-        }
-        .as-grid {
-          display: grid;
-          gap: 0;
-          border: 1px solid ${acc};
-          border-top: none;
-        }
-        .g2 { grid-template-columns: 1fr 1fr; }
-        .g3 { grid-template-columns: 1fr 1fr 1fr; }
-        .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
-        .as-field {
-          display: flex;
-          flex-direction: column;
-          border-right: 1px solid #bcd;
-          border-bottom: 1px solid #bcd;
-          padding: 0;
-        }
-        .as-field:last-child { border-right: none; }
-        .as-field label {
-          background: #D6E3F0;
-          font-weight: 700;
-          font-size: 8.5px;
-          padding: 2.5px 6px;
-          color: #1a3a5c;
-          text-transform: uppercase;
-          letter-spacing: 0.3px;
-        }
-        .as-field .val {
-          padding: 4px 6px;
-          min-height: 20px;
-          white-space: pre-wrap;
-          font-weight: 600;
-        }
-        .as-block-body {
-          border: 1px solid ${acc};
-          border-top: none;
-          padding: 6px 8px;
-          min-height: 38px;
-          white-space: pre-wrap;
-          line-height: 1.45;
-        }
-        .as-firma-container {
-          margin-top: 22px;
-          display: flex;
-          justify-content: space-around;
-          text-align: center;
-          break-inside: avoid;
-          page-break-inside: avoid;
-        }
-        .as-firma-box {
-          width: 250px;
-          border-top: 1.5px solid ${acc};
-          padding-top: 5px;
-        }
-        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
-        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
-        .as-footer {
-          margin-top: 18px;
-          padding-top: 8px;
-          border-top: 1.5px solid ${acc};
-          text-align: center;
-          font-size: 9px;
-          color: #475569;
-          line-height: 1.4;
-        }
-        @media print {
-          body { background: #ffffff !important; padding: 0 !important; }
-          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
-          .no-print { display: none !important; }
-          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
-          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
-          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
-          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
-          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
-          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
-          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
-          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
-          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
-          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
-        }
-      `;
-    };
+    var studyTitle = 'ESTUDIO REALIZADO: ' + studyName +
+      (sampleType ? (' · MUESTRA: ' + sampleType) : '') +
+      (isExternal && externalLabName ? (' · ' + externalLabName) : '');
 
-    var headerHtml = `
-      <div class="as-header">
-        <div style="display:flex; align-items:center; gap:12px;">
-          ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}" />` : ''}
-          <div>
-            <h2>REPORTE DE RESULTADOS DE LABORATORIO CLÍNICO</h2>
-            <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
-          </div>
-        </div>
-        <div style="text-align:right; font-size:9px; color:#64748b; font-weight:700;">
-          <div>FOLIO: LAB-${esc((request.id || patient.id || 'GEN').slice(0, 6).toUpperCase())}</div>
-          ${clues ? `<div>CLUES: ${esc(clues)}</div>` : ''}
-        </div>
-      </div>
-    `;
+    var bodyHtml =
+      '<div class="as-sec">' + esc(studyTitle) + '</div>' +
+      resultsHtml +
+      (items && items.length > 0 && notes
+        ? (fmt
+          ? fmt.buildSectionBoxHtml('OBSERVACIONES', esc(notes), { editableKey: 'lab_notes' })
+          : '<div class="as-sec">OBSERVACIONES</div><div class="as-block-body editable-clinical-data" data-field-key="lab_notes">' + esc(notes) + '</div>')
+        : '');
 
-    var patientHtml = `
-      <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
-      <div class="as-grid g4">
-        <div class="as-field" style="grid-column:span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || '—')}</div></div>
-        <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.folioNumero || (patient.id || '—').slice(0, 8))}</div></div>
-        <div class="as-field"><label>Fecha de Emisión</label><div class="val">${esc(dateStr)}</div></div>
-        <div class="as-field"><label>Edad</label><div class="val">${esc(String(patient.edad || '—'))}</div></div>
-        <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.sexo || patient.genero || '—')}</div></div>
-        <div class="as-field"><label>CURP / ID</label><div class="val">${esc(patient.curp || '—')}</div></div>
-        <div class="as-field"><label>Muestra</label><div class="val">${esc(sampleType)}</div></div>
-      </div>
-    `;
+    var toolbar = buildPrintToolbarHtml('Reporte de Laboratorio Clínico', {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      docType: 'solicitud_laboratorio',
+      createdAt: refTimestamp || Date.now()
+    });
 
-    var studyBar = `
-      <div class="as-sec">2. ESTUDIO REALIZADO: ${esc(studyName)}</div>
-    `;
+    var doctors = [];
+    if (physicianName) doctors.push({ nombre: physicianName, rol: 'Médico Solicitante / Tratante' });
+    if (chemicalSigner) doctors.push({ nombre: chemicalSigner, rol: 'Responsable de Laboratorio Clínico' });
 
-    var signatureHtml = `
-      <div class="as-firma-container">
-        <div class="as-firma-box">
-          <div class="as-firma-name">${esc(physicianName)}</div>
-          <div class="as-firma-meta">Médico Solicitante / Tratante</div>
-        </div>
-        <div class="as-firma-box">
-          <div class="as-firma-name">${esc(chemicalSigner)}</div>
-          <div class="as-firma-meta">Responsable de Laboratorio Clínico</div>
-        </div>
-      </div>
-      <div class="as-footer">
-        <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
-        <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
-      </div>
-    `;
-
-    var fullHtml = `<!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Reporte de Laboratorio · ${esc(patient.nombre)}</title>
-      <style>${buildUnifiedAsStyles(accentColor)}</style>
-    </head>
-    <body>
-      ${buildPrintToolbarHtml('Reporte de Laboratorio Clínico', {
-        patientId: patient.id,
-        patientNombre: patient.nombre,
-        docType: 'solicitud_laboratorio',
-        createdAt: request.completedAt || Date.now()
-      })}
-      <div class="doc-container">
-        ${headerHtml}
-        ${patientHtml}
-        ${studyBar}
-        ${resultsHtml}
-        ${signatureHtml}
-      </div>
-    </body>
-    </html>`;
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: 'REPORTE DE RESULTADOS DE LABORATORIO CLÍNICO',
+        pageTitle: 'Reporte de Laboratorio · ' + (patient.nombre || 'Paciente'),
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: accentColor,
+        patient: patient,
+        patientMeta: {
+          fecha: refTimestamp || patient.fecha,
+          hora: request.hora || patient.hora,
+          horaIsoFallback: refTimestamp || patient.fechaIngreso || patient.createdAt,
+          fallbackTimestamp: refTimestamp || patient.createdAt
+        },
+        bodyHtml: bodyHtml,
+        doctors: doctors,
+        toolbarHtml: toolbar
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte de Laboratorio</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
     return openHtmlInPrintWindow(fullHtml, 'Laboratorio');
   }
@@ -729,153 +565,64 @@
     var patient = opts.patient || {};
     var request = opts.request || {};
     var interpretation = opts.interpretation || {};
-    var studyName = opts.studyName || interpretation.estudio || request.studies?.[0] || 'Estudio de Imagenología';
-    var physicianName = opts.physicianName || request.requestedBy || 'Médico Tratante';
-    var radiologistName = interpretation.medicoRadiologo || 'Médico Radiólogo Certificado';
-    var cedula = interpretation.cedulaRadiologo || 'Cédula en trámite';
+    var studyName = opts.studyName || interpretation.estudio || (request.studies && request.studies[0]) || 'Estudio de Imagenología';
+    var physicianName = String(opts.physicianName || request.requestedBy || '').trim();
+    var radiologistName = String(interpretation.medicoRadiologo || '').trim();
+    var cedula = String(interpretation.cedulaRadiologo || '').trim();
 
     var cfg = getHospitalConfig();
-    var accentColor = cfg.accentColor || '#0B2F64';
-    var hospitalName = cfg.institutionName;
-    var address = cfg.address;
-    var phone = cfg.phone;
-    var clues = cfg.clues;
-    var logo = cfg.logoUrl;
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var accentColor = cfg.accentColor || '#1F4E79';
+    var refTimestamp = interpretation.fechaInterpretacion || request.completedAt || request.createdAt || null;
 
-    var dateStr = interpretation.fechaInterpretacion
-      ? new Date(interpretation.fechaInterpretacion).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
-      : new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+    var secFn = fmt
+      ? fmt.buildSectionBoxHtml
+      : function (t, c, o) {
+        o = o || {};
+        return '<div class="as-sec">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) : '') + '">' + c + '</div>';
+      };
 
-    var headerHtml = `
-      <div class="as-header">
-        <div style="display:flex; align-items:center; gap:12px;">
-          ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}" />` : ''}
-          <div>
-            <h2>INTERPRETACIÓN DE IMAGENOLOGÍA Y GABINETE</h2>
-            <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
-          </div>
-        </div>
-        <div style="text-align:right; font-size:9px; color:#64748b; font-weight:700;">
-          <div>FOLIO: RAD-${esc((request.id || patient.id || 'RAD').slice(0, 6).toUpperCase())}</div>
-          ${clues ? `<div>CLUES: ${esc(clues)}</div>` : ''}
-        </div>
-      </div>
-    `;
+    var conclusionBody =
+      '<div class="editable-clinical-data" data-field-key="rad_conclusion" style="font-weight:700;">' + esc(String(interpretation.conclusion || '').trim() || '—') + '</div>' +
+      (interpretation.categoriaBirads ? ('<div style="margin-top:6px; font-size:9.5px; font-weight:800; color:#92400e;">CATEGORÍA: ' + esc(interpretation.categoriaBirads) + '</div>') : '');
 
-    var patientHtml = `
-      <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
-      <div class="as-grid g4">
-        <div class="as-field" style="grid-column:span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || '—')}</div></div>
-        <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.folioNumero || (patient.id || '—').slice(0, 8))}</div></div>
-        <div class="as-field"><label>Fecha de Interpretación</label><div class="val">${esc(dateStr)}</div></div>
-        <div class="as-field"><label>Edad</label><div class="val">${esc(String(patient.edad || '—'))}</div></div>
-        <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.sexo || patient.genero || '—')}</div></div>
-        <div class="as-field"><label>CURP / ID</label><div class="val">${esc(patient.curp || '—')}</div></div>
-        <div class="as-field"><label>Estudio</label><div class="val">${esc(studyName)}</div></div>
-      </div>
-    `;
+    var bodyHtml =
+      secFn('ESTUDIO DE IMAGENOLOGÍA', esc(studyName)) +
+      secFn('1. TÉCNICA EMPLEADA Y PROYECCIONES', esc(String(interpretation.tecnica || '').trim() || '—'), { editableKey: 'rad_tecnica' }) +
+      secFn('2. HALLAZGOS RADIOLÓGICOS', esc(String(interpretation.hallazgos || '').trim() || '—'), { editableKey: 'rad_hallazgos', justify: true, style: 'min-height:70px;' }) +
+      '<div class="as-sec">3. CONCLUSIÓN DIAGNÓSTICA</div><div class="as-block-body">' + conclusionBody + '</div>';
 
-    var studyBar = `
-      <div class="as-sec">2. TÉCNICA EMPLEADA Y PROYECCIONES</div>
-    `;
+    var toolbar = buildPrintToolbarHtml('Interpretación Radiológica', {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      docType: 'solicitud_imagenologia',
+      createdAt: refTimestamp || Date.now()
+    });
 
-    var tecnicaHtml = `
-      <div class="as-block-body editable-clinical-data" data-field-key="rad_tecnica">${esc(interpretation.tecnica || 'Proyecciones radiológicas convencionales con técnica estándar.')}</div>
-    `;
+    var doctors = [];
+    if (physicianName) doctors.push({ nombre: physicianName, rol: 'Médico Solicitante / Tratante' });
+    if (radiologistName) doctors.push({ nombre: radiologistName, cedula: cedula, especialidad: 'Médico Radiólogo', rol: 'Interpretación Radiológica' });
 
-    var hallazgosHtml = `
-      <div class="as-sec">3. HALLAZGOS RADIOLÓGICOS</div>
-      <div class="as-block-body editable-clinical-data" data-field-key="rad_hallazgos" style="min-height:80px; text-align:justify;">${esc(interpretation.hallazgos || 'Estudio interpretado sin lesiones focales agudas identificables.')}</div>
-    `;
-
-    var conclusionHtml = `
-      <div class="as-sec">4. CONCLUSIÓN DIAGNÓSTICA</div>
-      <div class="as-block-body">
-        <div class="editable-clinical-data" data-field-key="rad_conclusion" style="font-weight:700;">${esc(interpretation.conclusion || 'Sin hallazgos patológicos significativos en este estudio.')}</div>
-        ${interpretation.categoriaBirads ? `<div style="margin-top:6px; font-size:10px; font-weight:800; color:#92400e;">CATEGORÍA: ${esc(interpretation.categoriaBirads)}</div>` : ''}
-      </div>
-    `;
-
-    var signatureHtml = `
-      <div class="as-firma-container">
-        <div class="as-firma-box">
-          <div class="as-firma-name">${esc(physicianName)}</div>
-          <div class="as-firma-meta">Médico Solicitante / Tratante</div>
-        </div>
-        <div class="as-firma-box">
-          <div class="as-firma-name">${esc(radiologistName)}</div>
-          <div class="as-firma-meta">Médico Radiólogo · Cédula Prof: ${esc(cedula)}</div>
-        </div>
-      </div>
-      <div class="as-footer">
-        <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
-        <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
-      </div>
-    `;
-
-    var fullHtml = `<!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Interpretación Radiológica · ${esc(patient.nombre)}</title>
-      <style>
-        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
-        * { box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; background: #f1f5f9; }
-        .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
-        .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .as-header img { height: 64px; max-height: 72px; width: auto; object-fit: contain; background: transparent; }
-        .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
-        .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
-        .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
-        .as-grid { display: grid; gap: 0; border: 1px solid ${accentColor}; border-top: none; }
-        .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
-        .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
-        .as-field:last-child { border-right: none; }
-        .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
-        .as-field .val { padding: 4px 6px; min-height: 20px; white-space: pre-wrap; font-weight: 600; }
-        .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 6px 8px; min-height: 38px; white-space: pre-wrap; line-height: 1.45; }
-        .as-firma-container { margin-top: 22px; display: flex; justify-content: space-around; text-align: center; break-inside: avoid; page-break-inside: avoid; }
-        .as-firma-box { width: 250px; border-top: 1.5px solid ${accentColor}; padding-top: 5px; }
-        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
-        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
-        .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
-        @media print {
-          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
-          body { background: #ffffff !important; padding: 0 !important; }
-          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
-          .no-print { display: none !important; }
-          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
-          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
-          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
-          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
-          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
-          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
-          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
-          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
-          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
-        }
-      </style>
-    </head>
-    <body>
-      ${buildPrintToolbarHtml('Interpretación Radiológica', {
-        patientId: patient.id,
-        patientNombre: patient.nombre,
-        docType: 'solicitud_imagenologia',
-        createdAt: interpretation.fechaInterpretacion || Date.now()
-      })}
-      <div class="doc-container">
-        ${headerHtml}
-        ${patientHtml}
-        ${studyBar}
-        ${tecnicaHtml}
-        ${hallazgosHtml}
-        ${conclusionHtml}
-        ${signatureHtml}
-      </div>
-    </body>
-    </html>`;
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: 'INTERPRETACIÓN DE IMAGENOLOGÍA Y GABINETE',
+        pageTitle: 'Interpretación Radiológica · ' + (patient.nombre || 'Paciente'),
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: accentColor,
+        patient: patient,
+        patientMeta: {
+          fecha: refTimestamp || patient.fecha,
+          hora: interpretation.hora || patient.hora,
+          horaIsoFallback: refTimestamp || patient.fechaIngreso || patient.createdAt,
+          fallbackTimestamp: refTimestamp || patient.createdAt
+        },
+        bodyHtml: bodyHtml,
+        doctors: doctors,
+        toolbarHtml: toolbar
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Interpretación Radiológica</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
     return openHtmlInPrintWindow(fullHtml, 'Interpretación');
   }
@@ -888,119 +635,57 @@
     var patient = opts.patient || {};
     var data = opts.data || {};
     var cfg = getHospitalConfig();
-    var accentColor = cfg.accentColor || '#0B2F64';
-    var hospitalName = cfg.institutionName;
-    var logo = cfg.logoUrl;
-    var address = cfg.address;
-    var phone = cfg.phone;
-    var clues = cfg.clues;
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var accentColor = cfg.accentColor || '#1F4E79';
 
-    var dateStr = data.fecha || new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
-    var estudios = data.lab_estudios || data.estudios || 'Estudios de Laboratorio Clínico solicitados';
-    var dx = data.lab_dx || data.dx || 'Diagnóstico de atención';
-    var indicaciones = data.lab_indicaciones || data.indicaciones || 'Ayuno mínimo de 8 horas. Muestra matutina requerida.';
-    var prioridad = data.lab_prioridad || data.prioridad || 'Ordinaria / Rutina';
-    var medNombre = data.med_nombre || opts.medicoNombre || 'Médico Tratante';
-    var medCedula = data.med_cedula || opts.medicoCedula || '';
-    var medCargo = data.med_caracter || opts.medicoCargo || 'Médico Tratante';
+    var estudios = String(data.lab_estudios || data.estudios || '').trim() || '—';
+    var dx = String(data.lab_dx || data.dx || '').trim() || '—';
+    var indicaciones = String(data.lab_indicaciones || data.indicaciones || '').trim() || '—';
+    var prioridad = String(data.lab_prioridad || data.prioridad || '').trim();
+    var medNombre = String(data.med_nombre || opts.medicoNombre || '').trim();
+    var medCedula = String(data.med_cedula || opts.medicoCedula || '').trim();
+    var medCargo = String(data.med_caracter || opts.medicoCargo || '').trim();
 
-    var fullHtml = `<!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Solicitud de Laboratorio - ${esc(patient.nombre || 'Paciente')}</title>
-      <style>
-        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
-        * { box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; background: #f1f5f9; }
-        .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
-        .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .as-header img { height: 64px; max-height: 72px; width: auto; object-fit: contain; background: transparent; }
-        .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
-        .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
-        .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
-        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid ${accentColor}; border-top: none; }
-        .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
-        .as-field:last-child { border-right: none; }
-        .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
-        .as-field .val { padding: 4px 6px; min-height: 20px; white-space: pre-wrap; font-weight: 600; }
-        .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 6px 8px; min-height: 38px; white-space: pre-wrap; line-height: 1.45; }
-        .as-firma-container { margin-top: 22px; display: flex; justify-content: space-around; text-align: center; break-inside: avoid; page-break-inside: avoid; }
-        .as-firma-box { width: 250px; border-top: 1.5px solid ${accentColor}; padding-top: 5px; }
-        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
-        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
-        .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
-        @media print {
-          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
-          body { background: #ffffff !important; padding: 0 !important; }
-          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
-          .no-print { display: none !important; }
-          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
-          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
-          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
-          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
-          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
-          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
-          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
-          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
-          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
-        }
-      </style>
-    </head>
-    <body>
-      ${buildPrintToolbarHtml('Solicitud de Laboratorio Clínico', {
-        patientId: patient.id,
-        patientNombre: patient.nombre,
-        docType: 'solicitud_laboratorio',
-        createdAt: data.createdAt || Date.now()
-      })}
-      <div class="doc-container">
-        <div class="as-header">
-          <div style="display:flex; align-items:center; gap:12px;">
-            ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}">` : ''}
-            <div>
-              <h2>SOLICITUD DE LABORATORIO CLÍNICO</h2>
-              <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
-            </div>
-          </div>
-          ${clues ? `<div style="font-size:9px; color:#64748b; font-weight:700;">CLUES: ${esc(clues)}</div>` : ''}
-        </div>
+    var secFn = fmt
+      ? fmt.buildSectionBoxHtml
+      : function (t, c, o) {
+        o = o || {};
+        return '<div class="as-sec">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) : '') + '">' + c + '</div>';
+      };
 
-        <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
-        <div class="as-grid">
-          <div class="as-field" style="grid-column: span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div></div>
-          <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.expediente || patient.id || '—')}</div></div>
-          <div class="as-field"><label>Fecha y Hora de Emisión</label><div class="val">${esc(dateStr)}</div></div>
-          <div class="as-field"><label>Edad</label><div class="val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div></div>
-          <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.genero || patient.sexo || '—')}</div></div>
-          <div class="as-field"><label>Prioridad</label><div class="val" style="color:${prioridad.toLowerCase().includes('urg') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${esc(prioridad)}</div></div>
-          <div class="as-field"><label>Aseguradora / Modalidad</label><div class="val">${esc(patient.aseguradora || patient.modalidad || 'Particular')}</div></div>
-        </div>
+    var sec1Title = '1. ESTUDIOS DE LABORATORIO SOLICITADOS' + (prioridad ? (' · PRIORIDAD: ' + prioridad.toUpperCase()) : '');
+    var bodyHtml =
+      secFn(sec1Title, esc(estudios), { editableKey: 'lab_estudios', style: 'min-height:70px; font-weight:600;' }) +
+      secFn('2. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA', esc(dx), { editableKey: 'lab_dx' }) +
+      secFn('3. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN', esc(indicaciones), { editableKey: 'lab_indicaciones' });
 
-        <div class="as-sec">2. ESTUDIOS DE LABORATORIO SOLICITADOS</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="lab_estudios" style="min-height:80px; font-weight:700;">${esc(estudios)}</div>
+    var toolbar = buildPrintToolbarHtml('Solicitud de Laboratorio Clínico', {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      docType: 'solicitud_laboratorio',
+      createdAt: data.createdAt || Date.now()
+    });
 
-        <div class="as-sec">3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="lab_dx">${esc(dx)}</div>
-
-        <div class="as-sec">4. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="lab_indicaciones">${esc(indicaciones)}</div>
-
-        <div class="as-firma-container">
-          <div class="as-firma-box">
-            <div class="as-firma-name">${esc(medNombre)}</div>
-            <div class="as-firma-meta">${medCedula ? `Cédula Profesional: ${esc(medCedula)} · ` : ''}${esc(medCargo)}</div>
-          </div>
-        </div>
-
-        <div class="as-footer">
-          <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
-          <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
-        </div>
-      </div>
-    </body>
-    </html>`;
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: 'SOLICITUD DE LABORATORIO CLÍNICO',
+        pageTitle: 'Solicitud de Laboratorio · ' + (patient.nombre || 'Paciente'),
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: accentColor,
+        patient: Object.assign({}, patient, data),
+        patientMeta: {
+          fecha: data.fecha || data.lab_fecha || patient.fecha,
+          hora: data.hora || data.lab_hora || patient.hora,
+          horaIsoFallback: data.createdAt || patient.fechaIngreso || patient.createdAt,
+          fallbackTimestamp: data.createdAt || patient.createdAt
+        },
+        bodyHtml: bodyHtml,
+        doctors: medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Solicitante / Tratante' }] : [],
+        toolbarHtml: toolbar
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Solicitud de Laboratorio</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
     return openHtmlInPrintWindow(fullHtml, 'Solicitud de Laboratorio');
   }
@@ -1013,127 +698,62 @@
     var patient = opts.patient || {};
     var data = opts.data || {};
     var cfg = getHospitalConfig();
-    var accentColor = cfg.accentColor || '#0B2F64';
-    var hospitalName = cfg.institutionName;
-    var logo = cfg.logoUrl;
-    var address = cfg.address;
-    var phone = cfg.phone;
-    var clues = cfg.clues;
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var accentColor = cfg.accentColor || '#1F4E79';
 
-    var dateStr = data.fecha || new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
-    var estudios = data.img_estudios || data.estudios || 'Estudios de Imagenología / Rayos X solicitados';
-    var region = data.img_region || data.regionAnatomica || 'Región Anatómica según indicación clínica';
-    var dx = data.img_dx || data.diagnosticoPresuntivo || data.dx || 'Diagnóstico de atención';
-    var indicaciones = data.img_indicaciones || data.indicacionesPreparacion || 'Presentarse con preparación correspondiente según estudio.';
-    var prioridad = data.img_prioridad || data.prioridad || 'Ordinaria / Rutina';
-    var medNombre = data.med_nombre || opts.medicoNombre || 'Médico Tratante';
-    var medCedula = data.med_cedula || opts.medicoCedula || '';
-    var medCargo = data.med_caracter || opts.medicoCargo || 'Médico Tratante';
+    var estudios = String(data.img_estudios || data.estudios || '').trim() || '—';
+    var region = String(data.img_region || data.regionAnatomica || '').trim() || '—';
+    var dx = String(data.img_dx || data.diagnosticoPresuntivo || data.dx || '').trim() || '—';
+    var indicaciones = String(data.img_indicaciones || data.indicacionesPreparacion || '').trim() || '—';
+    var prioridad = String(data.img_prioridad || data.prioridad || '').trim();
+    var medNombre = String(data.med_nombre || opts.medicoNombre || '').trim();
+    var medCedula = String(data.med_cedula || opts.medicoCedula || '').trim();
+    var medCargo = String(data.med_caracter || opts.medicoCargo || '').trim();
 
-    var fullHtml = `<!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Solicitud de Imagenología - ${esc(patient.nombre || 'Paciente')}</title>
-      <style>
-        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
-        * { box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; background: #f1f5f9; }
-        .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
-        .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .as-header img { height: 64px; max-height: 72px; width: auto; object-fit: contain; background: transparent; }
-        .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
-        .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
-        .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
-        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid ${accentColor}; border-top: none; }
-        .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
-        .as-field:last-child { border-right: none; }
-        .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
-        .as-field .val { padding: 4px 6px; min-height: 20px; white-space: pre-wrap; font-weight: 600; }
-        .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 6px 8px; min-height: 38px; white-space: pre-wrap; line-height: 1.45; }
-        .as-firma-container { margin-top: 22px; display: flex; justify-content: space-around; text-align: center; break-inside: avoid; page-break-inside: avoid; }
-        .as-firma-box { width: 250px; border-top: 1.5px solid ${accentColor}; padding-top: 5px; }
-        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
-        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
-        .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
-        @media print {
-          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
-          body { background: #ffffff !important; padding: 0 !important; }
-          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
-          .no-print { display: none !important; }
-          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
-          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
-          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
-          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
-          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
-          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
-          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
-          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
-          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
-        }
-      </style>
-    </head>
-    <body>
-      ${buildPrintToolbarHtml('Solicitud de Imagenología y Gabinete', {
-        patientId: patient.id,
-        patientNombre: patient.nombre,
-        docType: 'solicitud_imagenologia',
-        createdAt: data.createdAt || Date.now()
-      })}
-      <div class="doc-container">
-        <div class="as-header">
-          <div style="display:flex; align-items:center; gap:12px;">
-            ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}">` : ''}
-            <div>
-              <h2>SOLICITUD DE IMAGENOLOGÍA Y GABINETE</h2>
-              <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
-            </div>
-          </div>
-          ${clues ? `<div style="font-size:9px; color:#64748b; font-weight:700;">CLUES: ${esc(clues)}</div>` : ''}
-        </div>
+    var secFn = fmt
+      ? fmt.buildSectionBoxHtml
+      : function (t, c, o) {
+        o = o || {};
+        return '<div class="as-sec">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) : '') + '">' + c + '</div>';
+      };
 
-        <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
-        <div class="as-grid">
-          <div class="as-field" style="grid-column: span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div></div>
-          <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.expediente || patient.id || '—')}</div></div>
-          <div class="as-field"><label>Fecha y Hora de Emisión</label><div class="val">${esc(dateStr)}</div></div>
-          <div class="as-field"><label>Edad</label><div class="val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div></div>
-          <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.genero || patient.sexo || '—')}</div></div>
-          <div class="as-field"><label>Prioridad</label><div class="val" style="color:${prioridad.toLowerCase().includes('urg') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${esc(prioridad)}</div></div>
-          <div class="as-field"><label>Aseguradora / Modalidad</label><div class="val">${esc(patient.aseguradora || patient.modalidad || 'Particular')}</div></div>
-        </div>
+    var sec1Title = '1. ESTUDIOS DE GABINETE SOLICITADOS' + (prioridad ? (' · PRIORIDAD: ' + prioridad.toUpperCase()) : '');
+    var bodyHtml =
+      secFn(sec1Title, esc(estudios), { editableKey: 'img_estudios', style: 'min-height:60px; font-weight:600;' }) +
+      secFn('2. REGIÓN ANATÓMICA DE INTERÉS Y PROYECCIONES', esc(region), { editableKey: 'img_region' }) +
+      secFn('3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA', esc(dx), { editableKey: 'img_dx' }) +
+      secFn('4. INDICACIONES Y PREPARACIÓN DEL PACIENTE', esc(indicaciones), { editableKey: 'img_indicaciones' });
 
-        <div class="as-sec">2. ESTUDIOS DE GABINETE SOLICITADOS</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="img_estudios" style="min-height:70px; font-weight:700;">${esc(estudios)}</div>
+    var toolbar = buildPrintToolbarHtml('Solicitud de Imagenología y Gabinete', {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      docType: 'solicitud_imagenologia',
+      createdAt: data.createdAt || Date.now()
+    });
 
-        <div class="as-sec">3. REGIÓN ANATÓMICA DE INTERÉS Y PROYECCIONES</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="img_region">${esc(region)}</div>
-
-        <div class="as-sec">4. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="img_dx">${esc(dx)}</div>
-
-        <div class="as-sec">5. INDICACIONES Y PREPARACIÓN DEL PACIENTE</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="img_indicaciones">${esc(indicaciones)}</div>
-
-        <div class="as-firma-container">
-          <div class="as-firma-box">
-            <div class="as-firma-name">${esc(medNombre)}</div>
-            <div class="as-firma-meta">${medCedula ? `Cédula Profesional: ${esc(medCedula)} · ` : ''}${esc(medCargo)}</div>
-          </div>
-        </div>
-
-        <div class="as-footer">
-          <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
-          <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
-        </div>
-      </div>
-    </body>
-    </html>`;
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: 'SOLICITUD DE IMAGENOLOGÍA Y GABINETE',
+        pageTitle: 'Solicitud de Imagenología · ' + (patient.nombre || 'Paciente'),
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: accentColor,
+        patient: Object.assign({}, patient, data),
+        patientMeta: {
+          fecha: data.fecha || data.img_fecha || patient.fecha,
+          hora: data.hora || data.img_hora || patient.hora,
+          horaIsoFallback: data.createdAt || patient.fechaIngreso || patient.createdAt,
+          fallbackTimestamp: data.createdAt || patient.createdAt
+        },
+        bodyHtml: bodyHtml,
+        doctors: medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Solicitante / Tratante' }] : [],
+        toolbarHtml: toolbar
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Solicitud de Imagenología</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
     return openHtmlInPrintWindow(fullHtml, 'Solicitud de Imagenología');
   }
-
 
   /**
    * Genera el formato de impresión oficial para Receta Médica y Prescripción Farmacológica
@@ -1143,117 +763,57 @@
     var patient = opts.patient || {};
     var data = opts.data || {};
     var cfg = getHospitalConfig();
-    var accentColor = cfg.accentColor || '#0B2F64';
-    var hospitalName = cfg.institutionName;
-    var logo = cfg.logoUrl;
-    var address = cfg.address;
-    var phone = cfg.phone;
-    var clues = cfg.clues;
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var accentColor = cfg.accentColor || '#1F4E79';
 
-    var dateStr = data.fecha || new Date().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
-    var prescripcion = data.prescripcion || data.receta || 'Prescripción médica según evolución clínica';
-    var indicaciones = data.indicaciones || 'Tomar medicamentos según horarios señalados con alimentos. Mantener reposo e hidratación.';
-    var datosAlarma = data.datosAlarma || 'Acudir de inmediato al servicio de urgencias ante cualquier signo de alarma, intolerancia a la vía oral o fiebre persistente.';
-    var medNombre = data.med_nombre || opts.medicoNombre || 'Médico Tratante';
-    var medCedula = data.med_cedula || opts.medicoCedula || '';
-    var medCargo = data.med_caracter || opts.medicoCargo || 'Médico Tratante';
+    var prescripcion = String(data.prescripcion || data.receta || '').trim() || '—';
+    var indicaciones = String(data.indicaciones || '').trim() || '—';
+    var datosAlarma = String(data.datosAlarma || '').trim() || '—';
+    var alergias = String(data.alergias || data.alergias_lista || patient.alergias || patient.alergias_lista || '').trim();
+    var medNombre = String(data.med_nombre || opts.medicoNombre || '').trim();
+    var medCedula = String(data.med_cedula || opts.medicoCedula || '').trim();
+    var medCargo = String(data.med_caracter || opts.medicoCargo || '').trim();
 
-    var fullHtml = `<!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Receta Médica - ${esc(patient.nombre || 'Paciente')}</title>
-      <style>
-        @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
-        * { box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.4; background: #f1f5f9; }
-        .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
-        .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .as-header img { height: 64px; max-height: 72px; width: auto; object-fit: contain; background: transparent; }
-        .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
-        .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
-        .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
-        .as-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid ${accentColor}; border-top: none; }
-        .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
-        .as-field:last-child { border-right: none; }
-        .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
-        .as-field .val { padding: 4px 6px; min-height: 20px; white-space: pre-wrap; font-weight: 600; }
-        .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 6px 8px; min-height: 38px; white-space: pre-wrap; line-height: 1.45; }
-        .as-firma-container { margin-top: 22px; display: flex; justify-content: space-around; text-align: center; break-inside: avoid; page-break-inside: avoid; }
-        .as-firma-box { width: 250px; border-top: 1.5px solid ${accentColor}; padding-top: 5px; }
-        .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
-        .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
-        .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; line-height: 1.4; }
-        @media print {
-          @page { size: letter portrait; margin: 8mm 10mm 10mm 10mm; }
-          body { background: #ffffff !important; padding: 0 !important; }
-          .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
-          .no-print { display: none !important; }
-          .as-sec, h2, h3, h4 { break-after: avoid !important; page-break-after: avoid !important; }
-          .as-grid, table { break-inside: auto !important; page-break-inside: auto !important; }
-          .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-          .as-g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
-          .as-g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
-          .as-g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
-          .as-g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
-          .as-header img { max-height: 20mm !important; max-width: 65mm !important; }
-          .as-field label { font-size: 6.8pt !important; padding: 1px 3px !important; }
-          .as-field .val, .as-block-body { font-size: 8.5pt !important; min-height: 17px !important; padding: 2px 4px !important; }
-        }
-      </style>
-    </head>
-    <body>
-      ${buildPrintToolbarHtml('Receta Médica Oficial', {
-        patientId: patient.id,
-        patientNombre: patient.nombre,
-        docType: 'receta',
-        createdAt: data.createdAt || Date.now()
-      })}
-      <div class="doc-container">
-        <div class="as-header">
-          <div style="display:flex; align-items:center; gap:12px;">
-            ${logo ? `<img src="${logo}" alt="${esc(hospitalName)}">` : ''}
-            <div>
-              <h2>RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA</h2>
-              <p>${esc(hospitalName)}${cfg.tagline ? ` — ${esc(cfg.tagline)}` : ''}</p>
-            </div>
-          </div>
-          ${clues ? `<div style="font-size:9px; color:#64748b; font-weight:700;">CLUES: ${esc(clues)}</div>` : ''}
-        </div>
+    var secFn = fmt
+      ? fmt.buildSectionBoxHtml
+      : function (t, c, o) {
+        o = o || {};
+        return '<div class="as-sec">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) : '') + '">' + c + '</div>';
+      };
 
-        <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
-        <div class="as-grid">
-          <div class="as-field" style="grid-column: span 2;"><label>Nombre del Paciente</label><div class="val">${esc(patient.nombre || patient.nombreCompleto || '—')}</div></div>
-          <div class="as-field"><label>Expediente / Folio</label><div class="val">${esc(patient.expediente || patient.id || '—')}</div></div>
-          <div class="as-field"><label>Fecha de Emisión</label><div class="val">${esc(dateStr)}</div></div>
-          <div class="as-field"><label>Edad</label><div class="val">${esc(patient.edad ? (String(patient.edad).includes('año') ? patient.edad : patient.edad + ' años') : '—')}</div></div>
-          <div class="as-field"><label>Sexo</label><div class="val">${esc(patient.genero || patient.sexo || '—')}</div></div>
-          <div class="as-field" style="grid-column: span 2;"><label>Alergias Conocidas</label><div class="val" style="color:#b91c1c; font-weight:800;">${esc(patient.alergias || 'Negadas')}</div></div>
-        </div>
+    var bodyHtml =
+      (alergias ? secFn('ALERGIAS CONOCIDAS', esc(alergias), { editableKey: 'alergias', style: 'color:#b91c1c; font-weight:700;' }) : '') +
+      secFn('1. PRESCRIPCIÓN MÉDICA (RP.)', esc(prescripcion), { editableKey: 'prescripcion', style: 'min-height:80px; font-weight:600; line-height:1.5;' }) +
+      secFn('2. INDICACIONES GENERALES Y CUIDADOS', esc(indicaciones), { editableKey: 'indicaciones' }) +
+      secFn('3. DATOS DE ALARMA Y SEGUIMIENTO', esc(datosAlarma), { editableKey: 'datosAlarma' });
 
-        <div class="as-sec">2. PRESCRIPCIÓN MÉDICA (RP.)</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="prescripcion" style="min-height:90px; font-weight:700; line-height:1.5;">${esc(prescripcion)}</div>
+    var toolbar = buildPrintToolbarHtml('Receta Médica Oficial', {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      docType: 'receta',
+      createdAt: data.createdAt || Date.now()
+    });
 
-        <div class="as-sec">3. INDICACIONES GENERALES Y CUIDADOS</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="indicaciones">${esc(indicaciones)}</div>
-
-        <div class="as-sec">4. DATOS DE ALARMA Y SEGUIMIENTO</div>
-        <div class="as-block-body editable-clinical-data" data-field-key="datosAlarma">${esc(datosAlarma)}</div>
-
-        <div class="as-firma-container">
-          <div class="as-firma-box">
-            <div class="as-firma-name">${esc(medNombre)}</div>
-            <div class="as-firma-meta">${medCedula ? `Cédula Profesional: ${esc(medCedula)} · ` : ''}${esc(medCargo)}</div>
-          </div>
-        </div>
-
-        <div class="as-footer">
-          <strong style="text-transform:uppercase;">${esc(hospitalName || 'MediSwift Clinical Platform')}</strong>
-          <div style="font-size:9px;color:#64748b;margin-top:2px;">${[phone ? `Tel. ${esc(phone)}` : '', address ? esc(address) : ''].filter(Boolean).join(' · ')}</div>
-        </div>
-      </div>
-    </body>
-    </html>`;
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: 'RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA',
+        pageTitle: 'Receta Médica · ' + (patient.nombre || 'Paciente'),
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: accentColor,
+        patient: Object.assign({}, patient, data),
+        patientMeta: {
+          fecha: data.fecha || data.rx_fecha || patient.fecha,
+          hora: data.hora || data.rx_hora || patient.hora,
+          horaIsoFallback: data.createdAt || patient.fechaIngreso || patient.createdAt,
+          fallbackTimestamp: data.createdAt || patient.createdAt
+        },
+        bodyHtml: bodyHtml,
+        doctors: medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Solicitante / Tratante' }] : [],
+        toolbarHtml: toolbar
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Receta Médica</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
     return openHtmlInPrintWindow(fullHtml, 'Receta Médica');
   }

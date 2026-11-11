@@ -88,14 +88,14 @@
   function readSesionMedico() {
     let nombre = '';
     let cedula = '';
-    let caracter = 'Médico General';
+    let caracter = '';
     let universidad = '';
     try {
       if (typeof global.getMedicoSesion === 'function') {
         const m = global.getMedicoSesion();
         nombre = (m.med_nombre || '').trim();
         cedula = (m.med_cedula || '').trim();
-        caracter = m.med_caracter || caracter;
+        caracter = (m.med_caracter || '').trim();
         universidad = (m.med_universidad || '').trim();
       }
     } catch (e) {}
@@ -104,7 +104,7 @@
         const pre = JSON.parse(localStorage.getItem('hc_nom004_defaults') || '{}');
         nombre = (pre.med_nombre || '').trim();
         cedula = cedula || (pre.med_cedula || '').trim();
-        caracter = pre.med_caracter || caracter;
+        caracter = caracter || (pre.med_caracter || '').trim();
         universidad = universidad || (pre.med_universidad || '').trim();
       } catch (e2) {}
     }
@@ -128,10 +128,10 @@
     if (s.nombre || s.cedula) {
       saveList([{
         id: uid(),
-        nombre: s.nombre || 'Médico',
+        nombre: s.nombre || '',
         cedula: s.cedula || '',
         universidad: s.universidad || '',
-        caracter: s.caracter || 'Médico General',
+        caracter: s.caracter || '',
         activo: true,
         createdAt: new Date().toISOString(),
         fromSession: true
@@ -181,7 +181,7 @@
       nombre: s.nombre,
       cedula: s.cedula,
       universidad: s.universidad || '',
-      caracter: s.caracter || 'Médico General',
+      caracter: s.caracter || '',
       activo: true,
       createdAt: new Date().toISOString(),
       fromSession: true
@@ -236,7 +236,7 @@
       nombre: nombre,
       cedula: cedula,
       universidad: String(data.universidad || '').trim(),
-      caracter: String(data.caracter || 'Médico General').trim() || 'Médico General',
+      caracter: String(data.caracter || '').trim(),
       activo: true,
       createdAt: new Date().toISOString()
     };
@@ -479,7 +479,7 @@
         '<div><label style="font-size:11px;font-weight:700;">Universidad de egreso</label>' +
         '<input id="med_new_uni" type="text" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
         '<div><label style="font-size:11px;font-weight:700;">Carácter / especialidad</label>' +
-        '<input id="med_new_caracter" type="text" value="Médico General" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
+        '<input id="med_new_caracter" type="text" value="" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
         '</div>' +
         '<button type="button" class="btn-ui primary" id="med_new_save" style="margin-top:10px;font-weight:700;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Guardar médico</button>' +
         '</div>' +
@@ -558,7 +558,7 @@
           if (cedula == null) return;
           const uni = prompt('Universidad de egreso (opcional):', m.universidad || '');
           if (uni == null) return;
-          const car = prompt('Carácter / especialidad:', m.caracter || 'Médico General');
+          const car = prompt('Carácter / especialidad:', m.caracter || '');
           if (car == null) return;
           updateMedico(id, { nombre: nombre, cedula: cedula, universidad: uni, caracter: car });
           renderGestorLista();

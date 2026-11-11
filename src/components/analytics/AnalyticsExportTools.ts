@@ -125,7 +125,8 @@ export class AnalyticsExportTools {
     // Generar archivo y descargar
     const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const filename = `Reporte_Estadistico_MedicaCiudad_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const safeSlug = (hospitalNameOverride || 'MediSwift').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'MediSwift';
+    const filename = `Reporte_Estadistico_${safeSlug}_${new Date().toISOString().slice(0, 10)}.xlsx`;
     saveAs(blob, filename);
   }
 
@@ -168,7 +169,7 @@ export class AnalyticsExportTools {
 
     const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const filename = `Pacientes_MedicaCiudad_${new Date().toISOString().slice(0, 10)}.csv`;
+    const filename = `Pacientes_MediSwift_${new Date().toISOString().slice(0, 10)}.csv`;
     saveAs(blob, filename);
   }
 

@@ -258,7 +258,7 @@ export function AppMainContent({
       )}
 
       {activeSection === 'urgencias' && allowedSections.includes('urgencias') && (
-        <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Admisión / Urgencias">
+        <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Admisión">
           <UrgenciasWorkspace
             theme={theme}
             isDark={isDark}

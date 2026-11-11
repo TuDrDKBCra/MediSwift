@@ -143,6 +143,24 @@
       }
     } catch (e) {}
 
+    // Si hay valores activos en el formulario o en el pie de nota, capturarlos para no perder ediciones
+    if (typeof document !== 'undefined') {
+      const domFields = [
+        'med_nombre', 'med_cedula', 'med_universidad', 'med_caracter',
+        'med_sello', 'med_estab', 'med_dom', 'med_firma',
+        'habitus', 'plan', 'pronostico', 'pronostico_fund', 'estudios'
+      ];
+      domFields.forEach(function (f) {
+        const inp = document.querySelector('#print-area [name="' + f + '"]') ||
+                    document.querySelector('[name="' + f + '"]') ||
+                    document.getElementById(f);
+        if (inp && typeof inp.value === 'string' && inp.value.trim()) {
+          prefill[f] = inp.value.trim();
+        }
+      });
+      lsSet('hc_nom004_defaults', prefill);
+    }
+
     return {
       version: VERSION,
       kind: 'user',
@@ -156,6 +174,7 @@
       medico: {
         med_nombre: prefill.med_nombre || '',
         med_cedula: prefill.med_cedula || '',
+        med_universidad: prefill.med_universidad || '',
         med_caracter: prefill.med_caracter || '',
         med_firma: prefill.med_firma || '',
         med_sello: prefill.med_sello || '',
@@ -206,7 +225,7 @@
         med_cedula: '',
         med_firma: '',
         med_sello: '',
-        med_caracter: 'Médico General',
+        med_caracter: '',
         med_estab: strippedPrefill.med_estab || ((global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function' && global.AcheInstituciones.getActive() && global.AcheInstituciones.getActive().name) || 'MediSwift Clinical Platform'),
         med_dom: ''
       }
@@ -305,6 +324,12 @@
     if (me && cap.medico && cap.medico.med_nombre) {
       me.nombre = String(cap.medico.med_nombre).slice(0, 80) || me.nombre;
       saveUsers(users);
+    }
+    if (cap.prefill && typeof cap.prefill === 'object') {
+      lsSet('hc_nom004_defaults', cap.prefill);
+      if (Array.isArray(cap.prefillNames)) {
+        lsSet('hc_nom004_default_names', cap.prefillNames);
+      }
     }
     const saved = saveUserProfile(userId, Object.assign({}, cap, {
       label: (me && me.nombre) || 'Mi sesión'

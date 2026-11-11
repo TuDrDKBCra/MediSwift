@@ -505,9 +505,11 @@ export async function generateInformeHospitalarioPdf(
   const ruleX = (pageW - ruleW) / 2;
   page.drawLine({ start: { x: ruleX, y }, end: { x: ruleX + ruleW, y }, thickness: 0.8, color: body });
   y -= 14;
-  draw(data.medico.nombre || 'Médico tratante', 11, { bold: true, center: true });
+  draw(data.medico.nombre || '—', 11, { bold: true, center: true });
   if (data.medico.cedula) draw(`Cédula Profesional: ${data.medico.cedula}`, 9, { center: true, color: muted });
-  draw(data.medico.especialidad || 'Médico General', 9, { center: true, color: muted });
+  if (data.medico.especialidad && data.medico.especialidad !== 'Médico General') {
+    draw(data.medico.especialidad, 9, { center: true, color: muted });
+  }
 
   const bytes = await pdfDoc.save();
   const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });

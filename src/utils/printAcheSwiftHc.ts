@@ -745,7 +745,7 @@ export function printAcheSwiftHistoriaClinica(
       ${!b.isPreprinted && b.showLogo && instLogo ? `<div class="logo-box"><img src="${instLogo}" alt="${escapeHtml(instName)}" style="background:transparent;object-fit:contain;"></div>` : ''}
       <div>
         <h2>HISTORIA CLÍNICA</h2>
-        ${!b.isPreprinted ? `<p>${escapeHtml(instName)}${instClues ? ` · CLUES: ${escapeHtml(instClues)}` : ''} — ${escapeHtml(b.subtitle || 'Expediente Clínico Oficial')}</p>` : ''}
+        ${!b.isPreprinted ? `<p>${escapeHtml(instName)}${instClues ? ` · CLUES: ${escapeHtml(instClues)}` : ''}${b.subtitle ? ` — ${escapeHtml(b.subtitle)}` : ''}</p>` : ''}
       </div>
     </div>
 
@@ -791,7 +791,6 @@ export function printAcheSwiftHistoriaClinica(
 
     <!-- 3. PADECIMIENTO ACTUAL -->
     <div class="sec">3. PADECIMIENTO ACTUAL (Principio y Evolución)</div>
-    <div class="sub">Incluir: inicio, evolución cronológica, características, tratamientos previos (convencionales / alternativos / tradicionales)</div>
     <div class="grid">
       ${renderField('Descripción del padecimiento actual', padecimientoPrint, true)}
     </div>
@@ -854,7 +853,6 @@ export function printAcheSwiftHistoriaClinica(
     <div class="grid">
       ${renderField('Observación', 'No aplica por ser paciente masculino', true)}
     </div>` : `
-    <div class="sub">Completar en pacientes femeninas o cuando sea clínicamente relevante</div>
     <div class="grid g4">
       ${renderField('Menarca', (acheData.go_menarca as string) || '—')}
       ${renderField('Ciclos / Ritmo', (acheData.go_ciclos as string) || '—')}
@@ -877,7 +875,6 @@ export function printAcheSwiftHistoriaClinica(
 
     <!-- 8. INTERROGATORIO POR APARATOS Y SISTEMAS -->
     <div class="sec">8. INTERROGATORIO POR APARATOS Y SISTEMAS</div>
-    <div class="sub">Marque lo positivo. Si todo negativo escriba NEGADO y detalle lo positivo.</div>
 
     ${renderRowSys('DIGESTIVO', [
       { key: 'dig_dolor', label: 'Dolor' }, { key: 'dig_naus', label: 'Náuseas' }, { key: 'dig_vom', label: 'Vómito' },
@@ -959,7 +956,6 @@ export function printAcheSwiftHistoriaClinica(
 
     <!-- 10. ESTUDIOS -->
     <div class="sec">10. RESULTADOS DE ESTUDIOS DE LABORATORIO, GABINETE Y OTROS</div>
-    <div class="sub">Incluir estudios previos y actuales (fechas y hallazgos relevantes)</div>
     <div class="grid">
       ${renderField('Estudios auxiliares', firstNonEmpty(nota.estudiosAuxiliares, acheData.estudios), true)}
     </div>
@@ -987,7 +983,6 @@ export function printAcheSwiftHistoriaClinica(
 
     <!-- 13. PLAN DE MANEJO -->
     <div class="sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
-    <div class="sub">Farmacológico + no farmacológico + interconsultas + estudios + recomendaciones + cita de control</div>
     <div class="grid">
       ${renderField('Plan de manejo', firstNonEmpty(nota.tratamientoPlan, acheData.plan, acheData.plan_tratamiento), true)}
     </div>
@@ -999,15 +994,15 @@ export function printAcheSwiftHistoriaClinica(
         <h4>DATOS DEL MÉDICO</h4>
         <div class="firma-field">
           <label>Nombre completo</label>
-          <div class="val">${escapeHtml(medNombre)}</div>
+          <div class="val">${escapeHtml(medNombre || '—')}</div>
         </div>
         <div class="firma-field">
           <label>Cédula profesional</label>
-          <div class="val">${escapeHtml(medCedula)}</div>
+          <div class="val">${escapeHtml(medCedula || '—')}</div>
         </div>
         <div class="firma-field">
           <label>Especialidad / Carácter</label>
-          <div class="val">${escapeHtml(medEspecialidad)}</div>
+          <div class="val">${escapeHtml(medEspecialidad || '—')}</div>
         </div>
         <div class="firma-field" style="margin-top:12px;">
           <label>Firma autógrafa</label>

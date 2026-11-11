@@ -312,7 +312,7 @@ export function printAcheSwiftNotaInterconsulta(
   });
   const medNombre = docFirmante.nombre;
   const medCedula = docFirmante.cedula;
-  const medEspecialidad = docFirmante.especialidad && docFirmante.especialidad !== 'Medicina General' ? docFirmante.especialidad : 'Medicina General';
+  const medEspecialidad = docFirmante.especialidad;
   const medUniversidad = docFirmante.universidad;
   const medFecha = docFirmante.fecha;
   
@@ -395,7 +395,7 @@ export function printAcheSwiftNotaInterconsulta(
     <div style="border:1px solid var(--blue);border-top:none;padding:10px;text-align:center;background:#fff;">
       <div style="font-size:8.5px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:6px;">Firma autógrafa del médico solicitante</div>
       <div style="border-bottom:1px solid #94a3b8;width:180px;height:24px;margin:0 auto;"></div>
-      <div style="font-size:9.5px;color:#334155;margin-top:4px;font-weight:600;">${escapeHtml(medNombre)} · Céd. ${escapeHtml(medCedula)}</div>
+      ${medNombre ? `<div style="font-size:9.5px;color:#334155;margin-top:4px;font-weight:600;">${escapeHtml(medNombre)}${medCedula ? ` · Céd. ${escapeHtml(medCedula)}` : ''}</div>` : ''}
     </div>
 
     <div class="sec">5. RESERVADO PARA PROGRAMACIÓN Y ATENCIÓN DE INTERCONSULTA</div>

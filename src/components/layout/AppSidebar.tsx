@@ -119,8 +119,8 @@ export function AppSidebar({
     }> = [
       {
         id: 'urgencias',
-        label: 'Admisión / Urgencias',
-        shortLabel: 'Urgencias',
+        label: 'Admisión',
+        shortLabel: 'Admisión',
         icon: Activity,
         alert: sectionAlerts['urgencias'],
       },

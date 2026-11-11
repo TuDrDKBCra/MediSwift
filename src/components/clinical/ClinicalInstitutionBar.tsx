@@ -109,7 +109,8 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     setTemplateId(activeInstitution.templateId || 'hc');
     setAddress(activeInstitution.address || '');
     setPhone(activeInstitution.phone || '');
-    setTagline(activeInstitution.tagline || 'Expediente Clínico Oficial');
+    const rawTag = String(activeInstitution.tagline || '').trim();
+    setTagline(/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag) ? '' : rawTag);
     if (activeInstitution.fontFamily) setFontFamily(activeInstitution.fontFamily as any);
     if (activeInstitution.logoHeight) setLogoHeight(activeInstitution.logoHeight);
     if (activeInstitution.secTitleSize) setSecTitleSize(activeInstitution.secTitleSize);
@@ -127,7 +128,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
       setTemplateId('hc');
       setAddress('');
       setPhone('');
-      setTagline('Expediente Clínico Oficial');
+      setTagline('');
       setActiveTab('logo');
       setIsModalOpen(true);
       return;

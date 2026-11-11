@@ -22,7 +22,7 @@ export type AppSection =
 export const APP_SECTIONS: { id: AppSection; label: string; icon: LucideIcon; shortLabel?: string }[] = [
   { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', icon: NAV_ICONS.inicio },
   { id: 'agenda', label: 'Agenda Quirúrgica', shortLabel: 'Agenda', icon: NAV_ICONS.agenda },
-  { id: 'urgencias', label: 'Admisión / Triage', shortLabel: 'Admisión', icon: NAV_ICONS.urgencias },
+  { id: 'urgencias', label: 'Admisión', shortLabel: 'Admisión', icon: NAV_ICONS.urgencias },
   { id: 'pacientes', label: 'Pacientes', shortLabel: 'Pacientes', icon: NAV_ICONS.pacientes },
   { id: 'farmacia', label: 'Farmacia', shortLabel: 'Farmacia', icon: NAV_ICONS.farmacia },
   { id: 'compras', label: 'Compras y Proveedores', shortLabel: 'Compras', icon: NAV_ICONS.compras },

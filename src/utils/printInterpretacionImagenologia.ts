@@ -26,7 +26,7 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
     request,
     interpretation,
     studyName = interpretation.estudio || request?.studies?.[0] || 'Estudio de Imagenología',
-    physicianName = request?.requestedBy || 'Médico Tratante',
+    physicianName = request?.requestedBy || '—',
     isExternal = request?.isExternal || false,
     externalLabName = request?.externalInstitution || 'Gabinete Externo',
   } = opts;
@@ -82,25 +82,28 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
     interpretation.conclusion || 'Sin hallazgos patológicos significativos en el presente estudio.',
   );
 
-  const radiologoNombre = interpretation.radiologoNombre || 'Dr. Médico Radiólogo Especialista';
-  const radiologoCedula = interpretation.radiologoCedula
-    ? `Céd. Prof. ${interpretation.radiologoCedula}`
-    : 'Cédula Profesional en Trámite';
-  const radiologoEsp = interpretation.radiologoEspecialidad
-    ? ` · Céd. Esp. ${interpretation.radiologoEspecialidad}`
-    : ' · Especialista en Radiología e Imagen';
+  const radiologoNombre = (interpretation.radiologoNombre || '').trim();
+  const radiologoCedula = interpretation.radiologoCedula?.trim()
+    ? `Céd. Prof. ${interpretation.radiologoCedula.trim()}`
+    : '';
+  const radiologoEsp = interpretation.radiologoEspecialidad?.trim()
+    ? `Céd. Esp. ${interpretation.radiologoEspecialidad.trim()}`
+    : '';
+  const radiologoMeta = [radiologoCedula, radiologoEsp].filter(Boolean).join(' · ');
 
   const signatureHtml = isExternal
     ? `<div style="margin-top:20px;padding-top:10px;border-top:1px dashed #94a3b8;font-size:9px;color:#64748b;text-align:center;">
         Interpretación radiológica externa integrada al expediente clínico para seguimiento diagnóstico.
       </div>`
-    : `<div class="as-firma-container">
-        <div class="as-firma-box" style="width:300px;border-top-color:${escapeHtml(accentColor)}">
-          <div class="as-firma-name">${escapeHtml(radiologoNombre)}</div>
-          <div class="as-firma-meta">Médico Radiólogo</div>
-          <div class="as-firma-meta">${escapeHtml(radiologoCedula)}${escapeHtml(radiologoEsp)}</div>
-        </div>
-      </div>`;
+    : radiologoNombre
+      ? `<div class="as-firma-container">
+          <div class="as-firma-box" style="width:300px;border-top-color:${escapeHtml(accentColor)}">
+            <div class="as-firma-name">${escapeHtml(radiologoNombre)}</div>
+            <div class="as-firma-meta">Médico Radiólogo</div>
+            ${radiologoMeta ? `<div class="as-firma-meta">${escapeHtml(radiologoMeta)}</div>` : ''}
+          </div>
+        </div>`
+      : '';
 
   const footerHtml = isExternal
     ? ''

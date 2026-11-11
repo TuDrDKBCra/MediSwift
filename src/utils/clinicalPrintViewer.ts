@@ -59,9 +59,9 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
     documentTitle,
     patient,
     profile,
-    authorName = profile?.nombre || 'Médico Tratante',
+    authorName = profile?.nombre || '',
     authorCedula = profile?.cedulaProfesional || '',
-    authorSpecialty = profile?.especialidad || 'Medicina General / Urgencias',
+    authorSpecialty = profile?.especialidad || '',
     sections,
     addenda = [],
     isConsent = false,
@@ -139,9 +139,9 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
         </div>
 
         <div class="as-firma-box" style="width:100%;">
-          <div class="as-firma-name">${escapeHtml(authorName)}</div>
-          <div class="as-firma-meta">${authorCedula ? `Cédula Profesional: ${escapeHtml(authorCedula)}` : 'Médico Certificador'}</div>
-          ${authorSpecialty ? `<div class="as-firma-meta">${escapeHtml(authorSpecialty)}</div>` : ''}
+          ${authorName ? `<div class="as-firma-name">${escapeHtml(authorName)}</div>` : ''}
+          ${authorCedula ? `<div class="as-firma-meta">Cédula Profesional: ${escapeHtml(authorCedula)}</div>` : ''}
+          ${authorSpecialty && !/^medic(?:ina|o)\s+general(?:\s*\/\s*urgencias)?$/i.test(authorSpecialty) ? `<div class="as-firma-meta">${escapeHtml(authorSpecialty)}</div>` : ''}
           <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;">Firma y Sello del Médico</div>
         </div>
       </div>

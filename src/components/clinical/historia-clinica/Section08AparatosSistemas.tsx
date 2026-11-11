@@ -386,12 +386,9 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
           <span className="text-[10px] font-normal text-sky-800 bg-sky-100 px-2 py-0.5 rounded normal-case tracking-normal">
             {activeSubfocus
               ? `Editando: ${SYSTEMS.find((s) => s.id === activeSubfocus)?.name || activeSubfocus}`
-              : 'En edición (orden fijo)'}
+              : 'En edición'}
           </span>
         )}
-      </div>
-      <div className="as-sub">
-        Marque lo positivo para detallar tiempo de evolución y características. Los síntomas no marcados se registrarán en negativo en bloque.
       </div>
 
       <div className="border-t-0">

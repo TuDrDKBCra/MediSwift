@@ -650,7 +650,7 @@ export function PharmacyView({
 
   return (
     <div className="space-y-4 max-w-7xl mx-auto">
-      {/* Stat cards con alertas de caducidad y stock (visibles en primera instancia) */}
+      {/* Stat cards con alertas de caducidad y stock en la cabecera */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="his-panel p-4 flex items-center gap-3">
           <Package className="w-8 h-8 text-mdc-blue" strokeWidth={1.5} />
@@ -693,7 +693,6 @@ export function PharmacyView({
         </div>
       </div>
 
-      {/* Recuadro de solicitudes de medicamentos e insumos (reacomodado, colapsable y compacto para observar stock simultáneamente) */}
       <PharmacyRequestsPanel
         theme={theme}
         requests={pharmacyRequests}

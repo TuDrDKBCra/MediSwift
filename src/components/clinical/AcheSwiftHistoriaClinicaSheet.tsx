@@ -149,18 +149,16 @@ export function AcheSwiftHistoriaClinicaSheet({
   const activeTagline = localInst?.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
   const currentLogoH = formatSettings.logoHeight || 98;
 
-  // Título y subtítulo adaptado según modalidad
+  // Título y modalidad
   let docTitle = 'HISTORIA CLÍNICA';
-  let docSubtitle: string | null = null;
+  const docSubtitle: string | null = null;
   let docKind = 'hc';
 
   if (modalidad === 'pediatrico') {
     docTitle = 'HISTORIA CLÍNICA PEDIÁTRICA';
-    docSubtitle = 'Adaptación pediátrica (perinatal, vacunas, crecimiento y desarrollo)';
     docKind = 'hc_ped';
   } else if (modalidad === 'rn') {
     docTitle = 'HISTORIA CLÍNICA · RECIÉN NACIDO';
-    docSubtitle = 'Atención del RN (valoración, APGAR, tamiz, lactancia)';
     docKind = 'hc_rn';
   }
 

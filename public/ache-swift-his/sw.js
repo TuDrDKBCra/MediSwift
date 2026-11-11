@@ -1,9 +1,10 @@
 /* Ache-Swift PWA service worker - Lightweight Clinic-Isolated Build */
-const CACHE = 'ache-swift-v159';
+const CACHE = 'ache-swift-v163';
 const PRECACHE = [
   './',
   './index.html',
   './swifts-clinical-core.js',
+  './ache-clinical-format.js',
   './ache-custom-dialogs.js',
   './his-system.js',
   './resumen-engine.js',

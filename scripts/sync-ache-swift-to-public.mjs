@@ -11,6 +11,7 @@ const publicAcheDir = path.join(repoRoot, 'public', 'ache-swift');
 const publicAcheHisDir = path.join(repoRoot, 'public', 'ache-swift-his');
 
 const filesToSync = [
+  'ache-clinical-format.js',
   'instituciones-manager.js',
   'farmacia-rx-engine.js',
   'consulta-flow.js',
@@ -20,9 +21,6 @@ const filesToSync = [
   'session-profile.js',
   'hc-ped-rn.js',
   'ache-custom-dialogs.js',
-  'ache-AlertSystem.js',
-  'brand-logos.js',
-  'theme-tokens.css',
   'mobile-portrait.css',
   'index.html',
   'sw.js',
@@ -35,7 +33,6 @@ const filesToSync = [
   'cie10-catalog-es.json',
   'favicon.png',
   'logo-mediswift.png',
-  'assets/logo-mediswift.png',
   'assets/chubb_informe.pdf',
   'public/pdfs/chubb_informe.pdf',
 ];

@@ -279,16 +279,17 @@ export function PatientBanner({
             </button>
           )}
 
-          {/* Botón Salir del Expediente con Alto Contraste y Claridad */}
+          {/* Botón Cerrar Expediente (navegación segura y neutra) */}
           {onClosePatient && (
             <button
               type="button"
               onClick={onClosePatient}
-              className="inline-flex items-center gap-1.5 text-xs font-black text-rose-200 hover:text-white px-2.5 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-600/70 shrink-0 transition shadow-xs cursor-pointer active:scale-95"
-              title="Salir del expediente y volver a la cola general de pacientes"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200 hover:text-white px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 shrink-0 min-h-[36px] transition shadow-xs cursor-pointer active:scale-95"
+              title="Cerrar expediente y volver a la lista de pacientes"
+              aria-label="Cerrar expediente"
             >
-              <X className="w-4 h-4" />
-              <span className="hidden sm:inline">Salir</span>
+              <X className="w-4 h-4 text-slate-300" />
+              <span className="hidden sm:inline">Cerrar</span>
             </button>
           )}
         </div>

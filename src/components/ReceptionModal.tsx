@@ -899,9 +899,7 @@ export const ReceptionModal: FC<Props> = ({
             <span>
               <span className={`block text-sm font-semibold ${theme.text}`}>Se quedará hospitalizado</span>
               <span className={`block text-xs ${theme.muted}`}>
-                Márquelo solo si es un Paciente hospitalizado (se quedará internado). La mayoría de ingresos son ambulatorios: sin marcar no se
-                exige nota de alta al egresar. Tras registrar puede iniciar la historia clínica o omitirla (quedará
-                marcada como pendiente).
+                Déjelo sin marcar para ingresos ambulatorios.
               </span>
             </span>
           </label>

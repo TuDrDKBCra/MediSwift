@@ -10,19 +10,27 @@
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         const inst = global.AcheInstituciones.getActive();
         if (inst) {
+          let rawTag = String(inst.tagline || '').trim();
+          if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag)) rawTag = '';
           return {
             name: inst.name || 'MediSwift Clinical Platform',
             logoUrl: inst.logoUrl || './logo-mediswift.png',
             address: inst.address || '',
             phone: inst.phone || '',
-            tagline: inst.tagline || 'Expediente Clínico Oficial',
+            tagline: rawTag,
             clues: inst.clues || '',
             accentColor: inst.accentColor || '#1F4E79'
           };
         }
       }
       if (typeof global.getAcheBootBranding === 'function') {
-        return global.getAcheBootBranding();
+        const bootB = global.getAcheBootBranding() || {};
+        let tagB = String(bootB.hospitalSubtitle || bootB.tagline || '').trim();
+        if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tagB)) tagB = '';
+        return Object.assign({}, bootB, {
+          name: bootB.hospitalName || bootB.name || 'MediSwift Clinical Platform',
+          tagline: tagB
+        });
       }
     } catch (e) {}
     return {
@@ -30,7 +38,7 @@
       logoUrl: './logo-mediswift.png',
       address: '',
       phone: '',
-      tagline: 'Expediente Clínico Oficial',
+      tagline: '',
       clues: '',
       accentColor: '#1F4E79'
     };
@@ -76,9 +84,8 @@
   }
 
   function soapSummaryToHtmlLocal(paragraphs) {
-    if (typeof global.soapSummaryToHtml === 'function') return global.soapSummaryToHtml(paragraphs);
-    return paragraphs.map((p, i) =>
-      '<p class="prose"' + (i === 0 ? ' style="text-indent:0"' : '') + '>' +
+    return paragraphs.map((p) =>
+      '<p class="prose" style="text-indent:0">' +
       escapeHtmlLocal(p) + '</p>'
     ).join('\n');
   }
@@ -129,8 +136,8 @@
     const raw = String(text || '');
     if (!raw.trim()) return '';
     if (looksLikeHtml(raw)) return sanitizeResumenHtml(raw);
-    return paragraphsFromResumenText(raw).map((p, i) =>
-      '<p class="prose"' + (i === 0 ? ' style="text-indent:0"' : '') + '>' +
+    return paragraphsFromResumenText(raw).map((p) =>
+      '<p class="prose" style="text-indent:0">' +
       escapeHtmlLocal(p).replace(/\n/g, '<br>') + '</p>'
     ).join('');
   }
@@ -203,7 +210,7 @@
     if (g('talla')) vitalsArr.push('talla ' + g('talla') + ' cm');
     const vitalsStr = vitalsArr.length
       ? vitalsArr.join(', ')
-      : 'signos vitales dentro de parámetros aceptables para el contexto clínico';
+      : '';
 
     let app = 'Sin antecedentes patológicos de importancia referidos';
     try {
@@ -268,13 +275,15 @@
 
     // Baseline formal: cuando no hay redacción previa personalizada del médico
     const activeInstLabel = resolveResumenBrand().name || 'la unidad médica';
+    const fechaClause = fecha ? (' el ' + fecha) : '';
     const p1 = 'Se presenta paciente ' + genero.toLowerCase() + ' de ' + edad +
-      ' de edad en el servicio de atención médica de ' + activeInstLabel + ', el ' + fecha +
+      ' de edad en el servicio de atención médica de ' + activeInstLabel + fechaClause +
       '. Motivo de consulta y padecimiento actual: ' +
       endsWithPeriodLocal(padecimiento || motivo || 'Atención médica general').replace(/\.$/, '') +
       '. Antecedentes de relevancia: ' + endsWithPeriodLocal(app);
 
-    let p2 = 'A la exploración física se encuentra consciente, orientado(a) y con estado general acorde al cuadro clínico. Signos vitales documentados: ' + vitalsStr + '.';
+    let p2 = 'A la exploración física se encuentra consciente, orientado(a) y con estado general acorde al cuadro clínico.' +
+      (vitalsStr ? (' Signos vitales documentados: ' + vitalsStr + '.') : '');
     if (exploracion) p2 += ' Hallazgos a la exploración: ' + endsWithPeriodLocal(exploracion);
     else p2 += ' Exploración dirigida concordante con el padecimiento de base.';
 
@@ -377,6 +386,16 @@
     if (!ed) return;
     ed.addEventListener('input', scheduleResumenAutosave);
     ed.addEventListener('change', scheduleResumenAutosave);
+    const dxEl = document.getElementById('rm_dx_input') || document.querySelector('#resumen_dual_panel [name="rm_dx"]');
+    if (dxEl) {
+      dxEl.addEventListener('input', () => {
+        try {
+          if (_resumenPreviewWin && !_resumenPreviewWin.closed && typeof _resumenPreviewWin.__applyResumenDx === 'function') {
+            _resumenPreviewWin.__applyResumenDx(dxEl.value || '');
+          }
+        } catch (e) {}
+      });
+    }
     // flush on leave
     window.addEventListener('beforeunload', () => {
       try {
@@ -530,6 +549,12 @@
     const draft = loadResumenDraft();
     const st = document.getElementById('rm_ai_status');
     const m = mode || 'auto';
+    try {
+      const dxIn = document.getElementById('rm_dx_input') || document.querySelector('#resumen_dual_panel [name="rm_dx"]');
+      if (dxIn && !String(dxIn.value || '').trim()) {
+        dxIn.value = getResumenField('dx') || getResumenField('ne_dx') || getResumenField('ic_diagnostico') || getResumenField('cie10') || '';
+      }
+    } catch (e) {}
 
     // Si hay borrador autoguardado y el modo no es regeneración forzada de IA,
     // recuperar borrador y avisar (los botones del panel regeneran).
@@ -724,23 +749,63 @@
     } catch (e) {}
   }
 
+  function getActiveResumenPatientRecord() {
+    try {
+      if (typeof global.getHistorial === 'function' && global.selectedPatientKey) {
+        const list = global.getHistorial() || [];
+        const hit = list.find((h) => h && (h.patientKey === global.selectedPatientKey || h.id === global.selectedPatientKey));
+        if (hit) return hit;
+      }
+    } catch (e) {}
+    return null;
+  }
+
   function metaResumenPaciente() {
     const g = getResumenField;
+    const fmt = global.AcheClinicalFormat;
+    const formData = typeof global.getFormData === 'function' ? (global.getFormData() || {}) : {};
+    const activeHist = getActiveResumenPatientRecord() || {};
+    const activeData = activeHist.data || {};
+    const nombreFull = (typeof global.nombreCompletoDesdeForm === 'function' ? global.nombreCompletoDesdeForm() : '') || formData.nombre || activeHist.nombre || '';
+    const mergedPatient = Object.assign({}, activeData, formData, {
+      apellido_paterno: g('apellido_paterno') || formData.apellido_paterno || activeData.apellido_paterno || '',
+      apellido_materno: g('apellido_materno') || formData.apellido_materno || activeData.apellido_materno || '',
+      nombres: g('nombres') || formData.nombres || activeData.nombres || '',
+      nombre: nombreFull,
+      folioNumero: g('folio') || formData.folioNumero || formData.folio || formData._clinical_folio || activeHist.folioNumero || activeHist._clinical_folio || activeHist.folio || '',
+      fecha: g('fecha_hc') || g('ne_fecha') || activeData.fecha_hc || activeData.ne_fecha || activeHist.fecha || '',
+      hora: g('ne_hora') || formData.horaRecepcion || activeData.ne_hora || activeHist.hora || '',
+      edad: g('edad') || formData.edad || activeHist.edad || '',
+      genero: g('genero') || formData.genero || formData.sexo || activeHist.genero || '',
+      ne_cuarto: g('ne_cuarto') || g('cama') || g('servicio') || formData.camaLabel || activeHist.cama || activeHist.camaLabel || ''
+    });
+
+    const dxText = g('rm_dx') || g('dx') || g('ne_dx') || g('ic_diagnostico') || g('cie10') || activeData.rm_dx || activeData.dx || activeHist.dx || '';
+
     return {
-      nombre: (typeof global.nombreCompletoDesdeForm === 'function' ? global.nombreCompletoDesdeForm() : '') || 'Paciente',
-      edad: (g('edad') || '').replace(/\s*años?/i, '').trim() || '—',
+      patient: mergedPatient,
+      nombre: nombreFull || 'Paciente',
+      aseguradora: mergedPatient.aseguradora || mergedPatient.expediente || '',
+      folio: fmt ? fmt.resolveCleanFolio(mergedPatient) : (mergedPatient.folioNumero || '—'),
+      fecha: fmt ? fmt.formatDateYYYYMMDD(mergedPatient.fecha, activeHist.createdAt) : (mergedPatient.fecha || '—'),
+      hora: fmt ? fmt.formatHourAmPm(mergedPatient.hora, mergedPatient.fecha || activeHist.createdAt) : (mergedPatient.hora || '—'),
+      edad: fmt ? fmt.formatAgeYears(mergedPatient.edad) : ((g('edad') || '').replace(/\s*años?/i, '').trim() || '—'),
+      sexo: fmt ? fmt.formatSexLabel(mergedPatient.genero) : (mergedPatient.genero || '—'),
+      cama: (mergedPatient.ne_cuarto || '').trim() || '—',
+      dx: String(dxText || '').trim(),
       fechaAt: (typeof global.fechaLargaES === 'function')
         ? global.fechaLargaES(g('fecha_hc') || g('ne_fecha'), g('ne_hora') || '')
         : (g('fecha_hc') || ''),
       medNombre: g('med_nombre') || '',
       medCed: g('med_cedula') || '',
-      medEsp: g('med_caracter') || 'Médico General'
+      medEsp: g('med_caracter') || ''
     };
   }
 
   function openResumenPreviewWindow(texto) {
     const meta = metaResumenPaciente();
     const brand = resolveResumenBrand();
+    const fmt = global.AcheClinicalFormat;
     const accentColor = brand.accentColor || '#1F4E79';
     const bodyHtml = resumenExportBodyHtml(texto);
     let logoSrc = brand.logoUrl || '';
@@ -750,15 +815,6 @@
         if (src) logoSrc = src.getAttribute('src') || '';
       } catch (e) {}
     }
-    const logoBlock = logoSrc
-      ? '<img src="' + logoSrc.replace(/"/g, '') + '" alt="' + escapeHtmlLocal(brand.name) + '" style="height:64px;max-height:72px;width:auto;object-fit:contain;background:transparent;" />'
-      : '';
-    const signBlock = meta.medNombre
-      ? ('<div class="as-firma-container"><div class="as-firma-box">' +
-        '<div class="as-firma-name">' + escapeHtmlLocal(meta.medNombre) + '</div>' +
-        '<div class="as-firma-meta">' + (meta.medCed ? 'Cédula profesional: ' + escapeHtmlLocal(meta.medCed) + ' · ' : '') + escapeHtmlLocal(meta.medEsp) + '</div></div></div>')
-      : '';
-    const footerAddr = [brand.address, brand.phone ? ('Tel. ' + brand.phone) : ''].filter(Boolean).join(' · ');
 
     const w = window.open('', '_blank');
     if (!w) {
@@ -767,110 +823,110 @@
     }
     _resumenPreviewWin = w;
 
-    const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
-<title>Resumen médico — ${escapeHtmlLocal(meta.nombre)}</title>
-<style>
-  @page { size: letter portrait; margin: 10mm 12mm 12mm 12mm; }
-  * { box-sizing: border-box; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 11.5px; line-height: 1.45; background: #f1f5f9; }
-  .bar { position: sticky; top: 0; z-index: 99999; background: #0f172a; color: #f8fafc; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 8px; margin: 0 auto 14px; max-width: 860px; box-shadow: 0 4px 14px rgba(0,0,0,0.28); }
-  .bar-badge { background: #0284c7; color: #fff; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: .5px; }
-  .bar button { padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; border: none; }
-  .doc-container { max-width: 860px; margin: 0 auto; background: #ffffff; padding: 18px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
-  .as-header { border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .as-header h2 { color: ${accentColor}; font-size: 15px; letter-spacing: 1.1px; margin: 4px 0 0; font-weight: 800; text-transform: uppercase; }
-  .as-header p { color: #555; font-size: 10px; font-weight: 600; margin: 2px 0 0; }
-  .as-sec { background: ${accentColor}; color: #ffffff; font-weight: 700; font-size: 10px; padding: 4px 8px; margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
-  .as-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0; border: 1px solid ${accentColor}; border-top: none; }
-  .as-field { display: flex; flex-direction: column; border-right: 1px solid #bcd; border-bottom: 1px solid #bcd; padding: 0; }
-  .as-field:last-child { border-right: none; }
-  .as-field label { background: #D6E3F0; font-weight: 700; font-size: 8.5px; padding: 2.5px 6px; color: #1a3a5c; text-transform: uppercase; letter-spacing: 0.3px; }
-  .as-field .val { padding: 4px 6px; min-height: 20px; font-weight: 600; }
-  .as-block-body { border: 1px solid ${accentColor}; border-top: none; padding: 10px 12px; min-height: 80px; line-height: 1.55; }
-  .rm-prose p, .prose { margin: 0 0 10px; text-align: justify; font-size: 11.5px; }
-  .as-firma-container { margin-top: 28px; display: flex; justify-content: space-around; text-align: center; page-break-inside: avoid; }
-  .as-firma-box { width: 260px; border-top: 1.5px solid ${accentColor}; padding-top: 6px; }
-  .as-firma-name { font-weight: 800; font-size: 11px; color: #0f172a; }
-  .as-firma-meta { font-size: 9px; color: #475569; margin-top: 2px; }
-  .as-footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid ${accentColor}; text-align: center; font-size: 9px; color: #475569; }
-  @media print { .bar, .no-print { display: none !important; } body { background: #ffffff !important; padding: 0 !important; } .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; } }
-</style></head><body>
-<div class="bar no-print">
-  <div style="display:flex;align-items:center;gap:10px;">
-    <span class="bar-badge">Documento Oficial</span>
-    <span style="font-size:12.5px;font-weight:700;">Resumen Médico de Atención</span>
-  </div>
-  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-    <button type="button" id="btnAiRm" style="background:#059669;color:#fff;">Sintetizar con IA</button>
-    <button type="button" id="btnEditRm" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;">Editar en app</button>
-    <button type="button" id="btnPrintRm" style="background:#0284c7;color:#fff;">Imprimir</button>
-    <button type="button" id="btnCloseRm" style="background:#334155;color:#f1f5f9;">Cerrar</button>
-  </div>
-</div>
-<div class="doc-container">
-  <div class="as-header">
-    <div style="display:flex;align-items:center;gap:12px;">
-      ${logoBlock}
-      <div>
-        <h2>RESUMEN MÉDICO DE ATENCIÓN</h2>
-        <p>${escapeHtmlLocal(brand.name)}${brand.tagline ? ' — ' + escapeHtmlLocal(brand.tagline) : ''}</p>
-      </div>
-    </div>
-    ${brand.clues ? '<div style="font-size:9px;color:#64748b;font-weight:700;">CLUES: ' + escapeHtmlLocal(brand.clues) + '</div>' : ''}
-  </div>
-  <div class="as-sec">1. IDENTIFICACIÓN DEL PACIENTE</div>
-  <div class="as-grid">
-    <div class="as-field"><label>Nombre completo</label><div class="val">${escapeHtmlLocal(meta.nombre)}</div></div>
-    <div class="as-field"><label>Edad</label><div class="val">${escapeHtmlLocal(meta.edad)} años</div></div>
-    <div class="as-field"><label>Fecha de atención</label><div class="val">${escapeHtmlLocal(meta.fechaAt)}</div></div>
-  </div>
-  <div class="as-sec">2. SÍNTESIS CLÍNICA Y EVOLUCIÓN</div>
-  <div id="rm_preview_body" class="as-block-body">${bodyHtml}</div>
-  ${signBlock}
-  <div class="as-footer">
-    <strong style="text-transform:uppercase;">${escapeHtmlLocal(brand.name || 'MediSwift Clinical Platform')}</strong>
-    <div style="font-size:9px;color:#64748b;margin-top:2px;">${footerAddr ? escapeHtmlLocal(footerAddr) : ''}</div>
-  </div>
-</div>
-<script>
-  window.__applyResumenText = function(t) {
-    var el = document.getElementById('rm_preview_body');
-    if (!el || t == null) return;
-    var raw = String(t);
-    if (/<[a-z][\\s\\S]*>/i.test(raw)) {
-      el.innerHTML = '<div class="rm-prose">' + raw + '</div>';
-      return;
-    }
-    var parts = raw.split(/\\n\\s*\\n/).map(function(s){ return s.trim(); }).filter(Boolean);
-    if (!parts.length) parts = [raw];
-    el.innerHTML = parts.map(function(p, i) {
-      var esc = String(p).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-      return '<p class="prose"' + (i === 0 ? ' style="text-indent:0"' : '') + '>' + esc + '</p>';
-    }).join('');
-  };
-  document.getElementById('btnPrintRm').onclick = function(){ window.print(); };
-  document.getElementById('btnCloseRm').onclick = function(){ window.close(); };
-  document.getElementById('btnAiRm').onclick = async function(){
-    var b = document.getElementById('btnAiRm');
-    b.disabled = true; b.textContent = 'Sintetizando…';
-    try {
-      if (window.opener && typeof window.opener.sintetizarResumenIa === 'function') {
-        var txt = await window.opener.sintetizarResumenIa();
-        if (txt) window.__applyResumenText(txt);
-      } else {
-        alert('Vuelva a la app principal para sintetizar.');
-      }
-    } catch (e) { alert('Error: ' + (e.message || e)); }
-    b.disabled = false; b.textContent = 'Sintetizar con IA';
-  };
-  document.getElementById('btnEditRm').onclick = function(){
-    if (window.opener && typeof window.opener.abrirEditorResumen === 'function') {
-      window.opener.focus();
-      window.opener.abrirEditorResumen('auto');
-    }
-  };
-</script>
-</body></html>`;
+    const toolbarHtml = [
+      '<div class="bar no-print" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:8px;margin:12px auto 14px;max-width:820px;box-shadow:0 4px 14px rgba(0,0,0,0.28);font-family:\'Segoe UI\',-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">',
+      '  <div style="display:flex;align-items:center;gap:10px;">',
+      '    <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>',
+      '    <span style="font-size:12.5px;font-weight:700;">Resumen Médico</span>',
+      '  </div>',
+      '  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">',
+      '    <button type="button" id="btnAiRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#059669;color:#fff;">Sintetizar con IA</button>',
+      '    <button type="button" id="btnEditRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;">Editar en app</button>',
+      '    <button type="button" id="btnPrintRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#0284c7;color:#fff;">Imprimir</button>',
+      '    <button type="button" id="btnCloseRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#334155;color:#f1f5f9;">Cerrar</button>',
+      '  </div>',
+      '</div>'
+    ].join('\n');
+
+    const resumenSections = fmt
+      ? (
+        fmt.buildSectionBoxHtml('RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN', bodyHtml, { id: 'rm_preview_body', justify: true }) +
+        fmt.buildSectionBoxHtml('DIAGNÓSTICO(S) CLÍNICO(S)', escapeHtmlLocal(meta.dx || '—'), { id: 'rm_preview_dx' })
+      )
+      : (
+        '<div class="as-sec">RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN</div><div id="rm_preview_body" class="as-block-body prose-justify">' + bodyHtml + '</div>' +
+        '<div class="as-sec">DIAGNÓSTICO(S) CLÍNICO(S)</div><div id="rm_preview_dx" class="as-block-body">' + escapeHtmlLocal(meta.dx || '—') + '</div>'
+      );
+
+    const previewScripts = [
+      '<script>',
+      '  window.__applyResumenText = function(t) {',
+      '    var el = document.getElementById("rm_preview_body");',
+      '    if (!el || t == null) return;',
+      '    var raw = String(t);',
+      '    if (/<[a-z][\\s\\S]*>/i.test(raw)) {',
+      '      el.innerHTML = \'<div class="rm-prose">\' + raw + \'</div>\';',
+      '      return;',
+      '    }',
+      '    var parts = raw.split(/\\n\\s*\\n/).map(function(s){ return s.trim(); }).filter(Boolean);',
+      '    if (!parts.length) parts = [raw];',
+      '    el.innerHTML = parts.map(function(p) {',
+      '      var esc = String(p).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");',
+      '      return \'<p class="prose" style="text-indent:0">\' + esc + \'</p>\';',
+      '    }).join("");',
+      '  };',
+      '  window.__applyResumenDx = function(dx) {',
+      '    var el = document.getElementById("rm_preview_dx");',
+      '    if (el) el.textContent = (dx && String(dx).trim()) ? String(dx).trim() : "—";',
+      '  };',
+      '  document.getElementById("btnPrintRm").onclick = function(){ window.print(); };',
+      '  document.getElementById("btnCloseRm").onclick = function(){ window.close(); };',
+      '  document.getElementById("btnAiRm").onclick = async function(){',
+      '    var b = document.getElementById("btnAiRm");',
+      '    b.disabled = true; b.textContent = "Sintetizando…";',
+      '    try {',
+      '      if (window.opener && typeof window.opener.sintetizarResumenIa === "function") {',
+      '        var txt = await window.opener.sintetizarResumenIa();',
+      '        if (txt) window.__applyResumenText(txt);',
+      '      } else {',
+      '        alert("Vuelva a la app principal para sintetizar.");',
+      '      }',
+      '    } catch (e) { alert("Error: " + (e.message || e)); }',
+      '    b.disabled = false; b.textContent = "Sintetizar con IA";',
+      '  };',
+      '  document.getElementById("btnEditRm").onclick = function(){',
+      '    if (window.opener && typeof window.opener.abrirEditorResumen === "function") {',
+      '      window.opener.focus();',
+      '      window.opener.abrirEditorResumen("auto");',
+      '    }',
+      '  };',
+      '</script>'
+    ].join('\n');
+
+    const html = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: 'RESUMEN MÉDICO',
+        pageTitle: 'Resumen médico — ' + meta.nombre,
+        brand: {
+          hospitalName: brand.name,
+          hospitalSubtitle: brand.tagline,
+          logoUrl: logoSrc,
+          phone: brand.phone,
+          address: brand.address,
+          accentColor: accentColor
+        },
+        logoUrl: logoSrc,
+        accentColor: accentColor,
+        patient: meta.patient,
+        patientMeta: {
+          folio: meta.folio,
+          fecha: meta.fecha,
+          hora: meta.hora,
+          edad: meta.edad,
+          sexo: meta.sexo,
+          cama: meta.cama
+        },
+        bodyHtml: resumenSections,
+        doctors: meta.medNombre ? [{
+          nombre: meta.medNombre,
+          cedula: meta.medCed,
+          especialidad: meta.medEsp,
+          rol: 'Médico Solicitante / Tratante'
+        }] : [],
+        toolbarHtml: toolbarHtml,
+        scriptsHtml: previewScripts
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Resumen médico</title></head><body>' + toolbarHtml + '<div class="doc-container">' + resumenSections + '</div>' + previewScripts + '</body></html>');
 
     w.document.open();
     w.document.write(html);
@@ -933,8 +989,7 @@
   function downloadResumenPdf(paragraphs, texto) {
     const meta = metaResumenPaciente();
     const nombre = meta.nombre;
-    const edad = meta.edad;
-    const fechaAt = meta.fechaAt;
+    const fmt = global.AcheClinicalFormat;
     const medNombre = meta.medNombre;
     const medCed = meta.medCed;
     const medEsp = meta.medEsp;
@@ -954,28 +1009,49 @@
       const brand = resolveResumenBrand();
       const accent = brand.accentColor || '#1F4E79';
       const logoExport = brand.logoUrl || (document.getElementById('rm_logo') && document.getElementById('rm_logo').src) || '';
-      const footerExport = [brand.address, brand.phone ? ('Tel. ' + brand.phone) : ''].filter(Boolean).join(' · ');
-      target.innerHTML =
-        '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Arial,sans-serif;color:#0f172a;font-size:11.5px;line-height:1.45;">' +
-        '<div style="border-bottom:2px solid ' + accent + ';padding-bottom:8px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
-        '<div style="display:flex;align-items:center;gap:12px;">' +
-        (logoExport ? '<img src="' + logoExport + '" alt="Logo" style="height:60px;width:auto;object-fit:contain;background:transparent;">' : '') +
-        '<div><div style="color:' + accent + ';font-size:15px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">RESUMEN MÉDICO DE ATENCIÓN</div>' +
-        '<div style="color:#555;font-size:10px;font-weight:600;margin-top:2px;">' + escapeHtmlLocal(brand.name) + '</div></div></div></div>' +
-        '<div style="background:' + accent + ';color:#fff;font-weight:700;font-size:10px;padding:4px 8px;text-transform:uppercase;">1. IDENTIFICACIÓN DEL PACIENTE</div>' +
-        '<div style="display:grid;grid-template-columns:2fr 1fr 1fr;border:1px solid ' + accent + ';border-top:none;">' +
-        '<div style="border-right:1px solid #bcd;"><div style="background:#D6E3F0;font-weight:700;font-size:8.5px;padding:2.5px 6px;color:#1a3a5c;text-transform:uppercase;">Nombre completo</div><div style="padding:4px 6px;font-weight:600;">' + escapeHtmlLocal(nombre) + '</div></div>' +
-        '<div style="border-right:1px solid #bcd;"><div style="background:#D6E3F0;font-weight:700;font-size:8.5px;padding:2.5px 6px;color:#1a3a5c;text-transform:uppercase;">Edad</div><div style="padding:4px 6px;font-weight:600;">' + escapeHtmlLocal(edad) + ' años</div></div>' +
-        '<div><div style="background:#D6E3F0;font-weight:700;font-size:8.5px;padding:2.5px 6px;color:#1a3a5c;text-transform:uppercase;">Fecha de atención</div><div style="padding:4px 6px;font-weight:600;">' + escapeHtmlLocal(fechaAt) + '</div></div></div>' +
-        '<div style="background:' + accent + ';color:#fff;font-weight:700;font-size:10px;padding:4px 8px;margin-top:8px;text-transform:uppercase;">2. SÍNTESIS CLÍNICA Y EVOLUCIÓN</div>' +
-        '<div style="border:1px solid ' + accent + ';border-top:none;padding:10px 12px;text-align:justify;">' +
-        resumenExportBodyHtml(texto) + '</div>' +
-        (medNombre
-          ? ('<div style="margin-top:28px;text-align:center;"><div style="border-top:1.5px solid ' + accent + ';width:250px;margin:0 auto;padding-top:5px;">' +
-            '<div style="font-weight:800;font-size:11px;">' + escapeHtmlLocal(medNombre) + '</div>' +
-            '<div style="font-size:9px;color:#475569;margin-top:2px;">' + (medCed ? 'Cédula Profesional: ' + escapeHtmlLocal(medCed) + ' · ' : '') + escapeHtmlLocal(medEsp) + '</div></div></div>')
-          : '') +
-        '<div style="margin-top:18px;padding-top:8px;border-top:1.5px solid ' + accent + ';text-align:center;font-size:9px;color:#475569;"><strong>' + escapeHtmlLocal(brand.name) + '</strong>' + (footerExport ? ' · ' + escapeHtmlLocal(footerExport) : '') + '</div></div>';
+      const bodySection = fmt
+        ? (
+          fmt.buildSectionBoxHtml('RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN', resumenExportBodyHtml(texto), { justify: true }) +
+          fmt.buildSectionBoxHtml('DIAGNÓSTICO(S) CLÍNICO(S)', escapeHtmlLocal(meta.dx || '—'))
+        )
+        : (
+          '<div class="as-sec">RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN</div><div class="as-block-body prose-justify">' + resumenExportBodyHtml(texto) + '</div>' +
+          '<div class="as-sec">DIAGNÓSTICO(S) CLÍNICO(S)</div><div class="as-block-body">' + escapeHtmlLocal(meta.dx || '—') + '</div>'
+        );
+
+      target.innerHTML = fmt
+        ? ('<style>' + fmt.buildCss(accent, '.doc-container{box-shadow:none;margin:0;padding:0;}') + '</style>' +
+          fmt.renderOfficialDocumentHtml({
+            innerOnly: true,
+            title: 'RESUMEN MÉDICO',
+            brand: {
+              hospitalName: brand.name,
+              hospitalSubtitle: brand.tagline,
+              logoUrl: logoExport,
+              phone: brand.phone,
+              address: brand.address,
+              accentColor: accent
+            },
+            logoUrl: logoExport,
+            accentColor: accent,
+            patient: meta.patient,
+            patientMeta: {
+              folio: meta.folio,
+              fecha: meta.fecha,
+              hora: meta.hora,
+              edad: meta.edad,
+              sexo: meta.sexo,
+              cama: meta.cama
+            },
+            bodyHtml: bodySection,
+            doctors: medNombre ? [{
+              nombre: medNombre,
+              cedula: medCed,
+              especialidad: medEsp,
+              rol: 'Médico Solicitante / Tratante'
+            }] : []
+          }))
+        : bodySection;
     }
     if (host) host.hidden = false;
 
@@ -1006,10 +1082,10 @@
             edad: data.edad || '',
             genero: data.genero || '',
             aseguradora: data.expediente || '',
-            dx: (data.dx || data.ne_dx || '').slice(0, 120),
+            dx: (meta.dx || data.dx || data.ne_dx || '').slice(0, 120),
             tipo: 'Resumen',
             patientKey: typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(nombreP) : nombreP,
-            data: Object.assign({}, data, { _doc_tipo: 'resumen_medico', rm_texto: texto })
+            data: Object.assign({}, data, { _doc_tipo: 'resumen_medico', rm_texto: texto, rm_dx: meta.dx || data.rm_dx || '' })
           };
           let hist = global.getHistorial();
           hist.unshift(entry);

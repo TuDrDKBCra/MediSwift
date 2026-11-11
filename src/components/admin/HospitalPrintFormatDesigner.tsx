@@ -240,7 +240,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
     ${currentDoc.body}
   </div>
   <div class="sig-area">
-    <div class="sig-line">Dr. Médico Especialista Tratante</div>
+    <div class="sig-line">Nombre del Médico</div>
     <div class="sig-sub">Céd. Prof. 8493021 · Firma Autógrafa / Electrónica</div>
   </div>
   ${footerHtml}
@@ -475,7 +475,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
               {/* Selector de Color de Acento Institucional */}
               <div>
                 <label className={`block text-xs font-bold mb-2 ${theme.text}`}>
-                  Color de Acento para Impresión (Plecas, plecas y bordes)
+                  Color de Acento para Impresión
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
                   {PRESET_ACCENT_COLORS.map((col) => (
@@ -630,44 +630,17 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
             </div>
           )}
 
-          {/* TAB 2: DIGITALIZADOR DE FORMATOS DE CLIENTES */}
+          {/* TAB 2: PAPELERÍA PREIMPRESA Y PLANTILLA */}
           {designerTab === 'digitalizador' && (
             <div className={`p-5 rounded-3xl border shadow-sm space-y-5 ${theme.panel}`}>
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-500" />
                 <div>
                   <h3 className={`text-sm font-black uppercase ${theme.text}`}>
-                    Asistente para Digitalizar Formatos de Clientes
+                    Papelería preimpresa y respaldo de plantilla
                   </h3>
                   <p className={`text-xs ${theme.muted}`}>
-                    ¿Un hospital te entregó su papelería o formato en papel/PDF? Sigue estos 3 sencillos pasos:
-                  </p>
-                </div>
-              </div>
-
-              {/* Guía Explicativa de 3 Pasos */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 space-y-1.5">
-                  <span className="w-5 h-5 rounded-full bg-[#0B2F64] text-white flex items-center justify-center font-bold text-[10px]">1</span>
-                  <div className="font-bold text-blue-950 dark:text-blue-100">¿Hojas en blanco o Papel Pre-impreso?</div>
-                  <p className="text-[11px] text-blue-800 dark:text-blue-300">
-                    Si el hospital ya mandó imprimir sus hojas en imprenta, activa abajo <strong>&quot;Papel Pre-impreso Físico&quot;</strong> para que MediSwift no duplique el logotipo.
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5">
-                  <span className="w-5 h-5 rounded-full bg-amber-600 text-white flex items-center justify-center font-bold text-[10px]">2</span>
-                  <div className="font-bold text-amber-950 dark:text-amber-100">Calibrar Margen Superior (mm)</div>
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300">
-                    Usa el deslizador de milímetros para bajar o subir el texto clínico y hacerlo coincidir exactamente con el membrete físico.
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-1.5">
-                  <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-[10px]">3</span>
-                  <div className="font-bold text-emerald-950 dark:text-emerald-100">Exportar e Importar JSON</div>
-                  <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
-                    Descarga el archivo <code>.json</code> del diseño digitalizado para guardarlo de respaldo o transferirlo a otra sede con un solo clic.
+                    Configuración de margen superior para hojas preimpresas y exportación JSON.
                   </p>
                 </div>
               </div>
@@ -725,7 +698,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                       className="w-full accent-[#0B2F64] cursor-pointer"
                     />
                     <p className="text-[10px] text-slate-500">
-                      Mide con una regla la altura del encabezado impreso de su papelería física (usualmente entre 30 y 45 mm).
+                      Altura reservada del membrete físico (30–45 mm habituales).
                     </p>
                   </div>
                 )}
@@ -750,12 +723,9 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                 <div className="flex items-center gap-3">
                   <label className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-800 dark:text-white text-xs font-bold border border-slate-300 dark:border-slate-600 flex items-center gap-1.5 cursor-pointer shadow-xs">
                     <Upload className="w-4 h-4 text-slate-600 dark:text-slate-300" />
-                    <span>Cargar Foto / Escaneo de Formato del Cliente</span>
+                    <span>Cargar formato de referencia</span>
                     <input type="file" accept="image/*" onChange={handleClientSampleUpload} className="hidden" />
                   </label>
-                  <span className="text-[11px] text-slate-400">
-                    Permite tener a la vista el formato real para calibrar el diseño.
-                  </span>
                 </div>
                 {clientSampleImage && (
                   <div className="mt-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 max-h-48 overflow-hidden flex items-center justify-center">
@@ -1107,7 +1077,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
             {/* SELLO Y FIRMA SIMULADA */}
             <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between gap-2 text-[9.5px]">
               <div>
-                <strong className="block text-slate-800">Dr. Médico Especialista</strong>
+                <strong className="block text-slate-800">Nombre del Médico</strong>
                 <span className="text-slate-500">Céd. Prof. 849302 · Especialidad</span>
                 {config.showDigitalSeal && (
                   <div

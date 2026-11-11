@@ -391,9 +391,9 @@ export function printAcheSwiftNotaEvolucion(
     acheData,
     profile,
   });
-  const medNombre = docFirmante.nombre;
-  const medCedula = docFirmante.cedula;
-  const medEspecialidad = docFirmante.especialidad && docFirmante.especialidad !== 'Medicina General' ? docFirmante.especialidad : 'Medicina General';
+  const medNombre = docFirmante.nombre || '—';
+  const medCedula = docFirmante.cedula || '—';
+  const medEspecialidad = docFirmante.especialidad || '—';
   const medUniversidad = docFirmante.universidad;
   const medFecha = docFirmante.fecha;
   

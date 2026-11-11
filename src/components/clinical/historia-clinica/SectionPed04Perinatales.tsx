@@ -12,7 +12,7 @@ export const SectionPed04Perinatales: React.FC<BaseSectionProps> = ({
     <div className="as-section-group" id="sec-ped-perinatales">
       <div className="as-sec">4. ANTECEDENTES PERINATALES</div>
       <div className="as-sub text-[11px] text-[#1e3a8a] font-semibold px-2 py-0.5 bg-sky-50/50 border-b border-slate-200">
-        Relevantes en pediatría (gestación, parto, periodo neonatal)
+        Gestación, parto y periodo neonatal
       </div>
 
       <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">

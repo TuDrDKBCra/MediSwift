@@ -163,7 +163,7 @@ class ResponsiveScaffold extends StatelessWidget {
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Sincronización 1:1 Activa (Ache-Swift)',
+                              'Sincronización activa',
                               style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -219,7 +219,7 @@ class ResponsiveScaffold extends StatelessWidget {
               Icon(Icons.cloud_done, size: 12, color: Color(0xFF10B981)),
               SizedBox(width: 4),
               Text(
-                '1:1',
+                'En línea',
                 style: TextStyle(fontSize: 10, color: Color(0xFF10B981), fontWeight: FontWeight.w800),
               ),
             ],

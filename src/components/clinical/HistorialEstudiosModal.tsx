@@ -51,8 +51,8 @@ export function HistorialEstudiosModal({
         items: req.parametricData,
         studyName: req.studies?.[0] || 'Laboratorio Clínico',
         notes: req.notes,
-        chemicalSigner: req.completedBy || 'Q.F.B. Responsable',
-        physicianName: req.requestedBy || 'Médico Tratante',
+        chemicalSigner: req.completedBy || '',
+        physicianName: req.requestedBy || '',
         isExternal: req.isExternal,
         externalLabName: req.externalInstitution,
       });

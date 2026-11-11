@@ -274,7 +274,7 @@ function Signs({
       })
     : null;
 
-  const doctorName = doc?.nombre && doc.nombre !== 'Médico Tratante' ? doc.nombre : (profile?.nombre || doc?.nombre || 'Médico Tratante');
+  const doctorName = doc?.nombre || profile?.nombre || '';
   const doctorCedula = doc?.cedula && doc.cedula !== '—' ? doc.cedula : profile?.cedulaProfesional;
 
   return (
@@ -452,7 +452,7 @@ function NomSigns({
       })
     : null;
 
-  const doctorName = doc?.nombre && doc.nombre !== 'Médico Tratante' ? doc.nombre : (profile?.nombre || doc?.nombre || 'Médico Tratante');
+  const doctorName = doc?.nombre || profile?.nombre || '';
   const doctorCedula = doc?.cedula && doc.cedula !== '—' ? doc.cedula : profile?.cedulaProfesional;
 
   return (

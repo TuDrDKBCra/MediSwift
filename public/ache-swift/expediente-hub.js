@@ -802,10 +802,31 @@
     panel.id = 'doc_consent';
     panel.className = 'doc-panel';
     panel.setAttribute('hidden', '');
+    let brandObj = { name: 'MediSwift Clinical Platform', tagline: '', logoUrl: './logo-mediswift.png', phone: '', address: '' };
+    try {
+      if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
+        const inst = global.AcheInstituciones.getActive();
+        if (inst) {
+          let t = String(inst.tagline || '').trim();
+          if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(t)) t = '';
+          brandObj = { name: inst.name || brandObj.name, tagline: t, logoUrl: inst.logoUrl || brandObj.logoUrl, phone: inst.phone || '', address: inst.address || '' };
+        }
+      }
+    } catch (e) {}
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const cleanAddr = String(brandObj.address || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
+    const phonePart = brandObj.phone ? (/^tel\.?\b/i.test(brandObj.phone) ? brandObj.phone : ('Tel. ' + brandObj.phone)) : '';
+    const contactLine = [phonePart, cleanAddr].filter(Boolean).join(' · ');
+    const subLine = brandObj.name + (brandObj.tagline ? (' — ' + brandObj.tagline) : '');
+
     panel.innerHTML =
-      '<div class="sec">CONSENTIMIENTO INFORMADO</div>' +
-      '<div class="sub">Documento con espacios de firma</div>' +
-      '<div class="grid g2" style="margin-bottom:12px;">' +
+      '<div class="header">' +
+      '<div class="logo-box"><img src="' + esc(brandObj.logoUrl) + '" alt="Logo ' + esc(brandObj.name) + '"></div>' +
+      '<div class="header-center"><h2>CONSENTIMIENTO INFORMADO</h2><p class="header-sub">' + esc(subLine) + '</p></div>' +
+      '<div class="header-spacer"></div>' +
+      '</div>' +
+      '<div class="sec">IDENTIFICACIÓN DEL PACIENTE</div>' +
+      '<div class="grid g2" style="margin-bottom:0;">' +
       '<div class="field"><label>Tipo de consentimiento</label>' +
       '<select name="ci_tipo">' +
       '<option value="consent_proc">Procedimiento</option>' +
@@ -834,7 +855,7 @@
       'Declaro que he recibido explicación clara y comprensible sobre el procedimiento, sus riesgos, beneficios y alternativas; he podido formular preguntas y otorgo mi consentimiento de manera libre e informada.' +
       '</textarea></div>' +
       '<div class="sec">FIRMAS</div>' +
-      '<div class="firma-box">' +
+      '<div class="firma-box consent-firma-box">' +
       '<div>' +
       '<h4>PACIENTE O REPRESENTANTE</h4>' +
       '<label style="font-size:10px;font-weight:700;">Nombre</label>' +
@@ -856,7 +877,11 @@
       '</div>' +
       '<div class="field full" style="margin-top:10px;"><label>Testigo (opcional)</label>' +
       '<input name="ci_testigo" type="text" placeholder=""></div>' +
-      '';
+      '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;">' +
+      '<div style="font-size:10.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc(brandObj.name.toUpperCase()) + '</div>' +
+      (brandObj.tagline ? '<div style="font-size:9.5px;font-weight:700;color:#0f172a;margin-top:1px;">' + esc(brandObj.tagline) + '</div>' : '') +
+      (contactLine ? '<div style="font-size:8.5px;color:#64748b;margin-top:3px;">' + esc(contactLine) + '</div>' : '') +
+      '</div>';
     printArea.appendChild(panel);
     return panel;
   }

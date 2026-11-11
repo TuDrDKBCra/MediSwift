@@ -94,10 +94,10 @@ export function InterpretacionImagenModal({
       setConclusion('');
       const defaultName = profile?.nombre
         ? `Dr(a). ${profile.nombre}`
-        : 'Dr. Médico Radiólogo Certificado';
+        : '';
       setRadiologoNombre(defaultName);
       setRadiologoCedula(profile?.cedulaProfesional || '');
-      setRadiologoEspecialidad('Radiología e Imagen');
+      setRadiologoEspecialidad(profile?.especialidad || '');
     }
   }, [request, defaultStudy, profile]);
 
@@ -114,7 +114,7 @@ export function InterpretacionImagenModal({
     tecnica: tecnica.trim(),
     hallazgos: hallazgos.trim(),
     conclusion: conclusion.trim(),
-    radiologoNombre: radiologoNombre.trim() || 'Médico Radiólogo',
+    radiologoNombre: radiologoNombre.trim(),
     radiologoCedula: radiologoCedula.trim(),
     radiologoEspecialidad: radiologoEspecialidad.trim(),
     fechaInterpretacion: new Date().toISOString(),
@@ -143,7 +143,7 @@ export function InterpretacionImagenModal({
         request: request || undefined,
         interpretation: interp,
         studyName: interp.estudio,
-        physicianName: request?.requestedBy || 'Médico Tratante',
+        physicianName: request?.requestedBy || '—',
         isExternal: request?.isExternal,
         externalLabName: request?.externalInstitution,
       });

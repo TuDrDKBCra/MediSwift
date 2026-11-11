@@ -330,9 +330,9 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             </div>
           )}
 
-          {/* MediSwift oficial en el interior del login */}
+          {/* MediSwift oficial en el interior del login (siempre el logotipo con letras completas) */}
           <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center">
-            <MediSwiftLogo height={22} onDark />
+            <MediSwiftLogo height={26} onDark variant="full" alt="MediSwift Clinical Platform" />
           </div>
         </div>
       </main>
@@ -341,7 +341,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
       <footer className="w-full max-w-md pb-2 text-center text-[11px] text-slate-400 space-y-1">
         <p className="flex items-center justify-center gap-1.5 font-medium">
           <Shield className="w-3.5 h-3.5 text-blue-400" />
-          Sistema seguro para Urgencias y Hospitalización · Expediente Clínico Oficial
+          Sistema seguro para Urgencias y Hospitalización
         </p>
       </footer>
     </div>

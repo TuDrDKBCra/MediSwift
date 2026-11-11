@@ -155,7 +155,7 @@ class _MediSwiftHomeScreenState extends State<MediSwiftHomeScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Paciente ingresado y sincronizado 1:1 (Folio: ${newPatient.id})'),
+          content: Text('Paciente ingresado (Folio: ${newPatient.id})'),
           backgroundColor: const Color(0xFF10B981),
         ),
       );

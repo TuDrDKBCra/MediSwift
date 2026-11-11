@@ -50,7 +50,7 @@ class FichaIdentificacionSection extends StatelessWidget {
                   ], cols),
                   const Divider(height: 1, color: Color(0xFFE2E8F0)),
                   _buildRow([
-                    _FieldData('ALERGIAS (LISTA)', 'Negadas (Interrogadas y no referidas)'),
+                    _FieldData('ALERGIAS', 'Negadas (Interrogadas y no referidas)'),
                     _FieldData('MODALIDAD', patient.esAmbulatorio ? 'Ambulatorio' : 'Hospitalizado'),
                     _FieldData('UBICACIÓN ACTUAL', patient.habitacionOCama),
                   ], cols),

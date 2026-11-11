@@ -90,14 +90,14 @@ export const Cie11WhoModal: React.FC<Cie11WhoModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-sky-900 uppercase tracking-wide flex items-center gap-1.5">
                 <BookOpen className="w-4 h-4 text-sky-600" />
-                Paso 1: Consultar en la OMS
+                Consulta OMS
               </span>
               <span className="text-[11px] text-sky-700 bg-sky-100 px-2 py-0.5 rounded font-mono">
                 icd.who.int
               </span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Consulte el navegador web interactivo de la OMS con más de 35,000 entidades, subtipos clínicos y códigos poscoordinados en español:
+              Catálogo oficial CIE-11 (icd.who.int).
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
@@ -130,7 +130,7 @@ export const Cie11WhoModal: React.FC<Cie11WhoModalProps> = ({
           {/* Bloque 2: Registro directo */}
           <div className="space-y-3">
             <span className="text-xs font-semibold text-slate-700 uppercase tracking-wide block">
-              Paso 2: Registrar diagnóstico seleccionado
+              Registro de diagnóstico
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-1">

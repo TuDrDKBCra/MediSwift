@@ -1212,7 +1212,7 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
                 ? 'bg-amber-400 text-slate-950 font-bold shadow-xs'
                 : 'text-slate-300 hover:bg-slate-800 hover:text-white'
             }`}
-            title="Medición del Índice Cardiotorácico (Paso 1: Diámetro cardiaco, Paso 2: Diámetro torácico)"
+            title="Medición del Índice Cardiotorácico (Diámetro cardiaco / Diámetro torácico)"
           >
             <Heart className="w-3.5 h-3.5" />
             <span>Medir ICT</span>

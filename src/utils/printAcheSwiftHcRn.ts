@@ -349,9 +349,9 @@ export function printAcheSwiftHcRn(
     acheData,
     profile,
   });
-  const medNombre = docFirmante.nombre;
-  const medCedula = docFirmante.cedula;
-  const medEspecialidad = docFirmante.especialidad && docFirmante.especialidad !== 'Medicina General' ? docFirmante.especialidad : 'Pediatría / Neonatología';
+  const medNombre = docFirmante.nombre || '—';
+  const medCedula = docFirmante.cedula || '—';
+  const medEspecialidad = docFirmante.especialidad || '—';
   const medUniversidad = docFirmante.universidad;
   const medFecha = docFirmante.fecha;
   
@@ -392,7 +392,6 @@ export function printAcheSwiftHcRn(
         ${!b.isPreprinted ? `<div style="font-size:10px;color:#475569;font-weight:700;margin-top:2px;">${escapeHtml(b.name)}${b.clues ? ` · CLUES: ${escapeHtml(b.clues)}` : ''}</div>` : ''}
       </div>
     </div>
-    <div class="sub" style="margin:-4px 0 10px;color:#0f766e;font-weight:600;">Atención del RN (valoración, APGAR, tamiz, lactancia)</div>
 
     <div class="sec">1. FICHA DE IDENTIFICACIÓN</div>
     <div class="grid g3">
@@ -435,7 +434,7 @@ export function printAcheSwiftHcRn(
     </div>
 
     <div class="sec">3. VALORACIÓN INMEDIATA DEL RN</div>
-    <div class="sub">APGAR y dificultad respiratoria (Silverman-Andersen)</div>
+    <div class="sub">APGAR y valoración respiratoria (Silverman-Andersen)</div>
     <div class="grid g3">
       ${renderField('APGAR 1 min', acheData.rn_apgar1)}
       ${renderField('APGAR 5 min', acheData.rn_apgar5)}

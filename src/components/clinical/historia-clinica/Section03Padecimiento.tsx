@@ -11,10 +11,6 @@ export const Section03Padecimiento: React.FC<BaseSectionProps> = ({
   return (
     <div className="as-section-group" id="sec-padecimiento">
       <div className="as-sec">3. PADECIMIENTO ACTUAL (Principio y Evolución)</div>
-      <div className="as-sub">
-        Incluir: inicio, evolución cronológica, características, tratamientos previos
-        (convencionales / alternativos / tradicionales)
-      </div>
       <div className="as-grid border-t-0">
         <AcheField
           full

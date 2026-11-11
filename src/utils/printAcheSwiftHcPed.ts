@@ -355,9 +355,9 @@ export function printAcheSwiftHcPed(
     acheData,
     profile,
   });
-  const medNombre = docFirmante.nombre;
-  const medCedula = docFirmante.cedula;
-  const medEspecialidad = docFirmante.especialidad && docFirmante.especialidad !== 'Medicina General' ? docFirmante.especialidad : 'Pediatría';
+  const medNombre = docFirmante.nombre || '—';
+  const medCedula = docFirmante.cedula || '—';
+  const medEspecialidad = docFirmante.especialidad || '—';
   const medUniversidad = docFirmante.universidad;
   const medFecha = docFirmante.fecha;
   
@@ -423,7 +423,6 @@ export function printAcheSwiftHcPed(
         ${!b.isPreprinted ? `<div style="font-size:10px;color:#475569;font-weight:700;margin-top:2px;">${escapeHtml(b.name)}${b.clues ? ` · CLUES: ${escapeHtml(b.clues)}` : ''}</div>` : ''}
       </div>
     </div>
-    <div class="sub" style="margin:-4px 0 10px;color:#1e3a8a;font-weight:600;">Adaptación pediátrica (perinatal, vacunas, crecimiento y desarrollo)</div>
 
     <div class="sec">1. FICHA DE IDENTIFICACIÓN</div>
     <div class="grid g3">
@@ -451,11 +450,10 @@ export function printAcheSwiftHcPed(
     <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.motivo as string) || '')}</div></div></div>
 
     <div class="sec">3. PADECIMIENTO ACTUAL</div>
-    <div class="sub">Inicio, evolución, tratamientos previos, inmunizaciones recientes, exposiciones</div>
     <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.padecimiento as string) || nota.padecimientoActual || '')}</div></div></div>
 
     <div class="sec">4. ANTECEDENTES PERINATALES</div>
-    <div class="sub">Relevantes en pediatría (gestación, parto, periodo neonatal)</div>
+    <div class="sub">Gestación, parto y periodo neonatal</div>
     <div class="grid g3">
       ${renderField('Gesta / Para / Abortos / Cesáreas', acheData.ped_gesta)}
       ${renderField('Control prenatal', acheData.ped_cpn)}
@@ -498,7 +496,7 @@ export function printAcheSwiftHcPed(
     </div>
 
     <div class="sec">9. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>
-    <div class="sub">Signos vitales y somatometría (percentiles según curvas oficiales / OMS-CDC según uso local)</div>
+    <div class="sub">Signos vitales y somatometría</div>
     <div class="grid g4">
       ${renderField('Peso (kg)', peso)}
       ${renderField('Talla / Longitud (cm)', talla)}

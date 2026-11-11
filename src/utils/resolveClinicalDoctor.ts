@@ -103,13 +103,8 @@ export function resolveClinicalDoctor(opts: {
       nombre = profile.nombre;
       if (!cedula && profile.cedulaProfesional) cedula = profile.cedulaProfesional;
       if (!especialidad && profile.especialidad) especialidad = profile.especialidad;
-    } else {
-      nombre = 'Médico Tratante';
     }
   }
-
-  if (!cedula) cedula = '—';
-  if (!especialidad) especialidad = 'Medicina General';
 
   const fecha = patient.notaFirma?.at
     ? new Date(patient.notaFirma.at).toLocaleString('es-MX')

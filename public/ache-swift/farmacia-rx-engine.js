@@ -318,7 +318,7 @@
     metadata = metadata || {};
     var patientId = metadata.patientId || (global.selectedPatientKey || '');
     var patientNombre = metadata.patientNombre || (typeof global.nombreCompletoDesdeForm === 'function' ? global.nombreCompletoDesdeForm() : '');
-    var medico = metadata.medico || (document.querySelector('[name="med_nombre"]')?.value || 'Médico tratante');
+    var medico = (metadata.medico || (document.querySelector('[name="med_nombre"]') && document.querySelector('[name="med_nombre"]').value) || '').trim();
 
     var deductedCount = 0;
     var outOfStockWarnings = [];
@@ -407,7 +407,7 @@
               patientNombre: String(patientNombre || 'Paciente'),
               area: 'consulta',
               items: phItems,
-              requestedBy: String(medico || 'Médico Tratante'),
+              requestedBy: medico ? String(medico) : '',
               requestedByUid: (fb.auth && fb.auth.currentUser && fb.auth.currentUser.uid) || 'ache-swift',
               requesterRole: 'medico',
               status: deductedCount > 0 && outOfStockWarnings.length === 0 ? 'despachado' : 'pendiente',

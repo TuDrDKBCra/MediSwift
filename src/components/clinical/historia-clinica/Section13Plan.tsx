@@ -21,9 +21,6 @@ export const Section13Plan: React.FC<BaseSectionProps> = ({
   return (
     <div className="as-section-group" id="sec-13">
       <div className="as-sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
-      <div className="as-sub">
-        Farmacológico + no farmacológico + interconsultas + estudios + recomendaciones + cita de control
-      </div>
 
       {/* Detector en vivo de Alergias Cruzadas e Interacciones Medicamentosas */}
       {!printPreviewMode && safetyAlerts.length > 0 && (

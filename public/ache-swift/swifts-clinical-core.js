@@ -327,7 +327,8 @@
 
       for (var k = 0; k < customTokens.length; k++) {
         var token = customTokens[k];
-        var tokenRx = new RegExp('\\b' + token, 'i');
+        var safeToken = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        var tokenRx = new RegExp('\\b' + safeToken, 'i');
         var alreadyReported = alerts.some(function (a) {
           return normalizeText(a.detail).indexOf(token) !== -1;
         });
@@ -371,6 +372,9 @@
         var h = hist[i];
         if (!h || h.papelera) continue;
         if (curId && String(h.id) === curId) continue;
+        var hd = h.data || {};
+        var hName = [hd.apellido_paterno, hd.apellido_materno, hd.nombres].filter(Boolean).join(' ').trim().toLowerCase()
+          || String(h.nombre || '').trim().toLowerCase();
         // NOM-024: Coincidencia exacta obligatoria. Prohibido préstamo de datos por substring entre homónimos o pacientes con 1 apellido.
         if (hName && hName === fullName) {
           return h.data || null;

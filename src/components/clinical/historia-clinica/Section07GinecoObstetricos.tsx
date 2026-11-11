@@ -23,9 +23,6 @@ export const Section07GinecoObstetricos: React.FC<Section07Props> = ({
           <span className="as-go-na-badge">No aplica · paciente masculino</span>
         )}
       </div>
-      <div className="as-sub">
-        Completar en pacientes femeninas o cuando sea clínicamente relevante
-      </div>
 
       <div className="as-grid as-g4 border-t-0">
         <AcheField

@@ -554,7 +554,7 @@ export function useHistoriaClinicaState(
       med_nombre: (nota.acheSwiftData?.med_nombre as string) || (docFirmante.nombre !== 'Médico Tratante' ? docFirmante.nombre : '') || nom004Defaults.med_nombre || '',
       med_cedula: (nota.acheSwiftData?.med_cedula as string) || (docFirmante.cedula !== '—' ? docFirmante.cedula : '') || nom004Defaults.med_cedula || '',
       med_universidad: (nota.acheSwiftData?.med_universidad as string) || docFirmante.universidad || nom004Defaults.med_universidad || '',
-      med_caracter: (nota.acheSwiftData?.med_caracter as string) || docFirmante.especialidad || nom004Defaults.med_caracter || 'Médico General',
+      med_caracter: (nota.acheSwiftData?.med_caracter as string) || docFirmante.especialidad || nom004Defaults.med_caracter || '',
       med_firma: nota.acheSwiftData?.med_firma || nom004Defaults.med_firma || '________________________',
       med_fecha: nota.acheSwiftData?.med_fecha || new Date().toISOString().slice(0, 16),
       med_estab: nota.acheSwiftData?.med_estab || nom004Defaults.med_estab || HOSPITAL_NAME,

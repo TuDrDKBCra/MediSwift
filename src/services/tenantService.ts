@@ -279,6 +279,16 @@ class TenantService {
             this.activeTenant = updatedActive;
             this.applyThemeToDOM(updatedActive);
             this.notify(updatedActive);
+
+            if (typeof window !== 'undefined') {
+              try {
+                window.dispatchEvent(
+                  new CustomEvent('mediswift_tenant_registry_updated', {
+                    detail: { registry: merged, activeId: updatedActive.id, timestamp: Date.now() },
+                  }),
+                );
+              } catch {}
+            }
           }
           this.markHydrated();
         },
@@ -336,6 +346,16 @@ class TenantService {
       await setDoc(ref, cleanFirestoreData(payload), { merge: true });
     } catch (err) {
       console.warn('[TenantService] Error sincronizando flota en Firestore:', err);
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('mediswift_tenant_registry_updated', {
+            detail: { registry: cleanedRegistry, activeId, timestamp: Date.now() },
+          }),
+        );
+      } catch {}
     }
   }
 

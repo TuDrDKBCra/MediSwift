@@ -28,9 +28,9 @@ export function resolvePhysicianSignature(
       };
     }
     return {
-      nombre: 'Dr. Médico Tratante',
+      nombre: '',
       cedulaProfesional: undefined,
-      especialidad: 'Médico General / Urgencias',
+      especialidad: undefined,
     };
   }
 
@@ -45,7 +45,7 @@ export function resolvePhysicianSignature(
 
   const p = profileOrStaff as UserProfile | StaffMember;
   return {
-    nombre: p.nombre || 'Dr. Médico Tratante',
+    nombre: p.nombre || '',
     cedulaProfesional: p.cedulaProfesional?.trim() || undefined,
     especialidad: p.especialidad?.trim() || undefined,
   };
@@ -96,7 +96,7 @@ export class ClinicalPdfEngine {
       color: primaryColor,
     });
 
-    page.drawText('HISTORIA CLÍNICA Y NOTA MÉDICA · EXPEDIENTE CLÍNICO OFICIAL', {
+    page.drawText('HISTORIA CLÍNICA Y NOTA MÉDICA', {
       x: 48,
       y: y - 34,
       size: 8,
@@ -293,32 +293,36 @@ export class ClinicalPdfEngine {
     // 5. PIE DE PÁGINA Y FIRMA MÉDICA DINÁMICA
     const signature = resolvePhysicianSignature(profile);
     const medNombre = sanitizeWinAnsi(signature.nombre);
-    const medCed = sanitizeWinAnsi(signature.cedulaProfesional ? `Cédula Profesional: ${signature.cedulaProfesional}` : 'Cédula en trámite');
-    const medEsp = sanitizeWinAnsi(signature.especialidad ? `Especialidad: ${signature.especialidad}` : 'Médico General / Urgencias');
+    const medCed = signature.cedulaProfesional ? sanitizeWinAnsi(`Cédula Profesional: ${signature.cedulaProfesional}`) : '';
+    const medEsp = signature.especialidad ? sanitizeWinAnsi(`Especialidad: ${signature.especialidad}`) : '';
 
-    page.drawLine({
-      start: { x: width / 2 - 110, y: 80 },
-      end: { x: width / 2 + 110, y: 80 },
-      thickness: 1,
-      color: borderColor,
-    });
+    if (medNombre) {
+      page.drawLine({
+        start: { x: width / 2 - 110, y: 80 },
+        end: { x: width / 2 + 110, y: 80 },
+        thickness: 1,
+        color: borderColor,
+      });
 
-    page.drawText(medNombre.toUpperCase(), {
-      x: Math.max(36, width / 2 - (medNombre.length * 3.5)),
-      y: 68,
-      size: 9,
-      font: fontBold,
-      color: darkSlate,
-    });
+      page.drawText(medNombre.toUpperCase(), {
+        x: Math.max(36, width / 2 - (medNombre.length * 3.5)),
+        y: 68,
+        size: 9,
+        font: fontBold,
+        color: darkSlate,
+      });
 
-    const infoLine = `${medEsp}   |   ${medCed}`;
-    page.drawText(infoLine, {
-      x: Math.max(36, width / 2 - (infoLine.length * 2.2)),
-      y: 56,
-      size: 7.5,
-      font: fontRegular,
-      color: mutedSlate,
-    });
+      const infoLine = [medEsp, medCed].filter(Boolean).join('   |   ');
+      if (infoLine) {
+        page.drawText(infoLine, {
+          x: Math.max(36, width / 2 - (infoLine.length * 2.2)),
+          y: 56,
+          size: 7.5,
+          font: fontRegular,
+          color: mutedSlate,
+        });
+      }
+    }
 
     page.drawText('Documento médico confidencial expedido para el expediente clínico hospitalario.', {
       x: width / 2 - 190,

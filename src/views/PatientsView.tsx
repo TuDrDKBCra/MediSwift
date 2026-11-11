@@ -670,12 +670,11 @@ export function PatientsView({
                                 e.stopPropagation();
                                 openFromList(p.id);
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-xs transition cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-xs transition cursor-pointer whitespace-nowrap min-h-[40px]"
                               title={`Abrir expediente clínico de ${p.nombre}`}
                             >
-                              <Eye className="w-3.5 h-3.5" strokeWidth={2} />
+                              <Eye className="w-4 h-4" strokeWidth={2} />
                               <span>Abrir Expediente</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
                             </button>
                           )}
                           {viewMode === 'papelera' && onRestorePatient ? (
