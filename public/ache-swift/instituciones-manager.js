@@ -161,28 +161,38 @@
     } catch (e) {}
   }
 
+  var _isHandlingBroadcast = false;
   try {
     if ('BroadcastChannel' in window) {
       channel = new BroadcastChannel(CHANNEL_NAME);
       channel.onmessage = function (ev) {
         var data = ev.data;
         if (!data) return;
-        if (data.type === 'ACHE_SWIFT_INSTITUTION_UPDATED') {
-          if (Array.isArray(data.institutions)) {
-            try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(data.institutions)); } catch (e) {}
-            idbSet('institutions', data.institutions);
+        var modalBackdrop = document.getElementById('ache_format_modal_backdrop');
+        var isModalOpen = modalBackdrop && modalBackdrop.classList.contains('show');
+        if (isModalOpen) return;
+
+        _isHandlingBroadcast = true;
+        try {
+          if (data.type === 'ACHE_SWIFT_INSTITUTION_UPDATED') {
+            if (Array.isArray(data.institutions)) {
+              try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(data.institutions)); } catch (e) {}
+              idbSet('institutions', data.institutions);
+            }
+            if (data.activeId) {
+              try { localStorage.setItem(STORAGE_KEY_ACTIVE, String(data.activeId)); } catch (e) {}
+              idbSet('active_institution_id', String(data.activeId));
+            }
+            refreshUI(false);
+          } else if (data.type === 'ACHE_SWIFT_FORMAT_UPDATED') {
+            if (data.formatSettings) {
+              try { localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(data.formatSettings)); } catch (e) {}
+              idbSet('format_settings', data.formatSettings);
+              applyFormatSettingsToDOM(data.formatSettings);
+            }
           }
-          if (data.activeId) {
-            try { localStorage.setItem(STORAGE_KEY_ACTIVE, String(data.activeId)); } catch (e) {}
-            idbSet('active_institution_id', String(data.activeId));
-          }
-          refreshUI(false);
-        } else if (data.type === 'ACHE_SWIFT_FORMAT_UPDATED') {
-          if (data.formatSettings) {
-            try { localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(data.formatSettings)); } catch (e) {}
-            idbSet('format_settings', data.formatSettings);
-            applyFormatSettingsToDOM(data.formatSettings);
-          }
+        } finally {
+          setTimeout(function () { _isHandlingBroadcast = false; }, 400);
         }
       };
     }
@@ -406,7 +416,7 @@
   }
 
   function broadcastUpdate(institutions, activeId) {
-    if (!channel) return;
+    if (!channel || _isHandlingBroadcast) return;
     try {
       channel.postMessage({
         type: 'ACHE_SWIFT_INSTITUTION_UPDATED',
@@ -1904,29 +1914,33 @@
 
   function applyCloudTenantFleet(data) {
     if (!data || !Array.isArray(data.registry) || !data.registry.length) return;
+    var currentList = getInstitutions();
     var fleetInstitutions = data.registry.map(function (t) {
       if (!t || !t.id) return null;
       var instId = (t.id === 'mediswift-flagship') ? 'mediswift-general' : t.id;
-      var logo = (!t.logoUrl || t.logoUrl.indexOf('logo-medicaciudad') !== -1) ? './logo-mediswift.png' : t.logoUrl;
-      return {
+      var existing = currentList.find(function (x) { return x.id === instId; }) || {};
+      var logo = (!t.logoUrl || t.logoUrl.indexOf('logo-medicaciudad') !== -1) ? (existing.logoUrl || './logo-mediswift.png') : t.logoUrl;
+      return Object.assign({}, existing, {
         id: instId,
-        name: t.name || (instId === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : 'Institución Médica'),
+        name: t.name || existing.name || (instId === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'Institución Médica'),
         logoUrl: logo,
-        templateId: 'hc',
-        address: t.address || '',
-        phone: t.phone || '',
-        tagline: t.tagline || 'Expediente Clínico Oficial',
-        clues: t.clues || '',
-        oid: t.oid || '',
-        licenciaSanitaria: t.licenciaSanitaria || '',
-        responsableSanitario: t.responsableSanitario || '',
-        cedulaResponsable: t.cedulaResponsable || '',
-        rfc: t.rfc || '',
-        emailContacto: t.emailContacto || '',
-        fontFamily: (t.theme && t.theme.fontFamily) || 'Inter',
-        primaryColor: (t.theme && t.theme.primary) || '#0B2F64',
-        updatedAt: t.updatedAt || new Date().toISOString()
-      };
+        templateId: existing.templateId || 'hc',
+        address: t.address || existing.address || '',
+        phone: t.phone || existing.phone || '',
+        tagline: t.tagline || existing.tagline || 'Expediente Clínico Oficial',
+        clues: t.clues || existing.clues || '',
+        oid: t.oid || existing.oid || '',
+        licenciaSanitaria: t.licenciaSanitaria || existing.licenciaSanitaria || '',
+        responsableSanitario: t.responsableSanitario || existing.responsableSanitario || '',
+        cedulaResponsable: t.cedulaResponsable || existing.cedulaResponsable || '',
+        rfc: t.rfc || existing.rfc || '',
+        emailContacto: t.emailContacto || existing.emailContacto || '',
+        fontFamily: (t.theme && t.theme.fontFamily) || existing.fontFamily || 'Inter',
+        primaryColor: (t.theme && t.theme.primary) || existing.primaryColor || '#0B2F64',
+        logoHeight: existing.logoHeight,
+        secTitleSize: existing.secTitleSize,
+        updatedAt: t.updatedAt || existing.updatedAt || '2020-01-01T00:00:00.000Z'
+      });
     }).filter(Boolean);
 
     applyCloudCustomizations({ institutions: fleetInstitutions });
@@ -1934,26 +1948,29 @@
 
   function applyCloudCustomizations(data) {
     if (!data) return;
+    var modalBackdrop = document.getElementById('ache_format_modal_backdrop');
+    var isModalOpen = modalBackdrop && modalBackdrop.classList.contains('show');
+
     var changed = false;
-    if (data.formatSettings && typeof data.formatSettings === 'object') {
+    if (data.formatSettings && typeof data.formatSettings === 'object' && !isModalOpen) {
       var currentFormat = getFormatSettings();
       var cloudFormatTime = data.formatSettings.updatedAt ? new Date(data.formatSettings.updatedAt).getTime() : 0;
       var currentFormatTime = currentFormat.updatedAt ? new Date(currentFormat.updatedAt).getTime() : 0;
-      if (cloudFormatTime >= currentFormatTime && JSON.stringify(currentFormat) !== JSON.stringify(data.formatSettings)) {
-        try { localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(data.formatSettings)); } catch (e) {}
-        idbSet('format_settings', data.formatSettings);
-        applyFormatSettingsToDOM(data.formatSettings);
+      if (cloudFormatTime > currentFormatTime && JSON.stringify(currentFormat) !== JSON.stringify(data.formatSettings)) {
+        var mergedFormat = Object.assign({}, currentFormat, data.formatSettings);
+        try { localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(mergedFormat)); } catch (e) {}
+        idbSet('format_settings', mergedFormat);
+        applyFormatSettingsToDOM(mergedFormat);
         changed = true;
       }
     }
-    if (Array.isArray(data.institutions) && data.institutions.length) {
+    if (Array.isArray(data.institutions) && data.institutions.length && !isModalOpen) {
       var sanitizedCloud = data.institutions.map(function (inst) {
         if (!inst) return inst;
         var copy = Object.assign({}, inst);
         if (!copy.logoUrl || copy.logoUrl.indexOf('logo-medicaciudad') !== -1) {
           copy.logoUrl = './logo-mediswift.png';
         }
-        // Preservar nombre institucional configurado sin sobreescrituras forzadas
         return copy;
       });
       var currentList = getInstitutions();
@@ -1962,7 +1979,7 @@
         if (!cloud) return local;
         var cloudTime = cloud.updatedAt ? new Date(cloud.updatedAt).getTime() : 0;
         var localTime = local.updatedAt ? new Date(local.updatedAt).getTime() : 0;
-        return localTime >= cloudTime ? local : cloud;
+        return localTime >= cloudTime ? Object.assign({}, cloud, local) : Object.assign({}, local, cloud);
       });
       sanitizedCloud.forEach(function (c) {
         if (!merged.some(function (m) { return m.id === c.id; })) merged.push(c);
@@ -1973,7 +1990,7 @@
         changed = true;
       }
     }
-    if (data.activeId) {
+    if (data.activeId && !isModalOpen) {
       var currentActive = localStorage.getItem(STORAGE_KEY_ACTIVE);
       if (currentActive !== String(data.activeId)) {
         try { localStorage.setItem(STORAGE_KEY_ACTIVE, String(data.activeId)); } catch (e) {}
@@ -1981,7 +1998,7 @@
         changed = true;
       }
     }
-    if (changed) refreshUI(false);
+    if (changed && !isModalOpen) refreshUI(false);
   }
 
   window.AcheInstituciones = {

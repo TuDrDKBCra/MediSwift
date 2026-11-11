@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import type { Theme } from '../types';
 import {
   useAppConfig,
@@ -149,7 +149,7 @@ const loadNom004Defaults = (tenantId?: string): MedicoPrefill => {
   try {
     const raw =
       localStorage.getItem(getNom004Key(id)) ||
-      (id === 'medicaciudad' ? localStorage.getItem('hc_nom004_defaults') : null);
+      localStorage.getItem('hc_nom004_defaults');
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -180,7 +180,7 @@ const loadMedicosCatalog = (tenantId?: string): MedicoCatalogItem[] => {
   try {
     const raw =
       localStorage.getItem(getMedicosCatalogKey(id)) ||
-      (id === 'medicaciudad' ? localStorage.getItem('hc_medicos_catalog_v1') : null);
+      localStorage.getItem('hc_medicos_catalog_v1');
     if (raw) {
       const list = JSON.parse(raw);
       if (Array.isArray(list)) return list;
@@ -270,12 +270,19 @@ export function GeneralSettingsView({
     total: number;
   } | null>(null);
 
+  const isSavingRef = useRef(false);
+  const hasLoadedRef = useRef(false);
+
   useEffect(() => {
-    if (!loading) setLocal(globalConfig);
+    if (!loading && !hasLoadedRef.current) {
+      hasLoadedRef.current = true;
+      setLocal(globalConfig);
+    }
   }, [globalConfig, loading]);
 
   useEffect(() => {
     const syncTenant = () => {
+      if (isSavingRef.current) return;
       const current = tenantService.getActiveTenant();
       setActiveTenantId(current.id);
       setLocal(loadCachedConfig(current.id));
@@ -395,6 +402,7 @@ export function GeneralSettingsView({
 
   // Guardado centralizado (aislado independientemente por cada hospital registrado e imborrable en IDB + Firestore)
   const handleSave = async () => {
+    isSavingRef.current = true;
     setSaving(true);
     const currentTenant = tenantService.getActiveTenant();
     const targetTenantId = currentTenant.id;
@@ -402,16 +410,39 @@ export function GeneralSettingsView({
 
     try {
       const prefKey = getTenantPreferencesKey(targetTenantId);
-      try {
-        localStorage.setItem(prefKey, JSON.stringify(cleanedLocal));
-        if (targetTenantId === 'medicaciudad') {
-          localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(cleanedLocal));
-        }
-      } catch {}
-      try { await idbSetSetting(prefKey, cleanedLocal); } catch {}
-
+      const nomKey = getNom004Key(targetTenantId);
       const presetPalette = THEME_PRESET_PALETTES[cleanedLocal.themePreset] || THEME_PRESET_PALETTES.clinical;
       const displayName = cleanedLocal.hospitalDisplayName?.trim() || currentTenant.name;
+
+      // 1. Guardar primero preferencias y NOM-004 en almacenamiento local e IndexedDB
+      try {
+        localStorage.setItem(prefKey, JSON.stringify(cleanedLocal));
+        localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(cleanedLocal));
+      } catch {}
+      void idbSetSetting(prefKey, cleanedLocal);
+      void idbSetSetting(UI_PREFERENCES_KEY, cleanedLocal);
+
+      const nextDefaults = cleanFirestoreData({
+        ...medicoDefaults,
+        med_estab: displayName || medicoDefaults.med_estab,
+        med_dom: cleanedLocal.hospitalAddress ?? medicoDefaults.med_dom,
+      });
+      setMedicoDefaults(nextDefaults);
+
+      try {
+        localStorage.setItem(nomKey, JSON.stringify(nextDefaults));
+        localStorage.setItem('hc_nom004_defaults', JSON.stringify(nextDefaults));
+        window.dispatchEvent(
+          new StorageEvent('storage', {
+            key: 'hc_nom004_defaults',
+            newValue: JSON.stringify(nextDefaults),
+          }),
+        );
+      } catch {}
+      void idbSetSetting(nomKey, nextDefaults);
+      void idbSetSetting('hc_nom004_defaults', nextDefaults);
+
+      // 2. Persistir perfil del hospital en TenantService
       const updatedTenant = cleanFirestoreData({
         ...currentTenant,
         name: displayName,
@@ -478,47 +509,35 @@ export function GeneralSettingsView({
         window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: updatedTenant }));
       } catch {}
 
-      // Guardar defaults médicos NOM-004 por hospital en localStorage + IndexedDB + Firestore
-      const nextDefaults = cleanFirestoreData({
-        ...medicoDefaults,
-        med_estab: displayName || medicoDefaults.med_estab,
-        med_dom: cleanedLocal.hospitalAddress ?? medicoDefaults.med_dom,
-      });
-      setMedicoDefaults(nextDefaults);
-      const nomKey = getNom004Key(targetTenantId);
+      // 3. Sincronizar en Firestore Cloud
       try {
-        localStorage.setItem(nomKey, JSON.stringify(nextDefaults));
-        localStorage.setItem('hc_nom004_defaults', JSON.stringify(nextDefaults));
-        window.dispatchEvent(
-          new StorageEvent('storage', {
-            key: 'hc_nom004_defaults',
-            newValue: JSON.stringify(nextDefaults),
-          }),
-        );
-      } catch {}
-      try { await idbSetSetting(nomKey, nextDefaults); } catch {}
-
-      await Promise.all([
-        setDoc(doc(db, 'settings', getTenantFirestoreDocId(targetTenantId)), cleanedLocal, { merge: true }),
-        setDoc(
-          doc(db, 'settings', getNom004FirestoreDocId(targetTenantId)),
-          { ...nextDefaults, tenantId: targetTenantId, updatedAt: new Date().toISOString() },
-          { merge: true },
-        ),
-      ]);
+        await Promise.all([
+          setDoc(doc(db, 'settings', getTenantFirestoreDocId(targetTenantId)), cleanedLocal, { merge: true }),
+          setDoc(
+            doc(db, 'settings', getNom004FirestoreDocId(targetTenantId)),
+            { ...nextDefaults, tenantId: targetTenantId, updatedAt: new Date().toISOString() },
+            { merge: true },
+          ),
+        ]);
+      } catch (cloudErr) {
+        console.warn('Sincronización en la nube pendiente, guardado local e IDB preservado:', cloudErr);
+      }
 
       onNotify(
-        `Configuración de "${displayName || HOSPITAL_NAME}" guardada en caché local, IndexedDB y nube de forma independiente.`,
+        `Configuración de "${displayName || HOSPITAL_NAME}" guardada exitosamente y protegida de sobreescritura.`,
         'success',
       );
     } catch (e) {
-      console.warn('Firestore save failed, local + IndexedDB preferences saved:', e);
+      console.warn('Error en guardado general:', e);
       onNotify(
-        `Preferencias de "${local.hospitalDisplayName || HOSPITAL_NAME}" respaldadas en este dispositivo (IndexedDB); sincronización en la nube pendiente.`,
+        `Preferencias de "${local.hospitalDisplayName || HOSPITAL_NAME}" respaldadas en este dispositivo (IndexedDB).`,
         'warning',
       );
     } finally {
       setSaving(false);
+      setTimeout(() => {
+        isSavingRef.current = false;
+      }, 600);
     }
   };
 
@@ -543,10 +562,9 @@ export function GeneralSettingsView({
     const medKey = getMedicosCatalogKey(activeTenantId);
     try {
       localStorage.setItem(medKey, JSON.stringify(nextList));
-      if (activeTenantId === 'medicaciudad') {
-        localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
-      }
+      localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
       void idbSetSetting(medKey, nextList);
+      void idbSetSetting('hc_medicos_catalog_v1', nextList);
       await setDoc(
         doc(db, 'settings', getMedicosFirestoreDocId(activeTenantId)),
         { list: nextList, tenantId: activeTenantId, updatedAt: new Date().toISOString() },
@@ -589,10 +607,9 @@ export function GeneralSettingsView({
     const medKey = getMedicosCatalogKey(activeTenantId);
     try {
       localStorage.setItem(medKey, JSON.stringify(nextList));
-      if (activeTenantId === 'medicaciudad') {
-        localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
-      }
+      localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
       void idbSetSetting(medKey, nextList);
+      void idbSetSetting('hc_medicos_catalog_v1', nextList);
       await setDoc(
         doc(db, 'settings', getMedicosFirestoreDocId(activeTenantId)),
         { list: nextList, tenantId: activeTenantId, updatedAt: new Date().toISOString() },

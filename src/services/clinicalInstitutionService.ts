@@ -165,6 +165,7 @@ function slugifyId(text: string): string {
 class ClinicalInstitutionService {
   private channel: BroadcastChannel | null = null;
   private isSyncingWithTenant = false;
+  private isHandlingBroadcast = false;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -174,30 +175,37 @@ class ClinicalInstitutionService {
           this.channel.onmessage = (ev) => {
             const data = ev.data;
             if (!data) return;
-            if (data.type === 'ACHE_SWIFT_INSTITUTION_UPDATED') {
-              if (Array.isArray(data.institutions)) {
-                try {
-                  localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(data.institutions));
-                } catch {}
-                void idbSet('institutions', data.institutions);
-                this.syncTenantsFromInstitutions(data.institutions);
+            this.isHandlingBroadcast = true;
+            try {
+              if (data.type === 'ACHE_SWIFT_INSTITUTION_UPDATED') {
+                if (Array.isArray(data.institutions)) {
+                  try {
+                    localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(data.institutions));
+                  } catch {}
+                  void idbSet('institutions', data.institutions);
+                  this.syncTenantsFromInstitutions(data.institutions);
+                }
+                if (data.activeId) {
+                  try {
+                    localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, String(data.activeId));
+                  } catch {}
+                  void idbSet('active_institution_id', String(data.activeId));
+                }
+                window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT, { detail: data }));
+              } else if (data.type === 'ACHE_SWIFT_FORMAT_UPDATED') {
+                if (data.formatSettings) {
+                  try {
+                    localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(data.formatSettings));
+                  } catch {}
+                  void idbSet('format_settings', data.formatSettings);
+                  this.applyFormatToDOM(data.formatSettings);
+                  window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT, { detail: data.formatSettings }));
+                }
               }
-              if (data.activeId) {
-                try {
-                  localStorage.setItem(ACTIVE_INSTITUTION_STORAGE_KEY, String(data.activeId));
-                } catch {}
-                void idbSet('active_institution_id', String(data.activeId));
-              }
-              window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT, { detail: data }));
-            } else if (data.type === 'ACHE_SWIFT_FORMAT_UPDATED') {
-              if (data.formatSettings) {
-                try {
-                  localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(data.formatSettings));
-                } catch {}
-                void idbSet('format_settings', data.formatSettings);
-                this.applyFormatToDOM(data.formatSettings);
-                window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT, { detail: data.formatSettings }));
-              }
+            } finally {
+              setTimeout(() => {
+                this.isHandlingBroadcast = false;
+              }, 400);
             }
           };
         }
@@ -342,10 +350,9 @@ class ClinicalInstitutionService {
         if (Array.isArray(data.institutions) && data.institutions.length) {
           const sanitizedCloud = data.institutions.map((inst: ClinicalInstitution) => {
             const hasLegacyLogo = !inst.logoUrl || inst.logoUrl.includes('logo-medicaciudad');
-            const hasLegacyName = inst.name?.includes('Médica de la Ciudad');
             return {
               ...inst,
-              name: hasLegacyName ? 'MediSwift Sede Hospitalaria' : (inst.name || 'Institución Médica'),
+              name: inst.name || 'Institución Médica',
               logoUrl: hasLegacyLogo ? '/logo-mediswift.png' : inst.logoUrl,
             };
           });
@@ -355,7 +362,7 @@ class ClinicalInstitutionService {
             if (!cloud) return local;
             const cloudTime = cloud.updatedAt ? new Date(cloud.updatedAt).getTime() : 0;
             const localTime = local.updatedAt ? new Date(local.updatedAt).getTime() : 0;
-            return localTime >= cloudTime ? local : cloud;
+            return localTime >= cloudTime ? { ...cloud, ...local } : { ...local, ...cloud };
           });
           for (const c of sanitizedCloud) {
             if (!merged.some((m) => m.id === c.id)) merged.push(c);
@@ -515,12 +522,12 @@ class ClinicalInstitutionService {
         const existing = stored.find((i) => i.id === targetId);
         const tTime = t.updatedAt ? new Date(t.updatedAt).getTime() : 0;
         const localTime = existing?.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
-        const cleanLogo = cleanImageSource(t.logoUrl || '') || '/logo-mediswift.png';
+        const cleanLogo = cleanImageSource(t.logoUrl || '') || existing?.logoUrl || '/logo-mediswift.png';
 
         if (!existing) {
           stored.push({
             id: targetId,
-            name: t.name || (targetId === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : 'Institución Médica'),
+            name: t.name || (targetId === 'medicaciudad' ? 'Hospital Médica de la Ciudad' : 'Institución Médica'),
             logoUrl: cleanLogo,
             templateId: 'hc',
             address: t.address,
@@ -540,7 +547,7 @@ class ClinicalInstitutionService {
           changed = true;
         } else if (tTime > localTime || (!existing.name || existing.name === 'Institución Médica')) {
           existing.name = t.name || existing.name;
-          existing.logoUrl = cleanLogo;
+          if (cleanImageSource(t.logoUrl || '')) existing.logoUrl = cleanImageSource(t.logoUrl || '');
           if (t.address) existing.address = t.address;
           if (t.phone) existing.phone = t.phone;
           if (t.tagline) existing.tagline = t.tagline;
@@ -563,8 +570,6 @@ class ClinicalInstitutionService {
         } catch {}
         void idbSet('institutions', stored);
         void this.saveToCloudCustomizations({ institutions: stored });
-        const curActiveId = localStorage.getItem(ACTIVE_INSTITUTION_STORAGE_KEY) || stored[0]?.id || 'mediswift-general';
-        this.broadcast(stored, curActiveId);
       }
     } catch {}
 
@@ -869,7 +874,7 @@ class ClinicalInstitutionService {
         } else {
           const instTime = inst.updatedAt ? new Date(inst.updatedAt).getTime() : 0;
           const tenantTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
-          const nameDiff = inst.name && inst.name !== existing.name && !inst.name.includes('Médica de la Ciudad');
+          const nameDiff = Boolean(inst.name && inst.name !== existing.name);
           const logoDiff = instLogo && instLogo !== existing.logoUrl;
           const addrDiff = inst.address && inst.address !== existing.address;
           const phoneDiff = inst.phone && inst.phone !== existing.phone;
@@ -970,6 +975,7 @@ class ClinicalInstitutionService {
   }
 
   private broadcast(institutions: ClinicalInstitution[], activeId: string): void {
+    if (this.isHandlingBroadcast) return;
     const detail = {
       type: 'ACHE_SWIFT_INSTITUTION_UPDATED',
       institutions,
