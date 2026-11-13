@@ -1,4 +1,5 @@
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { isMissingLocalLegacyLogo, isPrimaryFormatTenant, readTenantFormatSettings, readTenantScoped, tenantScopedPatch } from '../utils/tenantScopedSettings.ts';
 import { db, auth } from '../lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { cleanImageSource } from '../utils/imageInputHelper';
@@ -194,11 +195,15 @@ class ClinicalInstitutionService {
                 }
                 window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT, { detail: data }));
               } else if (data.type === 'ACHE_SWIFT_FORMAT_UPDATED') {
-                if (data.formatSettings) {
+                const activeTid = normalizeSwiftTenantId(tenantService.getActiveTenant()?.id);
+                const incomingTid = data.clinicId || data.tenantId ? normalizeSwiftTenantId(String(data.clinicId || data.tenantId)) : '';
+                // Solo el formato del mismo hospital.
+                if (data.formatSettings && incomingTid && incomingTid === activeTid) {
                   try {
-                    localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(data.formatSettings));
+                    localStorage.setItem(`${FORMAT_SETTINGS_STORAGE_KEY}:${activeTid}`, JSON.stringify(data.formatSettings));
+                    if (activeTid === 'medicaciudad') localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(data.formatSettings));
                   } catch {}
-                  void idbSet('format_settings', data.formatSettings);
+                  void idbSet(`format_settings:${activeTid}`, data.formatSettings);
                   this.applyFormatToDOM(data.formatSettings);
                   window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT, { detail: data.formatSettings }));
                 }
@@ -340,17 +345,17 @@ class ClinicalInstitutionService {
         const currentTenantId = tenantService.getActiveTenant()?.id || 'mediswift-flagship';
         let changed = false;
 
-        const formatByTenant = data.formatSettingsByTenant as Record<string, ClinicalFormatSettings> | undefined;
-        const cloudFormat = formatByTenant?.[currentTenantId] || data.formatSettings;
+        const cloudFormat = readTenantFormatSettings<ClinicalFormatSettings>(data, normalizeSwiftTenantId(currentTenantId));
         if (cloudFormat && typeof cloudFormat === 'object') {
           const current = this.getFormatSettings(currentTenantId);
           if (JSON.stringify(current) !== JSON.stringify(cloudFormat)) {
             try {
               localStorage.setItem(`${FORMAT_SETTINGS_STORAGE_KEY}:${currentTenantId}`, JSON.stringify(cloudFormat));
-              localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(cloudFormat));
+              if (normalizeSwiftTenantId(currentTenantId) === 'medicaciudad') {
+                localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(cloudFormat));
+              }
             } catch {}
             void idbSet(`format_settings:${currentTenantId}`, cloudFormat);
-            void idbSet('format_settings', cloudFormat);
             this.applyFormatToDOM(cloudFormat as ClinicalFormatSettings);
             window.dispatchEvent(new CustomEvent(FORMAT_CHANGED_EVENT, { detail: cloudFormat }));
             changed = true;
@@ -358,7 +363,8 @@ class ClinicalInstitutionService {
         }
         if (Array.isArray(data.institutions) && data.institutions.length) {
           const sanitizedCloud = data.institutions.map((inst: ClinicalInstitution) => {
-            const hasLegacyLogo = !inst.logoUrl || inst.logoUrl.includes('logo-medicaciudad');
+            // Se respeta el logo guardado; solo se rellena si falta o apunta a un archivo local que ya no existe.
+            const hasLegacyLogo = !inst.logoUrl || isMissingLocalLegacyLogo(inst.logoUrl);
             return {
               ...inst,
               name: inst.name || 'Institución Médica',
@@ -383,8 +389,7 @@ class ClinicalInstitutionService {
             changed = true;
           }
         }
-        const activeByTenant = data.activeIdByTenant as Record<string, string> | undefined;
-        const cloudActiveId = activeByTenant?.[currentTenantId];
+        const cloudActiveId = readTenantScoped<string>(data, 'activeIdByTenant', currentTenantId);
         if (cloudActiveId) {
           const currentActive = localStorage.getItem(`${ACTIVE_INSTITUTION_STORAGE_KEY}:${currentTenantId}`);
           if (currentActive !== String(cloudActiveId)) {
@@ -410,9 +415,10 @@ class ClinicalInstitutionService {
   public getFormatSettings(tenantId?: string): ClinicalFormatSettings {
     const activeTenantId = tenantId || tenantService.getActiveTenant()?.id || 'mediswift-flagship';
     try {
+      // El formato sin hospital solo es legado de las clínicas principales; otro hospital no lo hereda.
       const raw =
         localStorage.getItem(`${FORMAT_SETTINGS_STORAGE_KEY}:${activeTenantId}`) ||
-        localStorage.getItem(FORMAT_SETTINGS_STORAGE_KEY);
+        (isPrimaryFormatTenant(activeTenantId) ? localStorage.getItem(FORMAT_SETTINGS_STORAGE_KEY) : null);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
@@ -429,20 +435,21 @@ class ClinicalInstitutionService {
     const updated: ClinicalFormatSettings = cleanFirestoreData({ ...current, ...input, updatedAt: new Date().toISOString() });
     try {
       localStorage.setItem(`${FORMAT_SETTINGS_STORAGE_KEY}:${activeTenantId}`, JSON.stringify(updated));
-      localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(updated));
+      // AcheSwift lee la llave sin hospital solo para Médica de la Ciudad.
+      if (normalizeSwiftTenantId(activeTenantId) === 'medicaciudad') {
+        localStorage.setItem(FORMAT_SETTINGS_STORAGE_KEY, JSON.stringify(updated));
+      }
     } catch {}
     void idbSet(`format_settings:${activeTenantId}`, updated);
-    void idbSet('format_settings', updated);
-    void this.saveToCloudCustomizations({
-      formatSettings: updated,
-      [`formatSettingsByTenant.${activeTenantId}`]: updated,
-    });
+    // Solo el formato de ESTE hospital (mapa anidado); ya no se escribe el formato global compartido.
+    void this.saveToCloudCustomizations(tenantScopedPatch('formatSettingsByTenant', normalizeSwiftTenantId(activeTenantId), updated));
     this.applyFormatToDOM(updated);
     try {
       this.channel?.postMessage({
         type: 'ACHE_SWIFT_FORMAT_UPDATED',
         formatSettings: updated,
-        tenantId: activeTenantId,
+        tenantId: normalizeSwiftTenantId(activeTenantId),
+        clinicId: normalizeSwiftTenantId(activeTenantId),
         timestamp: Date.now(),
       });
     } catch {}
@@ -627,7 +634,7 @@ class ClinicalInstitutionService {
     void idbSet('active_institution_id', found.id);
     void this.saveToCloudCustomizations({
       activeId: found.id,
-      [`activeIdByTenant.${tenantId}`]: found.id,
+      ...tenantScopedPatch('activeIdByTenant', tenantId, found.id),
     });
     this.broadcast(list, found.id);
     return found;
@@ -699,7 +706,7 @@ class ClinicalInstitutionService {
     void idbSet('active_institution_id', record.id);
     void this.saveToCloudCustomizations({
       institutions: nextList,
-      [`activeIdByTenant.${tenantId}`]: record.id,
+      ...tenantScopedPatch('activeIdByTenant', tenantId, record.id),
     });
 
     persistBootBrandingSnapshot(normalizeSwiftTenantId(record.id), {
@@ -737,7 +744,7 @@ class ClinicalInstitutionService {
     void this.saveToCloudCustomizations({
       institutions: nextList,
       activeId: nextActiveId,
-      [`activeIdByTenant.${tenantId}`]: nextActiveId,
+      ...tenantScopedPatch('activeIdByTenant', tenantId, nextActiveId),
     });
 
     if (!this.isSyncingWithTenant && id !== 'mediswift-flagship' && id !== 'mediswift-general') {
@@ -830,7 +837,7 @@ class ClinicalInstitutionService {
         void this.saveToCloudCustomizations({
           institutions: nextList,
           activeId,
-          [`activeIdByTenant.${tenantId}`]: activeId,
+          ...tenantScopedPatch('activeIdByTenant', tenantId, activeId),
         });
         this.broadcast(nextList, activeId);
       }
