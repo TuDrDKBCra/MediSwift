@@ -422,6 +422,11 @@ export function nameDobKey(nombre?: string, dob?: string | null): string {
   return `${normalizePersonName(nombre)}|${String(dob || '').slice(0, 10)}`;
 }
 
+/** Llave de agrupación al reconciliar HC de AcheSwift: nombre + fecha de nacimiento + folio (nunca solo nombre). */
+export function acheReconcileBucketKey(nombre?: string, dob?: string | null, folio?: string | null): string {
+  return `${nameDobKey(nombre, dob)}|${String(folio || '').trim()}`;
+}
+
 /**
  * Empareja una historia de AcheSwift con un paciente MediSwift.
  * Prioridad: mismo id/folio → nombre + fecha de nacimiento → nombre único (sin DOB).

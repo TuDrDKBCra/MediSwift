@@ -186,6 +186,8 @@ export function stayFlagsFromAcheSwift(opts: {
   hasHospitalBedOrArea: boolean;
 }): { esAmbulatorio: boolean; hospitalizado: boolean } {
   const estado = String(opts.resolvedEstado || '');
+  // Con alta ya no está internado, aunque antes lo estuviera.
+  if (estado === 'Alta') return stayFlagsForAdmission(false);
   const internadoAhora =
     opts.hasHospitalBedOrArea ||
     estado === 'Hospitalizado' ||

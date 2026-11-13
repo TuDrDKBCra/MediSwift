@@ -3,6 +3,7 @@ import { collection, doc, getDoc, getDocs, onSnapshot, setDoc, serverTimestamp }
 import type { Patient } from '../types.ts';
 import {
   type AcheSwiftFormData,
+  acheReconcileBucketKey,
   acheSwiftToMediSwiftPatient,
   assembleFullName,
   attachAcheDocumentAsEvent,
@@ -768,7 +769,7 @@ export class AcheSwiftSyncService {
         return;
       }
       const preview = acheSwiftToMediSwiftPatient(data, null);
-      const key = `${nameDobKey(preview.nombre, preview.fechaNacimiento || String(data.fnac || ''))}|${patientId}`;
+      const key = acheReconcileBucketKey(preview.nombre, preview.fechaNacimiento || String(data.fnac || ''), patientId);
       const list = buckets.get(key) ?? [];
       list.push({ data, docId, patientId, hasOwnFolio });
       buckets.set(key, list);

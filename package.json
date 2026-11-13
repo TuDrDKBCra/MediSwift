@@ -18,7 +18,8 @@
     "create:demo": "node scripts/create-demo-user.mjs",
     "build:cie10": "node scripts/build-cie10-catalog.mjs",
     "build:farmacia-template": "node scripts/create-farmacia-template.mjs",
-    "farmacia": "npm run import:farmacia && npm run dev"
+    "farmacia": "npm run import:farmacia && npm run dev",
+    "test:sync-integridad": "npx tsx scripts/test-sync-integridad.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
