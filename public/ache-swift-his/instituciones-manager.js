@@ -9,6 +9,37 @@
   var STORAGE_KEY_ACTIVE = 'ache_swift_active_institution_id';
   var STORAGE_KEY_FORMAT = 'ache_swift_format_settings_v1';
   var CHANNEL_NAME = 'ache_swift_mediswift_bridge';
+  // Clínicas que usaban el formato global antes de separarlo por hospital.
+  var PRIMARY_FORMAT_CLINICS = { 'medicaciudad': 1, 'mediswift-flagship': 1, 'mediswift-general': 1 };
+
+  /**
+   * Formato del hospital en settings/hospital_customizations.
+   * Llave única (igual que MediSwift): formatSettingsByTenant.{clinicId} como mapa anidado.
+   * Lee también las llaves viejas para no perder lo guardado: 'formatSettingsByTenant.{id}' literal,
+   * 'formatSettings_{id}' y, solo para las clínicas principales, el formato global.
+   */
+  function readTenantFormat(data, clinicId) {
+    if (!data || !clinicId) return null;
+    var byTenant = data.formatSettingsByTenant;
+    if (byTenant && typeof byTenant === 'object' && byTenant[clinicId]) return byTenant[clinicId];
+    if (data['formatSettingsByTenant.' + clinicId]) return data['formatSettingsByTenant.' + clinicId];
+    if (data['formatSettings_' + clinicId]) return data['formatSettings_' + clinicId];
+    if (PRIMARY_FORMAT_CLINICS[clinicId] && data.formatSettings) return data.formatSettings;
+    return null;
+  }
+  function tenantFormatPatch(clinicId, settings) {
+    var byTenant = {};
+    byTenant[clinicId] = settings;
+    return { formatSettingsByTenant: byTenant };
+  }
+  /** Logo relativo que apunta al archivo viejo logo-medicaciudad (ya no existe en el build). */
+  function isMissingLocalLegacyLogo(url) {
+    if (!url) return false;
+    var u = String(url);
+    if (/^(https?:|data:|blob:)/i.test(u)) return false;
+    return u.indexOf('logo-medicaciudad') !== -1;
+  }
+  window.AcheReadTenantFormat = readTenantFormat;
   var channel = null;
   var isCreatingNewInstitution = false;
 
@@ -189,7 +220,9 @@
             refreshUI(false);
           } else if (data.type === 'ACHE_SWIFT_FORMAT_UPDATED') {
             var activeCid = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : 'mediswift-flagship';
-            if (data.formatSettings && (!data.clinicId || data.clinicId === activeCid)) {
+            var incomingCid = data.clinicId || data.tenantId || '';
+            // Solo se aplica el formato del mismo hospital (antes se aceptaba un mensaje sin clínica).
+            if (data.formatSettings && incomingCid && incomingCid === activeCid) {
               try { localStorage.setItem(getFormatStorageKey(), JSON.stringify(data.formatSettings)); } catch (e) {}
               idbSet('format_settings:' + activeCid, data.formatSettings);
               applyFormatSettingsToDOM(data.formatSettings);
@@ -331,7 +364,9 @@
   function getFormatSettings() {
     try {
       var scopedKey = getFormatStorageKey();
-      var raw = localStorage.getItem(scopedKey) || (scopedKey === STORAGE_KEY_FORMAT ? null : localStorage.getItem(STORAGE_KEY_FORMAT));
+      var activeCidFmt = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : 'mediswift-flagship';
+      // El formato sin clínica solo es legado de las clínicas principales; otro hospital no lo hereda.
+      var raw = localStorage.getItem(scopedKey) || ((scopedKey !== STORAGE_KEY_FORMAT && PRIMARY_FORMAT_CLINICS[activeCidFmt]) ? localStorage.getItem(STORAGE_KEY_FORMAT) : null);
       if (raw) {
         var parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
@@ -349,9 +384,8 @@
       localStorage.setItem(getFormatStorageKey(), JSON.stringify(merged));
     } catch (e) {}
     idbSet('format_settings:' + activeCid, merged);
-    var cloudPatch = { formatSettings: merged };
-    cloudPatch['formatSettings_' + activeCid] = merged;
-    saveToCloudCustomizations(cloudPatch);
+    // Solo el formato de ESTE hospital; ya no se escribe el formato global compartido.
+    saveToCloudCustomizations(tenantFormatPatch(activeCid, merged));
     applyFormatSettingsToDOM(merged);
     if (shouldBroadcast && channel) {
       try {
@@ -1868,7 +1902,8 @@
       if (!t || !t.id) return null;
       var instId = (t.id === 'mediswift-flagship') ? 'mediswift-general' : t.id;
       var existing = currentList.find(function (x) { return x.id === instId; }) || {};
-      var logo = (!t.logoUrl || t.logoUrl.indexOf('logo-medicaciudad') !== -1) ? (existing.logoUrl || './logo-mediswift.png') : t.logoUrl;
+      // Se respeta el logo guardado por el hospital; solo se rellena si falta o apunta a un archivo local que ya no existe.
+      var logo = (!t.logoUrl || isMissingLocalLegacyLogo(t.logoUrl)) ? (existing.logoUrl || './logo-mediswift.png') : t.logoUrl;
       return Object.assign({}, existing, {
         id: instId,
         name: t.name || existing.name || 'Institución Médica',
@@ -1902,7 +1937,7 @@
 
     var changed = false;
     var activeCid = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : 'mediswift-flagship';
-    var incomingFormat = data['formatSettings_' + activeCid] || ((activeCid === 'medicaciudad' || activeCid === 'mediswift-flagship' || activeCid === 'mediswift-general') ? data.formatSettings : null);
+    var incomingFormat = readTenantFormat(data, activeCid);
     if (incomingFormat && typeof incomingFormat === 'object' && !isModalOpen) {
       var currentFormat = getFormatSettings();
       var cloudFormatTime = incomingFormat.updatedAt ? new Date(incomingFormat.updatedAt).getTime() : 0;
@@ -1919,7 +1954,7 @@
       var sanitizedCloud = data.institutions.map(function (inst) {
         if (!inst) return inst;
         var copy = sanitizeInstFields(inst);
-        if (!copy.logoUrl || copy.logoUrl.indexOf('logo-medicaciudad') !== -1) {
+        if (!copy.logoUrl || isMissingLocalLegacyLogo(copy.logoUrl)) {
           copy.logoUrl = './logo-mediswift.png';
         }
         return copy;

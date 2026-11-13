@@ -785,7 +785,7 @@
     return {
       patient: mergedPatient,
       nombre: nombreFull || 'Paciente',
-      aseguradora: mergedPatient.aseguradora || mergedPatient.expediente || '',
+      aseguradora: (global.acheAseguradoraDe ? global.acheAseguradoraDe(mergedPatient) : (mergedPatient.aseguradora || mergedPatient.expediente)) || '',
       folio: fmt ? fmt.resolveCleanFolio(mergedPatient) : (mergedPatient.folioNumero || '—'),
       fecha: fmt ? fmt.formatDateYYYYMMDD(mergedPatient.fecha, activeHist.createdAt) : (mergedPatient.fecha || '—'),
       hora: fmt ? fmt.formatHourAmPm(mergedPatient.hora, mergedPatient.fecha || activeHist.createdAt) : (mergedPatient.hora || '—'),
@@ -994,7 +994,7 @@
     const medCed = meta.medCed;
     const medEsp = meta.medEsp;
     const fecha = new Date().toISOString().slice(0, 10);
-    const aseg = (meta.aseguradora || (typeof global.getFormData === 'function' ? global.getFormData().expediente : '') || 'Particular').replace(/\s+/g, '_').slice(0, 20);
+    const aseg = (meta.aseguradora || (typeof global.getFormData === 'function' ? global.getFormData().aseguradora : '') || 'Particular').replace(/\s+/g, '_').slice(0, 20);
     const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + aseg + '_' + fecha + '.pdf';
 
     toast('Generando resumen…');
@@ -1081,7 +1081,7 @@
             nombre: nombreP,
             edad: data.edad || '',
             genero: data.genero || '',
-            aseguradora: data.expediente || '',
+            aseguradora: (global.acheAseguradoraDe ? global.acheAseguradoraDe(data) : data.aseguradora) || '',
             dx: (meta.dx || data.dx || data.ne_dx || '').slice(0, 120),
             tipo: 'Resumen',
             patientKey: typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(nombreP) : nombreP,

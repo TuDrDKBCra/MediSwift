@@ -489,7 +489,9 @@
     hist.forEach(h => {
       const blob = [
         h.nombre, h.dx, h.tipo, h.fecha, h.aseguradora, h.estado,
+        h.data && h.data.aseguradora,
         h.data && h.data.expediente,
+        h.patientFolio,
         h.data && h.data.curp,
         h.patientKey
       ].filter(Boolean).join(' ').toLowerCase();
@@ -877,7 +879,7 @@
     const entry = global.currentDocHistorialId ? findEntry(global.currentDocHistorialId) : null;
     if (entry) normalizeDocMeta(entry);
     const edad = data.edad || '';
-    const exp = data.expediente || data.aseguradora || '';
+    const exp = (global.acheAseguradoraDe ? global.acheAseguradoraDe(data) : (data.aseguradora || data.expediente)) || '';
     const st = entry ? (HIS.ESTADOS_LABEL[entry.estado] || entry.estado) : 'Sin guardar';
     const stClass = entry ? (entry.estado || 'borrador') : 'none';
     const al = key ? getPatientBag(HIS.KEYS.alergias, key) : [];

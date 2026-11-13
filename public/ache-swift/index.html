@@ -5867,6 +5867,8 @@
 
 <div class="wrap">
 <div id="print-area">
+  <!-- Folio del paciente de la hoja abierta (no del documento). Se conserva al crear otro documento del mismo paciente. -->
+  <input type="hidden" name="folio" id="ache_patient_folio" value="">
 
   <!-- Se repiten en cada página al imprimir / PDF -->
   <div class="print-running-header">
@@ -5906,7 +5908,7 @@
         <span>Expediente / Aseguradora</span>
         <button type="button" onclick="abrirGestorAseguradoras()" style="font-size:9.5px;padding:1px 6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;border-radius:4px;cursor:pointer;font-weight:700;">Gestionar Plantillas</button>
       </label>
-      <select name="expediente" id="sel_aseg" onchange="toggleAsegFields()">
+      <select name="aseguradora" id="sel_aseg" onchange="toggleAsegFields()">
         <option value="">— Seleccione tipo de atención —</option>
         <option value="consulta_privada">Consulta privada</option>
         <option value="particular">Particular</option>
@@ -6598,7 +6600,7 @@
     </div>
     <div class="field">
       <label style="font-weight:700;">EXPEDIENTE / ASEGURADORA</label>
-      <input name="expediente" type="text" placeholder="">
+      <input name="aseguradora" type="text" placeholder="">
     </div>
     <div class="field">
       <label style="font-weight:700;">FECHA Y HORA DE SOLICITUD</label>
@@ -6748,7 +6750,7 @@
       </select>
     </div>
     <div class="field"><label>Fecha de emisión</label><input name="rx_fecha" type="date"></div>
-    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder=""></div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente_folio" placeholder=""></div>
   </div>
 
   <div class="grid g4" style="margin-top:4px;">
@@ -6843,7 +6845,7 @@
         <option value="F">Femenino</option>
       </select>
     </div>
-    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder=""></div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente_folio" placeholder=""></div>
     <div class="field"><label>Prioridad</label>
       <select name="lab_prioridad">
         <option value="Ordinaria / Rutina">Ordinaria / Rutina</option>
@@ -6920,7 +6922,7 @@
         <option value="F">Femenino</option>
       </select>
     </div>
-    <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder=""></div>
+    <div class="field"><label>Expediente / Folio</label><input name="expediente_folio" placeholder=""></div>
     <div class="field"><label>Prioridad</label>
       <select name="img_prioridad">
         <option value="Ordinaria / Rutina">Ordinaria / Rutina</option>
@@ -8119,8 +8121,112 @@ const DOC_SHARED_FIELDS = [
   'apellido_paterno', 'apellido_materno', 'nombres', 'fnac', 'edad', 'genero',
   'peso', 'talla', 'pa', 'fc', 'fr', 'temp', 'sato2',
   'med_nombre', 'med_cedula', 'med_firma', 'med_caracter', 'med_fecha', 'med_estab', 'med_dom', 'med_sello',
-  'med_universidad', 'med_firmante_id', 'expediente', 'alergias_lista'
+  'med_universidad', 'med_firmante_id', 'aseguradora', 'expediente_folio', 'alergias_lista'
 ];
+
+/**
+ * Aseguradora vs. Expediente/Folio.
+ * - La HC guarda la aseguradora en `aseguradora` (antes `expediente`).
+ * - Receta, laboratorio e imagenología guardan el folio en `expediente_folio` (antes `expediente`).
+ * Los documentos guardados antes del cambio siguen trayendo `expediente`; aquí se leen según su tipo.
+ */
+const ACHE_DOC_TIPOS_FOLIO = ['receta_medica', 'solicitud_laboratorio', 'solicitud_imagenologia'];
+function acheDocUsaExpedienteComoFolio(docTipo) {
+  return ACHE_DOC_TIPOS_FOLIO.indexOf(String(docTipo || '')) >= 0;
+}
+function acheAseguradoraDe(d) {
+  if (!d || typeof d !== 'object') return '';
+  const aseg = String(d.aseguradora || '').trim();
+  if (aseg) return aseg;
+  if (d.expediente && !acheDocUsaExpedienteComoFolio(d._doc_tipo)) return String(d.expediente).trim();
+  return '';
+}
+/** Copia sin perder datos: traduce el campo viejo `expediente` al nombre nuevo según el tipo de documento. */
+function acheMigrarCamposLegacy(data) {
+  if (!data || typeof data !== 'object' || data.expediente == null || data.expediente === '') return data;
+  const out = Object.assign({}, data);
+  if (acheDocUsaExpedienteComoFolio(out._doc_tipo)) {
+    if (!out.expediente_folio) out.expediente_folio = out.expediente;
+  } else if (!out.aseguradora) {
+    out.aseguradora = out.expediente;
+  }
+  delete out.expediente;
+  return out;
+}
+window.acheAseguradoraDe = acheAseguradoraDe;
+window.acheMigrarCamposLegacy = acheMigrarCamposLegacy;
+
+/** Folio del PACIENTE de la hoja abierta (distinto del id del documento en el historial). */
+function getSheetFolio() {
+  const el = document.getElementById('ache_patient_folio');
+  return el ? String(el.value || '').trim() : '';
+}
+function setSheetFolio(folio) {
+  const el = document.getElementById('ache_patient_folio');
+  if (el) el.value = folio == null ? '' : String(folio).trim();
+}
+const ACHE_DOC_TIPOS_HC = ['historia_clinica', 'historia_clinica_pediatrica', 'historia_clinica_rn'];
+/** true si el documento es una historia clínica (adulto, pediátrica o RN). */
+function acheEsDocHc(docTipo) {
+  return !docTipo || ACHE_DOC_TIPOS_HC.indexOf(String(docTipo)) >= 0;
+}
+/** Folio de un documento ya guardado: el folio explícito, o el id si es una HC (así se creó el paciente). */
+function acheFolioDeEntry(entry) {
+  if (!entry) return '';
+  const d = entry.data || {};
+  const f = String(entry.patientFolio || d.folio || '').trim();
+  if (f) return f;
+  return acheEsDocHc(d._doc_tipo) && entry.id != null ? String(entry.id) : '';
+}
+/**
+ * Busca el folio de un paciente ya guardado con el mismo nombre Y la misma fecha de nacimiento.
+ * Solo regresa folio si hay exactamente uno (si hay dos pacientes iguales no adivina).
+ */
+function buscarFolioPacienteEnHistorial(nombre, fnac) {
+  const key = patientKeyFromNombre(nombre);
+  const dob = String(fnac || '').slice(0, 10);
+  if (!key || !dob) return '';
+  const folios = new Set();
+  try {
+    (getHistorial() || []).forEach(function (h) {
+      if (!h || h.papelera) return;
+      if (patientKeyFromNombre(h.nombre) !== key) return;
+      if (String((h.data && h.data.fnac) || '').slice(0, 10) !== dob) return;
+      const f = acheFolioDeEntry(h);
+      if (f) folios.add(f);
+    });
+  } catch (e) {}
+  return folios.size === 1 ? Array.from(folios)[0] : '';
+}
+/** Sexo con mapa exacto (igual que MediSwift): F, M o '' si no se reconoce (se conserva lo que ya había). */
+function acheNormalizeSexo(v) {
+  const s = String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  if (['f', 'fem', 'femenino', 'mujer'].indexOf(s) >= 0) return 'F';
+  if (['m', 'masc', 'masculino', 'hombre'].indexOf(s) >= 0) return 'M';
+  return '';
+}
+/** Quita campos vacíos ('' / null / undefined / objetos vacíos) para no borrar datos con merge. */
+function achePodarVacios(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+  const out = {};
+  Object.keys(obj).forEach(function (k) {
+    let v = obj[k];
+    if (v === undefined || v === null || v === '') return;
+    if (typeof v === 'number' && !isFinite(v)) return;
+    if (v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype) {
+      v = achePodarVacios(v);
+      if (!Object.keys(v).length) return;
+    }
+    out[k] = v;
+  });
+  return out;
+}
+window.acheNormalizeSexo = acheNormalizeSexo;
+window.achePodarVacios = achePodarVacios;
+window.getSheetFolio = getSheetFolio;
+window.setSheetFolio = setSheetFolio;
+window.acheEsDocHc = acheEsDocHc;
+window.acheFolioDeEntry = acheFolioDeEntry;
 
 function getActiveDocPanel() {
   return document.querySelector('#print-area .doc-panel:not([hidden])') || document.getElementById('doc_hc') || document.getElementById('print-area');
@@ -8161,6 +8267,9 @@ function getFormData() {
       AcheExpediente.patchGetFormDataIfConsent(data);
     }
   } catch (e) {}
+  const sheetFolio = getSheetFolio();
+  if (sheetFolio) data.folio = sheetFolio;
+  else delete data.folio;
   return data;
 }
 
@@ -8219,6 +8328,8 @@ window.syncPadecimientoInformeHc = syncPadecimientoInformeHc;
 
 function setFormData(data) {
   if (!data) return;
+  data = acheMigrarCamposLegacy(data);
+  if (Object.prototype.hasOwnProperty.call(data, 'folio')) setSheetFolio(data.folio);
   // Activar panel correcto ANTES de rellenar (evita pisar campos en paneles ocultos)
   if (data._doc_tipo) {
     let mode = 'hc';
@@ -8544,7 +8655,7 @@ function precargarDatosNota(tipo, opts) {
   // Prefer shared data from HC panel (o el panel ped/RN activo)
   const hc = document.getElementById('doc_hc');
   const src = (panel && panel.id && panel.id !== 'doc_evol' && panel.id !== 'doc_interconsulta' ? panel : null) || hc || panel;
-  const copyNames = ['apellido_paterno','apellido_materno','nombres','fnac','edad','genero','expediente','tel','direccion','correo','curp','alergias_lista','nombre','peso','talla','pa','temp'];
+  const copyNames = ['apellido_paterno','apellido_materno','nombres','fnac','edad','genero','aseguradora','tel','direccion','correo','curp','alergias_lista','nombre','peso','talla','pa','temp'];
   copyNames.forEach(name => {
     const from = src.querySelector('[name="' + name + '"]');
     const to = panel.querySelector('[name="' + name + '"]');
@@ -9303,10 +9414,13 @@ async function crearNuevoDocumento(tipo, opts) {
     }
   } catch (e) { console.warn(e); }
 
+  const folioPacienteActual = getSheetFolio();
   _autosavePaused = true;
-  reiniciarSinConfirm(); // resetea currentDocHistorialId
+  reiniciarSinConfirm(); // resetea currentDocHistorialId y el folio de la hoja
   _autosavePaused = false;
   _ultimoPacienteSubidoKey = '';
+  // La interconsulta conserva al paciente: conservar también su folio.
+  if (tipo === 'interconsulta' && icSnap && folioPacienteActual) setSheetFolio(folioPacienteActual);
 
   selectedPatientKey = '';
   selectedNoteId = null;
@@ -9319,7 +9433,7 @@ async function crearNuevoDocumento(tipo, opts) {
   if (tipo === 'interconsulta' && icSnap) {
     const keep = [
       'apellido_paterno', 'apellido_materno', 'nombres', 'fnac', 'edad', 'genero',
-      'expediente', 'tel', 'direccion', 'correo', 'curp', 'alergias_lista',
+      'aseguradora', 'tel', 'direccion', 'correo', 'curp', 'alergias_lista',
       'peso', 'talla', 'pa', 'fc', 'fr', 'temp', 'sato2'
     ];
     const icPanel = document.getElementById('doc_interconsulta');
@@ -10472,7 +10586,7 @@ function obtenerNombreArchivoFormato() {
   let rawNom = (syncNombreCompleto() || nombreCompletoDesdeForm() || data.nombre || 'Paciente');
   const cleanNom = rawNom.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 45) || 'Paciente';
 
-  let rawAseg = (data.expediente || document.getElementById('sel_aseg')?.value || 'Particular');
+  let rawAseg = (acheAseguradoraDe(data) || document.getElementById('sel_aseg')?.value || 'Particular');
   if (rawAseg === 'consulta_privada') rawAseg = 'Particular';
   const cleanAseg = rawAseg.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 25) || 'Particular';
 
@@ -11131,7 +11245,7 @@ function buildExportData() {
       }
     },
     aseguradora: {
-      tipo: g('expediente'),
+      tipo: g('aseguradora'),
       n_siniestro: g('n_siniestro'), n_poliza: g('n_poliza'),
       n_reporte: g('n_reporte'), n_inciso: g('n_inciso'),
       fecha_ocurrido: g('fecha_ocurrido'),
@@ -12382,7 +12496,6 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     tel: mDoc.telefono || mDoc.tel || preserved.tel || '',
     correo: mDoc.correo || mDoc.email || preserved.correo || '',
     curp: mDoc.curp || demo.curp || preserved.curp || '',
-    expediente: mDoc.aseguradora || preserved.expediente || '',
     aseguradora: mDoc.aseguradora || preserved.aseguradora || '',
     n_poliza: sin.nPoliza || mDoc.poliza || mDoc.aseguradoraPoliza || preserved.n_poliza || '',
     n_siniestro: sin.nSiniestro || mDoc.siniestro || mDoc.aseguradoraSiniestro || preserved.n_siniestro || '',
@@ -12829,7 +12942,7 @@ function actualizarDropdownsAseguradoras() {
   
   const selects = [
     document.getElementById('sel_aseg'),
-    document.querySelector('#doc_hc [name="expediente"]'),
+    document.querySelector('#doc_hc [name="aseguradora"]'),
     document.getElementById('aseg_filter_hist'),
     document.getElementById('aseg_filter_cola')
   ].filter(Boolean);
@@ -14141,7 +14254,7 @@ function mergePatientEntriesBatch(entries, opts) {
       fecha: entry.fecha || (data && (data.fecha_hc || data.ne_fecha)) || localISODate(),
       edad: entry.edad || (data && data.edad) || '',
       genero: entry.genero || (data && data.genero) || '',
-      aseguradora: entry.aseguradora || (data && (data.aseguradora || data.expediente)) || '',
+      aseguradora: entry.aseguradora || acheAseguradoraDe(data) || '',
       dx: entry.dx || (data && (data.dx || data.ne_dx || data.ic_diagnostico)) || '',
       tipo: entry.tipo || (data && data._doc_tipo) || 'HC',
       patientKey: entry.patientKey || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(nombre) : nombre),
@@ -14251,7 +14364,7 @@ function mergePatientEntryToLocalHistorial(entry, opts) {
       fecha: entry.fecha || (data && (data.fecha_hc || data.ne_fecha)) || localISODate(),
       edad: entry.edad || (data && data.edad) || '',
       genero: entry.genero || (data && data.genero) || '',
-      aseguradora: entry.aseguradora || (data && (data.aseguradora || data.expediente)) || '',
+      aseguradora: entry.aseguradora || acheAseguradoraDe(data) || '',
       dx: entry.dx || (data && (data.dx || data.ne_dx || data.ic_diagnostico)) || '',
       tipo: entry.tipo || (data && data._doc_tipo) || 'HC',
       patientKey: entry.patientKey || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(nombre) : nombre),
@@ -14360,6 +14473,18 @@ function saveToHistorial() {
       currentDocHistorialId = id;
     }
 
+    // Folio del PACIENTE (no del documento): así MediSwift liga cada documento al mismo paciente.
+    let patientFolio = String(data.folio || '').trim();
+    if (!patientFolio && prev) patientFolio = acheFolioDeEntry(prev);
+    if (!patientFolio && embedFolio) patientFolio = embedFolio;
+    if (!patientFolio) patientFolio = buscarFolioPacienteEnHistorial(nombre, data.fnac);
+    // Paciente nuevo capturado en una HC: el id de esa HC es su folio (igual que antes en /patients).
+    if (!patientFolio && acheEsDocHc(data._doc_tipo)) patientFolio = String(id);
+    if (patientFolio) {
+      data.folio = patientFolio;
+      setSheetFolio(patientFolio);
+    }
+
     const rev = Date.now();
     const entry = {
       id: id,
@@ -14367,10 +14492,11 @@ function saveToHistorial() {
       nombre: nombre,
       edad: data.edad || '',
       genero: data.genero || '',
-      aseguradora: data.expediente || data.aseguradora || 'Particular',
+      aseguradora: acheAseguradoraDe(data) || 'Particular',
       dx: ((data._doc_tipo === 'nota_evolucion' ? data.ne_dx : data.dx) || data.rm_dx || data.ic_diagnostico || data.ci_procedimiento || '').slice(0, 120),
       tipo: tipoDoc,
       patientKey: patientKeyFromNombre(nombre),
+      patientFolio: patientFolio || '',
       data: data,
       estado: 'borrador',
       es_nuevo: isNew,
@@ -14496,7 +14622,7 @@ function programarAltaPacienteEnNube() {
 window.programarAltaPacienteEnNube = programarAltaPacienteEnNube;
 
 function iniciarAutoAltaPacienteNube() {
-  const names = ['apellido_paterno', 'apellido_materno', 'nombres', 'fnac', 'genero', 'edad', 'expediente'];
+  const names = ['apellido_paterno', 'apellido_materno', 'nombres', 'fnac', 'genero', 'edad', 'aseguradora'];
   const handler = () => programarAltaPacienteEnNube();
   names.forEach((n) => {
     document.querySelectorAll('#print-area [name="' + n + '"]').forEach((el) => {
@@ -14935,6 +15061,7 @@ function abrirDocumentoPaciente(id, asReadonly) {
     }
     setFormData(d);
     try { currentDocHistorialId = entry.id; } catch (e) {}
+    try { setSheetFolio(acheFolioDeEntry(entry)); } catch (e) {}
     syncNombreCompleto();
     if (typeof syncCIEFromTextarea === 'function') syncCIEFromTextarea();
     if (typeof calcularEdad === 'function') calcularEdad();
@@ -15036,11 +15163,13 @@ async function crearNotaDesdePanel() {
       saveToHistorial();
     }
   } catch (e) {}
+  const folioKeep = getSheetFolio() || keepPatient.folio || '';
   _autosavePaused = true;
   reiniciarSinConfirm();
   _autosavePaused = false;
-  // Restaurar ficha del paciente
+  // Restaurar ficha del paciente (incluido su folio)
   const restore = {
+    folio: folioKeep,
     apellido_paterno: keepPatient.apellido_paterno,
     apellido_materno: keepPatient.apellido_materno,
     nombres: keepPatient.nombres,
@@ -15050,7 +15179,7 @@ async function crearNotaDesdePanel() {
     tel: keepPatient.tel,
     direccion: keepPatient.direccion,
     correo: keepPatient.correo,
-    expediente: keepPatient.expediente,
+    aseguradora: keepPatient.aseguradora,
     med_nombre: keepPatient.med_nombre,
     med_cedula: keepPatient.med_cedula,
     med_caracter: keepPatient.med_caracter,
@@ -15401,7 +15530,7 @@ function generarResumenMedico(mode) {
   const medCed = g('med_cedula') || '';
   const medEsp = g('med_caracter') || '';
   const fecha = localISODate();
-  const rawAseg = (g('expediente') || document.getElementById('sel_aseg')?.value || 'Particular').replace(/\s+/g, '_').slice(0, 20);
+  const rawAseg = (g('aseguradora') || document.getElementById('sel_aseg')?.value || 'Particular').replace(/\s+/g, '_').slice(0, 20);
   const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + rawAseg + '_' + fecha + '.pdf';
 
   if (mode === 'download') {
@@ -15453,7 +15582,7 @@ function generarResumenMedico(mode) {
             nombre: nombreP,
             edad: data.edad || '',
             genero: data.genero || '',
-            aseguradora: data.expediente || '',
+            aseguradora: acheAseguradoraDe(data),
             dx: (data.dx || data.ne_dx || '').slice(0, 120),
             tipo: 'Resumen',
             patientKey: patientKeyFromNombre(nombreP),
@@ -15747,7 +15876,7 @@ function getHistorialFiltrado() {
   return hist.filter(item => {
     if (!item) return false;
     if (hasAseg) {
-      const asegItem = item._normAseg !== undefined ? item._normAseg : normBusqueda(item.aseguradora || (item.data && item.data.expediente) || '');
+      const asegItem = item._normAseg !== undefined ? item._normAseg : normBusqueda(item.aseguradora || acheAseguradoraDe(item.data) || '');
       if (asegItem !== fAsegNorm) return false;
     }
     if (fDocTipo) {
@@ -16492,6 +16621,7 @@ function nuevaHC() {
 
 function reiniciarSinConfirm() {
   currentDocHistorialId = null;
+  setSheetFolio('');
   const keep = new Set(typeof getSavedPrefillNames === 'function' ? getSavedPrefillNames() : []);
 
   document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="date"], input[type="datetime-local"], textarea').forEach(el => {
@@ -18320,26 +18450,34 @@ async function syncPatientToCloud(entry, opts) {
       ? window.getAcheClinicContext()
       : { clinicId: 'mediswift-flagship', pacientesGlobalCol: 'mediswift_hc_pacientes_global', patientsCol: 'mediswift_patients' };
     payload.clinicId = clinicCtxSync.clinicId;
+    const patientFolio = acheFolioDeEntry(entry);
+    if (patientFolio) payload.folio = patientFolio;
     await mods.setDoc(mods.doc(db, clinicCtxSync.pacientesGlobalCol, docId), payload, { merge: true });
 
     if (document.documentElement.classList.contains('embed-hc')) {
       return { ok: true, embed: true };
     }
 
-    // Fuera de embed: espejo hacia /patients (MediSwift es el escritor en la hoja embebida)
+    // Fuera de embed: espejo hacia /patients (MediSwift es el escritor en la hoja embebida).
+    // Solo la HC actualiza la ficha del paciente, con su folio como id; las solicitudes y notas
+    // las registra MediSwift como eventos del paciente (desde hc_pacientes_global).
+    // El espejo NO escribe estado ni cama (los maneja MediSwift) ni campos vacíos.
+    const d = entry.data || {};
+    if (!patientFolio || !acheEsDocHc(d._doc_tipo)) {
+      try { setCloudStatus('conectado'); } catch (e) {}
+      return { ok: true, id: docId, rev: rev, mirror: false };
+    }
     try {
-      const d = entry.data || {};
+      const sexoMirror = acheNormalizeSexo(entry.genero) || acheNormalizeSexo(d.genero) || acheNormalizeSexo(entry.sexo);
       const mediDoc = {
-        id: docId,
-        nombre: entry.nombre || (d.nombres ? `${d.nombres} ${d.apellido_paterno || ''} ${d.apellido_materno || ''}`.trim() : 'Paciente'),
-        edad: Number(entry.edad || d.edad) || 0,
-        sexo: (entry.genero === 'Masculino' || d.genero === 'Masculino' || entry.sexo === 'M') ? 'M' : 'F',
+        id: patientFolio,
+        nombre: entry.nombre || (d.nombres ? `${d.nombres} ${d.apellido_paterno || ''} ${d.apellido_materno || ''}`.trim() : ''),
+        edad: Number(entry.edad || d.edad) || '',
+        sexo: sexoMirror,
         fechaNacimiento: d.fnac || d.fechaNacimiento || '',
-        prioridad: d.triage_prioridad || 'Verde',
-        estado: d.estado || 'En consulta',
-        area: d.area || 'Urgencias',
-        cama: d.cama || '',
-        aseguradora: entry.aseguradora || d.expediente || d.aseguradora || 'Particular',
+        prioridad: d.triage_prioridad || '',
+        area: d.area || '',
+        aseguradora: acheAseguradoraDe(d) || entry.aseguradora || '',
         poliza: d.n_poliza || '',
         siniestro: d.n_siniestro || '',
         ocupacion: d.ocupacion || '',
@@ -18351,14 +18489,14 @@ async function syncPatientToCloud(entry, opts) {
         fechaIngreso: entry.fecha ? `${entry.fecha}T00:00:00.000Z` : (entry.guardado_local || new Date().toISOString()),
         signosVitales: {
           ta: d.pa || '',
-          fc: Number(d.fc) || 0,
-          fr: Number(d.fr) || 0,
-          temp: Number(d.temp) || 0,
-          satO2: Number(d.sato2) || 0,
-          glucosa: Number(d.glucosa) || 0,
-          peso: Number(d.peso) || 0,
-          talla: Number(d.talla) || 0,
-          imc: Number(d.imc) || 0
+          fc: Number(d.fc) || '',
+          fr: Number(d.fr) || '',
+          temp: Number(d.temp) || '',
+          satO2: Number(d.sato2) || '',
+          glucosa: Number(d.glucosa) || '',
+          peso: Number(d.peso) || '',
+          talla: Number(d.talla) || '',
+          imc: Number(d.imc) || ''
         },
         historiaClinicaNom004: {
           motivoConsulta: d.motivo || '',
@@ -18412,7 +18550,7 @@ async function syncPatientToCloud(entry, opts) {
         updatedAt: mods.serverTimestamp(),
         lastModifiedAt: new Date().toISOString()
       };
-      await mods.setDoc(mods.doc(db, clinicCtxSync.patientsCol, docId), mediDoc, { merge: true });
+      await mods.setDoc(mods.doc(db, clinicCtxSync.patientsCol, patientFolio), achePodarVacios(mediDoc), { merge: true });
     } catch (eMed) {
       // Silenciar cuando la sesión es local/anónima y usa hc_workspaces
     }
@@ -18820,7 +18958,7 @@ async function confirmarPublicar() {
     entry.paciente = data.nombre;
     entry.edad = data.edad || entry.edad || '';
     entry.genero = data.genero || entry.genero || '';
-    entry.aseguradora = data.expediente || data.aseguradora || entry.aseguradora || 'Particular';
+    entry.aseguradora = acheAseguradoraDe(data) || entry.aseguradora || 'Particular';
     entry.incluye_hc = !!(entry.incluye_hc || hc);
     entry.incluye_informe = !!(entry.incluye_informe || inf);
     entry.data = data; // siempre snapshot actual del formulario
@@ -18840,7 +18978,7 @@ async function confirmarPublicar() {
       paciente: data.nombre,
       edad: data.edad || '',
       genero: data.genero || '',
-      aseguradora: data.expediente || data.aseguradora || 'Particular',
+      aseguradora: acheAseguradoraDe(data) || 'Particular',
       incluye_hc: !!hc,
       incluye_informe: !!inf,
       estado: 'pendiente',
@@ -19279,7 +19417,7 @@ async function buildInformePdfForItem(item) {
   }
   let tipo = item.informe_tipo || '';
   if (!tipo && item.data) {
-    const e = String(item.data.expediente || item.data.aseguradora || '').toLowerCase();
+    const e = String(acheAseguradoraDe(item.data) || '').toLowerCase();
     if (e) tipo = e;
   }
   if (!tipo) {
@@ -19760,6 +19898,11 @@ function cargarPayloadMediSwiftInicial() {
     if (fromSession) payload = JSON.parse(fromSession);
     else if (fromLocal) payload = JSON.parse(fromLocal);
 
+    const urlFolio = (new URLSearchParams(window.location.search).get('folio') || '').trim();
+    if (payload && urlFolio && folioDePayload(payload) !== urlFolio) {
+      payload = null; // el payload guardado es de otro paciente
+    }
+
     if (!payload) {
       const params = new URLSearchParams(window.location.search);
       const folio = params.get('folio');
@@ -19792,9 +19935,50 @@ function cargarPayloadMediSwiftInicial() {
   }
 }
 
+/** true si la hoja abierta todavía no tiene paciente capturado. */
+function hojaSinPaciente() {
+  try {
+    const active = typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : null;
+    const scope = active || document;
+    const val = (n) => {
+      const el = scope.querySelector('[name="' + n + '"]');
+      return el ? String(el.value || '').trim() : '';
+    };
+    return !val('apellido_paterno') && !val('apellido_materno') && !val('nombres') && !getSheetFolio();
+  } catch (e) {
+    return false;
+  }
+}
+window.hojaSinPaciente = hojaSinPaciente;
+
+/** Folio del paciente que trae un payload de MediSwift (o de otra hoja). */
+function folioDePayload(payload) {
+  if (!payload) return '';
+  const nested = (payload.data && typeof payload.data === 'object') ? payload.data : {};
+  return String(payload.folio || nested.folio || payload.id || '').trim();
+}
+
 function cargarPayloadMediSwift(payload, opts) {
   if (!payload) return;
   opts = opts || {};
+
+  // La hoja abierta solo acepta datos de SU paciente, o de cualquiera si está vacía.
+  const folioEntrante = folioDePayload(payload);
+  const folioHoja = getSheetFolio();
+  const hojaVacia = hojaSinPaciente();
+  const mismoPaciente = Boolean(folioEntrante) && (
+    folioEntrante === folioHoja ||
+    (!folioHoja && currentDocHistorialId != null && String(currentDocHistorialId) === folioEntrante)
+  );
+  if (!hojaVacia && !mismoPaciente) {
+    try {
+      if (!document.documentElement.classList.contains('embed-hc')) {
+        const quien = String(payload.nombre || (payload.data && payload.data.nombre) || '').trim();
+        toast('Llegó una actualización de ' + (quien || 'otro paciente') + (folioEntrante ? ' (folio ' + folioEntrante + ')' : '') + '. La hoja abierta es de otro paciente y no se modificó.');
+      }
+    } catch (e) {}
+    return;
+  }
 
   const data = {};
   const rawForm = (payload.data && typeof payload.data === 'object') ? payload.data : payload;
@@ -19831,9 +20015,11 @@ function cargarPayloadMediSwift(payload, opts) {
   if (payload.telefono || payload.tel) data.tel = payload.telefono || payload.tel;
   if (payload.correo || payload.email) data.correo = payload.correo || payload.email;
   if (payload.curp) data.curp = payload.curp;
-  if (payload.aseguradora || payload.expediente) {
-    data.expediente = payload.aseguradora || payload.expediente;
-    data.aseguradora = payload.aseguradora || payload.expediente;
+  // La aseguradora va solo en `aseguradora`; `expediente` ya no se usa como aseguradora.
+  delete data.expediente;
+  {
+    const asegIn = String(payload.aseguradora || '').trim() || acheAseguradoraDe(rawForm);
+    if (asegIn) data.aseguradora = asegIn;
   }
   if (payload.poliza || payload.n_poliza) data.n_poliza = payload.poliza || payload.n_poliza;
   if (payload.siniestro && typeof payload.siniestro === 'string') data.n_siniestro = payload.siniestro;
@@ -19912,12 +20098,17 @@ function cargarPayloadMediSwift(payload, opts) {
   if (payload.esAmbulatorio != null) data.esAmbulatorio = payload.esAmbulatorio;
   if (Array.isArray(payload.hospitalizaciones)) data.hospitalizaciones = payload.hospitalizaciones;
 
-  const folio = String(payload.folio || payload.id || '').trim();
+  const folio = folioEntrante;
   if (folio) {
     data.folio = folio;
     data.id = folio;
-    try { currentDocHistorialId = folio; } catch (e) {}
+    // Solo una hoja vacía adopta el documento del paciente; si ya hay un documento abierto del mismo
+    // paciente (p. ej. una solicitud), no se cambia de documento ni de tipo.
+    if (hojaVacia || currentDocHistorialId == null) {
+      try { currentDocHistorialId = folio; } catch (e) {}
+    }
   }
+  if (!hojaVacia) delete data._doc_tipo;
 
   if (typeof setFormData === 'function') {
     setFormData(data);
@@ -19933,20 +20124,14 @@ function emitirSincronizacionMediSwift(opts) {
   try {
     syncNombreCompleto();
     const formData = typeof getFormData === 'function' ? getFormData() : {};
-    let folio = formData.folio || formData.id || (typeof currentDocHistorialId !== 'undefined' && currentDocHistorialId) || '';
-    if (!folio) {
-      try {
-        const stored = sessionStorage.getItem('ache_swift_patient_payload') || localStorage.getItem('ache_swift_patient_payload');
-        if (stored) folio = JSON.parse(stored).id || JSON.parse(stored).folio || '';
-      } catch (e) {}
-    }
+    // Solo el folio del paciente de ESTA hoja (o el de la URL con que se abrió). Nunca el último paciente guardado.
+    let folio = String(getSheetFolio() || formData.folio || '').trim();
     if (!folio) {
       folio = (new URLSearchParams(location.search).get('folio') || '').trim();
     }
-    if (folio) {
-      formData.folio = folio;
-      formData.id = folio;
-    }
+    if (!folio) return; // Sin folio no se manda nada: MediSwift no sabría a qué paciente pertenece.
+    formData.folio = folio;
+    formData.id = folio;
 
     const syncMsg = {
       type: 'ACHE_SWIFT_DATA_SAVED',
@@ -21385,6 +21570,7 @@ function guardarYEmitirSolicitudLab() {
     id: Date.now(),
     tipo: 'Laboratorio',
     nombre: patientNom,
+    patientFolio: curData.folio || '',
     dx: dx || curData.dx || 'Atención médica',
     fecha: new Date().toISOString(),
     data: Object.assign({}, curData, {
@@ -21417,7 +21603,7 @@ function guardarYEmitirSolicitudLab() {
       var auxId = 'aux_' + String(record.id);
       window.fbDb.collection(auxCol).doc(auxId).set({
         id: auxId,
-        patientId: String(curData.expediente || record.id),
+        patientId: String(curData.folio || record.id),
         patientNombre: patientNom,
         type: 'laboratorio',
         studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
@@ -21441,7 +21627,7 @@ function guardarYEmitirSolicitudLab() {
         nombre: patientNom,
         edad: curData.edad,
         genero: curData.genero,
-        expediente: curData.expediente
+        expediente: curData.expediente_folio || curData.folio || ''
       },
       data: record.data
     });
@@ -21470,6 +21656,7 @@ function guardarYEmitirSolicitudImagen() {
     id: Date.now(),
     tipo: 'Imagenología',
     nombre: patientNom,
+    patientFolio: curData.folio || '',
     dx: dx || curData.dx || 'Atención médica',
     fecha: new Date().toISOString(),
     data: Object.assign({}, curData, {
@@ -21504,7 +21691,7 @@ function guardarYEmitirSolicitudImagen() {
       var auxIdImg = 'aux_' + String(record.id);
       window.fbDb.collection(auxColImg).doc(auxIdImg).set({
         id: auxIdImg,
-        patientId: String(curData.expediente || record.id),
+        patientId: String(curData.folio || record.id),
         patientNombre: patientNom,
         type: 'imagenologia',
         studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
@@ -21528,7 +21715,7 @@ function guardarYEmitirSolicitudImagen() {
         nombre: patientNom,
         edad: curData.edad,
         genero: curData.genero,
-        expediente: curData.expediente
+        expediente: curData.expediente_folio || curData.folio || ''
       },
       data: record.data
     });

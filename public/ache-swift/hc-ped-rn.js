@@ -96,7 +96,7 @@
       '<div class="field"><label>Apellido materno</label><input name="apellido_materno" type="text"></div>' +
       '<div class="field"><label>Nombre(s)</label><input name="nombres" type="text" autocomplete="given-name"></div>' +
       '<div class="field"><label>Expediente / Aseguradora</label>' +
-      '<select name="expediente" class="sel_aseg_dyn" onchange="typeof toggleAsegFields===\'function\'&&toggleAsegFields()">' +
+      '<select name="aseguradora" class="sel_aseg_dyn" onchange="typeof toggleAsegFields===\'function\'&&toggleAsegFields()">' +
       '<option value="">— Seleccione —</option></select></div>' +
       '<div class="field"><label>Fecha HC</label><input name="' + prefixFecha + '" type="date"></div>' +
       '<div class="field"><label>Fecha de nacimiento</label><input name="fnac" type="date" onchange="calcularEdad()" oninput="calcularEdad()"></div>' +

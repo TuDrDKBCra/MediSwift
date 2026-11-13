@@ -99,6 +99,8 @@
     } catch (e) {}
 
     const restore = {
+      // Mismo paciente: conservar su folio para que MediSwift no lo duplique.
+      folio: keep.folio || (global.acheFolioDeEntry ? global.acheFolioDeEntry(latest) : '') || '',
       apellido_paterno: keep.apellido_paterno || '',
       apellido_materno: keep.apellido_materno || '',
       nombres: keep.nombres || '',
@@ -108,7 +110,7 @@
       tel: keep.tel || '',
       direccion: keep.direccion || '',
       correo: keep.correo || '',
-      expediente: keep.expediente || keep.aseguradora || '',
+      aseguradora: (global.acheAseguradoraDe ? global.acheAseguradoraDe(keep) : keep.aseguradora) || '',
       curp: keep.curp || '',
       alergias_lista: keep.alergias_lista || '',
       nombre: nombre
