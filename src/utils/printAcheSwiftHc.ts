@@ -633,7 +633,7 @@ export function printAcheSwiftHistoriaClinica(
   const edad = ageLabel(patient) || firstNonEmpty(acheData.edad) || (patient.edad ? `${patient.edad} años` : '—');
   const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : firstNonEmpty(patient.sexo, acheData.genero) || '—';
   const curp = firstNonEmpty(patient.curp, acheData.curp) || '—';
-  const aseguradora = firstNonEmpty(patient.aseguradora, acheData.expediente) || 'Particular';
+  const aseguradora = firstNonEmpty(patient.aseguradora, acheData.aseguradora, acheData.expediente) || 'Particular';
   const poliza = firstNonEmpty(patient.poliza, acheData.n_poliza) || '—';
   const fechaHc = firstNonEmpty(patient.fechaIngreso, acheData.fecha_hc) || new Date().toISOString().split('T')[0];
   const fnac = firstNonEmpty(patient.fechaNacimiento, acheData.fnac) || '—';

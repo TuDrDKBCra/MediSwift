@@ -143,6 +143,7 @@ export const ACHESWIFT_FICHA_KEYS = [
   'nombres',
   'nombre',
   'expediente',
+  'expediente_folio',
   'aseguradora',
   'fecha_hc',
   'fnac',

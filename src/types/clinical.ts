@@ -22,6 +22,10 @@ export interface ClinicalEvent {
   deleted?: boolean;
   deletedAt?: string;
   deletedBy?: string;
+  /** Documento de AcheSwift que originó el evento (id en hc_pacientes_global). */
+  acheDocId?: string;
+  acheDocTipo?: string;
+  acheRev?: number;
 }
 
 export interface Hospitalizacion {

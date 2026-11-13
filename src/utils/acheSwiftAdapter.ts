@@ -1,4 +1,5 @@
 import type { Patient, SignosVitales, RecetaItem } from '../types.ts';
+import type { ClinicalEvent } from '../types/clinical.ts';
 export { patientToExpediente, expedienteToAcheSwiftData, type Expediente } from '../types/expediente.ts';
 import type {
   DemograficosExtra,
@@ -253,6 +254,160 @@ export interface AcheSwiftFormData {
 
 export type ImportMatchReason = 'id' | 'name_dob' | 'name' | 'new';
 
+/**
+ * Sexo con mapa exacto (mismo mapa que AcheSwift `acheNormalizeSexo`).
+ * {f, fem, femenino, mujer} → F; {m, masc, masculino, hombre} → M; lo demás → '' (se conserva lo que ya había).
+ */
+export function normalizeSexo(raw: unknown): 'M' | 'F' | '' {
+  const s = String(raw ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+  if (['f', 'fem', 'femenino', 'mujer'].includes(s)) return 'F';
+  if (['m', 'masc', 'masculino', 'hombre'].includes(s)) return 'M';
+  return '';
+}
+
+/** Documentos de AcheSwift que son historia clínica (crean/actualizan la ficha del paciente). */
+export const ACHE_HC_DOC_TIPOS = ['historia_clinica', 'historia_clinica_pediatrica', 'historia_clinica_rn'] as const;
+/** Documentos cuyo campo viejo `expediente` era el folio (no la aseguradora). */
+export const ACHE_FOLIO_FIELD_DOC_TIPOS = ['receta_medica', 'solicitud_laboratorio', 'solicitud_imagenologia'] as const;
+
+export function isAcheHcDocTipo(docTipo?: unknown): boolean {
+  const t = String(docTipo ?? '').trim();
+  return !t || (ACHE_HC_DOC_TIPOS as readonly string[]).includes(t);
+}
+
+/**
+ * Aseguradora capturada en AcheSwift. Usa `aseguradora`; el campo viejo `expediente` solo cuenta
+ * como aseguradora en documentos donde era el selector de aseguradora (HC, interconsulta…), nunca
+ * en receta/laboratorio/imagen, donde era el folio.
+ */
+export function acheAseguradoraFrom(asData: AcheSwiftFormData | null | undefined): string {
+  if (!asData) return '';
+  const aseg = String(asData.aseguradora ?? '').trim();
+  if (aseg) return aseg;
+  const legacy = String(asData.expediente ?? '').trim();
+  if (legacy && !(ACHE_FOLIO_FIELD_DOC_TIPOS as readonly string[]).includes(String(asData._doc_tipo ?? ''))) {
+    return legacy;
+  }
+  return '';
+}
+
+/** Tipo de documento AcheSwift de un doc de hc_pacientes_global (o de un formulario). */
+export function acheDocTipoOf(raw: Record<string, unknown> | null | undefined): string {
+  if (!raw) return '';
+  const nested = (raw.data && typeof raw.data === 'object' ? (raw.data as Record<string, unknown>) : {}) as Record<string, unknown>;
+  const t = String(nested._doc_tipo || raw._doc_tipo || '').trim();
+  if (t) return t;
+  const label = String(raw.tipo || '').trim().toLowerCase();
+  if (!label || label.startsWith('hc')) return '';
+  if (label.startsWith('nota')) return 'nota_evolucion';
+  if (label.startsWith('interconsulta')) return 'interconsulta_medica';
+  if (label.startsWith('resumen')) return 'resumen_medico';
+  if (label.startsWith('labor')) return 'solicitud_laboratorio';
+  if (label.startsWith('imagen')) return 'solicitud_imagenologia';
+  if (label.startsWith('receta')) return 'receta_medica';
+  if (label.startsWith('consent')) return 'consentimiento_informado';
+  return label;
+}
+
+/**
+ * true si el documento actualiza la ficha del paciente (HC o el propio expediente que escribe MediSwift).
+ * Notas, solicitudes, recetas, consentimientos y resúmenes NO son pacientes: son eventos del paciente.
+ */
+export function isAchePatientDocument(raw: Record<string, unknown> | null | undefined): boolean {
+  if (!raw) return false;
+  if (raw.syncedFrom === 'medi-swift') return true;
+  return isAcheHcDocTipo(acheDocTipoOf(raw));
+}
+
+/**
+ * Folio del PACIENTE al que pertenece un doc de AcheSwift.
+ * `folio` explícito (raíz o data); sin folio, solo una HC usa su propio id (así se creó el paciente).
+ * Un documento que no es HC y no trae folio no tiene paciente → ''.
+ */
+export function resolveAchePatientId(docId: string, raw: Record<string, unknown>): { patientId: string; isPatientDoc: boolean } {
+  const nested = (raw?.data && typeof raw.data === 'object' ? (raw.data as Record<string, unknown>) : {}) as Record<string, unknown>;
+  const isPatientDoc = isAchePatientDocument(raw);
+  const folio = String(raw?.folio || nested.folio || '').trim();
+  if (folio) return { patientId: folio, isPatientDoc };
+  return { patientId: isPatientDoc ? String(docId || '').trim() : '', isPatientDoc };
+}
+
+const ACHE_EVENT_TYPE: Record<string, ClinicalEvent['type']> = {
+  nota_evolucion: 'nota_evolucion',
+  solicitud_laboratorio: 'solicitud_laboratorio',
+  solicitud_imagenologia: 'solicitud_radiologia',
+  receta_medica: 'receta',
+  consentimiento_informado: 'consentimiento',
+};
+const ACHE_EVENT_TITLE: Record<string, string> = {
+  nota_evolucion: 'Nota de evolución',
+  solicitud_laboratorio: 'Solicitud de laboratorio',
+  solicitud_imagenologia: 'Solicitud de imagenología',
+  receta_medica: 'Receta médica',
+  consentimiento_informado: 'Consentimiento informado',
+  interconsulta_medica: 'Solicitud de interconsulta',
+  resumen_medico: 'Resumen médico',
+};
+
+/**
+ * Registra un documento de AcheSwift que NO es HC (nota, solicitud, receta…) como evento del paciente.
+ * No toca la ficha, la HC, la aseguradora, el sexo ni la estancia del paciente.
+ * Si el mismo documento ya estaba registrado, actualiza ese evento (no lo duplica).
+ */
+export function attachAcheDocumentAsEvent(existing: Patient, asData: AcheSwiftFormData, acheDocId: string): Patient {
+  const docTipo = String(asData._doc_tipo || '').trim() || 'otro';
+  const rev = Number(asData.rev || 0) || undefined;
+  const body = [
+    asData.ne_resumen,
+    asData.ne_plan,
+    asData.lab_estudios,
+    asData.img_estudios,
+    asData.ic_motivo,
+    asData.ic_resumen_clinico,
+    asData.rm_texto,
+    asData.ci_procedimiento,
+    asData.dx || asData.diagnostico || asData.ne_dx || asData.ic_diagnostico,
+  ]
+    .map((v) => String(v ?? '').trim())
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 4000);
+  const prevEvents = existing.eventosClinicos ? [...existing.eventosClinicos] : [];
+  const idx = prevEvents.findIndex((ev) => ev.acheDocId === acheDocId);
+  if (idx >= 0) {
+    const prev = prevEvents[idx];
+    if (rev && prev.acheRev && rev <= prev.acheRev) return { ...existing, eventosClinicos: prevEvents };
+    prevEvents[idx] = { ...prev, body: body || prev.body, acheRev: rev ?? prev.acheRev };
+    return { ...existing, eventosClinicos: prevEvents };
+  }
+  const ev = makeClinicalEvent({
+    type: ACHE_EVENT_TYPE[docTipo] || 'otro',
+    title: ACHE_EVENT_TITLE[docTipo] || 'Documento AcheSwift',
+    body: body || undefined,
+    createdBy: String(asData.med_nombre || asData.medico_nombre || asData.medico || '').trim() || undefined,
+  });
+  ev.acheDocId = acheDocId;
+  ev.acheDocTipo = docTipo;
+  if (rev) ev.acheRev = rev;
+  return { ...existing, eventosClinicos: [...prevEvents, stripUndefined(ev)] };
+}
+
+/** Compara nombres sin acentos ni orden (Ache guarda «Paterno Materno Nombres», MediSwift puede invertirlo). */
+export function samePersonName(a?: string | null, b?: string | null): boolean {
+  const ta = normalizePersonName(a || '').split(' ').filter(Boolean);
+  const tb = normalizePersonName(b || '').split(' ').filter(Boolean);
+  if (!ta.length || !tb.length) return true; // sin nombre no hay con qué comparar
+  const sa = new Set(ta);
+  const sb = new Set(tb);
+  const aInB = ta.every((t) => sb.has(t));
+  const bInA = tb.every((t) => sa.has(t));
+  return aInB || bInA;
+}
+
 /** Quita acentos y unifica espacios para comparar nombres de expediente. */
 export function normalizePersonName(nombre?: string): string {
   return (nombre || '')
@@ -278,6 +433,8 @@ export function resolveImportedPatientId(opts: {
   existingIds: { has: (id: string) => boolean };
   nameDobIndex: Map<string, string>;
   nameIndex?: Map<string, string>;
+  /** false: no unir solo por nombre (dos pacientes distintos pueden llamarse igual). */
+  allowNameOnly?: boolean;
 }): { targetId: string; reason: ImportMatchReason } {
   const incomingId = String(opts.incomingId || '').trim();
   if (incomingId && opts.existingIds.has(incomingId)) {
@@ -289,7 +446,7 @@ export function resolveImportedPatientId(opts: {
     if (existing) return { targetId: existing, reason: 'name_dob' };
   }
   const nameKey = normalizePersonName(opts.nombre);
-  if (nameKey && opts.nameIndex) {
+  if (nameKey && opts.nameIndex && opts.allowNameOnly !== false) {
     const existing = opts.nameIndex.get(nameKey);
     if (existing) return { targetId: existing, reason: 'name' };
   }
@@ -512,7 +669,7 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
     return t ? t : undefined;
   };
   const siniestroRaw = stripUndefined<SiniestroAseguradoraInfo>({
-    aseguradora: asStr(asData.expediente || asData.aseguradora),
+    aseguradora: asStr(acheAseguradoraFrom(asData)),
     nSiniestro: asStr(asData.n_siniestro),
     nPoliza: asStr(asData.n_poliza),
     nReporte: asStr(asData.n_reporte),
@@ -628,10 +785,7 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
   let edadNum = typeof asData.edad === 'number' ? asData.edad : parseInt(String(asData.edad || '0'), 10);
   if (isNaN(edadNum)) edadNum = existing?.edad || 0;
 
-  let sexoVal: 'M' | 'F' | '' = '';
-  const g = String(asData.genero || asData.sexo || '').toLowerCase();
-  if (g.startsWith('m') || g === 'masculino' || g === 'hombre') sexoVal = 'M';
-  else if (g.startsWith('f') || g === 'femenino' || g === 'mujer') sexoVal = 'F';
+  const sexoVal: 'M' | 'F' | '' = normalizeSexo(asData.genero) || normalizeSexo(asData.sexo);
 
   const nom004 = acheSwiftToNom004(asData);
   const notaMedicaCompiled = compileNotaMedicaText(nom004);
@@ -712,13 +866,15 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
   const rawArea = String(asData.area || '').toLowerCase().trim();
   const rawCama = String(asData.cama || '').trim();
 
+  // El alta se revisa ANTES que la cama: una cama vieja no debe re-hospitalizar a un paciente dado de alta.
+  const incomingAlta = rawEstado.includes('alta') || rawEstado.includes('egres');
   let resolvedEstado = existing?.estado || 'En consulta';
-  if (existing?.estado === 'Alta') {
+  if (incomingAlta) {
+    resolvedEstado = 'Alta';
+  } else if (existing?.estado === 'Alta' && !rawEstado.includes('hosp')) {
     resolvedEstado = 'Alta';
   } else if (rawCama || rawArea.includes('hosp') || rawEstado.includes('hosp')) {
     resolvedEstado = 'Hospitalizado';
-  } else if (rawEstado.includes('alta') || rawEstado.includes('egres')) {
-    resolvedEstado = 'Alta';
   } else if (rawEstado.includes('urg') || rawEstado.includes('triage') || rawEstado.includes('signo')) {
     resolvedEstado = 'En toma de signos vitales';
   } else if (rawEstado.includes('reg') || rawEstado.includes('admision')) {
@@ -793,11 +949,15 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     existing?.nombre ||
     'Paciente';
 
+  const isAlta = resolvedEstado === 'Alta';
   const stay = stayFlagsFromAcheSwift({
     existing,
     resolvedEstado,
-    hasHospitalBedOrArea: Boolean(rawCama) || rawArea.includes('hosp'),
+    hasHospitalBedOrArea: !isAlta && (Boolean(rawCama) || rawArea.includes('hosp')),
   });
+  // Cama: solo cambia si AcheSwift la manda; si la manda vacía se libera.
+  const resolvedCama = 'cama' in asData ? rawCama : existing?.cama;
+  const resolvedAseguradora = acheAseguradoraFrom(asData) || existing?.aseguradora || 'Particular';
 
   const merged: Patient = {
     ...(existing || {}),
@@ -815,9 +975,9 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     horaRecepcion: rawHora,
     prioridad: existing?.prioridad || 'Verde',
     estado: resolvedEstado,
-    area: rawCama || rawArea.includes('hosp') ? 'Hospitalización' : (asData.area || existing?.area || 'Urgencias'),
-    cama: rawCama || existing?.cama || undefined,
-    aseguradora: String(asData.expediente || asData.aseguradora || existing?.aseguradora || 'Particular'),
+    area: !isAlta && (rawCama || rawArea.includes('hosp')) ? 'Hospitalización' : (String(asData.area || '').trim() || existing?.area || 'Urgencias'),
+    cama: resolvedCama,
+    aseguradora: String(resolvedAseguradora),
     poliza: asData.n_poliza ? String(asData.n_poliza) : existing?.poliza || undefined,
     siniestro: asData.n_siniestro ? String(asData.n_siniestro) : existing?.siniestro || undefined,
     diagnostico: resolvedDx || undefined,
@@ -926,8 +1086,11 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     tel: keep(hc.demograficos?.tel || patient.telefono, preserved.tel),
     direccion: keep(hc.demograficos?.direccion || patient.direccion, preserved.direccion),
     correo: keep(hc.demograficos?.correo, preserved.correo),
-    expediente: keep(patient.aseguradora, preserved.expediente || preserved.aseguradora || 'Particular'),
-    aseguradora: keep(patient.aseguradora, preserved.aseguradora || 'Particular'),
+    aseguradora: keep(patient.aseguradora, acheAseguradoraFrom(preserved) || 'Particular'),
+    // Estancia explícita para que AcheSwift no la adivine (cama vacía = sin cama).
+    estado: String(patient.estado || ''),
+    cama: String(patient.cama || patient.camaLabel || ''),
+    area: String(patient.area || ''),
     n_poliza: keep(hc.siniestro?.nPoliza || patient.poliza, preserved.n_poliza),
     n_siniestro: keep(hc.siniestro?.nSiniestro || patient.siniestro, preserved.n_siniestro),
     n_reporte: keep(hc.siniestro?.nReporte, preserved.n_reporte),
@@ -1053,6 +1216,8 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
       : preserved.cargos_servicios,
   };
 
+  // `expediente` ya no se usa como aseguradora: nunca se manda desde la aseguradora.
+  delete result.expediente;
   return stripUndefined(result);
 }
 

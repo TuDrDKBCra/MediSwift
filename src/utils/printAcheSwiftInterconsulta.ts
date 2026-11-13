@@ -302,7 +302,7 @@ export function printAcheSwiftNotaInterconsulta(
   const nombres = patient.primerNombre || patient.nombre || (acheData.nombres as string) || '';
   const edad = ageLabel(patient) || (acheData.edad as string) || (patient.edad ? `${patient.edad} años` : '—');
   const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || (acheData.genero as string) || '—';
-  const expediente = patient.aseguradora || (acheData.expediente as string) || 'Particular';
+  const expediente = patient.aseguradora || (acheData.aseguradora as string) || (acheData.expediente as string) || 'Particular';
 
   const docFirmante = resolveClinicalDoctor({
     patient,
