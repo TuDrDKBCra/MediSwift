@@ -21,6 +21,7 @@
     "farmacia": "npm run import:farmacia && npm run dev",
     "test:sync-integridad": "npx tsx scripts/test-sync-integridad.mjs",
     "test:demo": "npx tsx scripts/test-demo-observador.mjs",
+    "test:demo-browser": "VITE_ENABLE_DEMO_LOGIN=true vite build --outDir .demo-smoke-dist --emptyOutDir && node scripts/smoke-demo-observador.mjs .demo-smoke-dist",
     "test:demo-rules": "npx -y firebase-tools@15 emulators:exec --only firestore,storage --project demo-mediswift-rules \"node scripts/test-demo-rules.mjs\""
   },
   "dependencies": {
