@@ -19,7 +19,9 @@
     "build:cie10": "node scripts/build-cie10-catalog.mjs",
     "build:farmacia-template": "node scripts/create-farmacia-template.mjs",
     "farmacia": "npm run import:farmacia && npm run dev",
-    "test:sync-integridad": "npx tsx scripts/test-sync-integridad.mjs"
+    "test:sync-integridad": "npx tsx scripts/test-sync-integridad.mjs",
+    "test:demo": "npx tsx scripts/test-demo-observador.mjs",
+    "test:demo-rules": "npx -y firebase-tools@15 emulators:exec --only firestore,storage --project demo-mediswift-rules \"node scripts/test-demo-rules.mjs\""
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
@@ -49,6 +51,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@types/file-saver": "^2.0.7",
     "@types/node": "^24.12.3",
     "@types/react": "^19.2.14",

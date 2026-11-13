@@ -40,12 +40,29 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
+    // MODO OBSERVADOR (demo): el demo de MediSwift ya no usa Firebase Auth (sin token = todo negado).
+    // Además se niega en servidor cualquier sesión de la cuenta demo antigua (demo@mediswift.com)
+    // o con la custom claim `demo: true`, en TODAS las colecciones.
+    // No se niega `anonymous` en general: las estaciones AcheSwift usan signInAnonymously en
+    // hc_pacientes_global / cola_recepcion / hc_papelera / settings / plantillas_pdf.
+    // Para cuentas con correo/contraseña también se revisa el perfil (isDemoAccount). Las estaciones
+    // anónimas de AcheSwift no tienen perfil: se omite esa lectura para no cobrar un get extra por petición.
+    function isDemoPrincipal() {
+      return request.auth != null && (
+        request.auth.token.get('demo', false) == true
+        || request.auth.token.get('email', '').lower() == 'demo@mediswift.com'
+        || (request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous'
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isDemoAccount', false) == true)
+      );
+    }
+
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null && !isDemoPrincipal();
     }
 
     function isAuthenticated() {
-      return request.auth != null;
+      return isSignedIn();
     }
 
     function isOwner(userId) {
@@ -88,7 +105,8 @@ service cloud.firestore {
     function isActiveUser() {
       return isSignedIn()
         && exists(userPath())
-        && userData().activo == true;
+        && userData().activo == true
+        && userData().get('isDemoAccount', false) != true;
     }
 
     function isAdmin() {
@@ -119,7 +137,8 @@ service cloud.firestore {
         || (isSignedIn()
           && request.auth.uid == uid
           && request.resource.data.role == resource.data.role
-          && request.resource.data.activo == resource.data.activo);
+          && request.resource.data.activo == resource.data.activo
+          && request.resource.data.get('isDemoAccount', false) == resource.data.get('isDemoAccount', false));
       allow delete: if isAdmin();
     }
 

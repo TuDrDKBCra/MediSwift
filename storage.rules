@@ -6,10 +6,20 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
     }
 
+    // MODO OBSERVADOR (demo): se niega la cuenta demo antigua y cualquier token con claim `demo`.
+    function isDemoPrincipal() {
+      return request.auth != null && (
+        request.auth.token.get('demo', false) == true
+        || request.auth.token.get('email', '').lower() == 'demo@mediswift.com'
+      );
+    }
+
     function isActiveUser() {
       return request.auth != null
+        && !isDemoPrincipal()
         && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-        && userProfile().data.activo == true;
+        && userProfile().data.activo == true
+        && userProfile().data.get('isDemoAccount', false) != true;
     }
 
     function isActiveAdmin() {
