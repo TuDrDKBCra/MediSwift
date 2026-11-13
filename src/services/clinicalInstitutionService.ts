@@ -1,3 +1,4 @@
+import { assertNotDemo } from '../lib/demoSession';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { isMissingLocalLegacyLogo, isPrimaryFormatTenant, readTenantFormatSettings, readTenantScoped, tenantScopedPatch } from '../utils/tenantScopedSettings.ts';
 import { db, auth } from '../lib/firebase';
@@ -430,6 +431,7 @@ class ClinicalInstitutionService {
   }
 
   public saveFormatSettings(input: Partial<ClinicalFormatSettings>, tenantId?: string): ClinicalFormatSettings {
+    assertNotDemo('formato/membrete');
     const activeTenantId = tenantId || tenantService.getActiveTenant()?.id || 'mediswift-flagship';
     const current = this.getFormatSettings(activeTenantId);
     const updated: ClinicalFormatSettings = cleanFirestoreData({ ...current, ...input, updatedAt: new Date().toISOString() });
@@ -660,6 +662,7 @@ class ClinicalInstitutionService {
     secTitleSize?: number;
     logoHeight?: number;
   }): ClinicalInstitution {
+    assertNotDemo('institución/membrete');
     const list = this.getInstitutions();
     const cleanName = input.name.trim() || 'Institución Médica';
     const cleanTemplate = (input.templateId || 'hc').trim() || 'hc';
@@ -726,6 +729,7 @@ class ClinicalInstitutionService {
   }
 
   public deleteInstitution(id: string): ClinicalInstitution[] {
+    assertNotDemo('institución.delete');
     const list = this.getInstitutions();
     if (list.length <= 1) return list;
     const nextList = cleanFirestoreData(list.filter((i) => i.id !== id));

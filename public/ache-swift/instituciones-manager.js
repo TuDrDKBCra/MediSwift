@@ -122,6 +122,7 @@
   }
 
   function saveToCloudCustomizations(partial) {
+    if (window.__MEDISWIFT_DEMO__ === true) return;
     try {
       if (typeof window.ensureFirebase === 'function') {
         window.ensureFirebase().then(function (fb) {
@@ -1371,6 +1372,10 @@
   }
 
   function openFormatModal(tab) {
+    if (window.__MEDISWIFT_DEMO__ === true) {
+      if (typeof window.toast === 'function') window.toast('Modo observador: membrete y formato no se pueden modificar');
+      return;
+    }
     injectBarAndModal();
     var backdrop = document.getElementById('ache_format_modal_backdrop');
     if (!backdrop) return;

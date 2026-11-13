@@ -1,3 +1,4 @@
+import { assertNotDemo } from '../lib/demoSession';
 import {
   collection,
   deleteDoc,
@@ -173,6 +174,7 @@ export async function ensureInsuranceTemplateSeed(): Promise<void> {
 }
 
 export async function saveInsuranceTemplate(template: InsuranceTemplate): Promise<void> {
+  assertNotDemo('plantillas.save');
   const uid = auth.currentUser?.uid;
   const payload: InsuranceTemplate = {
     ...template,
@@ -184,6 +186,7 @@ export async function saveInsuranceTemplate(template: InsuranceTemplate): Promis
 }
 
 export async function deleteInsuranceTemplate(id: string): Promise<void> {
+  assertNotDemo('plantillas.delete');
   try {
     const set = getDeletedTemplateIds();
     set.add(id);

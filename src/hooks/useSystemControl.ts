@@ -1,3 +1,4 @@
+import { assertNotDemo } from '../lib/demoSession';
 import { useCallback, useEffect, useState } from 'react';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -22,6 +23,7 @@ export function useSystemControl(enabled: boolean) {
   }, [enabled]);
 
   const scheduleSuspension = useCallback(async (message: string, scheduledBy: string) => {
+    assertNotDemo('system.scheduleSuspension');
     const noticeAt = new Date();
     const effectiveAt = new Date(noticeAt.getTime() + 7 * 24 * 60 * 60 * 1000);
     await setDoc(
@@ -39,6 +41,7 @@ export function useSystemControl(enabled: boolean) {
   }, []);
 
   const cancelSuspension = useCallback(async () => {
+    assertNotDemo('system.cancelSuspension');
     await setDoc(
       REF,
       { suspensionScheduled: false, message: null, noticeAt: null, effectiveAt: null, updatedAt: serverTimestamp() },

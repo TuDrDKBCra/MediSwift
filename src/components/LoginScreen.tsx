@@ -325,8 +325,11 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                 className="w-full border border-blue-500/40 hover:border-blue-400 bg-blue-500/5 hover:bg-blue-500/10 text-blue-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] disabled:opacity-50 cursor-pointer"
               >
                 <Shield className="w-3.5 h-3.5" />
-                <span>Explorar en modo demostración (Demo)</span>
+                <span>Explorar en modo observador (Demo)</span>
               </button>
+              <p className="mt-1.5 text-[10px] text-slate-500 text-center">
+                Sin datos reales: empieza vacío y nada se guarda al salir.
+              </p>
             </div>
           )}
 

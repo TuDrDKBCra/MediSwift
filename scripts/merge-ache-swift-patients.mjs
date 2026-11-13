@@ -34,7 +34,8 @@ const firebaseConfig = {
 };
 
 const DEMO_EMAIL = (env.VITE_DEMO_EMAIL || 'demo@mediswift.com').trim().toLowerCase();
-const DEMO_PASSWORD = (env.DEMO_PASSWORD || env.VITE_DEMO_PASSWORD || '').trim();
+// Solo variable de servidor (nunca VITE_*: eso terminaría dentro del bundle del navegador).
+const DEMO_PASSWORD = (env.DEMO_PASSWORD || '').trim();
 
 const app = initializeApp(firebaseConfig, `as-merge-${Date.now()}`);
 const auth = getAuth(app);

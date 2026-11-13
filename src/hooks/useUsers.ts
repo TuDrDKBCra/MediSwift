@@ -1,3 +1,4 @@
+import { assertNotDemo } from '../lib/demoSession';
 import { useCallback, useEffect, useState } from 'react';
 import {
   collection,
@@ -77,6 +78,7 @@ export function useUsers(enabled: boolean) {
       email?: string;
       password: string;
     } & UserProfileInput) => {
+      assertNotDemo('users.create');
       const secondary = initializeApp(firebaseConfig, `Secondary-${Date.now()}`);
       const secondaryAuth = getAuth(secondary);
       await setPersistence(secondaryAuth, inMemoryPersistence);
@@ -125,10 +127,12 @@ export function useUsers(enabled: boolean) {
   );
 
   const updateUser = useCallback(async (uid: string, patch: Partial<UserProfile>) => {
+    assertNotDemo('users.update');
     await updateDoc(doc(db, 'users', uid), { ...patch, updatedAt: serverTimestamp() });
   }, []);
 
   const editUserProfile = useCallback(async (uid: string, data: UserProfileInput) => {
+    assertNotDemo('users.edit');
     await updateDoc(doc(db, 'users', uid), {
       ...toFirestoreProfile(data),
       updatedAt: serverTimestamp(),
@@ -136,6 +140,7 @@ export function useUsers(enabled: boolean) {
   }, []);
 
   const deleteUser = useCallback(async (uid: string) => {
+    assertNotDemo('users.delete');
     await deleteDoc(doc(db, 'users', uid));
   }, []);
 

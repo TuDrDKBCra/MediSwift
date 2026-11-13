@@ -1,3 +1,4 @@
+import { assertNotDemo } from '../lib/demoSession';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { tenantService } from './tenantService';
@@ -520,6 +521,7 @@ export async function saveHospitalStudiesCatalog(
   catalog: HospitalStudiesCatalog,
   syncToServicePrices = true,
 ): Promise<void> {
+  assertNotDemo('catalogo.estudios');
   const resolvedTenant = catalog.tenantId || tenantService.getActiveTenant().id || 'default';
   const nextCatalog: HospitalStudiesCatalog = {
     ...catalog,

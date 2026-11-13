@@ -1,5 +1,6 @@
 import type { AppSection } from './navigation';
 import type { AppAction, ClinicalTabId, UserRole } from '../types/auth';
+import { isDemoBlockedAction, isDemoBlockedSection } from '../lib/demoSession';
 
 export const CAN_EDIT_BEDS = 'editBeds';
 
@@ -286,7 +287,9 @@ export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTa
 }
 
 export function getAllowedSections(role: UserRole): AppSection[] {
-  return resolveSections(role);
+  const sections = resolveSections(role);
+  // Modo observador: nunca se muestran usuarios, apariencia/membrete, configuración ni consola.
+  return sections.filter((section) => !isDemoBlockedSection(section));
 }
 
 export function getAllowedTabs(role: UserRole): ClinicalTabId[] {
@@ -294,6 +297,7 @@ export function getAllowedTabs(role: UserRole): ClinicalTabId[] {
 }
 
 export function canAccessSection(role: UserRole, section: AppSection): boolean {
+  if (isDemoBlockedSection(section)) return false;
   if (section === 'ceo_console') {
     return role === 'administradora' || role === 'director';
   }
@@ -309,6 +313,7 @@ export function canWriteTab(role: UserRole, tab: ClinicalTabId): boolean {
 }
 
 export function canPerform(role: UserRole, action: AppAction): boolean {
+  if (isDemoBlockedAction(action)) return false;
   return ROLE_CONFIG[role].actions.includes(action);
 }
 

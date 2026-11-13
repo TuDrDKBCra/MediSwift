@@ -24,6 +24,7 @@ import {
 import { isDemoEmail } from '../constants/demo';
 import { stripUndefined } from '../utils/firestore';
 import { tenantService } from '../services/tenantService';
+import { buildDemoProfile, DEMO_TENANT_ID, DEMO_UID, endDemoSession, isDemoSession } from '../lib/demoSession';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'error';
 
@@ -49,7 +50,7 @@ function broadcastAuthEvent(type: 'LOGIN' | 'LOGOUT', data?: unknown) {
 
 function applyProfileTenantIsolation(profile: UserProfile): void {
   if (profile.isDemoAccount) {
-    tenantService.setActiveTenant('mediswift-flagship');
+    tenantService.setActiveTenant(DEMO_TENANT_ID);
     return;
   }
   if (profile.tenantId && profile.tenantId.trim()) {
@@ -141,6 +142,8 @@ async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | nu
     if (snap.exists()) {
       const data = snap.data() as UserProfile;
       if (data.activo === false) return null;
+      // La cuenta demo antigua ya no entra con usuario/contraseña: el demo es el modo observador local.
+      if (data.isDemoAccount === true || isDemoEmail(data.email || email)) return null;
       return {
         ...data,
         uid: firebaseUser.uid,
@@ -158,7 +161,8 @@ async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | nu
   }
 
   if (isDemoEmail(email)) {
-    return createProfile(firebaseUser, 'administradora', 'Exploración — Demostración', true);
+    // Nunca crear perfil (ni de administración) para la cuenta demo antigua.
+    return null;
   }
 
   // Si el usuario es institucional (@mediswift.com), crear o recuperar perfil básico
@@ -185,15 +189,44 @@ async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | nu
   return null;
 }
 
+/** Usuario local del modo observador: no es una sesión de Firebase Auth (no tiene token). */
+export function buildDemoUser(): User {
+  return {
+    uid: DEMO_UID,
+    email: null,
+    displayName: 'Modo observador',
+    isAnonymous: true,
+    emailVerified: false,
+    providerData: [],
+    providerId: 'mediswift-demo-local',
+    getIdToken: () => Promise.reject(new Error('Modo observador: sin token')),
+    getIdTokenResult: () => Promise.reject(new Error('Modo observador: sin token')),
+    reload: () => Promise.resolve(),
+    toJSON: () => ({ uid: DEMO_UID }),
+  } as unknown as User;
+}
+
 export function useAuth() {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [status, setStatus] = useState<ConnectionStatus>('connecting');
+  const [demoMode] = useState(() => isDemoSession());
+  const [user, setUser] = useState<User | null>(() => (demoMode ? buildDemoUser() : null));
+  const [profile, setProfile] = useState<UserProfile | null>(() => (demoMode ? buildDemoProfile() : null));
+  const [status, setStatus] = useState<ConnectionStatus>(demoMode ? 'connected' : 'connecting');
   const [error, setError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [authReady, setAuthReady] = useState(demoMode);
+
+  // Modo observador: sin Firebase Auth. Perfil local sin privilegios; nada se guarda fuera de la pestaña.
+  useEffect(() => {
+    if (!demoMode) return;
+    // Desacoplar esta pestaña de la sesión persistida de otras pestañas (no cierra la sesión de nadie).
+    void setPersistence(auth, inMemoryPersistence).catch(() => {});
+    const demoProfile = buildDemoProfile();
+    applyProfileTenantIsolation(demoProfile);
+    persistSharedSession(demoProfile);
+  }, [demoMode]);
 
   useEffect(() => {
+    if (demoMode) return;
     void setPersistence(auth, browserLocalPersistence).catch(console.warn);
 
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -284,7 +317,7 @@ export function useAuth() {
     });
 
     return unsub;
-  }, []);
+  }, [demoMode]);
 
   // Escuchar cierre de sesión iniciado en otra pestaña o desde Ache-Swift
   useEffect(() => {
@@ -293,6 +326,10 @@ export function useAuth() {
       ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
       ch.onmessage = (ev) => {
         if (ev.data?.type === 'LOGOUT') {
+          if (isDemoSession()) {
+            endDemoSession();
+            return;
+          }
           setProfile(null);
           setUser(null);
           persistSharedSession(null);
@@ -309,6 +346,7 @@ export function useAuth() {
   }, []);
 
   const login = useCallback(async (identifier: string, password: string) => {
+    if (isDemoSession()) throw new Error('Cierre el modo observador para iniciar sesión.');
     setError(null);
     setProfileError(null);
     const targetEmail = usernameToInstitutionalEmail(identifier);
@@ -401,6 +439,14 @@ export function useAuth() {
   }, []);
 
   const logout = useCallback(async () => {
+    if (isDemoSession()) {
+      // Borra todo lo del observador (almacén temporal de la pestaña) y vuelve al login.
+      broadcastAuthEvent('LOGOUT');
+      setProfile(null);
+      setUser(null);
+      endDemoSession();
+      return;
+    }
     setProfile(null);
     setUser(null);
     broadcastAuthEvent('LOGOUT');
@@ -410,6 +456,7 @@ export function useAuth() {
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
+      if (isDemoSession()) throw new Error('Modo observador: no disponible.');
       const firebaseUser = auth.currentUser;
       if (!firebaseUser?.email) {
         throw new Error('No hay sesión activa.');
@@ -431,6 +478,7 @@ export function useAuth() {
       cedulaProfesional?: string;
       especialidad?: string;
     }) => {
+      if (isDemoSession()) throw new Error('Modo observador: el perfil no se puede modificar.');
       const firebaseUser = auth.currentUser;
       if (!firebaseUser) throw new Error('No hay sesión activa.');
       const ref = doc(db, 'users', firebaseUser.uid);

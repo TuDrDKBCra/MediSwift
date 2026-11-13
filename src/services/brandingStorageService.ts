@@ -1,3 +1,4 @@
+import { assertNotDemo } from '../lib/demoSession';
 import { doc, getDoc, serverTimestamp, runTransaction } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
@@ -212,6 +213,7 @@ export async function fetchBrandingCatalog(): Promise<{
 
 /** Atomic-ish rewrite of cloud metadata arrays (no data URLs). */
 export async function persistCloudCatalog(catalog: BrandingCatalog): Promise<void> {
+  assertNotDemo('branding.catalog');
   const safe = toCloudSafeCatalog(catalog);
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(FIRESTORE_REF);
@@ -367,6 +369,7 @@ export async function setHospitalLogo(opts: {
   file: File;
   alt: string;
 }): Promise<{ catalog: BrandingCatalog; asset: BrandingAsset; persist: BrandingSaveStatus; errorMessage?: string }> {
+  assertNotDemo('branding.logo');
   if (!opts.alt.trim()) {
     throw new Error('El texto alternativo (alt) es obligatorio para el logo del hospital.');
   }
@@ -509,6 +512,7 @@ export async function uploadBrandingFile(opts: {
   alt: string;
   catalog: BrandingCatalog;
 }): Promise<{ catalog: BrandingCatalog; asset: BrandingAsset; persist: BrandingSaveStatus; errorMessage?: string }> {
+  assertNotDemo('branding.upload');
   const validation = validateBrandingFile(opts.file);
   if (validation) throw new Error(validation);
   const { file: prepared, contentType } = await prepareImageFile(opts.file);
@@ -673,6 +677,7 @@ export async function updateAssetAlt(opts: {
   alt: string;
   hospitalId?: string;
 }): Promise<BrandingCatalog> {
+  assertNotDemo('branding.alt');
   const alt = opts.alt.trim();
   if (opts.kind === 'logo' && !alt) {
     throw new Error('El texto alternativo (alt) es obligatorio para el logo del hospital.');
@@ -797,6 +802,7 @@ export async function saveUrlReferenceAsset(opts: {
   hospitalName?: string;
   fileName?: string;
 }): Promise<{ catalog: BrandingCatalog; asset: BrandingAsset; persist: BrandingSaveStatus }> {
+  assertNotDemo('branding.url');
   if (opts.kind === 'logo' && !opts.alt.trim()) {
     throw new Error('El texto alternativo (alt) es obligatorio para el logo del hospital.');
   }

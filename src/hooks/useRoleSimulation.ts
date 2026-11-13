@@ -1,3 +1,4 @@
+import { isDemoSession } from '../lib/demoSession';
 import { useState, useCallback, useMemo } from 'react';
 import type { UserProfile, UserRole } from '../types/auth';
 import type { AppSection } from '../constants/navigation';
@@ -58,7 +59,8 @@ export function useRoleSimulation({
   const [rolePreview, setRolePreview] = useState<RolePreviewState | null>(loadStoredRolePreview);
   const [showRolePreview, setShowRolePreview] = useState(false);
 
-  const isAdminAccount = profile?.role === 'administradora';
+  // Modo observador: nunca es administración, aunque un perfil local se manipule.
+  const isAdminAccount = profile?.role === 'administradora' && !profile?.isDemoAccount && !isDemoSession();
   const effectiveRole: UserRole | null =
     isAdminAccount && rolePreview ? rolePreview.role : role;
 

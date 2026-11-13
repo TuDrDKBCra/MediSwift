@@ -1,6 +1,7 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { isDemoSession } from './demoSession';
 
 /** Proyecto original de AcheSwift (ache-swift.web.app). Ahí viven las HC del consultorio. */
 export const ACHE_SWIFT_FIREBASE_CONFIG = {
@@ -18,6 +19,8 @@ const APP_NAME = 'ache-swift-bridge';
 let ready: Promise<{ db: Firestore; auth: Auth } | null> | null = null;
 
 export function getAcheSwiftBridge(): Promise<{ db: Firestore; auth: Auth } | null> {
+  // Modo observador: ni sesión anónima ni lectura del proyecto ache-swift.
+  if (isDemoSession()) return Promise.resolve(null);
   if (ready) return ready;
   ready = (async () => {
     try {

@@ -1,3 +1,4 @@
+import { assertNotDemo, isDemoSession } from '../lib/demoSession';
 import type { TenantProfile } from '../types/tenant';
 import { getContrastTextColor, getNightShiftTint } from '../utils/contrast';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -316,6 +317,8 @@ class TenantService {
   }
 
   public async persistRegistryEverywhere(registry: TenantProfile[], activeId?: string): Promise<void> {
+    // Modo observador: se invoca también de forma automática (al fijar la clínica); no se escribe nada.
+    if (isDemoSession()) return;
     const cleanedRegistry = cleanFirestoreData(registry);
     try {
       localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(cleanedRegistry));
@@ -480,6 +483,8 @@ class TenantService {
   }
 
   public async saveTenant(tenant: TenantProfile): Promise<void> {
+    // Modo observador: el registro de hospitales nunca se guarda (ni local real ni nube).
+    if (isDemoSession()) return;
     const registry = this.getRegistry();
     const idx = registry.findIndex((t) => t.id === tenant.id);
     const updated = cleanFirestoreData({ ...tenant, updatedAt: new Date().toISOString() });
@@ -509,6 +514,7 @@ class TenantService {
   }
 
   public deleteTenant(tenantId: string): boolean {
+    assertNotDemo('hospitales.delete');
     if (tenantId === 'mediswift-flagship') return false; // Proteger el tronco flagship
 
     const registry = this.getRegistry().filter((t) => t.id !== tenantId);
@@ -521,6 +527,7 @@ class TenantService {
   }
 
   public createNewTenant(draft: Partial<TenantProfile>): TenantProfile {
+    assertNotDemo('hospitales.create');
     const id = (draft.id || draft.shortName || 'hospital-nuevo')
       .toLowerCase()
       .trim()

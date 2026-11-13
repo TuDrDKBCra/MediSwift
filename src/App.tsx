@@ -49,6 +49,7 @@ import type { SegurosSubTab } from './constants/catalogs';
 import { segurosSubTabsForRole } from './engine/insurance/access';
 import type { AttentionItem, AttentionHistoryRecord } from './constants/attention';
 import { getDemoLoginConfig } from './constants/demo';
+import { startDemoSession } from './lib/demoSession';
 import { canAccessSection } from './constants/permissions';
 import { db } from './lib/firebase';
 import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
@@ -394,19 +395,13 @@ export default function App() {
     [login],
   );
 
+  // Modo observador: sin cuenta de Firebase ni credenciales; arranca vacío y no guarda nada.
   const handleDemoLogin = useCallback(async () => {
-    const demo = getDemoLoginConfig();
-    if (!demo.enabled) return;
+    if (!getDemoLoginConfig().enabled) return;
     setLoginLoading(true);
     setLoginError(null);
-    try {
-      await login(demo.email, demo.password);
-    } catch (err) {
-      setLoginError(err instanceof Error ? err.message : 'No se pudo entrar en modo demostración');
-    } finally {
-      setLoginLoading(false);
-    }
-  }, [login]);
+    startDemoSession();
+  }, []);
 
   const connectionError = authError ?? syncError ?? profileError;
 
