@@ -7,7 +7,7 @@ import type { SessionIdentity } from '../types/comms';
 import type { UserProfile } from '../types/auth';
 import { firestoreErrorMessage, stripUndefined } from '../utils/firestore';
 import { AcheSwiftSyncService, getAcheClinicNamespace } from '../services/acheSwiftSyncService';
-import { acheSwiftToMediSwiftPatient, mediSwiftToAcheSwiftFormData, type AcheSwiftFormData } from '../utils/acheSwiftAdapter';
+import { acheSwiftToMediSwiftPatient, mediSwiftToAcheSwiftFormData, resolveAchePatientId, type AcheSwiftFormData } from '../utils/acheSwiftAdapter';
 import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import type { AuditAction } from '../types';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -238,7 +238,12 @@ export function usePatients(user: User | null) {
             if (Array.isArray(arr)) {
               arr.forEach((item: Record<string, unknown>) => {
                 if (item && (item.id || item.folio)) {
-                  const id = String(item.id || item.folio);
+                  // Cada documento del historial NO es un paciente: solo la HC, con el folio del paciente.
+                  const docId = String(item.id || item.folio);
+                  const rawDoc = { ...item, folio: item.patientFolio || (item.data as Record<string, unknown> | undefined)?.folio || item.folio || '' };
+                  const { patientId, isPatientDoc } = resolveAchePatientId(docId, rawDoc);
+                  if (!isPatientDoc || !patientId || item.papelera) return;
+                  const id = patientId;
                   const asData = { ...item, ...((item.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
                   asData.id = id;
                   if (item.paciente && !asData.nombre) asData.nombre = String(item.paciente);

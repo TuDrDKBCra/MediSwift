@@ -4,10 +4,15 @@ import type { Patient } from '../types.ts';
 import {
   type AcheSwiftFormData,
   acheSwiftToMediSwiftPatient,
+  assembleFullName,
+  attachAcheDocumentAsEvent,
+  isAchePatientDocument,
   mediSwiftToAcheSwiftFormData,
   nameDobKey,
   normalizePersonName,
+  resolveAchePatientId,
   resolveImportedPatientId,
+  samePersonName,
 } from '../utils/acheSwiftAdapter.ts';
 import { stripUndefined } from '../utils/firestore.ts';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase.ts';
@@ -399,14 +404,31 @@ export class AcheSwiftSyncService {
     raw: Record<string, unknown>,
   ): AcheSwiftFormData {
     const nested = (raw.data as AcheSwiftFormData) || {};
+    const { patientId } = resolveAchePatientId(docId, raw);
     return {
       ...raw,
       ...nested,
-      id: String(nested.id || raw.folio || raw.id || docId),
-      folio: String(nested.folio || raw.folio || raw.id || docId),
+      id: patientId || docId,
+      // Folio del PACIENTE (no el id del documento); vacío si el documento no tiene paciente.
+      folio: patientId,
       nombre: String(nested.nombre || raw.nombre || ''),
       rev: Number(nested.rev || raw.rev || 0) || undefined,
     };
+  }
+
+  /**
+   * Decide si un payload de AcheSwift puede escribirse sobre el paciente existente.
+   * Rechaza revisiones viejas y payloads cuyo nombre no es el del paciente (folio prestado).
+   */
+  public static shouldRejectAchePayload(
+    incomingRev: number,
+    incomingNombre: string,
+    existing?: Patient | null,
+  ): 'stale' | 'name_mismatch' | null {
+    if (!existing) return null;
+    if (this.incomingRevIsStale(incomingRev, existing)) return 'stale';
+    if (incomingNombre && existing.nombre && !samePersonName(incomingNombre, existing.nombre)) return 'name_mismatch';
+    return null;
   }
 
   public static incomingRevIsStale(incomingRev: number, existing?: Patient | null): boolean {
@@ -433,10 +455,14 @@ export class AcheSwiftSyncService {
       if (incomingClinic !== ns.tenantId) return null;
     }
 
-    let current = existing || null;
+    // El paciente se identifica por su folio, no por el id del documento de AcheSwift.
+    const { patientId, isPatientDoc } = resolveAchePatientId(docId, raw);
+    if (!patientId) return null; // documento sin paciente (p. ej. solicitud vieja sin folio): no crea paciente
+
+    let current = existing && existing.id === patientId ? existing : null;
     if (!current) {
       try {
-        const snap = await getDoc(doc(db, ns.patientsCol, docId));
+        const snap = await getDoc(doc(db, ns.patientsCol, patientId));
         if (snap.exists()) current = { id: snap.id, ...snap.data() } as Patient;
       } catch {
         /* lectura previa opcional */
@@ -446,10 +472,10 @@ export class AcheSwiftSyncService {
     const asFormData = this.parseAcheSwiftCloudDoc(docId, raw);
     const incomingRev = Number(asFormData.rev || 0);
 
-    // Paridad Bidireccional de Papelera: Si en Ache-Swift se manda a papelera, marcar anulado en MediSwift
+    // Paridad Bidireccional de Papelera: solo el expediente del paciente (no una solicitud) anula al paciente
     const isIncomingPapelera = raw.papelera === true || raw.deleted === true;
     if (isIncomingPapelera) {
-      if (current && !current.anulado) {
+      if (isPatientDoc && patientId === docId && current && !current.anulado) {
         const deletedPatient: Patient = {
           ...current,
           anulado: true,
@@ -458,29 +484,46 @@ export class AcheSwiftSyncService {
           rev: incomingRev || Date.now(),
         };
         try {
-          await setDoc(doc(db, ns.patientsCol, docId), stripUndefined(deletedPatient), { merge: true });
+          await setDoc(doc(db, ns.patientsCol, patientId), stripUndefined(deletedPatient), { merge: true });
         } catch {}
         return deletedPatient;
       }
       return null;
     }
 
-    // Si el paciente estaba anulado en MediSwift pero viene restaurado en la nube con mayor rev, restaurar
-    if (current?.anulado) {
-      if (!isIncomingPapelera && incomingRev && incomingRev > Number(current.rev || 0)) {
-        // Permitir continuación para restaurar el expediente activo
-      } else {
-        return null;
-      }
-    }
-
     if (raw.syncedFrom === 'medi-swift' && incomingRev && this.hasSeenPatientRev(docId, incomingRev, ns.tenantId)) return null;
     if (this.hasSeenPatientRev(docId, incomingRev, ns.tenantId)) return null;
-    if (this.incomingRevIsStale(incomingRev, current)) return null;
+
+    // Nota, solicitud, receta, consentimiento…: evento del paciente, sin tocar su ficha ni su HC.
+    if (!isPatientDoc) {
+      if (!current || current.anulado) return null; // no se crea un paciente desde una solicitud
+      if (!samePersonName(String(asFormData.nombre || ''), current.nombre)) return null;
+      this.markPatientRevSeen(docId, incomingRev, ns.tenantId);
+      const withEvent = attachAcheDocumentAsEvent(current, asFormData, docId);
+      if (withEvent.eventosClinicos === current.eventosClinicos) return null;
+      try {
+        await setDoc(
+          doc(db, ns.patientsCol, patientId),
+          stripUndefined({ eventosClinicos: withEvent.eventosClinicos, lastModifiedAt: new Date().toISOString() }),
+          { merge: true },
+        );
+      } catch (err) {
+        console.warn('Ingest AcheSwift evento:', err);
+        return null;
+      }
+      return withEvent;
+    }
+
+    // Si el paciente estaba anulado en MediSwift pero viene restaurado en la nube con mayor rev, restaurar
+    if (current?.anulado) {
+      if (!(incomingRev && incomingRev > Number(current.rev || 0))) return null;
+    }
+
+    if (this.shouldRejectAchePayload(incomingRev, assembleFullName(asFormData), current)) return null;
     this.markPatientRevSeen(docId, incomingRev, ns.tenantId);
     try {
       const converted = acheSwiftToMediSwiftPatient(asFormData, current);
-      converted.id = docId;
+      converted.id = patientId;
       if (converted.acheSwift) {
         converted.acheSwift.source = current ? (current.acheSwift?.source || 'ache-swift') : 'import';
       }
@@ -545,9 +588,12 @@ export class AcheSwiftSyncService {
     payload: AcheSwiftFormData,
     rev?: number,
     rawTenantId?: string,
-  ): Promise<Patient> {
+  ): Promise<Patient | null> {
     if (!db || !patientId) throw new Error('Firestore instance or patientId missing');
     const ns = getAcheClinicNamespace(rawTenantId);
+
+    // Solo la HC actualiza la ficha; las solicitudes/notas llegan como evento desde hc_pacientes_global.
+    if (!isAchePatientDocument(payload as Record<string, unknown>)) return null;
 
     let existingPatient: Patient | null = null;
     try {
@@ -559,9 +605,15 @@ export class AcheSwiftSyncService {
       console.warn('Could not read existing patient doc before save:', e);
     }
 
+    const revision = Number(rev ?? payload.rev ?? Date.now());
+    const reject = this.shouldRejectAchePayload(revision, assembleFullName(payload), existingPatient);
+    if (reject) {
+      console.warn(`AcheSwift → MediSwift rechazado (${reject}) para el folio ${patientId}`);
+      return null;
+    }
+
     const converted = acheSwiftToMediSwiftPatient(payload, existingPatient);
     converted.id = patientId;
-    const revision = rev ?? payload.rev ?? Date.now();
 
     await this.syncPatientDirectlyToFirestore(db, converted, revision, ns.tenantId);
     return converted;
@@ -581,7 +633,8 @@ export class AcheSwiftSyncService {
           return;
         }
         const raw = msg.payload as Record<string, unknown>;
-        const targetId = String(msg.patientId || raw.folio || raw.id || '').trim();
+        // Solo el folio explícito del paciente; sin folio no se escribe nada.
+        const targetId = String(raw.folio || msg.folio || msg.patientId || '').trim();
         if (!targetId) return;
         if (this.embedPatientId && this.embedPatientId === targetId) return;
 
@@ -593,7 +646,7 @@ export class AcheSwiftSyncService {
             msg.rev ?? msg.timestamp,
             ns.tenantId,
           );
-          onPatientUpdated?.(convertedPatient);
+          if (convertedPatient) onPatientUpdated?.(convertedPatient);
         } catch (err) {
           console.error('Failed to auto-persist Ache-Swift payload in background:', err);
         }
@@ -640,8 +693,7 @@ export class AcheSwiftSyncService {
     }
     existingPatients.forEach(indexPatient);
 
-    const ingest = async (asFormData: AcheSwiftFormData, fallbackId: string) => {
-      const incomingId = String(asFormData.folio || asFormData.id || fallbackId).trim();
+    const ingest = async (asFormData: AcheSwiftFormData, incomingId: string, hasOwnFolio: boolean) => {
       if (!incomingId) {
         skipped += 1;
         return;
@@ -654,6 +706,8 @@ export class AcheSwiftSyncService {
         existingIds: patientMap,
         nameDobIndex,
         nameIndex,
+        // Con folio propio nunca se une a otro paciente solo por llamarse igual.
+        allowNameOnly: !hasOwnFolio,
       });
       if (!targetId) {
         skipped += 1;
@@ -674,6 +728,10 @@ export class AcheSwiftSyncService {
         skipped += 1;
         return;
       }
+      if (existingP && !samePersonName(preview.nombre, existingP.nombre)) {
+        skipped += 1; // folio de otro paciente: no se escribe encima
+        return;
+      }
       try {
         const merged = acheSwiftToMediSwiftPatient(asFormData, existingP);
         merged.id = targetId;
@@ -691,17 +749,28 @@ export class AcheSwiftSyncService {
       }
     };
 
-    const buckets = new Map<string, AcheSwiftFormData[]>();
-    const queue = (asFormData: AcheSwiftFormData, fallbackId: string) => {
-      const incomingId = String(asFormData.folio || asFormData.id || fallbackId).trim();
-      if (!incomingId) {
+    type QueuedDoc = { data: AcheSwiftFormData; docId: string; patientId: string; hasOwnFolio: boolean };
+    // HC agrupadas por nombre + fecha de nacimiento + folio (nunca solo por nombre).
+    const buckets = new Map<string, QueuedDoc[]>();
+    // Notas/solicitudes/recetas: eventos del paciente.
+    const eventDocs: QueuedDoc[] = [];
+    const queue = (asFormData: AcheSwiftFormData, docId: string, rawDoc: Record<string, unknown>) => {
+      const { patientId, isPatientDoc } = resolveAchePatientId(docId, rawDoc);
+      const nested = (rawDoc.data && typeof rawDoc.data === 'object' ? (rawDoc.data as Record<string, unknown>) : {}) as Record<string, unknown>;
+      const hasOwnFolio = Boolean(String(rawDoc.folio || nested.folio || '').trim());
+      const data: AcheSwiftFormData = { ...asFormData, id: patientId || docId, folio: patientId };
+      if (!isPatientDoc) {
+        eventDocs.push({ data, docId, patientId, hasOwnFolio });
+        return;
+      }
+      if (!patientId) {
         skipped += 1;
         return;
       }
-      const preview = acheSwiftToMediSwiftPatient({ ...asFormData, id: incomingId }, null);
-      const key = normalizePersonName(preview.nombre) || incomingId;
+      const preview = acheSwiftToMediSwiftPatient(data, null);
+      const key = `${nameDobKey(preview.nombre, preview.fechaNacimiento || String(data.fnac || ''))}|${patientId}`;
       const list = buckets.get(key) ?? [];
-      list.push({ ...asFormData, id: incomingId, folio: asFormData.folio || incomingId });
+      list.push({ data, docId, patientId, hasOwnFolio });
       buckets.set(key, list);
     };
 
@@ -714,15 +783,8 @@ export class AcheSwiftSyncService {
           if (typeof raw.clinicId === 'string' && raw.clinicId.trim()) {
             if (normalizeSwiftTenantId(raw.clinicId) !== ns.tenantId) continue;
           }
-          const nested = (raw.data as AcheSwiftFormData) || {};
-          const asFormData: AcheSwiftFormData = {
-            ...raw,
-            ...nested,
-            id: String(nested.id || raw.folio || raw.id || d.id),
-            folio: String(nested.folio || raw.folio || raw.id || d.id),
-            nombre: String(nested.nombre || raw.nombre || ''),
-          };
-          queue(asFormData, d.id);
+          if (raw.papelera === true) continue;
+          queue(this.parseAcheSwiftCloudDoc(d.id, raw), d.id, raw);
         }
       } catch (err) {
         console.error(`Error during ${ns.pacientesGlobalCol} reconciliation:`, err);
@@ -742,10 +804,15 @@ export class AcheSwiftSyncService {
           if (!Array.isArray(list)) continue;
           for (const item of list) {
             if (item?.papelera) continue;
-            const data = (item.data as AcheSwiftFormData) || (item as AcheSwiftFormData);
-            const id = String(item.id || data.folio || data.id || '').trim();
-            if (!id) continue;
-            queue({ ...data, id, folio: data.folio || id, nombre: data.nombre || String(item.nombre || '') }, id);
+            const docId = String(item.id || '').trim();
+            if (!docId) continue;
+            const data = ((item.data as AcheSwiftFormData) || (item as AcheSwiftFormData));
+            const rawDoc: Record<string, unknown> = {
+              ...item,
+              folio: item.patientFolio || data.folio || '',
+              data,
+            };
+            queue({ ...data, nombre: data.nombre || String(item.nombre || ''), rev: Number(item.rev || data.rev || 0) || undefined }, docId, rawDoc);
           }
         } catch (err) {
           console.warn('Error importing local AcheSwift historial', k, err);
@@ -754,9 +821,39 @@ export class AcheSwiftSyncService {
     }
 
     for (const list of buckets.values()) {
-      list.sort((a, b) => Number(b.rev || 0) - Number(a.rev || 0));
+      list.sort((a, b) => Number(b.data.rev || 0) - Number(a.data.rev || 0));
       const latest = list[0];
-      await ingest(latest, String(latest.id || latest.folio || ''));
+      await ingest(latest.data, latest.patientId, latest.hasOwnFolio);
+    }
+
+    // Eventos: al paciente de su folio; sin folio, solo si nombre + fecha de nacimiento apuntan a uno.
+    const touched = new Map<string, Patient>();
+    for (const ev of eventDocs) {
+      let targetId = ev.patientId && patientMap.has(ev.patientId) ? ev.patientId : '';
+      if (!targetId && !ev.patientId) {
+        const dob = String(ev.data.fnac || ev.data.fechaNacimiento || '').slice(0, 10);
+        if (dob) targetId = nameDobIndex.get(nameDobKey(assembleFullName(ev.data), dob)) || '';
+      }
+      const base = targetId ? touched.get(targetId) || patientMap.get(targetId) : undefined;
+      if (!base || base.anulado || !samePersonName(assembleFullName(ev.data), base.nombre)) {
+        skipped += 1;
+        continue;
+      }
+      const next = attachAcheDocumentAsEvent(base, ev.data, ev.docId);
+      if (next.eventosClinicos !== base.eventosClinicos) touched.set(targetId, next);
+    }
+    for (const [id, p] of touched) {
+      try {
+        await setDoc(
+          doc(db, ns.patientsCol, id),
+          stripUndefined({ eventosClinicos: p.eventosClinicos, lastModifiedAt: new Date().toISOString() }),
+          { merge: true },
+        );
+        indexPatient(p);
+        updated += 1;
+      } catch {
+        skipped += 1;
+      }
     }
 
     return { imported, updated, skipped, total: imported + updated };

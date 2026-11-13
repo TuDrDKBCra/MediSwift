@@ -7,6 +7,9 @@ import {
 } from '../services/acheSwiftSyncService';
 import {
   acheSwiftToMediSwiftPatient,
+  assembleFullName,
+  isAchePatientDocument,
+  samePersonName,
   type AcheSwiftFormData,
 } from '../utils/acheSwiftAdapter';
 
@@ -35,7 +38,12 @@ export function useAcheSwiftSync({
         const asFormData = msg.payload as AcheSwiftFormData;
         const targetId = msg.patientId || asFormData.folio || asFormData.id;
 
-        if (activePatient && activePatient.id === targetId) {
+        if (
+          activePatient &&
+          activePatient.id === targetId &&
+          isAchePatientDocument(asFormData as Record<string, unknown>) &&
+          samePersonName(assembleFullName(asFormData), activePatient.nombre)
+        ) {
           const updated = acheSwiftToMediSwiftPatient(asFormData, activePatient);
           if (onPatientUpdated) {
             onPatientUpdated(updated);

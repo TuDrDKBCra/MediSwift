@@ -380,7 +380,7 @@ export function attachAcheDocumentAsEvent(existing: Patient, asData: AcheSwiftFo
   const idx = prevEvents.findIndex((ev) => ev.acheDocId === acheDocId);
   if (idx >= 0) {
     const prev = prevEvents[idx];
-    if (rev && prev.acheRev && rev <= prev.acheRev) return { ...existing, eventosClinicos: prevEvents };
+    if (rev && prev.acheRev && rev <= prev.acheRev) return existing;
     prevEvents[idx] = { ...prev, body: body || prev.body, acheRev: rev ?? prev.acheRev };
     return { ...existing, eventosClinicos: prevEvents };
   }
