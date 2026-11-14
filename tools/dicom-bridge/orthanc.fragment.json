@@ -17,7 +17,19 @@
   "RemoteAccessAllowed": false,
   "HttpPort": 8042,
   "AuthenticationEnabled": true,
-  "Plugins": ["C:/Program Files/Orthanc Server/Plugins"],
+  "Plugins": [
+    "C:/Users/Jose/Orthanc/plugins",
+    "C:/Program Files/Orthanc Server/Plugins"
+  ],
   "PythonScript": "C:/Users/Jose/Desktop/Proyectos/MedicaCiudad/tools/dicom-bridge/orthanc_callback.py",
-  "PythonVerbose": true
+  "PythonVerbose": true,
+  "DicomWeb": {
+    "Enable": true,
+    "Root": "/dicom-web/",
+    "EnableWado": true,
+    "Ssl": false
+  },
+  "StoneWebViewer": {
+    "Enable": true
+  }
 }
