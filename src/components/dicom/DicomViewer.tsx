@@ -31,6 +31,14 @@ import {
   Check,
   Eye,
   EyeOff,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  FolderOpen,
+  Monitor,
+  Activity,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { Patient } from '../../types';
 
@@ -52,12 +60,30 @@ export interface DicomMetadata {
   windowCenter?: number;
 }
 
+export interface DicomSlice {
+  image: HTMLImageElement;
+  pixelValues?: Int16Array | Uint16Array | Uint8Array;
+  rows: number;
+  cols: number;
+  rescaleSlope: number;
+  rescaleIntercept: number;
+  photometricInterpretation: string;
+  sliceIndex: number;
+  instanceNumber?: number;
+  sliceLocation?: number;
+  sopInstanceUid?: string;
+  title?: string;
+}
+
 export interface DicomViewerProps {
   url?: string;
   title?: string;
   patient?: Patient;
   onClose: () => void;
   onTransferReport?: (report: { hallazgos: string; conclusion: string }) => void;
+  studyInstanceUid?: string;
+  orthancId?: string;
+  initialMode?: 'integrated' | 'stone';
 }
 
 type ActiveTool = 'wl' | 'pan' | 'zoom' | 'magnify' | 'ruler' | 'ctr';
@@ -261,12 +287,32 @@ const OPEN_ATLAS_DB: Record<string, AtlasEntry> = {
 // COMPONENTE PRINCIPAL
 // ============================================================================
 
-export function DicomViewer({ url, title, patient, onClose, onTransferReport }: DicomViewerProps) {
+export function DicomViewer({
+  url,
+  title,
+  patient,
+  onClose,
+  onTransferReport,
+  studyInstanceUid,
+  orthancId,
+  initialMode = 'integrated',
+}: DicomViewerProps) {
   // Referencias de lienzo y contenedores
   const patientCanvasRef = useRef<HTMLCanvasElement>(null);
   const refCanvasRef = useRef<HTMLCanvasElement>(null);
   const patientFileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const refFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Modo de visor (Integrado Multicorte vs Stone Web Viewer PACS)
+  const [viewerMode, setViewerMode] = useState<'integrated' | 'stone'>(initialMode || 'integrated');
+
+  // Estado de Cortes (Multicorte para Tomografía, Resonancia, Ultrasonido)
+  const [slices, setSlices] = useState<DicomSlice[]>([]);
+  const [currentSliceIndex, setCurrentSliceIndex] = useState(0);
+  const [isPlayingCine, setIsPlayingCine] = useState(false);
+  const [cineFps, setCineFps] = useState(10);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
 
   // Estados de vista y herramientas
   const [viewMode, setViewMode] = useState<ViewMode>('dual');
@@ -294,15 +340,8 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
   const [isInverted, setIsInverted] = useState(false);
   const baseWindowingRef = useRef({ ww: 100, wc: 100 });
 
-  // Píxeles crudos DICOM almacenados para decodificación nativa de 16 bits
-  const rawDataRef = useRef<{
-    pixelValues: Int16Array | Uint16Array | Uint8Array;
-    rows: number;
-    cols: number;
-    rescaleSlope: number;
-    rescaleIntercept: number;
-    photometricInterpretation: string;
-  } | null>(null);
+  // Píxeles y corte DICOM activo para renderizado
+  const rawDataRef = useRef<DicomSlice | null>(null);
 
   // Imágenes cargadas en memoria
   const patientImageRef = useRef<HTMLImageElement | null>(null);
@@ -535,106 +574,338 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
   // DECODIFICACIÓN NATIVA DE ARCHIVOS DICOM DEL PACIENTE
   // ============================================================================
 
-  const loadWithNativeDicomParser = useCallback(async (arrayBuffer: ArrayBuffer) => {
-    const dicomParser = (window as unknown as { dicomParser?: any }).dicomParser;
-    if (!dicomParser) {
-      throw new Error('El analizador dicomParser no está disponible en el entorno');
-    }
+  const createSliceFromPixelData = useCallback(
+    (
+      pixelValues: Int16Array | Uint16Array | Uint8Array,
+      rows: number,
+      cols: number,
+      rescaleSlope: number,
+      rescaleIntercept: number,
+      photometricInterpretation: string,
+      sliceIndex: number,
+      instanceNumber?: number,
+      sliceLocation?: number,
+      sopInstanceUid?: string
+    ): Promise<DicomSlice> => {
+      return new Promise((resolve) => {
+        const tmpCanvas = document.createElement('canvas');
+        tmpCanvas.width = cols;
+        tmpCanvas.height = rows;
+        const tCtx = tmpCanvas.getContext('2d');
+        if (!tCtx) {
+          resolve({
+            image: new Image(),
+            pixelValues,
+            rows,
+            cols,
+            rescaleSlope,
+            rescaleIntercept,
+            photometricInterpretation,
+            sliceIndex,
+            instanceNumber,
+            sliceLocation,
+            sopInstanceUid,
+          });
+          return;
+        }
 
-    const byteArray = new Uint8Array(arrayBuffer);
-    const dataSet = dicomParser.parseDicom(byteArray);
+        const imgData = tCtx.createImageData(cols, rows);
+        let min = Infinity;
+        let max = -Infinity;
+        for (let i = 0; i < pixelValues.length; i++) {
+          const val = pixelValues[i] * rescaleSlope + rescaleIntercept;
+          if (val < min) min = val;
+          if (val > max) max = val;
+        }
+        const range = max - min || 1;
+        const isMono1 = photometricInterpretation === 'MONOCHROME1';
 
-    const rows = dataSet.uint16('x00280010');
-    const cols = dataSet.uint16('x00280011');
-    if (!rows || !cols) {
-      throw new Error('El archivo DICOM no contiene dimensiones válidas de imagen (Rows/Columns)');
-    }
+        for (let i = 0; i < pixelValues.length; i++) {
+          const val = pixelValues[i] * rescaleSlope + rescaleIntercept;
+          let norm = Math.floor(((val - min) / range) * 255);
+          if (isMono1) norm = 255 - norm;
+          const idx = i * 4;
+          imgData.data[idx] = norm;
+          imgData.data[idx + 1] = norm;
+          imgData.data[idx + 2] = norm;
+          imgData.data[idx + 3] = 255;
+        }
+        tCtx.putImageData(imgData, 0, 0);
 
-    const bitsAllocated = dataSet.uint16('x00280100') || 16;
-    const pixelRepresentation = dataSet.uint16('x00280103') || 0;
-    const rescaleIntercept = parseFloat(dataSet.string('x00281052') || '0') || 0;
-    const rescaleSlope = parseFloat(dataSet.string('x00281053') || '1') || 1;
-    const photometricInterpretation = dataSet.string('x00280004') || 'MONOCHROME2';
+        const dcmImg = new Image();
+        dcmImg.onload = () => {
+          resolve({
+            image: dcmImg,
+            pixelValues,
+            rows,
+            cols,
+            rescaleSlope,
+            rescaleIntercept,
+            photometricInterpretation,
+            sliceIndex,
+            instanceNumber,
+            sliceLocation,
+            sopInstanceUid,
+          });
+        };
+        dcmImg.src = tmpCanvas.toDataURL();
+      });
+    },
+    []
+  );
 
-    const parsedWc = parseFloat(dataSet.string('x00281050') || '100') || 100;
-    const parsedWw = parseFloat(dataSet.string('x00281051') || '100') || 100;
-
-    const pixelDataElement = dataSet.elements.x7fe00010;
-    if (!pixelDataElement) {
-      throw new Error('El archivo DICOM no contiene elemento de Pixel Data (7FE0,0010)');
-    }
-
-    const pixelOffset = pixelDataElement.dataOffset;
-    const pixelLength = pixelDataElement.length;
-
-    let pixelValues: Int16Array | Uint16Array | Uint8Array;
-    if (bitsAllocated === 16) {
-      const slice = arrayBuffer.slice(pixelOffset, pixelOffset + pixelLength);
-      pixelValues = pixelRepresentation === 1 ? new Int16Array(slice) : new Uint16Array(slice);
-    } else {
-      pixelValues = new Uint8Array(arrayBuffer, pixelOffset, pixelLength);
-    }
-
-    rawDataRef.current = {
-      pixelValues,
-      rows,
-      cols,
-      rescaleSlope,
-      rescaleIntercept,
-      photometricInterpretation,
-    };
-
-    // Crear canvas temporal para convertir píxeles a imagen estándar utilizable
-    const tmpCanvas = document.createElement('canvas');
-    tmpCanvas.width = cols;
-    tmpCanvas.height = rows;
-    const tCtx = tmpCanvas.getContext('2d');
-    if (tCtx) {
-      const imgData = tCtx.createImageData(cols, rows);
-      let min = Infinity;
-      let max = -Infinity;
-      for (let i = 0; i < pixelValues.length; i++) {
-        const val = pixelValues[i] * rescaleSlope + rescaleIntercept;
-        if (val < min) min = val;
-        if (val > max) max = val;
+  const loadWithNativeDicomParser = useCallback(
+    async (arrayBuffer: ArrayBuffer) => {
+      const dicomParser = (window as unknown as { dicomParser?: any }).dicomParser;
+      if (!dicomParser) {
+        throw new Error('El analizador dicomParser no está disponible en el entorno');
       }
-      const range = max - min || 1;
-      for (let i = 0; i < pixelValues.length; i++) {
-        const val = pixelValues[i] * rescaleSlope + rescaleIntercept;
-        const norm = Math.floor(((val - min) / range) * 255);
-        imgData.data[i * 4] = norm;
-        imgData.data[i * 4 + 1] = norm;
-        imgData.data[i * 4 + 2] = norm;
-        imgData.data[i * 4 + 3] = 255;
-      }
-      tCtx.putImageData(imgData, 0, 0);
 
-      const dcmImg = new Image();
-      dcmImg.onload = () => {
-        patientImageRef.current = dcmImg;
-        renderAll();
+      const byteArray = new Uint8Array(arrayBuffer);
+      const dataSet = dicomParser.parseDicom(byteArray);
+
+      const rows = dataSet.uint16('x00280010');
+      const cols = dataSet.uint16('x00280011');
+      if (!rows || !cols) {
+        throw new Error('El archivo DICOM no contiene dimensiones válidas de imagen (Rows/Columns)');
+      }
+
+      const bitsAllocated = dataSet.uint16('x00280100') || 16;
+      const pixelRepresentation = dataSet.uint16('x00280103') || 0;
+      const rescaleIntercept = parseFloat(dataSet.string('x00281052') || '0') || 0;
+      const rescaleSlope = parseFloat(dataSet.string('x00281053') || '1') || 1;
+      const photometricInterpretation = dataSet.string('x00280004') || 'MONOCHROME2';
+
+      const parsedWc = parseFloat(dataSet.string('x00281050') || '100') || 100;
+      const parsedWw = parseFloat(dataSet.string('x00281051') || '100') || 100;
+
+      const pixelDataElement = dataSet.elements.x7fe00010;
+      if (!pixelDataElement) {
+        throw new Error('El archivo DICOM no contiene elemento de Pixel Data (7FE0,0010)');
+      }
+
+      const pixelOffset = pixelDataElement.dataOffset;
+      const numFramesStr = dataSet.string('x00280008');
+      const numberOfFrames = numFramesStr ? Math.max(1, parseInt(numFramesStr, 10)) : 1;
+      const framePixelCount = rows * cols;
+      const bytesPerPixel = bitsAllocated === 16 ? 2 : 1;
+      const frameByteLength = framePixelCount * bytesPerPixel;
+
+      const extractedSlices: DicomSlice[] = [];
+      for (let f = 0; f < numberOfFrames; f++) {
+        const fOffset = pixelOffset + f * frameByteLength;
+        let fPixels: Int16Array | Uint16Array | Uint8Array;
+        if (bitsAllocated === 16) {
+          const sliceBuf = arrayBuffer.slice(fOffset, fOffset + frameByteLength);
+          fPixels = pixelRepresentation === 1 ? new Int16Array(sliceBuf) : new Uint16Array(sliceBuf);
+        } else {
+          fPixels = new Uint8Array(arrayBuffer, fOffset, frameByteLength);
+        }
+
+        const slice = await createSliceFromPixelData(
+          fPixels,
+          rows,
+          cols,
+          rescaleSlope,
+          rescaleIntercept,
+          photometricInterpretation,
+          f,
+          f + 1,
+          undefined,
+          dataSet.string('x00080018')
+        );
+        extractedSlices.push(slice);
+      }
+
+      setSlices(extractedSlices);
+      setCurrentSliceIndex(0);
+      if (extractedSlices.length > 0) {
+        patientImageRef.current = extractedSlices[0].image;
+        rawDataRef.current = extractedSlices[0];
+      }
+
+      const modality = dataSet.string('x00080060') || (numberOfFrames > 1 ? 'CT' : 'CR');
+      const meta: DicomMetadata = {
+        patientName: dataSet.string('x00100010') || patient?.nombre || 'PACIENTE REGISTRADO',
+        patientId: dataSet.string('x00100020') || patient?.folioNumero || patient?.id?.slice(0, 8) || 'ID-DICOM',
+        modality,
+        studyDescription: dataSet.string('x00081030') || title || (modality === 'CT' ? 'Tomografía Multicorte' : 'Estudio Radiológico'),
+        studyDate: dataSet.string('x00080020') || new Date().toLocaleDateString('es-MX'),
+        institutionName: dataSet.string('x00080080') || 'MEDISWIFT',
+        rows,
+        columns: cols,
+        bitsAllocated,
+        windowWidth: parsedWw,
+        windowCenter: parsedWc,
       };
-      dcmImg.src = tmpCanvas.toDataURL();
+
+      setMetadata(meta);
+      setDecoderUsed('native_dicom');
+      setLoadingPatient(false);
+      renderAll();
+    },
+    [patient, title, createSliceFromPixelData, renderAll]
+  );
+
+  const loadMultipleDicomFiles = useCallback(
+    async (files: File[]) => {
+      const dicomParser = (window as unknown as { dicomParser?: any }).dicomParser;
+      if (!dicomParser) throw new Error('dicomParser no disponible en el navegador');
+
+      setLoadingPatient(true);
+      setPatientError(null);
+      const loadedSlices: DicomSlice[] = [];
+      let firstMeta: DicomMetadata | null = null;
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        try {
+          const buffer = await file.arrayBuffer();
+          const byteArray = new Uint8Array(buffer);
+          const dataSet = dicomParser.parseDicom(byteArray);
+          const rows = dataSet.uint16('x00280010');
+          const cols = dataSet.uint16('x00280011');
+          if (!rows || !cols) continue;
+          const bitsAllocated = dataSet.uint16('x00280100') || 16;
+          const pixelRepresentation = dataSet.uint16('x00280103') || 0;
+          const rescaleIntercept = parseFloat(dataSet.string('x00281052') || '0') || 0;
+          const rescaleSlope = parseFloat(dataSet.string('x00281053') || '1') || 1;
+          const photometricInterpretation = dataSet.string('x00280004') || 'MONOCHROME2';
+          const instanceNumber = parseInt(dataSet.string('x00200013') || String(i + 1), 10);
+          const sliceLocation = parseFloat(dataSet.string('x00201041') || '0');
+          const pixelElement = dataSet.elements.x7fe00010;
+          if (!pixelElement) continue;
+
+          let pixelValues: Int16Array | Uint16Array | Uint8Array;
+          if (bitsAllocated === 16) {
+            const slice = buffer.slice(pixelElement.dataOffset, pixelElement.dataOffset + pixelElement.length);
+            pixelValues = pixelRepresentation === 1 ? new Int16Array(slice) : new Uint16Array(slice);
+          } else {
+            pixelValues = new Uint8Array(buffer, pixelElement.dataOffset, pixelElement.length);
+          }
+
+          const sliceObj = await createSliceFromPixelData(
+            pixelValues,
+            rows,
+            cols,
+            rescaleSlope,
+            rescaleIntercept,
+            photometricInterpretation,
+            i,
+            instanceNumber,
+            sliceLocation,
+            dataSet.string('x00080018')
+          );
+          loadedSlices.push(sliceObj);
+
+          if (!firstMeta) {
+            const modality = dataSet.string('x00080060') || 'CT';
+            firstMeta = {
+              patientName: dataSet.string('x00100010') || patient?.nombre || 'PACIENTE REGISTRADO',
+              patientId: dataSet.string('x00100020') || patient?.folioNumero || 'ID-DICOM',
+              modality,
+              studyDescription: dataSet.string('x00081030') || title || (modality === 'CT' ? 'Tomografía Multicorte' : 'Serie Diagnóstica'),
+              studyDate: dataSet.string('x00080020') || new Date().toLocaleDateString('es-MX'),
+              institutionName: dataSet.string('x00080080') || 'MEDISWIFT',
+              rows,
+              columns: cols,
+              bitsAllocated,
+            };
+          }
+        } catch {
+          // Continuar con los siguientes archivos
+        }
+      }
+
+      if (loadedSlices.length === 0) {
+        setLoadingPatient(false);
+        throw new Error('No se encontraron imágenes DICOM válidas en los archivos seleccionados.');
+      }
+
+      loadedSlices.sort((a, b) => {
+        if (a.instanceNumber !== undefined && b.instanceNumber !== undefined) {
+          return a.instanceNumber - b.instanceNumber;
+        }
+        if (a.sliceLocation !== undefined && b.sliceLocation !== undefined) {
+          return a.sliceLocation - b.sliceLocation;
+        }
+        return 0;
+      });
+
+      setSlices(loadedSlices);
+      setCurrentSliceIndex(0);
+      patientImageRef.current = loadedSlices[0].image;
+      rawDataRef.current = loadedSlices[0];
+      if (firstMeta) setMetadata(firstMeta);
+      setDecoderUsed('native_dicom');
+      setLoadingPatient(false);
+      renderAll();
+    },
+    [patient, title, createSliceFromPixelData, renderAll]
+  );
+
+  const goToSlice = useCallback((idx: number) => {
+    if (idx < 0 || idx >= slices.length) return;
+    setCurrentSliceIndex(idx);
+    const targetSlice = slices[idx];
+    if (targetSlice) {
+      patientImageRef.current = targetSlice.image;
+      rawDataRef.current = targetSlice;
+      renderAll();
     }
+  }, [slices, renderAll]);
 
-    const meta: DicomMetadata = {
-      patientName: dataSet.string('x00100010') || patient?.nombre || 'PACIENTE REGISTRADO',
-      patientId: dataSet.string('x00100020') || patient?.folioNumero || patient?.id?.slice(0, 8) || 'ID-DICOM',
-      modality: dataSet.string('x00080060') || 'CR',
-      studyDescription: dataSet.string('x00081030') || title || 'Telerradiografía de Tórax PA',
-      studyDate: dataSet.string('x00080020') || new Date().toLocaleDateString('es-MX'),
-      institutionName: dataSet.string('x00080080') || 'MEDISWIFT',
-      rows,
-      columns: cols,
-      bitsAllocated,
-      windowWidth: parsedWw,
-      windowCenter: parsedWc,
+  const nextSlice = useCallback(() => {
+    if (slices.length <= 1) return;
+    goToSlice((currentSliceIndex + 1) % slices.length);
+  }, [slices.length, currentSliceIndex, goToSlice]);
+
+  const prevSlice = useCallback(() => {
+    if (slices.length <= 1) return;
+    goToSlice((currentSliceIndex - 1 + slices.length) % slices.length);
+  }, [slices.length, currentSliceIndex, goToSlice]);
+
+  // Reproducción continua de cortes (Cine Loop)
+  useEffect(() => {
+    if (!isPlayingCine || slices.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentSliceIndex((prev) => {
+        const next = (prev + 1) % slices.length;
+        const target = slices[next];
+        if (target) {
+          patientImageRef.current = target.image;
+          rawDataRef.current = target;
+          renderAll();
+        }
+        return next;
+      });
+    }, 1000 / cineFps);
+    return () => clearInterval(interval);
+  }, [isPlayingCine, slices, cineFps, renderAll]);
+
+  // Atajos de teclado (Escape para cerrar, flechas para cortes, espacio para cine)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        if (slices.length > 1) {
+          e.preventDefault();
+          nextSlice();
+        }
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        if (slices.length > 1) {
+          e.preventDefault();
+          prevSlice();
+        }
+      } else if (e.key === ' ' && slices.length > 1) {
+        e.preventDefault();
+        setIsPlayingCine((p) => !p);
+      }
     };
-
-    setMetadata(meta);
-    setDecoderUsed('native_dicom');
-    setLoadingPatient(false);
-  }, [patient, title, renderAll]);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, slices.length, nextSlice, prevSlice]);
 
   // Cargar imagen estándar de paciente (JPEG / PNG / WebP)
   const loadStandardPatientImage = useCallback(async (blobOrUrl: string | Blob) => {
@@ -853,8 +1124,16 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.15 : 0.88;
-    setScale((prev) => Math.max(0.2, Math.min(8, prev * factor)));
+    if (slices.length > 1 && !e.ctrlKey) {
+      if (e.deltaY > 0) {
+        nextSlice();
+      } else {
+        prevSlice();
+      }
+    } else {
+      const factor = e.deltaY < 0 ? 1.15 : 0.88;
+      setScale((prev) => Math.max(0.2, Math.min(8, prev * factor)));
+    }
   };
 
   // Cálculo del Índice Cardiotorácico (ICT)
@@ -902,32 +1181,81 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
     setRotation((prev) => (prev + 90) % 360);
   };
 
-  // Carga local de archivo del paciente
-  const handleLocalPatientFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    if (ext === 'dcm' || ext === 'dicom') {
-      const reader = new FileReader();
-      reader.onload = async (evt) => {
+  // Carga local de archivo o serie del paciente
+  const handleLocalPatientFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    if (files.length === 1) {
+      const file = files[0];
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      if (ext === 'dcm' || ext === 'dicom' || !ext) {
         try {
-          const buf = evt.target?.result as ArrayBuffer;
+          const buf = await file.arrayBuffer();
           await loadWithNativeDicomParser(buf);
           handleReset();
         } catch {
           setPatientError('No se pudo decodificar el archivo DICOM local.');
         }
-      };
-      reader.readAsArrayBuffer(file);
-    } else {
-      const reader = new FileReader();
-      reader.onload = async (evt) => {
-        const dataUrl = evt.target?.result as string;
+      } else {
+        const dataUrl = await new Promise<string>((res) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result as string);
+          r.readAsDataURL(file);
+        });
         await loadStandardPatientImage(dataUrl);
         handleReset();
-      };
-      reader.readAsDataURL(file);
+      }
+    } else {
+      try {
+        await loadMultipleDicomFiles(Array.from(files));
+        handleReset();
+      } catch (err: unknown) {
+        setPatientError(err instanceof Error ? err.message : 'Error al cargar serie de archivos.');
+      }
+    }
+  };
+
+  const handleLocalFolder = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    try {
+      await loadMultipleDicomFiles(Array.from(files));
+      handleReset();
+    } catch (err: unknown) {
+      setPatientError(err instanceof Error ? err.message : 'Error al cargar carpeta de tomografía.');
+    }
+  };
+
+  const handleDroppedFiles = async (fileList: FileList) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+    if (files.length === 1) {
+      const file = files[0];
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      if (ext === 'dcm' || ext === 'dicom' || !ext) {
+        try {
+          const buf = await file.arrayBuffer();
+          await loadWithNativeDicomParser(buf);
+          handleReset();
+        } catch {
+          setPatientError('Error al decodificar archivo arrastrado.');
+        }
+      } else {
+        const dataUrl = await new Promise<string>((res) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result as string);
+          r.readAsDataURL(file);
+        });
+        await loadStandardPatientImage(dataUrl);
+        handleReset();
+      }
+    } else {
+      try {
+        await loadMultipleDicomFiles(files);
+        handleReset();
+      } catch (err: unknown) {
+        setPatientError(err instanceof Error ? err.message : 'Error al cargar archivos arrastrados.');
+      }
     }
   };
 
@@ -1108,37 +1436,87 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
       {/* 1. BARRA SUPERIOR DE HERRAMIENTAS (OHIF / WEASIS INTEGRADO) */}
       {/* ============================================================================ */}
       <header className="flex flex-wrap items-center justify-between px-3 py-2 bg-[#0B1F3A] border-b border-slate-800 text-xs gap-2 shrink-0 z-20">
-        {/* Marca y Estado del Decodificador */}
-        <div className="flex items-center gap-2.5">
+        {/* Marca, Estado y Selector de Visor (Integrado vs Stone PACS) */}
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 font-black text-sm tracking-wide text-cyan-400">
             <Layers className="w-4 h-4 text-cyan-400" />
             <span>MEDISWIFT PACS-PRO</span>
           </div>
+          {metadata?.modality && (
+            <span className="px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] font-black uppercase">
+              {metadata.modality}
+            </span>
+          )}
           {decoderUsed && (
             <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-teal-300 font-mono">
               <FileCheck className="w-3 h-3 text-teal-400" />
               {decoderUsed === 'native_dicom' ? 'DICOM 16-bit' : 'Imagen Médica'}
             </span>
           )}
+
+          {/* Selector de Motor de Visualización */}
+          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5 ml-1">
+            <button
+              type="button"
+              onClick={() => setViewerMode('integrated')}
+              className={`px-2.5 py-1 rounded text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                viewerMode === 'integrated' ? 'bg-cyan-500 text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
+              }`}
+              title="Visor nativo multicorte de MediSwift (funciona siempre sin conexión local)"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Visor Multicorte</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewerMode('stone')}
+              className={`px-2.5 py-1 rounded text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                viewerMode === 'stone' ? 'bg-cyan-500 text-slate-950 shadow-xs' : 'text-slate-400 hover:text-white'
+              }`}
+              title="Stone Web Viewer PACS de Orthanc embebido en esta ventana emergente"
+            >
+              <Monitor className="w-3.5 h-3.5" />
+              <span>Stone PACS</span>
+            </button>
+          </div>
         </div>
 
         {/* Cinta Central de Herramientas */}
         <div className="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 flex-wrap">
-          {/* Subir archivo de paciente */}
+          {/* Cargar Archivos / Serie / Carpeta de Paciente */}
           <button
             type="button"
             onClick={() => patientFileInputRef.current?.click()}
             className="px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition flex items-center gap-1 text-xs font-semibold cursor-pointer"
-            title="Cargar archivo DICOM (.dcm) o imagen local"
+            title="Cargar archivo(s) DICOM (.dcm), serie multicorte o imagen local"
           >
             <FileUp className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Cargar Placa</span>
+            <span>Cargar Placa / Serie</span>
           </button>
           <input
             ref={patientFileInputRef}
             type="file"
+            multiple
             accept=".dcm,.dicom,image/*"
             onChange={handleLocalPatientFile}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={() => folderInputRef.current?.click()}
+            className="px-2 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition flex items-center gap-1 text-xs font-semibold cursor-pointer"
+            title="Cargar carpeta completa de tomografía o resonancia DICOM"
+          >
+            <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden sm:inline">Carpeta TC</span>
+          </button>
+          <input
+            ref={folderInputRef}
+            type="file"
+            // @ts-expect-error webkitdirectory attribute
+            webkitdirectory=""
+            onChange={handleLocalFolder}
             className="hidden"
           />
 
@@ -1220,32 +1598,59 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
 
           <div className="w-px h-4 bg-slate-800 mx-0.5" />
 
-          {/* Presets Radiológicos */}
+          {/* Presets Clínicos y Ventanas Hounsfield (TC / RM / RX) */}
           <button
             type="button"
             onClick={() => applyPreset(100, 100, false)}
             className="px-2 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white text-xs font-medium cursor-pointer"
-            title="Ventana Estándar"
+            title="Ventana Estándar de Radiografía / Escala Completa"
           >
             Estándar
           </button>
 
           <button
             type="button"
-            onClick={() => applyPreset(90, 165, false)}
+            onClick={() => applyPreset(65, 150, false)}
             className="px-2 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white text-xs font-medium cursor-pointer"
-            title="Ventana Pulmonar: Alto contraste para trama y parénquima"
+            title="TC Pulmón (Ventana Pulmonar: -600 / 1500 HU)"
           >
-            Pulmón
+            TC Pulmón
           </button>
 
           <button
             type="button"
-            onClick={() => applyPreset(118, 210, false)}
+            onClick={() => applyPreset(135, 200, false)}
             className="px-2 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white text-xs font-medium cursor-pointer"
-            title="Ventana Ósea: Resalta cortical costal y trazos de fractura"
+            title="TC Hueso (Ventana Ósea: 350 / 2000 HU)"
           >
-            Hueso
+            TC Hueso
+          </button>
+
+          <button
+            type="button"
+            onClick={() => applyPreset(105, 125, false)}
+            className="px-2 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white text-xs font-medium cursor-pointer"
+            title="TC Tejidos Blandos / Mediastino / Abdomen (40 / 350 HU)"
+          >
+            TC Blandos
+          </button>
+
+          <button
+            type="button"
+            onClick={() => applyPreset(110, 170, false)}
+            className="px-2 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white text-xs font-medium cursor-pointer"
+            title="TC Cerebro / Fosa posterior (40 / 80 HU)"
+          >
+            TC Cerebro
+          </button>
+
+          <button
+            type="button"
+            onClick={() => applyPreset(95, 130, false)}
+            className="px-2 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white text-xs font-medium cursor-pointer"
+            title="Resonancia Magnética (RM ponderada T1/T2)"
+          >
+            RM
           </button>
 
           <button
@@ -1356,13 +1761,58 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
       </header>
 
       {/* ============================================================================ */}
-      {/* 2. ÁREA DE TRABAJO (LIENZOS PACS + SIDEBAR CLÍNICA) */}
+      {/* 2. ÁREA DE TRABAJO (LIENZOS PACS + SIDEBAR CLÍNICA O STONE WEB VIEWER) */}
       {/* ============================================================================ */}
       <div className="flex-1 flex overflow-hidden relative">
+        {viewerMode === 'stone' ? (
+          <div className="flex-1 flex flex-col w-full h-full bg-slate-950 relative">
+            <div className="bg-slate-900 border-b border-slate-800 px-4 py-2 flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-bold text-white">Stone Web Viewer PACS Local (Orthanc)</span>
+                <span className="text-slate-400 text-[11px]">· Puerto 8042</span>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="text-slate-400 text-[11px]">
+                  Si solicita acceso: usuario <code className="text-cyan-400 bg-slate-800 px-1 py-0.5 rounded font-mono">orthanc</code> / clave <code className="text-cyan-400 bg-slate-800 px-1 py-0.5 rounded font-mono">orthanc</code>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setViewerMode('integrated')}
+                  className="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition cursor-pointer"
+                >
+                  Cambiar a Visor Multicorte
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 w-full h-full relative bg-black">
+              <iframe
+                src={`http://localhost:8042/stone-webviewer/index.html${studyInstanceUid ? `?study=${encodeURIComponent(studyInstanceUid)}` : ''}`}
+                className="w-full h-full border-0 bg-black"
+                title="Stone Web Viewer PACS"
+              />
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Contenedor de Visores */}
         <div className={`flex-1 grid ${viewMode === 'dual' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} divide-x divide-slate-800 bg-black overflow-hidden relative`}>
           {/* LIENZO IZQUIERDO: ESTUDIO DEL PACIENTE */}
-          <div className="relative flex items-center justify-center overflow-hidden bg-black select-none">
+          <div
+            className="relative flex items-center justify-center overflow-hidden bg-black select-none"
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(true);
+            }}
+            onDragLeave={() => setIsDraggingFile(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(false);
+              if (e.dataTransfer.files.length > 0) {
+                handleDroppedFiles(e.dataTransfer.files);
+              }
+            }}
+          >
             {loadingPatient && (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 text-white">
                 <Loader2 className="w-10 h-10 animate-spin text-cyan-400 mb-3" />
@@ -1387,6 +1837,14 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
               </div>
             )}
 
+            {isDraggingFile && (
+              <div className="absolute inset-0 z-30 bg-cyan-950/80 border-2 border-dashed border-cyan-400 flex flex-col items-center justify-center pointer-events-none">
+                <FileUp className="w-12 h-12 text-cyan-400 animate-bounce mb-2" />
+                <p className="text-white font-bold text-sm">Suelta aquí las imágenes DICOM o la tomografía</p>
+                <p className="text-cyan-300 text-xs">Se cargarán automáticamente todos los cortes</p>
+              </div>
+            )}
+
             <canvas
               ref={patientCanvasRef}
               width={650}
@@ -1398,6 +1856,74 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
               onWheel={handleWheel}
               className="max-w-full max-h-full cursor-crosshair block"
             />
+
+            {/* Barra de Navegación de Cortes (Tomografía / Resonancia Multicorte) */}
+            {slices.length > 1 && (
+              <div className="absolute bottom-3 inset-x-4 max-w-lg mx-auto z-30 bg-slate-900/95 border border-cyan-500/40 rounded-xl p-2.5 shadow-2xl backdrop-blur-md flex flex-col gap-1.5">
+                <div className="flex items-center justify-between text-xs text-slate-200">
+                  <div className="flex items-center gap-1.5 font-mono">
+                    <span className="text-cyan-400 font-bold">Corte {currentSliceIndex + 1}</span>
+                    <span className="text-slate-400">/ {slices.length}</span>
+                    {slices[currentSliceIndex]?.sliceLocation !== undefined && (
+                      <span className="text-[10px] text-teal-400 bg-slate-800 px-1.5 py-0.5 rounded ml-1">
+                        Loc: {slices[currentSliceIndex].sliceLocation?.toFixed(1)} mm
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsPlayingCine((p) => !p)}
+                      className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                        isPlayingCine ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-cyan-300 hover:bg-slate-700'
+                      }`}
+                      title={isPlayingCine ? 'Pausar reproducción' : 'Reproducir serie de cortes (Cine)'}
+                    >
+                      {isPlayingCine ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                      <span>{isPlayingCine ? 'Pausa' : 'Cine'}</span>
+                    </button>
+                    <select
+                      value={cineFps}
+                      onChange={(e) => setCineFps(Number(e.target.value))}
+                      className="bg-slate-800 text-slate-300 text-[10px] rounded px-1.5 py-0.5 border border-slate-700 outline-none"
+                      title="Velocidad de reproducción (cuadros por segundo)"
+                    >
+                      <option value={5}>5 fps</option>
+                      <option value={10}>10 fps</option>
+                      <option value={15}>15 fps</option>
+                      <option value={20}>20 fps</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={prevSlice}
+                    className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+                    title="Corte anterior (Flecha Izquierda / Arriba)"
+                  >
+                    <SkipBack className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={slices.length - 1}
+                    value={currentSliceIndex}
+                    onChange={(e) => goToSlice(Number(e.target.value))}
+                    className="w-full accent-cyan-400 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={nextSlice}
+                    className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+                    title="Corte siguiente (Flecha Derecha / Abajo)"
+                  >
+                    <SkipForward className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* HUD Esquina Superior Izquierda */}
             <div className="absolute top-2 left-2 pointer-events-none text-[11px] font-mono text-cyan-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] bg-black/40 p-2 rounded border border-cyan-500/20 backdrop-blur-xs space-y-0.5 leading-tight">
@@ -1736,6 +2262,8 @@ export function DicomViewer({ url, title, patient, onClose, onTransferReport }: 
             </div>
           </aside>
         )}
+        </>
+      )}
       </div>
     </div>
   );
