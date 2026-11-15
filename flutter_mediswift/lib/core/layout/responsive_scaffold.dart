@@ -265,7 +265,7 @@ class ResponsiveScaffold extends StatelessWidget {
               Icon(Icons.cloud_done, size: 14, color: Color(0xFF10B981)),
               SizedBox(width: 6),
               Text(
-                'Nube en línea',
+                'En línea',
                 style: TextStyle(fontSize: 11, color: Color(0xFFE2E8F0), fontWeight: FontWeight.w600),
               ),
             ],

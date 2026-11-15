@@ -385,7 +385,7 @@ export function CommandPalette({
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
-            <span>Módulos HIS ({allModules.length})</span>
+            <span>Módulos y Servicios ({allModules.length})</span>
           </button>
           <button
             type="button"

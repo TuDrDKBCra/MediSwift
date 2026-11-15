@@ -179,24 +179,25 @@ export function Header({
           <button
             type="button"
             onClick={goHome}
-            className="flex items-center gap-2 rounded-l-xl px-2 py-0.5 sm:py-1 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] hover:bg-white/5 transition text-left shrink-0 cursor-pointer"
+            className="hidden items-center gap-2 rounded-l-xl px-2 py-0.5 sm:py-1 focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px] hover:bg-white/5 transition text-left shrink-0 cursor-pointer"
             aria-label={`${institutionName}: ir a Inicio`}
             title={`${institutionName} · Ir a Inicio`}
           >
             <BrandLogo className="h-10 sm:h-11 md:h-12 lg:h-13 max-w-[min(45vw,13rem)] lg:max-w-[16rem] shrink-0 object-contain drop-shadow-xs" alt="" onDark />
           </button>
 
-          {/* Botón selector con chevron (accesible también en móvil y tablet) */}
+          {/* Botón selector institucional limpio (accesible también en móvil y tablet) */}
           <button
             type="button"
             onClick={() => setTenantMenuOpen(!tenantMenuOpen)}
-            className="flex items-center gap-1.5 px-1.5 sm:px-2 py-1 rounded-r-xl hover:bg-white/10 border-l border-white/20 transition cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
-            title="Cambiar de Hospital o Marca (Conmutador Rápido)"
+            className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 transition cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
+            title="Cambiar de Hospital o Sede (Conmutador Rápido)"
             aria-label="Selector de Hospital"
             aria-expanded={tenantMenuOpen}
           >
-            <div className="hidden sm:flex flex-col justify-center leading-tight min-w-0">
-              <span className="text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[8rem] md:max-w-[12rem] xl:max-w-[15rem]">
+            <Building2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <div className="flex flex-col justify-center leading-tight min-w-0">
+              <span className="text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[9rem] md:max-w-[13rem] xl:max-w-[16rem]">
                 {institutionShort}
               </span>
               <span className="text-[9px] font-medium text-slate-300 tracking-wider">
@@ -416,8 +417,9 @@ export function Header({
           </span>
         ) : null}
 
+        {/* Indicador de dispositivo oculto según solicitud */}
         <div
-          className="hidden md:flex items-center gap-1 text-[10.5px] text-slate-300 px-2 py-1 rounded-lg bg-white/5 border border-white/10 shrink-0"
+          className="hidden"
           title={`Interfaz adaptada automáticamente a: ${device.label} (${device.viewportWidth}×${device.viewportHeight}px)`}
         >
           {device.isMobile ? (
@@ -432,7 +434,7 @@ export function Header({
 
         <div
           className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-200 px-2 py-1 rounded-lg bg-white/5 border border-white/10 shadow-xs"
-          title={connectionError ?? (connectionStatus === 'connected' ? 'Sincronización activa con Firestore y respaldo IndexedDB local' : 'Modo fuera de línea: datos resguardados en IndexedDB')}
+          title={connectionError ?? (connectionStatus === 'connected' ? `Conexión hospitalaria activa · ${patientCount} pacientes registrados` : 'Modo fuera de línea: datos resguardados localmente')}
           role="status"
           aria-live="polite"
         >
@@ -452,8 +454,8 @@ export function Header({
             aria-hidden
           />
           <span className="whitespace-nowrap hidden lg:inline font-medium text-[10.5px]">
-            {connectionStatus === 'connected' ? 'Nube en línea' : 'Local (IDB)'}
-            {showPatientCount ? ` · ${patientCount} pac.` : ''}
+            {connectionStatus === 'connected' ? 'En línea' : 'Local'}
+            {showPatientCount ? ` · ${patientCount} pacientes` : ''}
           </span>
         </div>
 
@@ -499,7 +501,7 @@ export function Header({
           </button>
         )}
 
-        {/* Acceso a la Consola Maestra CEO */}
+        {/* Acceso a Dirección y Supervisión */}
         {(allowedSections.includes('ceo_console') || isAdminAccount) && (
           <button
             type="button"
@@ -509,19 +511,20 @@ export function Header({
                 ? 'bg-[#7CB342] text-slate-950 border-[#7CB342] shadow-sm'
                 : 'bg-white/10 hover:bg-white/15 text-white border-white/15'
             }`}
-            title="Consola Maestra de Operaciones y Franquicias Swift (CEO)"
-            aria-label="Abrir Consola CEO"
+            title="Dirección Médica y Supervisión Hospitalaria"
+            aria-label="Abrir Dirección Médica"
           >
             <ShieldCheck
               className={`w-4 h-4 ${
                 activeSection === 'ceo_console' ? 'text-slate-950' : 'text-[#7CB342]'
               }`}
             />
-            <span className="font-extrabold tracking-tight">CEO</span>
+            <span className="font-extrabold tracking-tight">Dirección</span>
           </button>
         )}
 
-        <div className="hidden sm:block">
+        {/* Botón de tema en cabecera oculto (disponible en menú de usuario) */}
+        <div className="hidden">
           <ThemeToggle
             mode={themeMode}
             onChange={(m: ThemeMode) => (onSetThemeMode ? onSetThemeMode(m) : onToggleTheme())}

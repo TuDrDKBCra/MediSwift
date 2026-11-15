@@ -324,9 +324,12 @@ export function AppSidebar({
         {/* Cabecera con título del HIS y control de colapsar/expandir */}
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-white/10 min-h-[44px]">
           {isExpanded && (
-            <span className="text-[10px] font-black uppercase tracking-widest text-teal-300 truncate">
-              Módulos HIS
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)] shrink-0" />
+              <span className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-300 truncate">
+                Centro de Comando
+              </span>
+            </div>
           )}
           <button
             type="button"
@@ -345,12 +348,12 @@ export function AppSidebar({
         {/* Lista ordenada por categorías clínicas y operativas */}
         <nav className="flex-1 min-h-0 overflow-y-auto overscroll-none py-2 px-1.5 space-y-3 no-scrollbar">
 
-          {/* 1. ATENCIÓN CLÍNICA (Vistas indispensables de trabajo diario) */}
+          {/* 1. SERVICIOS MÉDICOS (Vistas indispensables de trabajo diario) */}
           {clinicalItems.length > 0 && (
             <div className="space-y-1">
               {isExpanded && (
-                <div className="px-2.5 pt-1 pb-0.5 text-[9px] font-black uppercase tracking-wider text-teal-300/90 select-none">
-                  Atención Clínica
+                <div className="px-2.5 pt-1 pb-0.5 text-[9px] font-black uppercase tracking-wider text-slate-300 select-none">
+                  Servicios Médicos
                 </div>
               )}
               {clinicalItems.map((s) =>

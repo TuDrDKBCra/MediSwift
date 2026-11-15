@@ -110,9 +110,9 @@ export function BandejaRadiografias({ theme }: Props) {
       )}
       <div className="flex items-center justify-between gap-3 mb-1 flex-wrap">
         <div>
-          <h2 className={`font-bold ${theme.text}`}>Bandeja de Imagenología y PACS</h2>
+          <h2 className={`font-bold ${theme.text}`}>Servicio de Imagenología y Diagnóstico por Imagen</h2>
           <p className={`text-sm ${theme.muted}`}>
-            Estudios de Tomografía (TC), Resonancia (RM) y Radiografías (Fuji/CR) sincronizados en la clínica.
+            Estudios radiológicos digitales sincronizados (Radiografía, Tomografía TC y Resonancia Magnética RM).
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -127,27 +127,27 @@ export function BandejaRadiografias({ theme }: Props) {
             className="text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-xs"
           >
             <PlusCircle className="w-3.5 h-3.5" />
-            <span>Cargar Placa / TC</span>
+            <span>Importar Estudio DICOM</span>
           </button>
           <button
             type="button"
             onClick={() =>
               setEstudioAbierto({
-                title: 'Stone Web Viewer PACS Local',
+                title: 'Visor PACS Hospitalario',
                 initialMode: 'stone',
               })
             }
             className="text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-            title="Abrir Stone Web Viewer PACS como ventana emergente"
+            title="Abrir Visor PACS en ventana emergente"
           >
             <Monitor className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Stone PACS Emergente</span>
+            <span>Visor PACS Avanzado</span>
           </button>
         </div>
       </div>
       {error && <p className="text-sm text-red-600 my-2">{error}</p>}
       {placas.length === 0 ? (
-        <p className={`text-sm mt-3 ${theme.muted}`}>Todavía no hay placas en la bandeja.</p>
+        <p className={`text-sm mt-3 ${theme.muted}`}>No hay estudios radiológicos pendientes de visualización.</p>
       ) : (
         <ul className="space-y-2 mt-3">
           {placas.map((placa) => (
@@ -167,17 +167,17 @@ export function BandejaRadiografias({ theme }: Props) {
                   title="Abrir en Visor Diagnóstico Integrado (Radiografía, Tomografía Multicorte, Resonancia)"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
-                  {abriendoId === placa.id ? 'Abriendo…' : 'Ver Estudio'}
+                  {abriendoId === placa.id ? 'Abriendo…' : 'Visualizar Estudio'}
                 </button>
                 {(placa.studyInstanceUid || placa.orthancId) && (
                   <button
                     type="button"
                     onClick={() => abrir(placa, 'stone')}
                     className="text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-                    title="Abrir con Stone Web Viewer PACS dentro de la ventana emergente"
+                    title="Abrir con Visor PACS avanzado"
                   >
                     <Monitor className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Stone PACS</span>
+                    <span>Visor PACS</span>
                   </button>
                 )}
               </div>
