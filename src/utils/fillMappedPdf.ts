@@ -14,10 +14,32 @@ export async function fillMappedPdf(
   const doc = await loadPdfDoc(pdfBytes);
   const form = doc.getForm();
   for (const b of bindings) {
-    if (!b.pdfField || !b.hcKey) continue;
+    if (!b.hcKey) continue;
     let text = resolveHcValue(b.hcKey, patient, profile);
     if (!text) continue;
     text = sanitizeWinAnsi(text);
+
+    // Si tiene coordenadas fijas (PDF plano o estampa directa por coordenadas)
+    if (b.x != null && b.y != null) {
+      try {
+        const pages = doc.getPages();
+        const pageIdx = b.pageIndex ?? 0;
+        if (pageIdx < pages.length) {
+          const page = pages[pageIdx];
+          page.drawText(text, {
+            x: b.x,
+            y: b.y,
+            size: b.fontSize || 9,
+            maxWidth: b.width || undefined,
+          });
+          continue;
+        }
+      } catch (errDraw) {
+        console.warn('Error dibujando por coordenadas en PDF:', errDraw);
+      }
+    }
+
+    if (!b.pdfField) continue;
     try {
       const field = form.getTextField(b.pdfField);
       const max = field.getMaxLength();

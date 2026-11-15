@@ -198,6 +198,11 @@ export const AS_PRINT_CSS = `
       padding-bottom: 2mm !important;
       margin-bottom: 2.5mm !important;
     }
+    .as-header .logo-box, .header .logo-box {
+      flex: 0 0 auto !important;
+      display: flex !important;
+      align-items: center !important;
+    }
     .as-header img, .header .logo-box img {
       height: 18mm !important;
       max-height: 20mm !important;
@@ -206,19 +211,30 @@ export const AS_PRINT_CSS = `
       object-fit: contain !important;
       margin: 0 !important;
     }
-    .as-header h2, .header h2 {
+    .as-header .header-center, .header .header-center {
+      flex: 1 1 auto !important;
+      text-align: center !important;
+      padding: 0 2mm !important;
+    }
+    .as-header h2, .header h2, .ne-title {
       font-size: 13pt !important;
       letter-spacing: 0.8px !important;
       margin: 0 !important;
-      text-align: right !important;
+      text-align: center !important;
       color: #1F4E79 !important;
       font-weight: 800 !important;
+      text-transform: uppercase !important;
     }
-    .as-header p, .header p {
+    .as-header p, .header p, .header-sub {
       font-size: 8pt !important;
       margin: 1mm 0 0 !important;
-      text-align: right !important;
+      text-align: center !important;
       color: #555 !important;
+      font-style: normal !important;
+    }
+    .as-header .header-spacer, .header .header-spacer {
+      flex: 0 0 65mm !important;
+      display: block !important;
     }
 
     .as-sec {

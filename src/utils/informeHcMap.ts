@@ -65,6 +65,10 @@ export interface PdfFieldBinding {
   pdfField: string;
   hcKey: HcSourceKey;
   fontSize?: number;
+  x?: number;
+  y?: number;
+  pageIndex?: number;
+  width?: number;
 }
 
 export const HC_SOURCE_OPTIONS: Array<{ key: HcSourceKey; label: string; group: string }> = [

@@ -20,6 +20,7 @@ import { findInsurerForPatient } from '../utils/insurerMatch';
 import { openFilePreview } from '../utils/filePreview';
 import { printMappedInsuranceSheet } from '../utils/printInsuranceSheet';
 import { logClinicalEvent } from '../services/clinicalAuditService';
+import { fillMappedPdf } from '../utils/fillMappedPdf';
 import { fillBuiltinInsurerPdf, fillFieldsForPatient, fillLegacyBindings } from './fillInsurerPdf';
 import { downloadStoragePdf, loadPublishedInformeFormat } from './insurersRepository';
 import {
@@ -303,10 +304,20 @@ export async function generateInsurerAutofillPdf(
           const acro = await describeAcroFormFields(raw);
           const usable = acro.filter((d) => d.kind !== 'other');
           if (!usable.length) {
-            if (activeFormat || !builtinKey) {
-              throw new Error(
-                `El PDF «${chosenFmt.nombre}» de ${insurerLabel} no tiene recuadros rellenables (AcroForm). Abra Aseguradoras > «Campos y HC» para agregar y asignar sus campos a la historia clínica.`,
-              );
+            if (matchingPdfTpl) {
+              filledBytes = (
+                await fillDynamicPdfTemplateBytes(raw, matchingPdfTpl, effectivePatient, profile, effectiveNota)
+              ).bytes;
+              sourceKind = 'dynamic_pdf';
+            } else {
+              // PDF plano: estampar datos clínicos canónicos del paciente
+              const basicBindings: PdfFieldBinding[] = [
+                { pdfField: 'nombre', hcKey: 'nombre', x: 72, y: 700 },
+                { pdfField: 'edad', hcKey: 'edad', x: 450, y: 700 },
+                { pdfField: 'diagnostico', hcKey: 'diagnostico', x: 72, y: 550 },
+              ];
+              filledBytes = await fillMappedPdf(raw, effectivePatient, profile, basicBindings);
+              sourceKind = 'mapped_pdf';
             }
           } else {
             const explicitFromTpl = matchingPdfTpl

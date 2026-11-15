@@ -11,6 +11,7 @@ import { formatFechaAtencion, generateSoapSummary } from './generateSoapSummary.
 import { ageLabel } from './patientAge.ts';
 import { physicianFields } from './pdfFormHelpers.ts';
 import { BRAND_NAME, BRAND_LOCATION } from '../constants/brandMeta.ts';
+import { tenantService } from '../services/tenantService.ts';
 
 export const RESUMEN_MEMBRETE_URL = '/templates/resumen_medico/membrete.jpg';
 
@@ -136,15 +137,27 @@ export async function generateInformeMedicoPdf(
     const font = await pdfDoc.embedFont(StandardFonts.TimesRoman);
     const fontBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
 
+    const activeTenant = tenantService.getActiveTenant();
+    const hospitalName = activeTenant.name || BRAND_NAME;
+    const hospitalLocation = activeTenant.address || BRAND_LOCATION;
+    const logoUrl = activeTenant.logoUrl || (activeTenant.id === 'mediswift-flagship' ? RESUMEN_MEMBRETE_URL : '');
+
     let membrete: PDFImage | undefined;
-    try {
-      const res = await fetch(RESUMEN_MEMBRETE_URL);
-      if (res.ok) {
-        const bytes = await res.arrayBuffer();
-        membrete = await pdfDoc.embedJpg(new Uint8Array(bytes));
+    if (logoUrl) {
+      try {
+        const res = await fetch(logoUrl);
+        if (res.ok) {
+          const bytes = await res.arrayBuffer();
+          const u8 = new Uint8Array(bytes);
+          try {
+            membrete = await pdfDoc.embedJpg(u8);
+          } catch {
+            membrete = await pdfDoc.embedPng(u8);
+          }
+        }
+      } catch {
+        /* opcional */
       }
-    } catch {
-      /* opcional */
     }
 
     const page = pdfDoc.addPage([PAGE_W, PAGE_H]);
@@ -173,7 +186,7 @@ export async function generateInformeMedicoPdf(
       ctx.y -= h + 10;
     }
 
-    drawParagraph(ctx, [BRAND_NAME, BRAND_LOCATION].filter(Boolean).join(' — ').toUpperCase(), {
+    drawParagraph(ctx, [hospitalName, hospitalLocation].filter(Boolean).join(' — ').toUpperCase(), {
       size: 9,
       bold: true,
       center: true,
@@ -221,44 +234,44 @@ export async function generateInformeMedicoPdf(
       drawParagraph(ctx, p, { size: 11, gapAfter: 12, indent: 18 });
     }
 
-    // Firma
+    // Firma (omitir si no hay médico asignado)
     const medico = physicianFields(profile);
-    ensureSpace(ctx, 100);
-    ctx.y = Math.min(ctx.y - 28, 160);
+    if (medico.nombre && medico.nombre.trim()) {
+      ensureSpace(ctx, 100);
+      ctx.y = Math.min(ctx.y - 28, 160);
 
-    const ruleW = 260;
-    const ruleX = (PAGE_W - ruleW) / 2;
-    ctx.page.drawLine({
-      start: { x: ruleX, y: ctx.y },
-      end: { x: ruleX + ruleW, y: ctx.y },
-      thickness: 0.8,
-      color: ctx.colors.body,
-    });
-    ctx.y -= 14;
+      const ruleW = 260;
+      const ruleX = (PAGE_W - ruleW) / 2;
+      ctx.page.drawLine({
+        start: { x: ruleX, y: ctx.y },
+        end: { x: ruleX + ruleW, y: ctx.y },
+        thickness: 0.8,
+        color: ctx.colors.body,
+      });
+      ctx.y -= 14;
 
-    const signName = medico.nombre
-      ? medico.nombre.toUpperCase().startsWith('DR')
+      const signName = medico.nombre.toUpperCase().startsWith('DR')
         ? medico.nombre
-        : `Dr. ${medico.nombre}`
-      : '________________________';
-    drawParagraph(ctx, signName, { size: 11, bold: true, center: true, gapAfter: 2 });
-    if (medico.especialidad) {
-      drawParagraph(ctx, medico.especialidad, { size: 9, center: true, color: ctx.colors.muted, gapAfter: 2 });
-    }
-    if (medico.cedula) {
-      drawParagraph(ctx, `Cédula profesional: ${medico.cedula}`, {
-        size: 9,
+        : `Dr. ${medico.nombre}`;
+      drawParagraph(ctx, signName, { size: 11, bold: true, center: true, gapAfter: 2 });
+      if (medico.especialidad) {
+        drawParagraph(ctx, medico.especialidad, { size: 9, center: true, color: ctx.colors.muted, gapAfter: 2 });
+      }
+      if (medico.cedula) {
+        drawParagraph(ctx, `Cédula profesional: ${medico.cedula}`, {
+          size: 9,
+          center: true,
+          color: ctx.colors.muted,
+          gapAfter: 8,
+        });
+      }
+      drawParagraph(ctx, 'Médico responsable', {
+        size: 8,
         center: true,
         color: ctx.colors.muted,
-        gapAfter: 8,
+        gapAfter: 16,
       });
     }
-    drawParagraph(ctx, 'Médico responsable', {
-      size: 8,
-      center: true,
-      color: ctx.colors.muted,
-      gapAfter: 16,
-    });
 
     drawParagraph(
       ctx,

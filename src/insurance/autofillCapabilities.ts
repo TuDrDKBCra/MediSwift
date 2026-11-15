@@ -15,6 +15,8 @@ import { normalizeText, suggestAllLocal } from '../engine/insurance/suggest';
 import { findHcCatalogField } from '../constants/hcFieldCatalog';
 import { isOnlyHistoriaClinicaInsurer } from '../constants/aseguradoras';
 import { fillFieldsForPatient } from './fillInsurerPdf';
+import { fillMappedPdf } from '../utils/fillMappedPdf';
+import type { HcSourceKey, PdfFieldBinding } from '../utils/informeHcMap';
 
 export type BuiltinInsurerKey = 'qualitas' | 'chubb' | 'pemex';
 
@@ -296,9 +298,23 @@ export async function fillDynamicPdfTemplateBytes(
   const acro = await describeAcroFormFields(pdfBytes);
   const usable = acro.filter((d) => d.kind !== 'other');
   if (!usable.length) {
-    throw new Error(
-      `El PDF de "${template.name}" no tiene recuadros rellenables (AcroForm). Ábralo en Aseguradoras > «Campos y HC» para agregar y asignar sus campos.`,
-    );
+    const bindings: PdfFieldBinding[] = template.fields
+      .filter((f) => f.mappedHcField)
+      .map((f) => ({
+        pdfField: f.id,
+        hcKey: f.mappedHcField as HcSourceKey,
+      }));
+    if (bindings.length > 0) {
+      const bytes = await fillMappedPdf(pdfBytes, patient, profile, bindings);
+      return { bytes, filledCount: bindings.length };
+    }
+    const defaultBindings: PdfFieldBinding[] = [
+      { pdfField: 'nombre', hcKey: 'nombre', x: 72, y: 700 },
+      { pdfField: 'edad', hcKey: 'edad', x: 450, y: 700 },
+      { pdfField: 'diagnostico', hcKey: 'diagnostico', x: 72, y: 550 },
+    ];
+    const bytes = await fillMappedPdf(pdfBytes, patient, profile, defaultBindings);
+    return { bytes, filledCount: defaultBindings.length };
   }
 
   const { fields: explicitFields, matchedAcroNames, explicitlyDeclaredAcroNames } =

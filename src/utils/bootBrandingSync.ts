@@ -67,7 +67,6 @@ export function resolveInitialSessionTenantId(): string {
       const normalized = normalizeSwiftTenantId(fromUrl);
       try {
         sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, normalized);
-        localStorage.setItem(ACTIVE_TENANT_STORAGE_KEY, normalized);
       } catch {}
       return normalized;
     }

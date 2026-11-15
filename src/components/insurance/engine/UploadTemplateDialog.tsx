@@ -63,14 +63,29 @@ export function UploadTemplateDialog({ theme, insurerName, role, file, onCancel,
       // valores (solo nombres, etiquetas, tipo y longitud) aunque esta opción se desmarque.
       if (withData && stripValues) bytes = new Uint8Array((await stripAcroFormValues(bytes)).bytes);
       const desc = all.filter((d) => d.kind !== 'other');
-      if (!desc.length) throw new Error('Este PDF no tiene casillas de formulario (AcroForm). El soporte para PDF plano llega en el Hito B.');
-      const inputs = desc.map((d) => ({ id: d.name, pdfField: d.name, label: d.name, kind: d.kind, maxLen: d.maxLen }));
-      // Las reglas locales corren SIEMPRE primero (dentro de suggestMapping), también en modo manual.
-      const suggestions = await suggestMapping({ mode, fields: inputs, insurerName, formatName: file.name.replace(/\.pdf$/i, ''), ai });
-      const fields: FormatField[] = desc.map((d) => ({
-        id: d.name, pdfField: d.name, kind: d.kind === 'checkbox' ? 'mark' : d.multiline ? 'multiline' : 'text',
-        source: { type: 'canonical', key: '' }, maxLen: d.maxLen, origin: 'manual',
-      }));
+      let fields: FormatField[] = [];
+      let suggestions: SuggestionSet;
+      if (desc.length > 0) {
+        const inputs = desc.map((d) => ({ id: d.name, pdfField: d.name, label: d.name, kind: d.kind, maxLen: d.maxLen }));
+        // Las reglas locales corren SIEMPRE primero (dentro de suggestMapping), también en modo manual.
+        suggestions = await suggestMapping({ mode, fields: inputs, insurerName, formatName: file.name.replace(/\.pdf$/i, ''), ai });
+        fields = desc.map((d) => ({
+          id: d.name, pdfField: d.name, kind: d.kind === 'checkbox' ? 'mark' : d.multiline ? 'multiline' : 'text',
+          source: { type: 'canonical', key: '' }, maxLen: d.maxLen, origin: 'manual',
+        }));
+      } else {
+        // Soporte universal para PDF plano (sin campos AcroForm): inicializamos los campos clínicos estándar
+        fields = [
+          { id: 'paciente_nombre', pdfField: 'paciente_nombre', kind: 'text', source: { type: 'canonical', key: 'paciente.nombre' }, origin: 'rule' },
+          { id: 'paciente_edad', pdfField: 'paciente_edad', kind: 'text', source: { type: 'canonical', key: 'paciente.edad' }, origin: 'rule' },
+          { id: 'paciente_fecha', pdfField: 'paciente_fecha', kind: 'text', source: { type: 'canonical', key: 'clinica.fecha' }, origin: 'rule' },
+          { id: 'diagnostico_principal', pdfField: 'diagnostico_principal', kind: 'multiline', source: { type: 'canonical', key: 'clinica.diagnostico' }, origin: 'rule' },
+          { id: 'resumen_clinico', pdfField: 'resumen_clinico', kind: 'multiline', source: { type: 'canonical', key: 'clinica.padecimiento' }, origin: 'rule' },
+          { id: 'medico_nombre', pdfField: 'medico_nombre', kind: 'text', source: { type: 'canonical', key: 'medico.nombre' }, origin: 'rule' },
+          { id: 'medico_cedula', pdfField: 'medico_cedula', kind: 'text', source: { type: 'canonical', key: 'medico.cedula' }, origin: 'rule' },
+        ];
+        suggestions = { mode, aiUsed: false, aiSentFields: 0, items: [] };
+      }
       onReady({ fields, suggestions, bytes, name: file.name.replace(/\.pdf$/i, '') });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo leer el PDF');

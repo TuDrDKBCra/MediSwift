@@ -10,7 +10,6 @@ import {
   HOSPITAL_TAGLINE,
   HOSPITAL_ADDRESS,
   HOSPITAL_PHONE,
-  HOSPITAL_LEGAL_NOTE,
 } from '../../constants/hospitalBranding';
 import {
   clinicalInstitutionService,
@@ -30,6 +29,13 @@ import { displayFolio } from '../../utils/patientFolio';
 import { formatReceptionDateTime } from '../../utils/datetime';
 import { parseNotaFromPatient } from '../../types/nom004';
 import { resolveClinicalDoctor } from '../../utils/resolveClinicalDoctor';
+
+function formatAgeYears(edad?: string | number | null): string {
+  if (edad == null || edad === '') return '—';
+  const clean = String(edad).replace(/\s*a[ñn]os?/i, '').trim();
+  if (!clean) return '—';
+  return clean === '1' ? '1 año' : `${clean} años`;
+}
 
 function resolveSheetLogoUrl(inst: ClinicalInstitution): string {
   const activeTenantId = normalizeSwiftTenantId(
@@ -371,7 +377,7 @@ function NomPatientBar({ patient }: { patient: Patient }) {
       <div>
         <span className="lbl">Edad / Sexo</span>
         <span className="val">
-          {patient.edad ? `${patient.edad} años` : '—'} · {patient.sexo || '—'}
+          {formatAgeYears(patient.edad)} · {patient.sexo || '—'}
         </span>
       </div>
       <div>
@@ -636,7 +642,7 @@ function RecetaSheet({
           Paciente: <strong>{patient.nombre}</strong>
         </div>
         <div className="text-[11px] text-slate-600 mt-0.5">
-          Edad: {patient.edad || '—'} años · Folio: {displayFolio(patient)} · Fecha: {fecha}
+          Edad: {formatAgeYears(patient.edad)} · Folio: {displayFolio(patient)} · Fecha: {fecha}
         </div>
       </div>
       <div className="nom-section-title" style={{ marginTop: 4 }}>
@@ -741,7 +747,7 @@ function ResumenSheet({
         </div>
         <div>
           <span className="text-slate-500 font-semibold">Edad: </span>
-          <strong>{patient.edad || '—'} años</strong>
+          <strong>{formatAgeYears(patient.edad)}</strong>
         </div>
         <div>
           <span className="text-slate-500 font-semibold">Fecha de atención: </span>
