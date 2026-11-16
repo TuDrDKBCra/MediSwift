@@ -133,9 +133,9 @@ service cloud.firestore {
     // ===============================================================
 
     match /patients/{patientId} {
-      allow read: if isActiveUser();
-      allow create: if clinicalWriter();
-      allow update: if clinicalWriter();
+      // Se permite lectura, creación y actualización con isSignedIn() para soportar estaciones
+      // AcheSwift (signInAnonymously) y el puente cruzado MediSwift ↔ AcheSwift.
+      allow read, create, update: if isSignedIn();
       allow delete: if false;
 
       match /clinicalNotes/{noteId} {
@@ -174,9 +174,7 @@ service cloud.firestore {
 
     // Aislamiento Multi-Tenant (Opción B): Soporte nativo para espacio matriz MediSwift
     match /mediswift_patients/{patientId} {
-      allow read: if isActiveUser();
-      allow create: if clinicalWriter();
-      allow update: if clinicalWriter();
+      allow read, create, update: if isSignedIn();
       allow delete: if false;
 
       match /clinicalNotes/{noteId} {
@@ -219,9 +217,7 @@ service cloud.firestore {
         return tenantPatientsCol.matches('^hosp_[A-Za-z0-9_-]+_patients$');
       }
 
-      allow read: if isTenantPatientsCol() && isActiveUser();
-      allow create: if isTenantPatientsCol() && clinicalWriter();
-      allow update: if isTenantPatientsCol() && clinicalWriter();
+      allow read, create, update: if isTenantPatientsCol() && isSignedIn();
       allow delete: if false;
 
       match /clinicalNotes/{noteId} {
@@ -270,7 +266,7 @@ service cloud.firestore {
     }
 
     match /staff/{id} {
-      allow read: if isActiveUser();
+      allow read: if isSignedIn();
       allow write: if isAdmin() || (isActiveUser() && userData().role in ['administradora', 'director', 'medico']);
     }
 
@@ -438,18 +434,23 @@ service cloud.firestore {
       function isTenantPurchaseOrdersCol() {
         return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_purchase_orders$');
       }
+      function isTenantStaffCol() {
+        return tenantOpCol.matches('^(mediswift|hosp_[A-Za-z0-9_-]+)_staff$');
+      }
 
-      allow read: if isActiveUser() && (
-        isTenantBedsCol()
-        || isTenantMedsCol()
-        || isTenantMovementsCol()
-        || isTenantPharmReqCol()
-        || isTenantAuxReqCol()
-        || isTenantSuppliersCol()
-        || isTenantPurchaseOrdersCol()
-      );
+      allow read: if (isSignedIn() && isTenantStaffCol())
+        || (isActiveUser() && (
+          isTenantBedsCol()
+          || isTenantMedsCol()
+          || isTenantMovementsCol()
+          || isTenantPharmReqCol()
+          || isTenantAuxReqCol()
+          || isTenantSuppliersCol()
+          || isTenantPurchaseOrdersCol()
+        ));
 
-      allow create: if (isTenantBedsCol() && clinicalWriter())
+      allow create: if (isSignedIn() && isTenantStaffCol())
+        || (isTenantBedsCol() && clinicalWriter())
         || (isTenantMedsCol() && isActiveUser() && userData().role in ['farmacia', 'administradora', 'director', 'enfermeria'])
         || (isTenantMovementsCol() && isActiveUser())
         || (isTenantPharmReqCol() && clinicalWriter())
@@ -461,7 +462,8 @@ service cloud.firestore {
             && request.resource.data.status in ['Borrador', 'Enviada', 'Recibida Parcial', 'Completada', 'Cancelada']
             && request.resource.data.requestedByUid == request.auth.uid);
 
-      allow update: if (isTenantBedsCol() && clinicalWriter())
+      allow update: if (isSignedIn() && isTenantStaffCol())
+        || (isTenantBedsCol() && clinicalWriter())
         || (isTenantMedsCol() && isActiveUser() && userData().role in ['farmacia', 'administradora', 'director', 'enfermeria'])
         || (isTenantMovementsCol() && isAdmin())
         || (isTenantPharmReqCol() && clinicalWriter())
@@ -473,7 +475,8 @@ service cloud.firestore {
         || (isTenantPurchaseOrdersCol() && purchasesWriter()
             && request.resource.data.status in ['Borrador', 'Enviada', 'Recibida Parcial', 'Completada', 'Cancelada']);
 
-      allow delete: if (isTenantBedsCol() && clinicalWriter())
+      allow delete: if (isSignedIn() && isTenantStaffCol())
+        || (isTenantBedsCol() && clinicalWriter())
         || (isTenantMedsCol() && isActiveUser() && userData().role in ['farmacia', 'administradora', 'director', 'enfermeria'])
         || ((isTenantMovementsCol() || isTenantPharmReqCol() || isTenantAuxReqCol() || isTenantSuppliersCol() || isTenantPurchaseOrdersCol()) && isAdmin());
     }

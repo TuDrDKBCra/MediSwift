@@ -132,7 +132,7 @@ function loadLocalStaff(tenantId: string): StaffMember[] {
   } catch (err) {
     console.warn('[useStaffDirectory] Error reading LocalStorage staff:', err);
   }
-  if (tenantId === 'medicaciudad') {
+  if (tenantId === 'medicaciudad' || tenantId === 'mediswift-flagship') {
     return mergeStaffAndDoctorsCatalog(DEFAULT_STAFF_MEMBERS, storedDoctors);
   }
   return mergeStaffAndDoctorsCatalog([], storedDoctors);
@@ -274,6 +274,7 @@ export function useStaffDirectory(enabled: boolean) {
 
     let unsubStaff: (() => void) | null = null;
     let unsubDoctors: (() => void) | null = null;
+    let unsubFallbackDoctors: (() => void) | null = null;
 
     try {
       unsubStaff = onSnapshot(
@@ -281,7 +282,10 @@ export function useStaffDirectory(enabled: boolean) {
         (snap) => {
           if (!isSubscribed) return;
           if (snap.empty) {
-            const seedList = tenantId === 'medicaciudad' ? DEFAULT_STAFF_MEMBERS : [];
+            const seedList =
+              tenantId === 'medicaciudad' || tenantId === 'mediswift-flagship'
+                ? DEFAULT_STAFF_MEMBERS
+                : [];
             rawStaffRef.current = seedList;
             publishMerged(seedList);
             seedList.forEach((member) => {
@@ -323,6 +327,28 @@ export function useStaffDirectory(enabled: boolean) {
         },
         () => {},
       );
+
+      if (tenantId === 'mediswift-flagship') {
+        unsubFallbackDoctors = onSnapshot(
+          doc(db, 'settings', 'hc_medicos_catalog'),
+          (snap) => {
+            if (!isSubscribed) return;
+            if (snap.exists() && Array.isArray(snap.data()?.list) && snap.data().list.length > 0) {
+              const baseDocs = snap.data().list as HospitalDoctor[];
+              const seen = new Set(doctorsCatalogRef.current.map((d) => normalizePersonKey(d.nombre)));
+              const combined = [...doctorsCatalogRef.current];
+              for (const docItem of baseDocs) {
+                if (docItem?.nombre && !seen.has(normalizePersonKey(docItem.nombre))) {
+                  combined.push(docItem);
+                }
+              }
+              doctorsCatalogRef.current = combined;
+              publishMerged(rawStaffRef.current);
+            }
+          },
+          () => {},
+        );
+      }
     } catch (err) {
       console.warn('[useStaffDirectory] Error connecting to Firestore:', err);
       const cached = loadLocalStaff(tenantId);
@@ -334,6 +360,7 @@ export function useStaffDirectory(enabled: boolean) {
       isSubscribed = false;
       unsubStaff?.();
       unsubDoctors?.();
+      unsubFallbackDoctors?.();
     };
   }, [enabled, tenantId]);
 

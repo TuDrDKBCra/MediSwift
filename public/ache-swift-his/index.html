@@ -12745,9 +12745,6 @@ const DEFAULT_ASEGURADORAS = [
 const BANNED_ASEG_IDS = new Set();
 function isBannedAseg(a) {
   if (!a) return true;
-  const id = String(a.id || '').toLowerCase().trim();
-  const nom = String(a.nombre || a.alias || '').toLowerCase();
-
   return false;
 }
 

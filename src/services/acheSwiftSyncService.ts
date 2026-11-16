@@ -759,6 +759,32 @@ export class AcheSwiftSyncService {
       await ingest(latest, String(latest.id || latest.folio || ''));
     }
 
+    // Reconciliación inversa: asegurar que pacientes activos de MediSwift ausentes o más recientes que en hc_pacientes_global se reflejen en AcheSwift
+    const toPush: Patient[] = [];
+    for (const p of patientMap.values()) {
+      if (!p || !p.id || p.anulado) continue;
+      const nameKey = normalizePersonName(p.nombre) || p.id;
+      const bucketList = buckets.get(nameKey);
+      const bucketMaxRev = bucketList?.length
+        ? Math.max(...bucketList.map((b) => Number(b.rev || 0)))
+        : 0;
+      const pRev = Number(p.rev || p.acheSwift?.rev || 0);
+      if (!bucketList?.length || (pRev && pRev > bucketMaxRev)) {
+        toPush.push(p);
+      }
+    }
+
+    if (toPush.length > 0) {
+      void (async () => {
+        for (const p of toPush) {
+          try {
+            const pRev = Number(p.rev || p.acheSwift?.rev || 0) || Date.now();
+            await this.syncPatientToAcheSwiftCloud(db, p, pRev, ns.tenantId);
+          } catch {}
+        }
+      })();
+    }
+
     return { imported, updated, skipped, total: imported + updated };
   }
 }
