@@ -23,7 +23,11 @@ import {
   prefixForInsurer,
 } from '../utils/patientFolio';
 import { parseMexicanFullName, formatPatientFullName } from '../utils/pdfFormHelpers';
-import { validateCurp, generatePartialCurp } from '../utils/curpValidator';
+import {
+  validateCurp,
+  generateCompleteCurp,
+  ESTADOS_MEXICO_OPTIONS,
+} from '../utils/curpValidator';
 
 export interface PatientEditPayload {
   updates: Partial<Patient> & { id: string };
@@ -60,6 +64,13 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   const [apellidoMaterno, setApellidoMaterno] = useState(initialParsed.apellidoMaterno);
   const [nombre, setNombre] = useState(patient.nombre || initialParsed.nombreCompleto);
   const [fechaNacimiento, setFechaNacimiento] = useState(patient.fechaNacimiento ?? '');
+  const [edad, setEdad] = useState<number | string>(() => {
+    if (patient.fechaNacimiento) {
+      const calc = ageFromBirthDate(patient.fechaNacimiento);
+      return calc ?? (patient.edad ?? '');
+    }
+    return patient.edad ?? '';
+  });
   const [sexo, setSexo] = useState<'M' | 'F' | ''>((patient.sexo as 'M' | 'F') ?? '');
   const [curp, setCurp] = useState(patient.curp ?? '');
   const [estadoNacimiento, setEstadoNacimiento] = useState(patient.estadoNacimiento ?? '');
@@ -68,7 +79,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
     const res = validateCurp(patient.curp);
     return res.isValid
       ? { isValid: true, message: `CURP validada ante RENAPO (${res.estadoNacimiento})` }
-      : { isValid: false, message: res.error || 'CURP no válida' };
+      : { isValid: false, message: res.error || 'CURP no estándar' };
   });
   const [aseguradora, setAseguradora] = useState(patient.aseguradora);
   const [prioridad, setPrioridad] = useState(patient.prioridad);
@@ -80,14 +91,12 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-
-  const handleAutoGenerateCurp = () => {
-    if (!nombre || !fechaNacimiento || !sexo || !estadoNacimiento) {
-      setCurpStatus({ isValid: false, message: 'Falta nombre, fecha, sexo o estado para generar' });
-      return;
+  const handleFechaNacimientoChange = (val: string) => {
+    setFechaNacimiento(val);
+    if (val) {
+      const calc = ageFromBirthDate(val);
+      if (calc !== null) setEdad(calc);
     }
-    const generated = generatePartialCurp(primerNombre || nombre, apellidoPaterno, apellidoMaterno, fechaNacimiento, sexo, estadoNacimiento);
-    handleCurpChange(generated);
   };
 
   const handleCurpChange = (val: string) => {
@@ -100,37 +109,67 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
     const res = validateCurp(raw);
     if (res.isValid) {
       setCurpStatus({ isValid: true, message: `CURP validada ante RENAPO (${res.estadoNacimiento})` });
-      if (res.fechaNacimiento) setFechaNacimiento(res.fechaNacimiento);
+      if (res.fechaNacimiento) {
+        setFechaNacimiento(res.fechaNacimiento);
+        if (res.edad !== undefined) setEdad(res.edad);
+      }
       if (res.sexo) setSexo(res.sexo);
-      if (res.estadoNacimiento) setEstadoNacimiento(res.estadoNacimiento);
+      if (res.estadoCodigo) {
+        setEstadoNacimiento(res.estadoCodigo);
+      } else if (res.estadoNacimiento) {
+        setEstadoNacimiento(res.estadoNacimiento);
+      }
     } else {
       setCurpStatus({
         isValid: false,
-        message: res.error || (raw.length < 18 ? `Faltan ${18 - raw.length} caracteres (18 requeridos)` : 'CURP inválida'),
+        message: res.error || (raw.length < 18 ? `Faltan ${18 - raw.length} caracteres (18 requeridos)` : 'CURP con formato no estándar'),
       });
     }
   };
+
+  const handleAutoGenerateCurp = () => {
+    const pNom = primerNombre.trim() || nombre.trim();
+    const pPat = apellidoPaterno.trim();
+    if (!pNom || !pPat || !fechaNacimiento || !sexo || !estadoNacimiento) {
+      setCurpStatus({
+        isValid: false,
+        message: 'Falta nombre, primer apellido, fecha de nacimiento, sexo o entidad para generar la CURP.',
+      });
+      return;
+    }
+    const generated = generateCompleteCurp(
+      pNom,
+      pPat,
+      apellidoMaterno.trim() || 'X',
+      fechaNacimiento,
+      sexo,
+      estadoNacimiento,
+    );
+    handleCurpChange(generated);
+  };
+
+  const hasInitialFolio = Boolean(patient.folioPrefijo && patient.folioNumero);
+  const [hasFolio, setHasFolio] = useState(hasInitialFolio);
   const [folioPrefix, setFolioPrefix] = useState(
-    patient.folioPrefijo || prefixForInsurer(patient.aseguradora),
+    patient.folioPrefijo || prefixForInsurer(patient.aseguradora) || 'MDCXLS',
   );
   const [folioSerial, setFolioSerial] = useState(
-    patient.folioNumero || nextFolioSerial(patients.filter((p) => p.id !== patient.id), prefixForInsurer(patient.aseguradora)),
+    patient.folioNumero || (hasInitialFolio ? '' : nextFolioSerial(patients.filter((p) => p.id !== patient.id), prefixForInsurer(patient.aseguradora) || 'MDCXLS')),
   );
-  const [folioLocked, setFolioLocked] = useState(true);
-  const [folioDraft, setFolioDraft] = useState({ prefix: '', serial: '' });
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
   const [aseguradorasOptions, setAseguradorasOptions] = useState<string[]>(getActiveAseguradoras);
+
+  const handleAutoSerial = () => {
+    const pref = folioPrefix || 'MDCXLS';
+    const next = nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref);
+    setFolioSerial(next);
+  };
 
   useEffect(() => {
     const handler = () => setAseguradorasOptions(getActiveAseguradoras());
     window.addEventListener('mediswift_aseguradoras_changed', handler);
     return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
   }, []);
-
-  const edadCalculada = useMemo(() => {
-    if (!fechaNacimiento) return patient.edad;
-    return ageFromBirthDate(fechaNacimiento) ?? patient.edad;
-  }, [fechaNacimiento, patient.edad]);
 
   const handleDiscreteNameChange = (updates: {
     primerNombre?: string;
@@ -173,21 +212,28 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
     setSubmitting(true);
     setError(null);
 
-    const serialReady = padFolioSerial(folioSerial);
-    const folioBlock = folioAssignmentMessage(patients, {
-      prefix: folioPrefix,
-      serial: serialReady,
-      excludeId: patient.id,
-    });
-    if (folioBlock) {
-      setFolioNotice(folioBlock);
-      setSubmitting(false);
-      return;
+    const prefixReady = hasFolio && folioPrefix ? folioPrefix.trim().toUpperCase() : '';
+    const serialReady = hasFolio && folioSerial ? padFolioSerial(folioSerial) : '';
+
+    if (hasFolio && prefixReady && serialReady) {
+      const folioBlock = folioAssignmentMessage(patients, {
+        prefix: prefixReady,
+        serial: serialReady,
+        excludeId: patient.id,
+      });
+      if (folioBlock) {
+        setFolioNotice(folioBlock);
+        setSubmitting(false);
+        return;
+      }
     }
 
     const canonicalNombre =
       formatPatientFullName({ primerNombre, segundoNombre, apellidoPaterno, apellidoMaterno }) ||
       nombre.trim();
+
+    const parsedAge = typeof edad === 'number' ? edad : parseInt(String(edad), 10);
+    const validAge = Number.isFinite(parsedAge) && parsedAge >= 0 ? parsedAge : undefined;
 
     const updates: Partial<Patient> & { id: string } = withSyncedAge({
       id: patient.id,
@@ -197,11 +243,12 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
       apellidoMaterno: apellidoMaterno.trim() || '',
       nombre: canonicalNombre,
       fechaNacimiento: fechaNacimiento || undefined,
+      edad: validAge,
       sexo: sexo || undefined,
       curp: curp.trim().toUpperCase() || undefined,
       estadoNacimiento: estadoNacimiento || undefined,
       aseguradora,
-      folioPrefijo: folioPrefix.trim().toUpperCase(),
+      folioPrefijo: prefixReady,
       folioNumero: serialReady,
       prioridad,
       poliza: poliza.trim() || undefined,
@@ -334,34 +381,40 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
           </div>
 
           <div>
-            
-              <div className="flex items-center justify-between">
-                <label htmlFor="edit-curp" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
-                  CURP (Clave Única de Registro de Población)
-                </label>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={handleAutoGenerateCurp} className="text-[10px] font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300 px-2 py-0.5 rounded-full hover:bg-cyan-200 dark:hover:bg-cyan-800 transition">Generar primeros 16</button>
-                  {curpStatus && (
-                    <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                        curpStatus.isValid
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                      }`}
-                    >
-                      {curpStatus.isValid ? 'RENAPO válido' : 'Revisión'}
-                    </span>
-                  )}
-                </div>
+            <div className="flex items-center justify-between">
+              <label htmlFor="edit-curp" className={`block text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                CURP (Clave Única de Registro de Población)
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleAutoGenerateCurp}
+                  className="text-[11px] font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300 px-2.5 py-0.5 rounded-full hover:bg-cyan-200 dark:hover:bg-cyan-800 transition cursor-pointer"
+                  title="Generar la CURP completa de 18 caracteres usando nombre, fecha, sexo y estado"
+                >
+                  Calcular CURP (18 car.)
+                </button>
+                {curpStatus && (
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      curpStatus.isValid
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    }`}
+                  >
+                    {curpStatus.isValid ? 'RENAPO válido' : 'Revisión'}
+                  </span>
+                )}
               </div>
-              <input
-                id="edit-curp"
+            </div>
+            <input
+              id="edit-curp"
               name="curp"
               type="text"
               maxLength={18}
               value={curp}
               onChange={(e) => handleCurpChange(e.target.value)}
-              placeholder=""
+              placeholder="ABCDYYMMDDHBCXYZ01"
               autoComplete="off"
               spellCheck={false}
               className={`mt-1 font-mono uppercase tracking-wider block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
@@ -381,30 +434,56 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="edit-fechaNac" className={`block text-sm font-semibold ${theme.muted}`}>Fecha de nacimiento</label>
+              <label htmlFor="edit-fechaNac" className={`block text-sm font-semibold ${theme.muted}`}>
+                Fecha de nacimiento
+              </label>
               <input
                 id="edit-fechaNac"
                 type="date"
                 value={fechaNacimiento}
                 max={new Date().toISOString().slice(0, 10)}
-                onChange={(e) => setFechaNacimiento(e.target.value)}
+                onChange={(e) => handleFechaNacimientoChange(e.target.value)}
                 className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
               />
             </div>
             <div>
-              <label className={`block text-sm font-semibold ${theme.muted}`}>Edad (calculada hoy)</label>
-              <div className={`mt-1.5 min-h-[44px] px-3 py-2.5 rounded-lg border font-bold text-mdc-blue ${theme.panelAlt} ${theme.border}`}>
-                {fechaNacimiento ? ageLabel({ fechaNacimiento, edad: edadCalculada }) : `${patient.edad} años`}
+              <div className="flex items-center justify-between">
+                <label htmlFor="edit-edad" className={`block text-sm font-semibold ${theme.muted}`}>
+                  Edad (años)
+                </label>
+                {fechaNacimiento && (
+                  <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400">
+                    {ageLabel({
+                      fechaNacimiento,
+                      edad: typeof edad === 'number' ? edad : parseInt(String(edad), 10) || 0,
+                    })}
+                  </span>
+                )}
               </div>
+              <input
+                id="edit-edad"
+                name="edad"
+                type="number"
+                min={0}
+                max={130}
+                value={edad}
+                onChange={(e) => setEdad(e.target.value === '' ? '' : parseInt(e.target.value, 10) || 0)}
+                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue font-bold ${theme.input}`}
+                placeholder="0"
+              />
               {fechaNacimiento && (
-                <p className={`text-[10px] mt-1 ${theme.muted}`}>Nac. <DateValue value={formatBirthDate(fechaNacimiento)} /></p>
+                <p className={`text-[10px] mt-1 ${theme.muted}`}>
+                  Nac. <DateValue value={formatBirthDate(fechaNacimiento)} />
+                </p>
               )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="edit-sexo" className={`block text-sm font-semibold ${theme.muted}`}>Sexo</label>
+              <label htmlFor="edit-sexo" className={`block text-sm font-semibold ${theme.muted}`}>
+                Sexo
+              </label>
               <select
                 id="edit-sexo"
                 value={sexo}
@@ -417,89 +496,103 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
               </select>
             </div>
             <div>
-              <label htmlFor="edit-prioridad" className={`block text-sm font-semibold ${theme.muted}`}>Prioridad triage</label>
+              <label htmlFor="edit-estadoNacimiento" className={`block text-sm font-semibold ${theme.muted}`}>
+                Estado de nacimiento (Entidad federativa)
+              </label>
+              <select
+                id="edit-estadoNacimiento"
+                value={estadoNacimiento}
+                onChange={(e) => setEstadoNacimiento(e.target.value)}
+                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 font-medium ${theme.input}`}
+              >
+                <option value="">— Seleccionar entidad federativa —</option>
+                {ESTADOS_MEXICO_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="edit-prioridad" className={`block text-sm font-semibold ${theme.muted}`}>
+                Prioridad triage
+              </label>
               <select
                 id="edit-prioridad"
                 value={prioridad}
                 onChange={(e) => setPrioridad(e.target.value as Patient['prioridad'])}
                 className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 ${theme.input}`}
               >
-                <option value="Rojo">Rojo</option>
-                <option value="Amarillo">Amarillo</option>
-                <option value="Verde">Verde</option>
+                <option value="Rojo">Rojo — Urgente</option>
+                <option value="Amarillo">Amarillo — Moderado</option>
+                <option value="Verde">Verde — Leve</option>
               </select>
             </div>
-          </div>
-
-          <Select
-            label="Aseguradora"
-            name="aseguradora"
-            value={aseguradora}
-            onChange={(e) => {
-              const next = e.target.value;
-              setAseguradora(next);
-              if (folioLocked && !patient.folioPrefijo) {
-                const pref = prefixForInsurer(next);
-                setFolioPrefix(pref);
-                setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
-              }
-            }}
-            theme={theme}
-            options={aseguradorasOptions}
-          />
-          <div className="flex justify-end -mt-2 mb-1">
-            <button
-              type="button"
-              onClick={() => {
-                const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
-                if (nueva && nueva.trim()) {
-                  const trimmed = nueva.trim();
-                  addActiveAseguradora(trimmed);
-                  setAseguradora(trimmed);
-                  if (folioLocked && !patient.folioPrefijo) {
-                    const pref = prefixForInsurer(trimmed);
+            <div>
+              <Select
+                label="Aseguradora"
+                name="aseguradora"
+                value={aseguradora}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setAseguradora(next);
+                  if (hasFolio && !patient.folioPrefijo) {
+                    const pref = prefixForInsurer(next);
                     setFolioPrefix(pref);
                     setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
                   }
-                }
-              }}
-              className="text-xs font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400 flex items-center gap-1 cursor-pointer"
-            >
-              + Agregar aseguradora o convenio
-            </button>
+                }}
+                theme={theme}
+                options={aseguradorasOptions}
+              />
+              <div className="flex justify-end mt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
+                    if (nueva && nueva.trim()) {
+                      const trimmed = nueva.trim();
+                      const updated = addActiveAseguradora(trimmed);
+                      setAseguradorasOptions(updated);
+                      setAseguradora(trimmed);
+                      if (hasFolio && !patient.folioPrefijo) {
+                        const pref = prefixForInsurer(trimmed);
+                        setFolioPrefix(pref);
+                        setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
+                      }
+                    }
+                  }}
+                  className="text-xs font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400 flex items-center gap-1 cursor-pointer"
+                >
+                  + Agregar aseguradora o convenio
+                </button>
+              </div>
+            </div>
           </div>
 
           <FolioSerialFields
             theme={theme}
             prefix={folioPrefix}
             serial={folioSerial}
-            locked={folioLocked}
+            hasFolio={hasFolio}
+            onToggleHasFolio={(enabled) => {
+              setHasFolio(enabled);
+              if (!enabled) {
+                setFolioPrefix('');
+                setFolioSerial('');
+              } else {
+                const pref = folioPrefix || prefixForInsurer(aseguradora) || 'MDCXLS';
+                setFolioPrefix(pref);
+                setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
+              }
+            }}
             onPrefixChange={setFolioPrefix}
             onSerialChange={setFolioSerial}
-            onStartEdit={() => {
-              setFolioDraft({ prefix: folioPrefix, serial: folioSerial });
-              setFolioLocked(false);
-            }}
-            hint={describeFolioAdvice(folioAdvice(patients, folioPrefix, patient.id))}
-            onSave={() => {
-              const serialReady = padFolioSerial(folioSerial);
-              const folioBlock = folioAssignmentMessage(patients, {
-                prefix: folioPrefix,
-                serial: serialReady,
-                excludeId: patient.id,
-              });
-              if (folioBlock) {
-                setFolioNotice(folioBlock);
-                return;
-              }
-              setFolioSerial(serialReady);
-              setFolioLocked(true);
-            }}
-            onCancel={() => {
-              setFolioPrefix(folioDraft.prefix || folioPrefix);
-              setFolioSerial(folioDraft.serial || folioSerial);
-              setFolioLocked(true);
-            }}
+            onAutoSerial={handleAutoSerial}
+            hint={hasFolio && folioPrefix ? describeFolioAdvice(folioAdvice(patients, folioPrefix, patient.id)) : undefined}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

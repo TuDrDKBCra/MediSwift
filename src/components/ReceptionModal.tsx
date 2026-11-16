@@ -5,7 +5,8 @@ import { Input, Select } from './forms';
 import { getActiveAseguradoras, addActiveAseguradora } from '../constants/catalogs';
 import { BrandLogo } from './BrandLogo';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
-import { getReceptionTimeNow, ageFromBirthDate } from '../utils/datetime';
+import { getReceptionTimeNow, ageFromBirthDate, formatBirthDate } from '../utils/datetime';
+import { DateValue } from './ui/DateValue';
 import { ageLabel } from '../utils/patientAge';
 import { useBedContext } from '../contexts/BedContext';
 import { HOSPITAL_CLINICAL_AREAS } from '../types/beds';
@@ -30,7 +31,12 @@ import {
   prefixForInsurer,
 } from '../utils/patientFolio';
 import { stayFlagsForAdmission } from '../constants/clinicalWorkflow';
-import { validateCurp, generatePartialCurp } from '../utils/curpValidator';
+import {
+  validateCurp,
+  generateCompleteCurp,
+  generatePartialCurp,
+  ESTADOS_MEXICO_OPTIONS,
+} from '../utils/curpValidator';
 import { Sparkles, Globe } from 'lucide-react';
 
 export interface ReceptionSubmitPayload {
@@ -105,7 +111,11 @@ export const ReceptionModal: FC<Props> = ({
         if (res.edad !== undefined) setEdad(String(res.edad));
       }
       if (res.sexo) setSexo(res.sexo);
-      if (res.estadoNacimiento) setEstadoNacimiento(res.estadoNacimiento);
+      if (res.estadoCodigo) {
+        setEstadoNacimiento(res.estadoCodigo);
+      } else if (res.estadoNacimiento) {
+        setEstadoNacimiento(res.estadoNacimiento);
+      }
     } else {
       setCurpStatus({
         isValid: false,
@@ -115,22 +125,23 @@ export const ReceptionModal: FC<Props> = ({
   };
 
   const handleAutoGenerateCurp = () => {
-    if (!primerNombre || !apellidoPaterno || !fechaNacimiento || !sexo) {
+    const pNom = primerNombre.trim() || nombre.trim();
+    const pPat = apellidoPaterno.trim();
+    if (!pNom || !pPat || !fechaNacimiento || !sexo) {
       setSubmitError(
         'Para calcular la CURP se requiere al menos Primer Apellido, Primer Nombre, Fecha de Nacimiento y Sexo.',
       );
       return;
     }
     const entidadClave = estadoNacimiento || 'NE';
-    const partial = generatePartialCurp(
-      primerNombre,
-      apellidoPaterno,
-      apellidoMaterno || 'X',
+    const generated = generateCompleteCurp(
+      pNom,
+      pPat,
+      apellidoMaterno.trim() || 'X',
       fechaNacimiento,
       sexo,
       entidadClave,
     );
-    const generated = `${partial}01`;
     handleCurpChange(generated);
   };
 
@@ -140,21 +151,22 @@ export const ReceptionModal: FC<Props> = ({
     const pMat = apellidoMaterno.trim() || 'X';
     const bDate = fechaNacimiento || '2000-01-01';
     const s = sexo || 'M';
-    const partial = generatePartialCurp(pName, pPat, pMat, bDate, s, 'NE');
-    const generated = `${partial}01`;
+    const generated = generateCompleteCurp(pName, pPat, pMat, bDate, s, 'NE');
     handleCurpChange(generated);
   };
 
   const initialPrefix = prefixForInsurer('Consultas privadas');
+  const [hasFolio, setHasFolio] = useState(false);
   const [folioPrefix, setFolioPrefix] = useState<string>(initialPrefix);
   const [folioSerial, setFolioSerial] = useState(() => nextFolioSerial(patients, initialPrefix));
-  const [folioLocked, setFolioLocked] = useState(true);
-  const [folioDraft, setFolioDraft] = useState<{ prefix: string; serial: string }>({
-    prefix: initialPrefix,
-    serial: '',
-  });
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
   const [aseguradorasOptions, setAseguradorasOptions] = useState<string[]>(getActiveAseguradoras);
+
+  const handleAutoSerial = () => {
+    const pref = folioPrefix || initialPrefix;
+    const next = nextFolioSerial(patients, pref);
+    setFolioSerial(next);
+  };
 
   useEffect(() => {
     const handler = () => setAseguradorasOptions(getActiveAseguradoras());
@@ -216,7 +228,7 @@ export const ReceptionModal: FC<Props> = ({
     );
     if (patient.folioPrefijo) setFolioPrefix(patient.folioPrefijo);
     if (patient.folioNumero) setFolioSerial(patient.folioNumero);
-    setFolioLocked(true);
+    setHasFolio(Boolean(patient.folioPrefijo && patient.folioNumero));
   };
 
   const handleNombreChange = (value: string, parseToDiscrete = false) => {
@@ -334,15 +346,19 @@ export const ReceptionModal: FC<Props> = ({
       return;
     }
 
-    const serialReady = padFolioSerial(folioSerial);
-    const folioBlock = folioAssignmentMessage(patients, {
-      prefix: folioPrefix,
-      serial: serialReady,
-      excludeId: linkedPatient?.id,
-    });
-    if (folioBlock) {
-      setFolioNotice(folioBlock);
-      return;
+    const prefixReady = hasFolio && folioPrefix ? folioPrefix.trim().toUpperCase() : '';
+    const serialReady = hasFolio && folioSerial ? padFolioSerial(folioSerial) : '';
+
+    if (hasFolio && prefixReady && serialReady) {
+      const folioBlock = folioAssignmentMessage(patients, {
+        prefix: prefixReady,
+        serial: serialReady,
+        excludeId: linkedPatient?.id,
+      });
+      if (folioBlock) {
+        setFolioNotice(folioBlock);
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -369,7 +385,7 @@ export const ReceptionModal: FC<Props> = ({
       prioridad,
       estado: 'Registrado',
       aseguradora,
-      folioPrefijo: folioPrefix.trim().toUpperCase(),
+      folioPrefijo: prefixReady,
       folioNumero: serialReady,
       camaId: selectedBed?.id || '',
       camaLabel: selectedBed?.label || '',
@@ -377,9 +393,9 @@ export const ReceptionModal: FC<Props> = ({
       areaId: selectedBed?.areaId || '',
       fechaAsignacionCama: selectedBed ? new Date().toISOString() : '',
       anulado: false,
-      edad: fechaNacimiento
-        ? (ageFromBirthDate(fechaNacimiento) ?? 0)
-        : (parseInt(edad, 10) || 0),
+      edad: edad !== ''
+        ? (parseInt(edad, 10) || 0)
+        : (fechaNacimiento ? (ageFromBirthDate(fechaNacimiento) ?? 0) : 0),
       fechaNacimiento: fechaNacimiento || undefined,
       sexo: sexo || undefined,
       curp: curp.trim().toUpperCase() || undefined,
@@ -721,24 +737,34 @@ export const ReceptionModal: FC<Props> = ({
                 className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
               />
             </div>
-            {fechaNacimiento ? (
-              <div>
-                <label className={`block text-sm font-semibold ${theme.muted}`}>Edad (calculada hoy)</label>
-                <div className={`mt-1.5 min-h-[44px] px-3 py-2.5 rounded-lg border font-bold text-mdc-blue ${theme.panelAlt} ${theme.border}`}>
-                  {ageLabel({ fechaNacimiento, edad: parseInt(edad, 10) || 0 })}
-                </div>
+            <div>
+              <div className="flex items-center justify-between">
+                <label htmlFor="edad" className={`block text-sm font-semibold ${theme.muted}`}>
+                  Edad (años)
+                </label>
+                {fechaNacimiento && (
+                  <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400">
+                    {ageLabel({ fechaNacimiento, edad: parseInt(edad, 10) || 0 })}
+                  </span>
+                )}
               </div>
-            ) : (
-              <Input
-                label="Edad (años)"
+              <input
+                id="edad"
                 name="edad"
                 type="number"
+                min={0}
+                max={130}
                 value={edad}
                 onChange={(e) => setEdad(e.target.value)}
-                theme={theme}
-                placeholder=""
+                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue font-bold ${theme.input}`}
+                placeholder="0"
               />
-            )}
+              {fechaNacimiento && (
+                <p className={`text-[10px] mt-1 ${theme.muted}`}>
+                  Nac. <DateValue value={formatBirthDate(fechaNacimiento)} />
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -750,7 +776,7 @@ export const ReceptionModal: FC<Props> = ({
                 id="sexo"
                 value={sexo}
                 onChange={(e) => setSexo(e.target.value as 'M' | 'F' | '')}
-                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 ${theme.input}`}
               >
                 <option value="">—</option>
                 <option value="M">Masculino</option>
@@ -758,20 +784,39 @@ export const ReceptionModal: FC<Props> = ({
               </select>
             </div>
             <div>
-              <label htmlFor="prioridad" className={`block text-sm font-semibold ${theme.muted}`}>
-                Prioridad Triage
+              <label htmlFor="estadoNacimiento" className={`block text-sm font-semibold ${theme.muted}`}>
+                Estado de nacimiento (Entidad federativa)
               </label>
               <select
-                id="prioridad"
-                value={prioridad}
-                onChange={(e) => setPrioridad(e.target.value as Patient['prioridad'])}
-                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
+                id="estadoNacimiento"
+                value={estadoNacimiento}
+                onChange={(e) => setEstadoNacimiento(e.target.value)}
+                className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 font-medium ${theme.input}`}
               >
-                <option value="Rojo">Rojo — Urgente</option>
-                <option value="Amarillo">Amarillo — Moderado</option>
-                <option value="Verde">Verde — Leve</option>
+                <option value="">— Seleccionar entidad federativa —</option>
+                {ESTADOS_MEXICO_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="prioridad" className={`block text-sm font-semibold ${theme.muted}`}>
+              Prioridad Triage
+            </label>
+            <select
+              id="prioridad"
+              value={prioridad}
+              onChange={(e) => setPrioridad(e.target.value as Patient['prioridad'])}
+              className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 ${theme.input}`}
+            >
+              <option value="Rojo">Rojo — Urgente</option>
+              <option value="Amarillo">Amarillo — Moderado</option>
+              <option value="Verde">Verde — Leve</option>
+            </select>
           </div>
 
           <div>
@@ -809,7 +854,7 @@ export const ReceptionModal: FC<Props> = ({
               onChange={(e) => {
                 const next = e.target.value;
                 setAseguradora(next);
-                if (folioLocked && !linkedPatient) {
+                if (hasFolio && !linkedPatient) {
                   const pref = prefixForInsurer(next);
                   setFolioPrefix(pref);
                   setFolioSerial(nextFolioSerial(patients, pref));
@@ -825,9 +870,10 @@ export const ReceptionModal: FC<Props> = ({
                   const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
                   if (nueva && nueva.trim()) {
                     const trimmed = nueva.trim();
-                    addActiveAseguradora(trimmed);
+                    const updated = addActiveAseguradora(trimmed);
+                    setAseguradorasOptions(updated);
                     setAseguradora(trimmed);
-                    if (folioLocked && !linkedPatient) {
+                    if (hasFolio && !linkedPatient) {
                       const pref = prefixForInsurer(trimmed);
                       setFolioPrefix(pref);
                       setFolioSerial(nextFolioSerial(patients, pref));
@@ -845,33 +891,22 @@ export const ReceptionModal: FC<Props> = ({
             theme={theme}
             prefix={folioPrefix}
             serial={folioSerial}
-            locked={folioLocked}
+            hasFolio={hasFolio}
+            onToggleHasFolio={(enabled) => {
+              setHasFolio(enabled);
+              if (!enabled) {
+                setFolioPrefix('');
+                setFolioSerial('');
+              } else {
+                const pref = folioPrefix || prefixForInsurer(aseguradora) || initialPrefix;
+                setFolioPrefix(pref);
+                setFolioSerial(nextFolioSerial(patients, pref));
+              }
+            }}
             onPrefixChange={setFolioPrefix}
             onSerialChange={setFolioSerial}
-            onStartEdit={() => {
-              setFolioDraft({ prefix: folioPrefix, serial: folioSerial });
-              setFolioLocked(false);
-            }}
-            hint={describeFolioAdvice(folioAdvice(patients, folioPrefix, linkedPatient?.id))}
-            onSave={() => {
-              const serialReady = padFolioSerial(folioSerial);
-              const folioBlock = folioAssignmentMessage(patients, {
-                prefix: folioPrefix,
-                serial: serialReady,
-                excludeId: linkedPatient?.id,
-              });
-              if (folioBlock) {
-                setFolioNotice(folioBlock);
-                return;
-              }
-              setFolioSerial(serialReady);
-              setFolioLocked(true);
-            }}
-            onCancel={() => {
-              setFolioPrefix(folioDraft.prefix);
-              setFolioSerial(folioDraft.serial || nextFolioSerial(patients, folioDraft.prefix));
-              setFolioLocked(true);
-            }}
+            onAutoSerial={handleAutoSerial}
+            hint={hasFolio && folioPrefix ? describeFolioAdvice(folioAdvice(patients, folioPrefix, linkedPatient?.id)) : undefined}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

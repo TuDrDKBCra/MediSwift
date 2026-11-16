@@ -16,24 +16,10 @@ import {
 const REF = doc(db, 'settings', 'hc_aseguradoras_cat');
 const DELETED_IDS_STORAGE_KEY = 'hc_aseguradoras_deleted_ids';
 
-const UNWANTED_IDS = new Set([
-  'qualitas-salud',
-  'axa',
-  'banorte',
-  'metlife',
-  'gnp',
-  'seguros-monterrey',
-  'monterrey',
-  'inbursa',
-]);
+const UNWANTED_IDS = new Set<string>();
 
-function isBannedInsurer(a: { id?: string; nombre?: string }): boolean {
-  const id = String(a?.id || '').toLowerCase().trim();
-  const nom = String(a?.nombre || '').toLowerCase();
-  if (UNWANTED_IDS.has(id)) return true;
-  return ['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some(
-    (k) => nom.includes(k) || id.includes(k),
-  );
+function isBannedInsurer(_a: { id?: string; nombre?: string }): boolean {
+  return false;
 }
 
 function getLocalDeletedIds(): string[] {

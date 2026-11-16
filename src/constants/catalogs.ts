@@ -5,6 +5,8 @@ import {
   idbSetSetting,
   persistMultiLayerSetting,
 } from '../services/persistentSettingsService';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 
 export const ESTUDIOS_LAB = [
   'Biometría Hemática',
@@ -166,45 +168,44 @@ export function getActiveAseguradoras(tenantId?: string): string[] {
   const key = `${ASEGURADORAS_STORAGE_KEY}:${targetId}`;
   try {
     const raw = localStorage.getItem(key) || localStorage.getItem(ASEGURADORAS_STORAGE_KEY);
+    const set = new Set<string>();
+
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const cleaned = parsed.filter((item) => {
-          const s = String(item).toLowerCase().trim();
-          return (
-            s !== 'quálitas salud' &&
-            s !== 'qualitas salud' &&
-            s !== 'axa' &&
-            s !== 'axa seguros' &&
-            s !== 'banorte' &&
-            s !== 'seguros banorte' &&
-            s !== 'metlife' &&
-            s !== 'gnp' &&
-            s !== 'gnp seguros' &&
-            s !== 'seguros monterrey' &&
-            s !== 'monterrey' &&
-            s !== 'inbursa' &&
-            s !== 'seguros inbursa'
-          );
-        });
-        if (cleaned.length !== parsed.length) {
-          try {
-            localStorage.setItem(key, JSON.stringify(cleaned));
-            localStorage.setItem(ASEGURADORAS_STORAGE_KEY, JSON.stringify(cleaned));
-          } catch {}
+        for (const item of parsed) {
+          const s = String(item || '').trim();
+          if (s) set.add(s);
         }
-        return cleaned;
       }
-    } else {
-      void idbGetSetting<string[]>(key).then((idbVal) => {
-        if (Array.isArray(idbVal) && idbVal.length > 0) {
-          try {
-            localStorage.setItem(key, JSON.stringify(idbVal));
-            window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: idbVal }));
-          } catch {}
-        }
-      });
     }
+
+    // Sincronización bidireccional inmediata con el catálogo de AcheSwift (hc_aseguradoras_cat)
+    const acheRaw = localStorage.getItem('hc_aseguradoras_cat');
+    if (acheRaw) {
+      try {
+        const acheParsed = JSON.parse(acheRaw);
+        if (Array.isArray(acheParsed)) {
+          for (const a of acheParsed) {
+            const nom = String(a?.alias || a?.nombre || a?.id || '').trim();
+            if (nom) set.add(nom);
+          }
+        }
+      } catch {}
+    }
+
+    if (set.size > 0) {
+      return Array.from(set);
+    }
+
+    void idbGetSetting<string[]>(key).then((idbVal) => {
+      if (Array.isArray(idbVal) && idbVal.length > 0) {
+        try {
+          localStorage.setItem(key, JSON.stringify(idbVal));
+          window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: idbVal }));
+        } catch {}
+      }
+    });
   } catch {
     /* fallback to defaults */
   }
@@ -215,24 +216,7 @@ export function saveActiveAseguradoras(list: string[], tenantId?: string): void 
   const targetId = tenantId || tenantService.getActiveTenant().id;
   const key = `${ASEGURADORAS_STORAGE_KEY}:${targetId}`;
   try {
-    const cleaned = list.filter((item) => {
-      const s = String(item).toLowerCase().trim();
-      return (
-        s !== 'quálitas salud' &&
-        s !== 'qualitas salud' &&
-        s !== 'axa' &&
-        s !== 'axa seguros' &&
-        s !== 'banorte' &&
-        s !== 'seguros banorte' &&
-        s !== 'metlife' &&
-        s !== 'gnp' &&
-        s !== 'gnp seguros' &&
-        s !== 'seguros monterrey' &&
-        s !== 'monterrey' &&
-        s !== 'inbursa' &&
-        s !== 'seguros inbursa'
-      );
-    });
+    const cleaned = Array.from(new Set(list.map((s) => String(s || '').trim()).filter(Boolean)));
     localStorage.setItem(key, JSON.stringify(cleaned));
     localStorage.setItem(ASEGURADORAS_STORAGE_KEY, JSON.stringify(cleaned));
     void idbSetSetting(key, cleaned);
@@ -241,6 +225,54 @@ export function saveActiveAseguradoras(list: string[], tenantId?: string): void 
       firestoreDocId: `catalogs_aseguradoras_${targetId}`,
       value: { list: cleaned, tenantId: targetId },
     });
+
+    // Sincronizar catálogo hacia AcheSwift en localStorage y Firestore settings/hc_aseguradoras_cat
+    try {
+      const acheRaw = localStorage.getItem('hc_aseguradoras_cat');
+      const acheList: Array<any> = acheRaw ? JSON.parse(acheRaw) : [];
+      const map = new Map<string, any>();
+      if (Array.isArray(acheList)) {
+        for (const item of acheList) {
+          const k = String(item?.alias || item?.nombre || item?.id || '').toLowerCase().trim();
+          if (k) map.set(k, item);
+        }
+      }
+
+      const mergedAcheList = cleaned.map((name) => {
+        const k = name.toLowerCase().trim();
+        const existing = map.get(k);
+        if (existing) return existing;
+        const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        return {
+          id: slug,
+          nombre: name,
+          alias: name,
+          color: '#0284c7',
+          isDefault: false,
+          formatos: [{ id: `fmt_${slug}`, nombre: 'Informe médico' }],
+        };
+      });
+
+      localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(mergedAcheList));
+
+      // Persistir en Firestore para AcheSwift y multi-terminales
+      void setDoc(
+        doc(db, 'settings', 'hc_aseguradoras_cat'),
+        {
+          list: mergedAcheList,
+          insurers: mergedAcheList.map((a) => ({
+            id: a.id,
+            nombre: a.nombre,
+            formatos: Array.isArray(a.formatos) && a.formatos.length > 0
+              ? a.formatos
+              : [{ id: `fmt_${a.id}`, nombre: 'Informe médico' }],
+          })),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      ).catch(() => {});
+    } catch {}
+
     window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: cleaned }));
   } catch {
     /* ignore storage quota */

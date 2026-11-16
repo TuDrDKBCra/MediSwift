@@ -12741,13 +12741,10 @@ const DEFAULT_ASEGURADORAS = [
   { id: 'mapfre', nombre: 'Mapfre México', alias: 'Mapfre', color: '#b91c1c', isDefault: true }
 ];
 
-const BANNED_ASEG_IDS = new Set(['axa', 'gnp', 'banorte', 'metlife', 'monterrey', 'seguros_monterrey', 'inbursa', 'seguros_inbursa', 'qualitas-salud']);
+const BANNED_ASEG_IDS = new Set();
 function isBannedAseg(a) {
   if (!a) return true;
-  const id = String(a.id || '').toLowerCase().trim();
-  const nom = String(a.nombre || a.alias || '').toLowerCase();
-  if (BANNED_ASEG_IDS.has(id)) return true;
-  return ['axa', 'gnp', 'inbursa', 'banorte', 'metlife', 'monterrey'].some(k => nom.includes(k) || id.includes(k));
+  return false;
 }
 
 function getDeletedAsegIds() {

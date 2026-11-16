@@ -6,9 +6,10 @@ export interface CurpValidationResult {
   edad?: number;
   sexo?: 'M' | 'F';
   estadoNacimiento?: string;
+  estadoCodigo?: string;
 }
 
-const ESTADOS_MAP: Record<string, string> = {
+export const ESTADOS_MAP: Record<string, string> = {
   AS: 'Aguascalientes',
   BC: 'Baja California',
   BS: 'Baja California Sur',
@@ -43,6 +44,12 @@ const ESTADOS_MAP: Record<string, string> = {
   ZS: 'Zacatecas',
   NE: 'Nacido en el Extranjero',
 };
+
+export const ESTADOS_MEXICO_OPTIONS = Object.entries(ESTADOS_MAP).map(([code, name]) => ({
+  code,
+  name,
+  label: `${name} (${code})`,
+}));
 
 const CURP_REGEX = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/;
 
@@ -119,6 +126,7 @@ export function validateCurp(rawCurp: string): CurpValidationResult {
     edad: Math.max(0, edad),
     sexo,
     estadoNacimiento,
+    estadoCodigo: estadoCode,
   };
 }
 
@@ -209,4 +217,46 @@ export function generatePartialCurp(
   }
 
   return curp16;
+}
+
+const RENAPO_DICTIONARY = '0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+
+/**
+ * Calcula el 18º carácter (dígito verificador) de la CURP según algoritmo oficial RENAPO.
+ */
+export function calculateCurpCheckDigit(curp17: string): string {
+  let sum = 0;
+  for (let i = 0; i < 17; i++) {
+    const char = curp17.charAt(i).toUpperCase();
+    const pos = RENAPO_DICTIONARY.indexOf(char);
+    if (pos === -1) return '0';
+    sum += pos * (18 - i);
+  }
+  const digit = (10 - (sum % 10)) % 10;
+  return String(digit);
+}
+
+/**
+ * Genera la CURP oficial completa (18 caracteres) incorporando la diferenciación de siglo
+ * y el dígito verificador RENAPO.
+ */
+export function generateCompleteCurp(
+  nombre: string,
+  apellidoPaterno: string,
+  apellidoMaterno: string,
+  fechaNacimiento: string, // YYYY-MM-DD
+  sexo: 'M' | 'F' | string,
+  entidad: string, // Clave de 2 letras (ej. 'BC' o 'DF') o nombre del estado
+  homoclave17?: string,
+): string {
+  const curp16 = generatePartialCurp(nombre, apellidoPaterno, apellidoMaterno, fechaNacimiento, sexo, entidad);
+  const birthYear = parseInt((fechaNacimiento || '').split('-')[0], 10) || 1990;
+  let char17 = homoclave17 && homoclave17.length === 1 ? homoclave17.toUpperCase() : '';
+  if (!char17) {
+    // Si nació en el año 2000 en adelante, la homoclave asigna letra (A-Z); si es antes, número (0-9)
+    char17 = birthYear >= 2000 ? 'A' : '0';
+  }
+  const curp17 = `${curp16}${char17}`;
+  const checkDigit = calculateCurpCheckDigit(curp17);
+  return `${curp17}${checkDigit}`;
 }

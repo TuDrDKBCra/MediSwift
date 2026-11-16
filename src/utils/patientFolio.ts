@@ -4,7 +4,17 @@ import { isAnulado } from './auditLog';
 export const FOLIO_PREFIX_ASEGURADORA = 'MDCXLS';
 export const FOLIO_PREFIX_PARTICULAR = 'MDCXLA';
 
-export type FolioPrefix = typeof FOLIO_PREFIX_ASEGURADORA | typeof FOLIO_PREFIX_PARTICULAR;
+export const PREDEFINED_FOLIO_PREFIXES = [
+  { prefix: 'MDCXLS', label: 'MDCXLS — Aseguradoras' },
+  { prefix: 'MDCXLA', label: 'MDCXLA — Consulta privada' },
+  { prefix: 'HOSP', label: 'HOSP — Hospitalización' },
+  { prefix: 'URG', label: 'URG — Urgencias' },
+  { prefix: 'AMB', label: 'AMB — Ambulatorio' },
+  { prefix: 'EXT', label: 'EXT — Consulta externa' },
+  { prefix: 'PART', label: 'PART — Particular' },
+] as const;
+
+export type FolioPrefix = string;
 
 const PRIVATE_INSURERS = new Set([
   '',
@@ -121,48 +131,28 @@ export function nextFolioSerial(patients: Patient[], prefix: string, excludeId?:
   return folioAdvice(patients, prefix, excludeId).nextSerial;
 }
 
-/** null si el folio manual es válido. Si no, el texto que hay que mostrar. */
+/** null si el folio es válido o no se especificó; mensaje solo si hay conflicto real con otro paciente. */
 export function folioAssignmentMessage(
   patients: Patient[],
-  opts: { prefix: string; serial: string; excludeId?: string },
+  opts: { prefix?: string; serial?: string; excludeId?: string },
 ): { message: string; conflict: Patient | null } | null {
-  const serialReady = padFolioSerial(opts.serial);
-  const advice = folioAdvice(patients, opts.prefix, opts.excludeId);
-  const conflict = findFolioConflict(patients, { ...opts, serial: serialReady });
-  const attempted = composeFolio(opts.prefix, serialReady);
+  const p = normalizeFolioPart(opts.prefix);
+  const s = (opts.serial || '').trim();
+  // El folio hospitalario es opcional: si no se asignó o está incompleto, no se bloquea el guardado
+  if (!p || !s) return null;
+
+  const serialReady = padFolioSerial(s);
+  const advice = folioAdvice(patients, p, opts.excludeId);
+  const conflict = findFolioConflict(patients, { prefix: p, serial: serialReady, excludeId: opts.excludeId });
+  const attempted = composeFolio(p, serialReady);
   if (conflict) {
     return {
       conflict,
       message: `El folio ${attempted} ya está asignado a ${conflict.nombre}. ${describeFolioAdvice(advice)}`,
     };
   }
-  const chosen = numericSerial(serialReady);
-  const self = opts.excludeId ? patients.find((patient) => patient.id === opts.excludeId) : undefined;
-  if (
-    self &&
-    chosen != null &&
-    normalizeFolioPart(self.folioPrefijo) === normalizeFolioPart(opts.prefix) &&
-    numericSerial(String(self.folioNumero || '').trim()) === chosen
-  ) {
-    return null;
-  }
-  if (chosen == null) return null;
-  const allowed = new Set(advice.omittedSerials.map((serial) => Number(serial)));
-  if (advice.omittedSerials.length === 0) {
-    if (chosen !== Number(advice.nextSerial)) {
-      return {
-        conflict: null,
-        message: `El folio que sigue al anterior es ${advice.nextFolio}. No deje números vacíos.`,
-      };
-    }
-    return null;
-  }
-  if (!allowed.has(chosen)) {
-    return {
-      conflict: null,
-      message: `${describeFolioAdvice(advice)} ${attempted} dejaría un hueco.`,
-    };
-  }
+
+  // Permitir la edición libre de la serie y números personalizados sin bloquear
   return null;
 }
 
