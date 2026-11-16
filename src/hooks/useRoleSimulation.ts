@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import type { UserProfile, UserRole } from '../types/auth';
+import type { SessionIdentity } from '../types/comms';
 import type { AppSection } from '../constants/navigation';
 import type { RolePreviewState } from '../components/AdminRolePreviewModal';
 
@@ -30,6 +31,7 @@ export function loadStoredRolePreview(): RolePreviewState | null {
 export interface UseRoleSimulationOptions {
   profile: UserProfile | null;
   role: UserRole | null;
+  sessionIdentity?: SessionIdentity | null;
   activeSection?: AppSection;
   onSectionRedirect?: (section: AppSection) => void;
 }
@@ -52,6 +54,7 @@ export interface RoleSimulationPermissions {
 export function useRoleSimulation({
   profile,
   role,
+  sessionIdentity,
   activeSection,
   onSectionRedirect,
 }: UseRoleSimulationOptions) {
@@ -65,9 +68,21 @@ export function useRoleSimulation({
   const uiProfile: UserProfile | null =
     profile && isAdminAccount && rolePreview
       ? { ...profile, role: rolePreview.role, nombre: rolePreview.displayName }
-      : profile;
+      : profile && sessionIdentity
+        ? {
+            ...profile,
+            nombre: sessionIdentity.staffNombre,
+            cedulaProfesional: sessionIdentity.cedulaProfesional || profile.cedulaProfesional,
+            especialidad: sessionIdentity.especialidad || profile.especialidad,
+            area: sessionIdentity.area || profile.area,
+          }
+        : profile;
 
-  const senderName = uiProfile?.nombre ?? profile?.nombre ?? 'Usuario';
+  const senderName =
+    (isAdminAccount && rolePreview ? rolePreview.displayName : sessionIdentity?.staffNombre) ??
+    uiProfile?.nombre ??
+    profile?.nombre ??
+    'Usuario';
 
   const applyRolePreview = useCallback(
     (preview: RolePreviewState | null) => {

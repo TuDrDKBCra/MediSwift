@@ -24,6 +24,8 @@ import {
   Clock,
   Award,
   AlertTriangle,
+  KeyRound,
+  RotateCcw,
 } from '../../constants/icons';
 import { canPerform, ROLE_LABELS } from '../../constants/permissions';
 import { StaffEditModal, StaffDeleteModal } from './StaffAdminModals';
@@ -48,6 +50,15 @@ export interface AccountSettingsModalProps {
   onToggleActiveStaff?: (id: string) => Promise<any>;
   onDeleteStaff?: (id: string) => Promise<any>;
   onChangeIdentity: () => void;
+  onClearIdentity?: () => void;
+  onSelectIdentity?: (
+    staffId: string,
+    staffNombre: string,
+    area?: string,
+    cedulaProfesional?: string,
+    especialidad?: string,
+  ) => void;
+  onChangePassword?: () => void;
   onScheduleSuspension?: (message: string) => Promise<void>;
   onCancelSuspension?: () => Promise<void>;
   systemMessage?: string;
@@ -64,7 +75,10 @@ export function AccountSettingsModal({
   onUpdateStaff,
   onToggleActiveStaff,
   onDeleteStaff,
-  onChangeIdentity: _onChangeIdentity,
+  onChangeIdentity,
+  onClearIdentity,
+  onSelectIdentity,
+  onChangePassword,
   onScheduleSuspension,
   onCancelSuspension,
   systemMessage,
@@ -370,7 +384,7 @@ export function AccountSettingsModal({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder=""
+                      placeholder="Buscar por nombre, especialidad, cédula o área..."
                       className={`w-full pl-9 pr-3.5 py-2 rounded-xl border text-xs ${theme.input}`}
                     />
                   </div>
@@ -626,7 +640,7 @@ export function AccountSettingsModal({
                       type="text"
                       value={nombre}
                       onChange={(e) => setNombre(e.target.value)}
-                      placeholder=""
+                      placeholder="Nombre completo del profesional o usuario"
                       className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       required
                     />
@@ -641,7 +655,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={cedulaProfesional}
                         onChange={(e) => setCedulaProfesional(e.target.value)}
-                        placeholder=""
+                        placeholder="Número oficial de cédula profesional"
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -654,7 +668,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={especialidad}
                         onChange={(e) => setEspecialidad(e.target.value)}
-                        placeholder=""
+                        placeholder="Especialidad o área clínica"
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -669,7 +683,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={telefono}
                         onChange={(e) => setTelefono(e.target.value)}
-                        placeholder=""
+                        placeholder="Teléfono a 10 dígitos"
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -682,7 +696,7 @@ export function AccountSettingsModal({
                         type="text"
                         value={area}
                         onChange={(e) => setArea(e.target.value)}
-                        placeholder=""
+                        placeholder="Servicio o departamento asignado"
                         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm ${theme.input}`}
                       />
                     </div>
@@ -716,30 +730,130 @@ export function AccountSettingsModal({
             {/* TAB 3: SEGURIDAD Y TURNOS */}
             {activeTab === 'seguridad' && (
               <div className="space-y-5 max-w-xl">
-                {identity ? (
-                  <div className={`p-4 rounded-xl border ${theme.panelAlt}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className={`text-xs font-bold uppercase ${theme.muted}`}>
-                        Identidad Activa de Turno
-                      </h4>
-                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                        En Turno
-                      </span>
-                    </div>
-                    <p className={`text-base font-bold ${theme.text}`}>{identity.staffNombre}</p>
-                    {identity.area && <p className={`text-xs ${theme.muted}`}>{identity.area}</p>}
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40">
-                    <h4 className={`text-xs font-bold uppercase mb-1 ${theme.muted}`}>
-                      Identidad de turno
+                {/* Tarjeta 1: Identidad de Turno y Cambio Rápido */}
+                <div className={`p-4 rounded-xl border space-y-3 ${theme.panelAlt}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className={`text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                      Identidad de Turno
                     </h4>
-                    <p className={`text-sm ${theme.text}`}>
-                      Esta estación usa su cuenta de usuario ({profile.nombre}). El cambio de empleado en cabecera está desactivado.
-                    </p>
+                    {identity ? (
+                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold">
+                        Subcuenta en Turno
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 text-[10px] font-bold">
+                        Cuenta Titular Activa
+                      </span>
+                    )}
+                  </div>
+
+                  {identity ? (
+                    <div className="space-y-1">
+                      <p className={`text-base font-bold ${theme.text}`}>{identity.staffNombre}</p>
+                      <p className={`text-xs ${theme.muted}`}>
+                        {[identity.especialidad, identity.area, identity.cedulaProfesional ? `Céd: ${identity.cedulaProfesional}` : '']
+                          .filter(Boolean)
+                          .join(' · ') || `Operando bajo la cuenta de ${profile.nombre}`}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <p className={`text-sm font-semibold ${theme.text}`}>{profile.nombre}</p>
+                      <p className={`text-xs ${theme.muted}`}>
+                        Puede mantener su cuenta titular o conmutar a una subcuenta de personal registrada para registrar su firma digital y notas de turno.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Cambio rápido en 1 clic si hay subcuentas habilitadas */}
+                  {onSelectIdentity && staff.filter((s) => s.activo && s.isQuickSwitch).length > 0 && (
+                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+                      <span className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${theme.muted}`}>
+                        <Zap className="w-3 h-3 text-amber-500" />
+                        Cambio Rápido de Turno
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {staff
+                          .filter((s) => s.activo && s.isQuickSwitch)
+                          .map((member) => {
+                            const isCurrent = identity?.staffId === member.id;
+                            return (
+                              <button
+                                key={member.id}
+                                type="button"
+                                onClick={() => {
+                                  const memberArea =
+                                    member.area ||
+                                    (member.areasAsignadas && member.areasAsignadas[0]) ||
+                                    undefined;
+                                  onSelectIdentity(
+                                    member.id,
+                                    member.nombre,
+                                    memberArea,
+                                    member.cedulaProfesional,
+                                    member.especialidad,
+                                  );
+                                }}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                                  isCurrent
+                                    ? 'bg-mdc-blue text-white border-mdc-blue shadow-xs'
+                                    : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:border-mdc-blue'
+                                }`}
+                              >
+                                <User className="w-3 h-3 shrink-0" />
+                                <span>{member.nombre}</span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={onChangeIdentity}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-xs font-bold shadow-xs transition cursor-pointer min-h-[40px]"
+                    >
+                      <User className="w-3.5 h-3.5" />
+                      <span>Seleccionar / Cambiar Identidad de Turno</span>
+                    </button>
+                    {identity && onClearIdentity && (
+                      <button
+                        type="button"
+                        onClick={onClearIdentity}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer min-h-[40px]"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Volver a cuenta titular ({profile.nombre})</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Tarjeta 2: Seguridad de la Cuenta */}
+                {!profile.isDemoAccount && onChangePassword && (
+                  <div className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${theme.panelAlt}`}>
+                    <div>
+                      <h4 className={`text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
+                        Seguridad de la Cuenta
+                      </h4>
+                      <p className={`text-xs mt-0.5 ${theme.text}`}>
+                        Actualice la contraseña de inicio de sesión de su cuenta institucional.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onChangePassword}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer min-h-[40px]"
+                    >
+                      <KeyRound className="w-3.5 h-3.5 text-sky-500" />
+                      <span>Cambiar contraseña</span>
+                    </button>
                   </div>
                 )}
 
+                {/* Tarjeta 3: Control del Sistema */}
                 {canSystem && onScheduleSuspension && (
                   <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 space-y-3">
                     <div className="flex items-center gap-2">
@@ -750,29 +864,39 @@ export function AccountSettingsModal({
                     </div>
                     {systemMessage && (
                       <p className="text-xs text-amber-800 dark:text-amber-300 p-2.5 rounded-lg bg-amber-100/60 dark:bg-amber-900/40 font-semibold">
-                        {systemMessage}
+                        Aviso activo: {systemMessage}
                       </p>
                     )}
-                    <textarea
-                      value={suspendMsg}
-                      onChange={(e) => setSuspendMsg(e.target.value)}
-                      placeholder=""
-                      className={`w-full px-3 py-2 rounded-lg border text-xs ${theme.input}`}
-                      rows={2}
-                    />
-                    <div className="flex items-center gap-2">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="sys-suspend-msg"
+                        className="block text-xs font-bold text-amber-900 dark:text-amber-200"
+                      >
+                        Mensaje de aviso o mantenimiento programado
+                      </label>
+                      <textarea
+                        id="sys-suspend-msg"
+                        value={suspendMsg}
+                        onChange={(e) => setSuspendMsg(e.target.value)}
+                        placeholder="Escriba el motivo del mantenimiento o aviso para los usuarios..."
+                        className={`w-full px-3 py-2 rounded-lg border text-xs ${theme.input}`}
+                        rows={2}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
+                        disabled={!suspendMsg.trim()}
                         onClick={() => suspendMsg.trim() && onScheduleSuspension(suspendMsg)}
-                        className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm"
+                        className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         Programar Suspensión
                       </button>
-                      {onCancelSuspension && (
+                      {Boolean(systemMessage) && onCancelSuspension && (
                         <button
                           type="button"
                           onClick={onCancelSuspension}
-                          className="px-3 py-1.5 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                          className="px-3 py-1.5 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
                         >
                           Cancelar Suspensión
                         </button>

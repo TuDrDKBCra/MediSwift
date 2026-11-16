@@ -189,12 +189,16 @@ export interface AcheSwiftFormData {
   sv_temp?: string;
   sato2?: string;
   sv_sato2?: string;
+  sv_spo2?: string;
   satO2?: string;
   glucosa?: string;
   sv_glucosa?: string;
   peso?: string | number;
+  sv_peso?: string | number;
   talla?: string | number;
+  sv_talla?: string | number;
   imc?: string | number;
+  sv_imc?: string | number;
   cintura?: string | number;
   cintura_abd?: string | number;
   perimetroCefalico?: string | number;
@@ -240,7 +244,15 @@ export interface AcheSwiftFormData {
   tipo_documento?: string;
   ne_titulo?: string;
   ne_resumen?: string;
+  ne_subjetivo?: string;
+  ne_objetivo?: string;
+  ne_dx?: string;
   ne_plan?: string;
+  ne_pronostico?: string;
+  ne_folio?: string;
+  ne_fecha?: string;
+  ne_hora?: string;
+  ne_cama?: string;
   medico_nombre?: string;
   medico?: string;
   rev?: number;
@@ -351,6 +363,8 @@ export function extractPadecimiento(asData: AcheSwiftFormData): string {
     asData.padecimiento_actual,
     asData.padecimientoActual,
     asData.padecimiento_informe,
+    asData.ne_subjetivo,
+    asData.ne_resumen,
   ]
     .map((v) => String(v || '').trim())
     .find(Boolean);
@@ -454,12 +468,20 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
   if (asData.ef_ext) efBits.push(`Extremidades: ${asData.ef_ext}`);
   if (asData.ef_neuro) efBits.push(`Neurológico: ${asData.ef_neuro}`);
   if (asData.ef_columna) efBits.push(`Columna: ${asData.ef_columna}`);
-  const exploracionFisica = efBits.join(' · ') || (asData.exploracionFisica as string) || (asData.exploracion_fisica as string) || '';
+  const exploracionFisica =
+    efBits.join(' · ') ||
+    (asData.exploracionFisica as string) ||
+    (asData.exploracion_fisica as string) ||
+    (asData.ne_objetivo as string) ||
+    '';
 
   // 7. Somatometría y Cálculo de IMC
-  const pesoStr = asData.peso != null ? String(asData.peso) : '';
-  const tallaStr = asData.talla != null ? String(asData.talla) : '';
-  let imcStr = asData.imc != null ? String(asData.imc) : '';
+  const rawPeso = asData.peso ?? asData.sv_peso;
+  const rawTalla = asData.talla ?? asData.sv_talla;
+  const rawImc = asData.imc ?? asData.sv_imc;
+  const pesoStr = rawPeso != null ? String(rawPeso) : '';
+  const tallaStr = rawTalla != null ? String(rawTalla) : '';
+  let imcStr = rawImc != null ? String(rawImc) : '';
   if (!imcStr && pesoStr && tallaStr) {
     const p = parseFloat(pesoStr);
     const t = parseFloat(tallaStr);
@@ -580,10 +602,10 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
     ]
       .filter(Boolean)
       .join('\n'),
-    diagnostico: asData.diagnostico || asData.dx || '',
+    diagnostico: asData.diagnostico || asData.dx || asData.ne_dx || '',
     codigoCie10: asData.cie10 || (asData.codigoCie10 as string) || '',
-    pronostico: asData.pronostico || '',
-    tratamientoPlan: asData.plan_tratamiento || asData.plan || (asData.tratamientoPlan as string) || '',
+    pronostico: asData.pronostico || asData.ne_pronostico || '',
+    tratamientoPlan: asData.plan_tratamiento || asData.plan || asData.ne_plan || (asData.tratamientoPlan as string) || '',
     tipoModalidad,
     pediatrico: hasPedData ? pedInfo : undefined,
     ...(siniestro ? { siniestro } : {}),
@@ -642,10 +664,10 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     fc: firstNonEmpty(asData.fc, asData.sv_fc, existingSv.fc),
     fr: firstNonEmpty(asData.fr, asData.sv_fr, existingSv.fr),
     temp: firstNonEmpty(asData.temp, asData.sv_temp, existingSv.temp),
-    satO2: firstNonEmpty(asData.sato2, asData.satO2, asData.sv_sato2, existingSv.satO2),
+    satO2: firstNonEmpty(asData.sato2, asData.satO2, asData.sv_sato2, asData.sv_spo2, existingSv.satO2),
     glucosa: firstNonEmpty(asData.glucosa, asData.sv_glucosa, asData.dxt, existingSv.glucosa),
-    peso: firstNonEmpty(asData.peso, existingSv.peso),
-    talla: firstNonEmpty(asData.talla, existingSv.talla),
+    peso: firstNonEmpty(asData.peso, asData.sv_peso, existingSv.peso),
+    talla: firstNonEmpty(asData.talla, asData.sv_talla, existingSv.talla),
     notasTriage: firstNonEmpty(existingSv.notasTriage),
   };
 
@@ -960,11 +982,15 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     sato2: keep(sv.satO2, preserved.sato2 || preserved.sv_sato2),
     satO2: keep(sv.satO2, preserved.satO2),
     sv_sato2: keep(sv.satO2, preserved.sv_sato2),
+    sv_spo2: keep(sv.satO2, preserved.sv_spo2 || preserved.sv_sato2),
     glucosa: keep(sv.glucosa, preserved.glucosa || preserved.sv_glucosa),
     sv_glucosa: keep(sv.glucosa, preserved.sv_glucosa),
     peso: keep(sv.peso || hc.somatometria?.peso, preserved.peso),
     talla: keep(sv.talla || hc.somatometria?.talla, preserved.talla),
     imc: keep(hc.somatometria?.imc, preserved.imc),
+    sv_peso: keep(sv.peso || hc.somatometria?.peso, preserved.sv_peso || preserved.peso),
+    sv_talla: keep(sv.talla || hc.somatometria?.talla, preserved.sv_talla || preserved.talla),
+    sv_imc: keep(hc.somatometria?.imc, preserved.sv_imc || preserved.imc),
     cintura: keep(hc.somatometria?.cintura, preserved.cintura),
     perimetroCefalico: keep(hc.somatometria?.perimetroCefalico, preserved.perimetroCefalico),
 
@@ -1009,6 +1035,15 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
     plan_tratamiento: keep(hc.tratamientoPlan, preserved.plan_tratamiento),
     plan: keep(hc.tratamientoPlan, preserved.plan),
     tratamientoPlan: keep(hc.tratamientoPlan, preserved.tratamientoPlan),
+    ne_folio: keep(patient.id, preserved.ne_folio),
+    ne_fecha: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : localDateISO(),
+    ne_hora: keep(patient.horaRecepcion, preserved.ne_hora),
+    ne_cama: keep(patient.cama || patient.camaLabel, preserved.ne_cama || preserved.cama),
+    ne_subjetivo: keep(hc.padecimientoActual, preserved.ne_subjetivo),
+    ne_objetivo: keep(hc.exploracionFisica, preserved.ne_objetivo),
+    ne_dx: keep(hc.diagnostico || patient.diagnostico, preserved.ne_dx),
+    ne_plan: keep(hc.tratamientoPlan, preserved.ne_plan),
+    ne_pronostico: keep(hc.pronostico, preserved.ne_pronostico),
     receta: recetaAs || preserved.receta,
 
     // Sección 14: Médico tratante (paridad con AcheSwift)

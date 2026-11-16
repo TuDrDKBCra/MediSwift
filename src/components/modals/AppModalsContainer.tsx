@@ -53,6 +53,14 @@ export interface AppModalsContainerProps {
   toggleActiveStaff?: (id: string) => Promise<any>;
   deleteStaff?: (id: string) => Promise<any>;
   handleChangeIdentity: () => void;
+  onClearIdentity?: () => void;
+  onSelectIdentity?: (
+    staffId: string,
+    staffNombre: string,
+    area?: string,
+    cedulaProfesional?: string,
+    especialidad?: string,
+  ) => void;
   scheduleSuspension: (msg: string, schedulerName: string) => Promise<void>;
   cancelSuspension: () => Promise<void>;
   triggerNotification: (text: string, type?: Notification['type']) => void;
@@ -86,6 +94,8 @@ export function AppModalsContainer({
   toggleActiveStaff,
   deleteStaff,
   handleChangeIdentity,
+  onClearIdentity,
+  onSelectIdentity,
   scheduleSuspension,
   cancelSuspension,
   triggerNotification,
@@ -228,6 +238,12 @@ export function AppModalsContainer({
             triggerNotification('Personal eliminado de la plantilla', 'warning');
           }}
           onChangeIdentity={handleChangeIdentity}
+          onClearIdentity={onClearIdentity}
+          onSelectIdentity={onSelectIdentity}
+          onChangePassword={() => {
+            setShowAccountSettings(false);
+            setShowPasswordModal(true);
+          }}
           onScheduleSuspension={
             canManageSystem && !profile.isDemoAccount
               ? async (msg) => {

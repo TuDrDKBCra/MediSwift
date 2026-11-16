@@ -38,6 +38,7 @@ import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
 import { HospitalBrandingModal } from './components/modals/HospitalBrandingModal';
+import { IdentitySelectModal } from './components/modals/IdentitySelectModal';
 import { PlatformStatusModal } from './components/layout/PlatformStatusModal';
 import { NotificationHistoryModal } from './components/NotificationHistoryModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
@@ -100,7 +101,15 @@ export default function App() {
     } catch {}
     return null;
   });
-  const [sessionIdentity] = useState<SessionIdentity | null>(null);
+  const [sessionIdentity, setSessionIdentity] = useState<SessionIdentity | null>(() => {
+    try {
+      const raw = sessionStorage.getItem(IDENTITY_KEY);
+      return raw ? (JSON.parse(raw) as SessionIdentity) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [showIdentityModal, setShowIdentityModal] = useState(false);
   const [notification, setNotification] = useState<Notification | null>(null);
 
   // Modals management
@@ -108,7 +117,7 @@ export default function App() {
 
   // Role simulation & RBAC access control
   const { activeTenant } = useTenant();
-  const roleSim = useRoleSimulation({ profile, role });
+  const roleSim = useRoleSimulation({ profile, role, sessionIdentity });
   const { rolePreview, isAdminAccount, effectiveRole, uiProfile, senderName, applyRolePreview, allowedSections: rawAllowedSections, permissions } = roleSim;
 
   // Filtrado de módulos según la matriz habilitada para el hospital / inquilino activo
@@ -163,7 +172,7 @@ export default function App() {
     markCancelled,
   } = usePharmacyRequests(verifiedUser, pharmacyHookEnabled);
 
-  const { staff, addStaff, updateStaff, toggleActive, deleteStaff } = useStaffDirectory(!!verifiedUser);
+  const { staff, loading: staffLoading, addStaff, updateStaff, toggleActive, deleteStaff } = useStaffDirectory(!!verifiedUser);
   const { presenceList } = usePresence(verifiedUser, profile, null);
   const {
     messages: chatMessages,
@@ -269,6 +278,7 @@ export default function App() {
   const handleLogout = useCallback(async () => {
     sessionStorage.removeItem(IDENTITY_KEY);
     sessionStorage.removeItem(LOCKED_IDENTITY_KEY);
+    setSessionIdentity(null);
     roleSim.clearRolePreview();
     await logout();
   }, [logout, roleSim]);
@@ -369,10 +379,45 @@ export default function App() {
     return () => window.removeEventListener('mediswift:open-new-patient', onOpenNewPatient);
   }, [permissions.canCreatePatient, modals, triggerNotification]);
 
+  const handleSelectIdentity = useCallback(
+    (
+      staffId: string,
+      staffNombre: string,
+      area?: string,
+      cedulaProfesional?: string,
+      especialidad?: string,
+    ) => {
+      const next: SessionIdentity = {
+        staffId,
+        staffNombre,
+        role: effectiveRole || role || 'medico',
+        area,
+        cedulaProfesional,
+        especialidad,
+        selectedAt: Date.now(),
+      };
+      setSessionIdentity(next);
+      try {
+        sessionStorage.setItem(IDENTITY_KEY, JSON.stringify(next));
+      } catch {}
+      setShowIdentityModal(false);
+      triggerNotification(`Identidad de turno activa: ${staffNombre}`);
+    },
+    [effectiveRole, role, triggerNotification],
+  );
+
+  const handleClearIdentity = useCallback(() => {
+    setSessionIdentity(null);
+    try {
+      sessionStorage.removeItem(IDENTITY_KEY);
+    } catch {}
+    triggerNotification('Se restableció la identidad a la cuenta titular');
+  }, [triggerNotification]);
+
   const handleChangeIdentity = useCallback(() => {
     modals.setShowAccountSettings(false);
-    triggerNotification('La identidad de empleado está desactivada. Use su cuenta de usuario.', 'warning');
-  }, [modals, triggerNotification]);
+    setShowIdentityModal(true);
+  }, [modals]);
 
   const handleLogin = useCallback(
     async (identifier: string, password: string) => {
@@ -861,10 +906,23 @@ export default function App() {
           toggleActiveStaff={toggleActive}
           deleteStaff={deleteStaff}
           handleChangeIdentity={handleChangeIdentity}
+          onClearIdentity={handleClearIdentity}
+          onSelectIdentity={handleSelectIdentity}
           scheduleSuspension={scheduleSuspension}
           cancelSuspension={cancelSuspension}
           triggerNotification={triggerNotification}
         />
+
+        {showIdentityModal && profile && (
+          <IdentitySelectModal
+            theme={theme}
+            role={effectiveRole || profile.role}
+            staffOptions={staff}
+            loading={staffLoading}
+            onConfirm={handleSelectIdentity}
+            onClose={() => setShowIdentityModal(false)}
+          />
+        )}
 
         <PlatformStatusModal
           isOpen={isPlatformStatusOpen}

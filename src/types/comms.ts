@@ -47,5 +47,9 @@ export interface SystemControl {
 export interface SessionIdentity {
   staffId: string;
   staffNombre: string;
+  role?: UserRole | string;
   area?: string;
+  cedulaProfesional?: string;
+  especialidad?: string;
+  selectedAt?: number;
 }
