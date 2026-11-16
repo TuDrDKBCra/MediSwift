@@ -1,0 +1,90 @@
+# ==============================================================================
+# MediSwift Local Prototype Seed Data (NOM-004 Testing)
+# ==============================================================================
+
+mutation SeedInitialClinicalData @auth(level: NO_ACCESS) {
+  tenant_upsert(
+    data: {
+      id: "mediswift-flagship"
+      name: "MediSwift Clinical Platform"
+      shortName: "MediSwift"
+      tagline: "Expediente Clínico Oficial NOM-004 / NOM-024"
+      address: "Av. Universidad Médica 100, Torre Hospitalaria"
+      phone: "Tel. 55-0100-2026"
+      clues: "MSW0001"
+      primaryColor: "#1F4E79"
+      accentColor: "#0284c7"
+    }
+  )
+
+  doctor_upsert(
+    data: {
+      id: "doc_master_01"
+      tenantId: "mediswift-flagship"
+      nombre: "Dr. Roberto Mendoza Albarrán"
+      cedula: "8472910"
+      especialidad: "Cirugía General y Laparoscopía"
+      universidad: "UNAM - Facultad de Medicina"
+      email: "dr.mendoza@mediswift.mx"
+      telefono: "55-1234-5678"
+    }
+  )
+
+  patient_upsert(
+    data: {
+      id: "pat_ref_bujdud"
+      tenantId: "mediswift-flagship"
+      folio: "MDCXLS0042"
+      folioPrefijo: "MDCXLS"
+      folioNumero: "0042"
+      curp: "BUFA981014MDFRLR01"
+      nombreCompleto: "Arlette Dayanna Bujdud Flores"
+      apellidoPaterno: "Bujdud"
+      apellidoMaterno: "Flores"
+      nombres: "Arlette Dayanna"
+      edad: "1 año"
+      genero: "Femenino"
+      estado: "Ambulatorio"
+      esAmbulatorio: true
+      camaHabitacion: "Urgencias Obs 01"
+      aseguradoraNombre: "Quálitas Compañía de Seguros"
+      nPoliza: "POL-98421-2026"
+      nSiniestro: "SIN-440219"
+      activo: true
+      enPapelera: false
+    }
+  )
+
+  vitalSigns_insert(
+    data: {
+      id: "vs_init_01"
+      patientId: "pat_ref_bujdud"
+      pesoKg: 54.0
+      tallaCm: 162.0
+      imc: 20.57
+      presionArterial: "110/70"
+      frecuenciaCardiaca: 76
+      frecuenciaRespiratoria: 18
+      temperaturaC: 36.6
+      saturacionOxigeno: 98
+      registradoPor: "Enf. Silvia Méndez"
+    }
+  )
+
+  clinicalNote_insert(
+    data: {
+      id: "note_ref_01"
+      patientId: "pat_ref_bujdud"
+      doctorId: "doc_master_01"
+      tenantId: "mediswift-flagship"
+      tipoDoc: "nota_evolucion"
+      motivoConsulta: "Dolor abdominal en fosa ilíaca derecha de 12 horas de evolución"
+      padecimientoActual: "Paciente femenino de 1 año de edad acude acompañada de familiar por presentar dolor abdominal tipo cólico en fosa ilíaca derecha acompañado de febrícula."
+      exploracionFisica: "Abdomen blando, depresible, doloroso a la palpación profunda en punto de McBurney. Signo de Blumberg positivo."
+      diagnosticoPrincipal: "K35.8 - Apendicitis aguda no especificada"
+      codigoCie10: "K35.8"
+      planTratamiento: "Canalizar vía periférica con Solución Fisiológica 0.9% 1000ml para 8 horas. Antibioticoterapia profiláctica y valoración por cirugía general."
+      pronostico: "Reservado a evolución clínica y resolución quirúrgica."
+    }
+  )
+}

@@ -1,0 +1,136 @@
+# ==============================================================================
+# MediSwift Clinical Mutations (Type-Safe GraphQL for Web & Flutter)
+# ==============================================================================
+
+mutation UpsertPatient(
+  $id: String!
+  $tenantId: String!
+  $folio: String!
+  $folioPrefijo: String
+  $folioNumero: String
+  $curp: String
+  $nombreCompleto: String!
+  $apellidoPaterno: String
+  $apellidoMaterno: String
+  $nombres: String
+  $edad: String
+  $fechaNacimiento: Date
+  $genero: String
+  $estado: String
+  $esAmbulatorio: Boolean
+  $camaHabitacion: String
+  $aseguradoraNombre: String
+  $nPoliza: String
+  $nSiniestro: String
+) @auth(level: USER) {
+  patient_upsert(
+    data: {
+      id: $id
+      tenantId: $tenantId
+      folio: $folio
+      folioPrefijo: $folioPrefijo
+      folioNumero: $folioNumero
+      curp: $curp
+      nombreCompleto: $nombreCompleto
+      apellidoPaterno: $apellidoPaterno
+      apellidoMaterno: $apellidoMaterno
+      nombres: $nombres
+      edad: $edad
+      fechaNacimiento: $fechaNacimiento
+      genero: $genero
+      estado: $estado
+      esAmbulatorio: $esAmbulatorio
+      camaHabitacion: $camaHabitacion
+      aseguradoraNombre: $aseguradoraNombre
+      nPoliza: $nPoliza
+      nSiniestro: $nSiniestro
+      activo: true
+      enPapelera: false
+    }
+  )
+}
+
+mutation RecordVitalSigns(
+  $id: String!
+  $patientId: String!
+  $pesoKg: Float
+  $tallaCm: Float
+  $imc: Float
+  $presionArterial: String
+  $frecuenciaCardiaca: Int
+  $frecuenciaRespiratoria: Int
+  $temperaturaC: Float
+  $saturacionOxigeno: Int
+  $registradoPor: String
+) @auth(level: USER) {
+  vitalSigns_insert(
+    data: {
+      id: $id
+      patientId: $patientId
+      pesoKg: $pesoKg
+      tallaCm: $tallaCm
+      imc: $imc
+      presionArterial: $presionArterial
+      frecuenciaCardiaca: $frecuenciaCardiaca
+      frecuenciaRespiratoria: $frecuenciaRespiratoria
+      temperaturaC: $temperaturaC
+      saturacionOxigeno: $saturacionOxigeno
+      registradoPor: $registradoPor
+    }
+  )
+}
+
+mutation CreateClinicalNote(
+  $id: String!
+  $patientId: String!
+  $doctorId: String
+  $tenantId: String!
+  $tipoDoc: String!
+  $motivoConsulta: String
+  $padecimientoActual: String
+  $exploracionFisica: String
+  $diagnosticoPrincipal: String
+  $codigoCie10: String
+  $diagnosticosSecundarios: String
+  $planTratamiento: String
+  $pronostico: String
+) @auth(level: USER) {
+  clinicalNote_insert(
+    data: {
+      id: $id
+      patientId: $patientId
+      doctorId: $doctorId
+      tenantId: $tenantId
+      tipoDoc: $tipoDoc
+      motivoConsulta: $motivoConsulta
+      padecimientoActual: $padecimientoActual
+      exploracionFisica: $exploracionFisica
+      diagnosticoPrincipal: $diagnosticoPrincipal
+      codigoCie10: $codigoCie10
+      diagnosticosSecundarios: $diagnosticosSecundarios
+      planTratamiento: $planTratamiento
+      pronostico: $pronostico
+      version: 1
+    }
+  )
+}
+
+mutation SoftDeletePatient($id: String!) @auth(level: USER) {
+  patient_update(
+    key: { id: $id }
+    data: {
+      enPapelera: true
+      activo: false
+    }
+  )
+}
+
+mutation RestorePatientFromTrash($id: String!) @auth(level: USER) {
+  patient_update(
+    key: { id: $id }
+    data: {
+      enPapelera: false
+      activo: true
+    }
+  )
+}

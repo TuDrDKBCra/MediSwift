@@ -1,0 +1,148 @@
+# ==============================================================================
+# MediSwift Clinical Platform - Relational Data Model (Firebase SQL Connect)
+# Implements HIPAA & NOM-004/NOM-024 compliance on Cloud SQL for PostgreSQL.
+# ==============================================================================
+
+type Tenant @table {
+  id: String! @col(name: "tenant_id")
+  name: String!
+  shortName: String
+  tagline: String
+  logoUrl: String
+  address: String
+  phone: String
+  clues: String
+  primaryColor: String
+  accentColor: String
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Doctor @table {
+  id: String! @col(name: "doctor_id")
+  tenantId: String!
+  tenant: Tenant!
+  nombre: String!
+  cedula: String!
+  especialidad: String
+  universidad: String
+  email: String
+  telefono: String
+  firmaDigitalUrl: String
+  activo: Boolean! @default(value: true)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Patient @table {
+  id: String! @col(name: "patient_id")
+  tenantId: String!
+  tenant: Tenant!
+  folio: String!
+  folioPrefijo: String
+  folioNumero: String
+  curp: String
+  nombreCompleto: String!
+  apellidoPaterno: String
+  apellidoMaterno: String
+  nombres: String
+  edad: String
+  fechaNacimiento: Date
+  genero: String
+  estado: String! @default(value: "Ambulatorio")
+  esAmbulatorio: Boolean! @default(value: true)
+  camaHabitacion: String
+  aseguradoraNombre: String
+  nPoliza: String
+  nSiniestro: String
+  fechaIngreso: Timestamp! @default(expr: "request.time")
+  activo: Boolean! @default(value: true)
+  enPapelera: Boolean! @default(value: false)
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type VitalSigns @table {
+  id: String! @col(name: "vital_signs_id")
+  patientId: String!
+  patient: Patient!
+  pesoKg: Float
+  tallaCm: Float
+  imc: Float
+  presionArterial: String
+  frecuenciaCardiaca: Int
+  frecuenciaRespiratoria: Int
+  temperaturaC: Float
+  saturacionOxigeno: Int
+  registradoPor: String
+  fechaToma: Timestamp! @default(expr: "request.time")
+}
+
+type ClinicalNote @table {
+  id: String! @col(name: "clinical_note_id")
+  patientId: String!
+  patient: Patient!
+  doctorId: String
+  doctor: Doctor
+  tenantId: String!
+  tenant: Tenant!
+  tipoDoc: String! # nota_evolucion, historia_clinica, interconsulta, resumen_medico
+  fechaElaboracion: Timestamp! @default(expr: "request.time")
+  motivoConsulta: String
+  padecimientoActual: String
+  exploracionFisica: String
+  diagnosticoPrincipal: String
+  codigoCie10: String
+  diagnosticosSecundarios: String
+  planTratamiento: String
+  pronostico: String
+  estudiosAuxiliares: String
+  interrogatorioSistemas: String
+  antecedentesHeredofamiliares: String
+  antecedentesPatologicos: String
+  antecedentesNoPatologicos: String
+  esInmutable: Boolean! @default(value: false)
+  lockedAt: Timestamp
+  version: Int! @default(value: 1)
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Prescription @table {
+  id: String! @col(name: "prescription_id")
+  patientId: String!
+  patient: Patient!
+  doctorId: String!
+  doctor: Doctor!
+  clinicalNoteId: String
+  fechaEmision: Timestamp! @default(expr: "request.time")
+  indicacionesGenerales: String
+  diagnosticoResumen: String
+  folioReceta: String
+  activo: Boolean! @default(value: true)
+}
+
+type PrescriptionItem @table {
+  id: String! @col(name: "item_id")
+  prescriptionId: String!
+  prescription: Prescription!
+  medicamento: String!
+  concentracion: String
+  formaFarmaceutica: String
+  dosis: String!
+  viaAdministracion: String!
+  frecuencia: String!
+  duracionDias: Int
+  instruccionesAdicionales: String
+}
+
+type Insurer @table {
+  id: String! @col(name: "insurer_id")
+  tenantId: String!
+  tenant: Tenant!
+  nombre: String!
+  alias: String
+  colorHex: String
+  plantillaPdfUrl: String
+  tieneAcroForm: Boolean! @default(value: false)
+  activo: Boolean! @default(value: true)
+}

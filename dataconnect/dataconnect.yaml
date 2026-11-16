@@ -1,0 +1,12 @@
+# Firebase SQL Connect (Data Connect) Configuration for MediSwift Clinical Platform
+specVersion: 'v1alpha'
+serviceId: 'mediswift-dataconnect'
+location: 'us-central1'
+schema:
+  source: './schema'
+  datasource:
+    postgresql:
+      database: 'mediswift_clinical_db'
+      cloudSql:
+        instanceId: 'mediswift-postgres-instance'
+connectorDirs: ['./connector']

@@ -1,0 +1,9 @@
+connectorId: 'mediswift-client'
+generate:
+  javascriptSdk:
+    outputDir: '../src/generated/dataconnect'
+    package: '@mediswift/dataconnect-sdk'
+    packageJsonDir: '../'
+  dartSdk:
+    outputDir: '../flutter_mediswift/lib/core/data_connect'
+    package: 'mediswift_data_connect'

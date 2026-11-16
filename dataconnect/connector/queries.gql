@@ -1,0 +1,127 @@
+# ==============================================================================
+# MediSwift Clinical Queries (Type-Safe GraphQL for Web & Flutter)
+# ==============================================================================
+
+query ListActivePatientsByTenant($tenantId: String!) @auth(level: USER) {
+  patients(
+    where: {
+      tenantId: { eq: $tenantId }
+      activo: { eq: true }
+      enPapelera: { eq: false }
+    }
+    orderBy: [{ fechaIngreso: DESC }]
+  ) {
+    id
+    folio
+    folioPrefijo
+    folioNumero
+    curp
+    nombreCompleto
+    apellidoPaterno
+    apellidoMaterno
+    nombres
+    edad
+    genero
+    estado
+    esAmbulatorio
+    camaHabitacion
+    aseguradoraNombre
+    nPoliza
+    nSiniestro
+    fechaIngreso
+  }
+}
+
+query GetPatientClinicalHistory($patientId: String!) @auth(level: USER) {
+  patient(key: { id: $patientId }) {
+    id
+    tenantId
+    folio
+    curp
+    nombreCompleto
+    apellidoPaterno
+    apellidoMaterno
+    nombres
+    edad
+    fechaNacimiento
+    genero
+    estado
+    esAmbulatorio
+    camaHabitacion
+    aseguradoraNombre
+    nPoliza
+    nSiniestro
+    fechaIngreso
+    clinicalNotes_on_patient(orderBy: [{ fechaElaboracion: DESC }]) {
+      id
+      tipoDoc
+      fechaElaboracion
+      motivoConsulta
+      padecimientoActual
+      exploracionFisica
+      diagnosticoPrincipal
+      codigoCie10
+      diagnosticosSecundarios
+      planTratamiento
+      pronostico
+      doctor {
+        id
+        nombre
+        cedula
+        especialidad
+      }
+    }
+    vitalSigns_on_patient(orderBy: [{ fechaToma: DESC }], limit: 5) {
+      id
+      pesoKg
+      tallaCm
+      imc
+      presionArterial
+      frecuenciaCardiaca
+      frecuenciaRespiratoria
+      temperaturaC
+      saturacionOxigeno
+      fechaToma
+    }
+  }
+}
+
+query GetLatestVitalSigns($patientId: String!) @auth(level: USER) {
+  vitalSigns(
+    where: { patientId: { eq: $patientId } }
+    orderBy: [{ fechaToma: DESC }]
+    limit: 1
+  ) {
+    id
+    pesoKg
+    tallaCm
+    imc
+    presionArterial
+    frecuenciaCardiaca
+    frecuenciaRespiratoria
+    temperaturaC
+    saturacionOxigeno
+    fechaToma
+  }
+}
+
+query ListDoctors($tenantId: String!) @auth(level: USER) {
+  doctors(where: { tenantId: { eq: $tenantId }, activo: { eq: true } }) {
+    id
+    nombre
+    cedula
+    especialidad
+    universidad
+  }
+}
+
+query ListInsurers($tenantId: String!) @auth(level: USER) {
+  insurers(where: { tenantId: { eq: $tenantId }, activo: { eq: true } }) {
+    id
+    nombre
+    alias
+    colorHex
+    plantillaPdfUrl
+    tieneAcroForm
+  }
+}
