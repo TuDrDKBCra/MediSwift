@@ -399,6 +399,26 @@ export default function App() {
       setSessionIdentity(next);
       try {
         sessionStorage.setItem(IDENTITY_KEY, JSON.stringify(next));
+        localStorage.setItem(
+          'ache_swift_active_doctor',
+          JSON.stringify({
+            nombre: staffNombre,
+            cedula: cedulaProfesional || '',
+            especialidad: especialidad || '',
+            area: area || '',
+          }),
+        );
+        const bc = new BroadcastChannel('ache_swift_channel');
+        bc.postMessage({
+          type: 'DOCTOR_TURN_CHANGED',
+          doctor: {
+            nombre: staffNombre,
+            cedula: cedulaProfesional || '',
+            especialidad: especialidad || '',
+            area: area || '',
+          },
+        });
+        bc.close();
       } catch {}
       setShowIdentityModal(false);
       triggerNotification(`Identidad de turno activa: ${staffNombre}`);
@@ -410,9 +430,16 @@ export default function App() {
     setSessionIdentity(null);
     try {
       sessionStorage.removeItem(IDENTITY_KEY);
+      localStorage.removeItem('ache_swift_active_doctor');
+      const bc = new BroadcastChannel('ache_swift_channel');
+      bc.postMessage({
+        type: 'DOCTOR_TURN_CLEARED',
+        titular: profile?.nombre || '',
+      });
+      bc.close();
     } catch {}
     triggerNotification('Se restableció la identidad a la cuenta titular');
-  }, [triggerNotification]);
+  }, [profile?.nombre, triggerNotification]);
 
   const handleChangeIdentity = useCallback(() => {
     modals.setShowAccountSettings(false);
@@ -692,6 +719,10 @@ export default function App() {
           allowedSections={allowedSections}
           profile={uiProfile!}
           identity={sessionIdentity}
+          staff={staff}
+          onSelectIdentity={handleSelectIdentity}
+          onClearIdentity={handleClearIdentity}
+          onChangeIdentity={handleChangeIdentity}
           unreadMessages={unreadCount}
           pharmacyPending={pharmacyPending}
           isAdminAccount={isAdminAccount}
@@ -791,6 +822,11 @@ export default function App() {
             roleSim={roleSim}
             theme={theme}
             isDark={isDark}
+            identity={sessionIdentity}
+            staff={staff}
+            onSelectIdentity={handleSelectIdentity}
+            onClearIdentity={handleClearIdentity}
+            onChangeIdentity={handleChangeIdentity}
             activeSegurosTab={activeSegurosTab}
             onSegurosTabChange={handleSegurosTabChange}
             patients={patients}

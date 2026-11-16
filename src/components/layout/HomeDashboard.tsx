@@ -3,11 +3,13 @@ import type { LucideIcon } from 'lucide-react';
 import type { Patient, Theme, Med } from '../../types';
 import type { PharmacyRequest } from '../../types/pharmacy';
 import type { AppSection } from '../../constants/navigation';
+import type { SessionIdentity } from '../../types/comms';
+import type { StaffMember } from '../../types/staff';
 import { ROLE_LABELS } from '../../constants/permissions';
 import { patientOperationalCensus, CENSUS_LABELS, nextWaitingPatient } from '../../utils/operationalCensus';
 import { useBedContext } from '../../contexts/BedContext';
 import type { UserRole } from '../../types/auth';
-import { Users, ArrowRight, Clock, Heart, Stethoscope, Activity, NAV_ICONS } from '../../constants/icons';
+import { Users, User, ArrowRight, Clock, Heart, Stethoscope, Activity, NAV_ICONS } from '../../constants/icons';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { HomeDailyItinerary } from './HomeDailyItinerary';
 import { localDateISO } from '../../utils/datetime';
@@ -23,6 +25,17 @@ interface Props {
   isDark: boolean;
   role: UserRole;
   displayName: string;
+  identity?: SessionIdentity | null;
+  staff?: StaffMember[];
+  onSelectIdentity?: (
+    staffId: string,
+    staffNombre: string,
+    area?: string,
+    cedulaProfesional?: string,
+    especialidad?: string,
+  ) => void;
+  onClearIdentity?: () => void;
+  onChangeIdentity?: () => void;
   patients: Patient[];
   allowedSections: AppSection[];
   pharmacyPending?: number;
@@ -39,6 +52,11 @@ export function HomeDashboard({
   isDark,
   role,
   displayName,
+  identity,
+  staff = [],
+  onSelectIdentity,
+  onClearIdentity,
+  onChangeIdentity,
   patients,
   allowedSections,
   pharmacyPending = 0,
@@ -176,6 +194,57 @@ export function HomeDashboard({
           <span>Modo {deviceProfile.label}</span>
         </div>
       </header>
+
+      {/* Barra de Identidad de Turno en Inicio Móvil / Desktop */}
+      <div className={`p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+        identity
+          ? 'bg-emerald-950/20 border-emerald-500/40 text-emerald-200'
+          : `${theme.panel} ${theme.border}`
+      }`}>
+        <div className="flex items-center gap-2 min-w-0">
+          <div className={`p-1.5 rounded-lg shrink-0 ${identity ? 'bg-emerald-500/20 text-emerald-400' : 'bg-mdc-blue/10 text-mdc-blue dark:text-sky-400'}`}>
+            <User className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.muted}`}>
+                {identity ? 'Médico de turno activo' : 'Identidad en estación'}
+              </span>
+              {identity && (
+                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">
+                  Subcuenta
+                </span>
+              )}
+            </div>
+            <p className={`text-xs font-extrabold truncate ${theme.text}`}>
+              {identity?.staffNombre || displayName}
+              {identity?.especialidad ? ` · ${identity.especialidad}` : ''}
+              {identity?.cedulaProfesional ? ` · Céd: ${identity.cedulaProfesional}` : ''}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onChangeIdentity && (
+            <button
+              type="button"
+              onClick={onChangeIdentity}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-mdc-blue hover:bg-mdc-blue/90 text-white shadow-xs transition cursor-pointer min-h-[36px]"
+            >
+              Cambiar Turno
+            </button>
+          )}
+          {identity && onClearIdentity && (
+            <button
+              type="button"
+              onClick={onClearIdentity}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition cursor-pointer min-h-[36px]"
+            >
+              Restablecer
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Tarjetas de Acción Rápida SaaS */}
       {quickActions.length > 0 && (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ThemeMode } from '../hooks/useThemeMode';
 import type { UserProfile } from '../types/auth';
 import type { SessionIdentity } from '../types/comms';
+import type { StaffMember } from '../types/staff';
 import { ROLE_LABELS } from '../constants/permissions';
 import { APP_SECTIONS, SECONDARY_NAV, type AppSection } from '../constants/navigation';
 import {
@@ -18,6 +19,8 @@ import {
   Download,
   SlidersHorizontal,
   Building2,
+  Stethoscope,
+  RotateCcw,
 } from '../constants/icons';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { ThemeToggle } from './ThemeToggle';
@@ -30,6 +33,16 @@ import { useFocusTrap } from '../hooks/useFocusTrap';
 interface Props {
   profile: UserProfile;
   identity: SessionIdentity | null;
+  staff?: StaffMember[];
+  onSelectIdentity?: (
+    staffId: string,
+    staffNombre: string,
+    area?: string,
+    cedulaProfesional?: string,
+    especialidad?: string,
+  ) => void;
+  onClearIdentity?: () => void;
+  onChangeIdentity?: () => void;
   themeMode: ThemeMode;
   canOpenAppearance?: boolean;
   canOpenGeneralSettings?: boolean;
@@ -54,6 +67,10 @@ interface Props {
 export function UserAccountMenu({
   profile,
   identity,
+  staff = [],
+  onSelectIdentity,
+  onClearIdentity,
+  onChangeIdentity,
   themeMode,
   canOpenAppearance,
   canOpenGeneralSettings,
@@ -156,6 +173,97 @@ export function UserAccountMenu({
             <p className="font-semibold truncate">{displayName}</p>
             <p className="text-[10px] text-cyan-300">{ROLE_LABELS[profile.role]}</p>
             {identity?.area && <p className="text-[10px] text-slate-300 mt-0.5">{identity.area}</p>}
+          </div>
+
+          {/* Identidad de Turno en el menú de cuenta */}
+          <div className="p-3 border-b border-slate-600 bg-slate-900/50 space-y-2">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Personal en Turno
+              </span>
+              {identity ? (
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">
+                  Subcuenta activa
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/20 text-sky-300">
+                  Titular
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-bold text-white truncate">
+              {identity?.staffNombre || profile.nombre}
+            </p>
+            {identity?.especialidad && (
+              <p className="text-[10px] text-cyan-300 truncate">
+                {identity.especialidad}
+                {identity.cedulaProfesional ? ` · Céd: ${identity.cedulaProfesional}` : ''}
+              </p>
+            )}
+
+            {/* Subcuentas rápidas de guardia (1 clic) */}
+            {staff && staff.filter((s) => s.activo).length > 0 && (
+              <div className="pt-1 space-y-1">
+                <span className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold block">
+                  Cambio rápido de guardia:
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {staff
+                    .filter((s) => s.activo)
+                    .slice(0, 4)
+                    .map((m) => {
+                      const isCur = identity?.staffId === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            if (onSelectIdentity) {
+                              const area = m.area || (m.areasAsignadas && m.areasAsignadas[0]) || undefined;
+                              onSelectIdentity(m.id, m.nombre, area, m.cedulaProfesional, m.especialidad);
+                            }
+                            close();
+                          }}
+                          className={`px-2 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer truncate max-w-[120px] ${
+                            isCur
+                              ? 'bg-emerald-600 text-white border-emerald-500'
+                              : 'bg-slate-700/60 hover:bg-slate-700 border-slate-600 text-slate-200'
+                          }`}
+                        >
+                          {m.nombre.split(' ')[0]}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-700/60">
+              {onChangeIdentity && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    onChangeIdentity();
+                  }}
+                  className="flex-1 px-2 py-1 rounded-lg bg-mdc-blue hover:bg-mdc-blue/90 text-white text-[11px] font-bold transition text-center"
+                >
+                  Cambiar turno
+                </button>
+              )}
+              {identity && onClearIdentity && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    onClearIdentity();
+                  }}
+                  className="px-2 py-1 rounded-lg border border-slate-500 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold transition"
+                >
+                  Titular
+                </button>
+              )}
+            </div>
           </div>
 
           <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Cuenta</p>

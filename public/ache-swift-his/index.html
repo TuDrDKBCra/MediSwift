@@ -7775,12 +7775,12 @@ function irADocumentoActivo() {
   }
 }
 
-function irARecepcion() {
+function irARecepcion(silent) {
   try { cerrarConfigNube(); } catch (e) {}
   try { cerrarPublicar(); } catch (e) {}
   try { cerrarNuevoDocumento(); } catch (e) {}
   if (setAppView('recepcion')) {
-    toast('Perfil Recepción · documentos publicados');
+    if (!silent) toast('Perfil Recepción · documentos publicados');
     try { if (typeof startColaListenerIfNeeded === 'function') startColaListenerIfNeeded(); } catch (e) {}
     try { renderColaRecepcion(); } catch (e) {};
   }
@@ -8435,6 +8435,21 @@ function getMedicoSesion() {
       }
     }
   } catch (e) {}
+
+  // Médico de turno si viene sincronizado desde MediSwift
+  if (!data.med_nombre) {
+    try {
+      const rawDoc = localStorage.getItem('ache_swift_active_doctor');
+      if (rawDoc) {
+        const docObj = JSON.parse(rawDoc);
+        if (docObj && docObj.nombre) {
+          data.med_nombre = docObj.nombre;
+          if (docObj.cedula && !data.med_cedula) data.med_cedula = docObj.cedula;
+          if (docObj.especialidad && !data.med_caracter) data.med_caracter = docObj.especialidad;
+        }
+      }
+    } catch(eDoc) {}
+  }
   const g = (n) => {
     const el = document.querySelector('#print-area [name="' + n + '"]') || document.querySelector('[name="' + n + '"]');
     const v = el ? (el.value || '').trim() : '';
@@ -15629,7 +15644,14 @@ ${signBlock}
 
     function applyRouteFromHash() {
       const hash = window.location.hash || '';
-      if (!hash || hash === '#') return;
+      if (!hash || hash === '#' || hash === '#/') {
+        if (typeof irARecepcion === 'function') {
+          irARecepcion(true);
+        } else if (typeof setAppView === 'function') {
+          setAppView('recepcion', { force: true });
+        }
+        return;
+      }
       isNavigatingFromHash = true;
 
       try {
@@ -19957,6 +19979,43 @@ function initMediSwiftBridge() {
           const activeCid = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : '';
           if (msg.tenantId && activeCid && msg.tenantId !== activeCid) return;
           cargarPayloadMediSwift(msg.payload, { silent: true, source: 'broadcast' });
+        }
+        if (msg && msg.type === 'DOCTOR_TURN_CHANGED' && msg.doctor) {
+          try {
+            localStorage.setItem('ache_swift_active_doctor', JSON.stringify(msg.doctor));
+            const medNom = document.querySelector('[name="med_nombre"]');
+            if (medNom && !medNom.value.trim()) {
+              medNom.value = msg.doctor.nombre || '';
+              medNom.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          } catch (e) {}
+        }
+        if (msg && msg.type === 'DOCTOR_TURN_CLEARED') {
+          try {
+            localStorage.removeItem('ache_swift_active_doctor');
+          } catch (e) {}
+        }
+      };
+    } catch (e) {}
+
+    try {
+      const legacyBc = new BroadcastChannel('ache_swift_channel');
+      legacyBc.onmessage = (event) => {
+        const msg = event.data;
+        if (msg && msg.type === 'DOCTOR_TURN_CHANGED' && msg.doctor) {
+          try {
+            localStorage.setItem('ache_swift_active_doctor', JSON.stringify(msg.doctor));
+            const medNom = document.querySelector('[name="med_nombre"]');
+            if (medNom && !medNom.value.trim()) {
+              medNom.value = msg.doctor.nombre || '';
+              medNom.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          } catch (e) {}
+        }
+        if (msg && msg.type === 'DOCTOR_TURN_CLEARED') {
+          try {
+            localStorage.removeItem('ache_swift_active_doctor');
+          } catch (e) {}
         }
       };
     } catch (e) {}

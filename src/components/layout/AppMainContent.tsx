@@ -7,7 +7,8 @@ import type {
 } from '../../types';
 import type { ServicePrice } from '../../types/settings';
 import type { PharmacyRequest, PharmacyRequestItem } from '../../types/pharmacy';
-import type { PresenceRecord, ChatMessage, Announcement } from '../../types/comms';
+import type { PresenceRecord, ChatMessage, Announcement, SessionIdentity } from '../../types/comms';
+import type { StaffMember } from '../../types/staff';
 import type { ClinicalTabId } from '../../types/auth';
 import type { AppNavigationState } from '../../hooks/useAppNavigation';
 import type { RoleSimulationState } from '../../hooks/useRoleSimulation';
@@ -118,6 +119,17 @@ export interface AppMainContentProps {
   threadWith: (peerUid: string) => ChatMessage[];
   unreadByPeer: (peerUid: string) => number;
   unreadMessages: number;
+  identity?: SessionIdentity | null;
+  staff?: StaffMember[];
+  onSelectIdentity?: (
+    staffId: string,
+    staffNombre: string,
+    area?: string,
+    cedulaProfesional?: string,
+    especialidad?: string,
+  ) => void;
+  onClearIdentity?: () => void;
+  onChangeIdentity?: () => void;
   announcements: Announcement[];
   onSelectPatientFromReports: (id: string) => void;
   onEditDemographics: () => void;
@@ -164,6 +176,11 @@ export function AppMainContent({
   threadWith,
   unreadByPeer,
   unreadMessages,
+  identity,
+  staff,
+  onSelectIdentity,
+  onClearIdentity,
+  onChangeIdentity,
   announcements,
   onSelectPatientFromReports,
   onEditDemographics,
@@ -309,6 +326,11 @@ export function AppMainContent({
               isDark={isDark}
               role={effectiveRole ?? 'recepcionista'}
               displayName={senderName}
+              identity={identity}
+              staff={staff}
+              onSelectIdentity={onSelectIdentity}
+              onClearIdentity={onClearIdentity}
+              onChangeIdentity={onChangeIdentity}
               patients={patients}
               allowedSections={allowedSections}
               pharmacyPending={pharmacyPending}

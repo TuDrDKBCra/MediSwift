@@ -4,6 +4,7 @@ import type { ThemeMode } from '../../hooks/useThemeMode';
 import type { AppSection } from '../../constants/navigation';
 import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
+import type { StaffMember } from '../../types/staff';
 import { BrandLogo } from '../BrandLogo';
 import { Plus, Eye } from '../../constants/icons';
 import { UserAccountMenu } from '../UserAccountMenu';
@@ -18,7 +19,7 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 import { Search } from '../../constants/icons';
-import { ShieldCheck, ChevronDown, Check, Building2, Crown, Building, Cloud, HardDrive, Smartphone, Tablet, Monitor } from 'lucide-react';
+import { ShieldCheck, ChevronDown, Check, Building2, Crown, Building, Cloud, HardDrive, Smartphone, Tablet, Monitor, User, Stethoscope, RotateCcw } from 'lucide-react';
 import { ThemeToggle } from '../ThemeToggle';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 
@@ -31,6 +32,16 @@ interface Props {
   allowedSections: AppSection[];
   profile: UserProfile;
   identity: SessionIdentity | null;
+  staff?: StaffMember[];
+  onSelectIdentity?: (
+    staffId: string,
+    staffNombre: string,
+    area?: string,
+    cedulaProfesional?: string,
+    especialidad?: string,
+  ) => void;
+  onClearIdentity?: () => void;
+  onChangeIdentity?: () => void;
   unreadMessages?: number;
   pharmacyPending?: number;
   isAdminAccount?: boolean;
@@ -80,6 +91,10 @@ export function Header({
   allowedSections,
   profile,
   identity,
+  staff = [],
+  onSelectIdentity,
+  onClearIdentity,
+  onChangeIdentity,
   unreadMessages = 0,
   pharmacyPending: _pharmacyPending = 0,
   isAdminAccount = false,
@@ -124,8 +139,10 @@ export function Header({
   const device = useDeviceProfile();
   const [tenantMenuOpen, setTenantMenuOpen] = useState(false);
   const tenantMenuRef = useRef<HTMLDivElement>(null);
+  const [identityMenuOpen, setIdentityMenuOpen] = useState(false);
+  const identityMenuRef = useRef<HTMLDivElement>(null);
 
-  // Cerrar selector al hacer clic fuera
+  // Cerrar selector de sede al hacer clic fuera
   useEffect(() => {
     if (!tenantMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -136,6 +153,18 @@ export function Header({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [tenantMenuOpen]);
+
+  // Cerrar selector de identidad al hacer clic fuera
+  useEffect(() => {
+    if (!identityMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (identityMenuRef.current && !identityMenuRef.current.contains(e.target as Node)) {
+        setIdentityMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [identityMenuOpen]);
 
   const institutionName = (activeTenant.isNeutral
     ? activeTenant.name
@@ -532,9 +561,160 @@ export function Header({
           />
         </div>
 
+        {/* Conmutador interactivo de Identidad de Turno en Cabecera */}
+        <div className="relative flex items-center shrink-0" ref={identityMenuRef}>
+          <button
+            type="button"
+            onClick={() => setIdentityMenuOpen((v) => !v)}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition min-h-[44px] cursor-pointer shadow-xs ${
+              identity
+                ? 'bg-emerald-950/70 border-emerald-500/70 text-emerald-200 hover:bg-emerald-900/70'
+                : 'bg-white/10 hover:bg-white/15 text-slate-200 border-white/15'
+            }`}
+            aria-expanded={identityMenuOpen}
+            aria-haspopup="menu"
+            title={identity ? `Turno activo: ${identity.staffNombre}` : `Turno: Cuenta titular (${profile.nombre})`}
+          >
+            <div className="relative shrink-0">
+              <User className={`w-4 h-4 ${identity ? 'text-emerald-400' : 'text-cyan-300'}`} />
+              <span
+                className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-slate-900 ${
+                  identity ? 'bg-emerald-400 animate-pulse' : 'bg-sky-400'
+                }`}
+              />
+            </div>
+            <div className="hidden sm:flex flex-col text-left leading-tight max-w-[110px] md:max-w-[150px]">
+              <span className="text-[9px] uppercase tracking-wider text-slate-400 font-extrabold truncate">
+                {identity ? 'En turno' : 'Turno'}
+              </span>
+              <span className="truncate text-xs font-bold text-white">
+                {identity?.staffNombre || profile.nombre}
+              </span>
+            </div>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-0.5" />
+          </button>
+
+          {/* Menú flotante de Identidad de Turno */}
+          {identityMenuOpen && (
+            <div
+              className="absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur-md shadow-2xl p-3 text-xs text-slate-100 animate-in fade-in zoom-in-95 duration-100 space-y-3"
+              role="menu"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Identidad en Estación
+                </span>
+                {identity ? (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
+                    Subcuenta Activa
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">
+                    Cuenta Titular
+                  </span>
+                )}
+              </div>
+
+              {/* Ficha del operador actual */}
+              <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-1">
+                <p className="text-sm font-bold text-white">
+                  {identity?.staffNombre || profile.nombre}
+                </p>
+                <p className="text-[11px] text-cyan-300 font-medium">
+                  {identity?.especialidad || (identity ? 'Personal de Turno' : ROLE_LABELS[profile.role])}
+                  {identity?.cedulaProfesional ? ` · Céd: ${identity.cedulaProfesional}` : ''}
+                </p>
+                {identity?.area && (
+                  <p className="text-[10px] text-slate-400">Área: {identity.area}</p>
+                )}
+              </div>
+
+              {/* Lista rápida de médicos/personal para cambiar con 1 clic */}
+              {staff && staff.filter((s) => s.activo).length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Cambiar a médico de guardia
+                  </span>
+                  <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                    {staff
+                      .filter((s) => s.activo)
+                      .slice(0, 6)
+                      .map((member) => {
+                        const isCurrent = identity?.staffId === member.id;
+                        return (
+                          <button
+                            key={member.id}
+                            type="button"
+                            onClick={() => {
+                              if (onSelectIdentity) {
+                                const area = member.area || (member.areasAsignadas && member.areasAsignadas[0]) || undefined;
+                                onSelectIdentity(member.id, member.nombre, area, member.cedulaProfesional, member.especialidad);
+                              }
+                              setIdentityMenuOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between p-2 rounded-xl text-left transition cursor-pointer ${
+                              isCurrent
+                                ? 'bg-mdc-blue/30 text-sky-200 border border-mdc-blue/50'
+                                : 'bg-slate-800/50 hover:bg-slate-700/60 text-slate-200'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="font-semibold text-xs truncate">{member.nombre}</p>
+                              <p className="text-[10px] text-slate-400 truncate">
+                                {[member.especialidad, member.cedulaProfesional ? `Céd: ${member.cedulaProfesional}` : '']
+                                  .filter(Boolean)
+                                  .join(' · ') || member.rol}
+                              </p>
+                            </div>
+                            {isCurrent && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 ml-1.5" />}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
+              {/* Acciones */}
+              <div className="pt-2 border-t border-slate-800 flex flex-col gap-1.5">
+                {onChangeIdentity && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIdentityMenuOpen(false);
+                      onChangeIdentity();
+                    }}
+                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white font-bold text-xs shadow-xs transition cursor-pointer min-h-[38px]"
+                  >
+                    <User className="w-3.5 h-3.5" />
+                    <span>Ver directorio de personal completo</span>
+                  </button>
+                )}
+
+                {identity && onClearIdentity && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIdentityMenuOpen(false);
+                      onClearIdentity();
+                    }}
+                    className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-600 hover:bg-slate-800 text-slate-300 font-semibold text-xs transition cursor-pointer min-h-[38px]"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Volver a cuenta titular ({profile.nombre})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         <UserAccountMenu
           profile={profile}
           identity={identity}
+          staff={staff}
+          onSelectIdentity={onSelectIdentity}
+          onClearIdentity={onClearIdentity}
+          onChangeIdentity={onChangeIdentity}
           themeMode={themeMode}
           onToggleTheme={onToggleTheme}
           onSetThemeMode={onSetThemeMode}
