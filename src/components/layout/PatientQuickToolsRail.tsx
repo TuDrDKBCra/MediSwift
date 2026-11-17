@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { OverlayPortal } from '../ui/OverlayPortal';
@@ -10,13 +10,11 @@ import {
   Menu,
   Printer,
   Shield,
-  ChevronRight,
-  ChevronLeft,
   Pencil,
   Trash2,
   X,
 } from '../../constants/icons';
-import { Check } from 'lucide-react';
+import { Check, Pin, PinOff } from 'lucide-react';
 import { ClinicalCalculatorsModal } from '../clinical/ClinicalCalculatorsModal';
 import { openPatientWristbandPrint } from '../../utils/wristbandPrint';
 import { useBedContext } from '../../contexts/BedContext';
@@ -53,11 +51,44 @@ export function PatientQuickToolsRail({
   useExclusiveOverlay('clinical-tools-mobile', mobileOpen, closeMobile);
   useFocusTrap(mobileOpen, toolsPanelRef, { onEscape: closeMobile });
 
+  const [isHovered, setIsHovered] = useState(false);
+  const [canHoverDesktop, setCanHoverDesktop] = useState(true);
+  const leaveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1024px)');
+    const sync = () => setCanHoverDesktop(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const handleHoverEnter = () => {
+    if (!canHoverDesktop || !collapsed) return;
+    if (leaveTimerRef.current) {
+      window.clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+    setIsHovered(true);
+  };
+
+  const handleHoverLeave = () => {
+    if (!canHoverDesktop) return;
+    if (leaveTimerRef.current) window.clearTimeout(leaveTimerRef.current);
+    leaveTimerRef.current = window.setTimeout(() => {
+      setIsHovered(false);
+    }, 200);
+  };
+
   const toggleCollapsed = () => {
     if (onToggleCollapsed) {
       onToggleCollapsed();
     }
+    setIsHovered(false);
   };
+
+  const isPinned = !collapsed;
+  const showFullDesktop = isPinned || isHovered;
 
   const [calculatorsOpen, setCalculatorsOpen] = useState(false);
   const [showBedModal, setShowBedModal] = useState(false);
@@ -88,17 +119,17 @@ export function PatientQuickToolsRail({
     }
   };
 
-  const railShell = `flex flex-col shrink-0 border-l transition-all duration-200 select-none z-10 min-h-0 ${
-        isDark ? 'bg-[#0a1829] border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
-      } ${collapsed ? 'w-12' : 'w-44 xl:w-52'}`;
+  const railShell = `flex flex-col border-l transition-all duration-200 select-none min-h-0 h-full ${
+    isDark ? 'bg-[#0a1829] border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-800'
+  } ${showFullDesktop ? 'w-52 shadow-2xl' : 'w-12'}`;
 
   return (
     <>
-      {/* Phone/tablet: herramientas alcanzables sin robar canvas (no Widgets FAB) */}
+      {/* Phone/tablet: herramientas alcanzables sin robar canvas */}
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed right-3 z-[50] min-h-[48px] min-w-[48px] rounded-full bg-mdc-navy text-white shadow-xl border border-cyan-400/40 flex items-center justify-center touch-manipulation"
+        className="lg:hidden fixed right-3 z-[50] min-h-[48px] min-w-[48px] rounded-full bg-mdc-navy text-white shadow-xl border border-cyan-400/40 flex items-center justify-center touch-manipulation cursor-pointer"
         style={{ bottom: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))' }}
         aria-label="Abrir herramientas del paciente"
         title="Herramientas clínicas"
@@ -107,41 +138,55 @@ export function PatientQuickToolsRail({
       </button>
 
       <OverlayPortal open={mobileOpen}>
-        <div className="lg:hidden fixed inset-0 z-[75] flex flex-col justify-end" role="dialog" aria-modal="true" aria-labelledby="tools-sheet-title">
+        <div className="lg:hidden fixed inset-0 z-[75] flex justify-end" role="dialog" aria-modal="true" aria-labelledby="tools-sheet-title">
           <button
             type="button"
-            className="absolute inset-0 bg-black/50"
+            className="fixed inset-0 bg-black/55 backdrop-blur-xs"
             aria-label="Cerrar herramientas"
             onClick={closeMobile}
           />
           <div
             ref={toolsPanelRef}
             tabIndex={-1}
-            className={`relative z-10 max-h-[min(70vh,calc(100dvh-5rem))] min-h-0 overflow-y-auto overscroll-contain rounded-t-2xl border-t shadow-2xl p-3 pb-[max(1rem,env(safe-area-inset-bottom))] ${
+            className={`relative z-10 w-72 max-w-[85vw] h-full max-h-[100dvh] flex flex-col border-l shadow-2xl p-3 pb-[max(1rem,env(safe-area-inset-bottom))] animate-in slide-in-from-right duration-200 ${
               isDark ? 'bg-[#0a1829] border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-800'
             }`}
           >
-            <div className="flex items-center justify-between mb-2 px-1 shrink-0">
-              <span id="tools-sheet-title" className="text-[10px] font-black uppercase tracking-widest text-teal-400">Herramientas</span>
+            <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-200 dark:border-slate-700/60 px-1 shrink-0">
+              <span id="tools-sheet-title" className="text-[11px] font-black uppercase tracking-widest text-teal-500">Herramientas</span>
               <button
                 type="button"
                 onClick={closeMobile}
-                className="p-2 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-white/10"
+                className="p-2 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-200/40 dark:hover:bg-white/10 cursor-pointer"
                 aria-label="Cerrar"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="space-y-1.5">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pr-0.5">
               <button
                 type="button"
                 onClick={() => {
                   closeMobile();
                   setShowBedModal(true);
                 }}
-                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation"
+                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation cursor-pointer"
               >
-                <Bed className="w-4 h-4" /> Asignar / gestionar cama
+                <Bed className="w-4 h-4 shrink-0" /> Asignar / gestionar cama
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobile();
+                  window.dispatchEvent(
+                    new CustomEvent('mediswift:open-split-insurance', {
+                      detail: { patientId: patient.id },
+                    }),
+                  );
+                }}
+                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation cursor-pointer"
+              >
+                <Shield className="w-4 h-4 shrink-0 text-cyan-500" /> Informe Aseg.
               </button>
               <button
                 type="button"
@@ -149,9 +194,9 @@ export function PatientQuickToolsRail({
                   closeMobile();
                   openPatientWristbandPrint(patient);
                 }}
-                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation"
+                className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation cursor-pointer"
               >
-                <Printer className="w-4 h-4" /> Brazalete
+                <Printer className="w-4 h-4 shrink-0" /> Brazalete
               </button>
               {showCalculators && (
                 <button
@@ -160,9 +205,9 @@ export function PatientQuickToolsRail({
                     closeMobile();
                     setCalculatorsOpen(true);
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation"
+                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation cursor-pointer"
                 >
-                  <Calculator className="w-4 h-4" /> Calculadoras
+                  <Calculator className="w-4 h-4 shrink-0" /> Calculadoras
                 </button>
               )}
               {canEditDemographics && onEditDemographics && (
@@ -172,9 +217,9 @@ export function PatientQuickToolsRail({
                     closeMobile();
                     onEditDemographics();
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px]"
+                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border min-h-[48px] touch-manipulation cursor-pointer"
                 >
-                  <Pencil className="w-4 h-4" /> Editar datos
+                  <Pencil className="w-4 h-4 shrink-0" /> Editar datos
                 </button>
               )}
               {canDelete && onDelete && (
@@ -184,9 +229,9 @@ export function PatientQuickToolsRail({
                     closeMobile();
                     onDelete();
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border border-rose-900/50 text-rose-200 bg-rose-950/40 min-h-[48px]"
+                  className="w-full flex items-center gap-2.5 rounded-xl p-3 text-sm font-semibold border border-rose-900/50 text-rose-300 bg-rose-950/40 min-h-[48px] touch-manipulation cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" /> Eliminar
+                  <Trash2 className="w-4 h-4 shrink-0" /> Eliminar
                 </button>
               )}
             </div>
@@ -194,12 +239,26 @@ export function PatientQuickToolsRail({
         </div>
       </OverlayPortal>
 
+    {/* Escritorio (lg+): abatible automático (48px en reposo, desliza flotante al pasar el cursor) */}
+    <div
+      className={`hidden lg:block shrink-0 relative z-[35] min-h-0 self-stretch transition-[width] duration-200 ${
+        isPinned ? 'w-52' : 'w-12'
+      }`}
+      onMouseEnter={handleHoverEnter}
+      onMouseLeave={handleHoverLeave}
+      onFocus={handleHoverEnter}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          handleHoverLeave();
+        }
+      }}
+    >
     <aside
-      className={`hidden lg:flex ${railShell}`}
+      className={`${isPinned ? 'h-full' : 'absolute inset-y-0 right-0 h-full'} ${railShell}`}
       aria-label="Herramientas rápidas del paciente"
     >
-      <div className="flex items-center justify-between px-2.5 py-2 border-b border-slate-700/50 min-h-[40px]">
-        {!collapsed && (
+      <div className="flex items-center justify-between px-2.5 py-2 border-b border-slate-700/50 min-h-[40px] shrink-0">
+        {showFullDesktop && (
           <span className="text-[10px] font-black uppercase tracking-widest text-teal-400 truncate">
             Herramientas
           </span>
@@ -207,16 +266,19 @@ export function PatientQuickToolsRail({
         <button
           type="button"
           onClick={toggleCollapsed}
-          className={`p-1 rounded-md hover:bg-white/10 text-slate-400 hover:text-white transition ${collapsed ? 'mx-auto' : ''}`}
-          title={collapsed ? 'Expandir panel de herramientas' : 'Colapsar panel de herramientas'}
-          aria-label={collapsed ? 'Expandir panel de herramientas' : 'Colapsar panel de herramientas'}
+          className={`p-1.5 rounded-md hover:bg-white/10 transition cursor-pointer ${
+            isPinned ? 'text-cyan-300 bg-white/10' : 'text-slate-400 hover:text-white'
+          } ${!showFullDesktop ? 'mx-auto' : ''}`}
+          title={isPinned ? 'Desanclar herramientas (modo abatible al pasar el cursor)' : 'Anclar panel de herramientas fijo'}
+          aria-label={isPinned ? 'Desanclar panel de herramientas' : 'Anclar panel de herramientas fijo'}
+          aria-pressed={isPinned}
         >
-          {collapsed ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          {isPinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
         </button>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-1.5 space-y-1.5 no-scrollbar">
-        {!collapsed && (
+        {showFullDesktop && (
           <div className="px-1 pt-0.5 text-[9px] font-black uppercase tracking-widest text-teal-500/80">
             Turno
           </div>
@@ -225,7 +287,7 @@ export function PatientQuickToolsRail({
         <button
           type="button"
           onClick={() => setShowBedModal(true)}
-          className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border ${
+          className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border cursor-pointer ${
             currentBed || patient.camaLabel
               ? isDark
                 ? 'bg-blue-950/40 hover:bg-blue-900/50 text-blue-300 border-blue-500/40'
@@ -233,11 +295,11 @@ export function PatientQuickToolsRail({
               : isDark
                 ? 'bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 border-amber-500/40'
                 : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200 shadow-2xs'
-          } ${collapsed ? 'justify-center' : ''}`}
+          } ${!showFullDesktop ? 'justify-center' : ''}`}
           title="Gestionar cama o habitación"
         >
           <Bed className="w-4 h-4 shrink-0" />
-          {!collapsed && (
+          {showFullDesktop && (
             <span className="truncate">
               {currentBed?.label || patient.camaLabel ? `${currentBed?.label || patient.camaLabel}` : 'Asignar Cama'}
             </span>
@@ -253,69 +315,70 @@ export function PatientQuickToolsRail({
               }),
             );
           }}
-          className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border ${
+          className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border cursor-pointer ${
             isDark
               ? 'bg-slate-900/60 hover:bg-slate-800 text-cyan-300 border-cyan-500/30'
               : 'bg-white hover:bg-slate-100 text-cyan-700 border-cyan-200 shadow-2xs'
-          } ${collapsed ? 'justify-center' : ''}`}
+          } ${!showFullDesktop ? 'justify-center' : ''}`}
           title="Ver o alternar Informe Médico de Aseguradora en vivo"
         >
           <Shield className="w-4 h-4 shrink-0 text-cyan-400" />
-          {!collapsed && <span className="truncate">Informe Aseg.</span>}
+          {showFullDesktop && <span className="truncate">Informe Aseg.</span>}
         </button>
 
         <button
           type="button"
           onClick={() => openPatientWristbandPrint(patient)}
-          className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border ${
+          className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border cursor-pointer ${
             isDark
               ? 'bg-slate-900/60 hover:bg-slate-800 text-sky-300 border-sky-500/30'
               : 'bg-white hover:bg-slate-100 text-sky-700 border-sky-200 shadow-2xs'
-          } ${collapsed ? 'justify-center' : ''}`}
+          } ${!showFullDesktop ? 'justify-center' : ''}`}
           title="Imprimir brazalete y carátula del expediente"
         >
           <Printer className="w-4 h-4 shrink-0 text-sky-400" />
-          {!collapsed && <span className="truncate">Brazalete</span>}
+          {showFullDesktop && <span className="truncate">Brazalete</span>}
         </button>
 
         {showCalculators && (
           <button
             type="button"
             onClick={() => setCalculatorsOpen(true)}
-            className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border ${
+            className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border cursor-pointer ${
               isDark
                 ? 'bg-slate-900/60 hover:bg-slate-800 text-teal-300 border-teal-500/30'
                 : 'bg-white hover:bg-slate-100 text-teal-700 border-teal-200 shadow-2xs'
-            } ${collapsed ? 'justify-center' : ''}`}
+            } ${!showFullDesktop ? 'justify-center' : ''}`}
             title="Calculadoras clínicas (TFG, Déficit de agua, Alvarado, CURB-65)"
           >
             <Calculator className="w-4 h-4 shrink-0 text-teal-400" />
-            {!collapsed && <span className="truncate">Calculadoras</span>}
+            {showFullDesktop && <span className="truncate">Calculadoras</span>}
           </button>
         )}
 
         <div className="pt-2 border-t border-slate-700/50 space-y-1.5">
-          {!collapsed && (
+          {showFullDesktop && (
             <div className="px-1 text-[9px] font-black uppercase tracking-widest text-slate-500">Admin</div>
           )}
           {canEditDemographics && onEditDemographics && (
-            <button type="button" onClick={onEditDemographics} className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border ${
+            <button type="button" onClick={onEditDemographics} className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border cursor-pointer ${
                 isDark ? 'bg-slate-900/40 hover:bg-slate-800 text-slate-300 border-slate-700/50' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
-              } ${collapsed ? 'justify-center' : ''}`} title="Editar datos demográficos">
+              } ${!showFullDesktop ? 'justify-center' : ''}`} title="Editar datos demográficos">
               <Pencil className="w-4 h-4 shrink-0 text-teal-400" />
-              {!collapsed && <span className="truncate">Editar Datos</span>}
+              {showFullDesktop && <span className="truncate">Editar Datos</span>}
             </button>
           )}
           {canDelete && onDelete && (
-            <button type="button" onClick={onDelete} className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border border-rose-900/50 text-rose-300 bg-rose-950/30 hover:bg-rose-900/50 ${collapsed ? 'justify-center' : ''}`} title="Eliminar paciente del sistema (Solo Admin)">
+            <button type="button" onClick={onDelete} className={`w-full flex items-center gap-2.5 rounded-xl p-2 text-xs font-semibold transition border border-rose-900/50 text-rose-300 bg-rose-950/30 hover:bg-rose-900/50 cursor-pointer ${!showFullDesktop ? 'justify-center' : ''}`} title="Eliminar paciente del sistema (Solo Admin)">
               <Trash2 className="w-4 h-4 shrink-0 text-rose-400" />
-              {!collapsed && <span className="truncate">Eliminar</span>}
+              {showFullDesktop && <span className="truncate">Eliminar</span>}
             </button>
           )}
         </div>
       </div>
 
     </aside>
+    </div>
 
       {calculatorsOpen && (
         <ClinicalCalculatorsModal onClose={() => setCalculatorsOpen(false)} patient={patient} theme={isDark ? darkTheme : lightTheme} />

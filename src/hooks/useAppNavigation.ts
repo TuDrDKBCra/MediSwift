@@ -47,7 +47,13 @@ export function useAppNavigation({
   const [activeTab, setActiveTabState] = useState<string>('hub');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('Todos');
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mediswift_queue_pinned_v2') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Pila de historial de navegación para retroceder y avanzar
   const [historyStack, setHistoryStack] = useState<NavigationHistoryEntry[]>([

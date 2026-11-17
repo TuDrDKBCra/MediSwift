@@ -442,6 +442,23 @@
   }
   .tb-hamburger:hover { background: rgba(255,255,255,.22); }
   body:not(.app-view-documento) .tb-hamburger { display: none; }
+  /* Hotspots discretos en bordes laterales (desktop) para abrir menú al acercar el cursor */
+  #left_hover_hotspot,
+  #right_hover_hotspot {
+    display: none;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    z-index: 940;
+    background: transparent;
+  }
+  #left_hover_hotspot { left: 0; }
+  #right_hover_hotspot { right: 0; }
+  @media (hover: hover) and (pointer: fine) and (min-width: 901px) {
+    body.rail-collapsed:not(.rail-hover-open) #left_hover_hotspot { display: block; }
+    body.app-view-documento.tools-collapsed:not(.tools-hover-open) #right_hover_hotspot { display: block; }
+  }
   .tools-rail-open {
     display: none;
     position: fixed;
@@ -462,7 +479,7 @@
     justify-content: center;
     gap: 6px;
     cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, opacity 0.2s ease;
     user-select: none;
   }
   .tools-rail-open:hover {
@@ -528,6 +545,7 @@
   }
   body:not(.app-view-documento) .tools-rail-open { display: none !important; }
   body.app-view-documento.tools-collapsed .tools-rail-open { display: flex; }
+  body.app-view-documento.tools-collapsed.tools-hover-open .tools-rail-open { opacity: 0; pointer-events: none; }
   .toolbar-status.saving { background: rgba(255,193,7,.35); color: #fff8e1; }
   .toolbar-status.saved { background: rgba(56, 142, 60, .45); color: #e8f5e9; }
 
@@ -1939,26 +1957,32 @@
 
   /* FAB solo si herramientas colapsadas */
   body.app-view-documento:not(.tools-collapsed) .fab-quick { display: none !important; }
-  /* Rail izquierdo colapsable — solo iconos, sin rastros de texto/pie */
+  /* Rail izquierdo colapsable — automático abatible; expande suavemente al pasar el cursor */
+  body:not(.pdf-export) .his-patient-bar.app-left-rail {
+    transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
   body.rail-collapsed {
     --patient-w: var(--patient-w-collapsed);
   }
-  body.rail-collapsed .his-patient-bar.app-left-rail {
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail {
     width: var(--patient-w-collapsed) !important;
     min-width: var(--patient-w-collapsed) !important;
     max-width: var(--patient-w-collapsed) !important;
     overflow: hidden !important;
     align-items: stretch;
   }
-  /* Ocultar por completo: marca, menús, pie (Comandos / Bloquear / sync) */
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-brand,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-mid,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-foot,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-brand-sub,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-brand-title,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-nav-hint,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-nav-btn > span,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-toggle-label {
+  /* Ocultar por completo textos/pie cuando está plegado (sin hover ni pin) */
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-brand,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-mid,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-foot,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-brand-sub,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-brand-title,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav-hint,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav-btn > span,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-toggle-label,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-branch-toggle,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-branch-panel,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav-chevron {
     display: none !important;
     width: 0 !important;
     height: 0 !important;
@@ -1969,7 +1993,7 @@
     pointer-events: none !important;
     border: none !important;
   }
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-rail-toggle {
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-rail-toggle {
     flex: 0 0 auto;
     flex-direction: column;
     justify-content: center;
@@ -1979,7 +2003,7 @@
     width: 100%;
     box-sizing: border-box;
   }
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-rail-toggle button {
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-rail-toggle button {
     width: 40px;
     height: 40px;
     min-width: 40px;
@@ -1988,7 +2012,7 @@
     border-radius: 10px;
     gap: 0;
   }
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-nav {
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav {
     flex: 1 1 auto;
     max-height: none;
     width: 100%;
@@ -1999,7 +2023,7 @@
     align-items: center;
     box-sizing: border-box;
   }
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-nav-btn {
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav-btn {
     justify-content: center;
     align-items: center;
     width: 40px;
@@ -2014,17 +2038,157 @@
     box-shadow: none !important;
     overflow: hidden;
   }
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-nav-btn.tb-nav-active,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-nav-btn[aria-selected="true"] {
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav-btn.tb-nav-active,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav-btn[aria-selected="true"] {
     background: rgba(255,255,255,.2);
     box-shadow: 0 0 0 2px rgba(147,197,253,.55) !important;
   }
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-nav-btn .ico,
-  body.rail-collapsed .his-patient-bar.app-left-rail .lr-nav-btn [data-lucide] {
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav-btn .ico,
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-nav-btn [data-lucide] {
     width: 18px !important;
     height: 18px !important;
     margin: 0 !important;
     flex-shrink: 0;
+  }
+  /* Despliegue flotante al pasar el cursor en desktop (sin empujar la hoja clínica) */
+  @media screen and (min-width: 901px) {
+    body.rail-collapsed.rail-hover-open:not(.pdf-export) .his-patient-bar.app-left-rail {
+      width: 256px !important;
+      min-width: 256px !important;
+      max-width: 256px !important;
+      z-index: 1250 !important;
+      box-shadow: 14px 0 38px rgba(7, 21, 39, 0.45), 1px 0 0 rgba(56, 189, 248, 0.25) !important;
+      overflow-y: auto !important;
+    }
+    body:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav {
+      max-height: none;
+      overflow-y: visible;
+    }
+  }
+  .lr-mobile-close {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(255,255,255,.22);
+    background: rgba(255,255,255,.1);
+    color: #fff;
+    border-radius: 9px;
+    cursor: pointer;
+    margin-left: auto;
+  }
+  /* Submenús con ramificación progresiva (hover en escritorio, tap en móvil) */
+  .lr-branch-group {
+    display: flex;
+    flex-direction: column;
+    border-radius: 9px;
+  }
+  .lr-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+  }
+  .lr-nav-row .lr-nav-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .lr-branch-toggle {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,.65);
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .14s ease, color .14s ease, transform .18s ease;
+    padding: 0;
+  }
+  .lr-branch-toggle:hover {
+    background: rgba(255,255,255,.12);
+    color: #fff;
+  }
+  .lr-branch-group.is-branch-open > .lr-nav-row > .lr-branch-toggle svg {
+    transform: rotate(90deg);
+  }
+  .lr-branch-panel,
+  .lr-subbranch-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
+  }
+  .lr-branch-group.is-branch-open > .lr-branch-panel,
+  .lr-subbranch-group.is-branch-open > .lr-subbranch-panel {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .lr-branch-inner {
+    overflow: hidden;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 2px 2px 4px 12px;
+    padding: 2px 0 2px 8px;
+    border-left: 1px solid rgba(147, 197, 253, 0.28);
+  }
+  .lr-sub-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,.8);
+    border-radius: 7px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    transition: background .12s ease, color .12s ease;
+    min-height: 30px;
+    box-sizing: border-box;
+  }
+  .lr-sub-btn:hover {
+    background: rgba(255,255,255,.13);
+    color: #fff;
+  }
+  .lr-sub-btn.is-current-doc {
+    background: rgba(56, 189, 248, .2);
+    color: #bae6fd;
+    font-weight: 750;
+  }
+  .lr-subbranch-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .lr-subbranch-group.is-branch-open > .lr-sub-btn .lr-sub-chev {
+    transform: rotate(90deg);
+  }
+  .lr-sub-chev {
+    transition: transform .18s ease;
+    opacity: .7;
+    flex-shrink: 0;
+  }
+  .lr-subbranch-panel > .lr-branch-inner {
+    margin: 2px 0 2px 8px;
+    border-left-color: rgba(56, 189, 248, 0.35);
+  }
+  @media (max-width: 900px), (orientation: portrait) and (max-width: 1024px) {
+    .lr-sub-btn {
+      min-height: 38px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
   }
   .lr-rail-toggle {
     flex: 0 0 auto;
@@ -4864,9 +5028,12 @@
 </head>
 <body>
 
-<!-- Cabecera Móvil Táctil (<768px) -->
+<div id="left_hover_hotspot" class="no-print" aria-hidden="true"></div>
+<div id="right_hover_hotspot" class="no-print" onmouseenter="toolsHoverOpen()" aria-hidden="true"></div>
+
+<!-- Cabecera Móvil Táctil (<900px) -->
 <header id="mobile_app_header" class="no-print" role="banner" aria-label="Cabecera móvil">
-  <button type="button" class="mobile-header-btn" id="btn_open_mobile_drawer" onclick="toggleMobileDrawer(true)" aria-label="Abrir panel lateral y pacientes" title="Menú">
+  <button type="button" class="mobile-header-btn" id="btn_open_mobile_drawer" onclick="toggleMobileDrawer(true)" aria-label="Abrir menú lateral" title="Menú">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <line x1="3" y1="12" x2="21" y2="12"></line>
       <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -4875,10 +5042,10 @@
   </button>
   <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;justify-content:center;">
     <span style="font-weight:900;font-size:13px;letter-spacing:0.5px;color:#38bdf8;text-transform:uppercase;">Ache-Swift</span>
-    <span id="mobile_doc_title" style="font-size:11px;color:#94a3b8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;">· Historia Clínica</span>
+    <span id="mobile_doc_title" style="font-size:11px;color:#94a3b8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;">· Historia Clínica</span>
   </div>
-  <div style="display:flex;align-items:center;gap:5px;">
-    <button type="button" class="btn-ui soft-teal" onclick="if(typeof abrirEditorResumen==='function')abrirEditorResumen('auto');else toast('Cargando resumen…');" aria-label="Resumen médico" title="Abrir editor de resumen médico" style="padding:5px 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px;">
+  <div style="display:flex;align-items:center;gap:4px;">
+    <button type="button" class="btn-ui soft-teal" onclick="if(typeof abrirEditorResumen==='function')abrirEditorResumen('auto');else toast('Cargando resumen…');" aria-label="Resumen médico" title="Abrir editor de resumen médico" style="padding:5px 7px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px;">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
         <polyline points="14 2 14 8 20 8"></polyline>
@@ -4887,7 +5054,7 @@
       </svg>
       Resumen
     </button>
-    <button type="button" class="btn-ui soft-blue" onclick="guardarLocal()" aria-label="Guardar" title="Guardar documento" style="padding:5px 9px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px;">
+    <button type="button" class="btn-ui soft-blue" onclick="guardarLocal()" aria-label="Guardar" title="Guardar documento" style="padding:5px 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:3px;">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
         <polyline points="17 21 17 13 7 13 7 21"></polyline>
@@ -4895,20 +5062,29 @@
       </svg>
       Guardar
     </button>
+    <button type="button" class="mobile-header-btn" id="btn_open_mobile_tools" onclick="toggleMobileToolsDrawer(true)" aria-label="Herramientas del documento" title="Herramientas">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+        <line x1="15" y1="3" x2="15" y2="21"></line>
+      </svg>
+    </button>
   </div>
 </header>
-<div id="mobile_rail_backdrop" class="no-print" onclick="toggleMobileDrawer(false)"></div>
+<div id="mobile_rail_backdrop" class="no-print" onclick="toggleMobileDrawer(false);if(typeof toggleMobileToolsDrawer==='function')toggleMobileToolsDrawer(false);"></div>
 
 <a class="skip-link" href="#print-area">Ir al formulario</a>
 <a class="skip-link" href="#historial_panel" style="top:42px;">Ir al listado de pacientes</a>
 <a class="skip-link" href="#cmd_palette_input" style="top:84px;" onclick="event.preventDefault();if(typeof abrirCommandPalette==='function')abrirCommandPalette();">Abrir paleta de comandos</a>
 
-<!-- Rail izquierdo: navegación + contexto (reemplaza pestañas de la barra superior) -->
+<!-- Rail izquierdo: navegación abatible con submenús ramificados al pasar el cursor -->
 <aside class="his-patient-bar app-left-rail no-print" id="his_patient_bar" aria-label="Navegación principal">
   <div class="lr-rail-toggle">
-    <button type="button" id="btn_rail_toggle" onclick="toggleLeftRail()" title="Abrir o cerrar panel (Alt+\)" aria-expanded="true" aria-controls="his_patient_bar">
-      <i data-lucide="panel-left-close" class="ico" aria-hidden="true"></i>
-      <span class="lr-toggle-label">Cerrar panel</span>
+    <button type="button" id="btn_rail_toggle" onclick="toggleLeftRail()" title="Anclar o auto-ocultar panel (Alt+\)" aria-expanded="false" aria-controls="his_patient_bar">
+      <i data-lucide="pin" class="ico" aria-hidden="true"></i>
+      <span class="lr-toggle-label">Anclar fijo</span>
+    </button>
+    <button type="button" class="lr-mobile-close" id="btn_mobile_rail_close" onclick="toggleMobileDrawer(false)" aria-label="Cerrar menú">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
     </button>
   </div>
   <div class="lr-brand">
@@ -4918,30 +5094,110 @@
     <p class="lr-brand-user-meta" id="lr_user_meta" hidden></p>
   </div>
   <nav class="lr-nav" role="tablist" aria-label="Secciones principales">
-    <button type="button" class="lr-nav-btn" id="btn_nav_menu" role="tab" aria-selected="false"
-      onclick="irAMenuPrincipal()" title="Pacientes (Alt+1)">
-      <i data-lucide="users" class="ico" aria-hidden="true"></i>
-      <span>Pacientes</span>
-      <span class="lr-nav-hint">1</span>
-    </button>
-    <button type="button" class="lr-nav-btn tb-nav-active" id="btn_nav_doc" role="tab" aria-selected="true"
-      onclick="irADocumentoActivo()" title="Historia clínica (Alt+2)">
-      <i data-lucide="clipboard-plus" class="ico" aria-hidden="true"></i>
-      <span>Historia clínica</span>
-      <span class="lr-nav-hint">2</span>
-    </button>
-    <button type="button" class="lr-nav-btn" id="btn_nav_rec" role="tab" aria-selected="false"
-      onclick="irARecepcion()" title="Recepción (Alt+3)">
-      <i data-lucide="printer" class="ico" aria-hidden="true"></i>
-      <span>Recepción</span>
-      <span class="lr-nav-hint">3</span>
-    </button>
-    <button type="button" class="lr-nav-btn" id="btn_nav_config" role="tab" aria-selected="false"
-      onclick="irAConfiguracion()" title="Configuración (Alt+4)">
-      <i data-lucide="settings" class="ico" aria-hidden="true"></i>
-      <span>Configuración</span>
-      <span class="lr-nav-hint">4</span>
-    </button>
+    <div class="lr-branch-group" data-branch="menu">
+      <div class="lr-nav-row">
+        <button type="button" class="lr-nav-btn" id="btn_nav_menu" role="tab" aria-selected="false"
+          onclick="irAMenuPrincipal()" title="Pacientes (Alt+1)">
+          <i data-lucide="users" class="ico" aria-hidden="true"></i>
+          <span>Pacientes</span>
+          <span class="lr-nav-hint">1</span>
+        </button>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Pacientes">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+      <div class="lr-branch-panel">
+        <div class="lr-branch-inner">
+          <button type="button" class="lr-sub-btn" onclick="irAMenuPrincipal()">Listado de pacientes</button>
+          <button type="button" class="lr-sub-btn" onclick="abrirNuevoDocumento()">Nuevo documento</button>
+          <button type="button" class="lr-sub-btn" onclick="irAMenuPrincipal();setTimeout(function(){var p=document.getElementById('his_work_panel');if(p){p.classList.remove('is-collapsed');var b=document.getElementById('menu_sec_pendientes_body');if(b)b.removeAttribute('hidden');p.scrollIntoView({behavior:'smooth'});}},80)">Pendientes de firma</button>
+          <button type="button" class="lr-sub-btn" onclick="abrirPapelera()">Papelera</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lr-branch-group" data-branch="documento">
+      <div class="lr-nav-row">
+        <button type="button" class="lr-nav-btn tb-nav-active" id="btn_nav_doc" role="tab" aria-selected="true"
+          onclick="irADocumentoActivo()" title="Historia clínica (Alt+2)">
+          <i data-lucide="clipboard-plus" class="ico" aria-hidden="true"></i>
+          <span>Historia clínica</span>
+          <span class="lr-nav-hint">2</span>
+        </button>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Historia clínica">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+      <div class="lr-branch-panel">
+        <div class="lr-branch-inner">
+          <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo()">Documento activo</button>
+          <button type="button" class="lr-sub-btn" onclick="abrirNuevoDocumento()">Nuevo documento</button>
+          <div class="lr-subbranch-group" data-branch="tipos_doc">
+            <button type="button" class="lr-sub-btn" onclick="toggleBranchGroup(this.closest('.lr-subbranch-group'))">
+              <span>Tipo de documento</span>
+              <svg class="lr-sub-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+            <div class="lr-subbranch-panel">
+              <div class="lr-branch-inner">
+                <button type="button" class="lr-sub-btn" data-doc-tipo="hc" onclick="selectTipoDocFromMenu('hc')">Historia clínica</button>
+                <button type="button" class="lr-sub-btn" data-doc-tipo="hc_ped" onclick="selectTipoDocFromMenu('hc_ped')">HC pediátrica</button>
+                <button type="button" class="lr-sub-btn" data-doc-tipo="hc_rn" onclick="selectTipoDocFromMenu('hc_rn')">HC recién nacido</button>
+                <button type="button" class="lr-sub-btn" data-doc-tipo="evol" onclick="selectTipoDocFromMenu('evol')">Nota de evolución</button>
+                <button type="button" class="lr-sub-btn" data-doc-tipo="interconsulta" onclick="selectTipoDocFromMenu('interconsulta')">Interconsulta</button>
+                <button type="button" class="lr-sub-btn" data-doc-tipo="receta" onclick="selectTipoDocFromMenu('receta')">Receta médica</button>
+                <button type="button" class="lr-sub-btn" data-doc-tipo="lab" onclick="selectTipoDocFromMenu('lab')">Solicitud de laboratorio</button>
+                <button type="button" class="lr-sub-btn" data-doc-tipo="imagen" onclick="selectTipoDocFromMenu('imagen')">Solicitud de imagenología</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lr-branch-group" data-branch="recepcion">
+      <div class="lr-nav-row">
+        <button type="button" class="lr-nav-btn" id="btn_nav_rec" role="tab" aria-selected="false"
+          onclick="irARecepcion()" title="Recepción (Alt+3)">
+          <i data-lucide="printer" class="ico" aria-hidden="true"></i>
+          <span>Recepción</span>
+          <span class="lr-nav-hint">3</span>
+        </button>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Recepción">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+      <div class="lr-branch-panel">
+        <div class="lr-branch-inner">
+          <button type="button" class="lr-sub-btn" onclick="irARecepcion()">Cola de recepción</button>
+          <button type="button" class="lr-sub-btn" onclick="irARecepcion();refrescarColaRecepcion()">Actualizar cola</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lr-branch-group" data-branch="config">
+      <div class="lr-nav-row">
+        <button type="button" class="lr-nav-btn" id="btn_nav_config" role="tab" aria-selected="false"
+          onclick="irAConfiguracion()" title="Configuración (Alt+4)">
+          <i data-lucide="settings" class="ico" aria-hidden="true"></i>
+          <span>Configuración</span>
+          <span class="lr-nav-hint">4</span>
+        </button>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Configuración">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+      <div class="lr-branch-panel">
+        <div class="lr-branch-inner">
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('identidad')">Clínica y membrete</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('medico')">Médicos y prefill</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('formatos')">Formatos y seguros</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('camas')">Camas y censo</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('apariencia')">Apariencia y atajos</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('auditoria')">Permisos y auditoría</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('nube')">Nube y respaldo</button>
+        </div>
+      </div>
+    </div>
   </nav>
   <div class="lr-mid" id="lr_mid">
     <div class="lr-view-hint" id="lr_view_hint"></div>
@@ -7378,6 +7634,8 @@ function updateWorkspaceChromeHeight() {
   setTimeout(scheduleUpdate, 300);
 })();
 
+const TOOLS_PANEL_PINNED_KEY = 'hc_tools_panel_pinned_v1';
+
 function isToolsPanelCollapsed() {
   return document.body.classList.contains('tools-collapsed');
 }
@@ -7387,7 +7645,7 @@ function setToolsPanelCollapsed(collapsed, opts) {
   const on = !!collapsed;
   document.body.classList.toggle('tools-collapsed', on);
   try {
-    if (!opts.skipStore) localStorage.setItem(TOOLS_PANEL_KEY, on ? '1' : '0');
+    if (!opts.skipStore) localStorage.setItem(TOOLS_PANEL_PINNED_KEY, on ? '0' : '1');
   } catch (e) {}
   const btn = document.getElementById('btn_tools_hamburger');
   if (btn) {
@@ -7402,15 +7660,36 @@ function setToolsPanelCollapsed(collapsed, opts) {
   try { syncToolsPinButton(); } catch (e) {}
 }
 
+function isAcheMobileViewport() {
+  return window.matchMedia && window.matchMedia('(max-width: 900px), (orientation: portrait) and (max-width: 1024px)').matches;
+}
+
+function toggleMobileToolsDrawer(open) {
+  const shouldOpen = typeof open === 'boolean' ? open : !document.body.classList.contains('tools-drawer-open');
+  if (shouldOpen) {
+    document.body.classList.remove('mobile-drawer-open', 'rail-open-phone');
+  }
+  document.body.classList.toggle('tools-drawer-open', shouldOpen);
+  document.body.style.overflow = shouldOpen ? 'hidden' : '';
+  const side = document.getElementById('doc_sidebar');
+  if (side) side.setAttribute('aria-hidden', shouldOpen ? 'false' : (isToolsPanelCollapsed() ? 'true' : 'false'));
+}
+window.toggleMobileToolsDrawer = toggleMobileToolsDrawer;
+
 function toggleToolsPanel() {
+  if (isAcheMobileViewport()) {
+    toggleMobileToolsDrawer(false);
+    return;
+  }
   document.body.classList.remove('tools-hover-open');
   setToolsPanelCollapsed(!isToolsPanelCollapsed());
   try { syncToolsPinButton(); } catch (e) {}
 }
 
-/* Despliegue por hover del dock derecho (solo cuando el panel está colapsado) */
+/* Despliegue por hover del dock derecho (solo cuando el panel está auto-oculto en desktop) */
 let _toolsHoverTimer = null;
 function toolsHoverOpen() {
+  if (isAcheMobileViewport()) return;
   if (!isToolsPanelCollapsed()) return;
   clearTimeout(_toolsHoverTimer);
   document.body.classList.add('tools-hover-open');
@@ -7420,19 +7699,20 @@ function toolsHoverClose(force) {
   _toolsHoverTimer = setTimeout(() => {
     const side = document.getElementById('doc_sidebar');
     const rail = document.getElementById('tools_rail_open');
-    const hovering = (side && side.matches(':hover')) || (rail && rail.matches(':hover'));
+    const hot = document.getElementById('right_hover_hotspot');
+    const hovering = (side && side.matches(':hover')) || (rail && rail.matches(':hover')) || (hot && hot.matches(':hover'));
     const typing = side && side.contains(document.activeElement) &&
       /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
     if (!force && (hovering || typing)) return;
     document.body.classList.remove('tools-hover-open');
-  }, force ? 0 : 380);
+  }, force ? 0 : 240);
 }
 function syncToolsPinButton() {
   const b = document.getElementById('btn_tools_pin');
   if (!b) return;
   const pinned = !isToolsPanelCollapsed();
   b.classList.toggle('is-pinned', pinned);
-  b.title = pinned ? 'Desanclar (se esconde y se abre al pasar el cursor)' : 'Anclar panel';
+  b.title = pinned ? 'Desanclar (se esconde y se abre al pasar el cursor)' : 'Anclar panel fijo';
   b.setAttribute('aria-pressed', pinned ? 'true' : 'false');
 }
 function toggleToolsPin() { toggleToolsPanel(); }
@@ -7446,22 +7726,132 @@ window.toggleZenMode = toggleZenMode;
 window.toolsHoverOpen = toolsHoverOpen;
 window.toggleToolsPin = toggleToolsPin;
 
+/* Auto-apertura al pasar el cursor sobre cualquier submenú con ramificación (<details> o .lr-branch-group) */
+function isDesktopHoverCapable() {
+  return window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 901px)').matches;
+}
+
+function toggleBranchGroup(el, force) {
+  if (!el) return;
+  const next = typeof force === 'boolean' ? force : !el.classList.contains('is-branch-open');
+  el.classList.toggle('is-branch-open', next);
+  const btn = el.querySelector(':scope > .lr-nav-row > .lr-branch-toggle, :scope > .lr-sub-btn');
+  if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+}
+window.toggleBranchGroup = toggleBranchGroup;
+
+function selectTipoDocFromMenu(val) {
+  const sel = document.getElementById('lr_sel_tipo_doc');
+  if (sel) sel.value = val;
+  if (typeof currentAppView !== 'undefined' && currentAppView !== 'documento' && typeof setAppView === 'function') {
+    setAppView('documento');
+  }
+  if (typeof onLeftRailTipoDocChange === 'function') {
+    onLeftRailTipoDocChange(val);
+  }
+  document.querySelectorAll('[data-doc-tipo]').forEach(function(b) {
+    b.classList.toggle('is-current-doc', b.getAttribute('data-doc-tipo') === val);
+  });
+  if (isAcheMobileViewport() && typeof toggleMobileDrawer === 'function') {
+    toggleMobileDrawer(false);
+  }
+}
+window.selectTipoDocFromMenu = selectTipoDocFromMenu;
+
+function openConfigFromMenu(tabId) {
+  if (typeof irAConfiguracion === 'function') irAConfiguracion();
+  if (typeof switchConfigTab === 'function') switchConfigTab(tabId);
+  if (isAcheMobileViewport() && typeof toggleMobileDrawer === 'function') {
+    toggleMobileDrawer(false);
+  }
+}
+window.openConfigFromMenu = openConfigFromMenu;
+
+function initBranchHoverMenus() {
+  const bindGroupHover = (el) => {
+    let t = null;
+    el.addEventListener('mouseenter', () => {
+      if (!isDesktopHoverCapable()) return;
+      clearTimeout(t);
+      el.classList.add('is-branch-open');
+    });
+    el.addEventListener('mouseleave', () => {
+      if (!isDesktopHoverCapable()) return;
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (!el.matches(':hover')) el.classList.remove('is-branch-open');
+      }, 170);
+    });
+    el.addEventListener('focusin', () => {
+      if (!isDesktopHoverCapable()) return;
+      clearTimeout(t);
+      el.classList.add('is-branch-open');
+    });
+    el.addEventListener('focusout', (ev) => {
+      if (!isDesktopHoverCapable()) return;
+      if (!el.contains(ev.relatedTarget)) {
+        clearTimeout(t);
+        el.classList.remove('is-branch-open');
+      }
+    });
+  };
+
+  document.querySelectorAll('.lr-branch-group, .lr-subbranch-group').forEach(bindGroupHover);
+
+  document.querySelectorAll('#doc_sidebar details.sb-more, .lr-menu details').forEach((det) => {
+    let t = null;
+    det.addEventListener('mouseenter', () => {
+      if (!isDesktopHoverCapable()) return;
+      clearTimeout(t);
+      det.open = true;
+    });
+    det.addEventListener('mouseleave', () => {
+      if (!isDesktopHoverCapable()) return;
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (det.matches(':hover')) return;
+        const activeInside = det.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+        if (!activeInside) det.open = false;
+      }, 240);
+    });
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const side = document.getElementById('doc_sidebar');
   const rail = document.getElementById('tools_rail_open');
-  [side, rail].forEach(el => { if (el) el.addEventListener('mouseleave', () => toolsHoverClose(false)); });
+  const rightHot = document.getElementById('right_hover_hotspot');
+  [side, rail, rightHot].forEach(el => {
+    if (el) {
+      el.addEventListener('mouseenter', () => toolsHoverOpen());
+      el.addEventListener('mouseleave', () => toolsHoverClose(false));
+    }
+  });
+  if (side) {
+    side.addEventListener('click', (ev) => {
+      if (!isAcheMobileViewport()) return;
+      const btn = ev.target.closest('button');
+      if (!btn || btn.closest('.sb-head-actions') || btn.id === 'btn_tools_pin') return;
+      if (btn.closest('.sb-actions, .sb-actions-grid, .sb-grid-3')) {
+        toggleMobileToolsDrawer(false);
+      }
+    });
+  }
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return;
     if (document.body.classList.contains('ache-zen-mode')) toggleZenMode(false);
     else if (document.body.classList.contains('tools-hover-open')) toolsHoverClose(true);
+    if (document.body.classList.contains('tools-drawer-open')) toggleMobileToolsDrawer(false);
+    if (document.body.classList.contains('mobile-drawer-open') && typeof toggleMobileDrawer === 'function') toggleMobileDrawer(false);
   });
   try { syncToolsPinButton(); } catch (e) {}
+  try { initBranchHoverMenus(); } catch (e) {}
 });
 
 function ensureToolsPanelVisible() {
   try {
     document.body.classList.remove('tools-collapsed');
-    try { localStorage.setItem(TOOLS_PANEL_KEY, '0'); } catch (e) {}
+    try { localStorage.setItem(TOOLS_PANEL_PINNED_KEY, '1'); } catch (e) {}
     if (typeof setToolsPanelCollapsed === 'function') setToolsPanelCollapsed(false, { skipStore: true });
     const side = document.getElementById('doc_sidebar');
     if (side) {
@@ -7476,17 +7866,9 @@ function ensureToolsPanelVisible() {
 }
 
 function restoreToolsPanelState() {
-  let collapsed = false;
-  try { collapsed = localStorage.getItem(TOOLS_PANEL_KEY) === '1'; } catch (e) {}
-  // Preferir abierto: el panel colapsado se percibe como "en blanco"
-  if (collapsed) {
-    try {
-      const side = document.getElementById('doc_sidebar');
-      const w = side ? side.getBoundingClientRect().width : 0;
-      // Si no hay razón visual de colapso forzado, abrir
-      if (w < 80) collapsed = false;
-    } catch (e) { collapsed = false; }
-  }
+  // Por defecto abatible (oculto hasta pasar el cursor o anclar)
+  let collapsed = true;
+  try { collapsed = localStorage.getItem(TOOLS_PANEL_PINNED_KEY) !== '1'; } catch (e) {}
   setToolsPanelCollapsed(collapsed, { skipStore: true });
   if (!collapsed) ensureToolsPanelVisible();
 }
@@ -7698,8 +8080,8 @@ function irAConfiguracion() {
   }
 }
 
-/* ===== Rail izquierdo: abrir / cerrar ===== */
-const RAIL_COLLAPSED_KEY = 'hc_left_rail_collapsed_v1';
+/* ===== Rail izquierdo: abatible automático en desktop + hover-open ===== */
+const RAIL_PINNED_KEY = 'hc_left_rail_pinned_v1';
 
 function isLeftRailCollapsed() {
   return document.body.classList.contains('rail-collapsed');
@@ -7709,21 +8091,24 @@ function setLeftRailCollapsed(collapsed, opts) {
   opts = opts || {};
   const on = !!collapsed;
   document.body.classList.toggle('rail-collapsed', on);
-  try { localStorage.setItem(RAIL_COLLAPSED_KEY, on ? '1' : '0'); } catch (e) {}
+  if (!on) document.body.classList.remove('rail-hover-open');
+  try {
+    if (!opts.skipStore) localStorage.setItem(RAIL_PINNED_KEY, on ? '0' : '1');
+  } catch (e) {}
   const btn = document.getElementById('btn_rail_toggle');
   if (btn) {
     btn.setAttribute('aria-expanded', on ? 'false' : 'true');
     const label = btn.querySelector('.lr-toggle-label');
     const ico = btn.querySelector('[data-lucide], .ico');
-    if (label) label.textContent = on ? 'Abrir panel' : 'Cerrar panel';
-    btn.title = on ? 'Abrir panel lateral (Alt+\\)' : 'Cerrar panel lateral (Alt+\\)';
+    if (label) label.textContent = on ? 'Anclar fijo' : 'Auto-ocultar';
+    btn.title = on ? 'Anclar panel izquierdo fijo (Alt+\\)' : 'Desanclar (se oculta y abre al pasar el cursor, Alt+\\)';
     if (ico) {
-      ico.setAttribute('data-lucide', on ? 'panel-left-open' : 'panel-left-close');
+      ico.setAttribute('data-lucide', on ? 'pin' : 'pin-off');
       try { if (window.lucide) lucide.createIcons(); } catch (e) {}
     }
   }
   if (!opts.silent) {
-    toast(on ? 'Panel lateral cerrado · más espacio para la HC' : 'Panel lateral abierto');
+    toast(on ? 'Panel izquierdo en modo abatible · pasa el cursor para abrir' : 'Panel izquierdo anclado');
   }
 }
 
@@ -7732,14 +8117,55 @@ function toggleLeftRail(forceCollapsed) {
   else setLeftRailCollapsed(!isLeftRailCollapsed());
 }
 
+let _leftRailHoverTimer = null;
+function leftRailHoverOpen() {
+  if (typeof isAcheMobileViewport === 'function' && isAcheMobileViewport()) return;
+  if (!isLeftRailCollapsed()) return;
+  clearTimeout(_leftRailHoverTimer);
+  document.body.classList.add('rail-hover-open');
+}
+function leftRailHoverClose(force) {
+  clearTimeout(_leftRailHoverTimer);
+  _leftRailHoverTimer = setTimeout(() => {
+    const rail = document.getElementById('his_patient_bar');
+    const hot = document.getElementById('left_hover_hotspot');
+    const hovering = (rail && rail.matches(':hover')) || (hot && hot.matches(':hover'));
+    const interacting = rail && rail.contains(document.activeElement) &&
+      /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+    if (!force && (hovering || interacting)) return;
+    document.body.classList.remove('rail-hover-open');
+    document.querySelectorAll('.lr-branch-group.is-branch-open, .lr-subbranch-group.is-branch-open').forEach((g) => {
+      if (!g.matches(':hover')) g.classList.remove('is-branch-open');
+    });
+  }, force ? 0 : 210);
+}
+
 function initLeftRailCollapse() {
-  let collapsed = false;
-  try { collapsed = localStorage.getItem(RAIL_COLLAPSED_KEY) === '1'; } catch (e) {}
-  setLeftRailCollapsed(collapsed, { silent: true });
+  // Por defecto abatible/escondido (solo iconos en el borde; se abre al pasar el cursor)
+  let collapsed = true;
+  try { collapsed = localStorage.getItem(RAIL_PINNED_KEY) !== '1'; } catch (e) {}
+  setLeftRailCollapsed(collapsed, { silent: true, skipStore: true });
+
+  const rail = document.getElementById('his_patient_bar');
+  const hot = document.getElementById('left_hover_hotspot');
+  if (rail && !rail._hoverBound) {
+    rail._hoverBound = true;
+    [rail, hot].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('mouseenter', leftRailHoverOpen);
+      el.addEventListener('mouseleave', () => leftRailHoverClose(false));
+    });
+    rail.addEventListener('focusin', leftRailHoverOpen);
+    rail.addEventListener('focusout', (ev) => {
+      if (!rail.contains(ev.relatedTarget)) leftRailHoverClose(false);
+    });
+  }
 }
 window.toggleLeftRail = toggleLeftRail;
 window.setLeftRailCollapsed = setLeftRailCollapsed;
 window.initLeftRailCollapse = initLeftRailCollapse;
+window.leftRailHoverOpen = leftRailHoverOpen;
+window.leftRailHoverClose = leftRailHoverClose;
 
 function iniciarPrefillDesdeConfig() {
   if (!setAppView('documento')) return;
@@ -9140,14 +9566,18 @@ function setDocMode(mode, silent) {
   } catch (e) {}
 }
 
-/** Select del rail izquierdo → cambia tipo de documento (única UI de tipo en el rail) */
+/** Select o menú del rail izquierdo → cambia tipo de documento */
 function onLeftRailTipoDocChange(val) {
   const map = {
     hc: 'hc',
     hc_ped: 'hc_ped',
     hc_rn: 'hc_rn',
     evol: 'evol',
-    interconsulta: 'interconsulta'
+    interconsulta: 'interconsulta',
+    receta: 'receta',
+    lab: 'lab',
+    imagen: 'imagen',
+    consent: 'consent'
   };
   const mode = map[val] || 'hc';
   if (typeof setDocMode === 'function') setDocMode(mode, false);
@@ -9161,9 +9591,12 @@ window.onLeftRailTipoDocChange = onLeftRailTipoDocChange;
 
 function syncLeftRailTipoDocSelect() {
   const sel = document.getElementById('lr_sel_tipo_doc');
-  if (!sel || typeof docMode === 'undefined') return;
+  if (typeof docMode === 'undefined') return;
   const v = docMode || 'hc';
-  if (Array.from(sel.options).some(o => o.value === v)) sel.value = v;
+  if (sel && Array.from(sel.options).some(o => o.value === v)) sel.value = v;
+  document.querySelectorAll('[data-doc-tipo]').forEach(function(b) {
+    b.classList.toggle('is-current-doc', b.getAttribute('data-doc-tipo') === v);
+  });
 }
 window.syncLeftRailTipoDocSelect = syncLeftRailTipoDocSelect;
 
@@ -22081,12 +22514,11 @@ function guardarYEmitirSolicitudImagen() {
 <script>
   function toggleMobileDrawer(open) {
     const shouldOpen = typeof open === 'boolean' ? open : !document.body.classList.contains('mobile-drawer-open');
-    document.body.classList.toggle('mobile-drawer-open', shouldOpen);
     if (shouldOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
+      document.body.classList.remove('tools-drawer-open');
     }
+    document.body.classList.toggle('mobile-drawer-open', shouldOpen);
+    document.body.style.overflow = shouldOpen ? 'hidden' : '';
   }
   window.toggleMobileDrawer = toggleMobileDrawer;
 
@@ -22094,9 +22526,13 @@ function guardarYEmitirSolicitudImagen() {
     const rail = document.querySelector('.app-left-rail');
     if (rail) {
       rail.addEventListener('click', function(e) {
-        if (window.innerWidth <= 768) {
+        if (typeof isAcheMobileViewport === 'function' ? isAcheMobileViewport() : window.innerWidth <= 900) {
+          // No cerrar el drawer al expandir o colapsar una rama de submenú ni el toggle
+          if (e.target.closest('.lr-branch-toggle, .lr-subbranch-group > button, #btn_rail_toggle')) {
+            return;
+          }
           const btn = e.target.closest('button, .lr-item, .lr-patient-item, a');
-          if (btn && (!btn.id || !btn.id.includes('toggle'))) {
+          if (btn) {
             toggleMobileDrawer(false);
           }
         }
@@ -22115,7 +22551,7 @@ function guardarYEmitirSolicitudImagen() {
     }
     let _mobTitleTimer = null;
     const scheduleMobileDocTitle = function() {
-      if (window.innerWidth > 768) return;
+      if (window.innerWidth > 900) return;
       clearTimeout(_mobTitleTimer);
       _mobTitleTimer = setTimeout(updateMobileDocTitle, 180);
     };

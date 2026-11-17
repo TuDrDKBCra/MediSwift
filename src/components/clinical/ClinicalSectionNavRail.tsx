@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Theme, Patient } from '../../types';
 import { CheckCircle, ShieldCheck, Check } from '../../constants/icons';
-import { PanelLeftClose, Save } from 'lucide-react';
+import { PanelLeftClose, Pin, PinOff, Save, X } from 'lucide-react';
 import { allergyAlertText } from '../../utils/patientAllergies';
 
 export interface SectionNavItem {
@@ -27,6 +27,10 @@ export interface ClinicalSectionNavRailProps {
   theme?: Theme;
   className?: string;
   onCollapse?: () => void;
+  pinned?: boolean;
+  onTogglePin?: () => void;
+  isMobileDrawer?: boolean;
+  onCloseMobile?: () => void;
 }
 
 /**
@@ -48,6 +52,10 @@ export function ClinicalSectionNavRail({
   theme,
   className = '',
   onCollapse,
+  pinned,
+  onTogglePin,
+  isMobileDrawer = false,
+  onCloseMobile,
 }: ClinicalSectionNavRailProps) {
   const visibleSections = sections.filter((s) => s.isVisible);
   const total = totalCount || visibleSections.length || 1;
@@ -65,7 +73,7 @@ export function ClinicalSectionNavRail({
     >
       {/* 1. FICHA LATERALIZADA DEL PACIENTE (Ahorro de Espacio Vertical) */}
       {patient && (
-        <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 text-xs space-y-1.5 hidden md:block">
+        <div className={`p-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 text-xs space-y-1.5 ${isMobileDrawer ? 'block' : 'hidden md:block'}`}>
           <div className="flex items-start justify-between gap-1">
             <div className="min-w-0">
               <span className="font-black text-slate-900 dark:text-white truncate block text-[12px]">
@@ -101,22 +109,38 @@ export function ClinicalSectionNavRail({
 
       {/* 2. ACCIONES Y CONTROLES LATERALIZADOS */}
       {extraControls && (
-        <div className="pt-0.5 pb-1 border-b border-slate-200 dark:border-slate-800 hidden md:block space-y-1.5">
+        <div className={`pt-0.5 pb-1 border-b border-slate-200 dark:border-slate-800 space-y-1.5 ${isMobileDrawer ? 'block' : 'hidden md:block'}`}>
           {extraControls}
         </div>
       )}
       {/* Cabecera del Rail con Indicador Global de Progreso */}
-      <div className="mb-2.5 pb-2.5 border-b border-slate-200 dark:border-slate-800 hidden md:block">
+      <div className={`mb-2.5 pb-2.5 border-b border-slate-200 dark:border-slate-800 ${isMobileDrawer ? 'block' : 'hidden md:block'}`}>
         <div className="flex items-center justify-between text-xs font-bold text-[#1F4E79] dark:text-blue-300 mb-1.5">
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#1F4E79] dark:text-blue-400" />
             <span className="uppercase tracking-wider text-[11px]">Progreso HC</span>
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <span className="font-mono text-[11px] font-black">
               {completedCount}/{total} ({completionPercentage}%)
             </span>
-            {onCollapse && (
+            {onTogglePin && !isMobileDrawer && (
+              <button
+                type="button"
+                onClick={onTogglePin}
+                className={`p-1 rounded-md cursor-pointer transition ${
+                  pinned
+                    ? 'text-[#1F4E79] dark:text-sky-300 bg-sky-100 dark:bg-sky-900/40'
+                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+                title={pinned ? 'Desanclar panel (auto-ocultar y abrir con cursor)' : 'Fijar panel lateral visible'}
+                aria-label={pinned ? 'Desanclar panel lateral de secciones' : 'Fijar panel lateral de secciones'}
+                aria-pressed={Boolean(pinned)}
+              >
+                {pinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            {!onTogglePin && onCollapse && !isMobileDrawer && (
               <button
                 type="button"
                 onClick={onCollapse}
@@ -125,6 +149,17 @@ export function ClinicalSectionNavRail({
                 aria-label="Colapsar panel lateral de secciones"
               >
                 <PanelLeftClose className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {isMobileDrawer && onCloseMobile && (
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition min-w-[36px] min-h-[36px] flex items-center justify-center"
+                title="Cerrar índice de secciones"
+                aria-label="Cerrar índice de secciones"
+              >
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -156,16 +191,19 @@ export function ClinicalSectionNavRail({
         )}
       </div>
 
-      {/* Contenedor Responsivo: Mobile = flex-row horizontal scroll, Desktop = flex-col vertical */}
-      <div className="flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible gap-1 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
+      {/* Contenedor Responsivo: Mobile Drawer o Desktop = flex-col vertical; Strip compacto móvil = flex-row */}
+      <div className={`flex ${isMobileDrawer ? 'flex-col' : 'flex-row md:flex-col'} overflow-x-auto md:overflow-x-visible gap-1 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700`}>
         {visibleSections.map((sec, index) => {
           const isActive = activeSectionId === sec.id;
           return (
             <button
               key={sec.id}
               type="button"
-              onClick={() => onSectionClick(sec.id)}
-              className={`shrink-0 md:w-full px-2.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center justify-between gap-2 whitespace-nowrap md:whitespace-normal min-h-[34px] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:-outline-offset-1 ${
+              onClick={() => {
+                onSectionClick(sec.id);
+                if (isMobileDrawer) onCloseMobile?.();
+              }}
+              className={`shrink-0 ${isMobileDrawer ? 'w-full whitespace-normal min-h-[42px]' : 'md:w-full whitespace-nowrap md:whitespace-normal min-h-[34px]'} px-2.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center justify-between gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:-outline-offset-1 ${
                 isActive
                   ? 'bg-[#1F4E79] text-white shadow-xs font-bold border-l-4 border-cyan-400'
                   : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-transparent'

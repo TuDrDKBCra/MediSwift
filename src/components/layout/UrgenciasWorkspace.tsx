@@ -112,9 +112,8 @@ export function UrgenciasWorkspace({
 
   const [isRailCollapsed, setIsRailCollapsed] = useState(() => {
     try {
-      const saved = localStorage.getItem('mediswift_tools_rail_collapsed');
-      if (saved !== null) return saved === 'true';
-      return true;
+      const pinned = localStorage.getItem('mediswift_tools_rail_pinned_v2') === 'true';
+      return !pinned;
     } catch {
       return true;
     }
@@ -124,11 +123,21 @@ export function UrgenciasWorkspace({
     setIsRailCollapsed((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('mediswift_tools_rail_collapsed', String(next));
+        localStorage.setItem('mediswift_tools_rail_pinned_v2', String(!next));
       } catch {}
       return next;
     });
   }, []);
+
+  const handleToggleQueuePin = useCallback(() => {
+    setIsSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('mediswift_queue_pinned_v2', String(next));
+      } catch {}
+      return next;
+    });
+  }, [setIsSidebarOpen]);
 
   useEffect(() => {
     if (activeTab === 'nota' || ((device.isMobile || device.isTablet) && selectedPatientId)) {
@@ -212,6 +221,7 @@ export function UrgenciasWorkspace({
           onSelectPatient(id);
         }}
         onClose={() => setIsSidebarOpen(false)}
+        onTogglePin={handleToggleQueuePin}
       />
       )}
 

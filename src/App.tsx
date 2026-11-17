@@ -159,6 +159,7 @@ export default function App() {
     goBack,
     goForward,
   } = nav;
+  const [isMobileAppNavOpen, setIsMobileAppNavOpen] = useState(false);
 
 
   const { users: allUsers } = useUsers(isAdminAccount);
@@ -745,6 +746,7 @@ export default function App() {
           onGoForward={goForward}
           onSectionChange={handleSectionChange}
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
+          onOpenMobileNav={() => setIsMobileAppNavOpen(true)}
           onNewPatient={() => modals.setShowReceptionModal(true)}
           onToggleTheme={toggleTheme}
           onSetThemeMode={handleSetThemeMode}
@@ -804,6 +806,8 @@ export default function App() {
             activeSegurosTab={activeSegurosTab}
             onSegurosTabChange={handleSegurosTabChange}
             segurosTabs={segurosSubTabsForRole(effectiveRole)}
+            mobileOpen={isMobileAppNavOpen}
+            onCloseMobile={() => setIsMobileAppNavOpen(false)}
           />
 
           <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">

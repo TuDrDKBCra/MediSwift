@@ -19,7 +19,7 @@ import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 import { Search } from '../../constants/icons';
-import { ShieldCheck, ChevronDown, Check, Building2, Crown, Building, Cloud, HardDrive, Smartphone, Tablet, Monitor, User, Stethoscope, RotateCcw } from 'lucide-react';
+import { ShieldCheck, ChevronDown, Check, Building2, Crown, Building, Cloud, HardDrive, Smartphone, Tablet, Monitor, User, Stethoscope, RotateCcw, Menu } from 'lucide-react';
 import { ThemeToggle } from '../ThemeToggle';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 
@@ -54,6 +54,7 @@ interface Props {
   onGoForward?: () => void;
   onSectionChange: (s: AppSection) => void;
   onToggleSidebar: () => void;
+  onOpenMobileNav?: () => void;
   onNewPatient: () => void;
   onToggleTheme: () => void;
   onSetThemeMode?: (mode: ThemeMode) => void;
@@ -107,6 +108,7 @@ export function Header({
   onGoForward: _onGoForward,
   onSectionChange,
   onToggleSidebar,
+  onOpenMobileNav,
   onNewPatient,
   onToggleTheme,
   onSetThemeMode,
@@ -203,6 +205,17 @@ export function Header({
     >
       <h1 className="sr-only">{institutionName}</h1>
       <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+        {onOpenMobileNav && (
+          <button
+            type="button"
+            onClick={onOpenMobileNav}
+            className="md:hidden p-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 min-h-[42px] min-w-[42px] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
+            aria-label="Abrir menú de módulos"
+            title="Menú lateral"
+          >
+            <Menu className="w-5 h-5" aria-hidden />
+          </button>
+        )}
         {/* Identificador institucional con Conmutador Rápido de Hospital (Linear/Vercel style) */}
         <div className="relative flex items-center shrink-0" ref={tenantMenuRef}>
           <button

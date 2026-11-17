@@ -23,6 +23,13 @@
     max-height: none !important;
   }
 
+  /* 0. Hotspots y rail flotante desktop ocultos en móvil/portrait */
+  #left_hover_hotspot,
+  #right_hover_hotspot,
+  .tools-rail-open {
+    display: none !important;
+  }
+
   /* 1. Left Rail: Off-Canvas Drawer fluido en móvil y vertical */
   body:not(.pdf-export) .his-patient-bar.app-left-rail {
     position: fixed !important;
@@ -34,13 +41,14 @@
     max-width: 320px !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
-    z-index: 1000 !important;
+    z-index: 1200 !important;
     transform: translateX(-105%) !important;
     transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1) !important;
     overflow-y: auto !important;
     align-items: stretch !important;
     background: #0B1F3A !important;
     box-shadow: none !important;
+    pointer-events: none !important;
   }
 
   /* Apertura sincronizada tanto para mobile-drawer-open como rail-open-phone */
@@ -48,6 +56,49 @@
   body.rail-open-phone:not(.pdf-export) .his-patient-bar.app-left-rail {
     transform: translateX(0) !important;
     box-shadow: 12px 0 45px rgba(0, 0, 0, 0.65) !important;
+    pointer-events: auto !important;
+  }
+
+  /* 1b. Right Tools Drawer (#doc_sidebar): Off-Canvas fluido en móvil y vertical */
+  body.app-view-documento:not(.pdf-export) #doc_sidebar.doc-sidebar,
+  body.app-view-documento.tools-collapsed:not(.pdf-export) #doc_sidebar.doc-sidebar,
+  body:not(.pdf-export) .doc-sidebar {
+    position: fixed !important;
+    right: 0 !important;
+    left: auto !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: min(88vw, 330px) !important;
+    max-width: 88vw !important;
+    min-width: 0 !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    z-index: 1210 !important;
+    transform: translateX(105%) !important;
+    opacity: 1 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    box-shadow: none !important;
+    border-left: 1px solid #cbd5e1 !important;
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.24s !important;
+    display: flex !important;
+  }
+
+  body.app-view-documento.tools-drawer-open:not(.pdf-export) #doc_sidebar.doc-sidebar,
+  body.tools-drawer-open:not(.pdf-export) #doc_sidebar.doc-sidebar {
+    transform: translateX(0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    box-shadow: -12px 0 45px rgba(0, 0, 0, 0.58) !important;
+  }
+
+  /* Botón de cierre visible dentro de drawer móvil; ocultar botón anclar desktop en móvil */
+  .lr-mobile-close {
+    display: inline-flex !important;
+  }
+  #btn_rail_toggle,
+  #btn_tools_pin {
+    display: none !important;
   }
 
   /* Backdrop oscuro para cerrar al tocar fuera */
@@ -57,12 +108,13 @@
     inset: 0 !important;
     background: rgba(15, 23, 42, 0.55) !important;
     backdrop-filter: blur(2px) !important;
-    z-index: 990 !important;
+    z-index: 1150 !important;
     opacity: 0;
     transition: opacity 0.2s ease !important;
   }
 
   body.mobile-drawer-open #mobile_rail_backdrop,
+  body.tools-drawer-open #mobile_rail_backdrop,
   body.rail-open-phone::before {
     display: block !important;
     opacity: 1 !important;
@@ -77,7 +129,8 @@
   body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-brand-title,
   body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav-hint,
   body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav-btn > span,
-  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-toggle-label {
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-toggle-label,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-branch-toggle {
     display: revert !important;
     width: auto !important;
     height: auto !important;
@@ -86,13 +139,34 @@
     overflow: visible !important;
   }
 
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-rail-toggle {
+    flex-direction: row !important;
+    justify-content: flex-end !important;
+    padding: 8px 10px !important;
+  }
+
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav {
+    overflow-y: auto !important;
+    align-items: stretch !important;
+    max-height: none !important;
+    padding: 6px 8px !important;
+  }
+
   body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-nav-btn {
     width: auto !important;
+    flex: 1 1 auto !important;
     max-width: none !important;
     min-width: 0 !important;
     height: auto !important;
     justify-content: flex-start !important;
     padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-branch-toggle {
+    display: inline-flex !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
   }
 
   /* 2. Cabecera móvil superior con safe-area */

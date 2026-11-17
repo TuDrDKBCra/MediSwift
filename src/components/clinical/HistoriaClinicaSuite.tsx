@@ -72,7 +72,7 @@ import {
   type ClinicalInstitution,
 } from '../../services/clinicalInstitutionService';
 import { autorellenarNegadosAcheSwift } from './historia-clinica/useHistoriaClinicaState';
-import { PanelLeftOpen } from 'lucide-react';
+import { ListTree } from 'lucide-react';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { Nom004AuditBadge } from './Nom004AuditBadge';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
@@ -383,20 +383,42 @@ export function HistoriaClinicaSuite(props: Props) {
     clearForceNewNote(patient.id);
     setConfirmNew(true);
   }, [patient.id]);
-  const [isSectionRailCollapsed, setIsSectionRailCollapsed] = useState<boolean>(() => {
+  const [isSectionRailPinned, setIsSectionRailPinned] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('mediswift_hc_rail_collapsed') === 'true';
+      return localStorage.getItem('mediswift_hc_rail_pinned_v2') === 'true';
     } catch {
       return false;
     }
   });
+  const [isSectionRailHoverOpen, setIsSectionRailHoverOpen] = useState(false);
+  const [isSectionMobileDrawerOpen, setIsSectionMobileDrawerOpen] = useState(false);
+  const sectionHoverTimerRef = useRef<number | null>(null);
+
+  const openSectionRailHover = useCallback(() => {
+    if (sectionHoverTimerRef.current) {
+      window.clearTimeout(sectionHoverTimerRef.current);
+      sectionHoverTimerRef.current = null;
+    }
+    setIsSectionRailHoverOpen(true);
+  }, []);
+
+  const closeSectionRailHover = useCallback(() => {
+    if (sectionHoverTimerRef.current) window.clearTimeout(sectionHoverTimerRef.current);
+    sectionHoverTimerRef.current = window.setTimeout(() => {
+      setIsSectionRailHoverOpen(false);
+    }, 200);
+  }, []);
+
+  const closeSectionMobileDrawer = useCallback(() => setIsSectionMobileDrawerOpen(false), []);
+  useExclusiveOverlay('hc-sections-mobile', isSectionMobileDrawerOpen, closeSectionMobileDrawer);
 
   const toggleSectionRail = () => {
-    setIsSectionRailCollapsed((prev) => {
+    setIsSectionRailPinned((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('mediswift_hc_rail_collapsed', String(next));
+        localStorage.setItem('mediswift_hc_rail_pinned_v2', String(next));
       } catch {}
+      setIsSectionRailHoverOpen(false);
       return next;
     });
   };
@@ -2337,39 +2359,103 @@ export function HistoriaClinicaSuite(props: Props) {
           Escritorio: #f1f5f9 con layout dual (Rail vertical izquierdo + Hoja blanca continua)
           ========================================================================= */}
       <main ref={mainScrollRef} className={`flex-1 min-h-0 ${isSplitInsuranceOpen ? 'overflow-y-auto lg:overflow-hidden flex flex-col p-1 sm:p-2' : 'overflow-y-auto p-1 sm:p-2 md:p-3 pb-24 md:pb-6'} w-full hc-desk bg-slate-100 dark:bg-slate-950`}>
-        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1920px] flex-1 min-h-0 lg:h-full flex flex-col' : 'max-w-[1600px] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start'} mx-auto min-w-0`}>
+        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1920px] flex-1 min-h-0 lg:h-full flex flex-col' : 'max-w-[1600px] flex flex-col lg:flex-row gap-4 items-start'} mx-auto min-w-0`}>
 
-          {/* COLUMNA IZQUIERDA: PANEL LATERAL DE NAVEGACIÓN (ClinicalSectionNavRail) */}
-          {!isSplitInsuranceOpen && !isSectionRailCollapsed && (<aside className="hidden lg:block lg:col-span-3 xl:col-span-2 lg:sticky lg:top-1 w-full shrink-0 z-10 space-y-2">
-            <ClinicalSectionNavRail
-              sections={sectionNavList}
-              activeSectionId={activeSectionId}
-              onSectionClick={scrollToSection}
-              completedCount={completedCount}
-              totalCount={activeNavItems.length}
-              completionPercentage={completionPercentage}
-              patient={patient}
-              theme={theme}
-              extraControls={null}
-              onCollapse={toggleSectionRail}
-            />
+          {/* COLUMNA IZQUIERDA (ESCRITORIO): ABATIBLE AUTOMÁTICO AL PASAR EL CURSOR O ANCLADO */}
+          {!isSplitInsuranceOpen && (isSectionRailPinned ? (
+            <aside className="hidden lg:block w-60 xl:w-64 shrink-0 sticky top-1 z-20 space-y-2">
+              <ClinicalSectionNavRail
+                sections={sectionNavList}
+                activeSectionId={activeSectionId}
+                onSectionClick={scrollToSection}
+                completedCount={completedCount}
+                totalCount={activeNavItems.length}
+                completionPercentage={completionPercentage}
+                patient={patient}
+                theme={theme}
+                extraControls={null}
+                pinned={true}
+                onTogglePin={toggleSectionRail}
+              />
 
-            {/* Accesibilidad y metadatos de auditoría estricta */}
-            <div className="sr-only">
-              {activeNavItems.map((sec) => (
-                <span key={sec.id}>
-                  {sec.num}: {sec.shortLabel} {sec.isComplete && <CheckCircle />}
+              {/* Accesibilidad y metadatos de auditoría estricta */}
+              <div className="sr-only">
+                {activeNavItems.map((sec) => (
+                  <span key={sec.id}>
+                    {sec.num}: {sec.shortLabel} {sec.isComplete && <CheckCircle />}
+                  </span>
+                ))}
+              </div>
+            </aside>
+          ) : (
+            <aside
+              className="hidden lg:block w-11 shrink-0 sticky top-1 z-30 self-start"
+              aria-label="Índice de secciones clínicas (abatible al pasar el cursor)"
+              onMouseEnter={openSectionRailHover}
+              onMouseLeave={closeSectionRailHover}
+              onFocus={openSectionRailHover}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                  closeSectionRailHover();
+                }
+              }}
+            >
+              <button
+                type="button"
+                onClick={toggleSectionRail}
+                className="w-11 py-3 px-1.5 rounded-xl bg-white dark:bg-slate-900 border border-[#cbd5e1] dark:border-slate-700 shadow-sm hover:border-sky-400 text-[#1F4E79] dark:text-sky-300 flex flex-col items-center gap-2 transition cursor-pointer"
+                title="Secciones clínicas · pasa el cursor para desplegar"
+                aria-label="Desplegar secciones clínicas"
+              >
+                <ListTree className="w-4 h-4 shrink-0" />
+                <span className="text-[9px] font-black font-mono px-1 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 text-[#1F4E79] dark:text-sky-200 leading-none">
+                  {completionPercentage}%
                 </span>
-              ))}
-            </div>
-          </aside>)}
+                <span className="text-[9.5px] font-black uppercase tracking-widest [writing-mode:vertical-rl] rotate-180 select-none text-slate-600 dark:text-slate-300">
+                  Secciones
+                </span>
+              </button>
 
-          {/* NAVEGADOR DE SECCIONES COMPACTO HORIZONTAL PARA MÓVILES Y PANTALLAS PEQUEÑAS (< lg) */}
+              {isSectionRailHoverOpen && (
+                <div className="absolute top-0 left-0 w-72 max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-xl shadow-2xl z-40 animate-in fade-in slide-in-from-left-2 duration-150">
+                  <ClinicalSectionNavRail
+                    sections={sectionNavList}
+                    activeSectionId={activeSectionId}
+                    onSectionClick={scrollToSection}
+                    completedCount={completedCount}
+                    totalCount={activeNavItems.length}
+                    completionPercentage={completionPercentage}
+                    patient={patient}
+                    theme={theme}
+                    extraControls={null}
+                    pinned={false}
+                    onTogglePin={toggleSectionRail}
+                  />
+                </div>
+              )}
+
+              <div className="sr-only">
+                {activeNavItems.map((sec) => (
+                  <span key={sec.id}>
+                    {sec.num}: {sec.shortLabel} {sec.isComplete && <CheckCircle />}
+                  </span>
+                ))}
+              </div>
+            </aside>
+          ))}
+
+          {/* NAVEGADOR DE SECCIONES MÓVIL (< lg): BOTÓN ÍNDICE (DRAWER) + PILLS STICKY */}
           <div className="block lg:hidden w-full sticky top-0 z-20 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-md pb-1.5 pt-0.5">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <span className="text-[9px] font-black uppercase text-teal-600 dark:text-teal-400 pl-1.5 shrink-0">
-                Secciones:
-              </span>
+              <button
+                type="button"
+                onClick={() => setIsSectionMobileDrawerOpen(true)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1F4E79] text-white text-[10px] font-black uppercase shrink-0 min-h-[30px] cursor-pointer"
+                aria-label="Abrir índice completo de secciones"
+              >
+                <ListTree className="w-3.5 h-3.5" />
+                <span>Índice ({completedCount}/{activeNavItems.length})</span>
+              </button>
               {activeNavItems.map((sec, index) => {
                 const isActive = activeSectionId === sec.id;
                 return (
@@ -2392,8 +2478,34 @@ export function HistoriaClinicaSuite(props: Props) {
             </div>
           </div>
 
+          <OverlayPortal open={isSectionMobileDrawerOpen}>
+            <div className="lg:hidden fixed inset-0 z-[80] flex" role="dialog" aria-modal="true" aria-label="Índice de secciones clínicas">
+              <button
+                type="button"
+                className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+                aria-label="Cerrar índice de secciones"
+                onClick={closeSectionMobileDrawer}
+              />
+              <div className="relative z-10 w-80 max-w-[86vw] h-full max-h-[100dvh] overflow-y-auto bg-white dark:bg-slate-900 shadow-2xl p-2 animate-in slide-in-from-left duration-200">
+                <ClinicalSectionNavRail
+                  sections={sectionNavList}
+                  activeSectionId={activeSectionId}
+                  onSectionClick={scrollToSection}
+                  completedCount={completedCount}
+                  totalCount={activeNavItems.length}
+                  completionPercentage={completionPercentage}
+                  patient={patient}
+                  theme={theme}
+                  extraControls={null}
+                  isMobileDrawer
+                  onCloseMobile={closeSectionMobileDrawer}
+                />
+              </div>
+            </div>
+          </OverlayPortal>
+
           {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
-          <div className={`${!isSplitInsuranceOpen && !isSectionRailCollapsed ? "lg:col-span-9 xl:col-span-10 space-y-3" : isSplitInsuranceOpen ? "flex-1 min-h-0 lg:h-full flex flex-col space-y-2" : "lg:col-span-12 space-y-3"} min-w-0 w-full`}>
+          <div className={`${isSplitInsuranceOpen ? 'flex-1 min-h-0 lg:h-full flex flex-col space-y-2' : 'flex-1 min-w-0 space-y-3'} w-full`}>
             {!isSplitInsuranceOpen && (
               <PatientDocumentedRecordsPanel
                 patient={patient}
@@ -2428,20 +2540,6 @@ export function HistoriaClinicaSuite(props: Props) {
                 onToggleDock={handleToggleToolbarDock}
                 theme={theme}
               />
-            )}
-
-            {isSectionRailCollapsed && !isSplitInsuranceOpen && (
-              <div className="hidden lg:flex items-center pb-0.5">
-                <button
-                  type="button"
-                  onClick={toggleSectionRail}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#1F4E79] dark:text-sky-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold shadow-xs cursor-pointer transition"
-                  title="Mostrar panel lateral de secciones clínicas"
-                >
-                  <PanelLeftOpen className="w-3.5 h-3.5" />
-                  <span>Mostrar secciones clínicas ({completedCount}/{activeNavItems.length})</span>
-                </button>
-              </div>
             )}
 
             {isSplitInsuranceOpen && (
