@@ -1541,6 +1541,11 @@ async function runTestSuite() {
     assertEqual(fromConstancia.apellidoPaterno, 'LOPEZ', 'Constancia CURP: Paterno');
     assertEqual(fromConstancia.apellidoMaterno, 'DIAZ', 'Constancia CURP: Materno');
     assertEqual(fromConstancia.fechaNacimiento, '1990-03-05', 'Constancia CURP: Fecha nac');
+
+    // CURP con confusión O->0 en posición 16 (siglo XX)
+    const curpO16 = parseIneOcrText('CURP SAFJ850412HBCLLRO1');
+    assertEqual(curpO16.curp, 'SAFJ850412HBCLLR01', 'Repara pos 16 O->0 cuando YY > año actual');
+    assertEqual(curpO16.fechaNacimiento, '1985-04-12', 'Nunca genera año futuro 2085');
   });
 
   // -----------------------------------------------------------------------

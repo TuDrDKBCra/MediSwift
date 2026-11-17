@@ -114,10 +114,10 @@ function birthFromYYMMDD(yy: number, mm: number, dd: number, char16?: string): {
   }
   const currentYear = new Date().getFullYear();
   const currentYY = currentYear % 100;
+  // Un año YY > año actual pertenece siempre al siglo XX (evita falsos futuros como 2085 por OCR O/0 en pos 16)
   const isCentury21 =
-    char16 !== undefined
-      ? /[A-Z]/.test(char16) || (!/[0-9]/.test(char16) && yy <= currentYY)
-      : yy <= currentYY;
+    yy <= currentYY &&
+    (char16 !== undefined ? /[A-Z]/.test(char16) : true);
   const fullYear = isCentury21 ? 2000 + yy : 1900 + yy;
   const fechaNacimiento = `${fullYear}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
   return {
@@ -287,7 +287,7 @@ export function parseIneOcrText(text: string): ExtractedIdData {
   for (const line of lines) {
     const strict = line.toUpperCase().match(STRICT_CURP_REGEX);
     if (strict) {
-      const cleaned = strict[0].replace(/\s+/g, '');
+      const cleaned = repairCurpCandidate(strict[0]) || strict[0].replace(/\s+/g, '');
       const parsed = parseCurpData(cleaned);
       if (parsed.fechaNacimiento) {
         result.curp = cleaned;

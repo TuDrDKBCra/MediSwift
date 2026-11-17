@@ -100,9 +100,9 @@ export function validateCurp(rawCurp: string): CurpValidationResult {
 
   const currentYear = new Date().getFullYear();
   const currentYY = currentYear % 100;
-  // El caracter 16 determina siglo: si es número, siglo XX (1900-1999); si es letra, siglo XXI (2000-2099)
+  // El caracter 16 determina siglo: si es letra y YY <= año actual, siglo XXI (2000-2099); si YY > año actual, siglo XX (1900-1999)
   const char16 = curpClean.charAt(16);
-  const isCentury21 = /[A-Z]/.test(char16) || (!/[0-9]/.test(char16) && yy <= currentYY);
+  const isCentury21 = yy <= currentYY && /[A-Z]/.test(char16);
   const fullYear = isCentury21 ? 2000 + yy : 1900 + yy;
 
   const mmFormatted = mm.toString().padStart(2, '0');
@@ -176,7 +176,7 @@ export function generatePartialCurp(
   const char3 = cleanMaterno.charAt(0);
 
   // 3. Letra inicial del nombre (Considerar Jose/Maria compuestos, pero por simpleza tomamos el primero o segundo si el primero es JOSE/MARIA)
-  let n = cleanNombre.split(' ');
+  const n = cleanNombre.split(' ');
   let usedName = n[0];
   if (n.length > 1 && (n[0] === 'JOSE' || n[0] === 'MARIA')) {
     usedName = n[1];
