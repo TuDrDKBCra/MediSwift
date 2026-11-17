@@ -1493,6 +1493,54 @@ async function runTestSuite() {
     assertEqual(fromOcr.fechaNacimiento, '1985-04-12', 'Extracted birth date from OCR text');
     assertEqual(fromOcr.sexo, 'M', 'Extracted sex from OCR text');
     assert(fromOcr.nombre?.includes('PEREZ GOMEZ') || fromOcr.nombre?.includes('JUAN CARLOS'), 'Extracted name from OCR');
+
+    // INE 3 líneas + ruido columna derecha + CURP con confusión O/0 y Z/2
+    const ocrIne3Lines = `
+      INSTITUTO NACIONAL ELECTORAL
+      CREDENCIAL PARA VOTAR
+      NOMBRE SEXO H
+      SALCEDO
+      FARIAS
+      JOSE FABIAN FECHA DE NACIMIENTO 12/04/1985
+      DOMICILIO CALLE 1
+      CURP PEGA85O41ZHDFRRNO1
+      AÑO DE REGISTRO 2023 VIGENCIA 01/01/2033
+    `;
+    const fromIne3 = parseIneOcrText(ocrIne3Lines);
+    assertEqual(fromIne3.apellidoPaterno, 'SALCEDO', 'INE 3L: Apellido paterno');
+    assertEqual(fromIne3.apellidoMaterno, 'FARIAS', 'INE 3L: Apellido materno');
+    assertEqual(fromIne3.primerNombre, 'JOSE', 'INE 3L: Primer nombre');
+    assertEqual(fromIne3.curp, 'PEGA850412HDFRRN01', 'Repaired blurry CURP O->0 / Z->2');
+    assertEqual(fromIne3.entidad, 'DF', 'Entidad desde CURP');
+
+    // Reverso INE MRZ TD1 (sin CURP impresa)
+    const mrzBack = `
+      IDMEX2123456789<<1234567890123
+      9208153F3212319MEX<01<<12345<6
+      MARTINEZ<LOPEZ<<MARIA<FERNANDA<<<<
+    `;
+    const fromMrz = parseIneOcrText(mrzBack);
+    assertEqual(fromMrz.apellidoPaterno, 'MARTINEZ', 'MRZ TD1: Paterno con dos apellidos');
+    assertEqual(fromMrz.apellidoMaterno, 'LOPEZ', 'MRZ TD1: Materno con dos apellidos');
+    assertEqual(fromMrz.primerNombre, 'MARIA', 'MRZ TD1: Primer nombre');
+    assertEqual(fromMrz.fechaNacimiento, '1992-08-15', 'MRZ TD1: Fecha nacimiento línea 2');
+    assertEqual(fromMrz.sexo, 'F', 'MRZ TD1: Sexo línea 2');
+
+    // Constancia oficial CURP PDF
+    const constanciaText = `
+      ESTADOS UNIDOS MEXICANOS
+      CONSTANCIA DE LA CLAVE UNICA DE REGISTRO DE POBLACION
+      Nombre(s): ANA MARIA
+      Primer apellido: LOPEZ
+      Segundo apellido: DIAZ
+      Fecha de nacimiento: 05/03/1990
+    `;
+    const fromConstancia = parseIneOcrText(constanciaText);
+    assertEqual(fromConstancia.primerNombre, 'ANA', 'Constancia CURP: Primer nombre');
+    assertEqual(fromConstancia.segundoNombre, 'MARIA', 'Constancia CURP: Segundo nombre');
+    assertEqual(fromConstancia.apellidoPaterno, 'LOPEZ', 'Constancia CURP: Paterno');
+    assertEqual(fromConstancia.apellidoMaterno, 'DIAZ', 'Constancia CURP: Materno');
+    assertEqual(fromConstancia.fechaNacimiento, '1990-03-05', 'Constancia CURP: Fecha nac');
   });
 
   // -----------------------------------------------------------------------

@@ -5,16 +5,27 @@
   let _resumenPreviewWin = null;
   let _rmAutosaveTimer = null;
   let _rmAutosaveBound = false;
+  function isFlagshipClinicActive() {
+    try {
+      if (typeof global.getAcheClinicContext === 'function') {
+        return !!global.getAcheClinicContext().isFlagship;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function resolveResumenBrand() {
+    const flagship = isFlagshipClinicActive();
     try {
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         const inst = global.AcheInstituciones.getActive();
         if (inst) {
           let rawTag = String(inst.tagline || '').trim();
           if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag)) rawTag = '';
+          const instFlagship = !inst.id || inst.id === 'mediswift-flagship' || inst.id === 'mediswift-general' || inst.id === 'medicaciudad';
           return {
             name: inst.name || 'MediSwift Clinical Platform',
-            logoUrl: inst.logoUrl || './logo-mediswift.png',
+            logoUrl: inst.logoUrl || (instFlagship ? './logo-mediswift.png' : ''),
             address: inst.address || '',
             phone: inst.phone || '',
             tagline: rawTag,
@@ -29,13 +40,14 @@
         if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tagB)) tagB = '';
         return Object.assign({}, bootB, {
           name: bootB.hospitalName || bootB.name || 'MediSwift Clinical Platform',
+          logoUrl: bootB.logoUrl || (flagship ? './logo-mediswift.png' : ''),
           tagline: tagB
         });
       }
     } catch (e) {}
     return {
       name: 'MediSwift Clinical Platform',
-      logoUrl: './logo-mediswift.png',
+      logoUrl: flagship ? './logo-mediswift.png' : '',
       address: '',
       phone: '',
       tagline: '',

@@ -622,6 +622,52 @@
       }
     }
 
+    // Soporte para PDF plano y campos con coordenadas (sin importar si hay o no controles AcroForm)
+    var coordinateBindings = explicitBindings.filter(function (b) {
+      return b && b.hcKey && (b.x != null && b.y != null);
+    });
+    if (coordinateBindings.length > 0) {
+      try {
+        var coordBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+        var coordReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+        var coordDark = rgb(15 / 255, 23 / 255, 42 / 255);
+        var docPages = pdfDoc.getPages();
+
+        for (var ci = 0; ci < coordinateBindings.length; ci++) {
+          var cb = coordinateBindings[ci];
+          var pIdx = (cb.pageIndex != null) ? Number(cb.pageIndex) : ((cb.page != null) ? (Number(cb.page) - 1) : 0);
+          if (pIdx < 0 || pIdx >= docPages.length) pIdx = 0;
+          var pageTarget = docPages[pIdx];
+          if (!pageTarget) continue;
+
+          var valCoord = h.resolveHcKey(cb.hcKey);
+          if (valCoord == null || valCoord === '') continue;
+
+          var isCb = cb.type === 'checkbox' || cb.isCheckbox || cb.kind === 'checkbox' || cb.kind === 'mark';
+          var fs = Number(cb.fontSize) || (isCb ? 10 : 9);
+          var xCoord = Number(cb.x) || 72;
+          var yCoord = Number(cb.y) || 100;
+          var wCoord = Number(cb.width) || 240;
+
+          if (isCb) {
+            var isMarked = valCoord === true || String(valCoord).toLowerCase() === 'true' || String(valCoord).toLowerCase() === 'x' || String(valCoord).toLowerCase() === 'si';
+            if (isMarked) {
+              pageTarget.drawText('X', { x: xCoord + 2, y: yCoord + 2, size: fs, font: coordBold, color: coordDark });
+              filledCount++;
+            }
+          } else {
+            var textClean = safeWinAnsi(String(valCoord).replace(/\s+/g, ' ').trim());
+            if (textClean) {
+              pageTarget.drawText(textClean.slice(0, 160), { x: xCoord, y: yCoord, size: fs, font: coordReg, color: coordDark, maxWidth: wCoord });
+              filledCount++;
+            }
+          }
+        }
+      } catch (eCoord) {
+        console.warn('Error en estampado de coordenadas:', eCoord);
+      }
+    }
+
     if (fields.length > 0 && form) {
       var hasSplitLastName = fields.some(function (x) {
         return normFieldKey(x.getName && x.getName()).indexOf('apellido') >= 0;
@@ -851,7 +897,7 @@
       } catch (eApp) {}
     }
 
-    // Si la plantilla no existía o es PDF plano (0 campos rellenados/asignados), anexar hoja oficial de Informe Médico
+    // Si la plantilla no existía o no contenía campos interactivos ni coordenadas, anexar hoja oficial de Informe Médico 1:1 con estándar clínico oficial
     if (filledCount === 0) {
       var page = pdfDoc.addPage([612, 792]);
       var fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -859,43 +905,119 @@
       var brandBlue = rgb(31 / 255, 78 / 255, 121 / 255);
       var dark = rgb(15 / 255, 23 / 255, 42 / 255);
       var muted = rgb(100 / 255, 116 / 255, 139 / 255);
+      var lightBg = rgb(246 / 255, 249 / 255, 252 / 255);
+      var borderLine = rgb(203 / 255, 213 / 255, 225 / 255);
 
       var asegTitle = (asegObj && (asegObj.nombre || asegObj.alias)) || h.aseg.nombre || 'ASEGURADORA';
-      page.drawRectangle({ x: 36, y: 726, width: 540, height: 34, color: brandBlue });
-      page.drawText(safeWinAnsi('INFORME MEDICO - ' + String(asegTitle).toUpperCase()).slice(0, 62), {
-        x: 48, y: 738, size: 12, font: fontBold, color: rgb(1, 1, 1)
+      
+      // Encabezado oficial centrado
+      page.drawRectangle({ x: 36, y: 720, width: 540, height: 2, color: brandBlue });
+      var titleText = 'INFORME MÉDICO · ' + String(asegTitle).toUpperCase();
+      page.drawText(safeWinAnsi(titleText).slice(0, 60), {
+        x: 36, y: 734, size: 13, font: fontBold, color: brandBlue
       });
-      page.drawText(safeWinAnsi(String(h.hospitalName)).slice(0, 70), {
-        x: 36, y: 710, size: 9.5, font: fontBold, color: brandBlue
-      });
-      page.drawText(safeWinAnsi('Fecha de emision: ' + h.fechaHoy), {
-        x: 420, y: 710, size: 9, font: fontReg, color: muted
+      var subText = String(h.hospitalName || 'MediSwift Clinical Platform').toUpperCase() + (h.brandTagline ? (' — ' + h.brandTagline) : '');
+      page.drawText(safeWinAnsi(subText).slice(0, 85), {
+        x: 36, y: 708, size: 8.5, font: fontReg, color: muted
       });
 
-      var y = 684;
-      function drawRow(label, value) {
-        if (y < 70) return;
-        page.drawText(safeWinAnsi(String(label) + ':'), { x: 36, y: y, size: 9.5, font: fontBold, color: brandBlue });
-        var cleanVal = safeWinAnsi(String(value || '-').replace(/\s+/g, ' ').trim());
-        var chunks = cleanVal.match(/.{1,82}(\s|$)/g) || [cleanVal];
-        for (var c = 0; c < Math.min(chunks.length, 4); c++) {
-          page.drawText(chunks[c].trim(), { x: 165, y: y - (c * 13), size: 9.5, font: fontReg, color: dark });
+      // Barra 1: IDENTIFICACIÓN DEL PACIENTE
+      page.drawRectangle({ x: 36, y: 684, width: 540, height: 18, color: brandBlue });
+      page.drawText('IDENTIFICACIÓN DEL PACIENTE', {
+        x: 42, y: 689, size: 8.5, font: fontBold, color: rgb(1, 1, 1)
+      });
+
+      // Cuadrícula de datos del paciente
+      page.drawRectangle({ x: 36, y: 618, width: 540, height: 66, color: lightBg, borderColor: brandBlue, borderWidth: 1 });
+      
+      // Fila 1: Apellidos y Nombres
+      page.drawText('PACIENTE:', { x: 44, y: 668, size: 8, font: fontBold, color: brandBlue });
+      page.drawText(safeWinAnsi(h.nombreCompleto || '—').slice(0, 60), { x: 95, y: 668, size: 9, font: fontBold, color: dark });
+
+      page.drawText('ASEGURADORA:', { x: 360, y: 668, size: 8, font: fontBold, color: brandBlue });
+      page.drawText(safeWinAnsi(String(asegTitle)).slice(0, 25), { x: 440, y: 668, size: 9, font: fontBold, color: brandBlue });
+
+      // Fila 2: Folio, Fecha, Edad, Sexo, Cama
+      page.drawText('FOLIO:', { x: 44, y: 648, size: 7.5, font: fontBold, color: muted });
+      page.drawText(safeWinAnsi(h.folio || '—').slice(0, 20), { x: 80, y: 648, size: 8.5, font: fontReg, color: dark });
+
+      page.drawText('FECHA:', { x: 160, y: 648, size: 7.5, font: fontBold, color: muted });
+      page.drawText(safeWinAnsi(h.fechaHoy || '—'), { x: 200, y: 648, size: 8.5, font: fontReg, color: dark });
+
+      page.drawText('EDAD:', { x: 290, y: 648, size: 7.5, font: fontBold, color: muted });
+      var edadFmt = h.edad ? (global.AcheClinicalFormat && typeof global.AcheClinicalFormat.formatAgeYears === 'function' ? global.AcheClinicalFormat.formatAgeYears(h.edad) : (h.edad + ' años')) : '—';
+      page.drawText(safeWinAnsi(edadFmt), { x: 325, y: 648, size: 8.5, font: fontReg, color: dark });
+
+      page.drawText('SEXO:', { x: 400, y: 648, size: 7.5, font: fontBold, color: muted });
+      page.drawText(safeWinAnsi(h.sexo || '—'), { x: 435, y: 648, size: 8.5, font: fontReg, color: dark });
+
+      page.drawText('UBICACIÓN:', { x: 480, y: 648, size: 7.5, font: fontBold, color: muted });
+      page.drawText(safeWinAnsi(h.cama || 'Ambulatorio').slice(0, 15), { x: 535, y: 648, size: 8.5, font: fontReg, color: dark });
+
+      // Fila 3: Póliza / Siniestro
+      page.drawText('PÓLIZA:', { x: 44, y: 628, size: 7.5, font: fontBold, color: muted });
+      page.drawText(safeWinAnsi(h.poliza || '—').slice(0, 30), { x: 85, y: 628, size: 8.5, font: fontReg, color: dark });
+
+      page.drawText('SINIESTRO:', { x: 260, y: 628, size: 7.5, font: fontBold, color: muted });
+      page.drawText(safeWinAnsi(h.siniestro || '—').slice(0, 30), { x: 315, y: 628, size: 8.5, font: fontReg, color: dark });
+
+      var y = 598;
+      function drawClinicalSection(title, content) {
+        if (y < 120) return;
+        page.drawRectangle({ x: 36, y: y, width: 540, height: 16, color: brandBlue });
+        page.drawText(safeWinAnsi(title), { x: 42, y: y + 4, size: 8.5, font: fontBold, color: rgb(1, 1, 1) });
+        y -= 6;
+        var cleanContent = safeWinAnsi(String(content || '—').replace(/\s+/g, ' ').trim());
+        var lines = cleanContent.match(/.{1,94}(\s|$)/g) || [cleanContent];
+        var boxHeight = Math.max(22, Math.min(lines.length, 6) * 13 + 8);
+        y -= boxHeight;
+        page.drawRectangle({ x: 36, y: y, width: 540, height: boxHeight, color: rgb(1, 1, 1), borderColor: brandBlue, borderWidth: 0.6 });
+        for (var c = 0; c < Math.min(lines.length, 6); c++) {
+          page.drawText(lines[c].trim(), { x: 44, y: y + boxHeight - 14 - (c * 12.5), size: 8.5, font: fontReg, color: dark });
         }
-        y -= Math.max(18, Math.min(chunks.length, 4) * 13 + 6);
+        y -= 10;
       }
 
-      drawRow('Paciente', h.nombreCompleto || '-');
-      drawRow('Edad / Sexo', [h.edad, h.sexo].filter(Boolean).join(' · ') || '-');
-      drawRow('Poliza / Siniestro', [h.poliza ? ('Poliza: ' + h.poliza) : '', h.siniestro ? ('Siniestro: ' + h.siniestro) : ''].filter(Boolean).join(' · ') || '-');
-      drawRow('Signos Vitales', h.signosVitalesStr || '-');
-      drawRow('Motivo de Atencion', h.motivo || '-');
-      drawRow('Padecimiento Actual', h.padecimiento || '-');
-      drawRow('Antecedentes', h.app || 'Negados');
-      drawRow('Exploracion Fisica', h.ef || 'Sin alteraciones');
-      drawRow('Diagnostico y CIE-10', [h.dx, h.cie ? ('(' + h.cie + ')') : ''].filter(Boolean).join(' ') || '-');
-      drawRow('Estudios Realizados', h.estudios || '-');
-      drawRow('Plan y Tratamiento', h.plan || '-');
-      drawRow('Medico Tratante', [h.medNombre, h.medEsp, h.medCedula ? ('Ced. ' + h.medCedula) : ''].filter(Boolean).join(' · '));
+      var padCompleto = [h.motivo ? ('Motivo: ' + h.motivo) : '', h.padecimiento].filter(Boolean).join('. ');
+      drawClinicalSection('RESUMEN DEL CUADRO CLÍNICO Y ANTECEDENTES', padCompleto || 'Sin datos de padecimiento');
+      
+      var efYLabs = [h.ef ? ('Exploración física: ' + h.ef) : '', h.estudios ? ('Estudios complementarios: ' + h.estudios) : ''].filter(Boolean).join('. ');
+      if (efYLabs) {
+        drawClinicalSection('EXPLORACIÓN FÍSICA Y ESTUDIOS', efYLabs);
+      }
+
+      var dxCompleto = [h.dx, h.cie ? ('(CIE-10: ' + h.cie + ')') : ''].filter(Boolean).join(' ');
+      drawClinicalSection('DIAGNÓSTICO(S) CLÍNICO(S)', dxCompleto || 'Diagnóstico en estudio');
+
+      var planCompleto = [h.plan ? ('Plan: ' + h.plan) : '', h.pronostico ? ('Pronóstico: ' + h.pronostico) : ''].filter(Boolean).join('. ');
+      if (planCompleto) {
+        drawClinicalSection('TRATAMIENTO, INDICACIONES Y PRONÓSTICO', planCompleto);
+      }
+
+      // Bloque de firma (solo si hay nombre de médico tratante)
+      if (h.medNombre && String(h.medNombre).trim()) {
+        var signY = Math.max(76, y - 10);
+        page.drawRectangle({ x: 176, y: signY, width: 260, height: 1.2, color: brandBlue });
+        page.drawText(safeWinAnsi(h.medNombre).slice(0, 50), { x: 180, y: signY - 12, size: 9.5, font: fontBold, color: dark });
+        if (h.medCedula) {
+          page.drawText(safeWinAnsi('Cédula Profesional: ' + h.medCedula), { x: 180, y: signY - 23, size: 8, font: fontReg, color: dark });
+        }
+        if (h.medEsp) {
+          page.drawText(safeWinAnsi(h.medEsp).slice(0, 45), { x: 180, y: signY - 33, size: 7.5, font: fontReg, color: muted });
+        }
+      }
+
+      // Pie de página oficial
+      page.drawRectangle({ x: 36, y: 38, width: 540, height: 1.2, color: brandBlue });
+      page.drawText(safeWinAnsi(String(h.hospitalName || 'MediSwift Clinical Platform').toUpperCase()).slice(0, 60), {
+        x: 36, y: 26, size: 8, font: fontBold, color: brandBlue
+      });
+      var cleanAddrFooter = String(h.hospitalAddr || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
+      var phoneFooter = h.hospitalPhone ? (/^tel\.?\b/i.test(h.hospitalPhone) ? h.hospitalPhone : ('Tel. ' + h.hospitalPhone)) : '';
+      var contactFooter = [phoneFooter, cleanAddrFooter].filter(Boolean).join(' · ');
+      if (contactFooter) {
+        page.drawText(safeWinAnsi(contactFooter).slice(0, 85), { x: 36, y: 15, size: 7, font: fontReg, color: muted });
+      }
     }
 
     return await pdfDoc.save({ updateFieldAppearances: true });

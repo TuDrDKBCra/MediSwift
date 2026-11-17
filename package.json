@@ -10,7 +10,7 @@
     "test:ache-swift": "npx tsx scripts/test-ache-swift-sync.mjs",
     "test:isolation": "npx tsx scripts/test-zero-flash-isolation.mjs",
     "test:all": "npx tsx scripts/test-zero-flash-isolation.mjs && npx tsx scripts/test-e2e-suite.mjs && npx tsx scripts/test-ache-swift-sync.mjs",
-    "build": "node scripts/bundle-ache-firebase.mjs && npm run build:cie10 && node scripts/build-ache-mirror.mjs && tsc -b && vite build",
+    "build": "node scripts/setup-tesseract-vendor.mjs && node scripts/bundle-ache-firebase.mjs && npm run build:cie10 && node scripts/build-ache-mirror.mjs && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "build:css": "tailwindcss -i ./src/index.css -o ./src/output.css --watch",

@@ -3,7 +3,6 @@ import type { FC, FormEvent, KeyboardEvent } from 'react';
 import type { Theme, Patient } from '../types';
 import { Input, Select } from './forms';
 import { getActiveAseguradoras, addActiveAseguradora } from '../constants/catalogs';
-import { BrandLogo } from './BrandLogo';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
 import { getReceptionTimeNow, ageFromBirthDate, formatBirthDate } from '../utils/datetime';
 import { DateValue } from './ui/DateValue';
@@ -34,7 +33,6 @@ import { stayFlagsForAdmission } from '../constants/clinicalWorkflow';
 import {
   validateCurp,
   generateCompleteCurp,
-  generatePartialCurp,
   ESTADOS_MEXICO_OPTIONS,
 } from '../utils/curpValidator';
 import { Sparkles, Globe } from 'lucide-react';
@@ -273,7 +271,28 @@ export const ReceptionModal: FC<Props> = ({
 
   const handleIdDataExtracted = (data: import('../utils/ineOcrParser').ExtractedIdData) => {
     let count = 0;
-    if (data.nombre) {
+    const hasStructuredName = Boolean(data.primerNombre || data.apellidoPaterno);
+    if (hasStructuredName) {
+      const pNom = data.primerNombre || '';
+      const sNom = data.segundoNombre || '';
+      const apPat = data.apellidoPaterno || '';
+      const apMat = data.apellidoMaterno || '';
+      setPrimerNombre(pNom);
+      setSegundoNombre(sNom);
+      setApellidoPaterno(apPat);
+      setApellidoMaterno(apMat);
+      setNombre(
+        formatPatientFullName({
+          primerNombre: pNom,
+          segundoNombre: sNom,
+          apellidoPaterno: apPat,
+          apellidoMaterno: apMat,
+        }) ||
+          data.nombre ||
+          '',
+      );
+      count++;
+    } else if (data.nombre) {
       const parsed = parseMexicanFullName(data.nombre);
       setPrimerNombre(parsed.primerNombre);
       setSegundoNombre(parsed.segundoNombre);
@@ -295,14 +314,24 @@ export const ReceptionModal: FC<Props> = ({
       setSexo(data.sexo);
       count++;
     }
+    if (data.entidad) {
+      setEstadoNacimiento(data.entidad);
+    }
     if (data.curp) {
       handleCurpChange(data.curp);
       count++;
     }
     if (count > 0 || data.curp) {
-      setOcrNotice(
-        `Datos extraídos de la identificación: ${data.nombre ? `Nombre: ${data.nombre} · ` : ''}${data.curp ? `CURP: ${data.curp} · ` : ''}${data.fechaNacimiento ? `Fecha Nac: ${data.fechaNacimiento} · ` : ''}${data.edad !== undefined ? `Edad: ${data.edad} años · ` : ''}${data.sexo ? `Sexo: ${data.sexo}` : ''}`
-      );
+      const summary = [
+        data.nombre ? `Nombre: ${data.nombre}` : '',
+        data.curp ? `CURP: ${data.curp}` : '',
+        data.fechaNacimiento ? `Fecha Nac: ${data.fechaNacimiento}` : '',
+        data.edad !== undefined ? `Edad: ${data.edad} años` : '',
+        data.sexo ? `Sexo: ${data.sexo === 'M' ? 'Masculino' : 'Femenino'}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      setOcrNotice(`Datos extraídos de la identificación: ${summary}`);
     }
   };
 
@@ -479,6 +508,28 @@ export const ReceptionModal: FC<Props> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2.5">
+            <PatientDocumentPicker
+              label="Identificación oficial (INE / Pasaporte / PDF)"
+              hint="Escanee con cámara en vivo, tome foto o adjunte archivo para rellenar Nombre, CURP, Nacimiento y Sexo automáticamente"
+              theme={theme}
+              file={identificacionFile}
+              onChange={(nextFile) => {
+                setIdentificacionFile(nextFile);
+                if (!nextFile) setOcrNotice(null);
+              }}
+              isOcrEnabled
+              onExtractData={handleIdDataExtracted}
+            />
+
+            {ocrNotice && (
+              <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-start gap-2">
+                <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{ocrNotice}</span>
+              </div>
+            )}
+          </div>
+
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -941,25 +992,8 @@ export const ReceptionModal: FC<Props> = ({
 
           <div className="space-y-3">
             <p className={`text-xs font-bold uppercase ${theme.muted}`}>
-              Documentos escaneados (opcionales)
+              Documentos adicionales (opcionales)
             </p>
-
-            {ocrNotice && (
-              <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-start gap-2">
-                <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{ocrNotice}</span>
-              </div>
-            )}
-
-            <PatientDocumentPicker
-              label="Identificación oficial (INE / Pasaporte)"
-              hint="Foto o PDF. Extrae y rellena automáticamente Nombre, CURP, Fecha de Nacimiento y Sexo"
-              theme={theme}
-              file={identificacionFile}
-              onChange={setIdentificacionFile}
-              isOcrEnabled
-              onExtractData={handleIdDataExtracted}
-            />
             <PatientDocumentPicker
               label="Pase médico"
               hint="Tarjeta o documento de la aseguradora (foto o PDF)"

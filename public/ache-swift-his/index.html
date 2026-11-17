@@ -17567,6 +17567,45 @@ function startSettingsListenerIfNeeded() {
       } catch (e) { console.warn(e); }
     }, (err) => console.warn('settings medicos listener', err));
 
+    // Médico de Turno activo (sincronizado en tiempo real entre MediSwift y AcheSwift)
+    const turnDocId = typeof window.getAcheClinicContext === 'function'
+      ? ('hc_medico_turno_' + window.getAcheClinicContext().clinicId)
+      : 'hc_medico_turno';
+    const applyTurnDoctorData = (data) => {
+      if (!data) return;
+      if (data.doctor && data.doctor.nombre) {
+        try {
+          localStorage.setItem('ache_swift_active_doctor', JSON.stringify(data.doctor));
+          const medNom = document.querySelector('[name="med_nombre"]');
+          if (medNom && !medNom.value.trim()) {
+            medNom.value = data.doctor.nombre;
+            try { medNom.dispatchEvent(new Event('input', { bubbles: true })); } catch(e) {}
+          }
+          const medCed = document.querySelector('[name="med_cedula"]');
+          if (medCed && !medCed.value.trim() && data.doctor.cedula) {
+            medCed.value = data.doctor.cedula;
+            try { medCed.dispatchEvent(new Event('input', { bubbles: true })); } catch(e) {}
+          }
+        } catch(e) {}
+      } else if (data.cleared) {
+        try {
+          localStorage.removeItem('ache_swift_active_doctor');
+        } catch(e) {}
+      }
+    };
+    const unsubTurn = mods.onSnapshot(mods.doc(db, 'settings', turnDocId), (snap) => {
+      try {
+        if (!snap || (typeof snap.exists === 'function' ? !snap.exists() : !snap.exists)) return;
+        applyTurnDoctorData(snap.data() || {});
+      } catch (e) { console.warn('settings turn listener', e); }
+    }, () => {});
+    const unsubTurnGlobal = turnDocId !== 'hc_medico_turno' ? mods.onSnapshot(mods.doc(db, 'settings', 'hc_medico_turno'), (snap) => {
+      try {
+        if (!snap || (typeof snap.exists === 'function' ? !snap.exists() : !snap.exists)) return;
+        applyTurnDoctorData(snap.data() || {});
+      } catch (e) {}
+    }, () => {}) : null;
+
     // Sincronizar catálogo aseguradoras también desde el puente MediSwift
     if (typeof window.ensureMediSwiftBridge === 'function') {
       window.ensureMediSwiftBridge().then((ms) => {
@@ -17610,6 +17649,8 @@ function startSettingsListenerIfNeeded() {
       try { unsubPrefill(); } catch (e) {}
       try { unsubAseg(); } catch (e) {}
       try { unsubMed(); } catch (e) {}
+      try { unsubTurn(); } catch (e) {}
+      if (unsubTurnGlobal) { try { unsubTurnGlobal(); } catch (e) {} }
       settingsUnsub = null;
     };
   }).catch(() => {});

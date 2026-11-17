@@ -23,16 +23,27 @@
     });
   }
 
+  function isFlagshipClinicActive() {
+    try {
+      if (typeof global.getAcheClinicContext === 'function') {
+        return !!global.getAcheClinicContext().isFlagship;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function getHospitalConfig() {
+    var flagship = isFlagshipClinicActive();
     try {
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         var inst = global.AcheInstituciones.getActive();
         if (inst) {
           var rawTag = String(inst.tagline || '').trim();
           if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag)) rawTag = '';
+          var instFlagship = !inst.id || inst.id === 'mediswift-flagship' || inst.id === 'mediswift-general' || inst.id === 'medicaciudad';
           return {
             institutionName: inst.name || 'MediSwift Clinical Platform',
-            logoUrl: inst.logoUrl || './logo-mediswift.png',
+            logoUrl: inst.logoUrl || (instFlagship ? './logo-mediswift.png' : ''),
             address: inst.address || '',
             phone: inst.phone || '',
             tagline: rawTag,
@@ -57,7 +68,7 @@
 
     return {
       institutionName: 'MediSwift Clinical Platform',
-      logoUrl: './logo-mediswift.png',
+      logoUrl: flagship ? './logo-mediswift.png' : '',
       address: '',
       phone: '',
       tagline: '',

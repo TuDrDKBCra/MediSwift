@@ -210,11 +210,16 @@
   function formatAgeYears(rawAge) {
     var s = trimOrEmpty(rawAge);
     if (!s || /^[-—]+$/.test(s) || /^[-—]\s*años?$/i.test(s) || /^n\/?a$/i.test(s)) return '—';
-    s = s.replace(/\s*(años?\s*)+$/i, ' años').trim();
+    var numMatch = s.match(/^(\d+(?:\.\d+)?)\s*(?:a[ñn]os?)?$/i);
+    if (numMatch) {
+      var n = Number(numMatch[1]);
+      return n === 1 ? '1 año' : (numMatch[1] + ' años');
+    }
+    s = s.replace(/\s*(?:a[ñn]os?\s*)+$/i, '').trim();
     if (/^\d+(\.\d+)?$/.test(s)) {
       return Number(s) === 1 ? '1 año' : (s + ' años');
     }
-    return s;
+    return s.indexOf('año') === -1 ? (s + ' años') : s;
   }
 
   function formatSexLabel(rawSex) {

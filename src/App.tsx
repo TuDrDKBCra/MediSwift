@@ -52,6 +52,7 @@ import type { AttentionItem, AttentionHistoryRecord } from './constants/attentio
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
 import { db } from './lib/firebase';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
 import { useUserAccessibility } from './hooks/useUserAccessibility';
 import { publishAndroidWidgetSnapshot } from './utils/androidWidgetBridge';
@@ -398,32 +399,34 @@ export default function App() {
       };
       setSessionIdentity(next);
       try {
+        const doctorPayload = {
+          nombre: staffNombre,
+          cedula: cedulaProfesional || '',
+          especialidad: especialidad || '',
+          area: area || '',
+        };
         sessionStorage.setItem(IDENTITY_KEY, JSON.stringify(next));
-        localStorage.setItem(
-          'ache_swift_active_doctor',
-          JSON.stringify({
-            nombre: staffNombre,
-            cedula: cedulaProfesional || '',
-            especialidad: especialidad || '',
-            area: area || '',
-          }),
-        );
+        localStorage.setItem('ache_swift_active_doctor', JSON.stringify(doctorPayload));
         const bc = new BroadcastChannel('ache_swift_channel');
         bc.postMessage({
           type: 'DOCTOR_TURN_CHANGED',
-          doctor: {
-            nombre: staffNombre,
-            cedula: cedulaProfesional || '',
-            especialidad: especialidad || '',
-            area: area || '',
-          },
+          doctor: doctorPayload,
         });
         bc.close();
+        const tenantKey = activeTenant?.id || 'mediswift-flagship';
+        void setDoc(doc(db, 'settings', `hc_medico_turno_${tenantKey}`), {
+          doctor: doctorPayload,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+        void setDoc(doc(db, 'settings', 'hc_medico_turno'), {
+          doctor: doctorPayload,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
       } catch {}
       setShowIdentityModal(false);
       triggerNotification(`Identidad de turno activa: ${staffNombre}`);
     },
-    [effectiveRole, role, triggerNotification],
+    [activeTenant?.id, effectiveRole, role, triggerNotification],
   );
 
   const handleClearIdentity = useCallback(() => {
@@ -437,9 +440,18 @@ export default function App() {
         titular: profile?.nombre || '',
       });
       bc.close();
+      const tenantKey = activeTenant?.id || 'mediswift-flagship';
+      void setDoc(doc(db, 'settings', `hc_medico_turno_${tenantKey}`), {
+        cleared: true,
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
+      void setDoc(doc(db, 'settings', 'hc_medico_turno'), {
+        cleared: true,
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
     } catch {}
     triggerNotification('Se restableció la identidad a la cuenta titular');
-  }, [profile?.nombre, triggerNotification]);
+  }, [activeTenant?.id, profile?.nombre, triggerNotification]);
 
   const handleChangeIdentity = useCallback(() => {
     modals.setShowAccountSettings(false);

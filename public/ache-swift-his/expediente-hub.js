@@ -309,7 +309,7 @@
       '</div>' +
       '</div>' +
       '<div class="exp-id-grid">' +
-      cell('Edad', ficha.edad ? (String(ficha.edad).toLowerCase().includes('año') ? ficha.edad : ficha.edad + ' años') : '') +
+      cell('Edad', ficha.edad ? (global.AcheClinicalFormat && typeof global.AcheClinicalFormat.formatAgeYears === 'function' ? global.AcheClinicalFormat.formatAgeYears(ficha.edad) : (function(e){ var n = String(e).match(/^(\d+(?:\.\d+)?)\s*(?:a[ñn]os?)?$/i); if (n) return Number(n[1]) === 1 ? '1 año' : (n[1] + ' años'); return String(e).toLowerCase().includes('año') ? e : (e + ' años'); })(ficha.edad)) : '') +
       cell('Sexo', ficha.genero) +
       cell('F. nacimiento', ficha.fnac) +
       cell('CURP', ficha.curp) +
@@ -802,14 +802,21 @@
     panel.id = 'doc_consent';
     panel.className = 'doc-panel';
     panel.setAttribute('hidden', '');
-    let brandObj = { name: 'MediSwift Clinical Platform', tagline: '', logoUrl: './logo-mediswift.png', phone: '', address: '' };
+    const isFlagship = (function() {
+      try {
+        if (typeof global.getAcheClinicContext === 'function') return global.getAcheClinicContext().isFlagship;
+      } catch (e) {}
+      return false;
+    })();
+    let brandObj = { name: 'MediSwift Clinical Platform', tagline: '', logoUrl: isFlagship ? './logo-mediswift.png' : '', phone: '', address: '' };
     try {
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         const inst = global.AcheInstituciones.getActive();
         if (inst) {
           let t = String(inst.tagline || '').trim();
           if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(t)) t = '';
-          brandObj = { name: inst.name || brandObj.name, tagline: t, logoUrl: inst.logoUrl || brandObj.logoUrl, phone: inst.phone || '', address: inst.address || '' };
+          const instFlagship = !inst.id || inst.id === 'mediswift-flagship' || inst.id === 'mediswift-general' || inst.id === 'medicaciudad';
+          brandObj = { name: inst.name || brandObj.name, tagline: t, logoUrl: inst.logoUrl || (instFlagship ? './logo-mediswift.png' : ''), phone: inst.phone || '', address: inst.address || '' };
         }
       }
     } catch (e) {}

@@ -10,16 +10,27 @@
 (function (global) {
   'use strict';
 
+  function isFlagshipClinicActive() {
+    try {
+      if (typeof global.getAcheClinicContext === 'function') {
+        return !!global.getAcheClinicContext().isFlagship;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function resolvePedActiveBrand() {
+    const flagship = isFlagshipClinicActive();
     try {
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         const inst = global.AcheInstituciones.getActive();
         if (inst) {
           let tag = String(inst.tagline || '').trim();
           if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tag)) tag = '';
+          const instFlagship = !inst.id || inst.id === 'mediswift-flagship' || inst.id === 'mediswift-general' || inst.id === 'medicaciudad';
           return {
             name: inst.name || 'MediSwift Clinical Platform',
-            logoUrl: inst.logoUrl || './logo-mediswift.png',
+            logoUrl: inst.logoUrl || (instFlagship ? './logo-mediswift.png' : ''),
             tagline: tag,
             address: inst.address || '',
             phone: inst.phone || ''
@@ -32,14 +43,14 @@
         if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tagB)) tagB = '';
         return {
           name: b.hospitalName || b.name || 'MediSwift Clinical Platform',
-          logoUrl: b.logoUrl || './logo-mediswift.png',
+          logoUrl: b.logoUrl || (flagship ? './logo-mediswift.png' : ''),
           tagline: tagB,
           address: b.address || '',
           phone: b.phone || ''
         };
       }
     } catch (e) {}
-    return { name: 'MediSwift Clinical Platform', logoUrl: './logo-mediswift.png', tagline: '', address: '', phone: '' };
+    return { name: 'MediSwift Clinical Platform', logoUrl: flagship ? './logo-mediswift.png' : '', tagline: '', address: '', phone: '' };
   }
 
   function buildDynamicFooterHtml() {
@@ -63,7 +74,6 @@
       (addrLine ? '<div style="font-size:8px;color:#64748b;margin-top:2px;">' + esc(addrLine) + '</div>' : '') +
       '</div>';
   }
-  const FOOTER = buildDynamicFooterHtml();
 
   function logoHtml() {
     const b = resolvePedActiveBrand();
@@ -74,9 +84,9 @@
         if (img) src = img.getAttribute('src') || '';
       } catch (e) {}
     }
-    if (!src) src = './logo-mediswift.png';
+    if (!src && isFlagshipClinicActive()) src = './logo-mediswift.png';
     const altName = String(b.name || 'Institución').replace(/"/g, '&quot;');
-    return '<div class="logo-box"><img src="' + src.replace(/"/g, '&quot;') + '" alt="Logo ' + altName + '" style="max-height:54px;width:auto;background:transparent;object-fit:contain;"></div>';
+    return '<div class="logo-box"><img src="' + (src ? src.replace(/"/g, '&quot;') : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7') + '" alt="Logo ' + altName + '" style="max-height:54px;width:auto;background:transparent;object-fit:contain;"></div>';
   }
 
   function buildOfficialHeaderBlock(title) {
@@ -252,7 +262,7 @@
       '<div class="grid"><div class="field full"><textarea name="estudios" rows="1"></textarea></div></div>' +
       dxPlanPronostico() +
       medicoBlock() +
-      FOOTER +
+      buildDynamicFooterHtml() +
       '</div>'
     );
   }
@@ -339,7 +349,7 @@
       '<div class="grid"><div class="field full"><textarea name="estudios" rows="1" placeholder=""></textarea></div></div>' +
       dxPlanPronostico() +
       medicoBlock() +
-      FOOTER +
+      buildDynamicFooterHtml() +
       '</div>'
     );
   }
