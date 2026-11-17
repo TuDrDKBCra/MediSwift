@@ -5,8 +5,10 @@ import {
   idbSetSetting,
   persistMultiLayerSetting,
 } from '../services/persistentSettingsService';
-import { doc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../lib/firebase';
+import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
+import type { FormatTemplate, InsurerConfig } from '../types/settings';
 
 export const ESTUDIOS_LAB = [
   'Biometría Hemática',
@@ -118,7 +120,9 @@ export function getActiveEspecialidades(tenantId?: string): string[] {
           try {
             localStorage.setItem(key, JSON.stringify(idbVal));
             window.dispatchEvent(new CustomEvent('mediswift_especialidades_changed', { detail: idbVal }));
-          } catch {}
+          } catch {
+  /* ignore */
+}
         }
       });
     }
@@ -151,169 +155,553 @@ export function saveActiveEspecialidades(list: string[], tenantId?: string): voi
 export const ESPECIALIDADES = ESPECIALIDADES_ACTIVAS_DEFAULT;
 
 const ASEGURADORAS_STORAGE_KEY = 'mediswift_aseguradoras_activas_v1';
+const HC_ASEGURADORAS_KEY = 'hc_aseguradoras_cat';
+const HC_ASEGURADORAS_DELETED_KEY = 'hc_aseguradoras_deleted_ids';
+const HC_ASEGURADORAS_META_KEY = 'hc_aseguradoras_cloud_meta_v1';
+const HC_ASEGURADORAS_TS_KEY = 'hc_aseguradoras_updated_at_ms_v1';
+
+export interface CanonicalInsurerEntry {
+  id: string;
+  nombre: string;
+  alias?: string;
+  color?: string;
+  isDefault?: boolean;
+  tenantId?: string | null;
+  clinicPrivate?: boolean;
+  formatos?: FormatTemplate[];
+  tplMeta?: Record<string, unknown>;
+}
+
+export const ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES: readonly CanonicalInsurerEntry[] = [
+  { id: 'particular', nombre: 'Particular', alias: 'Particular', color: '#64748b', isDefault: true },
+  { id: 'qualitas', nombre: 'Quálitas Compañía de Seguros', alias: 'Quálitas', color: '#0284c7', isDefault: true },
+  { id: 'chubb', nombre: 'CHUBB Seguros México', alias: 'CHUBB', color: '#2563eb', isDefault: true },
+  { id: 'general_seguros', nombre: 'General de Seguros', alias: 'General de Seguros', color: '#0d9488', isDefault: true },
+  { id: 'convenio_laser', nombre: 'Convenio Láser', alias: 'Convenio Láser', color: '#5c0000', isDefault: true },
+  { id: 'convenio_farms', nombre: 'Convenio Farms LLC', alias: 'Convenio Farms LLC', color: '#16a34a', isDefault: true },
+  { id: 'mapfre', nombre: 'Mapfre México', alias: 'Mapfre', color: '#b91c1c', isDefault: true },
+  {
+    id: 'aseg_chubb_siam_3975',
+    nombre: 'CHUBB/SIAM',
+    alias: 'CHUBB_SIAM',
+    color: '#ffd900',
+    isDefault: false,
+    tplMeta: { name: 'AUTOS INFORME MEDICO CHUBB 2026 editable.pdf', updatedAt: '10/11/2026', size: 66720 },
+  },
+  {
+    id: 'aseg_pemex_6063',
+    nombre: 'PEMEX_AMHI',
+    alias: 'PEMEX',
+    color: '#007523',
+    isDefault: false,
+    tplMeta: { size: 736782, name: 'pemex_informe.pdf', acroFieldCount: 79, updatedAt: '11/11/2026' },
+    formatos: [
+      {
+        id: 'fmt_aseg_pemex_6063',
+        nombre: 'FORMATO INFORME MÉDICO AMHI_261008_122812',
+        pdfFileName: 'pemex_informe.pdf',
+      },
+    ],
+  },
+];
 
 export const ASEGURADORAS_DEFAULT = [
   'Particular',
   'Quálitas',
-  'Chubb',
+  'CHUBB',
   'General de Seguros',
   'Convenio Láser',
   'Convenio Farms LLC',
-  'MAPFRE',
-  'Consultas privadas',
+  'Mapfre',
+  'CHUBB_SIAM',
+  'PEMEX',
 ] as const;
 
-export function getActiveAseguradoras(tenantId?: string): string[] {
-  const targetId = tenantId || tenantService.getActiveTenant().id;
-  const key = `${ASEGURADORAS_STORAGE_KEY}:${targetId}`;
+export function normalizeInsurerLookup(raw?: string | null): string {
+  return String(raw ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[_/-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function getInsurerDisplayLabel(entry: Pick<CanonicalInsurerEntry, 'id' | 'nombre' | 'alias'>): string {
+  return String(entry.alias || entry.nombre || entry.id || '').trim();
+}
+
+function readDeletedIdsStorage(): string[] {
+  if (typeof localStorage === 'undefined') return [];
   try {
-    const deletedRaw = localStorage.getItem('hc_aseguradoras_deleted_ids');
-    const deletedSet = new Set<string>();
-    if (deletedRaw) {
-      try {
-        const parsedDel = JSON.parse(deletedRaw);
-        if (Array.isArray(parsedDel)) {
-          parsedDel.forEach((d) => deletedSet.add(String(d).toLowerCase().trim()));
-        }
-      } catch {}
-    }
-
-    const raw = localStorage.getItem(key) || localStorage.getItem(ASEGURADORAS_STORAGE_KEY);
-    const set = new Set<string>();
-
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        for (const item of parsed) {
-          const s = String(item || '').trim();
-          if (s && !deletedSet.has(s.toLowerCase())) set.add(s);
-        }
-      }
-    }
-
-    // Sincronización bidireccional inmediata con el catálogo de AcheSwift (hc_aseguradoras_cat)
-    const acheRaw = localStorage.getItem('hc_aseguradoras_cat');
-    if (acheRaw) {
-      try {
-        const acheParsed = JSON.parse(acheRaw);
-        if (Array.isArray(acheParsed)) {
-          for (const a of acheParsed) {
-            if (!a) continue;
-            const tId = a.tenantId;
-            if (tId && tId !== 'all' && tId !== '*' && tId !== 'universal' && tId !== targetId) {
-              continue; // Exclusiva de otra clínica
-            }
-            const idLow = String(a.id || '').toLowerCase().trim();
-            const nom = String(a.alias || a.nombre || a.id || '').trim();
-            if (nom && !deletedSet.has(idLow) && !deletedSet.has(nom.toLowerCase())) {
-              set.add(nom);
-            }
-          }
-        }
-      } catch {}
-    }
-
-    if (set.size > 0) {
-      return Array.from(set);
-    }
-
-    void idbGetSetting<string[]>(key).then((idbVal) => {
-      if (Array.isArray(idbVal) && idbVal.length > 0) {
-        try {
-          const valid = idbVal.filter(x => !deletedSet.has(String(x).toLowerCase().trim()));
-          localStorage.setItem(key, JSON.stringify(valid));
-          window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: valid }));
-        } catch {}
-      }
-    });
+    const raw = localStorage.getItem(HC_ASEGURADORAS_DELETED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? Array.from(new Set(parsed.map((x) => String(x || '').trim()).filter(Boolean))) : [];
   } catch {
-    /* fallback to defaults */
+    return [];
   }
-  return ASEGURADORAS_DEFAULT.filter(a => {
+}
+
+function writeDeletedIdsStorage(ids: string[]): string[] {
+  const unique = Array.from(new Set(ids.map((x) => String(x || '').trim()).filter(Boolean)));
+  if (typeof localStorage !== 'undefined') {
     try {
-      const d = JSON.parse(localStorage.getItem('hc_aseguradoras_deleted_ids') || '[]');
-      return !d.map((x: string) => String(x).toLowerCase()).includes(a.toLowerCase());
+      localStorage.setItem(HC_ASEGURADORAS_DELETED_KEY, JSON.stringify(unique));
     } catch {
-      return true;
+  /* ignore */
+}
+  }
+  return unique;
+}
+
+function getEffectiveDeletedIdSet(explicitDeleted?: string[]): Set<string> {
+  const src = explicitDeleted ?? readDeletedIdsStorage();
+  const out = new Set<string>();
+  for (const d of src) {
+    const low = String(d || '').toLowerCase().trim();
+    const norm = normalizeInsurerLookup(d);
+    if (low) out.add(low);
+    if (norm) out.add(norm);
+  }
+  return out;
+}
+
+function isEntryDeleted(entry: { id?: string; nombre?: string; alias?: string }, deletedSet: Set<string>): boolean {
+  const candidates = [
+    String(entry.id || '').toLowerCase().trim(),
+    normalizeInsurerLookup(entry.id),
+    normalizeInsurerLookup(entry.alias),
+    normalizeInsurerLookup(entry.nombre),
+  ].filter(Boolean);
+  return candidates.some((c) => deletedSet.has(c));
+}
+
+function sanitizeTenantScope(rawItem: Record<string, unknown>): string | null {
+  // Las versiones previas marcaban tenantId='medicaciudad' en todas las aseguradoras globales.
+  // Sólo conservamos tenantId si está marcado explícitamente como privado de clínica.
+  if (rawItem.clinicPrivate === true && typeof rawItem.tenantId === 'string' && rawItem.tenantId.trim()) {
+    return rawItem.tenantId.trim();
+  }
+  return null;
+}
+
+export function isPollutedLegacyInsurerPayload(data: Record<string, unknown> | null | undefined): boolean {
+  if (!data || typeof data !== 'object') return false;
+  if (data.canonicalSyncV2 === true) return false;
+  const list = Array.isArray(data.list) ? (data.list as Array<Record<string, unknown>>) : [];
+  if (list.length === 0) return false;
+  const ids = new Set(list.map((a) => String(a?.id || '').trim()));
+  const allMedicaciudad = list.every((a) => String(a?.tenantId || '').trim() === 'medicaciudad');
+  const hasCorruptSlug = ids.has('qu_litas') || ids.has('convenio_l_ser') || ids.has('convenio_farms_llc');
+  const legacyMsDevice = data.deviceId === 'd_mtd53u48_gcc259sw' && data.canonicalSyncV2 !== true;
+  if (allMedicaciudad || hasCorruptSlug || legacyMsDevice) {
+    return true;
+  }
+  return false;
+}
+
+function isCorruptLocalList(list: Array<Record<string, unknown>>): boolean {
+  if (!Array.isArray(list) || list.length === 0) return false;
+  const ids = new Set(list.map((a) => String(a?.id || '').trim()));
+  if (ids.has('qu_litas') || ids.has('convenio_l_ser') || ids.has('convenio_farms_llc')) return true;
+  if (list.every((a) => String(a?.tenantId || '').trim() === 'medicaciudad' && a?.clinicPrivate !== true)) {
+    return true;
+  }
+  return false;
+}
+
+function extractCloudUpdatedAtMs(data: Record<string, unknown> | null | undefined): number {
+  if (!data) return 0;
+  if (typeof data.updatedAtMs === 'number' && Number.isFinite(data.updatedAtMs)) return data.updatedAtMs;
+  const raw = data.updatedAt as { toMillis?: () => number; seconds?: number } | string | number | undefined;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (raw && typeof raw === 'object') {
+    if (typeof raw.toMillis === 'function') return raw.toMillis();
+    if (typeof raw.seconds === 'number') return raw.seconds * 1000;
+  }
+  if (typeof raw === 'string') {
+    const parsed = Date.parse(raw);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return 0;
+}
+
+export function mergeCanonicalInsurerEntries(
+  rawList: unknown,
+  rawInsurers?: unknown,
+  deletedIds?: string[],
+): CanonicalInsurerEntry[] {
+  const deletedSet = getEffectiveDeletedIdSet(deletedIds);
+  const insurersById = new Map<string, Record<string, unknown>>();
+  if (Array.isArray(rawInsurers)) {
+    for (const row of rawInsurers) {
+      if (!row || typeof row !== 'object') continue;
+      const r = row as Record<string, unknown>;
+      const id = String(r.id || '').trim();
+      if (id) insurersById.set(id, r);
     }
-  });
+  }
+
+  const listArr = Array.isArray(rawList) && rawList.length > 0
+    ? (rawList as Array<Record<string, unknown>>)
+    : Array.isArray(rawInsurers)
+      ? (rawInsurers as Array<Record<string, unknown>>)
+      : [];
+
+  const result: CanonicalInsurerEntry[] = [];
+  const seenIds = new Set<string>();
+  const seenLookup = new Set<string>();
+
+  for (const row of listArr) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as Record<string, unknown>;
+    const id = String(r.id || '').trim();
+    const nombre = String(r.nombre || r.alias || id).trim();
+    const alias = String(r.alias || r.nombre || id).trim();
+    if (!id || !nombre) continue;
+
+    const meta = insurersById.get(id);
+    const mergedFormatos =
+      Array.isArray(r.formatos) && r.formatos.length > 0
+        ? (r.formatos as FormatTemplate[])
+        : Array.isArray(meta?.formatos) && (meta.formatos as unknown[]).length > 0
+          ? (meta.formatos as FormatTemplate[])
+          : undefined;
+
+    const entry: CanonicalInsurerEntry = {
+      id,
+      nombre,
+      alias,
+      color: typeof r.color === 'string' ? r.color : '#0284c7',
+      isDefault: typeof r.isDefault === 'boolean' ? r.isDefault : false,
+      tenantId: sanitizeTenantScope(r),
+      ...(r.clinicPrivate === true ? { clinicPrivate: true } : {}),
+      ...(mergedFormatos ? { formatos: mergedFormatos } : {}),
+      ...(r.tplMeta && typeof r.tplMeta === 'object' ? { tplMeta: r.tplMeta as Record<string, unknown> } : {}),
+    };
+
+    if (isEntryDeleted(entry, deletedSet)) continue;
+    const lookupKey = normalizeInsurerLookup(getInsurerDisplayLabel(entry));
+    if (seenIds.has(id) || (lookupKey && seenLookup.has(lookupKey))) continue;
+    seenIds.add(id);
+    if (lookupKey) seenLookup.add(lookupKey);
+    result.push(entry);
+  }
+
+  return result;
+}
+
+const LEGACY_INSURER_ALIASES: Record<string, string[]> = {
+  particular: ['particular', 'sin seguro', 'ninguna', 'sin aseguradora'],
+  qualitas: ['qualitas', 'qu litas', 'qu_litas', 'qualitas compania de seguros', 'qualitas seguros', 'qualitas salud', 'aseg qualitas salud'],
+  chubb: ['chubb', 'chubb seguros', 'chubb seguros mexico'],
+  general_seguros: ['general seguros', 'general de seguros', 'aseg general de seguros'],
+  convenio_laser: ['convenio laser', 'convenio l ser', 'aseg laser'],
+  convenio_farms: ['convenio farms', 'convenio farms llc', 'farms llc'],
+  mapfre: ['mapfre', 'mapfre mexico', 'mapfre seguros'],
+  aseg_chubb_siam_3975: ['aseg chubb siam 3975', 'chubb siam', 'chubb/siam'],
+  aseg_pemex_6063: ['aseg pemex 6063', 'pemex', 'pemex amhi', 'aseg pemex 8076'],
+};
+
+export function findCanonicalInsurerEntry(
+  rawOrName?: string | null,
+  catalog?: readonly CanonicalInsurerEntry[],
+): CanonicalInsurerEntry | undefined {
+  const raw = String(rawOrName ?? '').trim();
+  if (!raw) return undefined;
+  const list = catalog ?? getAcheSwiftInsurerCatalog();
+
+  // 1. Coincidencia exacta por id
+  const byExactId = list.find((e) => e.id === raw || e.id.toLowerCase() === raw.toLowerCase());
+  if (byExactId) return byExactId;
+
+  // 2. Coincidencia normalizada exacta por id, alias o nombre
+  const norm = normalizeInsurerLookup(raw);
+  if (!norm) return undefined;
+  const byExactNorm = list.find(
+    (e) =>
+      normalizeInsurerLookup(e.id) === norm ||
+      normalizeInsurerLookup(e.alias) === norm ||
+      normalizeInsurerLookup(e.nombre) === norm,
+  );
+  if (byExactNorm) return byExactNorm;
+
+  // 3. Coincidencia por equivalentes conocidos (sin mezclar CHUBB vs CHUBB_SIAM)
+  for (const [canonId, keys] of Object.entries(LEGACY_INSURER_ALIASES)) {
+    if (keys.includes(norm)) {
+      const target = list.find(
+        (e) => e.id === canonId || keys.includes(normalizeInsurerLookup(e.alias || e.nombre || e.id)),
+      );
+      if (target) return target;
+    }
+  }
+
+  return undefined;
+}
+
+export function getAcheSwiftInsurerCatalog(tenantId?: string): CanonicalInsurerEntry[] {
+  const targetId = tenantId || tenantService.getActiveTenant().id;
+  const deletedSet = getEffectiveDeletedIdSet();
+
+  const filterForTenant = (entries: CanonicalInsurerEntry[]) =>
+    entries.filter((entry) => {
+      if (isEntryDeleted(entry, deletedSet)) return false;
+      if (!entry.clinicPrivate || !entry.tenantId) return true;
+      return entry.tenantId === 'all' || entry.tenantId === '*' || entry.tenantId === targetId;
+    });
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const acheRaw = localStorage.getItem(HC_ASEGURADORAS_KEY);
+      if (acheRaw) {
+        const parsed = JSON.parse(acheRaw) as Array<Record<string, unknown>>;
+        if (Array.isArray(parsed) && parsed.length > 0 && !isCorruptLocalList(parsed)) {
+          const merged = mergeCanonicalInsurerEntries(parsed, undefined, readDeletedIdsStorage());
+          if (merged.length > 0) return filterForTenant(merged);
+        }
+      }
+    } catch {
+  /* ignore */
+}
+  }
+
+  return filterForTenant(ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES.map((e) => ({ ...e })));
+}
+
+export function resolveSelectInsurerOptions(
+  rawCurrentValue: string | null | undefined,
+  catalog?: readonly CanonicalInsurerEntry[],
+  mode: 'display' | 'id' = 'display',
+): { value: string; options: Array<{ value: string; label: string }> } {
+  const list = catalog ?? getAcheSwiftInsurerCatalog();
+  const options = list.map((e) => ({
+    value: mode === 'id' ? e.id : getInsurerDisplayLabel(e),
+    label: getInsurerDisplayLabel(e),
+  }));
+
+  const raw = String(rawCurrentValue ?? '').trim();
+  if (!raw) {
+    return { value: '', options };
+  }
+
+  const matched = findCanonicalInsurerEntry(raw, list);
+  if (matched) {
+    return {
+      value: mode === 'id' ? matched.id : getInsurerDisplayLabel(matched),
+      options,
+    };
+  }
+
+  // Preservar aseguradoras históricas o personalizadas creadas previamente sin volverlas "desconocidas"
+  if (!options.some((o) => o.value === raw)) {
+    options.push({ value: raw, label: raw });
+  }
+  return { value: raw, options };
+}
+
+export function getActiveAseguradoras(tenantId?: string): string[] {
+  return getAcheSwiftInsurerCatalog(tenantId).map((entry) => getInsurerDisplayLabel(entry));
+}
+
+function buildInsurerIdFromName(name: string, existing: readonly CanonicalInsurerEntry[]): string {
+  const norm = normalizeInsurerLookup(name).replace(/\s+/g, '_');
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  const candidate = `aseg_${norm || 'custom'}_${rand}`;
+  if (!existing.some((e) => e.id === candidate)) return candidate;
+  return `aseg_${norm || 'custom'}_${Date.now().toString(36)}`;
+}
+
+function mapEntriesToCloudPayload(entries: CanonicalInsurerEntry[], deletedIds: string[], updatedAtMs: number) {
+  const insurers: InsurerConfig[] = entries.map((e) => ({
+    id: e.id,
+    nombre: getInsurerDisplayLabel(e),
+    formatos:
+      Array.isArray(e.formatos) && e.formatos.length > 0
+        ? e.formatos
+        : [{ id: `fmt_${e.id}`, nombre: 'Informe médico' }],
+  }));
+  const list = entries.map((e) => ({
+    id: e.id,
+    nombre: e.nombre || getInsurerDisplayLabel(e),
+    alias: getInsurerDisplayLabel(e),
+    color: e.color || '#0284c7',
+    isDefault: Boolean(e.isDefault),
+    tenantId: e.clinicPrivate && e.tenantId ? e.tenantId : null,
+    ...(e.clinicPrivate ? { clinicPrivate: true } : {}),
+    ...(e.tplMeta ? { tplMeta: e.tplMeta } : {}),
+    ...(Array.isArray(e.formatos) && e.formatos.length > 0 ? { formatos: e.formatos } : {}),
+  }));
+  return {
+    list,
+    insurers,
+    deletedIds,
+    seeded: true,
+    canonicalSyncV2: true,
+    updatedAtMs,
+    syncedFrom: 'medi-swift',
+    app: 'ache-swift',
+  };
+}
+
+function cacheInsurerCatalogLocally(
+  entries: CanonicalInsurerEntry[],
+  deletedIds: string[],
+  targetTenantId?: string,
+  updatedAtMs?: number,
+): void {
+  const targetId = targetTenantId || tenantService.getActiveTenant().id;
+  const labels = entries.map((e) => getInsurerDisplayLabel(e));
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const payloadList = entries.map((e) => ({
+        id: e.id,
+        nombre: e.nombre || getInsurerDisplayLabel(e),
+        alias: getInsurerDisplayLabel(e),
+        color: e.color || '#0284c7',
+        isDefault: Boolean(e.isDefault),
+        tenantId: e.clinicPrivate && e.tenantId ? e.tenantId : null,
+        ...(e.clinicPrivate ? { clinicPrivate: true } : {}),
+        ...(e.tplMeta ? { tplMeta: e.tplMeta } : {}),
+        ...(Array.isArray(e.formatos) && e.formatos.length > 0 ? { formatos: e.formatos } : {}),
+      }));
+      localStorage.setItem(HC_ASEGURADORAS_KEY, JSON.stringify(payloadList));
+      writeDeletedIdsStorage(deletedIds);
+      localStorage.setItem(`${ASEGURADORAS_STORAGE_KEY}:${targetId}`, JSON.stringify(labels));
+      localStorage.setItem(ASEGURADORAS_STORAGE_KEY, JSON.stringify(labels));
+
+      // Sincronizar metadata cloud para resolución rápida de plantillas PDF
+      const metaMap: Record<string, { id: string; nombre: string; formatos: FormatTemplate[] }> = {};
+      for (const e of entries) {
+        metaMap[e.id] = {
+          id: e.id,
+          nombre: getInsurerDisplayLabel(e),
+          formatos:
+            Array.isArray(e.formatos) && e.formatos.length > 0
+              ? e.formatos
+              : [{ id: `fmt_${e.id}`, nombre: 'Informe médico' }],
+        };
+      }
+      localStorage.setItem(HC_ASEGURADORAS_META_KEY, JSON.stringify(metaMap));
+      if (updatedAtMs && updatedAtMs > 0) {
+        localStorage.setItem(HC_ASEGURADORAS_TS_KEY, String(updatedAtMs));
+      }
+    } catch {
+  /* ignore */
+}
+  }
+  void idbSetSetting(`${ASEGURADORAS_STORAGE_KEY}:${targetId}`, labels);
+}
+
+let latestAcheSnapshotMs = 0;
+
+export async function saveInsurerCatalogToBothClouds(
+  entries: CanonicalInsurerEntry[],
+  deletedIds?: string[],
+  opts?: { tenantId?: string; skipLocalBroadcast?: boolean },
+): Promise<CanonicalInsurerEntry[]> {
+  const cleanDel = writeDeletedIdsStorage(deletedIds ?? readDeletedIdsStorage());
+  const normalized = mergeCanonicalInsurerEntries(entries, undefined, cleanDel);
+  const now = Date.now();
+  latestAcheSnapshotMs = Math.max(latestAcheSnapshotMs, now);
+
+  cacheInsurerCatalogLocally(normalized, cleanDel, opts?.tenantId, now);
+
+  const cloudDoc = mapEntriesToCloudPayload(normalized, cleanDel, now);
+
+  if (typeof window !== 'undefined' && !opts?.skipLocalBroadcast) {
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const bc = new BroadcastChannel('ache_swift_channel');
+        bc.postMessage({
+          type: 'ACHE_SWIFT_ASEGURADORAS_UPDATED',
+          list: cloudDoc.list,
+          insurers: cloudDoc.insurers,
+          deletedIds: cleanDel,
+          updatedAtMs: now,
+          canonicalSyncV2: true,
+        });
+      }
+    } catch {
+  /* ignore */
+}
+    window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: cloudDoc.list }));
+  }
+
+  // Persistir en la fuente primaria (ache-swift) y reflejar en mediswift-hospital
+  const writes: Promise<unknown>[] = [];
+  writes.push(
+    getAcheSwiftBridge()
+      .then((bridge) => {
+        if (!bridge?.db) return;
+        return setDoc(
+          doc(bridge.db, 'settings', 'hc_aseguradoras_cat'),
+          cleanFirestoreData({ ...cloudDoc, updatedAt: serverTimestamp() }),
+          { merge: false },
+        );
+      })
+      .catch(() => {}),
+  );
+
+  if (auth.currentUser) {
+    writes.push(
+      setDoc(
+        doc(db, 'settings', 'hc_aseguradoras_cat'),
+        cleanFirestoreData({ ...cloudDoc, updatedAt: serverTimestamp() }),
+        { merge: false },
+      ).catch(() => {}),
+    );
+  }
+
+  await Promise.allSettled(writes);
+  return normalized;
 }
 
 export function saveActiveAseguradoras(list: string[], tenantId?: string): void {
   const targetId = tenantId || tenantService.getActiveTenant().id;
-  const key = `${ASEGURADORAS_STORAGE_KEY}:${targetId}`;
   try {
-    const cleaned = Array.from(new Set(list.map((s) => String(s || '').trim()).filter(Boolean)));
-    localStorage.setItem(key, JSON.stringify(cleaned));
-    localStorage.setItem(ASEGURADORAS_STORAGE_KEY, JSON.stringify(cleaned));
-    void idbSetSetting(key, cleaned);
+    const cleanedNames = Array.from(new Set(list.map((s) => String(s || '').trim()).filter(Boolean)));
+    const existingCatalog = getAcheSwiftInsurerCatalog(targetId);
+
+    const nextEntries: CanonicalInsurerEntry[] = [];
+    const usedIds = new Set<string>();
+
+    for (const name of cleanedNames) {
+      const existing = findCanonicalInsurerEntry(name, existingCatalog)
+        ?? findCanonicalInsurerEntry(name, ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES);
+      if (existing && !usedIds.has(existing.id)) {
+        usedIds.add(existing.id);
+        nextEntries.push(existing);
+      } else if (!existing) {
+        const newId = buildInsurerIdFromName(name, [...existingCatalog, ...nextEntries]);
+        if (!usedIds.has(newId)) {
+          usedIds.add(newId);
+          nextEntries.push({
+            id: newId,
+            nombre: name,
+            alias: name,
+            color: '#0284c7',
+            isDefault: false,
+            tenantId: null,
+            formatos: [{ id: `fmt_${newId}`, nombre: 'Informe médico' }],
+          });
+        }
+      }
+    }
+
+    const delList = readDeletedIdsStorage().filter(
+      (delId) => !nextEntries.some((e) => e.id === delId || normalizeInsurerLookup(e.alias || e.nombre) === normalizeInsurerLookup(delId)),
+    );
+
+    const key = `${ASEGURADORAS_STORAGE_KEY}:${targetId}`;
+    const labels = nextEntries.map((e) => getInsurerDisplayLabel(e));
     void persistMultiLayerSetting({
       localKey: key,
       firestoreDocId: `catalogs_aseguradoras_${targetId}`,
-      value: { list: cleaned, tenantId: targetId },
+      value: { list: labels, tenantId: targetId },
     });
 
-    // Sincronizar catálogo hacia AcheSwift en localStorage y Firestore settings/hc_aseguradoras_cat
-    try {
-      const acheRaw = localStorage.getItem('hc_aseguradoras_cat');
-      const acheList: Array<any> = acheRaw ? JSON.parse(acheRaw) : [];
-      const map = new Map<string, any>();
-      if (Array.isArray(acheList)) {
-        for (const item of acheList) {
-          const k = String(item?.alias || item?.nombre || item?.id || '').toLowerCase().trim();
-          if (k) map.set(k, item);
-        }
-      }
-
-      const mergedAcheList = cleaned.map((name) => {
-        const k = name.toLowerCase().trim();
-        const existing = map.get(k);
-        if (existing) return existing;
-        const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '_');
-        return {
-          id: slug,
-          nombre: name,
-          alias: name,
-          color: '#0284c7',
-          isDefault: false,
-          tenantId: targetId === 'mediswift-flagship' ? null : targetId,
-          formatos: [{ id: `fmt_${slug}`, nombre: 'Informe médico' }],
-        };
-      });
-
-      localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(mergedAcheList));
-
-      const delList = JSON.parse(localStorage.getItem('hc_aseguradoras_deleted_ids') || '[]');
-
-      // Persistir en Firestore para AcheSwift y multi-terminales
-      void setDoc(
-        doc(db, 'settings', 'hc_aseguradoras_cat'),
-        {
-          list: mergedAcheList,
-          insurers: mergedAcheList.map((a) => ({
-            id: a.id,
-            nombre: a.nombre,
-            tenantId: a.tenantId || null,
-            formatos: Array.isArray(a.formatos) && a.formatos.length > 0
-              ? a.formatos
-              : [{ id: `fmt_${a.id}`, nombre: 'Informe médico' }],
-          })),
-          deletedIds: delList,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      ).catch(() => {});
-
-      // Notificar a AcheSwift vía BroadcastChannel
-      try {
-        if (typeof BroadcastChannel !== 'undefined') {
-          const bc = new BroadcastChannel('ache_swift_channel');
-          bc.postMessage({ type: 'ACHE_SWIFT_ASEGURADORAS_UPDATED', list: mergedAcheList, deletedIds: delList });
-        }
-      } catch {}
-    } catch {}
-
-    window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: cleaned }));
+    void saveInsurerCatalogToBothClouds(nextEntries, delList, { tenantId: targetId });
   } catch {
     /* ignore storage quota */
   }
@@ -321,80 +709,202 @@ export function saveActiveAseguradoras(list: string[], tenantId?: string): void 
 
 export function addActiveAseguradora(nombre: string, tenantId?: string): string[] {
   const targetId = tenantId || tenantService.getActiveTenant().id;
-  const current = getActiveAseguradoras(targetId);
   const trimmed = nombre.trim();
-  if (!trimmed) return current;
-  if (!current.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
-    const next = [...current, trimmed];
-    saveActiveAseguradoras(next, targetId);
-    return next;
+  const currentCatalog = getAcheSwiftInsurerCatalog(targetId);
+  if (!trimmed) return currentCatalog.map((e) => getInsurerDisplayLabel(e));
+
+  const existing = findCanonicalInsurerEntry(trimmed, currentCatalog);
+  if (existing) {
+    return currentCatalog.map((e) => getInsurerDisplayLabel(e));
   }
-  return current;
+
+  const fromDefault = findCanonicalInsurerEntry(trimmed, ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES);
+  const newEntry: CanonicalInsurerEntry = fromDefault
+    ? { ...fromDefault }
+    : {
+        id: buildInsurerIdFromName(trimmed, currentCatalog),
+        nombre: trimmed,
+        alias: trimmed,
+        color: '#0284c7',
+        isDefault: false,
+        tenantId: null,
+        formatos: [{ id: `fmt_${normalizeInsurerLookup(trimmed).replace(/\s+/g, '_')}`, nombre: 'Informe médico' }],
+      };
+
+  const nextCatalog = [...currentCatalog, newEntry];
+  const delList = readDeletedIdsStorage().filter(
+    (d) => d !== newEntry.id && normalizeInsurerLookup(d) !== normalizeInsurerLookup(trimmed),
+  );
+  void saveInsurerCatalogToBothClouds(nextCatalog, delList, { tenantId: targetId });
+  return nextCatalog.map((e) => getInsurerDisplayLabel(e));
 }
 
-export function removeActiveAseguradora(nombre: string, tenantId?: string): string[] {
+export function removeActiveAseguradora(nombreOrId: string, tenantId?: string): string[] {
   const targetId = tenantId || tenantService.getActiveTenant().id;
-  const current = getActiveAseguradoras(targetId);
-  const trimmed = nombre.trim();
-  const slug = trimmed.toLowerCase().replace(/[^a-z0-9]/g, '_');
-  const filtered = current.filter((c) => c.toLowerCase() !== trimmed.toLowerCase());
+  const currentCatalog = getAcheSwiftInsurerCatalog(targetId);
+  const target = findCanonicalInsurerEntry(nombreOrId, currentCatalog);
+  const trimmed = nombreOrId.trim();
+  const delSet = new Set(readDeletedIdsStorage());
+  if (target) {
+    delSet.add(target.id);
+  } else if (trimmed) {
+    delSet.add(trimmed.toLowerCase());
+  }
 
-  try {
-    const deletedRaw = localStorage.getItem('hc_aseguradoras_deleted_ids');
-    const delList: string[] = deletedRaw ? JSON.parse(deletedRaw) : [];
-    if (!delList.includes(slug)) delList.push(slug);
-    if (!delList.includes(trimmed.toLowerCase())) delList.push(trimmed.toLowerCase());
-    localStorage.setItem('hc_aseguradoras_deleted_ids', JSON.stringify(delList));
-  } catch {}
+  const filtered = currentCatalog.filter((entry) => {
+    if (target && entry.id === target.id) return false;
+    return normalizeInsurerLookup(getInsurerDisplayLabel(entry)) !== normalizeInsurerLookup(trimmed);
+  });
 
-  saveActiveAseguradoras(filtered, targetId);
-  return filtered;
+  void saveInsurerCatalogToBothClouds(filtered, Array.from(delSet), { tenantId: targetId });
+  return filtered.map((e) => getInsurerDisplayLabel(e));
 }
 
-// Suscripción reactiva global en tiempo real para catálogos de aseguradoras compartidos
-if (typeof window !== 'undefined') {
+type InsurerCatalogSubscriber = (entries: CanonicalInsurerEntry[]) => void;
+const catalogSubscribers = new Set<InsurerCatalogSubscriber>();
+let catalogSyncStarted = false;
+
+function notifyInsurerCatalogSubscribers(entries: CanonicalInsurerEntry[], deletedIds: string[], updatedAtMs: number): void {
+  cacheInsurerCatalogLocally(entries, deletedIds, undefined, updatedAtMs);
+  for (const sub of catalogSubscribers) {
+    try {
+      sub(entries);
+    } catch {
+  /* ignore */
+}
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: entries }));
+  }
+}
+
+async function mirrorCanonicalCatalogToMediSwiftIfNeeded(
+  entries: CanonicalInsurerEntry[],
+  deletedIds: string[],
+  acheUpdatedAtMs: number,
+): Promise<void> {
+  if (!auth.currentUser || entries.length === 0) return;
+  try {
+    const msSnap = await getDoc(doc(db, 'settings', 'hc_aseguradoras_cat'));
+    const msData = msSnap.exists() ? (msSnap.data() as Record<string, unknown>) : null;
+    const msPolluted = isPollutedLegacyInsurerPayload(msData);
+    const msMs = extractCloudUpdatedAtMs(msData);
+    const msCount = Array.isArray(msData?.list) ? msData.list.length : 0;
+    const shouldRepair = !msSnap.exists() || msPolluted || msCount === 0 || (acheUpdatedAtMs > 0 && acheUpdatedAtMs > msMs);
+    if (shouldRepair) {
+      const repairPayload = mapEntriesToCloudPayload(entries, deletedIds, acheUpdatedAtMs || Date.now());
+      await setDoc(
+        doc(db, 'settings', 'hc_aseguradoras_cat'),
+        cleanFirestoreData({ ...repairPayload, app: 'ache-swift', updatedAt: serverTimestamp() }),
+        { merge: false },
+      );
+    }
+  } catch {
+    /* ignore transient permissions or offline */
+  }
+}
+
+function ensureInsurerCatalogCloudSync(): void {
+  if (catalogSyncStarted || typeof window === 'undefined') return;
+  catalogSyncStarted = true;
+
   try {
     if (typeof BroadcastChannel !== 'undefined') {
       const bc = new BroadcastChannel('ache_swift_channel');
       bc.onmessage = (ev) => {
-        if (ev?.data?.type === 'ACHE_SWIFT_ASEGURADORAS_UPDATED') {
-          const list = ev.data.list;
-          const deletedIds = ev.data.deletedIds;
-          if (Array.isArray(deletedIds)) {
-            try {
-              const curDel = JSON.parse(localStorage.getItem('hc_aseguradoras_deleted_ids') || '[]');
-              const merged = Array.from(new Set([...curDel, ...deletedIds]));
-              localStorage.setItem('hc_aseguradoras_deleted_ids', JSON.stringify(merged));
-            } catch {}
-          }
-          if (Array.isArray(list)) {
-            try {
-              localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(list));
-              window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: list }));
-            } catch {}
-          }
+        if (ev?.data?.type !== 'ACHE_SWIFT_ASEGURADORAS_UPDATED') return;
+        const incoming = ev.data as Record<string, unknown>;
+        if (isPollutedLegacyInsurerPayload(incoming)) return;
+        const delList = Array.isArray(incoming.deletedIds)
+          ? writeDeletedIdsStorage([...readDeletedIdsStorage(), ...incoming.deletedIds.map(String)])
+          : readDeletedIdsStorage();
+        const entries = mergeCanonicalInsurerEntries(incoming.list, incoming.insurers, delList);
+        if (entries.length > 0 || Array.isArray(incoming.list)) {
+          notifyInsurerCatalogSubscribers(entries, delList, Number(incoming.updatedAtMs || Date.now()));
         }
       };
     }
-  } catch {}
+  } catch {
+  /* ignore */
+}
 
+  // 1. Fuente primaria obligatoria: proyecto `ache-swift` (settings/hc_aseguradoras_cat)
+  void getAcheSwiftBridge()
+    .then((bridge) => {
+      if (!bridge?.db) return;
+      onSnapshot(
+        doc(bridge.db, 'settings', 'hc_aseguradoras_cat'),
+        (snap) => {
+          try {
+            if (!snap.exists()) return;
+            const data = snap.data() as Record<string, unknown>;
+            if (isPollutedLegacyInsurerPayload(data)) return;
+            const cloudMs = extractCloudUpdatedAtMs(data);
+            latestAcheSnapshotMs = Math.max(latestAcheSnapshotMs, cloudMs || Date.now());
+            const delList = Array.isArray(data.deletedIds)
+              ? writeDeletedIdsStorage(data.deletedIds.map(String))
+              : readDeletedIdsStorage();
+            const entries = mergeCanonicalInsurerEntries(data.list, data.insurers, delList);
+            if (entries.length > 0 || Array.isArray(data.list)) {
+              notifyInsurerCatalogSubscribers(entries, delList, latestAcheSnapshotMs);
+              void mirrorCanonicalCatalogToMediSwiftIfNeeded(entries, delList, latestAcheSnapshotMs);
+            }
+          } catch {
+  /* ignore */
+}
+        },
+        () => {},
+      );
+    })
+    .catch(() => {});
+
+  // 2. Listener secundario en MediSwift (`mediswift-hospital`): únicamente acepta cambios válidos y más recientes
   try {
-    onSnapshot(doc(db, 'settings', 'hc_aseguradoras_cat'), (snap) => {
-      try {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        if (Array.isArray(data?.deletedIds)) {
-          const curDel = JSON.parse(localStorage.getItem('hc_aseguradoras_deleted_ids') || '[]');
-          const merged = Array.from(new Set([...curDel, ...data.deletedIds]));
-          localStorage.setItem('hc_aseguradoras_deleted_ids', JSON.stringify(merged));
-        }
-        if (Array.isArray(data?.list)) {
-          localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(data.list));
-          window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: data.list }));
-        }
-      } catch {}
-    }, () => {});
-  } catch {}
+    onSnapshot(
+      doc(db, 'settings', 'hc_aseguradoras_cat'),
+      (snap) => {
+        try {
+          if (!snap.exists()) return;
+          const data = snap.data() as Record<string, unknown>;
+          if (isPollutedLegacyInsurerPayload(data)) return;
+          const cloudMs = extractCloudUpdatedAtMs(data);
+          if (latestAcheSnapshotMs > 0 && cloudMs > 0 && cloudMs <= latestAcheSnapshotMs) {
+            return;
+          }
+          const delList = Array.isArray(data.deletedIds)
+            ? writeDeletedIdsStorage(data.deletedIds.map(String))
+            : readDeletedIdsStorage();
+          const entries = mergeCanonicalInsurerEntries(data.list, data.insurers, delList);
+          if (entries.length > 0 && (data.canonicalSyncV2 === true || latestAcheSnapshotMs === 0)) {
+            if (cloudMs > latestAcheSnapshotMs) latestAcheSnapshotMs = cloudMs;
+            notifyInsurerCatalogSubscribers(entries, delList, cloudMs || Date.now());
+          }
+        } catch {
+  /* ignore */
+}
+      },
+      () => {},
+    );
+  } catch {
+  /* ignore */
+}
+}
+
+export function subscribeAcheSwiftInsurerCatalog(listener: InsurerCatalogSubscriber): () => void {
+  catalogSubscribers.add(listener);
+  ensureInsurerCatalogCloudSync();
+  try {
+    listener(getAcheSwiftInsurerCatalog());
+  } catch {
+  /* ignore */
+}
+  return () => {
+    catalogSubscribers.delete(listener);
+  };
+}
+
+if (typeof window !== 'undefined') {
+  ensureInsurerCatalogCloudSync();
 }
 
 /** Aseguradoras / convenios activos en el hospital */

@@ -1,18 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
-import { getActiveAseguradoras } from '../../../constants/catalogs';
+import {
+  getAcheSwiftInsurerCatalog,
+  resolveSelectInsurerOptions,
+  type CanonicalInsurerEntry,
+} from '../../../constants/catalogs';
 import { registerNewInsurerInDatabase } from '../../../utils/insurerFormatOps';
 import { Settings, X, ArrowRight } from 'lucide-react';
-
-function getInsurerOptionValue(name: string): string {
-  const lower = name.toLowerCase().trim();
-  if (lower === 'quálitas' || lower === 'qualitas') return 'qualitas';
-  if (lower === 'chubb') return 'chubb';
-  if (lower === 'particular') return 'particular';
-  if (lower === 'consulta privada' || lower === 'consultas privadas') return 'consulta_privada';
-  return lower.replace(/\s+/g, '_');
-}
 
 export const Section01Identificacion: React.FC<BaseSectionProps> = ({
   data,
@@ -20,7 +15,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
   readOnly,
   printPreviewMode,
 }) => {
-  const [aseguradorasList, setAseguradorasList] = useState<string[]>(() => getActiveAseguradoras());
+  const [insurerCatalog, setInsurerCatalog] = useState<CanonicalInsurerEntry[]>(() => getAcheSwiftInsurerCatalog());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newInsurerName, setNewInsurerName] = useState('');
   const [isSavingInsurer, setIsSavingInsurer] = useState(false);
@@ -28,36 +23,21 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
 
   useEffect(() => {
     const handler = () => {
-      setAseguradorasList(getActiveAseguradoras());
+      setInsurerCatalog(getAcheSwiftInsurerCatalog());
     };
     window.addEventListener('mediswift_aseguradoras_changed', handler);
     return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
   }, []);
 
-  const insurerOptions = useMemo(() => {
-    const list: Array<{ label: string; value: string }> = [
-      { label: '— Seleccione tipo de atención —', value: '' },
-      { label: 'Consulta privada', value: 'consulta_privada' },
-      { label: 'Particular', value: 'particular' },
-    ];
+  const resolvedInsurerSelect = useMemo(() => {
+    const resolved = resolveSelectInsurerOptions(data.expediente || 'particular', insurerCatalog, 'id');
+    return {
+      value: resolved.value,
+      options: [{ label: '— Seleccione tipo de atención —', value: '' }, ...resolved.options],
+    };
+  }, [insurerCatalog, data.expediente]);
 
-    const seenValues = new Set<string>(['', 'consulta_privada', 'particular']);
-
-    aseguradorasList.forEach((name) => {
-      const val = getInsurerOptionValue(name);
-      if (!seenValues.has(val)) {
-        seenValues.add(val);
-        list.push({ label: name, value: val });
-      }
-    });
-
-    // Si el valor actual de expediente no está en la lista generada, preservarlo
-    if (data.expediente && !seenValues.has(data.expediente)) {
-      list.push({ label: data.expediente, value: data.expediente });
-    }
-
-    return list;
-  }, [aseguradorasList, data.expediente]);
+  const insurerOptions = resolvedInsurerSelect.options;
 
   const handleSaveNewInsurer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,8 +50,10 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
     setSaveError(null);
     try {
       await registerNewInsurerInDatabase(trimmed);
-      const optVal = getInsurerOptionValue(trimmed);
-      onChangeField('expediente', optVal);
+      const nextCatalog = getAcheSwiftInsurerCatalog();
+      setInsurerCatalog(nextCatalog);
+      const nextResolved = resolveSelectInsurerOptions(trimmed, nextCatalog, 'id');
+      onChangeField('expediente', nextResolved.value || trimmed);
       setNewInsurerName('');
       setIsAddModalOpen(false);
     } catch (err) {
@@ -90,15 +72,17 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
     );
   };
 
+  const expLower = (resolvedInsurerSelect.value || data.expediente || '').toLowerCase();
   const showAsegExtra =
-    Boolean(data.expediente) &&
-    data.expediente !== 'consulta_privada' &&
-    data.expediente !== 'particular' &&
-    data.expediente !== '';
+    Boolean(expLower) &&
+    expLower !== 'consulta_privada' &&
+    expLower !== 'consultas privadas' &&
+    expLower !== 'particular' &&
+    !expLower.includes('sin seguro');
 
-  const expLower = (data.expediente || '').toLowerCase();
   const isQualitas = expLower.includes('qualitas') || expLower.includes('quálitas');
   const isChubb = expLower.includes('chubb');
+  const isPemex = expLower.includes('pemex') || expLower.includes('amhi');
 
   return (
     <div className="as-section-group" id="sec-identificacion">
@@ -170,7 +154,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           }
           name="expediente"
           type="select"
-          value={data.expediente || 'particular'}
+          value={resolvedInsurerSelect.value || 'particular'}
           onChange={(v) => onChangeField('expediente', v)}
           options={insurerOptions}
           readOnly={readOnly}
@@ -553,6 +537,85 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                 type="date"
                 value={data.terapias_inicio}
                 onChange={(v) => onChangeField('terapias_inicio', v)}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+            </div>
+          )}
+
+          {/* Sub-bloque PEMEX / AMHI */}
+          {(isPemex ||
+            (printPreviewMode &&
+              (data.clave_afiliacion ||
+                data.derechohabiente ||
+                data.causa_atencion ||
+                data.familiar_responsable ||
+                data.familiar_telefono ||
+                data.referido_unidad))) && (
+            <div className="as-grid as-g3 border-t-0" id="pemex_extra">
+              <AcheField
+                label="Clave de Afiliación"
+                name="clave_afiliacion"
+                value={data.clave_afiliacion}
+                onChange={(v) => onChangeField('clave_afiliacion', v)}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Derechohabiente"
+                name="derechohabiente"
+                type="select"
+                value={data.derechohabiente || ''}
+                onChange={(v) => onChangeField('derechohabiente', v)}
+                options={[
+                  { label: '—', value: '' },
+                  { label: 'Titular', value: 'titular' },
+                  { label: 'Cónyuge', value: 'conyuge' },
+                  { label: 'Hijos', value: 'hijos' },
+                  { label: 'Padres', value: 'padres' },
+                ]}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Causa de atención"
+                name="causa_atencion"
+                type="select"
+                value={data.causa_atencion || ''}
+                onChange={(v) => onChangeField('causa_atencion', v)}
+                options={[
+                  { label: '—', value: '' },
+                  { label: 'Tx Médico', value: 'tx_medico' },
+                  { label: 'Cirugía Programada', value: 'cirugia_programada' },
+                  { label: 'Cirugía Urgencia', value: 'cirugia_urgencia' },
+                  { label: 'Ambulancia', value: 'ambulancia' },
+                  { label: 'Oxígeno', value: 'oxigeno' },
+                  { label: 'Accidente', value: 'accidente' },
+                ]}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Familiar Responsable"
+                name="familiar_responsable"
+                value={data.familiar_responsable}
+                onChange={(v) => onChangeField('familiar_responsable', v)}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Teléfono Familiar"
+                name="familiar_telefono"
+                value={data.familiar_telefono}
+                onChange={(v) => onChangeField('familiar_telefono', v)}
+                readOnly={readOnly}
+                printPreviewMode={printPreviewMode}
+              />
+              <AcheField
+                label="Referido por (Médico/Unidad)"
+                name="referido_unidad"
+                value={data.referido_unidad}
+                onChange={(v) => onChangeField('referido_unidad', v)}
                 readOnly={readOnly}
                 printPreviewMode={printPreviewMode}
               />

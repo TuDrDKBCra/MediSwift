@@ -1,53 +1,14 @@
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { addActiveAseguradora } from '../constants/catalogs';
 import type { FormatTemplate, InsurerConfig } from '../types/settings';
 
-const REF = doc(db, 'settings', 'hc_aseguradoras_cat');
-
-export async function registerNewInsurerInDatabase(nombre: string, formatoInicial?: string): Promise<string> {
+export async function registerNewInsurerInDatabase(nombre: string): Promise<string> {
   const cleanName = nombre.trim();
   if (!cleanName) {
     throw new Error('El nombre de la aseguradora es requerido');
   }
 
-  // 1. Guardar inmediatamente en el catálogo activo local
+  // Persiste de forma canónica en ache-swift y mediswift-hospital sin fragmentar IDs
   addActiveAseguradora(cleanName);
-
-  // 2. Persistir en Firestore en settings/hc_aseguradoras_cat
-  try {
-    const snap = await getDoc(REF);
-    let currentInsurers: InsurerConfig[] = [];
-    if (snap.exists()) {
-      currentInsurers = (snap.data().insurers as InsurerConfig[]) || [];
-    }
-
-    const slug = cleanName
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
-    const id = slug || `ins-${Date.now()}`;
-
-    if (!currentInsurers.some((i) => i.id === id || i.nombre.toLowerCase() === cleanName.toLowerCase())) {
-      const newEntry: InsurerConfig = {
-        id,
-        nombre: cleanName,
-        formatos: [
-          {
-            id: crypto.randomUUID(),
-            nombre: formatoInicial?.trim() || 'Informe Médico Oficial',
-          },
-        ],
-      };
-      const updated = [...currentInsurers, newEntry];
-      await setDoc(REF, { insurers: updated, updatedAt: serverTimestamp() }, { merge: true });
-    }
-  } catch (err) {
-    console.warn('Registro local exitoso, no se pudo sincronizar a Firestore:', err);
-  }
-
   return cleanName;
 }
 

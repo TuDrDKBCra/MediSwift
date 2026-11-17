@@ -63,6 +63,16 @@ import {
 import {
   ACHE_SWIFT_CHANNEL_NAME,
 } from '../src/services/acheSwiftSyncService.ts';
+import {
+  ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES,
+  findCanonicalInsurerEntry,
+  getInsurerDisplayLabel,
+  isPollutedLegacyInsurerPayload,
+  mergeCanonicalInsurerEntries,
+  resolveSelectInsurerOptions,
+} from '../src/constants/catalogs.ts';
+import { insurerDisplayName } from '../src/utils/insurerDisplay.ts';
+import { findInsurerForPatient } from '../src/utils/insurerMatch.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1752,6 +1762,101 @@ async function runAcheSwiftSyncTestSuite() {
     assertEqual(finalDoc.data().historiaClinicaNom004?.codigoCie10, chosenDx.code, 'CIE-10 persistido');
     assertEqual(finalDoc.data().identificacionScan?.fileName, 'ine.pdf', 'Escaneo Cloud Storage preservado intacto');
     assertEqual(finalDoc.data().receta.length, 1, 'Receta farmacológica registrada');
+  });
+
+  // --------------------------------------------------------------------------
+  // MODULE: INSURER SYNC & PRESERVATION (AcheSwift Primary -> MediSwift Parity)
+  // --------------------------------------------------------------------------
+  setModule('ASEG', 'Sincronización canónica de aseguradoras (PEMEX, CHUBB_SIAM, preservación)');
+
+  await runTest('TC-ASEG01', 'Catálogo canónico AcheSwift conserva IDs reales (aseg_pemex_6063, aseg_chubb_siam_3975) sin tenantId falso', () => {
+    const merged = mergeCanonicalInsurerEntries(
+      [
+        { id: 'particular', nombre: 'Particular', alias: 'Particular', tenantId: 'medicaciudad' },
+        { id: 'qualitas', nombre: 'Quálitas Compañía de Seguros', alias: 'Quálitas', tenantId: 'medicaciudad' },
+        { id: 'aseg_chubb_siam_3975', nombre: 'CHUBB/SIAM', alias: 'CHUBB_SIAM' },
+        { id: 'aseg_pemex_6063', nombre: 'PEMEX_AMHI', alias: 'PEMEX', tplMeta: { name: 'pemex_informe.pdf', acroFieldCount: 79 } },
+      ],
+      [
+        { id: 'aseg_pemex_6063', nombre: 'PEMEX', formatos: [{ id: 'fmt_aseg_pemex_6063', nombre: 'FORMATO PEMEX', pdfFileName: 'pemex_informe.pdf' }] },
+      ],
+      ['consulta_privada'],
+    );
+    const pemex = merged.find((e) => e.id === 'aseg_pemex_6063');
+    const siam = merged.find((e) => e.id === 'aseg_chubb_siam_3975');
+    assert(Boolean(pemex), 'PEMEX conserva id aseg_pemex_6063');
+    assertEqual(getInsurerDisplayLabel(pemex), 'PEMEX', 'Alias legible PEMEX');
+    assertEqual(pemex.formatos?.[0]?.pdfFileName, 'pemex_informe.pdf', 'Metadata PDF de PEMEX preservada');
+    assert(Boolean(siam), 'CHUBB_SIAM conserva id aseg_chubb_siam_3975');
+    assert(merged.every((e) => e.tenantId === null), 'Ninguna aseguradora global lleva tenantId medicaciudad');
+  });
+
+  await runTest('TC-ASEG02', 'Detección y rechazo de payload legado corrupto con tenantId medicaciudad y slugs rotos', () => {
+    const polluted = {
+      seeded: true,
+      deviceId: 'd_mtd53u48_gcc259sw',
+      list: [
+        { id: 'qu_litas', nombre: 'Quálitas', tenantId: 'medicaciudad' },
+        { id: 'convenio_l_ser', nombre: 'Convenio Láser', tenantId: 'medicaciudad' },
+        { id: 'pemex', nombre: 'PEMEX', tenantId: 'medicaciudad' },
+      ],
+    };
+    const cleanAche = {
+      app: 'ache-swift',
+      list: [...ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES],
+    };
+    assert(isPollutedLegacyInsurerPayload(polluted) === true, 'Detecta catálogo legado corrupto');
+    assert(isPollutedLegacyInsurerPayload(cleanAche) === false, 'Acepta catálogo canónico limpio de AcheSwift');
+  });
+
+  await runTest('TC-ASEG03', 'Resolución bidireccional de selects preserva PEMEX, Quálitas y aseguradoras personalizadas previas', () => {
+    const catalog = [...ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES];
+    const fromAcheId = resolveSelectInsurerOptions('aseg_pemex_6063', catalog, 'display');
+    assertEqual(fromAcheId.value, 'PEMEX', 'ID de AcheSwift se muestra como PEMEX en MediSwift');
+
+    const fromMediDisplay = resolveSelectInsurerOptions('PEMEX', catalog, 'id');
+    assertEqual(fromMediDisplay.value, 'aseg_pemex_6063', 'Display PEMEX de MediSwift resuelve a aseg_pemex_6063 en hoja clínica');
+
+    const fromChubbSiam = resolveSelectInsurerOptions('CHUBB_SIAM', catalog, 'id');
+    assertEqual(fromChubbSiam.value, 'aseg_chubb_siam_3975', 'CHUBB_SIAM no se mezcla con CHUBB base');
+
+    const customMediswift = resolveSelectInsurerOptions('GNP Seguros Especiales', catalog, 'display');
+    assertEqual(customMediswift.value, 'GNP Seguros Especiales', 'Aseguradora personalizada creada en MediSwift se preserva intacta');
+    assert(
+      customMediswift.options.some((o) => o.value === 'GNP Seguros Especiales'),
+      'Aseguradora personalizada queda incluida en opciones sin caer en Particular',
+    );
+  });
+
+  await runTest('TC-ASEG04', 'insurerDisplayName y findInsurerForPatient distinguen PEMEX y CHUBB_SIAM sin colisiones', () => {
+    assertEqual(insurerDisplayName('aseg_pemex_6063'), 'PEMEX', 'aseg_pemex_6063 -> PEMEX');
+    assertEqual(insurerDisplayName('aseg_chubb_siam_3975'), 'CHUBB_SIAM', 'aseg_chubb_siam_3975 -> CHUBB_SIAM');
+    const cfgList = ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES.map((e) => ({
+      id: e.id,
+      nombre: getInsurerDisplayLabel(e),
+      formatos: [],
+    }));
+    assertEqual(findInsurerForPatient('PEMEX', cfgList)?.id, 'aseg_pemex_6063', 'PEMEX encuentra aseg_pemex_6063');
+    assertEqual(findInsurerForPatient('CHUBB_SIAM', cfgList)?.id, 'aseg_chubb_siam_3975', 'CHUBB_SIAM encuentra aseg_chubb_siam_3975');
+    assertEqual(findInsurerForPatient('CHUBB', cfgList)?.id, 'chubb', 'CHUBB encuentra chubb base');
+    assert(findCanonicalInsurerEntry('pemex', ACHE_SWIFT_CANONICAL_DEFAULT_ENTRIES)?.id === 'aseg_pemex_6063', 'Alias pemex resuelve al id real');
+  });
+
+  await runTest('TC-ASEG05', 'Paridad estructural: AcheSwift primario en catalogs.ts / useInsurerFormats.ts / index.html', () => {
+    const catalogsSrc = fs.readFileSync(path.join(PROJECT_ROOT, 'src/constants/catalogs.ts'), 'utf8');
+    const formatsHookSrc = fs.readFileSync(path.join(PROJECT_ROOT, 'src/hooks/useInsurerFormats.ts'), 'utf8');
+    const receptionSrc = fs.readFileSync(path.join(PROJECT_ROOT, 'src/components/ReceptionModal.tsx'), 'utf8');
+    const acheHtmlPath = path.resolve(PROJECT_ROOT, '..', '..', '..', 'OneDrive', 'Desktop', 'ache-swift', 'index.html');
+    const acheSrc = fs.existsSync(acheHtmlPath)
+      ? fs.readFileSync(acheHtmlPath, 'utf8')
+      : fs.readFileSync(path.join(PROJECT_ROOT, 'public/ache-swift/index.html'), 'utf8');
+
+    assert(catalogsSrc.includes('getAcheSwiftBridge'), 'catalogs.ts consulta directamente el proyecto ache-swift');
+    assert(formatsHookSrc.includes('subscribeAcheSwiftInsurerCatalog'), 'useInsurerFormats.ts usa suscripción unificada');
+    assert(!formatsHookSrc.includes("saveActiveAseguradoras(filtered.map"), 'useInsurerFormats no sobrescribe Firestore al abrir onSnapshot');
+    assert(!receptionSrc.includes("useState('Consultas privadas')"), 'ReceptionModal ya no inicializa con Consultas privadas eliminada');
+    assert(acheSrc.includes('isPollutedMsAsegDoc'), 'AcheSwift protege su catálogo contra sobrescritura legada de MediSwift');
+    assert(acheSrc.includes('setInsurerSelectValue'), 'AcheSwift preserva aseguradoras de pacientes creados en MediSwift');
   });
 
   // ============================================================================

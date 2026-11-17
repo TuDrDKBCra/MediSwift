@@ -6,6 +6,13 @@
  */
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
+import {
+  getAcheSwiftInsurerCatalog,
+  getInsurerDisplayLabel,
+  isPollutedLegacyInsurerPayload,
+  mergeCanonicalInsurerEntries,
+} from '../constants/catalogs';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import type { NotaMedicaNom004 } from '../types/nom004';
@@ -70,9 +77,45 @@ export async function loadPublishedFormatForInsurer(
   return null;
 }
 
+export async function fetchAcheSwiftPlantillaPdfBytes(insurerId?: string | null): Promise<Uint8Array | null> {
+  const key = String(insurerId || '').trim();
+  if (!key) return null;
+  try {
+    const bridge = await getAcheSwiftBridge();
+    if (!bridge?.db) return null;
+    const metaSnap = await getDoc(doc(bridge.db, 'plantillas_pdf', key));
+    const meta = metaSnap.exists() ? (metaSnap.data() as Record<string, unknown>) : null;
+    let b64 = '';
+    const rawChunkCount = meta && typeof meta.chunkCount === 'number' ? meta.chunkCount : 0;
+    if (meta && typeof meta.data === 'string' && meta.data.length > 0) {
+      b64 = meta.data;
+    } else if (rawChunkCount > 0) {
+      for (let i = 0; i < rawChunkCount; i++) {
+        const chunkSnap = await getDoc(doc(bridge.db, 'plantillas_pdf', `${key}_c${i}`));
+        if (!chunkSnap.exists()) return null;
+        b64 += String(chunkSnap.data()?.data || '');
+      }
+    } else {
+      for (let i = 0; i < 40; i++) {
+        const chunkSnap = await getDoc(doc(bridge.db, 'plantillas_pdf', `${key}_c${i}`));
+        if (!chunkSnap.exists()) break;
+        b64 += String(chunkSnap.data()?.data || '');
+      }
+    }
+    if (!b64) return null;
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.byteLength > 100 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchInsurerPdfBytes(source: {
   storagePath?: string | null;
   url?: string | null;
+  acheSwiftInsurerId?: string | null;
 }): Promise<Uint8Array> {
   let storageErr: unknown = null;
   if (source.storagePath) {
@@ -80,15 +123,21 @@ export async function fetchInsurerPdfBytes(source: {
       return await downloadStoragePdf(source.storagePath);
     } catch (e) {
       storageErr = e;
-      if (!source.url) throw e;
+      if (!source.url && !source.acheSwiftInsurerId) throw e;
     }
   }
   if (source.url) {
     const res = await fetch(source.url);
-    if (!res.ok) {
+    if (res.ok) {
+      return new Uint8Array(await res.arrayBuffer());
+    }
+    if (!source.acheSwiftInsurerId) {
       throw new Error(`No se pudo cargar la plantilla PDF (${res.status}).`);
     }
-    return new Uint8Array(await res.arrayBuffer());
+  }
+  if (source.acheSwiftInsurerId) {
+    const cloudBytes = await fetchAcheSwiftPlantillaPdfBytes(source.acheSwiftInsurerId);
+    if (cloudBytes) return cloudBytes;
   }
   if (storageErr) throw storageErr instanceof Error ? storageErr : new Error('No se pudo descargar el PDF.');
   throw new Error('La plantilla seleccionada no tiene archivo PDF disponible.');
@@ -266,20 +315,27 @@ export async function generateInsurerAutofillPdf(
   }
 
   // 3) Formato subido en Aseguradoras (con fieldMap o AcroForm mapeable)
-  if (!filledBytes && insurer?.formatos?.length) {
+  if (!filledBytes && (insurer?.formatos?.length || insurer?.id)) {
     const chosenFmt =
       (activeFormat && (activeFormat.pdfUrl || activeFormat.pdfStoragePath) ? activeFormat : undefined) ??
-      insurer.formatos.find((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).some((b) => Boolean(b.hcKey))) ??
-      insurer.formatos.find((f) => f.pdfUrl || f.pdfStoragePath);
+      insurer?.formatos?.find((f) => (f.pdfUrl || f.pdfStoragePath) && (f.fieldMap || []).some((b) => Boolean(b.hcKey))) ??
+      insurer?.formatos?.find((f) => f.pdfUrl || f.pdfStoragePath);
 
+    let raw: Uint8Array | null = null;
     if (chosenFmt) {
-      const raw = await fetchInsurerPdfBytes({
+      raw = await fetchInsurerPdfBytes({
         storagePath: chosenFmt.pdfStoragePath,
         url: chosenFmt.pdfUrl,
-      });
+        acheSwiftInsurerId: insurer?.id,
+      }).catch(() => null);
+    } else if (insurer?.id && !builtinKey) {
+      raw = await fetchAcheSwiftPlantillaPdfBytes(insurer.id);
+    }
+
+    if (raw) {
       const skipLegacyChubbUpload = builtinKey === 'chubb' && !(await is2026ChubbPdf(raw));
       if (!skipLegacyChubbUpload) {
-        const assignedBindings = (chosenFmt.fieldMap || []).filter((b) => Boolean(b.hcKey));
+        const assignedBindings = (chosenFmt?.fieldMap || []).filter((b) => Boolean(b.hcKey));
         const staleChubbMap = Boolean(
           builtinKey === 'chubb' &&
           assignedBindings.length > 0 &&
@@ -337,7 +393,7 @@ export async function generateInsurerAutofillPdf(
                 sourceKind = 'acroform_pdf';
               } else if (!builtinKey) {
                 throw new Error(
-                  `El PDF «${chosenFmt.nombre}» de ${insurerLabel} tiene ${usable.length} recuadro(s), pero todavía no se han asignado a la historia clínica. Abra Aseguradoras > «Campos y HC» para mapear sus campos.`,
+                  `El PDF «${chosenFmt?.nombre || insurerLabel}» de ${insurerLabel} tiene ${usable.length} recuadro(s), pero todavía no se han asignado a la historia clínica. Abra Aseguradoras > «Campos y HC» para mapear sus campos.`,
                 );
               }
             }
@@ -446,21 +502,38 @@ export async function generateOrOpenUniversalInsurerReport(
   let templates: InsuranceTemplate[] = [];
 
   try {
-    const catSnap = await getDoc(doc(db, 'settings', 'hc_aseguradoras_cat'));
-    if (catSnap.exists()) {
-      const data = catSnap.data();
-      if (Array.isArray(data.insurers) && data.insurers.length > 0) {
-        insurers = data.insurers as InsurerConfig[];
-      } else if (Array.isArray(data.list)) {
-        insurers = (data.list as Array<Record<string, unknown>>).map((a) => ({
-          id: String(a.id || ''),
-          nombre: String(a.alias || a.nombre || ''),
-          formatos:
-            Array.isArray(a.formatos) && a.formatos.length > 0
-              ? (a.formatos as FormatTemplate[])
-              : [{ id: `fmt_${String(a.id || '')}`, nombre: 'Informe médico' }],
-        }));
-      }
+    const readCatFromDb = async (targetDb: typeof db) => {
+      const snap = await getDoc(doc(targetDb, 'settings', 'hc_aseguradoras_cat'));
+      if (!snap.exists()) return [];
+      const data = snap.data() as Record<string, unknown>;
+      if (isPollutedLegacyInsurerPayload(data)) return [];
+      const deletedIds = Array.isArray(data.deletedIds) ? data.deletedIds.map(String) : [];
+      return mergeCanonicalInsurerEntries(data.list, data.insurers, deletedIds).map((entry) => ({
+        id: entry.id,
+        nombre: getInsurerDisplayLabel(entry),
+        formatos:
+          Array.isArray(entry.formatos) && entry.formatos.length > 0
+            ? entry.formatos
+            : [{ id: `fmt_${entry.id}`, nombre: 'Informe médico' }],
+      }));
+    };
+
+    const bridge = await getAcheSwiftBridge();
+    if (bridge?.db) {
+      insurers = await readCatFromDb(bridge.db);
+    }
+    if (insurers.length === 0) {
+      insurers = await readCatFromDb(db);
+    }
+    if (insurers.length === 0) {
+      insurers = getAcheSwiftInsurerCatalog().map((entry) => ({
+        id: entry.id,
+        nombre: getInsurerDisplayLabel(entry),
+        formatos:
+          Array.isArray(entry.formatos) && entry.formatos.length > 0
+            ? entry.formatos
+            : [{ id: `fmt_${entry.id}`, nombre: 'Informe médico' }],
+      }));
     }
   } catch {
     /* continuar con plantillas o integradas */

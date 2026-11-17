@@ -1,7 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { useHospitalDoctors } from '../../hooks/useHospitalDoctors';
-import { getActiveAseguradoras, addActiveAseguradora } from '../../constants/catalogs';
+import {
+  getAcheSwiftInsurerCatalog,
+  resolveSelectInsurerOptions,
+  addActiveAseguradora,
+  type CanonicalInsurerEntry,
+} from '../../constants/catalogs';
 import {
   clinicalInstitutionService,
   INSTITUTION_CHANGED_EVENT,
@@ -26,7 +31,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     clinicalInstitutionService.getActiveInstitution(),
   );
   const [localData, setLocalData] = useState<Record<string, string>>(data);
-  const [aseguradorasList, setAseguradorasList] = useState<string[]>(getActiveAseguradoras);
+  const [insurerCatalog, setInsurerCatalog] = useState<CanonicalInsurerEntry[]>(() => getAcheSwiftInsurerCatalog());
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTyping = useRef(false);
   const pendingChanges = useRef<Record<string, string>>({});
@@ -44,10 +49,15 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
   }, []);
 
   useEffect(() => {
-    const handler = () => setAseguradorasList(getActiveAseguradoras());
+    const handler = () => setInsurerCatalog(getAcheSwiftInsurerCatalog());
     window.addEventListener('mediswift_aseguradoras_changed', handler);
     return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
   }, []);
+
+  const insurerSelect = useMemo(
+    () => resolveSelectInsurerOptions(localData.expediente || '', insurerCatalog, 'id'),
+    [localData.expediente, insurerCatalog],
+  );
 
   useEffect(() => {
     if (!isTyping.current) {
@@ -113,7 +123,10 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
               if (nueva && nueva.trim()) {
                 const clean = nueva.trim();
                 addActiveAseguradora(clean);
-                handleLocalChange('expediente', clean);
+                const nextCatalog = getAcheSwiftInsurerCatalog();
+                setInsurerCatalog(nextCatalog);
+                const nextResolved = resolveSelectInsurerOptions(clean, nextCatalog, 'id');
+                handleLocalChange('expediente', nextResolved.value || clean);
               }
             }}
             style={{ fontSize: '9.5px', padding: '1px 6px', background: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0', borderRadius: '4px', cursor: 'pointer', fontWeight: '700' }}
@@ -126,14 +139,17 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
       <select
         name="expediente"
         id="sel_aseg"
-        value={localData.expediente || ''}
+        value={insurerSelect.value}
         onChange={e => {
           if (e.target.value === '__nueva__') {
             const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
             if (nueva && nueva.trim()) {
               const clean = nueva.trim();
               addActiveAseguradora(clean);
-              handleLocalChange('expediente', clean);
+              const nextCatalog = getAcheSwiftInsurerCatalog();
+              setInsurerCatalog(nextCatalog);
+              const nextResolved = resolveSelectInsurerOptions(clean, nextCatalog, 'id');
+              handleLocalChange('expediente', nextResolved.value || clean);
             }
             return;
           }
@@ -141,9 +157,9 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         }}
       >
         <option value="">— Seleccione tipo de atención —</option>
-        {aseguradorasList.map((a) => (
-          <option key={a} value={a}>
-            {a}
+        {insurerSelect.options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
           </option>
         ))}
         <option value="__nueva__">+ Agregar otra aseguradora / convenio…</option>

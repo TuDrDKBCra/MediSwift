@@ -2,18 +2,27 @@ import { ASEGURADORAS_CON_FORMATOS } from '../constants/aseguradoras';
 
 const ALIASES: Record<string, string> = {
   qualitas: 'Quálitas',
+  'qualitas compania de seguros': 'Quálitas',
   'qualitas seguros': 'Quálitas',
   'qualitas-seguros': 'Quálitas',
   'qualitas salud': 'Quálitas',
   'qualitas-salud': 'Quálitas',
   'aseg qualitas': 'Quálitas',
   'aseg qualitas salud': 'Quálitas',
-  chubb: 'CHUBB Seguros',
-  'chubb seguros': 'CHUBB Seguros',
-  'chubb-seguros': 'CHUBB Seguros',
-  'aseg chubb': 'CHUBB Seguros',
-  mapfre: 'MAPFRE',
-  'mapfre seguros': 'MAPFRE',
+  chubb: 'CHUBB',
+  'chubb seguros': 'CHUBB',
+  'chubb-seguros': 'CHUBB',
+  'chubb seguros mexico': 'CHUBB',
+  'aseg chubb': 'CHUBB',
+  'chubb siam': 'CHUBB_SIAM',
+  'chubb/siam': 'CHUBB_SIAM',
+  'aseg chubb siam': 'CHUBB_SIAM',
+  pemex: 'PEMEX',
+  'pemex amhi': 'PEMEX',
+  'aseg pemex': 'PEMEX',
+  mapfre: 'Mapfre',
+  'mapfre mexico': 'Mapfre',
+  'mapfre seguros': 'Mapfre',
   particular: 'Particular',
   'paciente particular': 'Particular',
   'sin seguro': 'Particular',
@@ -22,6 +31,7 @@ const ALIASES: Record<string, string> = {
   'consultas privadas': 'Consultas privadas',
   'consultas-privadas': 'Consultas privadas',
   'general de seguros': 'General de Seguros',
+  'general seguros': 'General de Seguros',
   'aseg general': 'General de Seguros',
   'aseg general de seguros': 'General de Seguros',
   aseg_general: 'General de Seguros',
@@ -32,6 +42,8 @@ const ALIASES: Record<string, string> = {
   'aseg laser': 'Convenio Láser',
   'convenio farms': 'Convenio Farms LLC',
   'convenio-farms': 'Convenio Farms LLC',
+  'convenio farms llc': 'Convenio Farms LLC',
+  'farms llc': 'Convenio Farms LLC',
   aseg_farms: 'Convenio Farms LLC',
   'aseg farms': 'Convenio Farms LLC',
 };
@@ -42,7 +54,7 @@ function normalizeKey(raw: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[_-]+/g, ' ')
+    .replace(/[_/-]+/g, ' ')
     .replace(/\s+/g, ' ');
 }
 
@@ -65,6 +77,35 @@ export function insurerDisplayName(raw?: string | null): string {
 
   const key = normalizeKey(v);
   const stripped = stripNumericTail(key);
+
+  // Consultar primero el catálogo vivo de AcheSwift si existe en localStorage
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const acheRaw = localStorage.getItem('hc_aseguradoras_cat');
+      if (acheRaw) {
+        const list = JSON.parse(acheRaw) as Array<Record<string, unknown>>;
+        if (Array.isArray(list)) {
+          const hit = list.find((a) => {
+            if (!a) return false;
+            const id = normalizeKey(String(a.id || ''));
+            const alias = normalizeKey(String(a.alias || ''));
+            const nombre = normalizeKey(String(a.nombre || ''));
+            return (
+              String(a.id || '') === v ||
+              (id && (id === key || id === stripped)) ||
+              (alias && (alias === key || alias === stripped)) ||
+              (nombre && (nombre === key || nombre === stripped))
+            );
+          });
+          if (hit) {
+            return String(hit.alias || hit.nombre || hit.id || v).trim();
+          }
+        }
+      }
+    } catch {
+      /* localStorage no disponible o ilegible */
+    }
+  }
 
   if (ALIASES[key]) return ALIASES[key];
   if (ALIASES[stripped]) return ALIASES[stripped];

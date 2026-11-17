@@ -39,20 +39,28 @@ export function ServicePricesView({ theme, onNotify }: Props) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'individual' | 'matriz'>('individual');
 
-  // Unifica las aseguradoras predeterminadas con las registradas dinámicamente en el sistema
+  // Unifica las aseguradoras del catálogo sincronizado (AcheSwift <-> MediSwift) con el tabulador
   const availableInsurers = useMemo(() => {
-    const list = [...DEFAULT_TABULADOR_INSURERS];
-    insurers.forEach((ins) => {
-      const key = normalizeInsurerKey(ins.nombre);
-      if (!list.some((item) => item.key === key)) {
-        list.push({
-          key,
-          label: ins.nombre,
-          badgeClass: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30',
-        });
+    const sourceList =
+      insurers.length > 0
+        ? insurers.map((ins) => {
+            const key = normalizeInsurerKey(ins.nombre || ins.id);
+            const known = DEFAULT_TABULADOR_INSURERS.find((d) => d.key === key);
+            return {
+              key,
+              label: ins.nombre,
+              badgeClass: known?.badgeClass || 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30',
+            };
+          })
+        : [...DEFAULT_TABULADOR_INSURERS];
+
+    const deduped: { key: string; label: string; badgeClass: string }[] = [];
+    for (const item of sourceList) {
+      if (!deduped.some((d) => d.key === item.key)) {
+        deduped.push(item);
       }
-    });
-    return list;
+    }
+    return deduped;
   }, [insurers]);
 
   const activeInsurerObj = useMemo(() => {

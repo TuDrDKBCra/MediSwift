@@ -366,7 +366,10 @@
             String(a.alias || a.nombre || a.id).replace(/</g, '') + '</option>';
         });
         sel.innerHTML = html;
-        if (cur) sel.value = cur;
+        if (cur) {
+          if (typeof global.setInsurerSelectValue === 'function') global.setInsurerSelectValue(sel, cur);
+          else sel.value = cur;
+        }
       });
     } catch (e) {}
   }

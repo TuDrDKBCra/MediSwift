@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Patient, Theme } from '../types';
 import { Input, Select } from './forms';
-import { getActiveAseguradoras, addActiveAseguradora } from '../constants/catalogs';
+import {
+  addActiveAseguradora,
+  getAcheSwiftInsurerCatalog,
+  resolveSelectInsurerOptions,
+  type CanonicalInsurerEntry,
+} from '../constants/catalogs';
 import { BrandLogo } from './BrandLogo';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
 import { PatientScanLinks } from './PatientScanLinks';
@@ -81,7 +86,9 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
       ? { isValid: true, message: `CURP validada ante RENAPO (${res.estadoNacimiento})` }
       : { isValid: false, message: res.error || 'CURP no estándar' };
   });
-  const [aseguradora, setAseguradora] = useState(patient.aseguradora);
+  const [aseguradora, setAseguradora] = useState(
+    () => resolveSelectInsurerOptions(patient.aseguradora, getAcheSwiftInsurerCatalog(), 'display').value || patient.aseguradora || 'Particular',
+  );
   const [prioridad, setPrioridad] = useState(patient.prioridad);
   const [poliza, setPoliza] = useState(patient.poliza ?? '');
   const [siniestro, setSiniestro] = useState(patient.siniestro ?? '');
@@ -157,7 +164,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
     patient.folioNumero || (hasInitialFolio ? '' : nextFolioSerial(patients.filter((p) => p.id !== patient.id), prefixForInsurer(patient.aseguradora) || 'MDCXLS')),
   );
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
-  const [aseguradorasOptions, setAseguradorasOptions] = useState<string[]>(getActiveAseguradoras);
+  const [insurerCatalog, setInsurerCatalog] = useState<CanonicalInsurerEntry[]>(getAcheSwiftInsurerCatalog);
 
   const handleAutoSerial = () => {
     const pref = folioPrefix || 'MDCXLS';
@@ -166,7 +173,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   };
 
   useEffect(() => {
-    const handler = () => setAseguradorasOptions(getActiveAseguradoras());
+    const handler = () => setInsurerCatalog(getAcheSwiftInsurerCatalog());
     window.addEventListener('mediswift_aseguradoras_changed', handler);
     return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
   }, []);
@@ -532,22 +539,31 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
               </select>
             </div>
             <div>
-              <Select
-                label="Aseguradora"
-                name="aseguradora"
-                value={aseguradora}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setAseguradora(next);
-                  if (hasFolio && !patient.folioPrefijo) {
-                    const pref = prefixForInsurer(next);
-                    setFolioPrefix(pref);
-                    setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
-                  }
-                }}
-                theme={theme}
-                options={aseguradorasOptions}
-              />
+              {(() => {
+                const resolvedIns = resolveSelectInsurerOptions(
+                  aseguradora,
+                  insurerCatalog,
+                  'display',
+                );
+                return (
+                  <Select
+                    label="Aseguradora"
+                    name="aseguradora"
+                    value={resolvedIns.value}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setAseguradora(next);
+                      if (hasFolio && !patient.folioPrefijo) {
+                        const pref = prefixForInsurer(next);
+                        setFolioPrefix(pref);
+                        setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
+                      }
+                    }}
+                    theme={theme}
+                    options={resolvedIns.options.map((o) => o.value)}
+                  />
+                );
+              })()}
               <div className="flex justify-end mt-1">
                 <button
                   type="button"
@@ -555,8 +571,8 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                     const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
                     if (nueva && nueva.trim()) {
                       const trimmed = nueva.trim();
-                      const updated = addActiveAseguradora(trimmed);
-                      setAseguradorasOptions(updated);
+                      addActiveAseguradora(trimmed);
+                      setInsurerCatalog(getAcheSwiftInsurerCatalog());
                       setAseguradora(trimmed);
                       if (hasFolio && !patient.folioPrefijo) {
                         const pref = prefixForInsurer(trimmed);

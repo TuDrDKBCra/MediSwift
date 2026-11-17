@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FC, FormEvent, KeyboardEvent } from 'react';
 import type { Theme, Patient } from '../types';
 import { Input, Select } from './forms';
-import { getActiveAseguradoras, addActiveAseguradora } from '../constants/catalogs';
+import {
+  addActiveAseguradora,
+  getAcheSwiftInsurerCatalog,
+  resolveSelectInsurerOptions,
+  type CanonicalInsurerEntry,
+} from '../constants/catalogs';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
 import { getReceptionTimeNow, ageFromBirthDate, formatBirthDate } from '../utils/datetime';
 import { DateValue } from './ui/DateValue';
@@ -74,7 +79,10 @@ export const ReceptionModal: FC<Props> = ({
   const [nombre, setNombre] = useState('');
   const [fechaNacimiento, setFechaNacimiento] = useState('');
   const [edad, setEdad] = useState('');
-  const [aseguradora, setAseguradora] = useState('Consultas privadas');
+  const [aseguradora, setAseguradora] = useState(() => {
+    const first = getAcheSwiftInsurerCatalog()[0];
+    return first ? (first.alias || first.nombre || 'Particular') : 'Particular';
+  });
   const [prioridad, setPrioridad] = useState<Patient['prioridad']>('Verde');
   const [selectedBedId, setSelectedBedId] = useState('');
   const [poliza, setPoliza] = useState('');
@@ -153,12 +161,17 @@ export const ReceptionModal: FC<Props> = ({
     handleCurpChange(generated);
   };
 
-  const initialPrefix = prefixForInsurer('Consultas privadas');
+  const initialPrefix = prefixForInsurer(aseguradora || 'Particular');
   const [hasFolio, setHasFolio] = useState(false);
   const [folioPrefix, setFolioPrefix] = useState<string>(initialPrefix);
   const [folioSerial, setFolioSerial] = useState(() => nextFolioSerial(patients, initialPrefix));
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
-  const [aseguradorasOptions, setAseguradorasOptions] = useState<string[]>(getActiveAseguradoras);
+  const [insurerCatalog, setInsurerCatalog] = useState<CanonicalInsurerEntry[]>(getAcheSwiftInsurerCatalog);
+
+  const insurerSelect = useMemo(
+    () => resolveSelectInsurerOptions(aseguradora, insurerCatalog, 'display'),
+    [aseguradora, insurerCatalog],
+  );
 
   const handleAutoSerial = () => {
     const pref = folioPrefix || initialPrefix;
@@ -167,7 +180,7 @@ export const ReceptionModal: FC<Props> = ({
   };
 
   useEffect(() => {
-    const handler = () => setAseguradorasOptions(getActiveAseguradoras());
+    const handler = () => setInsurerCatalog(getAcheSwiftInsurerCatalog());
     window.addEventListener('mediswift_aseguradoras_changed', handler);
     return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
   }, []);
@@ -218,7 +231,14 @@ export const ReceptionModal: FC<Props> = ({
       }
     }
     if (patient.estadoNacimiento) setEstadoNacimiento(patient.estadoNacimiento);
-    if (patient.aseguradora) setAseguradora(patient.aseguradora);
+    if (patient.aseguradora) {
+      const resolvedAseg = resolveSelectInsurerOptions(
+        patient.aseguradora,
+        getAcheSwiftInsurerCatalog(),
+        'display',
+      );
+      setAseguradora(resolvedAseg.value || patient.aseguradora);
+    }
     if (patient.poliza) setPoliza(patient.poliza);
     if (patient.siniestro) setSiniestro(patient.siniestro);
     setHospitalizado(
@@ -901,7 +921,7 @@ export const ReceptionModal: FC<Props> = ({
             <Select
               label="Aseguradora"
               name="aseguradora"
-              value={aseguradora}
+              value={insurerSelect.value}
               onChange={(e) => {
                 const next = e.target.value;
                 setAseguradora(next);
@@ -912,7 +932,7 @@ export const ReceptionModal: FC<Props> = ({
                 }
               }}
               theme={theme}
-              options={aseguradorasOptions}
+              options={insurerSelect.options.map((o) => o.value)}
             />
             <div className="flex justify-end">
               <button
@@ -921,8 +941,8 @@ export const ReceptionModal: FC<Props> = ({
                   const nueva = prompt('Nombre de la nueva aseguradora o convenio:');
                   if (nueva && nueva.trim()) {
                     const trimmed = nueva.trim();
-                    const updated = addActiveAseguradora(trimmed);
-                    setAseguradorasOptions(updated);
+                    addActiveAseguradora(trimmed);
+                    setInsurerCatalog(getAcheSwiftInsurerCatalog());
                     setAseguradora(trimmed);
                     if (hasFolio && !linkedPatient) {
                       const pref = prefixForInsurer(trimmed);

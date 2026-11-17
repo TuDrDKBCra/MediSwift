@@ -11,6 +11,8 @@ import { AnalyticsQualityAudit } from '../components/analytics/AnalyticsQualityA
 import { AnalyticsExportTools } from '../components/analytics/AnalyticsExportTools';
 import { ClinicalEngine } from '../services/clinicalEngine';
 import { matchesCobro, matchesPatientQuery, type CobroFilter, COBRO_FILTER_LABEL } from '../utils/patientSearch';
+import { getActiveAseguradoras } from '../constants/catalogs';
+import { insurerDisplayName } from '../utils/insurerDisplay';
 import {
   BarChart3,
   Activity,
@@ -93,14 +95,27 @@ export function ReportsView({
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   };
 
+  const [activeCatalogAsegs, setActiveCatalogAsegs] = useState<string[]>(getActiveAseguradoras);
+  useEffect(() => {
+    const handler = () => setActiveCatalogAsegs(getActiveAseguradoras());
+    window.addEventListener('mediswift_aseguradoras_changed', handler);
+    return () => window.removeEventListener('mediswift_aseguradoras_changed', handler);
+  }, []);
+
   const uniqueInsurers = useMemo(() => {
-    const set = new Set<string>();
+    const byKey = new Map<string, string>();
+    for (const a of activeCatalogAsegs) {
+      const disp = insurerDisplayName(a);
+      const k = disp.toLowerCase();
+      if (!byKey.has(k)) byKey.set(k, disp);
+    }
     patients.forEach((p) => {
-      if (p.aseguradora) set.add(p.aseguradora);
-      else set.add('Particular');
+      const disp = insurerDisplayName(p.aseguradora || 'Particular');
+      const k = disp.toLowerCase();
+      if (!byKey.has(k)) byKey.set(k, disp);
     });
-    return Array.from(set).sort();
-  }, [patients]);
+    return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [patients, activeCatalogAsegs]);
 
   // Filtrado multidimensional cruzado
   const filteredPatients = useMemo(() => {
@@ -133,7 +148,12 @@ export function ReportsView({
       // 2. Filtro de Aseguradora
       if (insurerFilter !== 'all') {
         const pAseg = p.aseguradora || 'Particular';
-        if (pAseg !== insurerFilter) return false;
+        if (
+          pAseg !== insurerFilter &&
+          insurerDisplayName(pAseg).toLowerCase() !== insurerDisplayName(insurerFilter).toLowerCase()
+        ) {
+          return false;
+        }
       }
 
       // 3. Filtro de Triage

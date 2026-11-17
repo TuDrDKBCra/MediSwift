@@ -699,7 +699,10 @@ export class AcheSwiftSyncService {
         return;
       }
       const preview = acheSwiftToMediSwiftPatient({ ...asFormData, id: incomingId }, null);
-      const key = normalizePersonName(preview.nombre) || incomingId;
+      const dob = String(preview.fechaNacimiento || asFormData.fnac || asFormData.fechaNacimiento || '').slice(0, 10);
+      const normName = normalizePersonName(preview.nombre);
+      // Nunca agrupar ni mezclar historias clínicas distintas por solo nombre sin DOB
+      const key = normName && dob ? `${normName}|${dob}` : incomingId;
       const list = buckets.get(key) ?? [];
       list.push({ ...asFormData, id: incomingId, folio: asFormData.folio || incomingId });
       buckets.set(key, list);

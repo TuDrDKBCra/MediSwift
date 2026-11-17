@@ -26,6 +26,11 @@ import {
 } from '../../../utils/hydrateAcheSwiftSheet';
 import { clinicalNameParts } from '../../../utils/pdfFormHelpers';
 import { resolveClinicalDoctor } from '../../../utils/resolveClinicalDoctor';
+import {
+  findCanonicalInsurerEntry,
+  getAcheSwiftInsurerCatalog,
+  getInsurerDisplayLabel,
+} from '../../../constants/catalogs';
 
 
 export const CLINICAL_SMART_PHRASES: Record<string, { title: string; text: string; targetField: keyof NotaMedicaNom004 }> = {
@@ -1012,7 +1017,17 @@ export function useHistoriaClinicaState(
 
       // Sincronizar datos sociodemográficos en `patient`
       if (onSavePatient) {
-        if (key === 'med_nombre' && typeof value === 'string' && value.trim()) {
+        if (key === 'expediente') {
+          const catalogMatch = findCanonicalInsurerEntry(value, getAcheSwiftInsurerCatalog());
+          const nextAseguradora = catalogMatch
+            ? getInsurerDisplayLabel(catalogMatch)
+            : String(value || '').trim() || 'Particular';
+          onSavePatient({ aseguradora: nextAseguradora });
+        } else if (key === 'n_poliza') {
+          onSavePatient({ poliza: String(value || '').trim() });
+        } else if (key === 'n_siniestro') {
+          onSavePatient({ siniestro: String(value || '').trim() });
+        } else if (key === 'med_nombre' && typeof value === 'string' && value.trim()) {
           onSavePatient({ medicoAtencion: value.trim(), medicoTratante: value.trim() });
         } else if (key === 'curp') onSavePatient({ curp: value });
         else if (key === 'tel') onSavePatient({ telefono: value });

@@ -8251,10 +8251,18 @@ function setFormData(data) {
         } else if (k === 'tipo_padecimiento' || k === 'causa_atencion_chubb' || k === 'incapacidad_tipo') {
           val = String(val).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
         }
-        el.value = val;
+        if ((k === 'expediente' || k === 'aseguradora' || el.id === 'sel_aseg') && el.tagName === 'SELECT' && typeof setInsurerSelectValue === 'function') {
+          setInsurerSelectValue(el, val);
+        } else {
+          el.value = val;
+        }
       }
     });
   });
+  if (!data.expediente && data.aseguradora && typeof setInsurerSelectValue === 'function') {
+    const sel = document.querySelector('#doc_hc [name="expediente"]') || document.getElementById('sel_aseg');
+    if (sel) setInsurerSelectValue(sel, data.aseguradora);
+  }
   // Prioridad interconsulta: sincronizar radios (compat. PROGRAMABLE → Programada)
   try {
     let prio = data.ic_prioridad || '';
@@ -10914,15 +10922,20 @@ function toggleAsegFields() {
   const c = document.getElementById('chubb_extra');
   const pm = document.getElementById('pemex_extra');
   if (!extra) return;
+  const resolvedId = typeof resolveAsegOptionValue === 'function' ? resolveAsegOptionValue(v) : v;
+  const asegList = typeof getAseguradorasList === 'function' ? getAseguradorasList() : [];
+  const asegObj = asegList.find(a => a && a.id === resolvedId);
+  const vNorm = typeof normAsegLookup === 'function'
+    ? normAsegLookup([v, resolvedId, asegObj && asegObj.alias, asegObj && asegObj.nombre].filter(Boolean).join(' '))
+    : String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   // Sin campos de siniestro/póliza en atención privada o particular
-  const sinCamposAseg = !v || v === 'consulta_privada' || v === 'particular' || v === 'Particular';
+  const sinCamposAseg = !vNorm || vNorm === 'consulta privada' || vNorm === 'consultas privadas' || vNorm === 'particular' || vNorm.includes('sin seguro') || vNorm === 'ninguna';
   if (sinCamposAseg) {
     extra.style.display = 'none';
     return;
   }
   extra.style.display = 'block';
-  const vNorm = String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (q) q.style.display = (v === 'qualitas' || vNorm === 'qualitas') ? 'grid' : 'none';
+  if (q) q.style.display = vNorm.includes('qualitas') ? 'grid' : 'none';
   if (c) c.style.display = vNorm.includes('chubb') ? 'grid' : 'none';
   if (pm) pm.style.display = (vNorm.includes('pemex') || vNorm.includes('amhi')) ? 'grid' : 'none';
 }
@@ -12785,14 +12798,15 @@ function descargarPreviewInforme() {
 
 /* ===== Gestor Dinámico de Aseguradoras y Plantillas ===== */
 const DEFAULT_ASEGURADORAS = [
-  { id: 'consulta_privada', nombre: 'Consulta privada', alias: 'Consulta privada', color: '#475569', isDefault: true },
   { id: 'particular', nombre: 'Particular', alias: 'Particular', color: '#64748b', isDefault: true },
   { id: 'qualitas', nombre: 'Quálitas Compañía de Seguros', alias: 'Quálitas', color: '#0284c7', isDefault: true },
   { id: 'chubb', nombre: 'CHUBB Seguros México', alias: 'CHUBB', color: '#2563eb', isDefault: true },
   { id: 'general_seguros', nombre: 'General de Seguros', alias: 'General de Seguros', color: '#0d9488', isDefault: true },
-  { id: 'convenio_laser', nombre: 'Convenio Láser', alias: 'Convenio Láser', color: '#d97706', isDefault: true },
+  { id: 'convenio_laser', nombre: 'Convenio Láser', alias: 'Convenio Láser', color: '#5c0000', isDefault: true },
   { id: 'convenio_farms', nombre: 'Convenio Farms LLC', alias: 'Convenio Farms LLC', color: '#16a34a', isDefault: true },
-  { id: 'mapfre', nombre: 'Mapfre México', alias: 'Mapfre', color: '#b91c1c', isDefault: true }
+  { id: 'mapfre', nombre: 'Mapfre México', alias: 'Mapfre', color: '#b91c1c', isDefault: true },
+  { id: 'aseg_chubb_siam_3975', nombre: 'CHUBB/SIAM', alias: 'CHUBB_SIAM', color: '#ffd900', isDefault: false },
+  { id: 'aseg_pemex_6063', nombre: 'PEMEX_AMHI', alias: 'PEMEX', color: '#007523', isDefault: false }
 ];
 
 const BANNED_ASEG_IDS = new Set();
@@ -12800,6 +12814,83 @@ function isBannedAseg(a) {
   if (!a) return true;
   return false;
 }
+
+function isCorruptAsegCacheList(arr) {
+  if (!Array.isArray(arr) || !arr.length) return false;
+  const ids = new Set(arr.map(x => String((x && x.id) || '').trim()));
+  if (ids.has('qu_litas') || ids.has('convenio_l_ser') || ids.has('convenio_farms_llc')) return true;
+  if (arr.every(x => String((x && x.tenantId) || '').trim() === 'medicaciudad' && x.clinicPrivate !== true)) return true;
+  return false;
+}
+
+function normAsegLookup(v) {
+  return String(v || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[_/-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function resolveAsegOptionValue(rawVal) {
+  const raw = String(rawVal || '').trim();
+  if (!raw) return '';
+  const list = getAseguradorasList();
+  const byExactId = list.find(a => a && (a.id === raw || String(a.id).toLowerCase() === raw.toLowerCase()));
+  if (byExactId) return byExactId.id;
+  const norm = normAsegLookup(raw);
+  if (!norm) return '';
+  const byNorm = list.find(a =>
+    a && (
+      normAsegLookup(a.id) === norm ||
+      normAsegLookup(a.alias) === norm ||
+      normAsegLookup(a.nombre) === norm
+    )
+  );
+  if (byNorm) return byNorm.id;
+  if (norm === 'qu litas' || norm === 'qualitas seguros' || norm === 'qualitas salud' || norm === 'aseg qualitas salud') {
+    const q = list.find(a => a && a.id === 'qualitas');
+    if (q) return q.id;
+  }
+  if (norm === 'pemex' || norm === 'pemex amhi' || norm === 'aseg pemex 8076' || norm === 'aseg pemex 6063') {
+    const pm = list.find(a => a && (a.id === 'aseg_pemex_6063' || normAsegLookup(a.alias || a.nombre).includes('pemex')));
+    if (pm) return pm.id;
+  }
+  if (norm === 'chubb siam' || norm === 'aseg chubb siam 3975') {
+    const cs = list.find(a => a && (a.id === 'aseg_chubb_siam_3975' || normAsegLookup(a.alias || a.nombre).includes('siam')));
+    if (cs) return cs.id;
+  }
+  return raw;
+}
+window.resolveAsegOptionValue = resolveAsegOptionValue;
+
+function setInsurerSelectValue(sel, rawVal) {
+  if (!sel) return;
+  try {
+    sel.querySelectorAll('option[data-preserved-aseg="1"]').forEach(o => o.remove());
+  } catch (e) {}
+  const raw = String(rawVal || '').trim();
+  if (!raw) {
+    sel.value = '';
+    return;
+  }
+  const targetVal = resolveAsegOptionValue(raw);
+  const opts = Array.from(sel.options || []);
+  const matched = opts.find(o => o.value === targetVal || normAsegLookup(o.value) === normAsegLookup(targetVal));
+  if (matched) {
+    sel.value = matched.value;
+    return;
+  }
+  // Preservar aseguradoras creadas previamente en MediSwift sin volverlas desconocidas
+  const preservedOpt = document.createElement('option');
+  preservedOpt.value = raw;
+  preservedOpt.textContent = raw;
+  preservedOpt.setAttribute('data-preserved-aseg', '1');
+  sel.appendChild(preservedOpt);
+  sel.value = raw;
+}
+window.setInsurerSelectValue = setInsurerSelectValue;
 
 function getDeletedAsegIds() {
   try {
@@ -12831,8 +12922,18 @@ function getAseguradorasList() {
       return initial;
     }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return DEFAULT_ASEGURADORAS.filter(a => !deletedSet.has(a.id));
-    const cleanList = parsed.filter(a => (!isBannedAseg(a)) && !deletedSet.has(String(a.id)));
+    if (!Array.isArray(parsed) || isCorruptAsegCacheList(parsed)) {
+      const initial = DEFAULT_ASEGURADORAS.filter(a => !deletedSet.has(a.id));
+      localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(initial));
+      return initial;
+    }
+    const cleanList = parsed
+      .filter(a => (!isBannedAseg(a)) && !deletedSet.has(String(a.id)))
+      .map(a => {
+        const copy = Object.assign({}, a);
+        if (!copy.clinicPrivate) copy.tenantId = null;
+        return copy;
+      });
     if (cleanList.length !== parsed.length) {
       try { localStorage.setItem('hc_aseguradoras_cat', JSON.stringify(cleanList)); } catch(e){}
     }
@@ -12849,7 +12950,15 @@ function saveAseguradorasList(list, explicitDeletedIds) {
     }
     const deletedIds = getDeletedAsegIds();
     const deletedSet = new Set(deletedIds);
-    const cleanList = (Array.isArray(list) ? list : []).filter(a => !isBannedAseg(a) && !deletedSet.has(String(a.id)));
+    const cleanList = (Array.isArray(list) ? list : [])
+      .filter(a => !isBannedAseg(a) && !deletedSet.has(String(a.id)))
+      .map(a => {
+        const copy = Object.assign({}, a);
+        if (!copy.clinicPrivate) copy.tenantId = null;
+        return copy;
+      });
+    const updatedAtMs = Date.now();
+    window._acheCatLastUpdatedMs = Math.max(Number(window._acheCatLastUpdatedMs || 0), updatedAtMs);
     storageSet('hc_aseguradoras_cat', JSON.stringify(cleanList));
     actualizarDropdownsAseguradoras();
     if (typeof pushSharedSetting === 'function') {
@@ -12863,16 +12972,16 @@ function saveAseguradorasList(list, explicitDeletedIds) {
           id: item.id,
           nombre: item.alias || item.nombre,
           formatos: existingFormatos,
-          tenantId: item.tenantId || null
+          tenantId: item.clinicPrivate && item.tenantId ? item.tenantId : null
         };
       });
-      pushSharedSetting('hc_aseguradoras_cat', { list: cleanList, insurers: mappedInsurers, deletedIds, seeded: true }).catch(() => {});
+      pushSharedSetting('hc_aseguradoras_cat', { list: cleanList, insurers: mappedInsurers, deletedIds, seeded: true, canonicalSyncV2: true, updatedAtMs }).catch(() => {});
     }
     // Sincronizar en vivo hacia MediSwift y pestañas activas
     try {
       if (typeof BroadcastChannel !== 'undefined') {
         const bc = new BroadcastChannel('ache_swift_channel');
-        bc.postMessage({ type: 'ACHE_SWIFT_ASEGURADORAS_UPDATED', list: cleanList, deletedIds: deletedIds });
+        bc.postMessage({ type: 'ACHE_SWIFT_ASEGURADORAS_UPDATED', list: cleanList, deletedIds: deletedIds, updatedAtMs, canonicalSyncV2: true });
       }
       window.dispatchEvent(new CustomEvent('mediswift_aseguradoras_changed', { detail: cleanList }));
     } catch (eBc) {}
@@ -12886,9 +12995,9 @@ function actualizarDropdownsAseguradoras() {
   const clinicCtx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
   const activeCid = clinicCtx ? clinicCtx.clinicId : 'mediswift-flagship';
   
-  // Aseguradoras universales (sin tenantId o 'all') o asignadas a esta clínica activa
+  // Aseguradoras globales visibles en todas las clínicas; solo filtrar si son explícitamente privadas
   const list = fullList.filter(a => {
-    if (!a.tenantId || a.tenantId === 'all' || a.tenantId === '*' || a.tenantId === 'universal') return true;
+    if (!a.clinicPrivate || !a.tenantId || a.tenantId === 'all' || a.tenantId === '*' || a.tenantId === 'universal') return true;
     return a.tenantId === activeCid || a.tenantId === clinicCtx?.rawId;
   });
 
@@ -12916,7 +13025,10 @@ function actualizarDropdownsAseguradoras() {
     });
 
     sel.innerHTML = html;
-    if (curVal) sel.value = curVal;
+    if (curVal) {
+      if (isFilter) sel.value = resolveAsegOptionValue(curVal) || curVal;
+      else setInsurerSelectValue(sel, curVal);
+    }
   });
 }
 
@@ -17522,28 +17634,82 @@ function startSettingsListenerIfNeeded() {
       } catch (e) { console.warn(e); }
     }, (err) => console.warn('settings prefill listener', err));
 
-    // Catálogo aseguradoras
+    // Catálogo aseguradoras (ache-swift es la fuente primaria autoritativa)
+    const isPollutedMsAsegDoc = (d) => {
+      if (!d || typeof d !== 'object' || d.canonicalSyncV2 === true) return false;
+      const arr = Array.isArray(d.list) ? d.list : [];
+      if (!arr.length) return false;
+      const ids = new Set(arr.map(x => String(x && x.id || '').trim()));
+      const allMedicaciudad = arr.every(x => String(x && x.tenantId || '').trim() === 'medicaciudad' && x.clinicPrivate !== true);
+      const hasCorruptSlug = ids.has('qu_litas') || ids.has('convenio_l_ser') || ids.has('convenio_farms_llc');
+      return allMedicaciudad || hasCorruptSlug || (d.deviceId === 'd_mtd53u48_gcc259sw' && d.canonicalSyncV2 !== true);
+    };
+    const extractAsegMs = (d) => {
+      if (!d) return 0;
+      if (typeof d.updatedAtMs === 'number' && Number.isFinite(d.updatedAtMs)) return d.updatedAtMs;
+      const raw = d.updatedAt;
+      if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+      if (raw && typeof raw.toMillis === 'function') return raw.toMillis();
+      if (raw && typeof raw.seconds === 'number') return raw.seconds * 1000;
+      if (typeof raw === 'string') {
+        const p = Date.parse(raw);
+        if (!Number.isNaN(p)) return p;
+      }
+      return 0;
+    };
+    const sanitizeAsegList = (arr) => (Array.isArray(arr) ? arr : []).map(a => {
+      if (!a || typeof a !== 'object') return a;
+      const copy = Object.assign({}, a);
+      if (!copy.clinicPrivate) copy.tenantId = null;
+      return copy;
+    });
+
     const unsubAseg = mods.onSnapshot(mods.doc(db, 'settings', 'hc_aseguradoras_cat'), (snap) => {
       try {
         const exists = snap && (typeof snap.exists === 'function' ? snap.exists() : snap.exists);
         if (!exists) return;
         const data = snap.data() || {};
+        if (isPollutedMsAsegDoc(data)) return;
+        const cloudMs = extractAsegMs(data) || Date.now();
+        window._acheCatLastUpdatedMs = Math.max(Number(window._acheCatLastUpdatedMs || 0), cloudMs);
         if (Array.isArray(data.insurers)) {
           saveCloudInsurersMetaFromArr(data.insurers);
         }
-        if (data.deviceId && data.deviceId === getDeviceId()) return;
-        // Permitir lista vacía o recortada (usuario eliminó aseguradoras que no manejan)
         if (Array.isArray(data.deletedIds)) {
-          setDeletedAsegIds(Array.from(new Set([...getDeletedAsegIds(), ...data.deletedIds.map(String)])));
+          setDeletedAsegIds(Array.from(new Set(data.deletedIds.map(String))));
         }
         if (Array.isArray(data.list)) {
           try {
             const delSet = new Set(getDeletedAsegIds());
-            const cleanIncoming = data.list.filter(a => !isBannedAseg(a) && !delSet.has(String(a.id)));
+            const cleanIncoming = sanitizeAsegList(data.list).filter(a => !isBannedAseg(a) && !delSet.has(String(a.id)));
             storageSet('hc_aseguradoras_cat', JSON.stringify(cleanIncoming));
             if (typeof actualizarDropdownsAseguradoras === 'function') actualizarDropdownsAseguradoras();
             if (window.AcheSession && typeof AcheSession.refreshConfigUi === 'function') {
               try { AcheSession.refreshConfigUi(); } catch (e2) {}
+            }
+            // Reparar espejo MediSwift si contiene el catálogo corrupto/obsoleto previo
+            if (!(data.deviceId && data.deviceId === getDeviceId()) && typeof window.ensureMediSwiftBridge === 'function') {
+              window.ensureMediSwiftBridge().then((ms) => {
+                if (!ms || !ms.db || !ms.mods) return;
+                ms.mods.getDoc(ms.mods.doc(ms.db, 'settings', 'hc_aseguradoras_cat')).then((msSnap) => {
+                  const msData = msSnap && msSnap.exists && msSnap.exists() ? msSnap.data() : null;
+                  const msMs = extractAsegMs(msData);
+                  if (!msData || isPollutedMsAsegDoc(msData) || (cloudMs > msMs)) {
+                    const delList = getDeletedAsegIds();
+                    const payload = {
+                      list: cleanIncoming,
+                      insurers: Array.isArray(data.insurers) && data.insurers.length ? data.insurers : cleanIncoming.map(i => ({ id: i.id, nombre: i.alias || i.nombre, formatos: i.formatos || [{ id: 'fmt_' + i.id, nombre: 'Informe médico' }] })),
+                      deletedIds: delList,
+                      seeded: true,
+                      canonicalSyncV2: true,
+                      updatedAtMs: cloudMs,
+                      updatedAt: new Date().toISOString(),
+                      app: 'ache-swift'
+                    };
+                    ms.mods.setDoc(ms.mods.doc(ms.db, 'settings', 'hc_aseguradoras_cat'), payload, { merge: false }).catch(() => {});
+                  }
+                }).catch(() => {});
+              }).catch(() => {});
             }
           } catch (e) {}
         }
@@ -17605,7 +17771,7 @@ function startSettingsListenerIfNeeded() {
       } catch (e) {}
     }, () => {}) : null;
 
-    // Sincronizar catálogo aseguradoras también desde el puente MediSwift
+    // Sincronizar catálogo aseguradoras también desde el puente MediSwift (solo si es actualización V2 más reciente)
     if (typeof window.ensureMediSwiftBridge === 'function') {
       window.ensureMediSwiftBridge().then((ms) => {
         if (!ms || !ms.db || !ms.mods) return;
@@ -17614,15 +17780,21 @@ function startSettingsListenerIfNeeded() {
             try {
               if (!snap || !snap.exists()) return;
               const data = snap.data() || {};
+              if (isPollutedMsAsegDoc(data)) return;
+              if (data.canonicalSyncV2 !== true) return;
+              const msMs = extractAsegMs(data);
+              const lastMs = Number(window._acheCatLastUpdatedMs || 0);
+              if (lastMs > 0 && (!msMs || msMs <= lastMs)) return;
+              if (msMs) window._acheCatLastUpdatedMs = msMs;
               if (Array.isArray(data.insurers)) {
                 saveCloudInsurersMetaFromArr(data.insurers);
               }
               if (Array.isArray(data.deletedIds)) {
-                setDeletedAsegIds(Array.from(new Set([...getDeletedAsegIds(), ...data.deletedIds.map(String)])));
+                setDeletedAsegIds(Array.from(new Set(data.deletedIds.map(String))));
               }
               if (Array.isArray(data.list)) {
                 const delSet = new Set(getDeletedAsegIds());
-                const cleanIncoming = data.list.filter(a => !isBannedAseg(a) && !delSet.has(String(a.id)));
+                const cleanIncoming = sanitizeAsegList(data.list).filter(a => !isBannedAseg(a) && !delSet.has(String(a.id)));
                 storageSet('hc_aseguradoras_cat', JSON.stringify(cleanIncoming));
                 if (typeof actualizarDropdownsAseguradoras === 'function') actualizarDropdownsAseguradoras();
                 if (window.AcheSession && typeof AcheSession.refreshConfigUi === 'function') {
@@ -17658,22 +17830,24 @@ function startSettingsListenerIfNeeded() {
 async function pushSharedSetting(docId, payload) {
   try {
     if (!getFirebaseConfigStored() && typeof ensureAcheSwiftFirebaseConfig === 'function') ensureAcheSwiftFirebaseConfig();
+    const isAsegDoc = docId === 'hc_aseguradoras_cat';
     const dataToSave = Object.assign({}, payload, {
       deviceId: typeof getDeviceId === 'function' ? getDeviceId() : 'station',
       updatedAt: new Date().toISOString(),
+      ...(isAsegDoc ? { updatedAtMs: Number((payload && payload.updatedAtMs) || Date.now()), canonicalSyncV2: true } : {}),
       app: 'ache-swift'
     });
     // Guardar en Firestore de AcheSwift
     const ctx = await ensureFirebase();
     if (ctx && ctx.db && ctx.mods) {
-      await ctx.mods.setDoc(ctx.mods.doc(ctx.db, 'settings', docId), dataToSave, { merge: true }).catch(() => {});
+      await ctx.mods.setDoc(ctx.mods.doc(ctx.db, 'settings', docId), dataToSave, { merge: !isAsegDoc }).catch(() => {});
     }
     // Sincronizar en tiempo real con MediSwift (mediswift-hospital)
     if (typeof window.ensureMediSwiftBridge === 'function') {
       try {
         const ms = await window.ensureMediSwiftBridge();
         if (ms && ms.db && ms.mods) {
-          await ms.mods.setDoc(ms.mods.doc(ms.db, 'settings', docId), dataToSave, { merge: true }).catch(() => {});
+          await ms.mods.setDoc(ms.mods.doc(ms.db, 'settings', docId), dataToSave, { merge: !isAsegDoc }).catch(() => {});
         }
       } catch (eBridge) {}
     }
