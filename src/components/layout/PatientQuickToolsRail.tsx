@@ -138,7 +138,7 @@ export function PatientQuickToolsRail({
       </button>
 
       <OverlayPortal open={mobileOpen}>
-        <div className="lg:hidden fixed inset-0 z-[75] flex justify-end" role="dialog" aria-modal="true" aria-labelledby="tools-sheet-title">
+        <div className="lg:hidden fixed inset-0 z-[120] flex justify-end" role="dialog" aria-modal="true" aria-labelledby="tools-sheet-title">
           <button
             type="button"
             className="fixed inset-0 bg-black/55 backdrop-blur-xs"

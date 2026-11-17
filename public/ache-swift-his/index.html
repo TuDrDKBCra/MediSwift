@@ -2065,8 +2065,10 @@
       overflow-y: visible;
     }
   }
-  .lr-mobile-close {
-    display: none;
+  .lr-mobile-close,
+  .lr-rail-toggle button.lr-mobile-close,
+  body.rail-collapsed .his-patient-bar.app-left-rail .lr-rail-toggle button.lr-mobile-close {
+    display: none !important;
     align-items: center;
     justify-content: center;
     width: 36px;

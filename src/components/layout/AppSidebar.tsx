@@ -672,7 +672,7 @@ export function AppSidebar({
 
       {/* Móvil (< md): Drawer deslizable accesible con ramificaciones táctiles */}
       <OverlayPortal open={Boolean(mobileOpen)}>
-        <div className="md:hidden fixed inset-0 z-[85] flex" role="dialog" aria-modal="true" aria-label="Menú lateral de módulos">
+        <div className="md:hidden fixed inset-0 z-[120] flex" role="dialog" aria-modal="true" aria-label="Menú lateral de módulos">
           <button
             type="button"
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"

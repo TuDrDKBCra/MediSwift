@@ -200,24 +200,24 @@ export function Header({
 
   return (
     <header
-      className="h-app-header min-h-12 sm:min-h-14 bg-mdc-navy text-white flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-3 lg:px-4 shrink-0 border-b border-slate-700/80 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[100]"
+      className="h-app-header min-h-12 sm:min-h-14 bg-mdc-navy text-white flex items-center justify-between gap-1 sm:gap-2 px-1.5 sm:px-3 lg:px-4 shrink-0 border-b border-slate-700/80 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[100]"
       role="banner"
     >
       <h1 className="sr-only">{institutionName}</h1>
-      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 shrink">
         {onOpenMobileNav && (
           <button
             type="button"
             onClick={onOpenMobileNav}
-            className="md:hidden p-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 min-h-[42px] min-w-[42px] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
+            className="md:hidden p-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 min-h-[38px] min-w-[38px] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation"
             aria-label="Abrir menú de módulos"
             title="Menú lateral"
           >
-            <Menu className="w-5 h-5" aria-hidden />
+            <Menu className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden />
           </button>
         )}
         {/* Identificador institucional con Conmutador Rápido de Hospital (Linear/Vercel style) */}
-        <div className="relative flex items-center shrink-0" ref={tenantMenuRef}>
+        <div className="relative flex items-center min-w-0 shrink" ref={tenantMenuRef}>
           <button
             type="button"
             onClick={goHome}
@@ -232,17 +232,17 @@ export function Header({
           <button
             type="button"
             onClick={() => setTenantMenuOpen(!tenantMenuOpen)}
-            className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 transition cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[44px]"
+            className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 transition cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-mdc-teal min-h-[40px] sm:min-h-[44px] min-w-0"
             title="Cambiar de Hospital o Sede (Conmutador Rápido)"
             aria-label="Selector de Hospital"
             aria-expanded={tenantMenuOpen}
           >
-            <Building2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <Building2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
             <div className="flex flex-col justify-center leading-tight min-w-0">
-              <span className="text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[9rem] md:max-w-[13rem] xl:max-w-[16rem]">
+              <span className="text-[11px] sm:text-xs lg:text-sm font-bold text-white tracking-tight truncate max-w-[5.25rem] sm:max-w-[9rem] md:max-w-[13rem] xl:max-w-[16rem]">
                 {institutionShort}
               </span>
-              <span className="text-[9px] font-medium text-slate-300 tracking-wider">
+              <span className="text-[8.5px] sm:text-[9px] font-medium text-slate-300 tracking-wider truncate max-w-[5.25rem] sm:max-w-none">
                 {institutionLocation}
               </span>
             </div>
@@ -392,7 +392,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenUniversalSearch}
-            className="sm:hidden w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition flex items-center justify-center shrink-0 shadow-xs touch-manipulation cursor-pointer"
+            className="sm:hidden w-9 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/15 transition flex items-center justify-center shrink-0 shadow-xs touch-manipulation cursor-pointer"
             title="Buscar (Ctrl+K)"
             aria-label="Buscar pacientes o módulos"
           >
@@ -423,7 +423,7 @@ export function Header({
       )}
 
       {/* Controles del extremo derecho */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
 
         <div className="hidden sm:block shrink-0">
           <HomeClock variant="header" />

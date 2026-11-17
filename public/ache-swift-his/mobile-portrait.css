@@ -93,7 +93,8 @@
   }
 
   /* Botón de cierre visible dentro de drawer móvil; ocultar botón anclar desktop en móvil */
-  .lr-mobile-close {
+  body:not(.pdf-export) .his-patient-bar.app-left-rail .lr-rail-toggle button.lr-mobile-close,
+  body.rail-collapsed:not(.pdf-export) .his-patient-bar.app-left-rail .lr-rail-toggle button.lr-mobile-close {
     display: inline-flex !important;
   }
   #btn_rail_toggle,

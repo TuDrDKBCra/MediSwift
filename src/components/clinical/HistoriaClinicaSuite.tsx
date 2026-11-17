@@ -2479,7 +2479,7 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
 
           <OverlayPortal open={isSectionMobileDrawerOpen}>
-            <div className="lg:hidden fixed inset-0 z-[80] flex" role="dialog" aria-modal="true" aria-label="Índice de secciones clínicas">
+            <div className="lg:hidden fixed inset-0 z-[120] flex" role="dialog" aria-modal="true" aria-label="Índice de secciones clínicas">
               <button
                 type="button"
                 className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
