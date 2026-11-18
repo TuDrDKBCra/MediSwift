@@ -1930,8 +1930,8 @@ export function HistoriaClinicaSuite(props: Props) {
         </details>
 
         {/* Fila Principal de Control Clínico: Modales, Acciones, Guardado y Herramientas */}
-        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             
             {/* Selector de Modalidad Clínica */}
             <div
@@ -2173,7 +2173,7 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
 
           {/* Bloque Derecho: Estado de Guardado + Bloqueo/Edición */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Nom004AuditBadge patient={patient} nota={nota} modalidad={modalidad} />
             {/* Indicador de Autoguardado Continuo */}
             <div
