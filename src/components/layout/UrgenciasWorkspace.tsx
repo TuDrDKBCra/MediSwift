@@ -109,6 +109,8 @@ export function UrgenciasWorkspace({
 }: UrgenciasWorkspaceProps) {
   const hcFocus = activeTab === 'nota';
   const device = useDeviceProfile();
+  const isDesktopTools = device.viewportWidth >= 1024;
+  const [isToolsDrawerOpen, setIsToolsDrawerOpen] = useState(false);
 
   const [isRailCollapsed, setIsRailCollapsed] = useState(() => {
     try {
@@ -119,14 +121,35 @@ export function UrgenciasWorkspace({
     }
   });
 
-  const handleToggleRail = useCallback(() => {
+  const handleToggleToolsPin = useCallback(() => {
     setIsRailCollapsed((prev) => {
       const next = !prev;
       try {
         localStorage.setItem('mediswift_tools_rail_pinned_v2', String(!next));
       } catch {}
+      setIsToolsDrawerOpen(next);
       return next;
     });
+  }, []);
+
+  const handleToggleToolsButton = useCallback(() => {
+    if (isDesktopTools && !isRailCollapsed) {
+      setIsRailCollapsed(true);
+      try {
+        localStorage.setItem('mediswift_tools_rail_pinned_v2', 'false');
+      } catch {}
+      setIsToolsDrawerOpen(false);
+      return;
+    }
+    setIsToolsDrawerOpen((prev) => !prev);
+  }, [isDesktopTools, isRailCollapsed]);
+
+  const handleCloseTools = useCallback(() => {
+    setIsToolsDrawerOpen(false);
+    setIsRailCollapsed(true);
+    try {
+      localStorage.setItem('mediswift_tools_rail_pinned_v2', 'false');
+    } catch {}
   }, []);
 
   const handleToggleQueuePin = useCallback(() => {
@@ -143,6 +166,7 @@ export function UrgenciasWorkspace({
     if (activeTab === 'nota' || ((device.isMobile || device.isTablet) && selectedPatientId)) {
       setIsSidebarOpen(false);
       setIsRailCollapsed(true);
+      setIsToolsDrawerOpen(false);
     }
   }, [activeTab, selectedPatientId, device.isMobile, device.isTablet, setIsSidebarOpen]);
 
@@ -244,6 +268,8 @@ export function UrgenciasWorkspace({
               return (
                 <PatientBanner
                     onToggleQueue={() => setIsSidebarOpen(!isSidebarOpen)}
+                    onToggleTools={allowedTabs.length > 0 ? handleToggleToolsButton : undefined}
+                    toolsOpen={isDesktopTools ? (!isRailCollapsed || isToolsDrawerOpen) : isToolsDrawerOpen}
                     patient={activePatient}
                   isDark={isDark}
                   canChangeStatus={canChangeStatus}
@@ -349,11 +375,14 @@ export function UrgenciasWorkspace({
 {/* Duplicate consentimiento removed */}
                 </main>
               </div>
-              {/* Barra secundaria vertical de herramientas a la derecha */}
+              {/* Cajón / panel de herramientas clínicas bajo demanda */}
               <PatientQuickToolsRail
                 patient={activePatient}
-                collapsed={isRailCollapsed}
-                onToggleCollapsed={handleToggleRail}
+                drawerOpen={isToolsDrawerOpen}
+                onCloseDrawer={() => setIsToolsDrawerOpen(false)}
+                pinned={!isRailCollapsed}
+                onTogglePin={handleToggleToolsPin}
+                onCloseTools={handleCloseTools}
                 isDark={isDark}
                 profile={uiProfile}
                 canEditDemographics={canEditPatientDemographics}

@@ -23,10 +23,8 @@
     max-height: none !important;
   }
 
-  /* 0. Hotspots y rail flotante desktop ocultos en móvil/portrait */
-  #left_hover_hotspot,
-  #right_hover_hotspot,
-  .tools-rail-open {
+  /* 0. Hotspot izquierdo desktop oculto en móvil/portrait */
+  #left_hover_hotspot {
     display: none !important;
   }
 

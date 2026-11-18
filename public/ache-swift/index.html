@@ -443,109 +443,47 @@
   .tb-hamburger:hover { background: rgba(255,255,255,.22); }
   body:not(.app-view-documento) .tb-hamburger { display: none; }
   /* Hotspots discretos en bordes laterales (desktop) para abrir menú al acercar el cursor */
-  #left_hover_hotspot,
-  #right_hover_hotspot {
+  #left_hover_hotspot {
     display: none;
     position: fixed;
+    left: 0;
     top: 0;
     bottom: 0;
     width: 12px;
     z-index: 940;
     background: transparent;
   }
-  #left_hover_hotspot { left: 0; }
-  #right_hover_hotspot { right: 0; }
   @media (hover: hover) and (pointer: fine) and (min-width: 901px) {
     body.rail-collapsed:not(.rail-hover-open) #left_hover_hotspot { display: block; }
-    body.app-view-documento.tools-collapsed:not(.tools-hover-open) #right_hover_hotspot { display: block; }
   }
-  .tools-rail-open {
-    display: none;
-    position: fixed;
-    right: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 950;
-    width: 44px;
-    background: linear-gradient(180deg, #071527 0%, #0B1F3A 40%, #163a5f 100%);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-right: none;
-    border-radius: 14px 0 0 14px;
-    box-shadow: -6px 8px 24px rgba(7, 21, 39, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(14px);
-    padding: 8px 4px;
-    flex-direction: column;
+  .dcb-tools-btn {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
+    gap: 5px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
     cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, opacity 0.2s ease;
-    user-select: none;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
   }
-  .tools-rail-open:hover {
-    box-shadow: -8px 10px 32px rgba(7, 21, 39, 0.45), 0 0 14px rgba(138, 195, 14, 0.35);
-    transform: translateY(-50%) translateX(-2px);
+  .dcb-tools-btn:hover {
+    background: #eef2ff;
+    border-color: #93c5fd;
+    color: #1e3a8a;
   }
-  .tools-rail-open .rail-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border: none;
-    background: rgba(255, 255, 255, 0.08);
-    color: #f1f5f9;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
-    padding: 0;
-    position: relative;
+  body.app-view-documento:not(.tools-collapsed) .dcb-tools-btn,
+  body.app-view-documento.tools-collapsed.tools-hover-open .dcb-tools-btn {
+    background: #0B1F3A;
+    border-color: #0B1F3A;
+    color: #ffffff;
   }
-  .tools-rail-open .rail-btn:hover {
-    background: rgba(255, 255, 255, 0.22);
-    color: #fff;
-    transform: scale(1.08);
+  @media (max-width: 900px) {
+    .dcb-tools-btn { display: none !important; }
   }
-  .tools-rail-open .rail-trigger {
-    background: linear-gradient(135deg, rgba(138, 195, 14, 0.25) 0%, rgba(30, 58, 138, 0.4) 100%);
-    border: 1px solid rgba(138, 195, 14, 0.5);
-    color: #8AC30E;
-  }
-  .tools-rail-open .rail-pulse-dot {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #8AC30E;
-    box-shadow: 0 0 6px #8AC30E;
-    animation: railPulse 2s infinite ease-in-out;
-  }
-  @keyframes railPulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.4; transform: scale(0.8); }
-  }
-  .tools-rail-open .rail-divider {
-    width: 22px;
-    height: 1px;
-    background: rgba(255, 255, 255, 0.14);
-    margin: 2px 0;
-  }
-  .tools-rail-open .rail-label {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    font-size: 8.5px;
-    font-weight: 800;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.85);
-    margin-top: 4px;
-    font-family: 'Outfit', 'Inter', system-ui, sans-serif;
-  }
-  body:not(.app-view-documento) .tools-rail-open { display: none !important; }
-  body.app-view-documento.tools-collapsed .tools-rail-open { display: flex; }
-  body.app-view-documento.tools-collapsed.tools-hover-open .tools-rail-open { opacity: 0; pointer-events: none; }
   .toolbar-status.saving { background: rgba(255,193,7,.35); color: #fff8e1; }
   .toolbar-status.saved { background: rgba(56, 142, 60, .45); color: #e8f5e9; }
 
@@ -2436,7 +2374,7 @@
     min-width: 0;
     transition: transform .25s cubic-bezier(0.16, 1, 0.3, 1), opacity .2s ease;
   }
-  /* Modo flotante (colapsado): se esconde a la derecha y se abre al pasar el cursor (hover) */
+  /* Cajón lateral derecho: se abre bajo demanda desde la barra del documento o se ancla a la derecha */
   body.app-view-documento.tools-collapsed .doc-sidebar {
     position: fixed !important;
     right: 0 !important;
@@ -2444,7 +2382,7 @@
     bottom: 0 !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
-    width: 325px !important;
+    width: 296px !important;
     max-width: 92vw !important;
     transform: translateX(105%) !important;
     opacity: 0 !important;
@@ -2460,7 +2398,7 @@
     opacity: 1 !important;
     pointer-events: auto !important;
     visibility: visible !important;
-    box-shadow: -10px 0 40px rgba(11, 31, 58, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.08) !important;
+    box-shadow: -10px 0 32px rgba(11, 31, 58, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.08) !important;
   }
   body.app-view-documento .readonly-banner {
     max-width: none;
@@ -2473,8 +2411,8 @@
   }
 
   .doc-sidebar {
-    flex: 0 0 320px;
-    width: 320px;
+    flex: 0 0 288px;
+    width: 288px;
     position: sticky;
     top: 0;
     max-height: 100vh;
@@ -2494,7 +2432,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 8px 10px;
     background: linear-gradient(135deg, #071527 0%, #0B1F3A 40%, #1F4E79 100%);
     color: #fff;
     border-bottom: 1px solid rgba(255,255,255,.14);
@@ -2544,10 +2482,10 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     background: #f8fafc;
-    padding: 10px;
+    padding: 8px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     -webkit-overflow-scrolling: touch;
   }
   .doc-sidebar .sb-card {
@@ -2644,23 +2582,23 @@
   body.app-view-documento .doc-sidebar .notes-list { max-height: 100px; }
   .doc-sidebar h3,
   .doc-sidebar .sb-section-title {
-    font-size: 11px;
+    font-size: 10px;
     text-transform: uppercase;
     letter-spacing: .45px;
     color: var(--blue);
-    margin: 0 0 6px;
+    margin: 0 0 4px;
     font-weight: 800;
   }
   .doc-sidebar .sb-block {
-    margin-bottom: 12px;
-    padding-bottom: 10px;
+    margin-bottom: 7px;
+    padding-bottom: 7px;
     border-bottom: 1px solid #e8eef4;
   }
   .doc-sidebar .sb-block:last-child { border-bottom: none; margin-bottom: 0; }
   .doc-sidebar .sb-hint {
     font-size: 10.5px;
     color: #64748b;
-    margin: 0 0 6px;
+    margin: 0 0 5px;
     line-height: 1.35;
   }
   .doc-sidebar label.sb-lbl {
@@ -2669,52 +2607,55 @@
     font-weight: 700;
     color: #4a5568;
     text-transform: uppercase;
-    margin: 0 0 4px;
+    margin: 0 0 3px;
   }
   .doc-sidebar select,
   .doc-sidebar input[type="search"] {
     width: 100%;
-    padding: 7px 8px;
+    padding: 5px 7px;
     border: 1px solid #c5d4e3;
     border-radius: 6px;
-    font-size: 12.5px;
+    font-size: 11.5px;
     font-family: inherit;
     background: #fff;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
   .doc-sidebar .sb-actions {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
   }
   .doc-sidebar .sb-actions .btn-ui {
     width: 100%;
     justify-content: flex-start;
-    font-size: 11.5px;
-    min-height: 32px;
-    padding: 6px 10px;
+    font-size: 11px;
+    min-height: 29px;
+    padding: 4px 8px;
   }
   .doc-sidebar .sb-actions-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
   }
   .doc-sidebar .sb-actions-grid .btn-ui {
     width: 100%;
-    min-height: 34px;
+    min-height: 29px;
     justify-content: center;
     text-align: center;
-    font-size: 11px;
-    padding: 6px 6px;
+    font-size: 10.5px;
+    padding: 4px 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .doc-sidebar .sb-actions-grid .btn-span2 {
     grid-column: 1 / -1;
   }
   .notes-list {
     list-style: none;
-    margin: 0 0 8px;
+    margin: 0 0 6px;
     padding: 0;
-    max-height: 160px;
+    max-height: 110px;
     overflow-y: auto;
   }
   .notes-list li {
@@ -5030,7 +4971,6 @@
 <body>
 
 <div id="left_hover_hotspot" class="no-print" aria-hidden="true"></div>
-<div id="right_hover_hotspot" class="no-print" onmouseenter="toolsHoverOpen()" aria-hidden="true"></div>
 
 <!-- Cabecera Móvil Táctil (<900px) -->
 <header id="mobile_app_header" class="no-print" role="banner" aria-label="Cabecera móvil">
@@ -6071,6 +6011,7 @@
     <span class="dcb-state" id="dcb_doc_state">—</span>
     <span class="dcb-alergias" id="dcb_alergias" hidden></span>
     <button type="button" class="btn-ui soft-blue" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="verHistorialPacienteActivo()" title="Ver atenciones previas de este paciente">Previa</button>
+    <button type="button" class="btn-ui muted dcb-tools-btn" id="btn_tools_bar_toggle" onclick="toggleToolsDrawerDesktop()" title="Abrir panel de herramientas clínicas" aria-expanded="false" aria-controls="doc_sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg><span>Herramientas</span></button>
   </div>
 </div>
 
@@ -7229,46 +7170,36 @@
 
 <aside class="doc-sidebar no-print" id="doc_sidebar" aria-label="Panel del médico">
   <div class="sb-panel-head">
-    <strong><i data-lucide="panel-right" class="ico" aria-hidden="true"></i> Herramientas</strong>
+    <strong><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg> Herramientas</strong>
     <div class="sb-head-actions">
-      <button type="button" class="sb-head-btn" id="btn_tools_pin" onclick="toggleToolsPin()" title="Anclar panel (queda fijo a la derecha)" aria-label="Anclar panel de herramientas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"></line><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24z"></path></svg></button>
-      <button type="button" class="sb-head-btn" onclick="toggleToolsPanel()" title="Ocultar panel" aria-label="Ocultar panel de herramientas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+      <button type="button" class="sb-head-btn" id="btn_tools_pin" onclick="toggleToolsPin()" title="Anclar panel lateral (fijo junto al documento)" aria-label="Anclar panel de herramientas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"></line><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24z"></path></svg></button>
+      <button type="button" class="sb-head-btn" onclick="closeToolsPanel()" title="Cerrar panel" aria-label="Cerrar panel de herramientas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
     </div>
   </div>
 
   <div class="sb-body" id="sb_body">
   <div class="sb-tools-pin" id="sb_tools_pin">
-    <div class="sb-card" style="background:#eef2ff;border-color:#c7d2fe;">
-      <div class="sb-card-title">Utilidades rápidas</div>
-      <div class="sb-grid-3">
-        <button type="button" class="sb-tool-btn info" onclick="abrirCommandPalette()" title="Paleta de comandos (Ctrl+K)"><i data-lucide="command" class="ico"></i>Comandos</button>
-        <button type="button" class="sb-tool-btn info" onclick="prellenarEFNormal()" title="Prellena la exploración física normal solo en campos vacíos"><i data-lucide="stethoscope" class="ico"></i>EF normal</button>
-        <button type="button" class="sb-tool-btn info" onclick="abrirPapelera()" title="Documentos eliminados"><i data-lucide="trash-2" class="ico"></i>Papelera</button>
-        <button type="button" class="sb-tool-btn info" onclick="toggleZenMode()" title="Modo enfoque: oculta paneles para redactar"><i data-lucide="maximize-2" class="ico"></i>Enfoque</button>
-        <button type="button" class="sb-tool-btn info" onclick="calcularIMC();toast('IMC recalculado')" title="Recalcula el IMC con peso y talla"><i data-lucide="calculator" class="ico"></i>IMC</button>
-        <button type="button" class="sb-tool-btn info" onclick="window.scrollTo(0,0);var m=document.querySelector('.app-main');if(m)m.scrollTo({top:0,behavior:'smooth'})" title="Ir al inicio de la hoja"><i data-lucide="arrow-up-to-line" class="ico"></i>Inicio</button>
-      </div>
-    </div>
-    <div class="sb-block" style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:6px;">
-      <h3 class="sb-section-title">Paciente</h3>
+    <div class="sb-block" style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:6px 7px;margin-bottom:6px;">
+      <h3 class="sb-section-title">Cambiar paciente</h3>
       <div style="position:relative;">
-        <input type="search" id="buscar_paciente" placeholder="" oninput="onSidebarBuscarPaciente()" onfocus="onSidebarBuscarPaciente()" autocomplete="off" style="width:100%;padding:5px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;margin-bottom:0;">
+        <input type="search" id="buscar_paciente" placeholder="Buscar por nombre o folio..." oninput="onSidebarBuscarPaciente()" onfocus="onSidebarBuscarPaciente()" autocomplete="off" style="width:100%;padding:5px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;margin-bottom:0;background:#ffffff;">
         <div id="buscar_paciente_results" style="position:absolute;top:100%;left:0;right:0;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,0.12);z-index:90;max-height:180px;overflow-y:auto;display:none;margin-top:4px;"></div>
       </div>
-      <div id="paciente_activo_meta" class="notes-empty" style="margin-top:4px;cursor:pointer;" onclick="verHistorialPacienteActivo()" title="Documentos del paciente">Sin paciente</div>
-      <div class="sb-actions-grid" style="margin-top:4px;">
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="mejorarRedaccionDiscreta&&mejorarRedaccionDiscreta()" title="Ctrl+Shift+L"><i data-lucide="sparkles" class="ico"></i>Redacción</button>
-      </div>
+      <div id="paciente_activo_meta" class="notes-empty" style="margin-top:4px;cursor:pointer;" onclick="verHistorialPacienteActivo()" title="Ver documentos del paciente">Sin paciente</div>
     </div>
 
     <div class="sb-block">
-      <h3 class="sb-section-title">Edición</h3>
+      <h3 class="sb-section-title">Edición y clínica</h3>
       <div class="sb-actions-grid">
-        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_undo_sb" onclick="undoEdit()" title="Ctrl+Z" disabled><i data-lucide="undo-2" class="ico"></i>Deshacer</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_redo_sb" onclick="redoEdit()" title="Ctrl+Y" disabled><i data-lucide="redo-2" class="ico"></i>Rehacer</button>
+        <button type="button" class="btn-ui primary sb-ico-btn" onclick="guardarLocal()" title="Guardar (local + nube)"><i data-lucide="cloud-upload" class="ico"></i>Guardar</button>
         <button type="button" class="btn-ui soft-blue sb-ico-btn" id="btn_editar_doc" onclick="activarEdicionDocumento()"><i data-lucide="pencil" class="ico"></i>Editar</button>
         <button type="button" class="btn-ui muted sb-ico-btn" id="btn_bloquear_doc" onclick="bloquearDocumentoVista()" style="display:none;"><i data-lucide="lock" class="ico"></i>Lectura</button>
-        <button type="button" class="btn-ui primary sb-ico-btn" onclick="guardarLocal()" title="Local + nube"><i data-lucide="cloud-upload" class="ico"></i>Guardar</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_undo_sb" onclick="undoEdit()" title="Ctrl+Z" disabled><i data-lucide="undo-2" class="ico"></i>Deshacer</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_redo_sb" onclick="redoEdit()" title="Ctrl+Y" disabled><i data-lucide="redo-2" class="ico"></i>Rehacer</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="prellenarEFNormal()" title="Prellena la exploración física normal solo en campos vacíos"><i data-lucide="stethoscope" class="ico"></i>EF normal</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="calcularIMC();toast('IMC recalculado')" title="Recalcula el IMC con peso y talla"><i data-lucide="calculator" class="ico"></i>IMC</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="mejorarRedaccionDiscreta&&mejorarRedaccionDiscreta()" title="Ctrl+Shift+L"><i data-lucide="sparkles" class="ico"></i>Redacción</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="toggleZenMode()" title="Modo enfoque: oculta paneles para redactar"><i data-lucide="maximize-2" class="ico"></i>Enfoque</button>
         <button type="button" class="btn-ui muted sb-ico-btn" id="btn_modo_prefill" onclick="toggleModoPrefill()" title="Marcar campos del médico"><i data-lucide="user-cog" class="ico"></i>Prefill</button>
       </div>
     </div>
@@ -7276,25 +7207,25 @@
     <div class="sb-block">
       <h3 class="sb-section-title">Entregar</h3>
       <div class="sb-actions-grid">
-        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_informe_aseg" onclick="accionInformeAsegDesdeToolbar()" title="Informe aseguradora"><i data-lucide="file-text" class="ico"></i>Informe</button>
-        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_publicar_rec" onclick="accionPublicarDesdeToolbar()" title="Cola recepción"><i data-lucide="send" class="ico"></i>Publicar</button>
         <button type="button" class="btn-ui muted sb-ico-btn" onclick="vistaPreviaHC()" title="Imprimir hoja"><i data-lucide="printer" class="ico"></i>Imprimir</button>
         <button type="button" class="btn-ui muted sb-ico-btn" onclick="generarPDF()" title="Descargar PDF"><i data-lucide="file-down" class="ico"></i>PDF hoja</button>
         <button type="button" class="btn-ui soft-teal sb-ico-btn" onclick="abrirEditorResumen('auto')" title="Resumen clínico"><i data-lucide="notebook-pen" class="ico"></i>Resumen</button>
+        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_informe_aseg" onclick="accionInformeAsegDesdeToolbar()" title="Informe aseguradora"><i data-lucide="file-text" class="ico"></i>Informe</button>
+        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_publicar_rec" onclick="accionPublicarDesdeToolbar()" title="Cola recepción"><i data-lucide="send" class="ico"></i>Publicar</button>
       </div>
     </div>
 
-    <div class="sb-block" style="margin-bottom:0;padding-bottom:0;border:none;">
+    <div class="sb-block" style="margin-bottom:0;padding-bottom:6px;">
       <h3 class="sb-section-title">Nueva nota de este paciente</h3>
-      <div style="display:flex;gap:4px;align-items:center;margin-bottom:4px;">
-        <select id="sel_tipo_nota" aria-label="Tipo de la nota nueva" style="flex:1;margin:0;padding:5px;font-size:11px;">
+      <div style="display:flex;gap:4px;align-items:center;">
+        <select id="sel_tipo_nota" aria-label="Tipo de la nota nueva" style="flex:1;margin:0;padding:4px 6px;font-size:11px;min-height:29px;">
           <option value="hc">Historia clínica</option>
           <option value="hc_ped">HC pediátrica</option>
           <option value="hc_rn">HC recién nacido</option>
           <option value="evol">Evolución</option>
           <option value="interconsulta">Interconsulta</option>
         </select>
-        <button type="button" class="btn-ui primary" style="min-height:30px;padding:4px 8px;font-size:11px;" onclick="crearNotaDesdePanel()" title="Nueva nota">Nueva</button>
+        <button type="button" class="btn-ui primary" style="min-height:29px;padding:4px 10px;font-size:11px;" onclick="crearNotaDesdePanel()" title="Nueva nota">Nueva</button>
       </div>
     </div>
   </div>
@@ -7350,17 +7281,6 @@
   </div>
   </div><!-- /sb-body -->
 </aside>
-
-<!-- Dock flotante: al pasar el cursor despliega el panel de herramientas -->
-<div class="tools-rail-open no-print" id="tools_rail_open" role="toolbar" aria-label="Acceso rápido a herramientas" onmouseenter="toolsHoverOpen()" onfocusin="toolsHoverOpen()">
-  <button type="button" class="rail-btn rail-trigger" onclick="toggleToolsPanel()" title="Abrir y anclar herramientas" aria-label="Mostrar herramientas"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg><span class="rail-pulse-dot"></span></button>
-  <span class="rail-divider"></span>
-  <button type="button" class="rail-btn" onclick="guardarLocal()" title="Guardar (local + nube)" aria-label="Guardar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path></svg></button>
-  <button type="button" class="rail-btn" onclick="undoEdit()" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></button>
-  <button type="button" class="rail-btn" onclick="redoEdit()" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path></svg></button>
-  <button type="button" class="rail-btn" onclick="vistaPreviaHC()" title="Imprimir hoja" aria-label="Imprimir"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg></button>
-  <span class="rail-label">Tools</span>
-</div>
 
 <aside class="resumen-dual-panel no-print" id="resumen_dual_panel" aria-label="Editor de resumen médico junto a la historia clínica" hidden>
   <div class="rdp-head">
@@ -7641,10 +7561,18 @@ function isToolsPanelCollapsed() {
   return document.body.classList.contains('tools-collapsed');
 }
 
+function syncToolsTriggerState() {
+  const btn = document.getElementById('btn_tools_bar_toggle');
+  if (!btn) return;
+  const open = !isToolsPanelCollapsed() || document.body.classList.contains('tools-hover-open');
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
 function setToolsPanelCollapsed(collapsed, opts) {
   opts = opts || {};
   const on = !!collapsed;
   document.body.classList.toggle('tools-collapsed', on);
+  if (!on) document.body.classList.remove('tools-hover-open');
   try {
     if (!opts.skipStore) localStorage.setItem(TOOLS_PANEL_PINNED_KEY, on ? '0' : '1');
   } catch (e) {}
@@ -7653,12 +7581,11 @@ function setToolsPanelCollapsed(collapsed, opts) {
     btn.setAttribute('aria-expanded', on ? 'false' : 'true');
     btn.title = on ? 'Mostrar panel de herramientas' : 'Ocultar panel de herramientas';
   }
-  const rail = document.getElementById('tools_rail_open');
-  if (rail) rail.setAttribute('aria-hidden', on ? 'false' : 'true');
   const side = document.getElementById('doc_sidebar');
-  if (side) side.setAttribute('aria-hidden', on ? 'true' : 'false');
+  if (side) side.setAttribute('aria-hidden', on && !document.body.classList.contains('tools-hover-open') ? 'true' : 'false');
   try { updateWorkspaceChromeHeight(); } catch (e) {}
   try { syncToolsPinButton(); } catch (e) {}
+  try { syncToolsTriggerState(); } catch (e) {}
 }
 
 function isAcheMobileViewport() {
@@ -7677,6 +7604,46 @@ function toggleMobileToolsDrawer(open) {
 }
 window.toggleMobileToolsDrawer = toggleMobileToolsDrawer;
 
+function setDesktopToolsDrawerOpen(open) {
+  if (isAcheMobileViewport()) {
+    toggleMobileToolsDrawer(open);
+    return;
+  }
+  const next = !!open;
+  document.body.classList.toggle('tools-hover-open', next);
+  const side = document.getElementById('doc_sidebar');
+  if (side && isToolsPanelCollapsed()) {
+    side.setAttribute('aria-hidden', next ? 'false' : 'true');
+  }
+  syncToolsTriggerState();
+}
+
+function toggleToolsDrawerDesktop() {
+  if (isAcheMobileViewport()) {
+    toggleMobileToolsDrawer();
+    return;
+  }
+  if (!isToolsPanelCollapsed()) {
+    setToolsPanelCollapsed(true);
+    return;
+  }
+  setDesktopToolsDrawerOpen(!document.body.classList.contains('tools-hover-open'));
+}
+
+function closeToolsPanel() {
+  if (isAcheMobileViewport()) {
+    toggleMobileToolsDrawer(false);
+    return;
+  }
+  if (document.body.classList.contains('tools-hover-open')) {
+    setDesktopToolsDrawerOpen(false);
+    return;
+  }
+  if (!isToolsPanelCollapsed()) {
+    setToolsPanelCollapsed(true);
+  }
+}
+
 function toggleToolsPanel() {
   if (isAcheMobileViewport()) {
     toggleMobileToolsDrawer(false);
@@ -7687,36 +7654,33 @@ function toggleToolsPanel() {
   try { syncToolsPinButton(); } catch (e) {}
 }
 
-/* Despliegue por hover del dock derecho (solo cuando el panel está auto-oculto en desktop) */
-let _toolsHoverTimer = null;
 function toolsHoverOpen() {
-  if (isAcheMobileViewport()) return;
-  if (!isToolsPanelCollapsed()) return;
-  clearTimeout(_toolsHoverTimer);
-  document.body.classList.add('tools-hover-open');
+  setDesktopToolsDrawerOpen(true);
 }
-function toolsHoverClose(force) {
-  clearTimeout(_toolsHoverTimer);
-  _toolsHoverTimer = setTimeout(() => {
-    const side = document.getElementById('doc_sidebar');
-    const rail = document.getElementById('tools_rail_open');
-    const hot = document.getElementById('right_hover_hotspot');
-    const hovering = (side && side.matches(':hover')) || (rail && rail.matches(':hover')) || (hot && hot.matches(':hover'));
-    const typing = side && side.contains(document.activeElement) &&
-      /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
-    if (!force && (hovering || typing)) return;
-    document.body.classList.remove('tools-hover-open');
-  }, force ? 0 : 240);
+function toolsHoverClose() {
+  setDesktopToolsDrawerOpen(false);
 }
 function syncToolsPinButton() {
   const b = document.getElementById('btn_tools_pin');
   if (!b) return;
   const pinned = !isToolsPanelCollapsed();
   b.classList.toggle('is-pinned', pinned);
-  b.title = pinned ? 'Desanclar (se esconde y se abre al pasar el cursor)' : 'Anclar panel fijo';
+  b.title = pinned ? 'Desanclar panel (vuelve a modo cajón bajo demanda)' : 'Anclar panel fijo junto al documento';
   b.setAttribute('aria-pressed', pinned ? 'true' : 'false');
 }
-function toggleToolsPin() { toggleToolsPanel(); }
+function toggleToolsPin() {
+  if (isAcheMobileViewport()) {
+    toggleMobileToolsDrawer(false);
+    return;
+  }
+  if (isToolsPanelCollapsed()) {
+    setToolsPanelCollapsed(false);
+  } else {
+    setToolsPanelCollapsed(true);
+    setDesktopToolsDrawerOpen(true);
+  }
+  try { syncToolsPinButton(); } catch (e) {}
+}
 
 function toggleZenMode(force) {
   const on = typeof force === 'boolean' ? force : !document.body.classList.contains('ache-zen-mode');
@@ -7725,6 +7689,9 @@ function toggleZenMode(force) {
 }
 window.toggleZenMode = toggleZenMode;
 window.toolsHoverOpen = toolsHoverOpen;
+window.toolsHoverClose = toolsHoverClose;
+window.toggleToolsDrawerDesktop = toggleToolsDrawerDesktop;
+window.closeToolsPanel = closeToolsPanel;
 window.toggleToolsPin = toggleToolsPin;
 
 /* Auto-apertura al pasar el cursor sobre cualquier submenú con ramificación (<details> o .lr-branch-group) */
@@ -7820,14 +7787,6 @@ function initBranchHoverMenus() {
 
 document.addEventListener('DOMContentLoaded', () => {
   const side = document.getElementById('doc_sidebar');
-  const rail = document.getElementById('tools_rail_open');
-  const rightHot = document.getElementById('right_hover_hotspot');
-  [side, rail, rightHot].forEach(el => {
-    if (el) {
-      el.addEventListener('mouseenter', () => toolsHoverOpen());
-      el.addEventListener('mouseleave', () => toolsHoverClose(false));
-    }
-  });
   if (side) {
     side.addEventListener('click', (ev) => {
       if (!isAcheMobileViewport()) return;
@@ -7838,14 +7797,24 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+  document.addEventListener('pointerdown', (ev) => {
+    if (isAcheMobileViewport()) return;
+    if (!document.body.classList.contains('tools-hover-open')) return;
+    if (!isToolsPanelCollapsed()) return;
+    const t = ev.target;
+    if (!t || typeof t.closest !== 'function') return;
+    if (t.closest('#doc_sidebar, #btn_tools_bar_toggle, .modal, .cmd-palette, #cmd_palette')) return;
+    setDesktopToolsDrawerOpen(false);
+  });
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return;
     if (document.body.classList.contains('ache-zen-mode')) toggleZenMode(false);
-    else if (document.body.classList.contains('tools-hover-open')) toolsHoverClose(true);
+    else if (document.body.classList.contains('tools-hover-open')) setDesktopToolsDrawerOpen(false);
     if (document.body.classList.contains('tools-drawer-open')) toggleMobileToolsDrawer(false);
     if (document.body.classList.contains('mobile-drawer-open') && typeof toggleMobileDrawer === 'function') toggleMobileDrawer(false);
   });
   try { syncToolsPinButton(); } catch (e) {}
+  try { syncToolsTriggerState(); } catch (e) {}
   try { initBranchHoverMenus(); } catch (e) {}
 });
 

@@ -18,6 +18,7 @@ import {
   ChevronUp,
   Users,
 } from '../../constants/icons.tsx';
+import { PanelRight } from 'lucide-react';
 import {
   getWorkflowTransitions,
   statusChoicesFor,
@@ -41,6 +42,8 @@ interface Props {
   onEditDemographics?: () => void;
   onClosePatient?: () => void;
   onToggleQueue?: () => void;
+  onToggleTools?: () => void;
+  toolsOpen?: boolean;
   onNavigateClinicalTab?: (tab: string) => void;
   onPrevPatient?: () => void;
   onNextPatient?: () => void;
@@ -65,6 +68,8 @@ export function PatientBanner({
   onEditDemographics: _onEditDemographics,
   onClosePatient,
   onToggleQueue,
+  onToggleTools,
+  toolsOpen = false,
   onNavigateClinicalTab: _onNavigateClinicalTab,
   onPrevPatient,
   onNextPatient,
@@ -230,6 +235,23 @@ export function PatientBanner({
             >
               <Users className="w-3.5 h-3.5 text-cyan-400" />
               <span className="hidden sm:inline">Cola de pacientes</span>
+            </button>
+          )}
+          {onToggleTools && (
+            <button
+              type="button"
+              onClick={onToggleTools}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 min-h-[36px] transition cursor-pointer border ${
+                toolsOpen
+                  ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60 shadow-xs'
+                  : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+              title={toolsOpen ? 'Cerrar panel de herramientas clínicas' : 'Abrir herramientas del paciente'}
+              aria-label={toolsOpen ? 'Cerrar herramientas del paciente' : 'Abrir herramientas del paciente'}
+              aria-expanded={toolsOpen}
+            >
+              <PanelRight className={`w-3.5 h-3.5 ${toolsOpen ? 'text-cyan-300' : 'text-teal-400'}`} aria-hidden />
+              <span className="hidden sm:inline">Herramientas</span>
             </button>
           )}
           <div className="flex items-center gap-1.5 text-xs bg-slate-800/90 px-2.5 py-1.5 rounded-xl border border-slate-700">
