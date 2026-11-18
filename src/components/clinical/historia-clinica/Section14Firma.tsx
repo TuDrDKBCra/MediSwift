@@ -32,10 +32,10 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
     return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
   }, []);
 
-  const estabName = data.med_estab || inst.name || HOSPITAL_NAME;
-  const estabAddress = data.med_dom || inst.address || HOSPITAL_ADDRESS;
+  const estabName = inst.name || data.med_estab || HOSPITAL_NAME;
+  const estabAddress = inst.address !== undefined ? inst.address : (data.med_dom || HOSPITAL_ADDRESS);
   const estabPhone = inst.phone ?? HOSPITAL_PHONE;
-  const estabClues = (data.med_clues as string) || inst.clues || '';
+  const estabClues = inst.clues || (data.med_clues as string) || '';
 
   return (
     <div className="as-section-group" id="sec-firma">

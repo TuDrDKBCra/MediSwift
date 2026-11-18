@@ -102,19 +102,21 @@ export function applyAcheSwiftIdentityGuards(
     const sheetNombres = String(next.nombres || '').trim();
     if (
       names.nombres &&
-      (!sheetNombres ||
-        nameTokens(names.nombres).length > nameTokens(sheetNombres).length ||
-        foldNameToken(sheetNombres) === foldNameToken(names.nombreCompleto))
+      (!sheetNombres || foldNameToken(sheetNombres) === foldNameToken(names.nombreCompleto))
     ) {
       next.nombres = names.nombres;
     }
     if (names.apellidoPaterno && !String(next.apellido_paterno || '').trim()) {
       next.apellido_paterno = names.apellidoPaterno;
     }
-    if (names.apellidoMaterno && !String(next.apellido_materno || '').trim()) {
-      next.apellido_materno = names.apellidoMaterno;
+    if (next.apellido_materno === undefined || next.apellido_materno === null) {
+      next.apellido_materno = names.apellidoMaterno || '';
     }
-    if (names.nombreCompleto) next.nombre = names.nombreCompleto;
+    const derivedFull = [next.nombres, next.apellido_paterno, next.apellido_materno]
+      .map((s) => String(s || '').trim())
+      .filter(Boolean)
+      .join(' ');
+    next.nombre = derivedFull || names.nombreCompleto || '';
   }
   const motivo = firstClinicalText(
     patient,
@@ -289,7 +291,11 @@ export function mergeAcheSwiftForSave(
   patient: Patient,
   nota: NotaMedicaNom004,
 ): Record<string, unknown> {
-  const merged = overlayNonEmpty(asRecord(patient.acheSwift?.data), asRecord(nota.acheSwiftData));
+  const notaAs = asRecord(nota.acheSwiftData);
+  const merged = overlayNonEmpty(asRecord(patient.acheSwift?.data), notaAs);
+  if (notaAs.apellido_materno === '') merged.apellido_materno = '';
+  if (notaAs.med_dom === '') merged.med_dom = '';
+  if (notaAs.med_estab !== undefined) merged.med_estab = notaAs.med_estab;
   return applyAcheSwiftIdentityGuards(
     applyVitalsToAcheSwiftData(merged, patient, nota),
     patient,

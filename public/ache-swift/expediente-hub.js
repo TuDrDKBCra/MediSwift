@@ -218,7 +218,7 @@
         const hist = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
         const items = hist.filter(function (h) {
           const nom = normKey(h.nombre);
-          return want && (nom.includes(want) || want.includes(nom));
+          return Boolean(want && nom === want);
         });
         if (items.length) {
           items.sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); });

@@ -6044,7 +6044,7 @@
 <div id="doc_hc" class="doc-panel">
   
   <div class="header">
-    <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
+    <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" fetchpriority="high" decoding="sync" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
       <h2>HISTORIA CLÍNICA</h2>
       <p class="header-sub" id="hc_header_sub">MEDISWIFT CLINICAL PLATFORM</p>
@@ -8599,8 +8599,9 @@ function syncPadecimientoInformeHc(origen) {
 }
 window.syncPadecimientoInformeHc = syncPadecimientoInformeHc;
 
-function setFormData(data) {
+function setFormData(data, opts) {
   if (!data) return;
+  opts = opts || {};
   // Activar panel correcto ANTES de rellenar (evita pisar campos en paneles ocultos)
   if (data._doc_tipo) {
     let mode = 'hc';
@@ -8630,8 +8631,37 @@ function setFormData(data) {
       setDocMode(mode, true);
     }
   }
+
+  // Limpiar todos los campos del paciente previo antes de hidratar (evita mezclar apellidos o datos entre pacientes)
+  if (!opts.mergeOnly) {
+    const keepDoctorOrInst = new Set([
+      'med_nombre', 'med_cedula', 'med_caracter', 'med_firma', 'med_sello',
+      'med_estab', 'med_dom', 'med_clues'
+    ]);
+    const rootArea = document.getElementById('print-area') || document;
+    rootArea.querySelectorAll('input, textarea, select').forEach(el => {
+      const nm = el.getAttribute('name') || '';
+      if (keepDoctorOrInst.has(nm)) return;
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        el.checked = false;
+      } else if (el.tagName === 'SELECT') {
+        el.selectedIndex = 0;
+      } else if (el.type !== 'button' && el.type !== 'submit') {
+        el.value = '';
+      }
+    });
+  }
+
+  // Garantizar limpieza explícita de campos de identidad en todos los paneles
+  ['apellido_paterno', 'apellido_materno', 'nombres', 'nombre'].forEach(idKey => {
+    const val = data[idKey] != null ? String(data[idKey]) : '';
+    document.querySelectorAll('#print-area [name="' + idKey + '"]').forEach(el => {
+      el.value = val;
+    });
+  });
+
   Object.keys(data).forEach(k => {
-    if (k === '_doc_tipo') return;
+    if (k === '_doc_tipo' || k === 'med_estab' || k === 'med_dom' || k === 'med_clues') return;
     const active = typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : document.getElementById('print-area');
     const els = active
       ? active.querySelectorAll('[name="' + k + '"]')
@@ -8681,6 +8711,13 @@ function setFormData(data) {
     if (typeof syncPadecimientoInformeHc === 'function') {
       const inf = document.querySelector('#print-area [name="padecimiento_informe"]');
       syncPadecimientoInformeHc(inf && inf.value.trim() ? 'informe' : 'hc');
+    }
+  } catch (e) {}
+  // Re-aplicar siempre los datos de la institución activa para que ningún paciente altere el hospital actual
+  try {
+    if (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && typeof window.AcheInstituciones.applyToDOM === 'function') {
+      const activeInst = window.AcheInstituciones.getActive();
+      if (activeInst) window.AcheInstituciones.applyToDOM(activeInst);
     }
   } catch (e) {}
 }
@@ -8786,8 +8823,10 @@ function redoEdit() {
 }
 
 function iniciarUndoRedo() {
+  if (iniciarUndoRedo._bound) return;
   const area = document.getElementById('print-area');
   if (!area) return;
+  iniciarUndoRedo._bound = true;
   lastUndoSnap = captureUndoSnap();
   area.addEventListener('input', scheduleUndoPush, true);
   area.addEventListener('change', () => {
@@ -9776,16 +9815,25 @@ async function crearNuevoDocumento(tipo, opts) {
 }
 window.crearNuevoDocumento = crearNuevoDocumento;
 
+const FORBIDDEN_PREFILL_FIELDS = new Set([
+  'apellido_paterno', 'apellido_materno', 'nombres', 'nombre',
+  'curp', 'fnac', 'edad', 'genero', 'tel', 'direccion', 'correo',
+  'med_estab', 'med_dom', 'med_clues'
+]);
+
 function getSavedPrefillNames() {
   try {
     const raw = localStorage.getItem(PREFILL_NAMES_KEY);
     if (raw != null && raw !== '') {
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      if (Array.isArray(parsed)) {
+        return parsed.filter(n => !FORBIDDEN_PREFILL_FIELDS.has(n));
+      }
+      return [];
     }
   } catch (e) {}
-  // Solo si nunca se ha guardado una selección: defaults del médico
-  return ['med_nombre', 'med_cedula', 'med_caracter', 'med_firma', 'med_fecha', 'med_estab', 'med_dom', 'med_sello'];
+  // Solo si nunca se ha guardado una selección: defaults del médico (sin pisar la institución activa)
+  return ['med_nombre', 'med_cedula', 'med_caracter', 'med_firma', 'med_fecha', 'med_sello'];
 }
 
 function marcarCamposPrellenados() {
@@ -9794,6 +9842,7 @@ function marcarCamposPrellenados() {
   let data = {};
   try { data = JSON.parse(localStorage.getItem(PREFILL_KEY) || '{}'); } catch(e) {}
   names.forEach(name => {
+    if (FORBIDDEN_PREFILL_FIELDS.has(name)) return;
     document.querySelectorAll('[name="' + name + '"]').forEach(el => {
       if (data[name] != null && String(data[name]).trim() !== '') {
         el.classList.add('prefilled');
@@ -9805,20 +9854,29 @@ function marcarCamposPrellenados() {
 function aplicarDefaults() {
   try {
     const raw = localStorage.getItem(PREFILL_KEY);
-    if (!raw) return false;
-    const data = JSON.parse(raw);
-    const names = getSavedPrefillNames();
     let count = 0;
-    names.forEach(name => {
-      if (data[name] == null || data[name] === '') return;
-      document.querySelectorAll('[name="' + name + '"]').forEach(el => {
-        if (el.type === 'checkbox') el.checked = !!data[name];
-        else if (el.type === 'radio') el.checked = (el.value === data[name]);
-        else el.value = data[name];
-        count++;
+    if (raw) {
+      const data = JSON.parse(raw);
+      const names = getSavedPrefillNames();
+      names.forEach(name => {
+        if (FORBIDDEN_PREFILL_FIELDS.has(name)) return;
+        if (data[name] == null || data[name] === '') return;
+        document.querySelectorAll('[name="' + name + '"]').forEach(el => {
+          if (el.type === 'checkbox') el.checked = !!data[name];
+          else if (el.type === 'radio') el.checked = (el.value === data[name]);
+          else el.value = data[name];
+          count++;
+        });
       });
-    });
-    marcarCamposPrellenados();
+      marcarCamposPrellenados();
+    }
+    // Siempre asegurar que la institución activa conserve su nombre, domicilio y logo
+    try {
+      if (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && typeof window.AcheInstituciones.applyToDOM === 'function') {
+        const activeInst = window.AcheInstituciones.getActive();
+        if (activeInst) window.AcheInstituciones.applyToDOM(activeInst);
+      }
+    } catch (eInst) {}
     return count > 0;
   } catch (e) {
     console.error('aplicarDefaults', e);
@@ -11345,7 +11403,11 @@ function toggleAsegFields() {
 }
 
 function nombreCompletoDesdeForm() {
-  const g = (n) => { const el = document.querySelector('[name="' + n + '"]'); return el ? (el.value || '').trim() : ''; };
+  const root = (typeof getActiveDocPanel === 'function' && getActiveDocPanel()) || document;
+  const g = (n) => {
+    const el = root.querySelector('[name="' + n + '"]') || document.querySelector('[name="' + n + '"]');
+    return el ? (el.value || '').trim() : '';
+  };
   const ap = g('apellido_paterno');
   const am = g('apellido_materno');
   const nom = g('nombres');
@@ -11354,11 +11416,9 @@ function nombreCompletoDesdeForm() {
 
 function syncNombreCompleto() {
   const full = nombreCompletoDesdeForm();
-  const hidden = document.querySelector('[name="nombre"]');
-  if (hidden) {
-    if (full) hidden.value = full;
-    else if (hidden.value && !full) return hidden.value.trim();
-  }
+  document.querySelectorAll('[name="nombre"]').forEach(hidden => {
+    hidden.value = full || '';
+  });
   return full;
 }
 
@@ -14953,8 +15013,35 @@ function saveToHistorial() {
         // Evitar sobrescribir un documento de un tipo diferente (ej. HC -> Nota de Evolución)
         id = null;
         isNew = true;
+        prev = null;
+      } else if (prev && prev.nombre) {
+        // Si había otro paciente abierto y el médico capturó un paciente distinto sin pulsar "Reiniciar",
+        // crear un expediente NUEVO para no pisar ni mezclar los apellidos/datos del paciente anterior.
+        const prevKey = prev.patientKey || patientKeyFromNombre(prev.nombre);
+        const curKey = patientKeyFromNombre(nombre);
+        const prevPat = String((prev.data && prev.data.apellido_paterno) || '').trim().toUpperCase();
+        const curPat = String(data.apellido_paterno || '').trim().toUpperCase();
+        const prevNom = String((prev.data && prev.data.nombres) || '').trim().toUpperCase();
+        const curNom = String(data.nombres || '').trim().toUpperCase();
+        if (prevKey && curKey && prevKey !== curKey && ((prevPat && curPat && prevPat !== curPat) || (prevNom && curNom && prevNom !== curNom))) {
+          id = null;
+          isNew = true;
+          prev = null;
+        }
       }
     }
+
+    // Blindar institución activa en los datos guardados (nunca mezclar datos de hospital al guardar paciente)
+    try {
+      if (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function') {
+        const activeInst = window.AcheInstituciones.getActive();
+        if (activeInst) {
+          data.med_estab = activeInst.name || data.med_estab || '';
+          data.med_dom = activeInst.address != null ? activeInst.address : '';
+          if (activeInst.clues !== undefined) data.med_clues = activeInst.clues;
+        }
+      }
+    } catch (eInst) {}
 
     if (isNew) {
       id = Date.now();
@@ -15517,22 +15604,20 @@ function abrirDocumentoPaciente(id, asReadonly) {
         fecha_hc: entry.fecha || ''
       };
       if (entry.nombre) {
-        const parts = String(entry.nombre).trim().split(/\s+/);
-        if (parts.length >= 3) {
-          d.apellido_paterno = parts[0]; d.apellido_materno = parts[1]; d.nombres = parts.slice(2).join(' ');
-        } else if (parts.length === 2) {
-          d.apellido_paterno = parts[0]; d.nombres = parts[1];
-        } else d.nombres = entry.nombre;
+        const sp = typeof splitNameJS === 'function' ? splitNameJS(entry.nombre) : [entry.nombre, '', ''];
+        d.apellido_paterno = sp[0] || '';
+        d.apellido_materno = sp[1] || '';
+        d.nombres = sp[2] || '';
       }
     }
     let ro = asReadonly !== false; // por defecto vista bloqueada al elegir paciente
     if ((!d.apellido_paterno && !d.nombres) && d.nombre) {
-      const parts = String(d.nombre).trim().split(/\s+/);
-      if (parts.length >= 3) {
-        d.apellido_paterno = parts[0]; d.apellido_materno = parts[1]; d.nombres = parts.slice(2).join(' ');
-      } else if (parts.length === 2) {
-        d.apellido_paterno = parts[0]; d.nombres = parts[1];
-      } else d.nombres = d.nombre;
+      const sp = typeof splitNameJS === 'function' ? splitNameJS(d.nombre) : [d.nombre, '', ''];
+      d.apellido_paterno = sp[0] || '';
+      d.apellido_materno = sp[1] || '';
+      d.nombres = sp[2] || '';
+    } else if (d.apellido_materno == null) {
+      d.apellido_materno = '';
     }
     setFormData(d);
     try { currentDocHistorialId = entry.id; } catch (e) {}
@@ -17100,7 +17185,7 @@ function reiniciarSinConfirm() {
   currentDocHistorialId = null;
   const keep = new Set(typeof getSavedPrefillNames === 'function' ? getSavedPrefillNames() : []);
 
-  document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="date"], input[type="datetime-local"], textarea').forEach(el => {
+  document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="date"], input[type="datetime-local"], input[type="hidden"][name="nombre"], textarea').forEach(el => {
     if (keep.has(el.name)) return;
     el.value = '';
   });
@@ -17109,11 +17194,19 @@ function reiniciarSinConfirm() {
     el.checked = false;
   });
   document.querySelectorAll('select').forEach(el => {
-    if (keep.has(el.name)) return;
+    if (keep.has(el.name) || el.id === 'ache_inst_selector') return;
     el.selectedIndex = 0;
   });
 
   if (typeof aplicarDefaults === 'function') aplicarDefaults();
+
+  // Garantizar que los datos e imagen de la institución activa permanezcan intactos al reiniciar paciente
+  try {
+    if (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && typeof window.AcheInstituciones.applyToDOM === 'function') {
+      const activeInst = window.AcheInstituciones.getActive();
+      if (activeInst) window.AcheInstituciones.applyToDOM(activeInst);
+    }
+  } catch (eInst) {}
 
   if (typeof cieSeleccionados !== 'undefined') {
     cieSeleccionados = [];
@@ -17370,8 +17463,10 @@ function bindMobileFlushHooks() {
 }
 
 function iniciarAutoguardado() {
+  if (iniciarAutoguardado._bound) return;
   const area = document.getElementById('print-area');
   if (!area) return;
+  iniciarAutoguardado._bound = true;
   area.addEventListener('input', programarAutoguardado, true);
   area.addEventListener('change', programarAutoguardado, true);
   bindMobileFlushHooks();
@@ -20725,27 +20820,33 @@ function cargarPayloadMediSwift(payload, opts) {
   const rawForm = (payload.data && typeof payload.data === 'object') ? payload.data : payload;
   if (rawForm && typeof rawForm === 'object') {
     Object.keys(rawForm).forEach((k) => {
+      if (k === 'med_estab' || k === 'med_dom' || k === 'med_clues') return;
       if (rawForm[k] !== undefined && rawForm[k] !== null && rawForm[k] !== '') data[k] = rawForm[k];
     });
   }
+  const hasExplicitParts = Boolean(
+    (payload.apellido_paterno && String(payload.apellido_paterno).trim()) ||
+    (payload.nombres && String(payload.nombres).trim()) ||
+    (data.apellido_paterno && String(data.apellido_paterno).trim()) ||
+    (data.nombres && String(data.nombres).trim())
+  );
   if (payload.nombre) {
-    data.nombre = payload.nombre;
-    const parts = payload.nombre.trim().split(/\s+/);
-    if (parts.length >= 3) {
-      data.apellido_materno = parts.pop();
-      data.apellido_paterno = parts.pop();
-      data.nombres = parts.join(' ');
-    } else if (parts.length === 2) {
-      data.apellido_paterno = parts.pop();
-      data.nombres = parts.join(' ');
-    } else {
-      data.nombres = parts.join(' ');
+    data.nombre = String(payload.nombre).trim();
+    if (!hasExplicitParts) {
+      const sp = typeof splitNameJS === 'function' ? splitNameJS(payload.nombre) : [payload.nombre, '', ''];
+      data.apellido_paterno = sp[0] || '';
+      data.apellido_materno = sp[1] || '';
+      data.nombres = sp[2] || '';
     }
   }
 
-  if (payload.nombres) data.nombres = payload.nombres;
-  if (payload.apellido_paterno) data.apellido_paterno = payload.apellido_paterno;
-  if (payload.apellido_materno) data.apellido_materno = payload.apellido_materno;
+  if (payload.nombres !== undefined) data.nombres = String(payload.nombres || '').trim();
+  if (payload.apellido_paterno !== undefined) data.apellido_paterno = String(payload.apellido_paterno || '').trim();
+  if (payload.apellido_materno !== undefined) {
+    data.apellido_materno = String(payload.apellido_materno || '').trim();
+  } else if (rawForm && rawForm.apellido_materno === '') {
+    data.apellido_materno = '';
+  }
 
   if (payload.edad != null) data.edad = payload.edad;
   if (payload.genero) data.genero = payload.genero;

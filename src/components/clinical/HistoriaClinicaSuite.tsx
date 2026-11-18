@@ -205,7 +205,8 @@ export function HistoriaClinicaSuite(props: Props) {
           institucion_logo: inst.logoUrl,
           institucion_plantilla_id: inst.templateId || 'hc',
           med_estab: inst.name,
-          med_dom: inst.address || (prev.acheSwiftData?.med_dom as string) || '',
+          med_dom: inst.address ?? '',
+          ...(inst.clues !== undefined ? { med_clues: inst.clues } : {}),
         },
       }));
       if (applyTemplate && inst.templateId) {
@@ -503,8 +504,10 @@ export function HistoriaClinicaSuite(props: Props) {
       if (!compiled.trim()) return;
       const savedAt = Date.now();
       const asData = mergeAcheSwiftForSave(patient, draftData);
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant();
+      const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients');
       await setDoc(
-        doc(db, 'patients', patient.id),
+        doc(tenantDb, patientsCol, patient.id),
         stripUndefined({
           historiaClinicaNom004: draftData,
           notaMedica: compiled,
@@ -759,8 +762,10 @@ export function HistoriaClinicaSuite(props: Props) {
               { ...patient, acheSwift: { data: asData, rev: savedAt, savedAt: new Date(savedAt).toISOString(), source: patient.acheSwift?.source || 'medi-swift' } },
               payload,
             );
+            const tenantDb = tenantDatabaseBridge.getFirestoreForTenant();
+            const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients');
             await setDoc(
-              doc(db, 'patients', patient.id),
+              doc(tenantDb, patientsCol, patient.id),
               stripUndefined({
                 historiaClinicaNom004: payload,
                 notaMedica: compiled,

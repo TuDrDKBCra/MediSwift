@@ -8,6 +8,7 @@
   var STORAGE_KEY_LIST = 'ache_swift_institutions_v1';
   var STORAGE_KEY_ACTIVE = 'ache_swift_active_institution_id';
   var STORAGE_KEY_FORMAT = 'ache_swift_format_settings_v1';
+  var STORAGE_KEY_DELETED = 'ache_swift_deleted_institutions_v1';
   var CHANNEL_NAME = 'ache_swift_mediswift_bridge';
   var channel = null;
   var isCreatingNewInstitution = false;
@@ -269,6 +270,34 @@
     return copy;
   }
 
+  function getDeletedIds() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY_DELETED);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function markDeletedId(id) {
+    if (!id) return;
+    var list = getDeletedIds();
+    if (list.indexOf(id) === -1) {
+      list.push(id);
+      try { localStorage.setItem(STORAGE_KEY_DELETED, JSON.stringify(list)); } catch (e) {}
+      idbSet('deleted_institution_ids', list);
+    }
+  }
+
+  function unmarkDeletedId(id) {
+    if (!id) return;
+    var list = getDeletedIds().filter(function (x) { return x !== id; });
+    try { localStorage.setItem(STORAGE_KEY_DELETED, JSON.stringify(list)); } catch (e) {}
+    idbSet('deleted_institution_ids', list);
+  }
+
   function getDefaults() {
     return [
       {
@@ -291,12 +320,12 @@
       },
       {
         id: 'medicaciudad',
-        name: 'MediSwift Sede Hospitalaria',
+        name: 'Hospital Médica de la Ciudad',
         logoUrl: './logo-mediswift.png',
         templateId: 'hc',
-        address: '',
-        phone: '',
-        tagline: '',
+        address: 'Av. Francisco I. Madero #714, Col. Primera Sección, C.P. 21100, Mexicali, B.C.',
+        phone: '(686) 552-2300',
+        tagline: 'Cuidamos la vida',
         clues: '',
         licenciaSanitaria: '',
         responsableSanitario: '',
@@ -311,16 +340,26 @@
   }
 
   function getInstitutions() {
+    var deleted = getDeletedIds();
+    var defs = getDefaults();
     try {
       var raw = localStorage.getItem(STORAGE_KEY_LIST);
       if (raw) {
         var parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map(sanitizeInstFields);
+          var sanitized = parsed
+            .filter(function (inst) { return inst && inst.id && deleted.indexOf(inst.id) === -1; })
+            .map(sanitizeInstFields);
+          // Garantizar que las instituciones base siempre existan salvo que hayan sido eliminadas explícitamente
+          defs.forEach(function (d) {
+            if (deleted.indexOf(d.id) === -1 && !sanitized.some(function (s) { return s.id === d.id; })) {
+              sanitized.push(d);
+            }
+          });
+          if (sanitized.length > 0) return sanitized;
         }
       }
     } catch (e) {}
-    var defs = getDefaults();
     try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(defs)); } catch (e) {}
     return defs;
   }
@@ -342,40 +381,57 @@
     return list[0];
   }
 
-  function getFormatStorageKey() {
-    if (typeof window.getAcheClinicContext === 'function') {
-      try {
-        var ctx = window.getAcheClinicContext();
-        if (ctx && !ctx.isMedicaCiudad) {
-          return STORAGE_KEY_FORMAT + ':' + ctx.clinicId;
-        }
-      } catch (e) {}
+  function getFormatStorageKey(instId) {
+    var targetId = instId;
+    if (!targetId) {
+      var act = getActiveInstitution();
+      targetId = (act && act.id) || 'mediswift-general';
     }
-    return STORAGE_KEY_FORMAT;
+    if (targetId === 'mediswift-flagship' || targetId === 'mediswift') {
+      targetId = 'mediswift-general';
+    }
+    return STORAGE_KEY_FORMAT + ':' + targetId;
   }
 
-  function getFormatSettings() {
+  function getFormatSettings(instId) {
+    var act = instId ? (getInstitutions().find(function (x) { return x.id === instId; }) || getActiveInstitution()) : getActiveInstitution();
+    var instOverrides = {};
+    if (act) {
+      if (act.logoHeight) instOverrides.logoHeight = Number(act.logoHeight);
+      if (act.fontFamily) instOverrides.fontFamily = act.fontFamily;
+      if (act.secTitleSize) instOverrides.secTitleSize = Number(act.secTitleSize);
+      if (act.lblSize) instOverrides.lblSize = Number(act.lblSize);
+      if (act.valSize) instOverrides.valSize = Number(act.valSize);
+      if (act.boxDensity) instOverrides.boxDensity = act.boxDensity;
+      if (act.boxPaddingY) instOverrides.boxPaddingY = Number(act.boxPaddingY);
+      if (act.boxPaddingX) instOverrides.boxPaddingX = Number(act.boxPaddingX);
+      if (act.boxMinHeight) instOverrides.boxMinHeight = Number(act.boxMinHeight);
+    }
     try {
-      var scopedKey = getFormatStorageKey();
-      var raw = localStorage.getItem(scopedKey) || (scopedKey === STORAGE_KEY_FORMAT ? null : localStorage.getItem(STORAGE_KEY_FORMAT));
+      var scopedKey = getFormatStorageKey(act ? act.id : instId);
+      var raw = localStorage.getItem(scopedKey);
       if (raw) {
         var parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
-          return Object.assign({}, DEFAULT_FORMAT, parsed);
+          return Object.assign({}, DEFAULT_FORMAT, parsed, instOverrides);
         }
       }
     } catch (e) {}
-    return Object.assign({}, DEFAULT_FORMAT);
+    return Object.assign({}, DEFAULT_FORMAT, instOverrides);
   }
 
   function saveFormatSettings(settings, shouldBroadcast) {
-    var activeCid = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : 'mediswift-flagship';
+    var act = getActiveInstitution();
+    var activeInstId = (act && act.id) || 'mediswift-general';
+    var activeCid = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : activeInstId;
     var merged = Object.assign({}, DEFAULT_FORMAT, settings, { updatedAt: new Date().toISOString() });
     try {
-      localStorage.setItem(getFormatStorageKey(), JSON.stringify(merged));
+      localStorage.setItem(getFormatStorageKey(activeInstId), JSON.stringify(merged));
     } catch (e) {}
+    idbSet('format_settings:' + activeInstId, merged);
     idbSet('format_settings:' + activeCid, merged);
-    var cloudPatch = { formatSettings: merged };
+    var cloudPatch = {};
+    cloudPatch['formatSettings_' + activeInstId] = merged;
     cloudPatch['formatSettings_' + activeCid] = merged;
     saveToCloudCustomizations(cloudPatch);
     applyFormatSettingsToDOM(merged);
@@ -384,6 +440,7 @@
         channel.postMessage({
           type: 'ACHE_SWIFT_FORMAT_UPDATED',
           clinicId: activeCid,
+          institutionId: activeInstId,
           formatSettings: merged,
           timestamp: Date.now(),
         });
@@ -551,9 +608,17 @@
     ];
     logoSelectors.forEach(function (sel) {
       document.querySelectorAll(sel).forEach(function (img) {
-        img.src = logo;
-        img.alt = 'Logo ' + name;
-        img.style.opacity = '1';
+        if (logo) {
+          img.src = logo;
+          img.alt = 'Logo ' + name;
+          img.style.opacity = '1';
+          img.style.display = '';
+        } else {
+          img.removeAttribute('src');
+          img.alt = '';
+          img.style.opacity = '0';
+          img.style.display = 'none';
+        }
       });
     });
     var fullSub = name + (tagline ? (' — ' + tagline) : '');
@@ -582,7 +647,9 @@
     var estabInputs = document.querySelectorAll('[name="med_estab"]');
     estabInputs.forEach(function (inp) { inp.value = name; });
     var domInputs = document.querySelectorAll('[name="med_dom"]');
-    domInputs.forEach(function (inp) { if (address) inp.value = address; });
+    domInputs.forEach(function (inp) { inp.value = address; });
+    var cluesInputs = document.querySelectorAll('[name="med_clues"]');
+    cluesInputs.forEach(function (inp) { inp.value = String(inst.clues || '').trim(); });
 
     document.querySelectorAll('.doc-footer-static').forEach(function (foot) {
       foot.innerHTML =
@@ -749,6 +816,9 @@
       modalBackdrop.id = 'ache_format_modal_backdrop';
       modalBackdrop.className = 'publish-modal-backdrop no-print';
       modalBackdrop.setAttribute('hidden', '');
+      modalBackdrop.setAttribute('role', 'dialog');
+      modalBackdrop.setAttribute('aria-modal', 'true');
+      modalBackdrop.setAttribute('aria-labelledby', 'ache_format_modal_title');
       modalBackdrop.style.cssText = 'z-index:500;align-items:center;justify-content:center;';
 
       var fontButtonsHtml = FONT_CATALOG.map(function (f, idx) {
@@ -768,10 +838,10 @@
         // Cabecera
         '<div style="display:flex;justify-content:space-between;align-items:center;background:#0B2F64;color:#ffffff;padding:14px 20px;">' +
         '<div>' +
-        '<h3 style="margin:0;color:#ffffff;font-size:15.5px;font-weight:800;letter-spacing:0.4px;">IDENTIDAD CLÍNICA Y FORMATO DE IMPRESIÓN</h3>' +
+        '<h3 id="ache_format_modal_title" style="margin:0;color:#ffffff;font-size:15.5px;font-weight:800;letter-spacing:0.4px;">IDENTIDAD CLÍNICA Y FORMATO DE IMPRESIÓN</h3>' +
         '<div style="font-size:11px;color:#bfdbfe;margin-top:2px;">Membrete institucional, márgenes de papel, tipografía y densidad de la hoja clínica</div>' +
         '</div>' +
-        '<button type="button" id="ache_format_modal_close" style="background:transparent;border:none;color:#ffffff;font-size:14px;cursor:pointer;padding:4px 8px;border-radius:6px;line-height:1;" title="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
+        '<button type="button" id="ache_format_modal_close" aria-label="Cerrar modal" style="background:transparent;border:none;color:#ffffff;font-size:14px;cursor:pointer;padding:4px 8px;border-radius:6px;line-height:1;" title="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
         '</div>' +
 
         // Pestañas (3 pestañas sin redundancias)
@@ -789,7 +859,7 @@
         '<div style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:12px;margin-bottom:12px;">' +
         '<div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px;">' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">Nombre de la Clínica u Hospital</label>' +
+        '<label for="ache_hub_inst_name" style="font-size:11.5px;font-weight:700;color:#1e293b;">Nombre de la Clínica u Hospital</label>' +
         '<div style="display:flex;gap:6px;align-items:center;">' +
         '<button type="button" id="ache_hub_btn_del_inst" style="padding:2px 8px;border-radius:5px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:11px;font-weight:700;cursor:pointer;display:none;">Eliminar</button>' +
         '<button type="button" id="ache_hub_btn_new_inst" style="padding:2px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">+ Nueva Clínica</button>' +
@@ -798,7 +868,7 @@
         '<input type="text" id="ache_hub_inst_name" placeholder="" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;display:block;margin-bottom:4px;">Formato Inicial</label>' +
+        '<label for="ache_hub_inst_tpl" style="font-size:11.5px;font-weight:700;color:#1e293b;display:block;margin-bottom:4px;">Formato Inicial</label>' +
         '<select id="ache_hub_inst_tpl" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;background:#fff;box-sizing:border-box;">' +
         '<option value="hc">Historia Clínica (Adulto)</option>' +
         '<option value="evol">Nota de Evolución</option>' +
@@ -812,40 +882,40 @@
 
         '<div style="display:grid;grid-template-columns:1fr 0.8fr 0.8fr;gap:12px;margin-bottom:12px;">' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Subtítulo / Leyenda Oficial</label>' +
+        '<label for="ache_hub_inst_tagline" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Subtítulo / Leyenda Oficial</label>' +
         '<input type="text" id="ache_hub_inst_tagline" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Clave de Institución / Registro</label>' +
+        '<label for="ache_hub_inst_clues" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Clave de Institución / Registro</label>' +
         '<input type="text" id="ache_hub_inst_clues" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Color Institucional</label>' +
+        '<label for="ache_hub_accent_color" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Color Institucional</label>' +
         '<div style="display:flex;gap:6px;align-items:center;">' +
-        '<input type="color" id="ache_hub_accent_color" value="#0B2F64" style="width:34px;height:30px;padding:0;border:1px solid #cbd5e1;border-radius:6px;cursor:pointer;background:none;">' +
-        '<input type="text" id="ache_hub_accent_hex" value="#0B2F64" style="flex:1;min-width:0;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
+        '<input type="color" id="ache_hub_accent_color" aria-label="Selector de color institucional" value="#0B2F64" style="width:34px;height:30px;padding:0;border:1px solid #cbd5e1;border-radius:6px;cursor:pointer;background:none;">' +
+        '<input type="text" id="ache_hub_accent_hex" aria-label="Código hexadecimal de color institucional" value="#0B2F64" style="flex:1;min-width:0;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
         '</div>' +
 
         '<div style="display:grid;grid-template-columns:0.8fr 1.2fr;gap:12px;margin-bottom:12px;">' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Teléfono de Contacto</label>' +
+        '<label for="ache_hub_inst_phone" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Teléfono de Contacto</label>' +
         '<input type="text" id="ache_hub_inst_phone" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Domicilio Institucional</label>' +
+        '<label for="ache_hub_inst_addr" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Domicilio Institucional</label>' +
         '<input type="text" id="ache_hub_inst_addr" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
 
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Teléfono de Urgencias 24h</label>' +
+        '<label for="ache_hub_inst_emerg" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Teléfono de Urgencias 24h</label>' +
         '<input type="text" id="ache_hub_inst_emerg" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Correo Electrónico Institucional</label>' +
+        '<label for="ache_hub_inst_email" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Correo Electrónico Institucional</label>' +
         '<input type="email" id="ache_hub_inst_email" placeholder="" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
@@ -854,21 +924,21 @@
         '<div style="font-size:11px;font-weight:800;color:#1e293b;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Registro sanitario institucional</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">' +
         '<div>' +
-        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Licencia Sanitaria</label>' +
+        '<label for="ache_hub_inst_lic" style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Licencia Sanitaria</label>' +
         '<input type="text" id="ache_hub_inst_lic" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">RFC Establecimiento</label>' +
+        '<label for="ache_hub_inst_rfc" style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">RFC Establecimiento</label>' +
         '<input type="text" id="ache_hub_inst_rfc" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:10px;">' +
         '<div>' +
-        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Médico Responsable Sanitario</label>' +
+        '<label for="ache_hub_inst_resp" style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Médico Responsable Sanitario</label>' +
         '<input type="text" id="ache_hub_inst_resp" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Cédula del Responsable</label>' +
+        '<label for="ache_hub_inst_ced_resp" style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Cédula del Responsable</label>' +
         '<input type="text" id="ache_hub_inst_ced_resp" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
@@ -878,26 +948,26 @@
         '<div style="font-size:11px;font-weight:800;color:#0f766e;text-transform:uppercase;margin-bottom:8px;letter-spacing:0.3px;">Operación Arrendada y Facturación</div>' +
         '<div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:10px;margin-bottom:8px;">' +
         '<div>' +
-        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Razón Social</label>' +
+        '<label for="ache_hub_inst_razon" style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Razón Social</label>' +
         '<input type="text" id="ache_hub_inst_razon" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;box-sizing:border-box;">' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Prefijo de Folio (Recetas)</label>' +
+        '<label for="ache_hub_inst_folio" style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Prefijo de Folio (Recetas)</label>' +
         '<input type="text" id="ache_hub_inst_folio" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Aviso de Operación / Leyenda de Renta</label>' +
+        '<label for="ache_hub_inst_rent" style="font-size:10.5px;font-weight:700;color:#475569;display:block;margin-bottom:2px;">Aviso de Operación / Leyenda de Renta</label>' +
         '<input type="text" id="ache_hub_inst_rent" placeholder="" style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
 
         '<div style="margin-bottom:12px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">Logotipo Transparente (PNG / SVG / URL)</label>' +
+        '<label for="ache_hub_logo_url" style="font-size:11.5px;font-weight:700;color:#1e293b;">Logotipo Transparente (PNG / SVG / URL)</label>' +
         '<div style="display:flex;gap:6px;">' +
         '<button type="button" id="ache_hub_paste_btn" style="padding:3px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">Pegar portapapeles</button>' +
-        '<label style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">Subir imagen<input type="file" id="ache_hub_file_in" accept="image/*" style="display:none;"></label>' +
+        '<label for="ache_hub_file_in" style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">Subir imagen<input type="file" id="ache_hub_file_in" accept="image/*" style="display:none;"></label>' +
         '</div>' +
         '</div>' +
         '<input type="text" id="ache_hub_logo_url" placeholder="" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
@@ -905,7 +975,7 @@
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-        '<strong style="font-size:12px;color:#0f172a;">Altura del Logotipo en Hoja Clínica</strong>' +
+        '<label for="ache_hub_logo_slider" style="font-size:12px;font-weight:700;color:#0f172a;">Altura del Logotipo en Hoja Clínica</label>' +
         '<span id="ache_hub_logo_size_badge" style="font-size:11.5px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 9px;border-radius:6px;font-family:monospace;">52 px</span>' +
         '</div>' +
         '<input type="range" id="ache_hub_logo_slider" min="36" max="84" step="2" value="52" style="width:100%;cursor:pointer;accent-color:#0284c7;">' +
@@ -934,7 +1004,7 @@
         '<div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:8px;">Márgenes de Hoja Carta y Papel Membretado</div>' +
         '<div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:12px;">' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Modo de Impresión</label>' +
+        '<label for="ache_hub_paper_margin" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Modo de Impresión</label>' +
         '<select id="ache_hub_paper_margin" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;background:#fff;">' +
         '<option value="normal">Estándar Clínico (14 mm)</option>' +
         '<option value="compact">Compacto / Máximo aprovechamiento (8 mm)</option>' +
@@ -942,7 +1012,7 @@
         '</select>' +
         '</div>' +
         '<div>' +
-        '<label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Reserva Superior (mm)</label>' +
+        '<label for="ache_hub_top_margin" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Reserva Superior (mm)</label>' +
         '<input type="number" id="ache_hub_top_margin" min="0" max="80" value="0" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;box-sizing:border-box;">' +
         '</div>' +
         '</div>' +
@@ -950,7 +1020,7 @@
 
         '<div style="margin-bottom:14px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-        '<label style="font-size:12px;font-weight:800;color:#0f172a;">Tipografía del Documento Clínico</label>' +
+        '<span style="font-size:12px;font-weight:800;color:#0f172a;">Tipografía del Documento Clínico</span>' +
         '<span id="ache_hub_active_font_badge" style="font-size:11px;font-weight:700;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:4px;font-family:monospace;">Inter</span>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;" id="ache_hub_font_options">' +
@@ -973,21 +1043,21 @@
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">' +
         '<div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">1. Títulos de Sección (.sec)</label>' +
+        '<label for="ache_hub_sec_slider" style="font-size:11.5px;font-weight:700;color:#1e293b;">1. Títulos de Sección (.sec)</label>' +
         '<span id="ache_hub_sec_size_badge" style="font-size:11.5px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:4px;font-family:monospace;">12 px</span>' +
         '</div>' +
         '<input type="range" id="ache_hub_sec_slider" min="10" max="16" step="0.5" value="12" style="width:100%;cursor:pointer;accent-color:#0284c7;">' +
         '</div>' +
         '<div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">2. Etiquetas de Campo (label)</label>' +
+        '<label for="ache_hub_lbl_slider" style="font-size:11.5px;font-weight:700;color:#1e293b;">2. Etiquetas de Campo (label)</label>' +
         '<span id="ache_hub_lbl_size_badge" style="font-size:11.5px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:4px;font-family:monospace;">9 px</span>' +
         '</div>' +
         '<input type="range" id="ache_hub_lbl_slider" min="8" max="13" step="0.5" value="9" style="width:100%;cursor:pointer;accent-color:#0284c7;">' +
         '</div>' +
         '<div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">3. Texto Clínico y Captura</label>' +
+        '<label for="ache_hub_val_slider" style="font-size:11.5px;font-weight:700;color:#1e293b;">3. Texto Clínico y Captura</label>' +
         '<span id="ache_hub_val_size_badge" style="font-size:11.5px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:4px;font-family:monospace;">12.5 px</span>' +
         '</div>' +
         '<input type="range" id="ache_hub_val_slider" min="10" max="16" step="0.5" value="12.5" style="width:100%;cursor:pointer;accent-color:#0284c7;">' +
@@ -998,7 +1068,7 @@
         // TAB 3: DENSIDAD Y CUADRÍCULA
         '<div id="ache_tab_boxes" class="ache-hub-panel" style="display:none;">' +
         '<div style="margin-bottom:14px;">' +
-        '<label style="font-size:12.5px;font-weight:800;color:#0f172a;display:block;margin-bottom:8px;">Densidad de Recuadros Clínicos</label>' +
+        '<span style="font-size:12.5px;font-weight:800;color:#0f172a;display:block;margin-bottom:8px;">Densidad de Recuadros Clínicos</span>' +
         '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">' +
         '<div class="density-card" data-density="compact" onclick="window.AcheFormatManager.setDensityPreset(\'compact\')" style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;cursor:pointer;background:#fff;text-align:center;">' +
         '<strong style="font-size:12px;color:#0f172a;display:block;margin-bottom:4px;">Compacto</strong>' +
@@ -1018,14 +1088,14 @@
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">' +
         '<div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">Relleno Vertical de Recuadros</label>' +
+        '<label for="ache_hub_pad_slider" style="font-size:11.5px;font-weight:700;color:#1e293b;">Relleno Vertical de Recuadros</label>' +
         '<span id="ache_hub_pad_badge" style="font-size:11.5px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:4px;font-family:monospace;">3.5 px</span>' +
         '</div>' +
         '<input type="range" id="ache_hub_pad_slider" min="2" max="10" step="0.5" value="3.5" style="width:100%;cursor:pointer;accent-color:#0284c7;">' +
         '</div>' +
         '<div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<label style="font-size:11.5px;font-weight:700;color:#1e293b;">Altura Mínima de Cajas de Nota</label>' +
+        '<label for="ache_hub_minh_slider" style="font-size:11.5px;font-weight:700;color:#1e293b;">Altura Mínima de Cajas de Nota</label>' +
         '<span id="ache_hub_minh_badge" style="font-size:11.5px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:4px;font-family:monospace;">28 px</span>' +
         '</div>' +
         '<input type="range" id="ache_hub_minh_slider" min="22" max="48" step="2" value="28" style="width:100%;cursor:pointer;accent-color:#0284c7;">' +
@@ -1275,6 +1345,12 @@
           targetId = activeInst.id;
         }
 
+        var newLblSize = Number(document.getElementById('ache_hub_lbl_slider').value) || 9;
+        var newValSize = Number(document.getElementById('ache_hub_val_slider').value) || 12.5;
+        var newPadY = Number(document.getElementById('ache_hub_pad_slider').value) || 3.5;
+        var newPadX = newPadY * 1.7;
+        var newMinH = Number(document.getElementById('ache_hub_minh_slider').value) || 28;
+
         var foundIdx = list.findIndex(function (x) { return x.id === targetId; });
         var existingData = foundIdx >= 0 ? list[foundIdx] : {};
         var updatedInst = Object.assign({}, existingData, {
@@ -1309,9 +1385,16 @@
           fontFamily: selectedFont,
           logoHeight: newLogoH,
           secTitleSize: newSecSize,
+          lblSize: newLblSize,
+          valSize: newValSize,
+          boxDensity: selectedDensity,
+          boxPaddingY: newPadY,
+          boxPaddingX: newPadX,
+          boxMinHeight: newMinH,
           updatedAt: new Date().toISOString(),
         });
 
+        unmarkDeletedId(targetId);
         if (foundIdx >= 0) list[foundIdx] = updatedInst;
         else list.push(updatedInst);
 
@@ -1323,19 +1406,23 @@
 
         await idbSet('institutions', list);
         await idbSet('active_institution_id', targetId);
-        saveToCloudCustomizations({ institutions: list, lastUpdatedInstitutionId: targetId });
+        saveToCloudCustomizations({
+          institutions: list,
+          deletedInstitutionIds: getDeletedIds(),
+          lastUpdatedInstitutionId: targetId
+        });
         broadcastUpdate(list, targetId);
 
         var newFormat = {
           logoHeight: newLogoH,
           fontFamily: selectedFont,
           secTitleSize: newSecSize,
-          lblSize: Number(document.getElementById('ache_hub_lbl_slider').value) || 9,
-          valSize: Number(document.getElementById('ache_hub_val_slider').value) || 12.5,
+          lblSize: newLblSize,
+          valSize: newValSize,
           boxDensity: selectedDensity,
-          boxPaddingY: Number(document.getElementById('ache_hub_pad_slider').value) || 3.5,
-          boxPaddingX: Number(document.getElementById('ache_hub_pad_slider').value) * 1.7,
-          boxMinHeight: Number(document.getElementById('ache_hub_minh_slider').value) || 28,
+          boxPaddingY: newPadY,
+          boxPaddingX: newPadX,
+          boxMinHeight: newMinH,
         };
 
         setActiveInstitutionById(targetId, true);
@@ -1679,13 +1766,8 @@
       localStorage.setItem(STORAGE_KEY_ACTIVE, found.id);
     } catch (e) {}
     idbSet('active_institution_id', found.id);
-    if (found.fontFamily || found.logoHeight || found.secTitleSize) {
-      var currentFmt = getFormatSettings();
-      if (found.fontFamily) currentFmt.fontFamily = found.fontFamily;
-      if (found.logoHeight) currentFmt.logoHeight = found.logoHeight;
-      if (found.secTitleSize) currentFmt.secTitleSize = found.secTitleSize;
-      saveFormatSettings(currentFmt, true);
-    }
+    var instFmt = getFormatSettings(found.id);
+    applyFormatSettingsToDOM(instFmt);
     saveToCloudCustomizations({ lastUpdatedInstitutionId: found.id });
     broadcastUpdate(list, found.id);
     refreshUI(applyTemplate);
@@ -1694,6 +1776,8 @@
         console.warn('[Ache-Swift Session Switch]', eSwitch);
       }
     }
+    // Re-aplicar después del switch para garantizar que ningún limpiado de formulario pise med_estab o med_dom
+    applyInstitutionToDOM(found, false);
     if (typeof window.toast === 'function') {
       window.toast('Sesión clínica activa: ' + found.name);
     }
@@ -1748,6 +1832,7 @@
   };
 
   var _isRehydrating = false;
+  var _cloudUnsubs = [];
   function rehydrateCustomizations() {
     if (_isRehydrating) return;
     _isRehydrating = true;
@@ -1756,20 +1841,26 @@
     Promise.all([
       idbGet('format_settings:' + activeCid).then(function (r) { return r || idbGet('format_settings'); }),
       idbGet('institutions'),
-      idbGet('active_institution_id')
+      idbGet('active_institution_id'),
+      idbGet('deleted_institution_ids')
     ]).then(function (results) {
       var idbFormat = results[0];
       var idbList = results[1];
       var idbActive = results[2];
+      var idbDeleted = results[3];
 
-      var localFormatRaw = localStorage.getItem(STORAGE_KEY_FORMAT);
+      if (Array.isArray(idbDeleted) && idbDeleted.length && !localStorage.getItem(STORAGE_KEY_DELETED)) {
+        try { localStorage.setItem(STORAGE_KEY_DELETED, JSON.stringify(idbDeleted)); } catch (e) {}
+      }
+
+      var localFormatRaw = localStorage.getItem(getFormatStorageKey());
       var localListRaw = localStorage.getItem(STORAGE_KEY_LIST);
       var localActive = localStorage.getItem(STORAGE_KEY_ACTIVE);
 
       var needsRefresh = false;
 
       if (!localFormatRaw && idbFormat) {
-        try { localStorage.setItem(STORAGE_KEY_FORMAT, JSON.stringify(idbFormat)); } catch (e) {}
+        try { localStorage.setItem(getFormatStorageKey(), JSON.stringify(idbFormat)); } catch (e) {}
         applyFormatSettingsToDOM(idbFormat);
         needsRefresh = true;
       }
@@ -1783,7 +1874,7 @@
       }
 
       if (localFormatRaw && !idbFormat) {
-        try { idbSet('format_settings', JSON.parse(localFormatRaw)); } catch (e) {}
+        try { idbSet('format_settings:' + activeCid, JSON.parse(localFormatRaw)); } catch (e) {}
       }
       if (localListRaw && !idbList) {
         try { idbSet('institutions', JSON.parse(localListRaw)); } catch (e) {}
@@ -1798,6 +1889,14 @@
     });
 
     function attachCloudSync() {
+      // Evitar fuga de memoria: limpiar suscripciones previas antes de re-suscribir
+      while (_cloudUnsubs.length) {
+        var unsub = _cloudUnsubs.pop();
+        if (typeof unsub === 'function') {
+          try { unsub(); } catch (e) {}
+        }
+      }
+
       function subscribeCustomizationsOnDb(fb) {
         if (!fb || !fb.db || !fb.mods) return;
         try {
@@ -1808,11 +1907,12 @@
             }
           }).catch(function () {});
 
-          fb.mods.onSnapshot(docRef, function (snap) {
+          var u1 = fb.mods.onSnapshot(docRef, function (snap) {
             if (snap && snap.exists()) {
               applyCloudCustomizations(snap.data());
             }
           }, function () {});
+          if (typeof u1 === 'function') _cloudUnsubs.push(u1);
         } catch (e) {}
 
         // Sincronizar también con la flota de clínicas de MediSwift (settings/tenant_fleet_registry)
@@ -1824,11 +1924,12 @@
             }
           }).catch(function () {});
 
-          fb.mods.onSnapshot(fleetRef, function (snap) {
+          var u2 = fb.mods.onSnapshot(fleetRef, function (snap) {
             if (snap && snap.exists()) {
               applyCloudTenantFleet(snap.data());
             }
           }, function () {});
+          if (typeof u2 === 'function') _cloudUnsubs.push(u2);
         } catch (e) {}
       }
 
@@ -1843,7 +1944,7 @@
     if (document.readyState === 'complete') {
       attachCloudSync();
     } else {
-      window.addEventListener('load', attachCloudSync);
+      window.addEventListener('load', attachCloudSync, { once: true });
     }
   }
 
@@ -1856,6 +1957,7 @@
     }
     var list = getInstitutions();
     if (list.length <= 1) return false;
+    markDeletedId(id);
     var filtered = list.filter(function (x) { return x.id !== id; });
     var active = getActiveInstitution();
     var nextActiveId = active.id === id ? filtered[0].id : active.id;
@@ -1863,11 +1965,16 @@
     try {
       localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(filtered));
       localStorage.setItem(STORAGE_KEY_ACTIVE, nextActiveId);
+      sessionStorage.setItem('ache_swift_session_clinic_id', nextActiveId);
     } catch (e) {}
 
     idbSet('institutions', filtered);
     idbSet('active_institution_id', nextActiveId);
-    saveToCloudCustomizations({ institutions: filtered, activeId: nextActiveId });
+    saveToCloudCustomizations({
+      institutions: filtered,
+      deletedInstitutionIds: getDeletedIds(),
+      activeId: nextActiveId
+    });
 
     // También eliminar del tenant_fleet_registry en Cloud Firestore
     try {
@@ -1896,36 +2003,43 @@
 
   function applyCloudTenantFleet(data) {
     if (!data || !Array.isArray(data.registry) || !data.registry.length) return;
+    var deleted = getDeletedIds();
     var currentList = getInstitutions();
-    var fleetInstitutions = data.registry.map(function (t) {
-      if (!t || !t.id) return null;
-      var instId = (t.id === 'mediswift-flagship') ? 'mediswift-general' : t.id;
-      var existing = currentList.find(function (x) { return x.id === instId; }) || {};
-      var logo = (!t.logoUrl || t.logoUrl.indexOf('logo-medicaciudad') !== -1) ? (existing.logoUrl || (isFlagshipClinicId(instId) ? './logo-mediswift.png' : '')) : t.logoUrl;
-      return Object.assign({}, existing, {
-        id: instId,
-        name: t.name || existing.name || 'Institución Médica',
-        logoUrl: logo,
-        templateId: existing.templateId || 'hc',
-        address: t.address || existing.address || '',
-        phone: t.phone || existing.phone || '',
-        tagline: t.tagline || existing.tagline || '',
-        clues: t.clues || existing.clues || '',
-        oid: t.oid || existing.oid || '',
-        licenciaSanitaria: t.licenciaSanitaria || existing.licenciaSanitaria || '',
-        responsableSanitario: t.responsableSanitario || existing.responsableSanitario || '',
-        cedulaResponsable: t.cedulaResponsable || existing.cedulaResponsable || '',
-        rfc: t.rfc || existing.rfc || '',
-        emailContacto: t.emailContacto || existing.emailContacto || '',
-        fontFamily: (t.theme && t.theme.fontFamily) || existing.fontFamily || 'Inter',
-        primaryColor: (t.theme && t.theme.primary) || existing.primaryColor || '#0B2F64',
-        logoHeight: existing.logoHeight,
-        secTitleSize: existing.secTitleSize,
-        updatedAt: t.updatedAt || existing.updatedAt || '2020-01-01T00:00:00.000Z'
-      });
-    }).filter(Boolean);
+    var addedNew = [];
 
-    applyCloudCustomizations({ institutions: fleetInstitutions });
+    // Solo incorporar clínicas nuevas desde tenant_fleet_registry que no existan aún localmente;
+    // JAMÁS pisar ni alterar los nombres, logotipos, domicilios o plantillas de instituciones ya guardadas.
+    data.registry.forEach(function (t) {
+      if (!t || !t.id) return;
+      var instId = (t.id === 'mediswift-flagship') ? 'mediswift-general' : t.id;
+      if (deleted.indexOf(instId) !== -1 || deleted.indexOf(t.id) !== -1) return;
+      var exists = currentList.some(function (x) { return x.id === instId; });
+      if (exists) return;
+
+      addedNew.push({
+        id: instId,
+        name: t.name || 'Institución Médica',
+        logoUrl: t.logoUrl || (isFlagshipClinicId(instId) ? './logo-mediswift.png' : ''),
+        templateId: 'hc',
+        address: t.address || '',
+        phone: t.phone || '',
+        tagline: t.tagline || '',
+        clues: t.clues || '',
+        oid: t.oid || '',
+        licenciaSanitaria: t.licenciaSanitaria || '',
+        responsableSanitario: t.responsableSanitario || '',
+        cedulaResponsable: t.cedulaResponsable || '',
+        rfc: t.rfc || '',
+        emailContacto: t.emailContacto || '',
+        fontFamily: (t.theme && t.theme.fontFamily) || 'Inter',
+        accentColor: (t.theme && t.theme.primary) || '#0B2F64',
+        updatedAt: t.updatedAt || '2020-01-01T00:00:00.000Z'
+      });
+    });
+
+    if (addedNew.length > 0) {
+      applyCloudCustomizations({ institutions: currentList.concat(addedNew) });
+    }
   }
 
   function applyCloudCustomizations(data) {
@@ -1933,37 +2047,53 @@
     var modalBackdrop = document.getElementById('ache_format_modal_backdrop');
     var isModalOpen = modalBackdrop && modalBackdrop.classList.contains('show');
 
+    if (Array.isArray(data.deletedInstitutionIds)) {
+      data.deletedInstitutionIds.forEach(function (delId) {
+        if (delId) markDeletedId(String(delId));
+      });
+    }
+    var deleted = getDeletedIds();
+
     var changed = false;
+    var activeInst = getActiveInstitution();
+    var activeInstId = (activeInst && activeInst.id) || 'mediswift-general';
     var activeCid = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : 'mediswift-flagship';
-    var incomingFormat = data['formatSettings_' + activeCid] || ((activeCid === 'medicaciudad' || activeCid === 'mediswift-flagship' || activeCid === 'mediswift-general') ? data.formatSettings : null);
+    var incomingFormat = data['formatSettings_' + activeInstId] || data['formatSettings_' + activeCid];
     if (incomingFormat && typeof incomingFormat === 'object' && !isModalOpen) {
-      var currentFormat = getFormatSettings();
+      var currentFormat = getFormatSettings(activeInstId);
       var cloudFormatTime = incomingFormat.updatedAt ? new Date(incomingFormat.updatedAt).getTime() : 0;
       var currentFormatTime = currentFormat.updatedAt ? new Date(currentFormat.updatedAt).getTime() : 0;
       if (cloudFormatTime > currentFormatTime && JSON.stringify(currentFormat) !== JSON.stringify(incomingFormat)) {
         var mergedFormat = Object.assign({}, currentFormat, incomingFormat);
-        try { localStorage.setItem(getFormatStorageKey(), JSON.stringify(mergedFormat)); } catch (e) {}
-        idbSet('format_settings:' + activeCid, mergedFormat);
+        try { localStorage.setItem(getFormatStorageKey(activeInstId), JSON.stringify(mergedFormat)); } catch (e) {}
+        idbSet('format_settings:' + activeInstId, mergedFormat);
         applyFormatSettingsToDOM(mergedFormat);
         changed = true;
       }
     }
     if (Array.isArray(data.institutions) && data.institutions.length && !isModalOpen) {
-      var sanitizedCloud = data.institutions.map(function (inst) {
-        if (!inst) return inst;
-        var copy = sanitizeInstFields(inst);
-        if (!copy.logoUrl || copy.logoUrl.indexOf('logo-medicaciudad') !== -1) {
-          copy.logoUrl = isFlagshipClinicId(copy.id) ? './logo-mediswift.png' : '';
-        }
-        return copy;
-      });
+      var sanitizedCloud = data.institutions
+        .filter(function (inst) { return inst && inst.id && deleted.indexOf(inst.id) === -1; })
+        .map(function (inst) {
+          var copy = sanitizeInstFields(inst);
+          if (!copy.logoUrl && isFlagshipClinicId(copy.id)) {
+            copy.logoUrl = './logo-mediswift.png';
+          }
+          return copy;
+        });
       var currentList = getInstitutions();
       var merged = currentList.map(function (local) {
         var cloud = sanitizedCloud.find(function (c) { return c.id === local.id; });
         if (!cloud) return local;
         var cloudTime = cloud.updatedAt ? new Date(cloud.updatedAt).getTime() : 0;
         var localTime = local.updatedAt ? new Date(local.updatedAt).getTime() : 0;
-        return localTime >= cloudTime ? Object.assign({}, cloud, local) : Object.assign({}, local, cloud);
+        var winner = localTime >= cloudTime ? Object.assign({}, cloud, local) : Object.assign({}, local, cloud);
+        // Preservar siempre el logotipo, dirección, teléfono y nombre si el ganador venía vacío
+        if (!winner.logoUrl && (local.logoUrl || cloud.logoUrl)) winner.logoUrl = local.logoUrl || cloud.logoUrl;
+        if (!winner.address && (local.address || cloud.address)) winner.address = local.address || cloud.address;
+        if (!winner.phone && (local.phone || cloud.phone)) winner.phone = local.phone || cloud.phone;
+        if (!winner.tagline && (local.tagline || cloud.tagline)) winner.tagline = local.tagline || cloud.tagline;
+        return winner;
       });
       sanitizedCloud.forEach(function (c) {
         if (!merged.some(function (m) { return m.id === c.id; })) merged.push(c);

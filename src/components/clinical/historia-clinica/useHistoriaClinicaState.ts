@@ -27,6 +27,10 @@ import {
 import { clinicalNameParts } from '../../../utils/pdfFormHelpers';
 import { resolveClinicalDoctor } from '../../../utils/resolveClinicalDoctor';
 import {
+  clinicalInstitutionService,
+  INSTITUTION_CHANGED_EVENT,
+} from '../../../services/clinicalInstitutionService';
+import {
   findCanonicalInsurerEntry,
   getAcheSwiftInsurerCatalog,
   getInsurerDisplayLabel,
@@ -554,7 +558,7 @@ export function useHistoriaClinicaState(
       // Sección 13
       plan: nota.tratamientoPlan || nom004Defaults.plan || '',
 
-      // Sección 14: Médico tratante (paridad con AcheSwift)
+      // Sección 14: Médico tratante e Institución Activa (nunca mezclar hospital al cambiar de paciente)
       med_firmante_id: (nota.acheSwiftData?.med_firmante_id as string) || docFirmante.id || nom004Defaults.med_firmante_id || '',
       med_nombre: (nota.acheSwiftData?.med_nombre as string) || (docFirmante.nombre !== 'Médico Tratante' ? docFirmante.nombre : '') || nom004Defaults.med_nombre || '',
       med_cedula: (nota.acheSwiftData?.med_cedula as string) || (docFirmante.cedula !== '—' ? docFirmante.cedula : '') || nom004Defaults.med_cedula || '',
@@ -562,12 +566,13 @@ export function useHistoriaClinicaState(
       med_caracter: (nota.acheSwiftData?.med_caracter as string) || docFirmante.especialidad || nom004Defaults.med_caracter || '',
       med_firma: nota.acheSwiftData?.med_firma || nom004Defaults.med_firma || '________________________',
       med_fecha: nota.acheSwiftData?.med_fecha || new Date().toISOString().slice(0, 16),
-      med_estab: nota.acheSwiftData?.med_estab || nom004Defaults.med_estab || HOSPITAL_NAME,
-      med_dom: nota.acheSwiftData?.med_dom || nom004Defaults.med_dom || HOSPITAL_ADDRESS,
+      med_estab: clinicalInstitutionService.getActiveInstitution()?.name || HOSPITAL_NAME,
+      med_dom: clinicalInstitutionService.getActiveInstitution()?.address ?? HOSPITAL_ADDRESS,
       med_sello: (nota.acheSwiftData?.med_sello && !nota.acheSwiftData.med_sello.toLowerCase().includes('espacio para sello')) ? nota.acheSwiftData.med_sello : (nom004Defaults.med_sello && !nom004Defaults.med_sello.toLowerCase().includes('espacio para sello') ? nom004Defaults.med_sello : ''),
     };
 
-    return applyAcheSwiftIdentityGuards(
+    const activeInst = clinicalInstitutionService.getActiveInstitution();
+    const guarded = applyAcheSwiftIdentityGuards(
       overlayNonEmpty(
         overlayNonEmpty(
           mapped as Record<string, unknown>,
@@ -578,6 +583,18 @@ export function useHistoriaClinicaState(
       patient,
       [nota.motivoConsulta, patient.mecanismo],
     ) as AcheSwiftHistoriaClinicaData;
+
+    // Blindar siempre los datos de la institución activa frente a registros históricos de pacientes
+    guarded.apellido_paterno = apPat;
+    guarded.apellido_materno = apMat;
+    guarded.nombres = names.nombres;
+    guarded.nombre = names.nombreCompleto || patient.nombre || '';
+    guarded.med_estab = activeInst?.name || HOSPITAL_NAME;
+    guarded.med_dom = activeInst?.address !== undefined ? activeInst.address : HOSPITAL_ADDRESS;
+    if (activeInst?.clues !== undefined) {
+      guarded.med_clues = activeInst.clues;
+    }
+    return guarded;
   }, [patient, nota, profile]);
 
   const [data, setData] = useState<AcheSwiftHistoriaClinicaData>(initialData);
@@ -594,6 +611,22 @@ export function useHistoriaClinicaState(
     boundPatientIdRef.current = patient.id;
     setData(initialData);
   }, [initialData, nota, patient.id]);
+
+  // Actualizar inmediatamente establecimiento y domicilio en la hoja al cambiar de institución
+  useEffect(() => {
+    const onInstChanged = () => {
+      const inst = clinicalInstitutionService.getActiveInstitution();
+      if (!inst) return;
+      setData((prev) => ({
+        ...prev,
+        med_estab: inst.name || HOSPITAL_NAME,
+        med_dom: inst.address !== undefined ? inst.address : '',
+        ...(inst.clues !== undefined ? { med_clues: inst.clues } : {}),
+      }));
+    };
+    window.addEventListener(INSTITUTION_CHANGED_EVENT, onInstChanged);
+    return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, onInstChanged);
+  }, []);
 
   // Signos de la pestaña MediSwift entran a la hoja; AcheSwift llena huecos.
   useEffect(() => {
@@ -658,6 +691,26 @@ export function useHistoriaClinicaState(
           ...prev,
           [key]: value,
         };
+
+        // 1b. Sincronización atómica de Nombre y Apellidos del paciente sin mezclar datos
+        if (key === 'apellido_paterno' || key === 'apellido_materno' || key === 'nombres') {
+          const apPat = String(key === 'apellido_paterno' ? value : updated.apellido_paterno || '').trim();
+          const apMat = String(key === 'apellido_materno' ? value : updated.apellido_materno || '').trim();
+          const noms = String(key === 'nombres' ? value : updated.nombres || '').trim();
+          const full = [noms, apPat, apMat].filter(Boolean).join(' ').trim();
+          updated.nombre = full;
+          if (onSavePatient && (noms || apPat)) {
+            const nomParts = noms.split(/\s+/).filter(Boolean);
+            onSavePatient({
+              primerNombre: nomParts[0] || '',
+              segundoNombre: nomParts.slice(1).join(' '),
+              apellidoPaterno: apPat,
+              apellidoMaterno: apMat,
+              apellidos: [apPat, apMat].filter(Boolean).join(' '),
+              nombre: full,
+            });
+          }
+        }
 
         // 2. Cálculo reactivo de Edad al cambiar Fecha de Nacimiento
         if (key === 'fnac' && typeof value === 'string' && value.trim()) {
